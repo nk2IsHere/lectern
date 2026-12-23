@@ -10,7 +10,9 @@ SkyPaint _sky({
   double halo = 0,
   double haze = 0,
   bool clouds = true,
+  String scene = '',
 }) => SkyPaint(
+  scene: scene,
   zenith: const [0.1, 0.2, 0.6],
   horizon: const [0.4, 0.5, 0.8],
   blend: 0.25,
@@ -59,16 +61,13 @@ void main() {
   });
 
   test('a disc that does not show has no halo and keeps its side', () {
-    final sky = _sky(halo: 2, haze: 0.001)
-      ..aim(0, 0.6, 0.8, shown: true, fades: true);
+    final sky = _sky(halo: 2, haze: 0.001)..aim(0, 0.6, 0.8, shown: true);
     expect(sky.values[17], closeTo(0.6, 1e-6));
     expect(sky.values[18], closeTo(0.8, 1e-6));
     expect(sky.values[19], 2);
-    expect(sky.values[35], 1);
-    sky.aim(0, 0.6, 0.8, shown: false, fades: false);
+    sky.aim(0, 0.6, 0.8, shown: false);
     expect(sky.values[17], closeTo(0.6, 1e-6));
     expect(sky.values[19], 0);
-    expect(sky.values[35], 0);
   });
 
   test('a sky without a share keeps the shipped clouds, disc and stars', () {
@@ -81,9 +80,35 @@ void main() {
     expect(_sky().paints(SkyPart.clouds), isTrue);
   });
 
-  test("the scene's fog takes the colour of the horizon by the share", () {
-    expect(_sky(share: 0).fogOf(0, 0.3), closeTo(0.3, 1e-9));
-    // 0.8 of linear light in display values.
-    expect(_sky().fogOf(2, 0.3), closeTo(0.9035, 1e-3));
+  test("the scene's fog takes the hue of the horizon by the share", () {
+    final kept = [0.3, 0.3, 0.3], blue = [0.3, 0.3, 0.3];
+    _sky(share: 0).tintFog(kept);
+    expect(kept, [0.3, 0.3, 0.3]);
+    _sky().tintFog(blue);
+    expect(blue[2], greaterThan(blue[0]));
+    expect(0.3 * blue[0] + 0.59 * blue[1] + 0.11 * blue[2], closeTo(0.3, 1e-6));
+  });
+
+  test('the sky follows the light that the scene gives its own dome', () {
+    double zenith(SkyPaint sky) {
+      sky.aim(0, 1, 0, shown: true);
+      return sky.values[2];
+    }
+
+    final sky = _sky(scene: 'night falls');
+    expect(zenith(sky), closeTo(0.6, 1e-6));
+    for (var k = 0; k < 10; k++) {
+      sky.takeLight(0.3, 0.4, 0.7, step: 0.1);
+    }
+    expect(zenith(sky), closeTo(0.6, 1e-6));
+    sky.takeLight(0.03, 0.04, 0.07, step: 0.1);
+    expect(zenith(sky), closeTo(0.06, 1e-6));
+    // The next object for the scene knows its opening.
+    final again = _sky(scene: 'night falls')
+      ..takeLight(0.15, 0.2, 0.35, step: 0.1);
+    expect(zenith(again), closeTo(0.3, 1e-6));
+    // A scene that opens dark is dark.
+    final dark = _sky(scene: 'dark')..takeLight(0, 0, 0, step: 0.1);
+    expect(zenith(dark), 0);
   });
 }

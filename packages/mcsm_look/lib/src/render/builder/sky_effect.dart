@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
+import '../materials/library_form.dart';
 import '../materials/look_material.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
@@ -15,16 +16,22 @@ import 'shadow_effect.dart';
 /// Returns [had], the draw of a mesh of the sky, with the pixel stage that
 /// draws it as [part] of the look's sky, or [had] itself for a material that
 /// those stages do not take. A standard material draws with mesh_sky under
-/// [key], a cloud with a surface of the game's own with mesh_sky_cloud. The
+/// [key], a cloud whose surface of the game's own has the values that
+/// mesh_sky_cloud reads by [layout] with that stage. The
 /// vertex stage stays, as every pass of a mesh computes one position.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect skyEffect(
   DepthEffect had,
   ProgramKey key,
   LookMaterial m,
-  SkyPart part,
-) {
-  if (!had.roles) return part == SkyPart.clouds ? _cloud(had) : had;
+  SkyPart part, {
+  LibraryLayout? layout,
+}) {
+  if (!had.roles) {
+    final cloud =
+        part == SkyPart.clouds && layout != null && cloudBlock(layout) != null;
+    return cloud ? _cloud(had) : had;
+  }
   if (part == SkyPart.clouds ||
       key.staticBits & lgtTexture != 0 ||
       key.dynamicBits & enlTexture != 0 ||
@@ -84,10 +91,40 @@ const skyCloudInterface = '''
 uniform BufferCamera {} Camera;
 uniform BufferObject {} Object;
 uniform LookSky {} skyBlock;
+uniform BufferCloud { uvec4 at; } Cloud;
+uniform BufferMaterialMain { uvec4 data[3]; } Library;
 uniform texture2D Sampler_sMaterialInput1;
 uniform sampler s1;
 #define Sampler_sMaterialInput1_S s1
+uniform texture2D Sampler_sMaterialInput2;
+uniform sampler s2;
+#define Sampler_sMaterialInput2_S s2
 ''';
+
+/// The members of a cloud's surface that place its fade map, the metres across
+/// it, its offsets and the factor of its alpha, whose names the game's data
+/// leaves out.
+const _cloudMembers = ['p29812e14', 'p9e88f231', 'p5999d00d', 'pa5e58d3c'];
+
+/// The block `BufferCloud` with the words of these members in the block of
+/// [layout], or null for a surface without them.
+Uint8List? cloudBlock(LibraryLayout layout) =>
+    // alloc: once per surface
+    (_cloudBlocks[layout] ??= (_newCloudBlock(layout),)).$1;
+
+final _cloudBlocks = Expando<(Uint8List?,)>('cloud blocks');
+
+// alloc-cold: once per surface.
+Uint8List? _newCloudBlock(LibraryLayout layout) {
+  if (!layout.needs.data || layout.samplers.length < 3) return null;
+  final words = Uint32List(4);
+  for (final (i, name) in _cloudMembers.indexed) {
+    final m = layout.members.where((m) => m.name == name).firstOrNull;
+    if (m == null || m.at >= 12) return null;
+    words[i] = m.at;
+  }
+  return layout.rows < 3 ? null : words.buffer.asUint8List();
+}
 
 final _records = <int, ShaderRecord>{};
 final ShaderRecord _cloudRecord = depthRecord(skyCloudInterface, 'pixel');

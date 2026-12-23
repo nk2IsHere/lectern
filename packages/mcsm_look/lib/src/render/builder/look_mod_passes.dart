@@ -3,6 +3,36 @@ part of 'look_passes.dart';
 /// The pass points of a build-time mod's look in the shown 3D scene's
 /// display steps (frame_look.dart). The scene's colour holds display values.
 extension _TtModLook on LookPasses {
+  /// The passes of the look [slot] before the main pass, for the light that the
+  /// surfaces read. Starts the look's inputs of the frame.
+  List<PassPlan> _modLookBefore(LookSlot slot, FrameSource source) {
+    final camera = source.camera!;
+    final f = slot.inputs
+      ..begin(
+        _context,
+        frame: _slots.frame,
+        scene: shown,
+        camera: camera,
+        step: source.step,
+      )
+      ..width = width
+      ..height = height
+      ..displayValues = true
+      ..displayOutput = true
+      ..view.take(camera, width / height)
+      ..folder = slice
+      ..source = source;
+    f.light.sky = _sky;
+    if (_sunlit case final lit?) _sunlitSources(lit, f);
+    final frame = _context.passes, at = frame.length;
+    slot.passes.beforeOpaque(f);
+    if (frame.length == at) return const [];
+    // alloc: while the light of the surroundings changes
+    final passes = frame.sublist(at);
+    frame.length = at;
+    return passes;
+  }
+
   /// The passes of the look [slot] from the main pass's colour to the scene
   /// with the look in [output]. They stand in the place of the resolve and
   /// the glow. The grading [post] follows them.
@@ -43,17 +73,6 @@ extension _TtModLook on LookPasses {
       if (over) passes.add(_glowOver(sets, camera, targets));
     }
     final f = slot.inputs
-      ..begin(
-        _context,
-        frame: _slots.frame,
-        scene: shown,
-        camera: shownCamera,
-        step: source.step,
-      )
-      ..width = width
-      ..height = height
-      ..displayValues = true
-      ..displayOutput = true
       ..[FrameInput.sceneColour] = _tex('hdr')
       ..[FrameInput.depth] = _tex(prepass ? 'depth' : 'scene_depth')
       ..[FrameInput.linearDepth] = targets.containsKey(_n('linear_depth'))
@@ -67,17 +86,13 @@ extension _TtModLook on LookPasses {
         displayValues: true,
       );
     }
-    f
-      ..view.take(shownCamera, width / height)
-      ..folder = slice
-      ..source = source;
     // The look adds its passes to the frame's list, which takes this scene's
     // passes in their order later.
     final frame = _context.passes, at = frame.length;
-    slot.passes.beforeOpaque(f);
-    f.light.sky = _sky;
-    if (_sunlit case final lit?) {
-      _sunlitInputs(lit, f, camera, prepass);
+    final lit = _sunlit;
+    if (lit != null || (_sky?.hazes ?? false)) {
+      _linearInputs(f, camera, prepass);
+      if (lit != null) _sunlitInputs(lit, f);
       slot.passes.afterOpaque(f);
     }
     slot.passes.beforePost(f);

@@ -3,7 +3,10 @@
 // Enlighten, the ambient light, the lightmap, the specular lobes, the key
 // light's cascades, the cinematic rig and the clustered environment
 // lights. The light model's statics and constants and SHADING choose the
-// terms.
+// terms. AMBIENT adds the ambient light to a form with Enlighten.
+#ifndef AMBIENT
+#define AMBIENT 0
+#endif
 float lo16(uint v) { return unpackHalf2x16(v).x; }
 float hi16(uint v) { return unpackHalf2x16(v >> 16).x; }
 vec4 row(uint a, uint b) { return vec4(lo16(a), hi16(a), lo16(b), hi16(b)); }
@@ -91,7 +94,7 @@ vec3 enlighten(vec3 normal, float scale) {
 #endif
 
 // A colour channel of the ambient light: Geomerics' non-linear L1 fit.
-#if !ENLIGHTEN
+#if !ENLIGHTEN || AMBIENT
 float ambientChannel(vec4 sh, vec3 normal) {
   float r1 = dot(sh.yzw, sh.yzw);
   float rs = inversesqrt(max(r1, 0.0001));
@@ -104,7 +107,7 @@ float ambientChannel(vec4 sh, vec3 normal) {
 }
 #endif
 
-#if !ENLIGHTEN
+#if !ENLIGHTEN || AMBIENT
 vec3 ambient(vec3 normal) {
   vec3 a = max(vec3(ambientChannel(LightAmbient.sLightAmbientSHR, normal),
                     ambientChannel(LightAmbient.sLightAmbientSHG, normal),

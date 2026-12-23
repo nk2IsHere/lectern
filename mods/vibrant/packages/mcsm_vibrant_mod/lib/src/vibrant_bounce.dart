@@ -1,54 +1,134 @@
-// The bounce light of the look. An isolate builds the voxel copy of the shown
-// scene, compute passes trace the probes over it and the surfaces of the
-// scene read their light (SurfaceLight.bounce).
+// The bounce light of the look. An isolate cuts the shown scene into cells
+// that line up with its blocks. Compute passes gather the light that comes to
+// the open sides of the cells and to probes between them, and the surfaces of
+// the scene read it (SurfaceLight.bounce). The passes rest once the light has
+// settled and start again when a lamp or the sky changes.
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_gi/prismarine_gi.dart';
 
+import 'bounce_grid.dart';
+import 'bounce_store.dart';
 import 'bounce_values.dart';
 import 'bounce_volume.dart';
+import 'vibrant_values.dart';
 
-/// The option of the bounce light, `medium` or `high`. Off by default, which
-/// keeps the lightmaps, Enlighten and the ambient colours.
+/// The option of the bounce light, `off` or `high`. Medium by default. Off
+/// keeps Enlighten and the ambient colours.
 const vibrantBounceKey = 'Vibrant - Bounce Light';
 
-/// The probes of the shown scene in one builder.
+/// The cells and the probes of a scene at most, the sides of an update with
+/// their rays, and the rounds over all sides until the light has settled.
+typedef BounceQuality = ({
+  int cells,
+  int probes,
+  int sides,
+  int rays,
+  int rounds,
+});
+
+/// The light of the surroundings of the shown scene in one builder.
 class VibrantBounce {
-  VibrantBounce(this._folder);
+  /// The light with the values of the look's folder [_folder]. The cut scenes
+  /// are kept in [store], by default a folder of the player's data.
+  VibrantBounce(this._folder, {String? store}) : _store = store;
   final String _folder;
+  final String? _store;
 
-  /// The cells, the probes, the rays of an update and its probes at medium
-  /// and at high.
-  static const medium = (2000000, 8192, 96, 256);
-  static const high = (4000000, 8192, 160, 512);
+  static const BounceQuality medium = (
+    cells: 10000000,
+    probes: 6000,
+    sides: 16384,
+    rays: 16,
+    rounds: 40,
+  );
+  static const BounceQuality high = (
+    cells: 18000000,
+    probes: 8192,
+    sides: 32768,
+    rays: 24,
+    rounds: 64,
+  );
 
-  /// The rounds over all probes that settle the light of a new scene. Each
-  /// one adds a bounce.
-  static const _rounds = 6;
+  /// The rays and the probes of an update of the probes.
+  static const _probeRays = 128, _probes = 256;
 
-  (int, int, int, int)? _quality;
+  /// The texels of a row in the textures of the sides, as
+  /// `bodies/look_sides.glsl` has them.
+  static const sideRow = 2048;
+
+  /// The updates of the sides in a frame while a scene has no light yet, and
+  /// the rounds that they last.
+  static const _rush = 6, _rushRounds = 4;
+
+  /// The rounds after which the light can be shown, and the updates at most
+  /// that a scene's first frame makes for them.
+  static const _ready = 2, _opening = 48;
+
+  BounceQuality? _quality;
   BounceValues _values = BounceValues();
-  String? _scene, _loading;
+  String? _scene, _key;
+  final _loading = <String>{};
   String? problem;
 
-  GiProbes? _probes;
-  BounceLight? _light;
+  BounceCopy? _copy;
+  GiProbes? _p;
+  BounceLight? _light, _given;
 
-  /// The updates of a frame.
+  /// How much of the scene has the light, from 0 to 1.
+  double _in = 0;
+
+  /// The block of the probes and the cells for the passes, and the one that the
+  /// surfaces read, with the numbers of the mood.
+  Uint8List _block = Uint8List(ProbeBlock.floatCount * 4);
+  final _shown = Float32List(ProbeBlock.floatCount);
+  late final _shownBytes = Uint8List.sublistView(_shown);
+
+  /// The updates of the sides in every frame that a tool asked for.
+  int? _forced;
+
+  /// The next side of the updates, the rounds over all sides since the light
+  /// changed, and those of the whole scene.
+  int _first = 0, _round = 0, _turn = 0;
+
+  /// The rounds of the probes since the light changed.
+  double _probeStart = 0;
+
+  /// The frames that still write the cells into their volume. A frame that never
+  /// reached the GPU would leave it empty.
+  int _cellFrames = 0;
+
   final _updates = <_Update>[];
   final _groups = <int>[1, 1, 1], _rows = <int>[1, 1, 1];
-  final _bounce = Float32List((4 + LookLight.mostLamps * 4) * 4);
+  final _cellGroups = <int>[1, 1, 1];
+  final _bounce = Float32List((7 + LookLight.mostLamps * 4) * 4);
   late final _bounceBytes = Uint8List.sublistView(_bounce);
+  late final _bounceWords = Uint32List.sublistView(_bounce);
+
+  /// The strength of each lamp as the passes last took it, which follows a
+  /// flicker slowly, and the light that the last change left.
+  final _lamps = Float64List(LookLight.mostLamps * 3);
+  final _settled = Float64List(LookLight.mostLamps * 3 + 9);
+  int _lampCount = -1;
+
+  final _sideTextures = <String, TextureRef>{};
+  final _sideStorage = <String, StorageRef>{};
+  final _copyTextures = <String, TextureRef>{};
+  final _copyStorage = <String, StorageRef>{};
+  final _cellStorage = <String, StorageRef>{};
+  final _cellBlocks = <String, Uint8List>{};
   final _traceTextures = <String, TextureRef>{};
   final _traceStorage = <String, StorageRef>{};
   final _blendTextures = <String, TextureRef>{};
   final _blendStorage = <String, StorageRef>{};
-  final _copyTextures = <String, TextureRef>{};
-  final _copyStorage = <String, StorageRef>{};
+  final _blendCopies = <String, TextureRef>{};
+  final _blendCopyStorage = <String, StorageRef>{};
   final _view = Float32List(16);
   late final _viewBytes = Uint8List.sublistView(_view);
   final _viewBlocks = <String, Uint8List>{};
@@ -61,22 +141,51 @@ class VibrantBounce {
   static const _samplers = {5: LookInputs.linear};
   static const _format = 'R16G16B16A16_FLOAT';
 
-  /// Returns the light of the probes of [scene], or null until it has them.
-  BounceLight? lightOf(String scene) => scene == _scene ? _light : null;
+  // alloc-cold: a change of the scene or of the light.
+  /// Returns the light of [scene] with its values [v], or null for a scene
+  /// without it. Until the scene is cut into cells, its surfaces have the
+  /// programs already and keep the light of the scene itself.
+  BounceLight? lightOf(String scene, BounceValues v) {
+    final q = _quality;
+    if (q == null || !v.on) return null;
+    return _given = switch (_copies[_keyOf(scene, v)]) {
+      final copy? => _lightWith(copy),
+      _ => _none,
+    };
+  }
 
-  /// A number that changes when the light of the shown scene comes or goes.
+  static final _lights = Expando<BounceLight>();
+
+  // alloc-cold: once per scene.
+  static BounceLight _lightWith(BounceCopy copy) =>
+      _lights[copy.probes] ??= _over(Uint8List.sublistView(copy.probes.probes));
+
+  static final _none = _over(Uint8List(16));
+
+  // alloc-cold: once per scene.
+  static BounceLight _over(Uint8List probes) => BounceLight(
+    probes: BufferTexture(probes, 'R32G32B32A32_FLOAT'),
+    irradiance: const TargetTexture('look.giIrradiance'),
+    distance: const TargetTexture('look.giDistance'),
+    cells: const TargetTexture('look.giCells', layers: 0),
+    sides: const TargetTexture('look.giSides'),
+    sidesLamps: const TargetTexture('look.giSidesLamps'),
+  );
+
+  /// A number that changes when the shown scene has another light than the last
+  /// one that [lightOf] gave.
   int version = 0;
 
-  /// The builds of volumes by scene, kept for the last scenes.
-  static final _volumes = <String, GiVolume?>{};
-  static const _kept = 2;
+  /// The copies by scene, kept for the last scenes and the next one.
+  static final _copies = <String, BounceCopy?>{};
+  static const _kept = 3;
 
   // alloc-cold: a change of an option.
   void optionsChanged(Map<String, Object?> prefs) {
     _quality = switch (prefs[vibrantBounceKey]) {
-      'medium' => medium,
+      'off' => null,
       'high' => high,
-      _ => null,
+      _ => medium,
     };
     _scene = null;
     if (_quality == null) _drop();
@@ -84,133 +193,263 @@ class VibrantBounce {
 
   // alloc-cold: a change of the scene or of an option.
   void _drop() {
-    _probes = null;
-    if (_light != null) version++;
+    _p = null;
+    _copy = null;
     _light = null;
+    _in = 0;
   }
 
   // alloc-cold: as above.
-  void _enter(LookInputs f) {
+  void _enter(LookInputs f, BounceValues v) {
     _scene = f.scene;
+    _key = _keyOf(f.scene, v);
     _drop();
     problem = null;
-    final file = '$_folder/bounce.yml';
-    try {
-      _values = BounceValues.read(File(file).readAsStringSync(), f.scene);
-    } on FormatException catch (e) {
-      problem = 'vibrant: ${e.message} The bounce light keeps its values.';
-    } on FileSystemException catch (e) {
-      problem = 'vibrant: $file cannot be read, ${e.message}.';
-    }
   }
 
-  String _keyOf(String scene) => '$scene ${_quality!.$1} ${_values.box}';
+  // alloc-cold: once per scene.
+  String _keyOf(String scene, BounceValues v) =>
+      '$scene ${_quality!.cells} ${v.box}';
 
   // alloc-cold: once per scene.
-  BounceSet _setOf(LookInputs f) => (
+  BounceSet _setOf(LookInputs f, BounceValues v) => (
+    scene: f.scene,
     folder: f.folder,
     meshes: f.meshes(),
-    materials: '$_folder/materials.yml',
-    box: _values.box,
-    cells: _quality!.$1,
-    probes: _quality!.$2,
+    materialsText: File('$_folder/materials.yml').readAsStringSync(),
+    box:
+        v.box ??
+        playedBox([
+          for (final a in f.source?.agents ?? const <SceneAgent>[]) a.position,
+        ]),
+    cells: _quality!.cells,
+    probes: _quality!.probes,
   );
 
   // alloc-cold: once per scene.
-  void _load(LookInputs f) {
-    final key = _keyOf(f.scene);
-    if (_volumes.containsKey(key)) return _take(_volumes[key]);
-    if (_loading != null) return;
-    _loading = key;
-    final set = _setOf(f);
-    Isolate.run(() => buildBounceVolume(set)).then(
-      (v) => _keep(key, v),
+  void _load(LookInputs f, BounceValues v) {
+    final key = _keyOf(f.scene, v);
+    if (_copies.containsKey(key) || !_loading.add(key)) return;
+    final BounceSet set;
+    try {
+      set = _setOf(f, v);
+    } on FileSystemException catch (e) {
+      problem = 'vibrant: ${e.path} cannot be read, ${e.message}.';
+      return _keep(key, null);
+    }
+    final scene = f.scene, store = _store ?? mcsmPath('cache/bounce');
+    Isolate.run(() => loadBounceCopy(set, BounceStore(store))).then(
+      (c) => _keep(key, c),
       onError: (Object e) {
-        problem = 'vibrant: the bounce light of ${f.scene} failed, $e';
+        problem = 'vibrant: the bounce light of $scene failed, $e';
         _keep(key, null);
       },
     );
   }
 
   // alloc-cold: once per scene.
-  void _keep(String key, GiVolume? volume) {
-    if (_loading == key) _loading = null;
-    _volumes[key] = volume;
-    while (_volumes.length > _kept) {
-      _volumes.remove(_volumes.keys.first);
+  void _keep(String key, BounceCopy? copy) {
+    _loading.remove(key);
+    _copies[key] = copy;
+    while (_copies.length > _kept) {
+      _copies.remove(_copies.keys.first);
     }
   }
 
   // alloc-cold: once per scene, for a tool that cannot wait for an isolate.
-  /// Builds the volume of the scene of [f] at once.
-  void loadNow(LookInputs f) {
-    if (_quality == null) return;
-    if (f.scene != _scene) _enter(f);
-    final key = _keyOf(f.scene);
-    if (!_volumes.containsKey(key)) _keep(key, buildBounceVolume(_setOf(f)));
+  /// Builds the copy of the scene of [f] with the values [v] at once.
+  void loadNow(LookInputs f, BounceValues v) {
+    if (_quality == null || !v.on) return;
+    final key = _keyOf(f.scene, v);
+    if (!_copies.containsKey(key)) _keep(key, buildBounceCopy(_setOf(f, v)));
   }
+
+  // alloc-cold: once per scene listing.
+  /// Reads the cells of the scene of [f] ahead of its first frame, and lists
+  /// the programs of its light.
+  void prepare(LookInputs f, VibrantValues mood) {
+    if (_quality == null || !mood.bounce.on) return;
+    _load(f, mood.bounce);
+    for (final p in _programs) {
+      f.dispatch(p, 'Vibrant/$p.comp', _groups);
+    }
+  }
+
+  static const _programs = [
+    'gi_cells',
+    'gi_sides',
+    'gi_sides_copy',
+    'gi_trace',
+    'gi_blend',
+    'gi_copy',
+  ];
 
   // alloc-cold: once per scene.
-  void _take(GiVolume? volume) {
-    if (volume == null || volume.activeCount == 0) return;
-    final (_, _, rays, probes) = _quality!;
-    final p = _probes = GiProbes(volume)
-      ..raysPerProbe = rays
-      ..probesPerUpdate = probes;
-    p.host
-      ..[0] = _values.strength
-      ..[1] = _values.saturation
-      ..[2] = _values.ambient;
+  void _take(BounceCopy? copy) {
+    if (copy == null) return;
+    _copy = copy;
+    final p = _p = GiProbes(copy.probes)
+      ..raysPerProbe = _probeRays
+      ..probesPerUpdate = _probes
+      ..hysteresis = 0.95;
     p.advance();
-    final block = Uint8List.fromList(p.block.bytes);
-    p.restart();
-    _light = BounceLight(
-      block: block,
-      probes: BufferTexture(p.probeBytes, 'R32G32B32A32_FLOAT'),
-      irradiance: const TargetTexture('look.giIrradiance'),
-      distance: const TargetTexture('look.giDistance'),
-    );
-    version++;
+    _block = Uint8List.fromList(p.block.bytes);
+    _shownBytes.setAll(0, _block);
+    _light = _lightWith(copy);
+    _restart();
+    if (!identical(_light, _given)) version++;
   }
 
-  /// Adds the updates of the probes to the frame [f], before its surfaces
-  /// draw.
-  void update(LookInputs f) {
-    if (_quality == null) return;
-    if (f.scene != _scene) _enter(f);
-    // Display values have no surfaces that read the probes. Only the view of
-    // the probes shows them there.
-    if (f.displayValues && _values.view == 0) return;
-    if (_probes == null) {
-      _load(f);
-      if (_probes == null) return;
+  void _restart() {
+    _p!.restart();
+    _first = _round = _turn = 0;
+    _probeStart = 0;
+    _lampCount = -1;
+    _cellFrames = 4;
+  }
+
+  /// Adds the updates of the light to the frame [f] in the mood [mood], before
+  /// its surfaces draw.
+  void update(LookInputs f, VibrantValues mood) {
+    final q = _quality, v = _values = mood.bounce;
+    if (q == null || !v.on) return;
+    if (f.scene != _scene) _enter(f, v);
+    // Display values without a sun of the look have no surfaces that read the
+    // light. Only the views show it there.
+    if (f.displayValues && mood.relitSun == null && v.view == 0) return;
+    if (_p == null) {
+      _load(f, v);
+      _take(_copies[_key]);
+      if (_p == null) return _wait(f);
     }
-    final p = _probes!;
-    _fillLights(f, p);
-    final irradiance = f.storage(
+    final p = _p!, grid = _copy!.grid;
+    _fillLights(f, p, mood);
+    _targets(f, p, grid, q);
+    if (_cellFrames > 0) _writeCells(f, grid, p);
+    final all = _count(grid, q, opens: f.reset);
+    var u = 0;
+    for (; u < all && _round < q.rounds; u++) {
+      _updateSides(f, grid, q, p, u);
+    }
+    // The probes follow the sides and rest a few rounds after them.
+    if (p.cycles - _probeStart < q.rounds * 0.5 + 4 || _round < q.rounds) {
+      final n = p.cycles < 1 ? (p.volume.activeCount / p.count).ceil() : 0;
+      for (var i = 0; i < math.max(all, f.reset ? n : 0); i++) {
+        _updateProbes(f, p, i);
+      }
+    }
+    if (_turn >= _ready || _in > 0) {
+      // A cut hides the change to this light. Else it fades in.
+      _in = f.reset || v.fade <= 0 || _forced != null
+          ? 1
+          : math.min(1, _in + f.step / v.fade);
+    }
+    _show(f, mood);
+  }
+
+  /// The updates of the sides in a frame. The first one of a scene, which
+  /// [opens] it, makes enough of them to show the light at once.
+  int _count(BounceGrid g, BounceQuality q, {required bool opens}) {
+    if (_forced case final n?) return n;
+    if (_turn >= _rushRounds) return 1;
+    if (!opens || _turn >= _ready) return _rush;
+    final whole = _ready * ((g.sides + q.sides - 1) ~/ q.sides);
+    return math.min(whole, _opening);
+  }
+
+  /// Gives the surfaces the textures and the block that they bind while the
+  /// scene has no cells yet. They keep the light of the scene itself.
+  void _wait(LookInputs f) {
+    f.volume('giCells', 1, 1, 1, 'R32_UINT');
+    for (final name in const [
+      'giSides',
+      'giSidesLamps',
       'giIrradiance',
-      p.tiles * GiProbes.irradianceTile,
-      p.rows * GiProbes.irradianceTile,
-      _format,
-    );
-    final distance = f.storage(
       'giDistance',
-      p.tiles * GiProbes.distanceTile,
-      p.rows * GiProbes.distanceTile,
+    ]) {
+      f.storage(name, 1, 1, _format);
+    }
+    for (var i = 0; i < _shown.length; i++) {
+      _shown[i] = 0;
+    }
+    f.blockOf(BounceLight.role, _shownBytes);
+  }
+
+  static const _weights = [0.3, 0.59, 0.11];
+
+  /// Writes the numbers of the mood for the surfaces, in the rows that
+  /// `bodies/look_sides.glsl` names.
+  void _show(LookInputs f, VibrantValues mood) {
+    final v = mood.bounce, hue = v.skyTint ?? mood.ambient, to = _shown;
+    final painted = f.light.sky, own = v.skyTint != null;
+    final paint = !own && painted != null && painted.covers
+        ? painted.values
+        : null;
+    const sky = ProbeBlock.rayRotation, host = ProbeBlock.probeLamps;
+    var grey = 0.0;
+    if (paint != null) {
+      for (var k = 0; k < 3; k++) {
+        grey += _weights[k] * (0.7 * paint[k] + 0.3 * paint[4 + k]);
+      }
+    }
+    var bright = 0.0;
+    for (var k = 0; k < 3; k++) {
+      // Half of the painted hue, as in the sky's own light.
+      final c = grey > 0
+          ? 0.5 + 0.5 * (0.7 * paint![k] + 0.3 * paint[4 + k]) / grey
+          : 1.0;
+      to[sky + k] = hue[k] * c;
+      bright += _weights[k] * to[sky + k];
+    }
+    if (bright < 1e-3) bright = 1e-3;
+    for (var k = 0; k < 3; k++) {
+      to[sky + k] /= bright;
+    }
+    to
+      ..[sky + 3] = v.sky
+      ..[sky + 4] = _in * _in * (3 - 2 * _in)
+      ..[host + 1] = v.strength
+      ..[host + 2] = v.mood
+      ..[host + 3] = v.ambient;
+    f.blockOf(BounceLight.role, _shownBytes);
+  }
+
+  /// Declares the textures. They keep their texels while the passes rest.
+  void _targets(LookInputs f, GiProbes p, BounceGrid g, BounceQuality q) {
+    final rows = (g.sides + sideRow - 1) ~/ sideRow;
+    f.volume('giCells', g.nx, g.ny, g.nz, 'R32_UINT');
+    final sides = f.storage('giSides', sideRow, rows, _format);
+    final lamps = f.storage('giSidesLamps', sideRow, rows, _format);
+    final sidesOut = f.storage('giSidesOut', sideRow, rows, _format);
+    final lampsOut = f.storage('giSidesLampsOut', sideRow, rows, _format);
+    final next = f.storage(
+      'giSidesNew',
+      256,
+      (q.sides + 255) ~/ 256 * 4,
       _format,
     );
-    final nextIrradiance = f.storage(
-      'giIrradianceNext',
-      p.tiles * GiProbes.irradianceTile,
-      p.rows * GiProbes.irradianceTile,
-      _format,
-    );
-    final nextDistance = f.storage(
-      'giDistanceNext',
-      p.tiles * GiProbes.distanceTile,
-      p.rows * GiProbes.distanceTile,
-      _format,
-    );
+    _sideTextures
+      ..['giSides'] = sides
+      ..['giSidesLamps'] = lamps
+      ..['giSidesOut'] = sidesOut
+      ..['giSidesLampsOut'] = lampsOut;
+    _sideStorage
+      ..['RawVoxels'] = _wordsOf(g)
+      ..['giSidesNew'] = f.image('giSidesNew');
+    _copyTextures['giSidesNew'] = next;
+    _copyStorage
+      ..['giSides'] = f.image('giSides')
+      ..['giSidesLamps'] = f.image('giSidesLamps')
+      ..['giSidesOut'] = f.image('giSidesOut')
+      ..['giSidesLampsOut'] = f.image('giSidesLampsOut');
+    final wide = p.tiles * GiProbes.irradianceTile;
+    final high = p.rows * GiProbes.irradianceTile;
+    final farWide = p.tiles * GiProbes.distanceTile;
+    final farHigh = p.rows * GiProbes.distanceTile;
+    final irradiance = f.storage('giIrradiance', wide, high, _format);
+    final distance = f.storage('giDistance', farWide, farHigh, _format);
+    final nextLight = f.storage('giIrradianceNext', wide, high, _format);
+    final nextFar = f.storage('giDistanceNext', farWide, farHigh, _format);
     // The widest rays, as the lamps of a scene go on and off.
     final rays = f.storage(
       'giRays',
@@ -218,18 +457,13 @@ class VibrantBounce {
       p.rayHeight,
       _format,
     );
-    final probes = _light!.probes,
-        lights = f.block('vibrant bounce', _bounceBytes);
-    _groups
-      ..[0] = p.traceGroups
-      ..[1] = p.rayHeight;
-    _rows[0] = p.rayHeight;
+    final probes = _light!.probes;
     _traceTextures
       ..['giProbes'] = probes
-      ..['giIrradiance'] = irradiance
-      ..['giDistance'] = distance;
+      ..['giSidesOut'] = sidesOut
+      ..['giSidesLampsOut'] = lampsOut;
     _traceStorage
-      ..['RawVoxels'] = _voxelsOf(p)
+      ..['RawVoxels'] = _wordsOf(g)
       ..['giRays'] = f.image('giRays');
     _blendTextures
       ..['giProbes'] = probes
@@ -239,51 +473,135 @@ class VibrantBounce {
     _blendStorage
       ..['giIrradianceNext'] = f.image('giIrradianceNext')
       ..['giDistanceNext'] = f.image('giDistanceNext');
-    _copyTextures
+    _blendCopies
       ..['giProbes'] = probes
-      ..['giIrradianceNext'] = nextIrradiance
-      ..['giDistanceNext'] = nextDistance;
-    _copyStorage
+      ..['giIrradianceNext'] = nextLight
+      ..['giDistanceNext'] = nextFar;
+    _blendCopyStorage
       ..['giIrradiance'] = f.image('giIrradiance')
       ..['giDistance'] = f.image('giDistance');
-    final updates = p.cycles < _rounds ? _values.settle : 1;
-    for (var i = 0; i < updates; i++) {
-      final u = _updateAt(i);
-      p.advance();
-      final block = f.block(u.role, p.block.bytes);
-      u.trace
-        ..['Probes'] = block
-        ..['Bounce'] = lights;
-      u.blend['Probes'] = block;
-      f
-        ..dispatch(
-          u.traceName,
-          'Vibrant/gi_trace.comp',
-          _groups,
-          blocks: u.trace,
-          textures: _traceTextures,
-          samplers: _samplers,
-          storage: _traceStorage,
-        )
-        ..dispatch(
-          u.blendName,
-          'Vibrant/gi_blend.comp',
-          _rows,
-          blocks: u.blend,
-          textures: _blendTextures,
-          samplers: _samplers,
-          storage: _blendStorage,
-        )
-        ..dispatch(
-          u.copyName,
-          'Vibrant/gi_copy.comp',
-          _rows,
-          blocks: u.blend,
-          textures: _copyTextures,
-          samplers: _samplers,
-          storage: _copyStorage,
-        );
+  }
+
+  void _writeCells(LookInputs f, BounceGrid g, GiProbes p) {
+    _cellFrames--;
+    _cellGroups
+      ..[0] = (g.nx + 7) ~/ 8
+      ..[1] = (g.ny + 7) ~/ 8
+      ..[2] = (g.nz + 3) ~/ 4;
+    _aim(g, 0, 0, 0);
+    f.dispatch(
+      'giCells',
+      'Vibrant/gi_cells.comp',
+      _cellGroups,
+      blocks: _cellBlocks
+        ..['Probes'] = _block
+        ..['Bounce'] = f.block('vibrant bounce cells', _bounceBytes),
+      storage: _cellStorage
+        ..['RawVoxels'] = _wordsOf(g)
+        ..['giCells'] = f.image('giCells'),
+    );
+  }
+
+  /// Writes the cells and the update of [count] sides with [rays] rays and the
+  /// weight [weight] of their light.
+  void _aim(BounceGrid g, int count, int rays, double weight) {
+    _bounceWords
+      ..[16] = g.marksAt
+      ..[17] = g.sidesAt
+      ..[18] = g.sides
+      ..[19] = sideRow;
+    _bounce
+      ..[20] = _first.toDouble()
+      ..[21] = count.toDouble()
+      ..[22] = rays.toDouble()
+      ..[23] = weight
+      ..[24] = _turn.toDouble();
+  }
+
+  void _updateSides(
+    LookInputs f,
+    BounceGrid g,
+    BounceQuality q,
+    GiProbes p,
+    int i,
+  ) {
+    final u = _updateAt(i), count = math.min(q.sides, g.sides);
+    // A mean that gives the later rounds more weight, as each of them holds one
+    // bounce more than the last.
+    _aim(g, count, q.rays, 2 / (_round + 2));
+    final lights = f.block(u.role, _bounceBytes);
+    u.sides
+      ..['Probes'] = _block
+      ..['Bounce'] = lights;
+    u.copies['Bounce'] = lights;
+    _groups
+      ..[0] = (count + 31) ~/ 32
+      ..[1] = 1;
+    f
+      ..dispatch(
+        u.sidesName,
+        'Vibrant/gi_sides.comp',
+        _groups,
+        blocks: u.sides,
+        textures: _sideTextures,
+        storage: _sideStorage,
+      )
+      ..dispatch(
+        u.copyName,
+        'Vibrant/gi_sides_copy.comp',
+        _groups,
+        blocks: u.copies,
+        textures: _copyTextures,
+        storage: _copyStorage,
+      );
+    _first += count;
+    if (_first >= g.sides) {
+      _first = 0;
+      _round++;
+      _turn++;
     }
+  }
+
+  void _updateProbes(LookInputs f, GiProbes p, int i) {
+    final u = _updateAt(i);
+    p.advance();
+    final block = f.block(u.probeRole, p.block.bytes);
+    _groups
+      ..[0] = p.traceGroups
+      ..[1] = p.rayHeight;
+    _rows[0] = p.rayHeight;
+    u.probes
+      ..['Probes'] = block
+      ..['Bounce'] = f.block('vibrant bounce probes', _bounceBytes);
+    u.blends['Probes'] = block;
+    f
+      ..dispatch(
+        u.traceName,
+        'Vibrant/gi_trace.comp',
+        _groups,
+        blocks: u.probes,
+        textures: _traceTextures,
+        samplers: _samplers,
+        storage: _traceStorage,
+      )
+      ..dispatch(
+        u.blendName,
+        'Vibrant/gi_blend.comp',
+        _rows,
+        blocks: u.blends,
+        textures: _blendTextures,
+        samplers: _samplers,
+        storage: _blendStorage,
+      )
+      ..dispatch(
+        u.blendCopyName,
+        'Vibrant/gi_copy.comp',
+        _rows,
+        blocks: u.blends,
+        textures: _blendCopies,
+        samplers: _samplers,
+        storage: _blendCopyStorage,
+      );
   }
 
   _Update _updateAt(int i) {
@@ -294,66 +612,154 @@ class VibrantBounce {
     return _updates[i];
   }
 
-  InlineBuffer _voxelsOf(GiProbes p) {
-    final had = _voxels;
-    if (had != null && identical(had.bytes, p.voxelBytes)) return had;
+  InlineBuffer _wordsOf(BounceGrid g) {
+    final had = _words;
+    if (had != null && identical(_wordsFrom, g.words)) return had;
+    _wordsFrom = g.words;
     // alloc: once per scene
-    return _voxels = InlineBuffer(p.voxelBytes, constant: true);
+    final bytes = Uint8List.sublistView(g.words);
+    // alloc: as above
+    return _words = InlineBuffer(bytes, constant: true);
   }
 
-  InlineBuffer? _voxels;
+  InlineBuffer? _words;
+  Uint32List? _wordsFrom;
 
-  /// Packs the lamps of [f], those of the lightmaps first, which the probes
-  /// hold themselves.
-  void _fillLights(LookInputs f, GiProbes p) {
+  /// The seconds in which the light follows a lamp that flickers.
+  static const _follows = 1.5;
+
+  /// The share by which the light must change to start the passes again, and
+  /// the one that counts as another light.
+  static const _changes = 0.04, _other = 0.4;
+
+  /// Packs the lamps of [f], those of the lightmaps first, and the sky of
+  /// [mood]. Starts new rounds when they have changed.
+  void _fillLights(LookInputs f, GiProbes p, VibrantValues mood) {
     final l = f.light, from = l.sources, to = _bounce, v = _values;
-    const n = LookLight.lampFloats;
-    var count = 0, held = 0;
-    var day = 0.0;
+    const n = LookLight.lampFloats, first = 28;
+    var count = 0, held = 0, day = 0.0;
+    final same = l.lampCount == _lampCount;
+    final follow = same && f.step < _follows ? f.step / _follows : 1.0;
     for (var pass = 0; pass < 2; pass++) {
       for (var i = 0; i < l.lampCount; i++) {
         final at = i * n;
         if (from[at + 14] != 1 - pass) continue;
-        final into = 16 + count++ * n;
+        final into = first + count * n, own = count * 3;
         for (var k = 0; k < n; k++) {
           to[into + k] = from[at + k];
         }
+        for (var k = 0; k < 3; k++) {
+          _lamps[own + k] += (from[at + 4 + k] - _lamps[own + k]) * follow;
+          to[into + 4 + k] = _lamps[own + k];
+        }
+        count++;
         if (pass == 0) held++;
         if (from[at + 11] == LookLamp.sun) {
-          day = 0.3 * from[at + 4] + 0.59 * from[at + 5] + 0.11 * from[at + 6];
+          for (var k = 0; k < 3; k++) {
+            to[into + 4 + k] *= mood.sunTint[k];
+          }
+          day = 0.3 * to[into + 4] + 0.59 * to[into + 5] + 0.11 * to[into + 6];
           for (var k = 4; k < 7; k++) {
             to[into + k] += (day - to[into + k]) * v.whiten;
           }
         }
       }
     }
+    _lampCount = l.lampCount;
     if (v.day > 0) day = v.day;
-    for (var k = 0; k < 3; k++) {
-      to
-        ..[k] = v.zenith[k] * day
-        ..[4 + k] = v.horizon[k] * day
-        ..[8 + k] = v.ground[k] * day;
-    }
+    _sky(f, mood, day);
     to
       ..[3] = count.toDouble()
-      ..[12] = v.sun
-      ..[13] = v.lamps
-      ..[14] = v.baked;
+      ..[12] = v.sun * (f.displayValues ? 1 : mood.sun)
+      ..[13] = v.lamps * mood.lamps
+      ..[14] = v.baked
+      ..[15] = v.glow;
     p.lamps = held;
+    _changed(count);
+  }
+
+  /// Writes the radiance of the sky, whose brightness follows the sun [day].
+  /// Its hues are those of the painted sky.
+  void _sky(LookInputs f, VibrantValues mood, double day) {
+    final baked = f.displayValues && mood.relitSun != null;
+    if (baked) day = 1;
+    final v = _values, to = _bounce, sky = f.light.sky;
+    final paint = sky != null && sky.covers ? sky.values : null;
+    for (var row = 0; row < 3; row++) {
+      // A scene that the look lights anew has its sky in the light of that sun.
+      final own = switch (row) {
+        0 => baked ? mood.relitZenith : v.zenith,
+        1 => baked ? mood.relitHorizon : v.horizon,
+        _ => baked ? mood.relitGround : v.ground,
+      };
+      final bright = 0.3 * own[0] + 0.59 * own[1] + 0.11 * own[2];
+      var grey = 0.0;
+      if (paint != null && row < 2) {
+        grey =
+            0.3 * paint[row * 4] +
+            0.59 * paint[row * 4 + 1] +
+            0.11 * paint[row * 4 + 2];
+      }
+      for (var k = 0; k < 3; k++) {
+        // Half of the hue, as the light of the whole sky is paler than its top.
+        final c = grey > 0
+            ? bright * (0.5 + 0.5 * paint![row * 4 + k] / grey)
+            : own[k];
+        to[row * 4 + k] = c * day;
+      }
+    }
+  }
+
+  /// Starts new rounds when the light differs from the one that has settled.
+  void _changed(int count) {
+    final to = _bounce, had = _settled;
+    var all = 0.0, off = 0.0;
+    var at = 0;
+    for (var k = 0; k < 9; k++) {
+      final v = to[(k ~/ 3) * 4 + k % 3];
+      all += v.abs();
+      off += (v - had[at++]).abs();
+    }
+    for (var i = 0; i < LookLight.mostLamps; i++) {
+      final lamp = 28 + i * LookLight.lampFloats;
+      for (var k = 4; k < 7; k++) {
+        final v = i < count ? to[lamp + k] : 0.0;
+        all += v.abs();
+        off += (v - had[at++]).abs();
+      }
+    }
+    if (all <= 0 || off < all * _changes) return;
+    // A small change keeps more of the old light, thus its noise stays low.
+    final other = off > all * _other;
+    final back = other ? 1 : 12;
+    if (_round > back) {
+      _round = back;
+      _probeStart = _p!.cycles;
+    }
+    at = 0;
+    for (var k = 0; k < 9; k++) {
+      had[at++] = to[(k ~/ 3) * 4 + k % 3];
+    }
+    for (var i = 0; i < LookLight.mostLamps; i++) {
+      final lamp = 28 + i * LookLight.lampFloats;
+      for (var k = 4; k < 7; k++) {
+        had[at++] = i < count ? to[lamp + k] : 0;
+      }
+    }
   }
 
   /// Lets the light settle again from nothing, with [updates] in each frame.
   void settleAgain(int updates) {
-    _values.settle = updates;
-    _probes?.restart();
+    _forced = updates;
+    if (_p != null) _restart();
   }
 
-  /// Draws the probes or the voxel copy over the scene of [f] when the
-  /// values ask for it.
+  /// Draws the probes or the cells over the scene of [f] when the values ask
+  /// for it.
   void view(LookInputs f) {
     final light = _light, target = f[FrameInput.sceneColour];
-    final p = _probes, shown = _values.view;
-    if (light == null || p == null || shown == 0) return;
+    final g = _copy?.grid, shown = _values.view;
+    if (light == null || g == null || shown == 0) return;
     if (target is! TargetTexture) return;
     final c = f.view, depth = f[FrameInput.linearDepth];
     for (var i = 0; i < 3; i++) {
@@ -368,12 +774,8 @@ class VibrantBounce {
     _view[3] = depth == null ? 0 : (f.displayValues ? 1 : c.far);
     _view[7] = f.displayValues ? 1 : 0;
     _viewBlocks
-      ..['Probes'] = light.block
+      ..['Probes'] = _block
       ..['View'] = f.block('vibrant bounce view', _viewBytes);
-    _viewTextures
-      ..['giIrradiance'] = light.irradiance
-      ..['giDistance'] = light.distance
-      ..['giProbes'] = light.probes;
     if (shown == 2) {
       _groups
         ..[0] = (f.width + 7) ~/ 8
@@ -389,11 +791,13 @@ class VibrantBounce {
           'giScene',
           'Vibrant/gi_scene.comp',
           _groups,
-          blocks: _viewBlocks,
-          textures: _viewTextures,
-          samplers: _samplers,
+          blocks: _viewBlocks
+            ..['Bounce'] = f.block('vibrant bounce seen', _bounceBytes),
+          textures: _viewTextures
+            ..['giSidesOut'] = const TargetTexture('look.giSidesOut')
+            ..['giSidesLampsOut'] = const TargetTexture('look.giSidesLampsOut'),
           storage: _sceneStorage
-            ..['RawVoxels'] = _voxelsOf(p)
+            ..['RawVoxels'] = _wordsOf(g)
             ..['giScene'] = f.image('giScene'),
         )
         ..draw(
@@ -408,7 +812,7 @@ class VibrantBounce {
       'giView',
       'Vibrant/gi_view.frag',
       target: target,
-      blocks: _viewBlocks,
+      blocks: _viewBlocks..remove('Bounce'),
       textures: _depthTextures
         ..['giIrradiance'] = light.irradiance
         ..['giDistance'] = light.distance
@@ -426,10 +830,15 @@ class VibrantBounce {
 class _Update {
   // alloc-cold: once per update of a frame.
   _Update(int i)
-    : role = 'vibrant probes $i',
+    : role = 'vibrant sides $i',
+      probeRole = 'vibrant probes $i',
+      sidesName = 'giSides$i',
+      copyName = 'giSidesCopy$i',
       traceName = 'giTrace$i',
       blendName = 'giBlend$i',
-      copyName = 'giCopy$i';
-  final String role, traceName, blendName, copyName;
-  final trace = <String, Uint8List>{}, blend = <String, Uint8List>{};
+      blendCopyName = 'giCopy$i';
+  final String role, probeRole, sidesName, copyName;
+  final String traceName, blendName, blendCopyName;
+  final sides = <String, Uint8List>{}, copies = <String, Uint8List>{};
+  final probes = <String, Uint8List>{}, blends = <String, Uint8List>{};
 }

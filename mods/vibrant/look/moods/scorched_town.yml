@@ -5,7 +5,21 @@ grade: {share: 0.35, saturation: 1.25}
 light: {through: 1.0, blocks: 0.9, faces_blocks: 0.7, rig: 0.75}
 shadow: {skin: 0.7}
 fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.5, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 3, distance: 160, sky: 0}
-sky: {share: 0, halo: 0.08, halo_colour: [1.0, 0.5, 0.25], haze: 0.02, haze_from: 80}
+sky:
+  share: 1.0
+  # Smoke above, red and orange near the ground.
+  zenith: [0.11, 0.1, 0.12]
+  horizon: [1.0, 0.34, 0.1]
+  blend: 0.3
+  warm: [1.7, 0.6, 0.15]
+  warm_share: 0.7
+  warm_height: 0.25
+  halo: 0.4
+  halo_colour: [1.0, 0.45, 0.15]
+  cloud_sun: [0.9, 0.42, 0.22]
+  cloud_shade: [0.12, 0.08, 0.08]
+  haze: 0.05
+  haze_from: 80
 relight:
   sun: [2.7, 1.25, 0.5]
   # From behind most cameras.
@@ -26,3 +40,4 @@ relight:
   reach: 1.4
   # The share of the horizon's hue in the scene's own mist, which is green.
   mist: 0.9
+bounce: {on: true}

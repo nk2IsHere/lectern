@@ -18,12 +18,16 @@ adv_badlandsTownExcavated: {mood: lamp_room}
 adv_badlandsTownExcavatedDawn: {mood: golden_ruins, relight: {own_hue: 0.6, rich: 1.2}}
 adv_beaconTown: {mood: bright_morning}
 adv_beaconTownAlley: {mood: lamp_night}
-adv_beaconTownDamaged: {mood: clear_noon}
-adv_beaconTownMapShopTwisted: {mood: clear_noon}
+adv_beaconTownDamaged: {mood: red_dusk}
+adv_beaconTownMapShop: {mood: cave}
+adv_beaconTownMapShopTwisted: {mood: cave}
 adv_beaconTownOutskirts: {mood: bright_morning}
 adv_beaconTownRebuilt: {mood: lamp_night}
-adv_beaconTownTwisted: {mood: clear_noon}
+adv_beaconTownTwisted: {mood: golden_hour, light: {sun_tint: [1.3, 1.0, 0.65]}, fog: {sun: 3.0}, sky: {zenith: [0.1, 0.075, 0.3], horizon: [0.95, 0.52, 0.22], blend: 0.2, warm: [1.0, 0.5, 0.12], cloud_sun: [1.3, 0.9, 0.6], cloud_shade: [0.5, 0.36, 0.5]}}
 adv_beaconTownTwistedNight: {mood: lamp_night}
+adv_caveWonders: {mood: cave}
+adv_caveWonders205: {mood: cave}
+adv_caveWondersTunnels: {mood: cave}
 adv_creepyGraveyardTrap: {mood: lamp_room, light: {blocks: 0.5}}
 adv_creepyMansionBasement: {mood: lamp_room}
 adv_creepyMansionExterior: {mood: swamp_night, relight: {sun: [0.5, 1.25, 0.95], bounce: 0.8, toward: [-0.27, 0.6, -0.75]}}
@@ -54,21 +58,43 @@ adv_labMesaInterior: {mood: lamp_room, relight: {rich: 1.1}}
 adv_labMesaUnderground: {mood: lamp_room}
 adv_magnusCourtyard: {mood: scorched_town}
 adv_magnusInterior: {mood: lamp_room, light: {blocks: 0.3}, relight: {reach: 0.8}}
+adv_nextTimeOnMC201: {mood: late_hall}
+adv_nextTimeOnMC202: {mood: cave}
 adv_nextTimeOnMC203: {mood: open_hall}
 adv_nextTimeOnMC204: {mood: open_hall}
 adv_orderHallTreasureRoom: {mood: bright_town, relight: {toward: [0.68, 0.73, 0.02], own_hue: 0.5, bounce: 0.12, most: 0.3}}
 adv_orderHallTreasureRoom108: {mood: bright_town, relight: {toward: [0.51, 0.62, 0.53], own_hue: 0.5, bounce: 0.4, most: 0.5}}
 adv_orderHallTreasureRoom201: {mood: open_hall}
-adv_orderHallTreasureRoomNight201: {fog: {sun: 8.0, lamps: 2.0}}
+adv_orderHallTreasureRoomNight201: {mood: lamp_night}
 adv_portalHallway: {mood: lamp_room}
 adv_portalHallway108: {mood: lamp_room, light: {blocks: 0.22}, relight: {rich: 1.5}}
-adv_previouslyOnBeaconTown201: {mood: clear_noon}
-adv_previouslyOnBeaconTownDamaged202: {mood: clear_noon}
-adv_previouslyOnPrisonMaze: {mood: golden_hour}
-adv_prisonMaze: {mood: golden_hour}
+adv_previouslyOn: {mood: cave}
+adv_previouslyOn205: {mood: cave}
+adv_previouslyOnBeaconTown201: {mood: red_dusk}
+adv_previouslyOnBeaconTownDamaged202: {mood: red_dusk}
+adv_previouslyOnCaveWonders201: {mood: cave}
+adv_previouslyOnMC201: {mood: golden_hour}
+adv_previouslyOnPrisonCellXara: {mood: cave}
+adv_previouslyOnPrisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
+adv_previouslyOnPrisonOffice: {mood: cave}
+adv_previouslyOnPrisonZombieMine203: {mood: cave}
+adv_previouslyOnSeaTempleInteriorCenter201: {mood: cave}
+adv_previouslyOnUnderneathXaraTown: {mood: cave}
+adv_previouslyOnWonderlandHub202: {mood: lamp_night}
+adv_previouslyOnWonderlandSpire202: {mood: lamp_night}
+adv_prisonCellXara: {mood: cave}
+adv_prisonHallway: {mood: cave}
+adv_prisonMaze: {mood: red_dusk, fog: {density: 0.0004, scene_share: 0.05, sun: 2.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
+adv_prisonMushRoom: {mood: cave}
+adv_prisonOffice: {mood: cave}
+adv_prisonZombieMine: {mood: cave}
 adv_rivalTown: {mood: golden_hour}
+adv_rivalTownTreasureRoom: {mood: late_hall, bounce: {strength: 0.5}}
 adv_seaTempleExterior: {mood: deep_sea}
-adv_seaTempleOcean: {mood: lamp_night}
+adv_seaTempleInterior: {mood: cave}
+adv_seaTempleInteriorCenter: {mood: cave}
+# Open water by moonlight, without lamps that could light the characters.
+adv_seaTempleOcean: {mood: lamp_night, light: {rig: 1.05, faces: 1.0, sun: 1.8}, fog: {scene_share: 0, density: 0.0003, ambient: 0}, exposure: {compensation: 0.1}, sky: {zenith: [0.0012, 0.005, 0.017], horizon: [0.006, 0.05, 0.08], blend: 0.14, stars: 3.5, haze: 0}}
 adv_skylandSpeakeasy: {mood: lamp_room}
 adv_skylandThroneRoom:
   mood: bright_town
@@ -108,26 +134,45 @@ adv_sorenValley: {mood: storm_dusk, relight: {toward: [-0.45, 0.24, 0.86]}}
 adv_sorenValley104: {mood: storm_dusk, relight: {toward: [-0.4, 0.3, 0.87]}}
 adv_sorenValleyDestroyed: {mood: storm_dusk, sky: {zenith: [0.09, 0.12, 0.3], horizon: [0.62, 0.4, 0.45]}, relight: {sun: [2.6, 1.3, 0.6], toward: [-0.4, 0.26, 0.88]}}
 adv_templeHub: {mood: golden_ruins, relight: {toward: [-0.45, 0.36, 0.82]}}
+adv_templeHub204: {mood: lamp_night, fog: {scene_share: 0}, light: {rig: 0.85}, sky: {zenith: [0.002, 0.007, 0.03], horizon: [0.008, 0.035, 0.085]}}
 adv_templeHubDusk:
   mood: golden_ruins
   sky: {zenith: [0.06, 0.2, 0.44], horizon: [0.95, 0.56, 0.4], blend: 0.1, warm: [1.2, 0.48, 0.17], warm_share: 0.85, cloud_sun: [1.2, 0.82, 0.62], cloud_shade: [0.55, 0.42, 0.5]}
   relight: {sun: [3.4, 1.85, 0.75], toward: [0.33, 0.34, 0.88]}
 adv_templeHubInterior: {mood: lamp_room}
 adv_templeHubNight: {mood: moon_night}
+adv_terminalControlCenter: {mood: cave}
+adv_terminalMontage: {mood: cave, fog: {density: 0, scene_share: 0}, light: {ambient: [1.2, 1.25, 1.35]}}
 adv_theEndMansionLab: {mood: lamp_room}
-adv_towerTwisted: {mood: clear_noon}
+adv_towerOfficeTwisted: {mood: late_hall, light: {sun: 1.2, sun_tint: [1.1, 1.0, 0.8], blocks: 0.8}, sky: {share: 0, halo: 0.3}}
+adv_towerPrisonTwisted: {mood: cave}
+adv_towerTwisted: {mood: lamp_night, light: {rig: 1.0, faces: 1.0, sun: 1.6}, exposure: {compensation: 0}, sky: {zenith: [0.004, 0.032, 0.055], horizon: [0.02, 0.11, 0.15], stars: 1.0, cloud_sun: [0.1, 0.24, 0.3], cloud_shade: [0.02, 0.07, 0.1]}}
 adv_townFair: {mood: fair_night}
 adv_townFairDestroyed: {mood: fair_night}
 adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, relight: {faces_tint: 0}}
 adv_townFairHallBackstage: {mood: lamp_room}
+adv_underneathAdminCabin: {mood: cave}
+adv_underneathCliffs: {mood: cave}
+adv_underneathFredTown: {mood: cave}
+adv_underneathRoad: {mood: cave}
+adv_underneathRomeoChallenge: {mood: cave}
+adv_underneathRomeoTown: {mood: cave}
+adv_underneathTower: {mood: cave}
+adv_underneathXaraTown: {mood: cave}
 adv_villagePyramidBeacon: {mood: bright_town, relight: {toward: [0.72, 0.53, -0.44]}}
 adv_villagePyramidBeacon105: {mood: bright_town, relight: {toward: [0.6, 0.5, -0.62]}}
 adv_wilderness: {mood: violet_evening, relight: {toward: [-0.64, 0.47, 0.6]}}
 adv_wildernessMine: {mood: lamp_room, light: {blocks: 0.7}, relight: {rich: 1.6}}
 adv_wildernessTile: {mood: fair_night}
 adv_witherstormInterior: {mood: lamp_room}
-adv_wonderland: {mood: lamp_night}
-adv_wonderlandForest: {mood: lamp_night}
+adv_wonderland: {mood: lamp_night, light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}, exposure: {compensation: 0.25}, sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}}
+adv_wonderlandForest: {mood: lamp_night, light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}, exposure: {compensation: 0.25}, sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}}
+adv_wonderlandHub: {mood: lamp_night}
+adv_wonderlandRideA: {mood: cave}
+adv_wonderlandRideB: {mood: cave}
+adv_wonderlandRideC: {mood: cave}
+adv_wonderlandRollercoaster: {mood: cave}
+adv_wonderlandSpire: {mood: lamp_night}
 adv_worldChickenZombie:
   mood: violet_evening
   sky: {zenith: [0.34, 0.06, 0.42], horizon: [0.2, 0.36, 0.06], warm: [0.3, 0.5, 0.08], warm_share: 0.05, haze: 0.02}

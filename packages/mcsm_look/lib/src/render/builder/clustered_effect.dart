@@ -228,13 +228,16 @@ String clusteredVertexInterface({
   return b.toString();
 }
 
-/// The block, the textures and the sampler of a look's probes in a pixel
-/// stage.
+/// The block, the textures and the sampler of a look's light of the
+/// surroundings in a pixel stage.
 const probeInterface = '''
 uniform Probes {} Bounce;
 uniform textureBuffer giProbes;
 uniform texture2D giIrradiance;
 uniform texture2D giDistance;
+uniform utexture3D giCells;
+uniform texture2D giSides;
+uniform texture2D giSidesLamps;
 uniform sampler s13;
 #define giIrradiance_S s13
 #define giDistance_S s13
@@ -255,12 +258,13 @@ String clusteredPixelInterface({
   bool air = false,
   bool glass = false,
   bool bounce = false,
+  bool ambient = false,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
     'uniform BufferScene {} Scene;\n'
     'uniform BufferLightEnv {} LightEnv;\n'
-    '${enlighten ? '' : 'uniform BufferLightAmbient {} LightAmbient;\n'}'
+    '${enlighten && !bounce && !ambient ? '' : 'uniform BufferLightAmbient {} LightAmbient;\n'}'
     '${cinematic ? 'uniform BufferLightCin {} LightCin;\n' : ''}'
     '${environment ? 'uniform BufferLightEnvData_High {} LightEnvDataHigh;\n' : ''}'
     'uniform BufferObject {} Object;\n'

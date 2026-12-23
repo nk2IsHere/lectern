@@ -240,14 +240,14 @@ extension _TtAgentDraws on LookPasses {
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final diffuse = _diffuseOf(a, look, tt);
-      final part = _skyPartOf(diffuse, kind);
+      final part = _skyPartOf(diffuse, kind, mesh);
       // The layers over the dome have the same sky as the dome behind them.
       if (part == SkyPart.dome && kind != DrawBlend.opaque) continue;
       final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
       final ps = part != SkyPart.none
           ? LookPrograms.sky
           : lit
-          ? LookPrograms.sunlit
+          ? _sunlit!.program
           : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
@@ -287,7 +287,7 @@ extension _TtAgentDraws on LookPasses {
             emissiveKey: emissiveKey,
           ),
         );
-        _putSurface(base, diffuse);
+        _putSurface(base, diffuse, mesh);
         _constants[(a.name, mesh)] = (
           look: look,
           textureEpoch: look.textureEpoch,
@@ -306,6 +306,7 @@ extension _TtAgentDraws on LookPasses {
       final st = _setState(a.name, mesh, base.length);
       final params = st.params;
       _putParams(st, base, bounds.idOf(o));
+      if (part == SkyPart.dome) _domeParams = params;
       giveRole(_frameBlocks, st.paramsRole, st.paramsBytes);
       paramsOf.add((
         params: params,
@@ -360,7 +361,8 @@ extension _TtAgentDraws on LookPasses {
       );
       final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
       final textures = lit ? _sunlitTextures(shipped) : shipped;
-      final samplers = _samplers[tt] ??= _setSamplers(tt);
+      final own = _samplers[tt] ??= _setSamplers(tt);
+      final samplers = lit ? _sunlitSamplers(own) : own;
       final DrawPlan draw;
       final keptDraw = st.draw;
       if (keptDraw != null &&
@@ -668,6 +670,7 @@ extension _TtSetDraws on LookPasses {
         'MaterialParams': st.paramsRole.block,
         'Sunlit': ?sunlit?.role.block,
         'Lamps': ?sunlit?.lamps.role.block,
+        if (sunlit?.light.around != null) 'Probes': BounceLight.role.block,
         'LookSky': ?sky,
       },
       textures: textures,

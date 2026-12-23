@@ -31,7 +31,7 @@ FramePlan _frame(SkyValues values) {
     )
     ..[FrameInput.sceneColour] = const TargetTexture('scene')
     ..[FrameInput.depth] = const TargetTexture('depth');
-  f.light.sky = values.paint?..aim(0, 1, 0, shown: true, fades: false);
+  f.light.sky = values.paintOf('adv_one')?..aim(0, 1, 0, shown: true);
   VibrantSky().add(f);
   return c.plan;
 }
@@ -52,8 +52,11 @@ void main() {
     final block = draw.pixelResources.blocks['Sky']!;
     final rows = {for (final b in record.blocks) b.name: b.rows};
     expect(plan.frameBlocks[block]!.length, rows['Sky']! * 16);
-    expect(SkyValues().paint, isNull);
-    expect((SkyValues()..haze = 1).paint!.bytes.length, rows['LookSky']! * 16);
+    expect(SkyValues().paintOf(''), isNull);
+    expect(
+      (SkyValues()..haze = 1).paintOf('')!.bytes.length,
+      rows['LookSky']! * 16,
+    );
   });
 
   test('the haze and the sides follow their names', () {
@@ -61,7 +64,7 @@ void main() {
       ..haze = 0.5
       ..hazeFrom = 30
       ..warmWidth = 90;
-    final sky = values.paint!;
+    final sky = values.paintOf('')!;
     // Half of the light is left after 100 metres, and half of the warm colour
     // at a right angle to the sun.
     expect(sky.values[14] * 100, closeTo(0.6931, 1e-3));

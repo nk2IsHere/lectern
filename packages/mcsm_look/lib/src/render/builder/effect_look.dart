@@ -18,6 +18,7 @@ import 'mesh_draws.dart' show forgetMeshDraws;
 import 'post_color_draws.dart' show framePostOfExe;
 import 'post_draws.dart';
 import 'sky_disc.dart' show discMoves;
+import 'sky_light.dart';
 
 /// Gives [passes] the surfaces of its look and the light of [source]'s shown
 /// scene. Other surfaces than the last frame's make every draw anew.
@@ -236,7 +237,8 @@ void _fill(BuildFrame f, LookInputs i, int frame, {bool listing = false}) {
     final l = i.light, d = l.disc;
     final shown = d[0] != 0 || d[1] != 0 || d[2] != 0;
     final to = shown ? d : l.keyDirection;
-    sky.aim(to[0], to[1], to[2], shown: shown, fades: false);
+    if (!listing) takeDomeLight(f, sky);
+    sky.aim(to[0], to[1], to[2], shown: shown);
     l.sky = sky;
     i.blockOf(SkyPaint.role, sky.bytes);
   }
@@ -258,6 +260,7 @@ List<PassPlan> lookListing(BuildFrame f) {
   final inputs = LookInputs();
   _fill(f, inputs, 0, listing: true);
   look.passes
+    ..beforeScene(inputs)
     ..afterOpaque(inputs)
     ..beforePost(inputs);
   _sceneOf(c);

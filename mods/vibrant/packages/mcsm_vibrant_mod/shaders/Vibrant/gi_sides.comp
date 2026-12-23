@@ -1,0 +1,100 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// Gathers the light that comes to the open sides of the cells from their
+// surroundings. Each side sends rays over its half of the space. A ray takes the
+// light that leaves the side it meets, of the last update, or that of the sky.
+// The light is kept in two parts. The lamps that the scene's lightmaps hold
+// give the second one, which a surface with a lightmap leaves out.
+precision highp float;
+precision highp int;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+#include "Gi/bodies/probe_block.glsl"
+#include "Vibrant/bodies/bounce_block.glsl"
+
+// rgb the light that comes to a side from the scene. w is 1 with the share of
+// the open in what the side sees, and 0 for a side without light so far
+uniform texture2D giSides; // t0
+// rgb that of the lamps of the lightmaps with their bounces
+uniform texture2D giSidesLamps; // t1
+// rgb the light that leaves a side, by the same two parts
+uniform texture2D giSidesOut; // t2
+uniform texture2D giSidesLampsOut; // t3
+layout(rgba16f) uniform writeonly image2D giSidesNew;
+
+#include "Vibrant/bodies/bounce_march.glsl"
+
+// The light of the lamps straight on a side, those of the scene and of the
+// lightmaps.
+void direct(vec3 p, vec3 n, out vec3 scene, out vec3 held) {
+  scene = held = vec3(0.0);
+  int count = int(cb0.zenith.w);
+  for (int i = 0; i < count; i++) {
+    vec3 towards;
+    float away;
+    vec3 light = lampAt(i, p, towards, away) * dot(n, towards);
+    if (max(light.r, max(light.g, light.b)) < 0.002) continue;
+    light *= lampSeen(p, towards, away);
+    if (cb0.lamps[4 * i + 3].z > 0.5) held += light;
+    else scene += light;
+  }
+}
+
+void main() {
+  int at = int(gl_GlobalInvocationID.x);
+  if (float(at) >= cb0.update.y) return;
+  uint side = (uint(cb0.update.x) + uint(at)) % cb0.cells.z;
+  uint word = voxels.words[cb0.cells.y + side];
+  uint c = word & 0xfffffffu;
+  int k = int(word >> 28);
+  uvec3 n = uvec3(cb4.voxelCounts.xyz);
+  vec3 place = vec3(c % n.x, (c / n.x) % n.y, c / (n.x * n.y)) + 0.5;
+  vec3 out_ = vec3(SIDES[k]);
+  vec3 u = k < 2 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), v = cross(out_, u);
+  vec4 noise = sideNoise(side, cb0.turn.x);
+  vec3 start = place + out_ * 0.505 + (u * (noise.z - 0.5) + v * (noise.w - 0.5)) * 0.9;
+
+  vec3 scene = vec3(0.0), held = vec3(0.0);
+  int rays = int(cb0.update.z);
+  float sky = 0.0;
+  for (int r = 0; r < rays; r++) {
+    // The directions by the cosine to the side, in layers.
+    float z2 = (float(r) + noise.x) / float(rays), turn = 6.2831853 * fract(float(r) * 0.6180339887 + noise.y);
+    float flat_ = sqrt(z2);
+    vec3 dir = normalize(out_ * sqrt(max(1.0 - z2, 0.0001)) + (u * cos(turn) + v * sin(turn)) * flat_);
+    Meets m = marchCells(start, dir, 1e9);
+    if (m.away < 0.0) {
+      scene += m.tint * bounceSky(dir);
+      sky += step(0.0, dir.y);
+    } else if (m.side >= 0) {
+      ivec2 texel = sideTexel(m.side);
+      scene += m.tint * texelFetch(giSidesOut, texel, 0).rgb;
+      held += m.tint * texelFetch(giSidesLampsOut, texel, 0).rgb;
+      // Far ground under the sky belongs to the open too. Close blocks do not,
+      // which show their colour in the shade beside them.
+      float seen = texelFetch(giSides, texel, 0).w - 1.0;
+      sky += smoothstep(2.0, 8.0, m.away * cb4.voxelOrigin.w) * smoothstep(0.2, 0.5, seen);
+    }
+  }
+  // The brightness of a white side, thus without pi.
+  scene /= float(rays);
+  held /= float(rays);
+
+  vec3 lit, lamps;
+  direct(cb4.voxelOrigin.xyz + start * cb4.voxelOrigin.w, out_, lit, lamps);
+  uvec3 cell = uvec3(place);
+  uint mark = voxels.words[cell.x + n.x * (cell.y + n.y * cell.z)] >> 8, colours = markWord(mark, 0u);
+  vec3 albedo = markColour(colours);
+  float emits = float(colours >> 24) / 255.0;
+
+  ivec2 texel = sideTexel(int(side));
+  float now = cb0.update.w;
+  vec4 old = texelFetch(giSides, texel, 0);
+  // A side without light so far takes the new one whole.
+  if (old.w < 0.5) now = 1.0;
+  vec3 a = mix(old.rgb, scene, now), b = mix(texelFetch(giSidesLamps, texel, 0).rgb, held + lamps, now);
+  vec3 outA = mix(texelFetch(giSidesOut, texel, 0).rgb, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now);
+  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, 1.0 + mix(max(old.w - 1.0, 0.0), sky / float(rays), now)));
+  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 1), vec4(b, 1.0));
+  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 2), vec4(outA, 1.0));
+  imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 3), vec4(albedo * b, 1.0));
+}

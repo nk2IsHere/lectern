@@ -83,6 +83,14 @@ Uint8List _floor(String texture, {String? alphaMode}) {
 Float32List _at(double height) =>
     Float32List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, height, 0, 1]);
 
+const _materials = '''
+fallback: {roughness: 0.9}
+materials:
+  - {match: ['*sky*'], light: shipped}
+  - {match: ['tile_lamp*'], emissive: 4, from: 0.2}
+  - {match: ['tile_glass*'], glass: {reflectance: 0.05}}
+''';
+
 void main() {
   late Directory tmp;
   setUp(() {
@@ -96,63 +104,126 @@ void main() {
     mesh('glass', _floor('tile_glassA', alphaMode: 'BLEND'));
     mesh('sky', _floor('obj_skydomeA'));
     mesh('skM1_jesse', _floor('tile_stone'));
-    File('${tmp.path}/look/materials.yml').writeAsStringSync('''
-fallback: {roughness: 0.9}
-materials:
-  - {match: ['*sky*'], light: shipped}
-  - {match: ['tile_lamp*'], emissive: 4, from: 0.2}
-''');
+    File('${tmp.path}/look/materials.yml').writeAsStringSync(_materials);
     File('${tmp.path}/look/bounce.yml').writeAsStringSync('''
-defaults: {bounce: {settle: 3, day: 1, zenith: [0, 0, 1]}}
-scenes: {adv_other: {bounce: {view: 1}}}
+defaults: {bounce: {on: true, day: 1, sky: 0.5, strength: 0.8, zenith: [0, 0, 1], horizon: [1, 1, 1]}}
+scenes:
+  adv_other: {bounce: {view: 1}}
+  adv_off: {bounce: {on: false}}
 ''');
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
   BounceSet set(List<(String, double)> meshes) => (
+    scene: 'adv_one',
     folder: tmp.path,
     meshes: [for (final (stem, y) in meshes) (stem: stem, world: _at(y))],
-    materials: '${tmp.path}/look/materials.yml',
+    materialsText: _materials,
     box: null,
     cells: 8000,
     probes: 64,
   );
 
-  test('the copy has the solid blocks of the sets alone', () {
-    final v = buildBounceVolume(
-      set([('floor', 0), ('lamp', 4), ('glass', 6), ('sky', 90)]),
-    )!;
-    // The sky and the glass would make the grid higher.
-    expect(v.origin.y + v.ny * v.cell, inInclusiveRange(4, 5));
-    int emission(double y) {
-      final at = ((y - v.origin.y) / v.cell).floor();
-      return v.voxels[2 * (9 + v.nx * (at + v.ny * 9)) + 1] >> 24;
-    }
+  /// The first word of the mark at [x], [y], [z], or null for a cell without.
+  int? markAt(BounceGrid g, double x, double y, double z) {
+    final cx = ((x - g.origin.x) / g.cell).floor();
+    final cy = ((y - g.origin.y) / g.cell).floor();
+    final cz = ((z - g.origin.z) / g.cell).floor();
+    final mark = g.words[cx + g.nx * (cy + g.ny * cz)] >> 8;
+    return mark == 0 ? null : g.words[g.marksAt + (mark - 1) * 2];
+  }
 
-    expect(emission(0), 0);
+  test('a cell lies just inside of its surface and lines up with it', () {
+    final g = buildBounceCopy(set([('floor', 0.25), ('lamp', 4.25)]))!.grid;
+    expect(g.cell, 0.5);
+    // The border of a cell is at the height of the floor.
+    final at = (0.25 - g.origin.y) / g.cell;
+    expect(at, closeTo(at.roundToDouble(), 1e-4));
+    expect(markAt(g, 4.1, 0.3, 4.1), isNull);
+    expect(markAt(g, 4.1, 0.1, 4.1)! >> 24, 0);
     // The square root of 4 / 16 in a byte.
-    expect(emission(4), 128);
-    expect(buildBounceVolume(set([('skM1_jesse', 0), ('none', 0)])), isNull);
+    expect(markAt(g, 4.1, 4.1, 4.1)! >> 24, 128);
+    // A floor of 16 by 16 cells has an open side above and one below each.
+    expect(g.sides, greaterThanOrEqualTo(2 * 2 * 16 * 16));
+  });
+
+  test('a pane has a mark without sides and the sky has none', () {
+    final g = buildBounceCopy(
+      set([('floor', 0), ('glass', 2), ('lamp', 4), ('sky', 90)]),
+    )!.grid;
+    // The sky would make the cells higher.
+    expect(g.origin.y + g.ny * g.cell, lessThan(9));
+    final pane = g.words.sublist(g.marksAt, g.sidesAt);
+    expect([
+      for (var i = 1; i < pane.length; i += 2) pane[i],
+    ], contains(BounceGrid.glass));
+    expect(buildBounceCopy(set([('skM1_jesse', 0), ('none', 0)])), isNull);
+  });
+
+  test('the played part of a scene leaves out its far agents', () {
+    final places = [
+      for (var i = 0; i < 40; i++) [i.toDouble(), 2.0, i / 2],
+      [900.0, 300.0, 900.0],
+      [0.0, 0.0, 0.0],
+    ];
+    final box = playedBox(places)!;
+    expect(box[3], lessThan(60));
+    expect(box[0], lessThan(0));
+    expect(playedBox(places.take(4)), isNull);
   });
 
   test('the shipped values are read and a wrong one gives its place', () {
-    final shipped = File('../../look/bounce.yml').readAsStringSync();
-    expect(BounceValues.read(shipped, 'adv_none').box, isNull);
-    expect(BounceValues.read(shipped, 'adv_none').view, 0);
+    String text(String file) => File('../../look/$file').readAsStringSync();
+    BounceValues of(String scene) =>
+        VibrantValues.read(text, scene, displayValues: false).bounce;
+    expect(of('adv_none').on, isFalse);
+    expect(of('adv_none').box, isNull);
+    expect(of('adv_none').view, 0);
+    final hall = of('adv_rivalTownTreasureRoom');
+    expect(hall.on, isTrue);
+    expect(hall.box, hasLength(6));
     expect(
-      BounceValues.read(shipped, 'adv_rivalTownTreasureRoom').box,
-      hasLength(6),
-    );
-    expect(
-      () => BounceValues.read('defaults: {bounce: {sky: 1}}', ''),
+      () => VibrantValues.read(
+        (f) => f == 'bounce.yml' ? 'defaults: {bounce: {skies: 1}}' : '',
+        '',
+        displayValues: false,
+      ),
       throwsA(
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          contains('defaults.bounce.sky'),
+          contains('defaults: bounce.skies'),
         ),
       ),
     );
+  });
+
+  test('a cut scene comes back from the disk as it was', () async {
+    final cut = set([('floor', 0), ('lamp', 4)]);
+    var free = 1000;
+    final store = BounceStore(
+      '${tmp.path}/store',
+      freeBytes: (_) async => free,
+    );
+    // A nearly full disk keeps nothing.
+    await loadBounceCopy(cut, store);
+    expect(Directory(store.root).existsSync(), isFalse);
+    free = 6 * 1024 * 1024 * 1024;
+    final made = (await loadBounceCopy(cut, store))!;
+    final name = BounceStore.nameOf(cut);
+    final read = store.read(name)!;
+    expect(read.grid.words, made.grid.words);
+    expect(read.grid.origin, made.grid.origin);
+    expect(read.grid.sides, made.grid.sides);
+    expect(read.probes.probes, made.probes.probes);
+    expect(read.probes.probeOrigin, made.probes.probeOrigin);
+    // Other meshes have another file, and a broken file gives no copy.
+    expect(name, matches(r'^adv_one-[0-9a-f]{16}$'));
+    expect(BounceStore.nameOf(set([('floor', 0), ('lamp', 5)])), isNot(name));
+    final file = File('${store.root}/cells-${BounceStore.version}/$name.z');
+    file.writeAsBytesSync(file.readAsBytesSync().sublist(0, 40));
+    expect(store.read(name), isNull);
+    expect((await loadBounceCopy(cut, store))!.grid.words, made.grid.words);
   });
 
   group('the frames', () {
@@ -161,6 +232,23 @@ scenes: {adv_other: {bounce: {view: 1}}}
     late LookInputs inputs;
     final slots = FrameSlots(), screens = DrawKeep();
     var frame = 0;
+    // The brightness of the lamp of the frame.
+    var dim = 1.0;
+
+    VibrantValues moodOf(String scene) => VibrantValues.read(
+      (f) => f == 'bounce.yml'
+          ? File('${tmp.path}/look/$f').readAsStringSync()
+          : '',
+      scene,
+      displayValues: false,
+    );
+    BounceLight? lightOf(String scene) =>
+        bounce.lightOf(scene, moodOf(scene).bounce);
+
+    /// The numbers that the surfaces read in [plan].
+    Float32List shownIn(FramePlan plan) => Float32List.fromList(
+      Float32List.sublistView(plan.frameBlocks[BounceLight.role.block]!),
+    );
 
     FramePlan next({bool now = true, String scene = 'adv_one'}) {
       final c = FrameContext(
@@ -193,33 +281,75 @@ scenes: {adv_other: {bounce: {view: 1}}}
       final l = inputs.light;
       // A lamp of the frame, then one of the lightmaps.
       l.sources
+        ..fillRange(4, 7, dim)
+        ..fillRange(20, 23, 1)
         ..[3] = 5
         ..[14] = 0
         ..[16 + 3] = 6
         ..[16 + 14] = 1;
       l.lampCount = 2;
-      if (now) bounce.loadNow(inputs);
+      final mood = moodOf(scene);
+      if (now) bounce.loadNow(inputs, mood.bounce);
       bounce
-        ..update(inputs)
+        ..update(inputs, mood)
         ..view(inputs);
       return c.plan;
     }
 
     setUp(() {
-      bounce = VibrantBounce('${tmp.path}/look')
+      bounce = VibrantBounce('${tmp.path}/look', store: '${tmp.path}/store')
         ..optionsChanged(const {vibrantBounceKey: 'medium'});
       inputs = LookInputs();
+      dim = 1;
     });
 
-    test('have no pass without the option', () {
-      bounce.optionsChanged(const {});
+    test('have no pass without the option or in a mood without it', () {
+      expect(next(scene: 'adv_off').passes, isEmpty);
+      expect(lightOf('adv_off'), isNull);
+      bounce.optionsChanged(const {vibrantBounceKey: 'off'});
       expect(next().passes, isEmpty);
-      expect(bounce.lightOf('adv_one'), isNull);
+      expect(lightOf('adv_one'), isNull);
+    });
+
+    test('keep the light of the scene until its cells are there', () {
+      // The surfaces have their programs from the first frame on.
+      final waits = lightOf('adv_late');
+      expect(waits, isNotNull);
+      final plan = next(now: false, scene: 'adv_late');
+      expect(plan.passes, isEmpty);
+      expect(shownIn(plan), everyElement(0));
+      final version = bounce.version;
+      // It then fades in over a second.
+      final shown = [
+        for (var i = 0; i < 80; i++) shownIn(next(scene: 'adv_late'))[20],
+      ];
+      expect(bounce.version, version + 1);
+      expect(lightOf('adv_late'), isNot(same(waits)));
+      expect(shown.first, lessThan(0.01));
+      for (var i = 1; i < shown.length; i++) {
+        expect(shown[i] - shown[i - 1], inInclusiveRange(0, 0.03));
+      }
+      expect(shown.last, 1);
+    });
+
+    test('show the light at once in a scene whose cells are there', () {
+      next(scene: 'adv_ready');
+      bounce = VibrantBounce('${tmp.path}/look', store: '${tmp.path}/store')
+        ..optionsChanged(const {vibrantBounceKey: 'medium'});
+      inputs = LookInputs();
+      final light = lightOf('adv_ready');
+      final version = bounce.version;
+      final f = shownIn(next(scene: 'adv_ready'));
+      expect((f[19], f[20]), (0.5, 1));
+      expect(f[41], closeTo(0.8, 1e-6));
+      expect(bounce.version, version);
+      expect(lightOf('adv_ready'), same(light));
     });
 
     test('bind what the programs declare', () {
       final plan = next(scene: 'adv_other');
-      expect(plan.passes, hasLength(3 * 3 + 1));
+      // The cells, two rounds over the sides, the probes and the view.
+      expect(plan.passes, hasLength(1 + 2 * 5 + 1));
       for (final p in plan.passes) {
         final (id, r) = switch (p) {
           DispatchPlan(:final shader, :final resources) => (shader, resources),
@@ -240,26 +370,31 @@ scenes: {adv_other: {bounce: {view: 1}}}
       }
     });
 
-    test('settle a new scene, then update once and keep the light', () {
-      final version = bounce.version;
+    test('settle a new scene, then rest and keep the light', () {
+      next(now: false);
       final first = next();
-      expect(first.passes, hasLength(9));
-      final light = bounce.lightOf('adv_one')!;
-      expect(bounce.version, isNot(version));
-      expect(bounce.lightOf('adv_two'), isNull);
-      final d = first.passes.first as DispatchPlan;
+      expect(first.passes, hasLength(1 + 6 * 5));
+      final light = lightOf('adv_one')!;
+      expect(lightOf('adv_off'), isNull);
+      final d = first.passes[1] as DispatchPlan;
       final lamps = first.frameBlocks[d.resources.blocks['Bounce']!]!;
       final f = lamps.buffer.asFloat32List(lamps.offsetInBytes);
       expect((f[2], f[3]), (1, 2));
       // The lamp of the lightmaps comes first.
-      expect((f[16 + 3], f[32 + 3]), (6, 5));
+      expect((f[28 + 3], f[44 + 3]), (6, 5));
       var plan = first;
-      for (var i = 0; i < 60 && plan.passes.length > 3; i++) {
+      for (var i = 0; i < 400 && plan.passes.isNotEmpty; i++) {
         plan = next();
       }
-      expect(plan.passes, hasLength(3));
-      expect(bounce.lightOf('adv_one'), same(light));
-      expect(next().passes.first, same(plan.passes.first));
+      expect(plan.passes, isEmpty);
+      expect(lightOf('adv_one'), same(light));
+      // Another light starts them again.
+      dim = 0.1;
+      plan = next();
+      for (var i = 0; i < 40 && plan.passes.isEmpty; i++) {
+        plan = next();
+      }
+      expect(plan.passes, isNotEmpty);
     });
   });
 }

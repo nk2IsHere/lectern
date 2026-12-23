@@ -443,7 +443,7 @@ Environment _environment(BuildFrame f, SceneAgent a) {
           f,
           a,
           skyFogSlot,
-          () => Environment.fromKeys(a.keys, fogOf: sky.fogOf),
+          () => Environment.fromKeys(a.keys, tint: sky.tintFog),
         );
 }
 

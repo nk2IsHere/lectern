@@ -31,3 +31,4 @@ relight:
   lamp_hue: 0.55
   reach: 1.2
   mist: 0.6
+bounce: {on: true}

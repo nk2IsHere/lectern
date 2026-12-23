@@ -39,6 +39,11 @@ abstract class FrameLookPasses {
   /// the values.
   LookGrade? get grade => null;
 
+  /// Prepares for a scene that opens later, whose first frame has the inputs
+  /// [f] without a camera's light. The passes that it adds are never drawn. The
+  /// runner makes their programs ready.
+  void beforeScene(LookInputs f) {}
+
   /// Adds the passes before the scene's surfaces draw, such as the updates of
   /// the probes that light them (SurfaceLight.bounce). The frame has the
   /// camera, the light and the shadow maps by then and no colour yet. A frame

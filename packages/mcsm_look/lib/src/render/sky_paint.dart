@@ -33,6 +33,7 @@ final class SkyPaint {
     this.clouds = false,
     List<double> cloudSun = const [1, 1, 1],
     List<double> cloudShade = const [1, 1, 1],
+    this.scene = '',
   }) : _halo = haloStrength,
        _haze = haze {
     void row(int at, List<double> colour, double w) => values
@@ -46,21 +47,120 @@ final class SkyPaint {
     row(6, disc, stars);
     row(7, cloudSun, clouds ? 1 : 0);
     row(8, cloudShade, 0);
+    _own.setAll(0, values);
     final side = 0.3 * warmShare;
     for (var i = 0; i < 3; i++) {
       final c = horizon[i] + (warm[i] - horizon[i]) * side;
       // alloc: once per mood, the argument of dart:math's functions is a num
-      fog[i] = math.pow(c < 0 ? 0 : c, 1 / 2.2).toDouble();
+      _fog[i] = math.pow(c < 0 ? 0 : c, 1 / 2.2).toDouble();
     }
-    fog[3] = share;
+    final grey = _grey(_fog[0], _fog[1], _fog[2]);
+    for (var i = 0; i < 3; i++) {
+      _fog[i] = grey > 0 ? _fog[i] / grey : 1;
+    }
+    _bright =
+        0.5 *
+        (_grey(zenith[0], zenith[1], zenith[2]) +
+            _grey(horizon[0], horizon[1], horizon[2]));
   }
 
-  /// The colour around the horizon in display values, which the scene's own fog
-  /// takes by the share in the last number.
-  final fog = Float64List(4);
+  /// The scene that the sky is for, whose light on its own dome dims or
+  /// brightens this one ([takeLight]).
+  final String scene;
 
-  /// Returns component [i] of the scene's fog colour [own] in this sky.
-  double fogOf(int i, double own) => own + (fog[i] - own) * fog[3];
+  static double _grey(double r, double g, double b) =>
+      0.3 * r + 0.59 * g + 0.11 * b;
+
+  /// The hue around the horizon in display values with a brightness of 1.
+  final _fog = Float64List(3);
+  double _bright = 0;
+
+  /// Gives the colour [rgb] of the scene's own fog in display values the hue of
+  /// the horizon by the share of this sky. Its brightness stays, thus a scene
+  /// that darkens its fog darkens it here too.
+  void tintFog(List<double> rgb) {
+    final grey = _grey(rgb[0], rgb[1], rgb[2]), share = _own[7];
+    for (var i = 0; i < 3; i++) {
+      final to = _fog[i] * grey;
+      // alloc: a colour of the scene's keys, once per change of it
+      rgb[i] += ((to > 1 ? 1 : to) - rgb[i]) * share;
+    }
+  }
+
+  /// The block's values in the light that the mood was made for, and the
+  /// factors of the frame's light.
+  final _own = Float32List(members.length * 4);
+  final _factor = Float64List(3)..fillRange(0, 3, 1);
+  static const _lit = [0, 1, 2, 5, 7, 8];
+
+  /// What each scene had on its dome when it opened, in red, green and blue,
+  /// and the seconds that it has been open.
+  static final _openings = <String, Float64List>{};
+
+  // alloc-cold: a scene's first frame.
+  static Float64List _open(String scene) => _openings[scene] = Float64List(4);
+
+  /// The seconds in which a scene brings its sky to its light, such as by its
+  /// idle animations.
+  static const _settles = 0.5;
+
+  /// Takes the light [r], [g] and [b] that the scene has on its own dome in this
+  /// frame, [step] seconds after the last one. The scene's opening counts as
+  /// the light that the mood was made for. Nightfall, lightning and a scene that
+  /// turns off its lights thus change this sky as they change the original one.
+  /// A scene that opens dark in the mood of a day counts as a tenth of [scale] times the brightness
+  /// of the mood's sky at least. [power] is that of the sky's brightness over
+  /// the light's.
+  void takeLight(
+    double r,
+    double g,
+    double b, {
+    required double step,
+    double scale = 1,
+    double power = 1,
+  }) {
+    final o = _openings[scene] ?? _open(scene);
+    if (o[3] < _settles) {
+      o
+        ..[0] = r
+        ..[1] = g
+        ..[2] = b
+        ..[3] += step;
+    }
+    final now = _grey(r, g, b), opened = _grey(o[0], o[1], o[2]);
+    final least = 0.1 * _bright * scale;
+    final full = opened > least ? opened : least;
+    var by = full > 0 ? now / full : 1.0;
+    if (by != 1 && power != 1) {
+      // alloc: the argument of dart:math's functions is a num
+      by = math.pow(by, power).toDouble();
+    }
+    // Some nights of the original game have a black sky, which a mood for the
+    // night makes blue.
+    if (opened <= least && _bright < _night && by < 1) by = 1;
+    if (by > _most) by = _most;
+    for (var i = 0; i < 3; i++) {
+      final c = i == 0
+          ? r
+          : i == 1
+          ? g
+          : b;
+      // The change of the hue, by half of it.
+      var hue = 1.0;
+      if (now > 0 && opened > 0 && o[i] > 0) {
+        hue = c / now / (o[i] / opened);
+        hue = 0.5 + 0.5 * (hue > 2 ? 2 : hue);
+      }
+      _factor[i] = by * hue;
+    }
+  }
+
+  /// Half the side of a disc's square, as the tangent of its angle.
+  static const _half = 0.03;
+
+  /// The greatest factor, and the brightness below which a mood's sky is that
+  /// of a night.
+  static const _most = 30.0, _night = 0.15;
 
   /// The members of the block in the order of its rows.
   static const members = [
@@ -89,21 +189,27 @@ final class SkyPaint {
 
   /// Takes the unit direction towards the disc of the sun or the moon, which
   /// has a halo while the scene has it [shown]. Without a disc it is the one
-  /// towards the scene's sun, or zeros. [fades] is true in a frame whose clouds
-  /// take the haze by themselves, since no pass of the look reaches them.
+  /// towards the scene's sun, or zeros. The dome draws the disc of a sun that is
+  /// [placed] away from the scene's own.
   void aim(
     double x,
     double y,
     double z, {
     required bool shown,
-    required bool fades,
+    bool placed = false,
   }) {
+    for (var k = 0; k < _lit.length; k++) {
+      final at = _lit[k] * 4;
+      for (var i = 0; i < 3; i++) {
+        values[at + i] = _own[at + i] * _factor[i];
+      }
+    }
     values
       ..[16] = x
       ..[17] = y
       ..[18] = z
       ..[19] = shown ? _halo : 0
-      ..[35] = fades && _haze > 0 ? 1 : 0;
+      ..[35] = placed ? _half : 0;
   }
 
   /// Whether a material draws [part] in the look's sky.

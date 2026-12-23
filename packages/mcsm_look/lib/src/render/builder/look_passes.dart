@@ -45,6 +45,7 @@ import '../ecs/agent_boxes.dart';
 import '../frame_look.dart';
 import '../frame_source.dart';
 import '../lighting/lamp_places.dart';
+import '../look_light.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
@@ -444,6 +445,9 @@ class LookPasses extends PassSet {
   /// keeps its own and in the other views.
   SkyPaint? _sky;
 
+  /// The constants of the shown dome, which the builder rewrites in place.
+  Float32List? _domeParams;
+
   /// What the builder could not draw as the game asks, each message once.
   @override
   final Set<String> warnings = <String>{};
@@ -749,9 +753,11 @@ class LookPasses extends PassSet {
     // PostColor or anti-aliasing (formats/telltale/visual/materials.md
     // "Passes"), its picture resolved into its own target.
     if (rtt != null) return [...shadows, main, _rttResolve(rtt)];
+    final mod = view || ui || SliceIndex.artRender ? null : look;
     final passes = [
       ...shadows,
       ...sun,
+      if (mod != null) ..._modLookBefore(mod, source),
       main,
       ..._displayPasses(
         frame,
@@ -761,7 +767,7 @@ class LookPasses extends PassSet {
         cam.agent,
         cam.far,
         source.prefs,
-        mod: view || ui || SliceIndex.artRender ? null : look,
+        mod: mod,
         source: source,
         output: output,
         ui: ui,

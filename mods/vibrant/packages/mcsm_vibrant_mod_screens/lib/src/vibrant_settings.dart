@@ -104,20 +104,19 @@ class VibrantSettings extends UiSettingsExtension {
           'Bounce Light',
           values: const ['Off', 'Medium', 'High'],
           index: switch (prefs[vibrantBounceKey]) {
-            'medium' => 1,
+            'off' => 0,
             'high' => 2,
-            _ => 0,
+            _ => 1,
           },
-          defaultIndex: 0,
-          onChanged: (i) => options.setPref(
-            vibrantBounceKey,
-            const [null, 'medium', 'high'][i],
-          ),
+          defaultIndex: 1,
+          onChanged: (i) =>
+              options.setPref(vibrantBounceKey, const ['off', null, 'high'][i]),
           description:
               'Computes the light that blocks throw on each other from the '
-              'sun, the sky and the lamps. Off keeps the light that the '
-              'original game stores for the shade. High follows the light '
-              'faster and takes more of the GPU. Off by default.',
+              'sun, the sky and the lamps, in the scenes that gain by it. Off '
+              'keeps the light that the original game stores for the shade. '
+              'High follows the light faster and takes more of the GPU. '
+              'Medium by default.',
         ),
         UiSettingChoice(
           'vibrantAdaptation',

@@ -9,3 +9,4 @@ sky:
   stars: 0
   halo_colour: [1.0, 0.9, 0.7]
   haze: 0.16
+bounce: {on: true, sky: 1.0}

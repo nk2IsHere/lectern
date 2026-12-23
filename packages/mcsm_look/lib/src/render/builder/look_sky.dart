@@ -10,6 +10,12 @@ final _skyEye = Float64List(3), _skyTo = Float64List(3);
 /// shipped programs leave out.
 final _skyPartAt = _paramAt['fog_params']! * 4 + 2;
 
+/// The floats of MaterialParams with the light from all sides and the factor of
+/// the base texture, and the display value [v] in linear light.
+final _shAt = _paramAt['sh0']! * 4, _diffuseAt = _paramAt['diffuse_color']! * 4;
+// alloc: the argument of dart:math's functions is a num
+double _displayLight(double v) => v <= 0 ? 0 : libm.pow(v, 2.2);
+
 /// The floats of MaterialParams with the colour of the scene's own fog.
 final _fogAt = _paramAt['fog_color']! * 4;
 
@@ -21,26 +27,49 @@ extension _TtSky on LookPasses {
     if (sky == null) return null;
     _skyEye.setAll(0, camera.position);
     final shown = skyDisc(source, _skyEye, _skyTo);
-    if (!shown) {
+    // The disc of a sun that the look has placed stands there.
+    final placed = shown && lit?.light.toward != null;
+    if (!shown || placed) {
       final t = lit?.toward;
       _skyTo
         ..[0] = t?.x ?? 0
         ..[1] = t?.y ?? 0
         ..[2] = t?.z ?? 0;
     }
-    sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown, fades: lit == null);
+    // The dome has one light for all its sides. Its values are those of the last
+    // frame, as the agents of this one are not lit yet.
+    if (_domeParams case final p?) {
+      sky.takeLight(
+        _displayLight(p[_shAt] * p[_diffuseAt]),
+        _displayLight(p[_shAt + 1] * p[_diffuseAt + 1]),
+        _displayLight(p[_shAt + 2] * p[_diffuseAt + 2]),
+        step: source.step,
+      );
+    }
+    sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown, placed: placed);
     final bytes = _slots.roleCopy(SkyPaint.role, sky.bytes);
     giveRole(_frameBlocks, SkyPaint.role, bytes);
     return sky;
   }
 
+  /// The part of the sky that the base texture [texture] stands for on the mesh
+  /// [mesh]. A dome's mesh has sets with the textures of blocks too, which the
+  /// table lists as `<mesh>/<texture>`.
+  SkyPart _skyPart(String texture, String mesh) {
+    final surfaces = _sunlitState.surfaces!;
+    final own = surfaces.valuesOfTexture(texture)?.sky ?? SkyPart.none;
+    if (own != SkyPart.none || !mesh.startsWith('obj_skydome')) return own;
+    // alloc: once per set of a dome made anew
+    return surfaces.valuesOfTexture('$mesh/$texture')?.sky ?? SkyPart.none;
+  }
+
   /// The part of the look's sky that a set with the base texture [diffuse] and
   /// the blend [kind] draws in the view being built.
-  SkyPart _skyPartOf(TextureRef diffuse, DrawBlend kind) {
+  SkyPart _skyPartOf(TextureRef diffuse, DrawBlend kind, String mesh) {
     final sky = _sky;
     if (sky == null || diffuse is! FileTexture) return SkyPart.none;
-    final part = _sunlitState.surfaces!.valuesOfTexture(diffuse.stem)?.sky;
-    if (part == null || !sky.paints(part)) return SkyPart.none;
+    final part = _skyPart(diffuse.stem, mesh);
+    if (part == SkyPart.none || !sky.paints(part)) return SkyPart.none;
     return switch (part) {
           // A layer over a dome that keeps a share of its own colours has a part in
           // these.

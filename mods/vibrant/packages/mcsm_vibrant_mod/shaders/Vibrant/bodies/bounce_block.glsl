@@ -1,14 +1,22 @@
-// The lights of the bounce light, which BounceLights writes (bounce.dart).
+// The lights and the cells of the bounce light, which vibrant_bounce.dart
+// writes.
 uniform Bounce {
-  // The radiance of the sky above, at the horizon and of the ground outside
-  // the voxel copy. zenith.w is the count of the lamps
+  // The radiance of the sky above, at the horizon and of the ground outside of
+  // the cells. zenith.w is the count of the lamps
   vec4 zenith;
   vec4 horizon;
   vec4 ground;
   // x the factor of the sun, y of the lamps of the frame, z of the lamps that
-  // the shipped lightmaps hold
+  // the lightmaps of the scene hold, w of the light that blocks emit
   vec4 strength;
-  // Four per lamp as LookLight.lamps has them, the lamps of the lightmaps
-  // first
+  // x the words before the marks, y those before the sides, z the count of the
+  // sides, w the texels of a row in the textures of the sides
+  uvec4 cells;
+  // x the first side of this update, y the sides of it, z the rays of each and w
+  // the weight of the new light
+  vec4 update;
+  // x the number of the update for its rays
+  vec4 turn;
+  // Four per lamp as LookLight.sources has them
   vec4 lamps[512];
 } cb0;

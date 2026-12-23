@@ -561,7 +561,8 @@ files again when an option of the look changes. The passes at 3840 by 2160 are t
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
-| `look.giTrace<n>` | 96 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes through the voxel copy, only with bounce light |
+| `look.giSides<n>`, `look.giSidesCopy<n>` | 16,384 sides, at high 32,768, in four textures of 2048 a row | R16G16B16A16_FLOAT | 16 rays a side through the cells, at high 24, and the lamps, only until the bounce light has settled |
+| `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the cascades and the local lights of its cell |
@@ -589,18 +590,24 @@ keeps the original sky, as places without an open one need it: the End, the Neth
 - **Dome.** A colour for each direction of the view, from the one above to the one at the horizon, with a warm band
   around the azimuth of the sun and the halo of the disc. A grain of one step of the target's format hides bands. S2's
   dome draws with `mesh/mesh_sky.frag`, S1's with `mesh/mesh_sky_display.frag` in display values. S1's layers over a dome
-  are left out while the share is 1.
+  are left out while the share is 1. The sets of blocks in a dome's mesh are listed as `<mesh>/<texture>`.
+- **Light.** The light that a scene gives its own dome changes the painted sky too, against the light at the scene's
+  opening (`SkyPaint.takeLight`). A nightfall, lightning and lights that go out thus work as in the original. S2's
+  dome has a light group of its own (`builder/sky_light.dart`), S1's one light for all sides.
 - **Clouds.** The meshes are boxes whose alpha ends at 0 at their top. The look draws them solid, with the brightness of
   a side by its own direction, which makes the thin bright edges from below. They write depth, thus near ones hide the
-  others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. They end 480 to 700 metres
-  away. A sun below about 35 degrees colours the undersides on its side of the sky.
+  others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. The map over the
+  ground of the shipped surface stays (`cloudBlock`). It ends the clouds 480 to 700 metres away, and in
+  `adv_beaconTownTwisted` it cuts a hole where the camera flies. Within 25 to 70 metres of the camera and from above a
+  cloud of either season goes back to its shipped alpha, as a solid one would cover the frame (`skySolid`). A sun below about 35 degrees colours the undersides on its side of the sky.
 - **Disc and stars.** S2's texels are read sharp. The disc's texture keeps its square alone, as the dome has the halo.
   `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
-  `light.sun_height` the mesh of S2's disc stands where the moved key light comes from.
+  `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. In a relit scene
+  whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out.
 - **One source.** The haze of things far away (`vibrant_sky.dart`, `sky.frag`) ends in the colour that the sky has behind
-  them. The scene's own fog takes the colour of the horizon. The reflected sky and the light of a relit scene take the
+  them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the
   sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
-  without `relight` has the dome, the clouds and the fog, but no haze.
+  without `relight` turns into linear light for the haze alone.
 
 The colours are linear light. On a sunny scene of S2 a value of 1 shows as about 0.8 of the display.
 
@@ -620,25 +627,44 @@ the sea temple. A froxel keeps a share of the last frame at its place, which sta
 Shafts sets the size of the grid or takes the passes out. The player sets `Render - No Volumes` on a GPU that cannot
 write 3D textures of half floats, which takes them out as well.
 
-The bounce light of the look (`Vibrant - Bounce Light`, off by default) lights a scene with irradiance probes in the
-place of its lightmaps, Enlighten and its ambient colours. The voxel copy, the probes and the shader parts are those of
-`prismarine_gi`. The mod adds what is ours.
+The bounce light of the look (`Vibrant - Bounce Light`, medium by default) lights a scene in the place of Enlighten and
+the scene's ambient colours, in the moods whose section `bounce` turns it `on`. The lightmaps stay, as they have the
+lamps that are baked into them.
 
-- **Volume** (`bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets that the scene draws
-  (`LookInputs.meshes`) and builds the voxel copy, in about three seconds for two million cells on an M2 Pro.
-  Characters, see-through glass, water and painted backgrounds are left out. The emissive values of `materials.yml` make
-  a cell emit. The scene has the shipped light until the volume is there.
-- **Lights** (`gi_trace.comp`). A hit takes the sun and every lamp of the scene, in view or not (`LookLight.lamps`).
-  Their shadows come from the voxel copy. The shadow maps follow the camera, and light that depends on them would change
-  with each cut.
-- **Lamps of the lightmaps.** Static lamps are no lights of the frame, as their light is baked. The probes hold it at
-  their places (`GI_LAMPS`), with a shadow from the voxel copy.
-- **Surfaces.** The static BOUNCE of `mesh_lit` and `mesh_water` reads eight probes at the place of the pixel. The
-  builder binds them from `SurfaceLight.bounce`. When the probes of a scene come or go the look gives another object of
-  its surfaces, which makes every draw anew.
-- **Settling.** `settle` updates run in each frame until every probe had six rounds. One update follows in each frame.
-- **Views.** `view: 1` in `bounce.yml` shows the probes and `view: 2` the voxel copy in their light, in scenes of both
-  seasons. Season One's surfaces do not read the probes.
+- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
+  that the scene draws (`LookInputs.meshes`). It cuts the played part of the scene, from the places of its agents, into
+  cells of a half, one or two blocks that line up with the blocks. A cell just inside of a surface has its colour. Each
+  of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through and tints them.
+  Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the player's data
+  folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 256 MB. The file's name changes with the meshes,
+  the materials and the box. A disk with less than 5 GB free gets no file. The listing of a scene reads it ahead of the
+  first frame in S2.
+- **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
+  light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
+  the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
+  each cut. The light of the lamps that the lightmaps hold is kept apart. A surface with a lightmap leaves it out.
+- **Probes** (`gi_trace.comp`, prismarine_gi's `gi_blend_main.glsl`) in the open between the cells light characters and
+  what else has no cell. Their rays take the light of the sides.
+- **Surfaces.** The static BOUNCE of `mesh_lit`, `mesh_water` and `mesh_sunlit` reads the four sides around the pixel in
+  its plane (`bodies/look_sides.glsl`), else the probes. The builder binds the textures from `SurfaceLight.bounce` and
+  `BakedSceneLight.around`. A scene of such a mood has these programs from its first frame on. The block `Probes`
+  (`BounceLight.role`) has the numbers of the mood for each frame.
+- **Shade in the open.** The ground in the sun would turn all shade to its own colour. A side also keeps how much of the
+  open it sees, which is the sky and ground more than two to eight metres away that lies in the open itself. By that
+  share, times `sky`, its light takes the hue of the mood's `light.ambient` and half of the painted sky's. The lamps of a
+  lightmap take the hue of `light.ambient` by the same share. Close blocks still show their colour in the shade.
+- **Relit scenes of S1.** The new sun, the sky of `relight` and the glowing blocks light the cells. Their light stands for
+  the colours of the baked maps in the shade. The baked light of lamps that glow nowhere stays by 0.6, and places that
+  the artists kept dark stay darker.
+- **Settling.** The first frame of a scene whose cells are there makes up to 48 updates of 16,384 sides, enough for two
+  rounds, and shows the light at once. Else the scene keeps its own light until two rounds are done, and the new one
+  fades in over `fade` seconds or with the next cut. Six updates run in each frame for the first four rounds, then one in
+  each frame for forty rounds. Then the passes rest. A lamp or a sky that changes by a twenty-fifth starts them again. A
+  flicker is followed over 1.5 seconds.
+- **Values.** `look/bounce.yml` has the defaults, then come the mood's section `bounce` and the scene's own values. The sun
+  and the lamps are those of the mood, and the painted sky gives its hues. `mood` is the share by which the light takes
+  the hue of the mood's `light.ambient`.
+- **Views.** `view: 1` shows the probes and `view: 2` the cells by the light of their sides, in scenes of both seasons.
 
 The moods of the scenes follow the share of the air within 40
 metres of the camera that the key light reaches, measured along the recorded routes of Ep201. Its median is 0.94 in
@@ -696,6 +722,12 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
 
 ## Open items
 
+- The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
+  all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. Not seen: the fade in
+  motion, and `red_dusk` and `clear_noon` in scenes of their own. What lies outside of the played part of a scene has the
+  light of the nearest probes. Doors and other parts that move keep their cells where they stood when the scene opened.
+  S1 has no listing ahead of a scene, thus its light always fades in. The light stays off in `lamp_room`, `storm_dusk`
+  and `moon_night`, whose rooms and nights only got darker or did not change.
 - The look's sky is set for the scenes whose mood has a `sky.share`. The others keep the original one: every scene of
   the End, the Nether and the sea, S2's prison and underground, whose dome `obj_skydomeCloudTile` is painted, the
   backgrounds of the menus, and most of S1. Not checked: an S1 scene whose clouds are seen from above.
@@ -728,11 +760,6 @@ them. The values lie in floats of the `FramePost` block that are zero without a 
   treasure room are standard materials and draw with `mesh_lit`. The depth under the water comes from the opaque scene,
   thus an object that is blended has no depth of its own in it. Not checked: the player, motion, the GPU time and the
   water of Ep202, Ep203 and Ep205.
-- The bounce light of the vibrant look was seen in stills of `adv_rivalTownTreasureRoom`. A volume has one size of
-  cells, thus a scene needs a `box` in `bounce.yml` around the place where it plays. Only that scene and the treehouse
-  have one. Places outside the box take the light at its edge. Not checked: the player, motion, the GPU time on a
-  desktop card, a scene that opens doors or moves large parts, and the memory beside the slices. The pipelines of its
-  programs are not in the listing of a scene, so the first frame with probes makes them.
 - The fog of the vibrant look takes the shadows of the cascades alone. A room whose walls cast no shadow into them would
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.

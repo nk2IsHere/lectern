@@ -3,7 +3,8 @@
 // the blocks that mesh/mesh_lit reads.
 import 'dart:typed_data';
 
-import 'package:prismarine_frame/prismarine_frame.dart' show TextureRef;
+import 'package:prismarine_frame/prismarine_frame.dart'
+    show FrameRole, TextureRef;
 
 import 'materials/look_material.dart';
 import 'sky_paint.dart';
@@ -442,22 +443,34 @@ final class SurfaceLight {
   static const waterAt = 70;
 }
 
-/// The irradiance probes of a look as the pixel stages read them
-/// (prismarine_gi, `Gi/bodies/gi_probes.glsl`). The look's own passes fill the
-/// textures before the scene draws (FrameLookPasses.beforeOpaque).
+/// The light of the surroundings of a look as the pixel stages read it. The
+/// open sides of the scene's cells have it for the surfaces
+/// (`bodies/look_sides.glsl`), and irradiance probes in the open between them for
+/// what has no cells (prismarine_gi, `Gi/bodies/gi_probes.glsl`). The look's own
+/// passes fill the textures before the scene draws
+/// (FrameLookPasses.beforeOpaque).
 final class BounceLight {
   const BounceLight({
-    required this.block,
     required this.probes,
     required this.irradiance,
     required this.distance,
+    required this.cells,
+    required this.sides,
+    required this.sidesLamps,
   });
 
-  /// The bytes of the block `Probes`. A pixel stage reads the grid, the
-  /// biases and the numbers of the host, the strength and the saturation of
-  /// the light, which hold while the object does.
-  final Uint8List block;
+  /// The role of the block `Probes`, whose bytes the look gives each frame
+  /// before the surfaces draw. A pixel stage reads the grid of the probes and
+  /// that of the cells, the biases and the numbers of the host, the strength of
+  /// the light, the share of the mood's hue in it and that of the scene's own
+  /// ambient light, and the rows that `bodies/look_sides.glsl` names.
+  static final role = FrameRole('Probes');
+
   final TextureRef probes, irradiance, distance;
+
+  /// The open sides of each cell, and the light on the sides from the scene and
+  /// from the lamps of its lightmaps.
+  final TextureRef cells, sides, sidesLamps;
 }
 
 /// The light of a look in a scene whose own light is baked into its textures.
@@ -493,7 +506,11 @@ final class BakedSceneLight {
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
+    this.around,
   });
+
+  /// The light of the surroundings, or null to take it from the baked maps.
+  final BounceLight? around;
 
   /// The sun, the sky above and at the horizon and the light from the ground.
   final List<double> sun, zenith, horizon, ground;
