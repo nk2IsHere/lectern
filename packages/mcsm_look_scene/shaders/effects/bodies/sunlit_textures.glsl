@@ -35,17 +35,17 @@ vec2 diffuseSize() {
   return vec2(16.0);
 }
 
-// The base texture at [uv] in [texel], its size in [size] and in [middle] its
-// texel there at the first mip level. One choice of the table for all of them
-// lets the reads go on side by side.
+// The base texture at [uv] in [texel], its size in [size] and in [middle] the
+// texel that holds [at] at the first mip level. One choice of the table for all
+// of them lets the reads go on side by side.
 #define SUNLIT_TEXEL(place, table) \
   case place: \
     size = vec2(textureSize(sampler2DArray(table, diffuse_map_S), 0).xy); \
     texel = texture(sampler2DArray(table, diffuse_map_S), vec3(pulledTableEdge(uv, dx, dy, size), layer)); \
-    middle = textureLod(sampler2DArray(table, diffuse_map_S), vec3((floor(uv * size) + 0.5) * (1.0 / size), layer), 0.0); \
+    middle = textureLod(sampler2DArray(table, diffuse_map_S), vec3((floor(at * size) + 0.5) * (1.0 / size), layer), 0.0); \
     break;
 
-void diffuseTexels(vec2 uv, out vec4 texel, out vec2 size, out vec4 middle) {
+void diffuseTexels(vec2 uv, vec2 at, out vec4 texel, out vec2 size, out vec4 middle) {
   vec2 dx = dFdx(uv), dy = dFdy(uv);
   uint word = pulledMaterials.data[vPulledMaterial.z + 0u][0];
   float layer = float(word & 65535u);

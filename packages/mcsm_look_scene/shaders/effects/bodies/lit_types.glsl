@@ -43,7 +43,31 @@ struct LitGrid {
   vec2 dx;
   vec2 dy;
   float footprint;
+  // The result of litTurned for this pixel
+  float turned;
 };
+
+// The coordinates [uv] for the choice of a texel. A side with the edge of two
+// texels stretched over it takes the upper one in every pixel. The rounding of
+// the GPU would choose one of them anew in each pixel.
+vec2 litUpper(vec2 uv) { return uv + 5e-7 * (abs(uv) + 0.25); }
+
+// One over the signed area in texels of a pixel at [at] of a texture of [size]
+// texels, whose neighbours are [dx] and [dy] away. Returns 0 for a side that
+// has one row or one column of texels stretched over it. The GPU's rounding of
+// the coordinates gives such a side a small area that differs in every pixel.
+float litTurned(vec2 at, vec2 size, vec2 dx, vec2 dy) {
+  float area = dx.x * dy.y - dx.y * dy.x;
+  // The most that a coordinate differs from its neighbour's by rounding alone
+  vec2 off = 1e-6 * (abs(at) + 0.25 * size);
+  float rounding = off.x * (abs(dx.y) + abs(dy.y)) + off.y * (abs(dx.x) + abs(dy.x));
+  return abs(area) > rounding ? 1.0 / area : 0.0;
+}
+
+// The way in pixels to the place [to] texels away.
+vec2 litWay(LitGrid g, vec2 to) {
+  return vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) * g.turned;
+}
 
 float litNoise(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.547);

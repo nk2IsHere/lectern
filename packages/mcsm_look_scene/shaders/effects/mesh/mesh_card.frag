@@ -8,6 +8,7 @@ precision highp float;
 
 #include "bodies/buffer_camera.glsl"
 #include "bodies/buffer_object.glsl"
+#include "bodies/lit_types.glsl"
 
 // The texels across the texture, the brightness and the opacity of the card
 // and its colour
@@ -31,8 +32,7 @@ void main() {
   vec2 middle = (floor(uv.xy * STEPS) + 0.5) / STEPS;
   // The way to the middle in pixels takes the painted alpha there too.
   vec2 dx = dFdx(uv.xy), dy = dFdy(uv.xy), to = middle - uv.xy;
-  float side = dx.x * dy.y - dx.y * dy.x;
-  vec2 pixels = abs(side) > 1e-12 ? vec2(to.x * dy.y - to.y * dy.x, to.y * dx.x - to.x * dx.y) / side : vec2(0.0);
+  vec2 pixels = vec2(to.x * dy.y - to.y * dy.x, to.y * dx.x - to.x * dx.y) * litTurned(uv.xy, vec2(1.0), dx, dy);
   float painted = vertexData.w + dot(pixels, vec2(dFdx(vertexData.w), dFdy(vertexData.w)));
 
   float level = log2(float(textureSize(sampler2D(Sampler_sMaterialInput0, Sampler_sMaterialInput0_S), 0).x) / STEPS);

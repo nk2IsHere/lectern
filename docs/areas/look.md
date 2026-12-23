@@ -411,6 +411,14 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   another height. The shader reads the four neighbours and derives the bevel from the place inside the texel. A normal
   map from the cook would need sixteen texels for each texel of the texture to hold the same edge and would miss the
   textures of packs. The bevel fades out where a texel gets smaller than about three pixels.
+- **Sides without area in the texture** (`litTurned` in `bodies/lit_types.glsl`). Thin sides, such as those of the
+  enchanting table's corners or of a book in a shelf, have one row or one column of texels stretched over them. The way
+  to the middle of a texel or of a shadow's cell divides by the area of a pixel in the texture, which is 0 there. The
+  GPU's rounding of the coordinates makes it a tiny number that differs in every pixel, which drew bright specks from
+  far away places of the baked map. An area below the rounding counts as 0, and the pixel then takes its own place. The
+  choice of a texel takes the upper one where such a side is on the edge of two (`litUpper`). 800 of the 16,951 meshes
+  of the base season and 502 of the 13,254 of S2 have such sides. Metal draws them exactly, thus the defect shows with
+  Vulkan alone. A test on the Mac adds an error of one unit in the last place to the coordinates.
 - **Normals.** The highlights and the reflection take the full bevel, the diffuse light of the sun and the lamps a third
   of it and the light of the surroundings none. The mean diffuse light of a side stays that of a flat one
   (`lit_relief_test.dart`). The colour of the texture is not changed.
@@ -614,7 +622,7 @@ they never need. Every other set draws with the form 0.
   chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
   fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
 - **Texels.** The baked map is read once per texel of the base texture, at its middle. Its own soft shadows step like
-  those of the maps.
+  those of the maps. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
