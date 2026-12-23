@@ -270,7 +270,8 @@ adv_townFair: {mood: fair_night}
 adv_townFairDestroyed: {mood: fair_night}
 adv_townFairDestroyed101: {like: adv_townFairDestroyed}
 # The light of the stage comes over the heads of the audience and throws the shadows of the actors on the wall.
-adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, shadow: {cast: 1}, relight: {faces_tint: 0, key: [0.08, 0.08, 1.0]}}
+# The spotlight of the stage shines from above, so the actors' shadows fall behind their feet.
+adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, shadow: {cast: 1}, relight: {faces_tint: 0, key: [0.1, 0.8, 0.6]}}
 adv_townFairHall101: {like: adv_townFairHall}
 adv_townFairHallBackstage: {mood: lamp_room}
 adv_underneathAdminCabin: {mood: cave}
