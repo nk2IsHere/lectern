@@ -330,6 +330,9 @@ DrawPlan? _newMeshDrawPlan(
           ),
         'Probes' => BounceLight.role.block,
         'LookSky' => SkyPaint.role.block,
+        'BufferCloud' => cloudBlock(
+          f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
+        ),
         'BufferWater' => waterBlock(
           f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
           surfaces!.water!,

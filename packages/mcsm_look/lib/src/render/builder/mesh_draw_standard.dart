@@ -81,7 +81,15 @@ DepthEffect? _litDraw(
   if (values == null || had == null) return had;
   final look = d.look!, mode = d.passBlendMode;
   if (f.builder.sky?.paints(values.sky) ?? false) {
-    return skyEffect(had, key, look, values.sky);
+    return skyEffect(
+      had,
+      key,
+      look,
+      values.sky,
+      layout: had.library == null
+          ? null
+          : f.builder.assets.library?.entries[libraryEntryKey(look)],
+    );
   }
   final light = f.builder.surfaceLight;
   final hasAir = (light?.airEnd ?? 0) > 0, bounce = light?.bounce != null;

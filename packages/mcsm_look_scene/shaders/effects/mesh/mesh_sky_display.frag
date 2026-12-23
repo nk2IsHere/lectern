@@ -46,8 +46,10 @@ void main() {
     sky = toScreen(mix(skyOf(view) * skyGrain(gl_FragCoord.xy), square.rgb, square.a));
   } else if (part == CLOUDS) {
     share = 1.0;
-    sky = toScreen(skyCloud(place, place + TtFrame(v_viewvector)));
-    colour.a = material_params.lm.z;
+    vec3 eye = place + TtFrame(v_viewvector);
+    sky = toScreen(skyCloud(place, eye));
+    colour.a = mix(shipped.base_color.a, material_params.lm.z, skySolid(place, eye));
+    if (colour.a < 0.01) discard;
   } else {
     if (skyBlock.cloudShade.w > 0.0) discard;
     colour.rgb *= toScreen(skyBlock.square.rgb);
