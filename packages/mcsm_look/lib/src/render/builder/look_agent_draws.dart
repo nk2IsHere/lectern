@@ -447,7 +447,7 @@ extension _TtAgentDraws on LookPasses {
       }
       if (kind == DrawBlend.opaque) {
         if (inView) out.add(plan.$1);
-        if (inView && lit && _mirrorsOver(diffuse)) {
+        if (inView && lit && _mirrorsOver(diffuse, params)) {
           _over.mirrors[plan.$1] = shipped;
         }
         caster.sets.add(

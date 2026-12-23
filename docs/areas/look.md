@@ -591,7 +591,8 @@ they never need. Every other set draws with the form 0.
 
 - **Sun.** Its direction is that of the scene's first shadow light. Two maps of 2048 texels a side hold every opaque set,
   one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
-  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing.
+  in S2. Sets that the table gives the shipped light, such as the sky, cast nothing. Neither does a set with an emission
+  of 2 or more, such as lava, whose shadow would be a dark rim beside the brightest thing of the scene.
   The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
   starts to move, when the camera leaves its step of 16 units, and twice a second besides. A tool that draws one plan
   alone sets `LookPasses.wholePlans`.
@@ -633,6 +634,9 @@ they never need. Every other set draws with the form 0.
 - **The colour of a place.** `relight.rich` is the factor on the saturation of the baked light, 1 as shipped.
   `relight.own_hue` is the share by which the sky's light takes the hue of the baked light at a place. A lilac evening
   or a cave with blue lamps keeps its colour with both of them. The bounce light takes the same share.
+- **Colour plane.** Some scenes, such as the forest at night, have a colour that takes the place of the hue of every
+  block (`TtColorCorrect`). In the relit scene it tints the hue of the texture, of plants by 80 % and of blocks by 40 %,
+  which keeps leaves dark green. Characters, water and glass take it as in the original.
 - **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`,
   and `relight.mist_share` is the share of that mist which stays. Clear air needs less than half of it.
 - **Nearly solid sets.** A set of blocks without alpha that the game draws see-through at an opacity from 0.8 counts as
@@ -648,12 +652,19 @@ they never need. Every other set draws with the form 0.
     the haze and the air end at it. So does a set of blocks that the game draws a little see-through, such as the ground
     of the temple hub, over which the haze of the sky behind lay before. The mood's `water`
     values hold. `materials.yml` has the others.
-  - Glass bends and mirrors the scene. A pane whose `glass` has a `shadow` draws into the target `sun_glass` beside the
-    sun's near map and colours the light behind it. A pane shows the light that it has in the original game where that
-    is stronger than the look's, as glass can glow or stand for a window of a bright day.
-  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue.
-  - A smooth opaque set, such as a metal, polished stone or a window, draws a second time over itself with one ray per
-    texel. It takes the place of the plain sky in the first draw.
+  - Glass mirrors the scene, in one flat direction for a side and one ray for a texel, and does not shift what is behind
+    it. The copy of the opaque scene lacks the panes in between, thus a shift would emboss the things behind two panes.
+    `refraction` in `materials.yml` holds for S2 alone. A pane whose `glass` has a `shadow` draws into the target
+    `sun_glass` beside the sun's near map and colours the light behind it. A pane shows the light that it has in the
+    original game where that is stronger than the look's, as glass can glow or stand for a window of a bright day.
+  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue. It hides its
+    ground in a fifth of the depth there, its waves shade it and single texels on their crests show the sky.
+  - A smooth opaque set, such as a metal, a gem or a window, draws a second time over itself with one ray per texel. It
+    takes the place of the plain sky in the first draw. A set without a light map, such as a sword in a hand, shows no
+    sky there and has no such draw. Without metal the roughness must be below 0.4, which leaves out all stone, and a
+    side at a flat angle keeps the plain sky. A row of windows in an alley would else show torn pieces of the scene. The
+    sheen of a block is at most a fifth of what it mirrors (`sunlitSheen`), and a rough one has no bright rim towards a
+    low sun (`sunlitHighlight`).
   - A ray leaves out what lies in the plane of its own side. At a flat angle there is one ray per pixel, as the rays of
     two texels would meet things far apart and draw the texels as a pattern.
   - Each ray marches through the copy of this frame's depth, 24 steps with `Vibrant - Reflections` at medium and 48 at

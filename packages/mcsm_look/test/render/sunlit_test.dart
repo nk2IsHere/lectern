@@ -52,6 +52,19 @@ void main() {
     }
   });
 
+  test('lava outshines its shadow and a lamp does not', () {
+    bool of(double emissive) {
+      final block = Float32List(members.length * 4);
+      SunlitMembers.write(SurfaceValues(emissive: emissive), block);
+      return SunlitMembers.outshines(block);
+    }
+
+    expect(of(0), isFalse);
+    expect(of(1.8), isFalse);
+    expect(of(2), isTrue);
+    expect(of(SurfaceValues.mostEmissive), isTrue);
+  });
+
   test('a number holds its values exactly', () {
     final block = Float32List(members.length * 4);
     SunlitMembers.write(
@@ -172,12 +185,16 @@ void main() {
         block,
       );
       expect(block[SunlitMembers.dark], 0.125);
-      expect(block[SunlitMembers.bright], 5);
       final pane = File(
         '$effectsDir/mesh/mesh_sunlit_over.frag',
       ).readAsStringSync();
       expect(pane, contains('f0 = material_params.aux.w'));
-      expect(pane, contains('most = material_params.spec_color.w'));
+      // The copy of the opaque scene is wrong at another place than that of the
+      // pixel when a second pane is between them.
+      expect(
+        pane.split('#elif KIND == 1')[1].split('#else')[0],
+        isNot(contains('bent')),
+      );
     });
 
     test('the block of the view has the rows that the builder writes', () {

@@ -332,7 +332,7 @@ void main() {
   vec3 room = max(mirrored, around);
   mirrored = mix(mirrored, vec3(1.8 * dot(room, LUMINANCE)), 0.8 * v.metalness);
   float polish = mix(1.0 - smoothstep(0.3, 0.8, roughness), 1.0, v.metalness);
-  specular += sunlitReflectance(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
+  specular += sunlitSheen(f0, roughness, clamp(dot(normal, toEye), 0.0, 1.0)) * mirrored * (polish * sunlit.zenith.w);
 
   vec3 light = albedo * (1.0 - v.metalness) * diffuse + specular;
   vec3 glow = vec3(0.0);
@@ -383,7 +383,13 @@ void main() {
   vec3 mist = material_params.fog_color.rgb;
   mist = mix(mist, dot(mist, LUMINANCE) * sunlitHue(toScreen(sunlit.horizon.rgb)), sunlit.rig.y);
   colour = mix(colour, mist, f);
-  colour = TtColorCorrect(colour, lit4.a);
+  // The colour plane of the scene, as in TtColorCorrect. The original gives every
+  // block the plane's one hue, which turns the leaves of a night grey. Here it
+  // tints the hue of the texture, of plants more than of blocks.
+  vec4 plane = material_params.color_plane;
+  float hued = v.character ? 0.0 : leaf ? 0.8 : 0.4;
+  vec3 ownHue = mix(vec3(1.0), min(sunlitHue(albedo + 0.01), vec3(2.0)), hued);
+  colour += (1.0 - lit4.a) * plane.a * (dot(colour, LUMINANCE) * plane.rgb * ownHue - colour);
   frag_color = vec4(max(colour * material_params.misc.y, vec3(0.0)), 1.0);
   // The branch never runs. It keeps every input in the stage's interface.
   if (gl_FragCoord.x < -1.0) frag_color.r += v_tt_view.x + auxTexel(vec2(0.0)).x;

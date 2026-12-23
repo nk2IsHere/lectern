@@ -39,9 +39,12 @@ class _ShadowSet {
   /// (formats/telltale/visual/materials.md "TriangleSet mFlags").
   bool get casts => !hull && tt.flags & 0x100 != 0;
 
+  late final bool _sunlit = !hull && LookPrograms.isSunlit(draw.pixel);
+
   /// True when the light of a look draws it into its maps. A set that keeps its
-  /// shipped light, such as the sky, casts nothing there.
-  late final bool castsSun = !hull && LookPrograms.isSunlit(draw.pixel);
+  /// shipped light, such as the sky, casts nothing there. Neither does one that
+  /// shines brighter than the sun it hides, such as lava.
+  late final bool castsSun = _sunlit && !SunlitMembers.outshines(params);
 
   /// True for a set of a character, by its base texture.
   late final bool person =
@@ -52,7 +55,7 @@ class _ShadowSet {
 
   /// True when its main draw reads the occlusion buffer. In the light of a look
   /// the characters alone do (`ownShadow` of mesh/mesh_sunlit.frag).
-  late final bool readsOcclusion = !castsSun || person;
+  late final bool readsOcclusion = !_sunlit || person;
 
   static final int _cuts = _paramAt['mode']! * 4 + 2;
 

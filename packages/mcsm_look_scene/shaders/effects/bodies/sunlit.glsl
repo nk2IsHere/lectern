@@ -231,7 +231,9 @@ vec3 sunlitHighlight(vec3 f0, float roughness, vec3 n, vec3 v, vec3 l) {
   float nh = clamp(dot(n, h), 0.0, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
   float d = (nh * a2 - nh) * nh + 1.0;
   float sum = nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2);
-  vec3 fresnel = f0 + (1.0 - f0) * exp2((-5.55473 * vh - 6.98316) * vh);
+  // A rough side has no bright rim. With all of it grass and stone shine like
+  // wet plastic towards a low sun.
+  vec3 fresnel = f0 + max(1.0 - roughness - f0, vec3(0.0)) * exp2((-5.55473 * vh - 6.98316) * vh);
   return fresnel * min(a2 / (d * d) * 0.5 / max(sum, 0.00001) * nl, 64.0);
 }
 
@@ -241,6 +243,12 @@ vec3 sunlitReflectance(vec3 f0, float roughness, float nv) {
   float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   vec2 ab = vec2(-1.04, 1.04) * a + r.zw;
   return f0 * ab.x + ab.y;
+}
+
+// The same for a block, which stays stronger than its mirror image at a flat
+// angle too.
+vec3 sunlitSheen(vec3 f0, float roughness, float nv) {
+  return min(sunlitReflectance(f0, roughness, nv), max(f0, vec3(0.2)));
 }
 
 // Bends light near the white of the screen towards it. The strongest channel
