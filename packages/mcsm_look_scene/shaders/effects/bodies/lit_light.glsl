@@ -452,7 +452,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #if BOUNCE
   // The mood gives its hue to the lamps in the open alone. In a room they keep
   // their own.
-  own += baked * bright * mix(vec3(1.0), BOUNCE_SKY.rgb, inOpen);
+  own += baked * mix(vec3(bright), Scene.lookAmbient.rgb, inOpen);
 #endif
 #endif
   // The lights above read the shipped occlusion where the scene asks for it.

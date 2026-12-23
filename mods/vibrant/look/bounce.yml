@@ -13,8 +13,8 @@ defaults:
     strength: 1.0
     mood: 0.9
     # The share by which the shade in the open takes the hue of the sky in place of the colours of the ground and the
-    # walls in the sun. These show close to them, where they hide the sky. The hue is that of light.ambient, or
-    # sky_tint: [red, green, blue].
+    # walls in the sun. These show close to them, where they hide the sky. The hue is that of light.ambient
+    # with half of the painted sky's, or sky_tint: [red, green, blue].
     sky: 0.9
     # The share of the scene's own ambient colours, without shadows, that stays. It keeps rooms without a window readable
     # and the colour of the shade that the artists chose.

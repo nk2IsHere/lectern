@@ -368,14 +368,34 @@ class VibrantBounce {
     f.blockOf(BounceLight.role, _shownBytes);
   }
 
+  static const _weights = [0.3, 0.59, 0.11];
+
   /// Writes the numbers of the mood for the surfaces, in the rows that
   /// `bodies/look_sides.glsl` names.
   void _show(LookInputs f, VibrantValues mood) {
     final v = mood.bounce, hue = v.skyTint ?? mood.ambient, to = _shown;
-    final bright = 0.3 * hue[0] + 0.59 * hue[1] + 0.11 * hue[2];
+    final painted = f.light.sky, own = v.skyTint != null;
+    final paint = !own && painted != null && painted.covers
+        ? painted.values
+        : null;
     const sky = ProbeBlock.rayRotation, host = ProbeBlock.probeLamps;
+    var grey = 0.0;
+    if (paint != null) {
+      for (var k = 0; k < 3; k++) {
+        grey += _weights[k] * (0.7 * paint[k] + 0.3 * paint[4 + k]);
+      }
+    }
+    var bright = 0.0;
     for (var k = 0; k < 3; k++) {
-      to[sky + k] = hue[k] / math.max(bright, 1e-3);
+      // Half of the painted hue, as in the sky's own light.
+      final c = grey > 0
+          ? 0.5 + 0.5 * (0.7 * paint![k] + 0.3 * paint[4 + k]) / grey
+          : 1.0;
+      to[sky + k] = hue[k] * c;
+      bright += _weights[k] * to[sky + k];
+    }
+    for (var k = 0; k < 3; k++) {
+      to[sky + k] /= math.max(bright, 1e-3);
     }
     to
       ..[sky + 3] = v.sky
