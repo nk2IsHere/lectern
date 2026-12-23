@@ -70,7 +70,7 @@ extension _TtParticlePlan on LookPasses {
             frameInfo,
             b.additive
                 ? additive
-                : identical(dust, sprite) || !_isDust(b.texture)
+                : identical(dust, sprite) || !_isDust(b.texture) || _glows(b)
                 ? sprite
                 : dust,
             b.texture == null ? LookPasses._white : LookPasses._file(b.texture),

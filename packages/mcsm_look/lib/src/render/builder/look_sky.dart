@@ -10,8 +10,11 @@ final _skyEye = Float64List(3), _skyTo = Float64List(3);
 /// shipped programs leave out.
 final _skyPartAt = _paramAt['fog_params']! * 4 + 2;
 
-/// The floats of MaterialParams with the light from all sides and the factor of
-/// the base texture, and the display value [v] in linear light.
+/// The floats of MaterialParams with the light from all sides, that of the four
+/// lamps by channel and the factor of the base texture, and the display value
+/// [v] in linear light.
+final _ambientAt = _paramAt['ambient_color']! * 4;
+final _lampAt = _paramAt['light_r']! * 4;
 final _shAt = _paramAt['sh0']! * 4, _diffuseAt = _paramAt['diffuse_color']! * 4;
 // alloc: the argument of dart:math's functions is a num
 double _displayLight(double v) => v <= 0 ? 0 : libm.pow(v, 2.2);
@@ -36,20 +39,52 @@ extension _TtSky on LookPasses {
         ..[1] = t?.y ?? 0
         ..[2] = t?.z ?? 0;
     }
-    // The dome has one light for all its sides. Its values are those of the last
-    // frame, as the agents of this one are not lit yet.
-    if (_domeParams case final p?) {
+    // Its values are those of the last frame, as the agents of this one are not
+    // lit yet.
+    if (_domeParams.isNotEmpty) {
       sky.takeLight(
-        _displayLight(p[_shAt] * p[_diffuseAt]),
-        _displayLight(p[_shAt + 1] * p[_diffuseAt + 1]),
-        _displayLight(p[_shAt + 2] * p[_diffuseAt + 2]),
+        _domeLight(0),
+        _domeLight(1),
+        _domeLight(2),
         step: source.step,
       );
+      if (sky.lightless != _skyLeft) {
+        // The programs of the sky's draws change.
+        _skyLeft = sky.lightless;
+        _agentMemos.clear();
+        _constants.clear();
+      }
+      if (_skyLeft) return null;
     }
     sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown, placed: placed);
     final bytes = _slots.roleCopy(SkyPaint.role, sky.bytes);
     giveRole(_frameBlocks, SkyPaint.role, bytes);
     return sky;
+  }
+
+  /// The channel [i] of the light on the sets of the dome. A dome has a set
+  /// behind and layers over it, whose light adds up. It comes from all sides or
+  /// from lamps, of which one with a place reaches about a half of the dome.
+  double _domeLight(int i) {
+    var sum = 0.0;
+    for (var k = 0; k < _domeParams.length; k++) {
+      final p = _domeParams[k], lamps = _lampAt + i * 4;
+      final lit =
+          p[_shAt + i] +
+          p[_ambientAt + i] +
+          0.5 * (p[lamps] + p[lamps + 1] + p[lamps + 2] + p[lamps + 3]);
+      sum += _displayLight(lit * p[_diffuseAt + i] * p[_opacityAt]);
+    }
+    return sum;
+  }
+
+  /// Notes the values [params] of a set of the dome.
+  void _noteDome(Float32List params) {
+    for (var k = 0; k < _domeParams.length; k++) {
+      if (identical(_domeParams[k], params)) return;
+    }
+    // alloc: once per set of a dome
+    _domeParams.add(params);
   }
 
   /// The part of the sky that the base texture [texture] stands for on the mesh

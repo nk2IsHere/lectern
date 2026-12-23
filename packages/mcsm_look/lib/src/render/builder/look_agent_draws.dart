@@ -250,8 +250,6 @@ extension _TtAgentDraws on LookPasses {
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final part = _skyPartOf(diffuse, kind, mesh);
-      // The layers over the dome have the same sky as the dome behind them.
-      if (part == SkyPart.dome && kind != DrawBlend.opaque) continue;
       final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
       final ps = part != SkyPart.none
           ? LookPrograms.sky
@@ -317,7 +315,7 @@ extension _TtAgentDraws on LookPasses {
       final st = _setState(a.name, mesh, base.length);
       final params = st.params;
       _putParams(st, base, bounds.idOf(o));
-      if (part == SkyPart.dome) _domeParams = params;
+      if (part == SkyPart.dome) _noteDome(params);
       giveRole(_frameBlocks, st.paramsRole, st.paramsBytes);
       paramsOf.add((
         params: params,
@@ -329,6 +327,12 @@ extension _TtAgentDraws on LookPasses {
         tt: tt,
         castsOut: casts,
       ));
+      // The layers over the dome have the same sky as the dome behind them. Their
+      // light counts alone.
+      if (part == SkyPart.dome && kind != DrawBlend.opaque) {
+        st.prim = prim;
+        continue;
+      }
       // A shown instance with a Render Camera samples its camera's picture
       // this frame (look_render_textures.dart).
       final rtt = inView ? _renderTextureOf(a.name, look, tt) : null;

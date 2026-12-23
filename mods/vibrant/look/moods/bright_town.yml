@@ -8,10 +8,10 @@ fog: {density: 0.0008, scene_share: 0, height_falloff: 0.02, sun: 0.6, ambient: 
 sky:
   share: 1.0
   zenith: [0.06, 0.17, 0.62]
-  horizon: [0.42, 0.56, 0.85]
-  blend: 0.22
-  warm: [0.98, 0.76, 0.5]
-  warm_share: 0.5
+  horizon: [0.3, 0.52, 0.95]
+  blend: 0.15
+  warm: [1.0, 0.86, 0.66]
+  warm_share: 0.25
   halo: 0.7
   halo_colour: [1.0, 0.8, 0.5]
   haze: 0.05
