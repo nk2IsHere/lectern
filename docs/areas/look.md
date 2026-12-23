@@ -591,13 +591,16 @@ name. Its `emissive` decides what blooms, together with the glow of the game's o
 grading. `mods/vibrant/look/scenes.yml` names the mood of each scene and changes single values. The player reads the
 files again when an option of the look changes.
 
-F4 opens the look's editor beside the running game while the developer options are on. It changes the shown scene alone
-or its whole mood: the sun's height and direction, the sky, the air, the shade, the lamps, the colours, the bloom and
-the water. A slider reaches the frames within about 60 ms. The values go to `vibrant/edits.yml` in the player's data
-folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`), and stay for the next start. They have the
-form of the look's own files, so a finished mood can be copied from there into `mods/vibrant/look`. The editor is
-`mcsm_vibrant_mod_screens/lib/src/editor/`, and `look_fields.dart` lists its values with their ranges. A build-time mod
-gives the player such a tool by `UiSettingsExtension.tool`.
+F4 opens the look's editor beside the running game while the developer options are on. It goes from the whole to the
+single value: a mood, the sun's place on a pad, one or two sliders for each topic such as Shade, Air or Lamps, and under
+Fine Tune the values behind them. A slider of the first level multiplies several values (`QuickScale` in
+`look_topics.dart`), where 100 % is what the files have. A value that was tuned alone keeps its distance to the others.
+The changes go to the shown scene or to its whole mood and reach the frames within about 60 ms. They are saved in
+`vibrant/edits.yml` in the player's data folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`),
+and stay for the next start. They have the form of the look's own files, so a finished mood can be copied from there into
+`mods/vibrant/look`. The editor is `mcsm_vibrant_mod_screens/lib/src/editor/`. `look_fields.dart` lists its values with
+their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
+`UiSettingsExtension.tool`.
 
 The passes at 3840 by 2160 are these.
 

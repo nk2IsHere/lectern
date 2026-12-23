@@ -10,7 +10,8 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 import 'field_rows.dart';
 import 'look_edits.dart';
-import 'look_fields.dart';
+import 'look_topics.dart';
+import 'quick_rows.dart';
 
 /// The editor over the look's files in [folder] with the edits in [file].
 class LookEditor extends StatefulWidget {
@@ -29,30 +30,49 @@ class LookEditor extends StatefulWidget {
 
 class _LookEditorState extends State<LookEditor> {
   late final _edits = LookEdits(widget.file, changed: widget.host.refreshLook);
-  late final List<String> _moods = _listMoods();
+  late final Map<String, List<String>> _moods = _listMoods();
   EditTarget _target = EditTarget.scene;
-  final _open = <String>{'Sun'};
+
+  /// The group of moods on show, or null for the one of the scene's mood.
+  String? _group;
+
+  /// The topic whose single values show, and whether all of them do.
+  String? _open;
+  bool _all = false;
   final _scroll = ScrollController();
 
   UiToolHost get _host => widget.host;
 
   @override
   void dispose() {
-    _edits.flush();
+    _edits
+      ..hidden = false
+      ..flush();
     _scroll.dispose();
     super.dispose();
   }
 
-  List<String> _listMoods() {
+  /// The moods of the look's folder in their groups.
+  Map<String, List<String>> _listMoods() {
+    final Set<String> found;
     try {
-      return [
+      found = {
         for (final f in Directory('${widget.folder}/moods').listSync())
           if (f.uri.pathSegments.last case final n when n.endsWith('.yml'))
             n.substring(0, n.length - 4),
-      ]..sort();
+      }..removeAll(const ['default', LookLayers.bakedMood]);
     } on FileSystemException {
-      return const [];
+      return const {};
     }
+    final out = {
+      for (final MapEntry(:key, :value) in moodGroups.entries)
+        key: [
+          for (final m in value)
+            if (found.remove(m)) m,
+        ],
+      'Other': found.toList()..sort(),
+    };
+    return out..removeWhere((_, moods) => moods.isEmpty);
   }
 
   String _read(String file) =>
@@ -95,8 +115,7 @@ class _LookEditorState extends State<LookEditor> {
         if (scene == null) _note('No 3D scene is on the screen.'),
         if (scene != null && !on) _note('The frame shows the original look.'),
         if (layers != null) ...[
-          _names(scene!, layers),
-          Expanded(child: _groups(scene, layers)),
+          Expanded(child: _body(scene!, layers)),
           _footer(scene, layers),
         ],
       ],
@@ -104,6 +123,7 @@ class _LookEditorState extends State<LookEditor> {
   }
 
   static const _small = TextStyle(fontSize: 11, color: Color(0xFF8D95A3));
+  static const _lit = Color(0xFF7BD88F);
 
   Widget _note(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
@@ -119,7 +139,7 @@ class _LookEditorState extends State<LookEditor> {
     iconSize: 18,
     visualDensity: VisualDensity.compact,
     tooltip: tooltip,
-    color: lit ? const Color(0xFF7BD88F) : null,
+    color: lit ? _lit : null,
     onPressed: onPressed,
     icon: Icon(icon),
   );
@@ -160,211 +180,379 @@ class _LookEditorState extends State<LookEditor> {
     ),
   );
 
-  Widget _names(String scene, LookLayers layers) {
-    final text = Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12);
-    final mood = layers.mood;
-    final n = mood == null ? 0 : LookLayers.scenesOf(_read, mood);
-    final target = mood == null ? EditTarget.scene : _target;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const SizedBox(
-                width: 128,
-                child: Text('Mood', style: TextStyle(fontSize: 12)),
-              ),
-              Expanded(
-                child: DropdownButton<String>(
-                  key: const ValueKey('mood'),
-                  value: _moods.contains(mood) ? mood : null,
-                  hint: Text('None', style: text),
-                  isDense: true,
-                  isExpanded: true,
-                  style: text,
-                  items: [
-                    for (final m in _moods)
-                      if (m != 'default')
-                        DropdownMenuItem(value: m, child: Text(_named(m))),
-                  ],
-                  onChanged: (m) => _change(() {
-                    _edits.begin();
-                    _edits.set(EditTarget.scene, scene, 'mood', m);
-                  }),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<EditTarget>(
-            showSelectedIcon: false,
-            style: ButtonStyle(
-              visualDensity: VisualDensity.compact,
-              textStyle: WidgetStatePropertyAll(text),
-            ),
-            segments: [
-              const ButtonSegment(
-                value: EditTarget.scene,
-                label: Text('This Scene'),
-                tooltip: 'The sliders change this scene alone.',
-              ),
-              ButtonSegment(
-                value: EditTarget.mood,
-                enabled: mood != null,
-                label: Text(n > 1 ? 'Whole Mood ($n Scenes)' : 'Whole Mood'),
-                tooltip: 'The sliders change every scene with this mood.',
-              ),
-            ],
-            selected: {target},
-            onSelectionChanged: (s) => _change(() => _target = s.first),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// The name of a mood's file in words.
   static String _named(String mood) => [
     for (final w in mood.split('_'))
       if (w.isNotEmpty) '${w[0].toUpperCase()}${w.substring(1)}',
   ].join(' ');
 
-  Widget _groups(String scene, LookLayers layers) {
-    final target = layers.mood == null ? EditTarget.scene : _target;
-    final name = target == EditTarget.scene ? scene : layers.mood!;
-    final values = target == EditTarget.scene
-        ? layers.values()
-        : layers.values((l) => l.kind != LookLayerKind.scene);
-    final shown = target == EditTarget.scene ? values : layers.values();
-    final baked = _host.displayValues;
-    final relit = values['relight.sun']?.$1 != null;
-    RowEdit edit(LookField f) => RowEdit(
-      value: values[f.key]?.$1,
-      edited: switch (values[f.key]?.$2) {
-        final LookLayer l =>
-          l.edited &&
-              (l.kind == LookLayerKind.scene) == (target == EditTarget.scene),
-        null => false,
-      },
-      covered:
-          target == EditTarget.mood &&
-          shown[f.key]?.$2.kind == LookLayerKind.scene,
-      begin: _edits.begin,
-      set: (v) => _change(() => _edits.set(target, name, f.key, v)),
-      reset: () => _change(() => _edits.remove(target, name, f.key)),
+  Widget _chip(
+    String text,
+    bool on,
+    VoidCallback onTap, {
+    bool quiet = false,
+  }) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(4),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: on && !quiet ? const Color(0xFF2F6F43) : null,
+        border: quiet
+            ? Border(
+                bottom: BorderSide(
+                  width: 2,
+                  color: on ? _lit : const Color(0x00000000),
+                ),
+              )
+            : Border.all(color: const Color(0xFF454B57)),
+        borderRadius: quiet ? null : BorderRadius.circular(4),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          color: on ? const Color(0xFFFFFFFF) : const Color(0xFFB4BAC5),
+        ),
+      ),
+    ),
+  );
+
+  Widget _moodPicker(String scene, String? mood) {
+    final own = [
+      for (final MapEntry(:key, :value) in _moods.entries)
+        if (value.contains(mood)) key,
+    ].firstOrNull;
+    final group = _group ?? own ?? _moods.keys.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          children: [
+            for (final g in _moods.keys)
+              _chip(
+                g,
+                g == group,
+                () => _change(() => _group = g),
+                quiet: true,
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final m in _moods[group] ?? const <String>[])
+              _chip(
+                _named(m),
+                m == mood,
+                () => _change(() {
+                  _edits
+                    ..begin()
+                    ..set(EditTarget.scene, scene, 'mood', m);
+                }),
+              ),
+          ],
+        ),
+      ],
     );
-    void sun(Object? v) => _change(() {
-      _edits.begin();
-      _edits.set(target, name, 'relight.sun', v);
-    });
+  }
+
+  Widget _targets(LookLayers layers) {
+    final text = Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 12);
+    final mood = layers.mood;
+    final n = mood == null ? 0 : LookLayers.scenesOf(_read, mood);
+    return SegmentedButton<EditTarget>(
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        textStyle: WidgetStatePropertyAll(text),
+      ),
+      segments: [
+        const ButtonSegment(
+          value: EditTarget.scene,
+          label: Text('This Scene'),
+          tooltip: 'The sliders change this scene alone.',
+        ),
+        ButtonSegment(
+          value: EditTarget.mood,
+          enabled: mood != null,
+          label: Text(n > 1 ? 'Whole Mood ($n Scenes)' : 'Whole Mood'),
+          tooltip: 'The sliders change every scene with this mood.',
+        ),
+      ],
+      selected: {_targetOf(layers)},
+      onSelectionChanged: (s) => _change(() => _target = s.first),
+    );
+  }
+
+  EditTarget _targetOf(LookLayers layers) =>
+      layers.mood == null ? EditTarget.scene : _target;
+
+  Widget _body(String scene, LookLayers layers) {
+    final target = _targetOf(layers);
+    final v = _Values(
+      this,
+      layers,
+      target,
+      target == EditTarget.scene ? scene : layers.mood!,
+    );
+    final baked = v.baked, relit = v.relit;
     return Scrollbar(
       controller: _scroll,
       child: ListView(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
         children: [
-          if (baked) ...[
-            Text(
-              relit
-                  ? 'A new sun and sky light this scene.'
-                  : 'This scene has the light that the original game baked '
-                        'into its textures. The sun, the shade and the air act '
-                        'once it has a new sun.',
+          _moodPicker(scene, layers.mood),
+          const SizedBox(height: 10),
+          _targets(layers),
+          const SizedBox(height: 10),
+          if (!baked || relit)
+            SunPad(v)
+          else
+            const Text(
+              'This scene has the light that the original game baked into its '
+              'textures. The sun, the shade and the air act once it has a new '
+              'sun.',
               style: _small,
             ),
+          if (baked)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => sun(relit ? null : const [3.0, 2.4, 1.7]),
+                onPressed: () {
+                  v
+                    ..begin()
+                    ..setAll({
+                      'relight.sun': relit ? null : const [3.0, 2.4, 1.7],
+                    });
+                },
                 child: Text(
                   relit ? 'Go Back to the Baked Light' : 'Add a New Sun',
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
             ),
-          ],
-          for (final g in lookGroups)
-            _group(g, [
-              for (final f in g.fields)
-                if (f.usedIn(baked: baked))
-                  FieldRow(f, edit(f), key: ValueKey(f.key)),
-            ]),
+          for (final t in lookTopics) _topic(t, v),
         ],
       ),
     );
   }
 
-  Widget _group(LookGroup g, List<Widget> rows) {
-    final open = _open.contains(g.title);
+  Widget _topic(LookTopic t, _Values v) {
+    final open = _open == t.title;
+    bool used(String key) => fieldOf(key).usedIn(baked: v.baked);
+    final more = t.more.where(used).toList();
+    // The changes that no slider of the first level shows.
+    final hidden = [
+      for (final k in t.keys)
+        if (used(k) && v.edited(k)) k,
+    ].length;
     return Column(
+      key: ValueKey(t.title),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const Divider(height: 9),
         InkWell(
-          onTap: () =>
-              _change(() => open ? _open.remove(g.title) : _open.add(g.title)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+          onTap: () => _change(() {
+            _open = open ? null : t.title;
+            _all = false;
+          }),
+          child: SizedBox(
+            height: 24,
             child: Row(
               children: [
-                Icon(open ? Icons.expand_more : Icons.chevron_right, size: 18),
-                const SizedBox(width: 4),
                 Text(
-                  g.title,
+                  t.title,
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const Spacer(),
+                if (hidden > 0)
+                  Text(
+                    hidden == 1 ? '1 change' : '$hidden changes',
+                    style: _small.copyWith(color: _lit),
+                  ),
+                const SizedBox(width: 8),
+                Text(open ? 'Close' : 'Fine Tune', style: _small),
+                Icon(
+                  open ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                  color: const Color(0xFF8D95A3),
+                ),
               ],
             ),
           ),
         ),
-        if (open) ...rows,
-        const Divider(height: 1),
+        for (final q in t.quick)
+          switch (q) {
+            final QuickScale s => ScaleRow(s, v, key: ValueKey(s.label)),
+            final QuickWarmth w => WarmthRow(w, v, key: ValueKey(w.label)),
+            QuickField(:final key, :final label) => FieldRow(
+              fieldOf(key),
+              v.row(key),
+              label: label,
+              key: ValueKey('quick $key'),
+            ),
+            _ => const SizedBox(),
+          },
+        if (open)
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(left: 8),
+            decoration: const BoxDecoration(
+              border: Border(
+                left: BorderSide(width: 2, color: Color(0xFF454B57)),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final k in [...t.fields.where(used), if (_all) ...more])
+                  FieldRow(fieldOf(k), v.row(k), key: ValueKey(k)),
+                if (more.isNotEmpty)
+                  TextButton(
+                    onPressed: () => _change(() => _all = !_all),
+                    child: Text(
+                      _all ? 'Fewer Values' : '${more.length} More Values',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
 
   Widget _footer(String scene, LookLayers layers) {
-    final target = layers.mood == null ? EditTarget.scene : _target;
+    final target = _targetOf(layers);
     final name = target == EditTarget.scene ? scene : layers.mood!;
     final n = _edits.countOf(target, name);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    void compare(bool on) => _change(() => _edits.hidden = on);
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: Color(0xFF2A2D33))),
+      ),
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(switch (n) {
-                  0 => 'No changes here',
-                  1 => '1 change here',
-                  _ => '$n changes here',
-                }, style: _small),
+          Listener(
+            onPointerDown: _edits.isEmpty ? null : (_) => compare(true),
+            onPointerUp: (_) => compare(false),
+            onPointerCancel: (_) => compare(false),
+            child: Tooltip(
+              message: 'Hold it to see the frame without your changes.',
+              child: TextButton(
+                onPressed: _edits.isEmpty ? null : () {},
+                child: const Text(
+                  'Hold for Before',
+                  style: TextStyle(fontSize: 12),
+                ),
               ),
-              TextButton(
-                onPressed: n == 0
-                    ? null
-                    : () => _change(() {
-                        _edits.begin();
-                        _edits.clear(target, name);
-                      }),
-                child: const Text('Reset', style: TextStyle(fontSize: 12)),
-              ),
-              TextButton(
-                onPressed: _edits.isEmpty
-                    ? null
-                    : () => Clipboard.setData(ClipboardData(text: _edits.text)),
-                child: const Text('Copy All', style: TextStyle(fontSize: 12)),
-              ),
-            ],
+            ),
           ),
-          SelectableText('Saved in ${widget.file}', style: _small),
+          TextButton(
+            onPressed: n == 0
+                ? null
+                : () => _change(() {
+                    _edits
+                      ..begin()
+                      ..clear(target, name);
+                  }),
+            child: Text(
+              n == 0 ? 'No Changes' : 'Reset All ($n)',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+          Tooltip(
+            message: 'Copies your changes. They are saved in\n${widget.file}',
+            child: TextButton(
+              onPressed: _edits.isEmpty
+                  ? null
+                  : () => Clipboard.setData(ClipboardData(text: _edits.text)),
+              child: const Text('Copy', style: TextStyle(fontSize: 12)),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// The values of the scene or of its mood with the edits of one target.
+class _Values implements EditValues {
+  _Values(this._state, LookLayers layers, this._target, this._name)
+    : _now = _target == EditTarget.scene
+          ? layers.values()
+          : layers.values((l) => l.kind != LookLayerKind.scene),
+      _shown = layers.values(),
+      _base = layers.values(
+        (l) =>
+            (_target == EditTarget.scene || l.kind != LookLayerKind.scene) &&
+            !_isOf(l, _target),
+      );
+  final _LookEditorState _state;
+  final EditTarget _target;
+  final String _name;
+  final Map<String, (Object?, LookLayer)> _now, _shown, _base;
+
+  static bool _isOf(LookLayer l, EditTarget target) =>
+      l.edited &&
+      (l.kind == LookLayerKind.scene) == (target == EditTarget.scene);
+
+  LookEdits get _edits => _state._edits;
+
+  bool get relit => _now['relight.sun']?.$1 != null;
+
+  @override
+  bool get baked => _state._host.displayValues;
+
+  @override
+  Object now(String key) => _now[key]?.$1 ?? standardOf(fieldOf(key));
+
+  @override
+  Object base(String key) => _base[key]?.$1 ?? standardOf(fieldOf(key));
+
+  @override
+  bool edited(String key) => switch (_now[key]) {
+    (_, final layer) => _isOf(layer, _target),
+    null => false,
+  };
+
+  @override
+  bool covered(String key) =>
+      _target == EditTarget.mood && _shown[key]?.$2.kind == LookLayerKind.scene;
+
+  @override
+  void begin() => _edits.begin();
+
+  @override
+  void setAll(Map<String, Object?> values) => _state._change(() {
+    for (final MapEntry(:key, :value) in values.entries) {
+      if (!covered(key)) _edits.set(_target, _name, key, value);
+    }
+  });
+
+  @override
+  void resetAll(Iterable<String> keys) => _state._change(() {
+    for (final k in keys) {
+      _edits.remove(_target, _name, k);
+    }
+  });
+
+  /// The row of the single value [key].
+  RowEdit row(String key) => RowEdit(
+    value: _now[key]?.$1,
+    edited: edited(key),
+    covered: covered(key),
+    begin: begin,
+    set: (v) => setAll({key: v}),
+    reset: () => resetAll([key]),
+  );
 }

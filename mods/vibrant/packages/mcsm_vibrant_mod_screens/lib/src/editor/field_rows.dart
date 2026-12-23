@@ -31,13 +31,18 @@ class RowEdit {
 }
 
 const _label = TextStyle(fontSize: 12, color: Color(0xFFD8DCE3));
-const _dim = TextStyle(fontSize: 11, color: Color(0xFF8D95A3));
+
+/// The style of numbers and notes.
+const rowDim = TextStyle(fontSize: 11, color: Color(0xFF8D95A3));
 const _accent = Color(0xFF7BD88F);
 
 /// The row of [field].
 class FieldRow extends StatelessWidget {
-  const FieldRow(this.field, this.edit, {super.key});
+  const FieldRow(this.field, this.edit, {this.label, super.key});
   final LookField field;
+
+  /// The label in the place of the field's.
+  final String? label;
   final RowEdit edit;
 
   @override
@@ -45,7 +50,7 @@ class FieldRow extends StatelessWidget {
     final value = edit.value;
     return switch (field) {
       final NumberField f => ValueSlider(
-        label: f.label,
+        label: label ?? f.label,
         help: f.help,
         value: value is num ? value.toDouble() : f.standard,
         least: f.least,
@@ -132,7 +137,7 @@ class _Titled extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: edit.covered
-                  ? _dim
+                  ? rowDim
                   : edit.edited
                   ? _label.copyWith(color: _accent)
                   : _label,
@@ -172,6 +177,7 @@ class ValueSlider extends StatelessWidget {
     this.curve = 1,
     this.digits = 2,
     this.unit = '',
+    this.text,
     this.onChanged,
     required this.edit,
   });
@@ -179,6 +185,9 @@ class ValueSlider extends StatelessWidget {
   final double value, least, most, curve;
   final int digits;
   final RowEdit edit;
+
+  /// The number as the row shows it, or null for [value] with [digits].
+  final String? text;
 
   /// Takes the number in the place of [RowEdit.set].
   final ValueChanged<double>? onChanged;
@@ -216,9 +225,9 @@ class ValueSlider extends StatelessWidget {
           SizedBox(
             width: 46,
             child: Text(
-              '${value.toStringAsFixed(digits)}$unit',
+              text ?? '${value.toStringAsFixed(digits)}$unit',
               textAlign: TextAlign.right,
-              style: _dim,
+              style: rowDim,
             ),
           ),
         ],
@@ -341,7 +350,7 @@ class _ColourRowState extends State<ColourRow> {
                 child: Text(
                   colour.map((c) => c.toStringAsFixed(2)).join(' '),
                   textAlign: TextAlign.right,
-                  style: _dim,
+                  style: rowDim,
                 ),
               ),
             ],

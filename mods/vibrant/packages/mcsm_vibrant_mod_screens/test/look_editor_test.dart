@@ -39,7 +39,26 @@ class _Host implements UiToolHost, UiOptions {
   void back() {}
 }
 
+/// The fonts of Flutter's own cache. The test's font is far wider than the
+/// ones that the player has.
+Future<void> _loadFonts() async {
+  final bin = File(Platform.resolvedExecutable).parent.path;
+  final cache = bin.substring(0, bin.indexOf('/cache/') + 7);
+  for (final (family, name) in const [
+    ('Roboto', 'Roboto-Regular.ttf'),
+    ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+  ]) {
+    final bytes = File(
+      '${cache}artifacts/material_fonts/$name',
+    ).readAsBytesSync();
+    final loader = FontLoader(family)
+      ..addFont(Future.value(ByteData.sublistView(bytes)));
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(_loadFonts);
   late Directory folder;
   late String file;
   setUp(() {
@@ -48,7 +67,7 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  final fields = [for (final g in lookGroups) ...g.fields];
+  const fields = lookFields;
 
   test('the look takes every value of the editor at its standard', () {
     for (final f in fields) {
@@ -165,9 +184,49 @@ void main() {
     expect(turn, closeTo(-135, 1e-9));
   });
 
+  test('every value has its place in one topic', () {
+    final seen = <String>{...sunPadKeys};
+    for (final t in lookTopics) {
+      for (final k in t.keys) {
+        expect(seen.add(k), isTrue, reason: k);
+      }
+      for (final q in t.quick.whereType<QuickScale>()) {
+        for (final baked in [false, true]) {
+          for (final k in q.partsFor(baked: baked).keys) {
+            expect(fieldOf(k).usedIn(baked: baked), isTrue, reason: k);
+          }
+        }
+      }
+    }
+    expect({for (final f in fields) f.key}.difference(seen), isEmpty);
+    final moods = {
+      for (final f in Directory('$_look/moods').listSync())
+        f.uri.pathSegments.last.replaceFirst('.yml', ''),
+    };
+    for (final m in moodGroups.values.expand((m) => m)) {
+      expect(moods, contains(m));
+    }
+  });
+
+  test('a master slider finds its place again', () {
+    for (final base in [0.0, 0.002, 1.5]) {
+      for (final f in [0.25, 1.0, 1.7, 3.0]) {
+        if (base == 0 && f < 1) continue;
+        final v = QuickScale.value(base, 0.5, f);
+        expect(QuickScale.factorOf(base, 0.5, v), closeTo(f, 1e-9));
+      }
+    }
+    expect(QuickScale.factorAt(QuickScale.placeOf(1.7)), closeTo(1.7, 1e-9));
+    const sun = [1.2, 1.0, 0.7];
+    for (final w in [-1.0, -0.3, 0.0, 0.8]) {
+      final v = QuickWarmth.value(sun, w);
+      expect(QuickWarmth.warmthOf(sun, v), closeTo(w, 1e-9));
+    }
+  });
+
   Future<_Host> show(WidgetTester tester, {bool baked = false}) async {
     tester.view
-      ..physicalSize = const Size(380, 1200)
+      ..physicalSize = const Size(380, 1080)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final host = _Host()..displayValues = baked;
@@ -181,96 +240,144 @@ void main() {
     return host;
   }
 
-  testWidgets('a slider reaches the file and the frames', (tester) async {
+  Finder slider(String key) => find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(Slider),
+  );
+
+  VibrantValues values(String scene, {bool baked = false}) =>
+      VibrantValues.read(
+        _read,
+        scene,
+        displayValues: baked,
+        edits: File(file).existsSync() ? File(file).readAsStringSync() : null,
+      );
+
+  testWidgets('a drag on the pad moves the sun and undo takes it back', (
+    tester,
+  ) async {
     final host = await show(tester);
-    final slider = find.descendant(
-      of: find.byKey(const ValueKey('light.sun_height')),
-      matching: find.byType(Slider),
-    );
-    await tester.drag(slider, const Offset(60, 0));
+    final before = values('adv_beaconTown');
+    final pad = tester.getRect(find.byKey(const ValueKey('sun pad')));
+    await tester.dragFrom(pad.center, Offset(pad.width / 4, pad.height / 4));
     await tester.pump(LookEdits.delay);
     expect(host.refreshes, greaterThan(0));
-    final edited = loadYaml(File(file).readAsStringSync()) as Map;
-    final height =
-        ((edited['scenes'] as Map)['adv_beaconTown'] as Map)['light'] as Map;
-    expect(height['sun_height'], greaterThan(0));
-    expect(find.text('1 change here'), findsOneWidget);
+    final moved = values('adv_beaconTown');
+    expect(moved.sunHeight, closeTo(22.5, 3));
+    expect(moved.sunTurn, closeTo(90, 8));
+    expect(find.text('Reset All (2)'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Undo'));
     await tester.pump(LookEdits.delay);
-    expect(find.text('No changes here'), findsOneWidget);
+    expect(values('adv_beaconTown').sunHeight, before.sunHeight);
+    expect(find.text('No Changes'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a master slider keeps a value that was tuned alone', (
+    tester,
+  ) async {
+    await show(tester);
+    final base = values('adv_beaconTown').fog;
+    await tester.ensureVisible(find.byKey(const ValueKey('Light Shafts')));
+    await tester.drag(slider('Light Shafts'), const Offset(30, 0));
+    await tester.pump(LookEdits.delay);
+    final more = values('adv_beaconTown').fog;
+    expect(more.sun, greaterThan(base.sun));
+    expect(more.density, base.density);
+    expect(find.text('2 changes'), findsOneWidget);
+
+    // Without the changes while the button is held.
+    final hold = await tester.startGesture(
+      tester.getCenter(find.text('Hold for Before')),
+    );
+    await tester.pump();
+    expect(values('adv_beaconTown').fog.sun, base.sun);
+    await hold.up();
+    await tester.pump();
+    expect(values('adv_beaconTown').fog.sun, more.sun);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a mood is one tap away', (tester) async {
+    final host = await show(tester);
+    await tester.tap(find.text('Evening'));
+    await tester.pump();
+    await tester.tap(find.text('Golden Hour'));
+    await tester.pump(LookEdits.delay);
+    expect(host.refreshes, 1);
+    final now = LookLayers.read(
+      _read,
+      'adv_beaconTown',
+      displayValues: false,
+      edits: File(file).readAsStringSync(),
+    );
+    expect(now.mood, 'golden_hour');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a scene with baked light has its own sun', (tester) async {
     final host = await show(tester, baked: true);
-    expect(find.text('Direction'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sun pad')), findsOneWidget);
     await tester.tap(find.text('Go Back to the Baked Light'));
     await tester.pump(LookEdits.delay);
     expect(host.refreshes, 1);
-    final values = VibrantValues.read(
-      _read,
-      'adv_templeHub',
-      displayValues: true,
-      edits: File(file).readAsStringSync(),
-    );
-    expect(values.relitSun, isNull);
+    expect(values('adv_templeHub', baked: true).relitSun, isNull);
     expect(find.text('Add a New Sun'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  // Writes a frame of the editor for a look by eye, with the fonts of the
-  // system in the place of the test's blocks.
+  testWidgets('every topic opens and a scene without values shows', (
+    tester,
+  ) async {
+    for (final baked in [false, true]) {
+      final host = await show(tester, baked: baked);
+      for (final t in lookTopics) {
+        final title = find.text(t.title);
+        await tester.scrollUntilVisible(
+          title,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(title);
+        await tester.pump();
+        final more = find.textContaining('More Values');
+        if (more.evaluate().isNotEmpty) {
+          await tester.ensureVisible(more);
+          await tester.pump();
+          await tester.tap(more);
+          await tester.pump();
+        }
+        expect(tester.takeException(), isNull, reason: t.title);
+      }
+      host.scene.value = 'adv_nowhere';
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      host.scene.value = null;
+      await tester.pump();
+      expect(find.text('No 3D scene is on the screen.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  // Writes frames of the editor for a look by eye.
   final shots = Platform.environment['MCSM_SHOTS'];
   testWidgets('shots', skip: shots == null, (tester) async {
-    await tester.runAsync(() async {
-      final flutter = Platform.environment['FLUTTER_ROOT'];
-      final fonts = '$flutter/bin/cache/artifacts/material_fonts';
-      for (final (family, name) in const [
-        ('Roboto', 'Roboto-Regular.ttf'),
-        ('MaterialIcons', 'MaterialIcons-Regular.otf'),
-      ]) {
-        final bytes = File('$fonts/$name').readAsBytesSync();
-        final loader = FontLoader(family)
-          ..addFont(Future.value(ByteData.sublistView(bytes)));
-        await loader.load();
+    for (final (name, topic) in const [('first', null), ('tune', 'Air')]) {
+      await show(tester);
+      if (topic != null) {
+        await tester.tap(find.text(topic));
+        await tester.pump();
+        await tester.drag(slider('Light Shafts'), const Offset(25, 0));
+        await tester.pump(LookEdits.delay);
       }
-    });
-    for (final baked in [false, true]) {
-      await show(tester, baked: baked);
-      await tester.tap(find.text('Sky'));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('swatch sky.warm')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(LookEditor),
-        matchesGoldenFile('$shots/editor-${baked ? 'one' : 'two'}.png'),
+        matchesGoldenFile('$shots/new-$name.png'),
       );
       await tester.pumpWidget(const SizedBox());
     }
-  });
-
-  testWidgets('every group opens and a scene without values shows', (
-    tester,
-  ) async {
-    final host = await show(tester);
-    for (final g in lookGroups.skip(1)) {
-      await tester.scrollUntilVisible(
-        find.text(g.title),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text(g.title));
-      await tester.pump();
-      expect(tester.takeException(), isNull, reason: g.title);
-    }
-    expect(tester.takeException(), isNull);
-    host.scene.value = 'adv_nowhere';
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    host.scene.value = null;
-    await tester.pump();
-    expect(find.text('No 3D scene is on the screen.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 }

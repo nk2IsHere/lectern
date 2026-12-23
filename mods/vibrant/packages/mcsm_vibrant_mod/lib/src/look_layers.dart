@@ -54,7 +54,8 @@ class LookLayers {
   /// of the look's folder. They are `moods/default.yml`, the scene's mood, its
   /// bounce light in `bounce.yml` and then its values in `scenes.yml`, after
   /// those of the scene that its `like` names. The text [edits] of the editor
-  /// has the maps `moods` and `scenes`, which cover the files' own. Throws a
+  /// has the maps `moods` and `scenes`, which cover the files' own unless its
+  /// `hidden` is true. Throws a
   /// [FormatException] for a file of another form.
   factory LookLayers.read(
     String Function(String file) read,
@@ -63,7 +64,8 @@ class LookLayers {
     String? edits,
   }) {
     final scenes = _map(read(scenesFile), scenesFile);
-    final edited = edits == null ? _none : _map(edits, editsFile);
+    final all = edits == null ? _none : _map(edits, editsFile);
+    final edited = all['hidden'] == true ? _none : all;
     final editedScenes = _section(edited, 'scenes', editsFile);
     final editedMoods = _section(edited, 'moods', editsFile);
     final own = _entry(scenes, scene, scenesFile);

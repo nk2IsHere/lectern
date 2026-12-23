@@ -13,6 +13,8 @@ export 'src/editor/field_rows.dart';
 export 'src/editor/look_editor.dart';
 export 'src/editor/look_edits.dart';
 export 'src/editor/look_fields.dart';
+export 'src/editor/look_topics.dart';
+export 'src/editor/quick_rows.dart';
 export 'src/vibrant_settings.dart';
 
 /// The asset folder of the look's programs, the entry `vibrant` of the

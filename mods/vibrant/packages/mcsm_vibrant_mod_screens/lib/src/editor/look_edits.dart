@@ -17,7 +17,7 @@ typedef _Values = Map<String, Object?>;
 class LookEdits {
   LookEdits(this.path, {required this.changed}) {
     try {
-      _all = _copy(loadYaml(File(path).readAsStringSync()));
+      _all = _copy(loadYaml(File(path).readAsStringSync()))..remove('hidden');
     } on FileSystemException {
       // Nothing is edited yet.
     } on FormatException {
@@ -35,6 +35,17 @@ class LookEdits {
   _Values _all = {};
   final _before = <_Values>[];
   static const _steps = 200;
+
+  bool _hidden = false;
+
+  /// Whether the frames show the look without the edits, for a comparison.
+  bool get hidden => _hidden;
+  set hidden(bool on) {
+    if (on == _hidden) return;
+    _hidden = on;
+    _save();
+    flush();
+  }
 
   /// Whether [undo] has a step to take back.
   bool get canUndo => _before.isNotEmpty;
@@ -150,12 +161,14 @@ class LookEdits {
     // never see half of it this way.
     final next = File('$path.new');
     file.parent.createSync(recursive: true);
-    next.writeAsStringSync(text);
+    // The edits stay in the file, also should the game end meanwhile.
+    final shown = _hidden ? 'hidden: true\n$text' : text;
+    next.writeAsStringSync(shown);
     try {
       next.renameSync(path);
     } on FileSystemException {
       // Windows does not replace a file that a builder has open.
-      file.writeAsStringSync(text);
+      file.writeAsStringSync(shown);
     }
     changed();
   }
