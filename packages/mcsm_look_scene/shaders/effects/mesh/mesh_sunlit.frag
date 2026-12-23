@@ -254,7 +254,7 @@ void main() {
 #if BOUNCE
     if (!leaf && !v.character) seen = min(seen, blockOpen(place, side));
 #endif
-    corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
+    corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z, v.character ? 0.0 : contactGrain(g.at, g.footprint));
     if (leaf) corner = mix(1.0, corner, 0.6);
   }
   around *= corner;

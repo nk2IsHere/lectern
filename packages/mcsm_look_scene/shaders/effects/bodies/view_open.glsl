@@ -29,10 +29,21 @@ float viewOpen(vec2 middle, float depth, float scale) {
   return 1.0;
 }
 
+// A number from -0.5 to 0.5 for the texel [at]. With it a wide seam ends in
+// single texels. Without it the steps draw rings like the lines of a map on a
+// large even wall. Texels under a pixel in size have none, since they flicker.
+float contactGrain(vec2 at, float footprint) {
+  uvec2 t = uvec2(ivec2(floor(at)));
+  uint h = t.x * 1597334677u ^ t.y * 3812015801u;
+  h = (h ^ (h >> 15u)) * 2246822519u;
+  return (float(h >> 24u) / 255.0 - 0.5) * clamp(2.0 - 2.0 * footprint, 0.0, 1.0);
+}
+
 // The factor of the light for the open share [open]. It is 0.22 at a seam and
-// its power is [strength].
-float contactLight(float open, float strength) {
+// its power is [strength]. [grain] moves the texel towards the next step.
+float contactLight(float open, float strength, float grain) {
   float dark = clamp((0.96 - open) / 0.27, 0.0, 1.0) * OPEN_STEPS;
+  dark = clamp(dark + grain * min(dark * 2.0, 1.4), 0.0, OPEN_STEPS);
   dark = (floor(dark) + smoothstep(0.35, 0.65, fract(dark))) / OPEN_STEPS;
   return pow(1.0 - 0.78 * dark, strength);
 }

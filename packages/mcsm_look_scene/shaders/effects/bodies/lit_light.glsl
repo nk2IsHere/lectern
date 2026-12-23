@@ -364,12 +364,12 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     float seen = viewOpen(way, depth.w, max(scale, 1.0));
 #if CIN_LIGHTING
-    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
+    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0, 0.0);
 #else
 #if BOUNCE
     seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), m.side));
 #endif
-    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
+    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0, contactGrain(g.at, g.footprint));
 #endif
   }
 #endif
