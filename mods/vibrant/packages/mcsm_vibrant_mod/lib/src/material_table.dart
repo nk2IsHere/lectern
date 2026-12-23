@@ -408,5 +408,10 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         lampHue: v.relitHue,
         cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
         around: around,
+        water: v.water,
+        waterDepth: v.waterDepth,
+        caustics: v.caustics,
+        causticCells: v.causticCells,
+        causticSpeed: v.causticSpeed,
       ),
     };

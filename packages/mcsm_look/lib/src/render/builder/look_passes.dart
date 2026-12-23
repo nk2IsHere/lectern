@@ -87,6 +87,7 @@ part 'look_kept.dart';
 part 'look_lamps.dart';
 part 'look_mod_passes.dart';
 part 'look_outline_plan.dart';
+part 'look_over.dart';
 part 'look_particle_plan.dart';
 part 'look_post_plan.dart';
 part 'look_prepass_main.dart';
@@ -194,11 +195,13 @@ class LookPasses extends PassSet {
   /// pulls too, but its draws are made each frame: it is in few shots.
   static final _rowPasses = {
     'main',
+    _overPass,
     'occlusion',
     'shadow_maps',
     'glow_mask',
     'glow_over',
     ..._sunMaps,
+    _sunGlass,
     ..._lampPasses,
   };
   final _rowIds = KeptList<int>();
@@ -440,6 +443,7 @@ class LookPasses extends PassSet {
   /// scene that keeps its baked light and in the other views.
   _Sunlit? _sunlit;
   final _sunlitState = _SunlitState();
+  final _over = _OverState();
 
   /// The look's sky for the shown scene (look_sky.dart), null for a scene that
   /// keeps its own and in the other views.
@@ -584,6 +588,7 @@ class LookPasses extends PassSet {
     final shows = rtt == null && !view && !ui;
     _sunlit = shows ? _takeSunlit(frame) : null;
     _sky = shows ? _takeSky(source, cam, _sunlit) : null;
+    if (shows) _beginOver(source.step);
     _sunlitState
       ..step = source.step
       ..camera = source.camera;
@@ -711,6 +716,7 @@ class LookPasses extends PassSet {
     // materials.md "Alpha draw order within a mesh"). [INF GameApp.exe's STL
     // sorts as Minecraft2.exe's]
     msvcSort(translucent, _alphaLess);
+    final over = _overPasses(translucent, particles, camera, opaque != null);
     final main = _pass(
       label,
       [
@@ -745,8 +751,10 @@ class LookPasses extends PassSet {
             if (!SliceIndex.artRender || !_depthOnly(d)) d,
         // Back to front by the look's sort key (Render Layer, then the
         // agent's view depth, then the set), sorted above.
-        for (final (_, d) in translucent) d,
-        ...particles,
+        if (over == null) ...[
+          for (final (_, d) in translucent) d,
+          ...particles,
+        ],
       ],
     );
     // A render texture takes the main passes alone: no glow, depth of field,
@@ -759,6 +767,7 @@ class LookPasses extends PassSet {
       ...sun,
       if (mod != null) ..._modLookBefore(mod, source),
       main,
+      ...?over,
       ..._displayPasses(
         frame,
         glowSets,

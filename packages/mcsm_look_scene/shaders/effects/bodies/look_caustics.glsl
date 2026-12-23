@@ -1,8 +1,11 @@
 // The web of light that waves bundle on the ground, for the place [at] of the
 // water's surface that the light came through. Bright lines run between
 // slowly moving cells. 0 is the shade between the lines.
+#ifndef CAUSTIC_WEB
+#define CAUSTIC_WEB unpackUnorm4x8(Scene.lookCaustics)
+#endif
 float caustics(vec2 at, float time) {
-  vec4 web = unpackUnorm4x8(Scene.lookCaustics);
+  vec4 web = CAUSTIC_WEB;
   time *= web.z * 4.0;
   vec2 p = at * web.y * 16.0;
   p += 0.15 * vec2(sin(p.y * 2.3 + time * 0.8), sin(p.x * 2.0 - time * 0.7));

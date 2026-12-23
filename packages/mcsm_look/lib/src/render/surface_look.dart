@@ -505,10 +505,20 @@ final class BakedSceneLight {
     this.reach = 1,
     this.lampHue = 0.2,
     this.around,
+    this.water = const [1, 1, 1],
+    this.waterDepth = 1,
+    this.caustics = 1,
+    this.causticCells = 2,
+    this.causticSpeed = 1,
   });
 
   /// The light of the surroundings, or null to take it from the baked maps.
   final BounceLight? around;
+
+  /// The factors of the water's colour and of its depth, and the web of light
+  /// on the ground under it, as [SurfaceLight] has them.
+  final List<double> water;
+  final double waterDepth, caustics, causticCells, causticSpeed;
 
   /// The sun, the sky above and at the horizon and the light from the ground.
   final List<double> sun, zenith, horizon, ground;

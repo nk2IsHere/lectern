@@ -1,0 +1,371 @@
+part of 'look_passes.dart';
+
+// What a build-time mod's look draws over the opaque sets of a scene that it
+// lights anew: the water, the panes of glass and the reflections of the smooth
+// sets (mesh/mesh_sunlit_over.frag). The main pass ends after the opaque sets
+// then. Copies of its colour and its depth follow, which these draws read, and
+// a pass with them, the other blended sets and the particles.
+
+/// What a set draws over the opaque scene, in the order of the program's KIND.
+enum _Over { water, glass, mirror }
+
+/// The copies of the frame's colour, with smaller mips for rough reflections,
+/// and of its depth.
+const _overBehind = 'over_behind', _overGround = 'over_ground';
+const _overMips = 5;
+
+/// The light behind the glass in the sun's near map.
+const _sunGlass = 'sun_glass', _sunGlassDepth = 'sun_glass_depth';
+const _sunGlassTexture = TargetTexture(_sunGlass);
+
+/// The steps of a ray by [SurfaceLook.reflections].
+const _overSteps = [0, 24, 48];
+
+/// The block and the draws of a view with such sets.
+final class _OverState {
+  /// The block `SunlitView` of `bodies/sunlit_over.glsl`.
+  final block = Float32List(4 * 7);
+  late final bytes = block.buffer.asUint8List();
+  static final role = FrameRole('S1 SunlitView');
+
+  /// The panes of the frame that colour the sunlight, in view or not, and its
+  /// opaque draws that mirror with the textures of their sets.
+  final panes = <_ShadowSet>[];
+  final mirrors = <DrawPlan>[], textures = <Map<String, TextureRef>>[];
+  final draws = <DrawPlan>[];
+  bool any = false;
+
+  final paneDraws = KeptList<DrawPlan>();
+  final paneOnces = KeptList<_DrawOnce>();
+  final sets = Expando<Map<String, TextureRef>>('over textures');
+  final samplers = Expando<Map<int, SamplerState>>('over samplers');
+  final twins = Expando<DrawPlan>('mirror twin');
+
+  /// The seconds that the scene has run, for the waves.
+  double time = 0;
+
+  String tag = '';
+  List<Attachment> colour = const [], ground = const [];
+  List<List<Attachment>> behind = const [];
+  List<Map<String, TextureRef>> from = const [];
+  Map<String, TextureRef> ofDepth = const {};
+  Attachment? depth;
+  bool prepass = false;
+  int width = 0, height = 0;
+  TargetSpec? copy;
+}
+
+const _mirrorState = DrawState(
+  cull: 'back',
+  frontCounterClockwise: true,
+  depthWrite: false,
+  depthFunc: 'equal',
+  blends: [Blend()],
+);
+const _mirrorStateDouble = DrawState(
+  cull: 'none',
+  frontCounterClockwise: true,
+  depthWrite: false,
+  depthFunc: 'equal',
+  blends: [Blend()],
+);
+const _glassMapColours = [
+  Attachment(_sunGlass, clear: [1, 1, 1, 1]),
+];
+const _glassMapDepth = Attachment(
+  _sunGlassDepth,
+  clearDepth: 1,
+  clearStencil: 0,
+);
+
+extension _TtOver on LookPasses {
+  /// Starts the lists of the frame [frame].
+  void _beginOver(double step) {
+    _over
+      ..panes.clear()
+      ..mirrors.clear()
+      ..textures.clear()
+      ..any = false
+      // A float holds the seconds of an hour finely enough for the waves.
+      ..time = (_over.time + step) % 3600;
+  }
+
+  /// What the look draws for a set with the base texture [diffuse] and the
+  /// shipped blend [kind], or null for a set that it leaves in its shipped form.
+  /// The table must name the water or the glass. Opaque water counts too, as
+  /// most of it in these scenes is.
+  _Over? _overOf(TextureRef diffuse, DrawBlend kind) {
+    if (_sunlit == null || diffuse is! FileTexture) return null;
+    if (kind != DrawBlend.opaque && kind != DrawBlend.blend) return null;
+    final v = _sunlitState.surfaces!.valuesOfTexture(diffuse.stem);
+    if (v == null || !v.listed || v.shipped || v.hidden) return null;
+    if (v.water != null) return _Over.water;
+    return v.glass != null && kind == DrawBlend.blend ? _Over.glass : null;
+  }
+
+  /// Whether the smooth texels of an opaque set with the base texture
+  /// [diffuse] mirror the scene.
+  bool _mirrorsOver(TextureRef diffuse) {
+    final surfaces = _sunlitState.surfaces;
+    if (surfaces == null || surfaces.reflections <= 0) return false;
+    if (diffuse is! FileTexture || diffuse.stem.startsWith('sk')) return false;
+    final v = surfaces.valuesOfTexture(diffuse.stem);
+    if (v == null || v.shipped || v.emissive > 0) return false;
+    final smooth = v.brightRoughness < v.darkRoughness
+        ? v.brightRoughness
+        : v.darkRoughness;
+    return smooth < (v.metalness > 0.3 ? 0.7 : 0.5);
+  }
+
+  /// Whether the glass of the base texture [diffuse] colours the sunlight. A
+  /// character's glass does not.
+  bool _isPane(TextureRef diffuse, Object? palette) =>
+      palette == null &&
+      diffuse is FileTexture &&
+      (_sunlitState.surfaces!.valuesOfTexture(diffuse.stem)?.glass?.shadow ??
+              0) >
+          0;
+
+  void _addPane(
+    AgentLook look,
+    TtMaterial tt,
+    _Prim prim,
+    DrawPlan draw,
+    Float32List params,
+  ) => _over.panes.add(
+    // alloc: as the sets of the shadow maps
+    _ShadowSet(
+      look,
+      tt,
+      '',
+      prim.doubleSided,
+      draw,
+      params,
+      caster: LookPrograms.sunGlass,
+    ),
+  );
+
+  // alloc-cold: once per set and light.
+  /// [shipped], a set's textures, with the ones of the program.
+  Map<String, TextureRef> _overTextures(Map<String, TextureRef> shipped) =>
+      _over.sets[shipped] ??= {
+        ...shipped,
+        for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
+        _lampShadows: _lampTexture,
+        _overBehind: const TargetTexture(_overBehind, mips: _overMips),
+        _overGround: const TargetTexture(_overGround),
+      };
+
+  // alloc-cold: once per set.
+  Map<int, SamplerState> _overSamplers(Map<int, SamplerState> own) =>
+      _over.samplers[own] ??= {...own, 5: linearClamp};
+
+  /// Notes the opaque [draw] with the shipped textures [shipped] as one that
+  /// mirrors.
+  void _noteMirror(DrawPlan draw, Map<String, TextureRef> shipped) {
+    _over
+      ..mirrors.add(draw)
+      ..textures.add(shipped)
+      ..any = true;
+  }
+
+  // alloc-cold: a set draw's first frame with a reflection.
+  /// The draw of the reflection over [d].
+  DrawPlan _mirrorTwin(DrawPlan d, Map<String, TextureRef> shipped) => DrawPlan(
+    label: '${d.label} mirror',
+    vertex: d.vertex,
+    pixel: LookPrograms.over(_Over.mirror),
+    geometry: d.geometry,
+    state: d.state.cull == 'none' ? _mirrorStateDouble : _mirrorState,
+    viewport: d.viewport,
+    vertexResources: d.vertexResources,
+    pixelResources: StageResources(
+      blocks: {...d.pixelResources.blocks, 'SunlitView': _OverState.role.block},
+      textures: _overTextures(shipped),
+      samplers: _overSamplers(d.pixelResources.samplers),
+    ),
+    stencilRef: d.stencilRef,
+    constants: d.constants,
+  );
+
+  /// Adds the pass that draws the frame's panes into the map of the sun's glass
+  /// for the near map of [lit].
+  void _glassMapInto(
+    List<PassPlan> passes,
+    _Sunlit lit,
+    Map<String, TargetSpec> targets,
+  ) {
+    targets
+      ..[_sunGlass] = _spec(_sunTexels, _sunTexels, 'R16G16B16A16_FLOAT')
+      ..[_sunGlassDepth] = _spec(
+        _sunTexels,
+        _sunTexels,
+        'D32_FLOAT_S8X24_UINT',
+      );
+    final map = lit.maps[0], panes = _over.panes;
+    final draws = _over.paneDraws..clear(), onces = _over.paneOnces..clear();
+    for (var i = 0; i < panes.length; i++) {
+      final m = _casterDraw(
+        panes[i],
+        _TtShadowPlan._maxCasters,
+        0,
+        0,
+        map.toNdc,
+        map.eye,
+        size: _sunTexels,
+      );
+      draws.add(m.draw!);
+      onces.add(m.once = _onceKept(m.draw!, m.once));
+    }
+    passes.add(
+      _pass(_sunGlass, _glassMapColours, _glassMapDepth, draws, onces: onces),
+    );
+  }
+
+  /// The passes after the opaque ones of the main pass, or null when the frame
+  /// shows no water, no glass and no set that mirrors. They draw the
+  /// reflections, the blended sets [blended] and the particles [particles] over
+  /// the scene's depth, that of the prepass with [prepass].
+  List<PassPlan>? _overPasses(
+    List<(double, DrawPlan)> blended,
+    List<DrawPlan> particles,
+    MirroredCamera camera,
+    bool prepass,
+  ) {
+    final o = _over;
+    if (_sunlit == null || !o.any) return null;
+    _fillOver(camera);
+    if (o.tag != _tag || o.prepass != prepass || o.behind.isEmpty) {
+      _nameOver(prepass);
+    }
+    if (o.width != width || o.height != height) _sizeOver();
+    final all = _context.passes, at = all.length;
+    _context
+      ..target(_overBehind, o.copy!)
+      ..target(_overGround, _spec(width, height, 'R32_FLOAT'));
+    for (var mip = 0; mip < _overMips; mip++) {
+      _context.screenOf(
+        _overNames[mip],
+        'post/screen.vert',
+        'post/scene_copy.frag',
+        colors: o.behind[mip],
+        textures: o.from[mip],
+        samplers: _overLinear,
+      );
+    }
+    _context.screenOf(
+      _overGround,
+      'post/screen.vert',
+      'post/scene_depth.frag',
+      colors: o.ground,
+      textures: o.ofDepth,
+      samplers: const {},
+    );
+    // alloc: the display steps are made each frame
+    final passes = all.sublist(at);
+    all.length = at;
+    final draws = o.draws..clear();
+    for (var i = 0; i < o.mirrors.length; i++) {
+      final d = o.mirrors[i];
+      draws.add(o.twins[d] ??= _mirrorTwin(d, o.textures[i]));
+    }
+    for (var i = 0; i < blended.length; i++) {
+      draws.add(blended[i].$2);
+    }
+    draws.addAll(particles);
+    return passes..add(_pass(_overPass, o.colour, o.depth, draws));
+  }
+
+  // alloc-cold: once per target tag.
+  void _nameOver(bool prepass) {
+    final hdr = _tex('hdr');
+    final depth = _on(Attachment(prepass ? 'depth' : 'scene_depth'));
+    _over
+      ..tag = _tag
+      ..prepass = prepass
+      ..depth = depth
+      ..colour = [Attachment(_n('hdr'))]
+      ..ground = [
+        const Attachment(_overGround, clear: [1, 1, 1, 1]),
+      ]
+      ..ofDepth = {'source': TargetTexture(depth.target)}
+      ..behind = [
+        for (var mip = 0; mip < _overMips; mip++)
+          [
+            Attachment(_overBehind, mip: mip, clear: const [0, 0, 0, 0]),
+          ],
+      ]
+      ..from = [
+        {'source': hdr},
+        for (var mip = 1; mip < _overMips; mip++)
+          {'source': TargetTexture(_overBehind, mip: mip - 1)},
+      ];
+  }
+
+  // alloc-cold: a change of the view's size.
+  void _sizeOver() => _over
+    ..width = width
+    ..height = height
+    ..copy = TargetSpec(width, height, 'R11G11B10_FLOAT', mips: _overMips);
+
+  /// Writes the block of the view.
+  void _fillOver(MirroredCamera camera) {
+    final o = _over, b = o.block, l = _sunlit!.light;
+    final c = _screenCamera(camera.transform);
+    final p = camera.position, f = camera.forward, u = camera.up;
+    final x = 1 / c.p00, y = 1 / c.p11;
+    const put = _TtShadowPlan._put4;
+    put(b, 0, p.x, p.y, -p.z, o.time);
+    put(b, 4, c.right.x * x, c.right.y * x, -c.right.z * x, width.toDouble());
+    put(b, 8, u.x * y, u.y * y, -u.z * y, height.toDouble());
+    final steps =
+        _overSteps[(_sunlitState.surfaces?.reflections ?? 0).clamp(0, 2)];
+    put(b, 12, f.x, f.y, -f.z, steps.toDouble());
+    put(b, 16, c.near, c.far, l.waterDepth, l.causticSpeed);
+    final w = l.water;
+    put(b, 20, w[0], w[1], w[2], l.caustics);
+    put(b, 24, l.causticCells, 0, 0, 0);
+    giveRole(
+      _frameBlocks,
+      _OverState.role,
+      _slots.roleCopy(_OverState.role, o.bytes),
+    );
+  }
+}
+
+const _overPass = 'main_over';
+const _overLinear = {0: linearClamp};
+// alloc: once
+final _overNames = [
+  for (var mip = 0; mip < _overMips; mip++) '$_overBehind $mip',
+];
+
+/// The members of a set's MaterialParams that hold the values of its water or
+/// its glass, in the places of [SunlitMembers], as `bodies/sunlit_over.glsl`
+/// reads them.
+abstract final class OverMembers {
+  static int _bits(double value, int count) {
+    final most = (1 << count) - 1;
+    return (value.clamp(0, 1) * most).round();
+  }
+
+  /// Writes the water [v] into [params].
+  static void writeWater(WaterValues v, Float32List params) => params
+    ..[SunlitMembers.first] =
+        (_bits(v.depth / 32, 8) |
+                _bits(v.waves / 4, 8) << 8 |
+                _bits(v.scale / 4, 7) << 16)
+            .toDouble()
+    ..[SunlitMembers.second] =
+        (_bits(v.refraction, 8) |
+                _bits(v.glitter / 16, 7) << 8 |
+                _bits(v.roughness, 8) << 15)
+            .toDouble()
+    ..[SunlitMembers.third] = (_bits(v.texture, 8) | _bits(v.deep, 8) << 8)
+        .toDouble();
+
+  /// Writes the pane [v] into [params].
+  static void writeGlass(GlassValues v, Float32List params) => params
+    ..[SunlitMembers.dark] = v.reflectance
+    ..[SunlitMembers.bright] = v.refraction;
+}

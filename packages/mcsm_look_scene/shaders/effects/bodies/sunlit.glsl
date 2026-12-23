@@ -136,6 +136,17 @@ vec3 sunlitCell(LitGrid g, vec3 p) {
   return p + g.u * away.x + g.v * away.y;
 }
 
+#ifdef SUNLIT_GLASS
+// The colour of the glass between the sun and the place [p] on a side [n].
+vec3 sunlitGlass(vec3 p, vec3 n) {
+  vec4 at = vec4(p + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
+  vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
+  if (any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(sunlit.maps.x - 2.0)))) return vec3(1.0);
+  vec4 pane = texelFetch(sun_glass, ivec2(place.xy), 0);
+  return pane.w + 0.0002 < place.z ? pane.rgb : vec3(1.0);
+}
+#endif
+
 const vec2 SUNLIT_INSIDE[4] = vec2[4](vec2(-0.375, -0.125), vec2(0.125, -0.375), vec2(0.375, 0.125), vec2(-0.125, 0.375));
 
 // The share of the sun on the cells of the pixel, whole texels in the sun or

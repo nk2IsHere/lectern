@@ -334,7 +334,7 @@ extension _TtShadowKeep on LookPasses {
     return DrawPlan(
       label: 'caster ${set.draw.label}',
       vertex: set.draw.vertex,
-      pixel: LookPrograms.caster,
+      pixel: set.caster,
       geometry: set.draw.geometry,
       state: DrawState(
         cull: set.doubleSided || size != null ? 'none' : 'back',

@@ -237,6 +237,14 @@ const effectTable = <String, EffectInfo>{
       (name: 'BOUNCE', values: [0, 1], vertex: false, pixel: true),
     ],
   ),
+  'mesh/mesh_sunlit_over': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/mesh_sunlit_over.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'KIND', values: [0, 1, 2], vertex: false, pixel: true),
+    ],
+  ),
   'mesh/mesh_water': EffectInfo(
     'mesh/mesh_clustered.vert',
     'mesh/mesh_water.frag',
@@ -367,6 +375,7 @@ const effectTable = <String, EffectInfo>{
     ],
   ),
   'post/scene_copy': EffectInfo('post/screen.vert', 'post/scene_copy.frag'),
+  'post/scene_depth': EffectInfo('post/screen.vert', 'post/scene_depth.frag'),
   'post/scene_linear': EffectInfo('post/screen.vert', 'post/scene_linear.frag'),
   'post/scene_resolve': EffectInfo(
     'post/screen_ndc.vert',
@@ -409,5 +418,12 @@ const effectTable = <String, EffectInfo>{
   'shadow/occlusion_filter': EffectInfo(
     'post/screen_ndc.vert',
     'shadow/occlusion_filter.frag',
+  ),
+  'shadow/sun_glass': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'shadow/sun_glass.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
   ),
 };

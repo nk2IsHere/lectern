@@ -14,6 +14,7 @@ class _ShadowSet {
     this.shadowAt = _TtShadowPlan._shadow,
     this.occlusionSampler = 4,
     this.hull = false,
+    this.caster = LookPrograms.caster,
   });
   final AgentLook look;
   final TtMaterial tt;
@@ -30,6 +31,9 @@ class _ShadowSet {
   /// An outline hull: it receives like its mesh but is no TtMesh surface,
   /// so it neither casts nor draws into the occlusion buffer.
   final bool hull;
+
+  /// The pixel stage of its draw in a map.
+  final String caster;
 
   /// CastShadows (mFlags 0x100): a set without it stays out of every map
   /// (formats/telltale/visual/materials.md "TriangleSet mFlags").

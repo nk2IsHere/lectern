@@ -54,6 +54,14 @@ abstract final class LookPrograms {
   static const smaaBlend = 'post/smaa27_blend.frag';
   static const sunlit = 'mesh/mesh_sunlit.frag';
   static const sunlitBounce = 'mesh/mesh_sunlit.BOUNCE_1.frag';
+  static const sunGlass = 'shadow/sun_glass.frag';
+  static final _over = EffectForms(effectTable['mesh/mesh_sunlit_over']!);
+  static final _overForms = [
+    for (final k in _Over.values) _over.program([0, k.index]).pixel!,
+  ];
+
+  /// The pixel stage of a set over the opaque scene.
+  static String over(_Over kind) => _overForms[kind.index];
   static const sky = 'mesh/mesh_sky_display.frag';
   static const sceneLinear = 'post/scene_linear.frag';
   static const caster = 'shadow/caster.frag';

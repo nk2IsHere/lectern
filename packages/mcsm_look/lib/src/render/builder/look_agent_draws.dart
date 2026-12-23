@@ -231,15 +231,20 @@ extension _TtAgentDraws on LookPasses {
     double orderOf(int sub) =>
         look.renderLayer + 0.4 * (q * 1024 + math.min(sub, 1023)) / 4194304;
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
-      final kind = ttDrawBlend(tt, mode, look);
-      // Out of the view only an opaque set that casts reaches a map.
+      final shippedKind = ttDrawBlend(tt, mode, look);
+      final diffuse = _diffuseOf(a, look, tt);
+      final over = _overOf(diffuse, shippedKind);
+      final kind = over == null ? shippedKind : DrawBlend.blend;
+      // Out of the view only an opaque set that casts reaches a map, and a pane
+      // that colours the sunlight.
+      final pane = over == _Over.glass && _isPane(diffuse, prim.palette);
       final casts =
+          pane ||
           kind == DrawBlend.opaque &&
-          (tt.flags & 0x100 != 0 || _sunlit != null);
+              (tt.flags & 0x100 != 0 || _sunlit != null);
       if (!inView && !casts) continue;
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
-      final diffuse = _diffuseOf(a, look, tt);
       final part = _skyPartOf(diffuse, kind, mesh);
       // The layers over the dome have the same sky as the dome behind them.
       if (part == SkyPart.dome && kind != DrawBlend.opaque) continue;
@@ -248,6 +253,8 @@ extension _TtAgentDraws on LookPasses {
           ? LookPrograms.sky
           : lit
           ? _sunlit!.program
+          : over != null
+          ? LookPrograms.over(over)
           : shippedPs;
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
@@ -287,7 +294,7 @@ extension _TtAgentDraws on LookPasses {
             emissiveKey: emissiveKey,
           ),
         );
-        _putSurface(base, diffuse, mesh);
+        _putSurface(base, diffuse, mesh, over);
         _constants[(a.name, mesh)] = (
           look: look,
           textureEpoch: look.textureEpoch,
@@ -355,14 +362,24 @@ extension _TtAgentDraws on LookPasses {
         kind == DrawBlend.opaque ||
             // The solid clouds of a look hide those behind them.
             (kind == DrawBlend.blend &&
-                (look.blendDepthWrite || part == SkyPart.clouds)),
+                (look.blendDepthWrite ||
+                    part == SkyPart.clouds ||
+                    over == _Over.water)),
         kind,
         colorWrite,
       );
       final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
-      final textures = lit ? _sunlitTextures(shipped) : shipped;
+      final textures = lit
+          ? _sunlitTextures(shipped)
+          : over != null
+          ? _overTextures(shipped)
+          : shipped;
       final own = _samplers[tt] ??= _setSamplers(tt);
-      final samplers = lit ? _sunlitSamplers(own) : own;
+      final samplers = lit
+          ? _sunlitSamplers(own)
+          : over != null
+          ? _overSamplers(own)
+          : own;
       final DrawPlan draw;
       final keptDraw = st.draw;
       if (keptDraw != null &&
@@ -392,7 +409,8 @@ extension _TtAgentDraws on LookPasses {
           textures,
           samplers,
           skinnedInfo: palette == null ? null : _skinnedInfoOf(camera),
-          sunlit: lit ? _sunlit : null,
+          sunlit: lit || over != null ? _sunlit : null,
+          over: over != null,
           sky: part != SkyPart.none ? SkyPaint.role.block : null,
         );
         st
@@ -423,6 +441,9 @@ extension _TtAgentDraws on LookPasses {
       }
       if (kind == DrawBlend.opaque) {
         if (inView) out.add(plan.$1);
+        if (inView && lit && _mirrorsOver(diffuse)) {
+          _noteMirror(plan.$1, shipped);
+        }
         caster.sets.add(
           _ShadowSet(
             look,
@@ -433,7 +454,11 @@ extension _TtAgentDraws on LookPasses {
             params,
           ),
         );
+      } else if (pane && !inView) {
+        _addPane(look, tt, prim, plan.$1, params);
       } else if (inView) {
+        if (over != null) _over.any = true;
+        if (pane) _addPane(look, tt, prim, plan.$1, params);
         translucent.add((orderOf(sub), plan.$1));
         translucentSubs.add(sub);
         if (look.predrawsDepth(
@@ -643,6 +668,7 @@ extension _TtSetDraws on LookPasses {
     Map<int, SamplerState> samplers, {
     Uint8List? skinnedInfo,
     _Sunlit? sunlit,
+    bool over = false,
     Uint8List? sky,
   }) => DrawPlan(
     label: '$agent/$mesh',
@@ -670,7 +696,9 @@ extension _TtSetDraws on LookPasses {
         'MaterialParams': st.paramsRole.block,
         'Sunlit': ?sunlit?.role.block,
         'Lamps': ?sunlit?.lamps.role.block,
-        if (sunlit?.light.around != null) 'Probes': BounceLight.role.block,
+        if (!over && sunlit?.light.around != null)
+          'Probes': BounceLight.role.block,
+        if (over) 'SunlitView': _OverState.role.block,
         'LookSky': ?sky,
       },
       textures: textures,

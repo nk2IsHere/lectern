@@ -174,6 +174,7 @@ extension _TtSunlit on LookPasses {
         ...shipped,
         for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
         _lampShadows: _lampTexture,
+        _sunGlass: _sunGlassTexture,
         if (_sunlit?.light.around case final a?) ...{
           'giProbes': a.probes,
           'giIrradiance': a.irradiance,
@@ -213,7 +214,12 @@ extension _TtSunlit on LookPasses {
   /// Gives the fog the colour of the look's sky. Writes the values that the
   /// look's table gives the base texture [diffuse] into the members of [base]
   /// that the shipped programs leave out, as whole numbers below 2^24.
-  void _putSurface(Float32List base, TextureRef diffuse, String mesh) {
+  void _putSurface(
+    Float32List base,
+    TextureRef diffuse,
+    String mesh,
+    _Over? over,
+  ) {
     if (_sunlitState.sky case final sky?) {
       sky.tintFog(Float32List.sublistView(base, _fogAt, _fogAt + 3));
     }
@@ -241,6 +247,8 @@ extension _TtSunlit on LookPasses {
       range: range,
       character: name.startsWith('sk'),
     );
+    if (over == _Over.water) OverMembers.writeWater(v.water!, base);
+    if (over == _Over.glass) OverMembers.writeGlass(v.glass!, base);
   }
 
   /// The passes of the sun's maps, which hold every opaque set of [agents],
@@ -306,6 +314,7 @@ extension _TtSunlit on LookPasses {
       if (k == 1 && _holdsSun(lit.maps[k], agents, moved)) continue;
       passes.add(_sunPass(lit, k, agents));
     }
+    _glassMapInto(passes, lit, targets);
     _takeLamps(lit, frame, camera);
     _lampPassesInto(passes, lit, agents, targets);
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);

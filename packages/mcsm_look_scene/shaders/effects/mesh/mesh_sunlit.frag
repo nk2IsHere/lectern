@@ -27,6 +27,8 @@ uniform sampler s4;
 #define tt_occlusion_S s4
 uniform texture2D sun_near;
 uniform texture2D sun_far;
+uniform texture2D sun_glass;
+#define SUNLIT_GLASS
 
 #include "bodies/four_lights.glsl"
 #include "bodies/sunlit.glsl"
@@ -237,6 +239,7 @@ void main() {
     lamps *= sunlitSkin(ownShadow(middle)) * sunlit.rig.x;
     lamps += shade * (1.0 - min(sunlit.rig.x, 1.0));
   }
+  if (shadow > 0.0) sun *= sunlitGlass(v.character ? p : sunlitCell(g, p), side);
   vec3 diffuse = lamps + around + sun * (facing * shadow) + blocks.light;
   // The rough grain of a block shades its dark texels and colours what it
   // scatters, as in mesh_lit.
