@@ -72,6 +72,7 @@ import 'sky_disc.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
+import 'view_occlusion.dart' show ViewOcclusion;
 
 part 'look_agent_draws.dart';
 part 'look_agent_keep.dart';
@@ -83,6 +84,7 @@ part 'look_duplicates.dart';
 part 'look_glb.dart';
 part 'look_glow_keep.dart';
 part 'look_joints.dart';
+part 'look_key_shadow.dart';
 part 'look_kept.dart';
 part 'look_lamps.dart';
 part 'look_mod_passes.dart';
@@ -103,6 +105,7 @@ part 'look_sun_casters.dart';
 part 'look_sunlit.dart';
 part 'look_text_plan.dart';
 part 'look_textures.dart';
+part 'look_view_occlusion.dart';
 part 'look_views.dart';
 part 'skin_once.dart';
 
@@ -203,6 +206,7 @@ class LookPasses extends PassSet {
     'glow_over',
     ..._sunMaps,
     _sunGlass,
+    _keyMap,
     ..._lampPasses,
   };
   final _rowIds = KeptList<int>();
@@ -445,6 +449,7 @@ class LookPasses extends PassSet {
   _Sunlit? _sunlit;
   final _sunlitState = _SunlitState();
   final _over = _OverState();
+  final _open = _ViewOcclusionState();
 
   /// The look's sky for the shown scene (look_sky.dart), null for a scene that
   /// keeps its own and in the other views.
@@ -773,6 +778,7 @@ class LookPasses extends PassSet {
     final passes = [
       ...shadows,
       ...sun,
+      if (prepass) ...?_occlusionPasses(camera),
       if (mod != null) ..._modLookBefore(mod, source),
       main,
       ...?over,

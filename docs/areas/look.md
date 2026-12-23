@@ -447,7 +447,7 @@ draw anew (`takeSurfaces`).
   itself has a few levels and a largest share (`shadow.skin` and `shadow.skin_levels`), which keeps the brows, the eyes
   and the nose readable and the shade steady while a head turns. A hard compare turned it into dark patches. What stands
   farther than a unit of length towards the sun, such as a house, takes the whole sun by one hard compare per texel. The
-  ambient occlusion has a power of its own on characters (`light.skin_occlusion`), since it varies inside a texel.
+  ambient occlusion has a power of its own on characters (`light.skin_occlusion`).
   A character's part with a custom surface, such as Jesse's gauntlet, keeps the shipped light of its library form, which
   reads a shadow with a soft edge. Its lamps have no shadows for this reason (`_openLamps`), and those of the sun and of
   its rig stay soft.
@@ -455,15 +455,22 @@ draw anew (`takeSurfaces`).
   the key light and the local lights. The look draws them by the same form, which skips the list of lights for such a
   rig. They have the rig's three lights, the ambient light at the rig's strength, times `light.faces`, and the values of
   the material.
-- **Ambient occlusion.** The shader reads the shipped occlusion buffer once and multiplies the light of the surroundings
-  and the reflected sky with it. The value `occlusion` of the look is its power. The sun is not dimmed by it, as in the
-  shipped shading. In Beacon Town it is 0.5 in a corner and ends about half a block away from it.
+- **Contact** (`builder/view_occlusion.dart`, `post/view_occlusion.frag`, `bodies/view_open.glsl`). A look has an
+  ambient occlusion of its own in both kinds of scene. It takes the place of the HBAO chain and of its target. Two lines
+  through the depth with four steps to each side find the higher of the things within 1.25 units. 16 turns of the lines
+  come together in a mean of 4 by 4 pixels, which leaves out another depth. A surface reads it once per texel, at the
+  middle of the texel, and turns it to four steps from the open to 0.22 at a seam. What the depth cannot show, such as
+  the foot of a wall behind a ledge, comes from the cells of the bounce light. A texel takes the distance to the next
+  block that stands on its plane (`blockOpen`).
+  The factor holds for the light of the surroundings, 0.8 of it for the sun and for the lamps. `light.occlusion` is its
+  power. Characters have the power `light.skin_occlusion` and no cells, as a higher one draws dark patches under the hair.
 - **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
   glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
   lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the
   room behind. The lamps join the frame's light list after the scene's own lights, with their grid, shadows and air. A
   lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
-  the lamps that are near and strong in the view, 24 with 3 shadows at medium. They fade over 0.4 seconds at its border
+  the lamps that are near and strong in the view, 24 with 3 shadows at medium. A lamp beside one of the eight characters nearest to
+  the camera counts more (`LampPeople`). They fade over 0.4 seconds at its border
   and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
   emission of the game's own data. A character whose rig leaves out the scene's lights takes the share
   `light.faces_blocks` of the glowing blocks. The value 0xffffffff in the exe's word for the painted bands marks a
@@ -528,10 +535,20 @@ In a scene whose light is baked into its textures a look can give a light of its
   pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
   Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
   cube of maps in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face has a
-  layer for what stands still, kept from frame to frame, and one for what moves. The edge of such a shadow is as wide
-  as a lamp of one block makes it, the mean of five places of the side, and someone right beside a lamp casts none far
-  away. A lamp behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places
+  layer for what stands still, kept from frame to frame, and one for the characters and what moves. A side takes one hard
+  compare per texel. A character takes the mean of five places in the steps of its skin. A thing right before a lamp
+  casts none far away. A character in the light takes a part of the baked light of the lamps too. A lamp behind the
+  camera counts less for the budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene places
   does not light characters as far as `light.rig` leaves them the light of their rig.
+- **Shadows of characters** (`builder/look_key_shadow.dart`). The light that shows the characters, the key light of their
+  rig, has no place in the light of a room. The map `key_shadow` gives the ground and the walls its shadow. It holds the
+  characters and what moves alone, thus a ceiling does not hide the light. The direction is that of the strongest light
+  of the character nearest to the camera, or of the scene's shadow light. It is turned to between 20 and 63 degrees from
+  the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
+  chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
+  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
+- **Texels.** The baked map is read once per texel of the base texture, at its middle. Its own soft shadows step like
+  those of the maps.
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
@@ -610,6 +627,8 @@ The passes at 3840 by 2160 are these.
 | `look.giSides<n>`, `look.giSidesCopy<n>` | 16,384 sides, at high 32,768, in four textures of 2048 a row | R16G16B16A16_FLOAT | 16 rays a side through the cells, at high 24, and the lamps, only until the bounce light has settled |
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
+| `key_shadow` | 2048 by 2048 in a relit scene with a character near the camera | R32_FLOAT with a D32 depth | The characters and what moves |
+| `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | 1920 by 1080, up to 1500 lines the whole size | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
@@ -819,6 +838,10 @@ programs, while another scene shows.
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
   Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
   scene as a whole, not that of the lamps beside it.
+- The shadows of characters and the contact of the look were seen in stills of the preview on Metal at 1920 by 1080, in the
+  treehouse, the town fair and its hall, the temple hub, Beacon Town and its alley. Not checked: the player, their GPU
+  time at 3840 by 2160 on the RTX 4060 Ti, the order hall, the rival town's treasure room, a scene of display values
+  without a shadow light, whose depth prepass is new, and a shot whose rig turns while the camera stays.
 - The bounce light is on in the moods whose stills it made better. Not measured: its GPU time while it settles, above
   all the first frame of a scene with its 48 updates, and the cost of its reads in the main pass. The fade of three scenes
   had no jump in brightness, with and without the cut scenes in the cache. Outside of its cells

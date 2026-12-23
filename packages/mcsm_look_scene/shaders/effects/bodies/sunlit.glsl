@@ -45,6 +45,14 @@ uniform Sunlit {
   // horizon in the scene's own mist, z the factor of the colour of the baked
   // light and w the share of its hue in the light of the sky
   vec4 rig;
+  // The rows that take a place to its texel and its depth in the map of the
+  // characters' shadows
+  vec4 key[3];
+  // x the share of a lamp's light that such a shadow takes, 0 without a map, and
+  // y the part of it that a moon and the rest of the shade lose. z the power of
+  // the ambient occlusion. In w the whole part is the pixels of the view to a
+  // side of one of its own and the fraction a tenth of the power on characters
+  vec4 thrown;
 }
 sunlit;
 
@@ -167,6 +175,40 @@ float sunlitShadow(LitGrid g, vec3 p, vec3 n) {
   }
   return open / float(count);
 }
+
+#ifdef SUNLIT_KEY
+// 1 for a place in the shadow of a character or of a thing that moves. The map
+// holds nothing else, thus a side needs no way off its own surface. A side that
+// is turned away from the light has no shadow of it. A shadow gets weaker with
+// the way behind the one who throws it, as the light of a room is not one point.
+float sunlitKeyAt(vec3 p) {
+  vec4 at = vec4(p, 1.0);
+  vec3 place = vec3(dot(at, sunlit.key[0]), dot(at, sunlit.key[1]), dot(at, sunlit.key[2]));
+  if (any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(sunlit.maps.x - 2.0)))) return 0.0;
+  float behind = (place.z - texelFetch(key_shadow, ivec2(place.xy), 0).x) * sunlit.leaves.y;
+  return behind > 0.01 ? 1.0 - 0.8 * smoothstep(5.0, 24.0, behind) : 0.0;
+}
+
+// The share of the pixel in that shadow, whole texels as those of the sun.
+float sunlitKey(LitGrid g, vec3 p, vec3 n) {
+  if (sunlit.thrown.x <= 0.0) return 0.0;
+  float turned = smoothstep(0.0, 0.0002, -dot(n, sunlit.key[2].xyz));
+  if (turned <= 0.0) return 0.0;
+  float lu = length(g.u), lv = length(g.v);
+  if (sunlit.sun.w <= 0.0 || lu <= 0.0 || lv <= 0.0) return turned * sunlitKeyAt(p);
+  vec2 per = exp2(round(log2(vec2(lu, lv) * sunlit.sun.w)));
+  vec2 dx = g.dx * per, dy = g.dy * per;
+  int count = max(dot(dx, dx), dot(dy, dy)) > 2.0 ? 4 : 1;
+  float dark = 0.0;
+  for (int i = 0; i < count; i++) {
+    vec2 at = g.at;
+    if (count > 1) at += SUNLIT_INSIDE[i].x * g.dx + SUNLIT_INSIDE[i].y * g.dy;
+    vec2 away = (floor(at * per) + 0.5) / per - g.at;
+    dark += sunlitKeyAt(p + g.u * away.x + g.v * away.y);
+  }
+  return turned * dark / float(count);
+}
+#endif
 
 // The light of the sky and of the ground on a side that looks along [n].
 vec3 sunlitSky(vec3 n) {

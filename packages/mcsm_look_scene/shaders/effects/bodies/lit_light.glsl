@@ -341,11 +341,42 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 }
 #endif
 
+#ifndef OPEN_WATER
+#define view_occlusion Sampler_HBAO
+#include "bodies/view_open.glsl"
+#endif
+
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
-  float ao = ambientOcclusion(gl_FragCoord.xy);
+  // The dark of a contact, one step per texel (bodies/view_open.glsl). It is
+  // weak on a character, whose face must stay clear.
+  float contact = 1.0;
+#ifdef OPEN_WATER
+  contact = pow(max(ambientOcclusion(gl_FragCoord.xy), 0.001), float(Scene.lookWater >> 24u) / 63.0);
+#else
+  if (standardDraws(STANDARD_HBAO)) {
+    vec2 way = vec2(0.0);
+    float turned = g.dx.x * g.dy.y - g.dx.y * g.dy.x;
+    if (g.footprint < 0.7 && abs(turned) > 1e-9) {
+      vec2 to = floor(g.at) + 0.5 - g.at;
+      way = clamp(vec2(to.x * g.dy.y - to.y * g.dy.x, g.dx.x * to.y - g.dx.y * to.x) / turned, vec2(-400.0), vec2(400.0));
+    }
+    float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
+    float seen = viewOpen(way, depth.w, max(scale, 1.0));
 #if CIN_LIGHTING
-  ao = pow(max(ao, 0.001), float((Scene.lookSkin >> 16u) & 255u) / 63.0);
+    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
+#else
+#if BOUNCE
+    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), m.side));
+#endif
+    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
+#endif
+  }
+#endif
+#if CIN_LIGHTING
+  float ao = contact;
+#else
+  float ao = 1.0;
 #endif
   vec3 toX = dFdxCoarse(position), toY = dFdyCoarse(position);
   LitCells cells = litCells(g);
@@ -384,6 +415,11 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
   sum.diffuse *= keyShadow;
   sum.specular *= keyShadow;
+#if !CIN_LIGHTING
+  // A place in the light of the sun or of a lamp loses most of it too.
+  sum.diffuse *= mix(1.0, contact, 0.8);
+  sum.specular *= contact;
+#endif
 
   // The light of the surroundings reads the side of the block without its
   // relief. Its colour depends on the direction, which would tint the
@@ -456,13 +492,11 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   own += baked * mix(vec3(bright), Scene.lookAmbient.rgb, inOpen);
 #endif
 #endif
-  // The lights above read the shipped occlusion where the scene asks for it.
-  float open = pow(max(ao, 0.001), float(Scene.lookWater >> 24u) / 63.0);
   around *= Scene.lookAmbient.rgb;
 #if BOUNCE
   around = mix(around, own, has);
 #endif
-  around *= open;
+  around *= contact;
 #if CIN_LIGHTING
   if (LightCin.sLightCinLightEnvIntensity <= 0.0) around *= float(Scene.lookSkin >> 24u) / 63.0;
 #endif

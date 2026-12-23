@@ -27,21 +27,23 @@ struct LampSum {
   vec3 specular;
   // The share of the baked light of lamps that these ones stand for
   float cover;
+  // The share of them that a character hides
+  float hidden;
 };
 
-// Whether the lamp [i] lights a place [d] away from it on the side [side], by
-// one compare with the face of its cube that the place is in. The place moves
-// off its side by the width of a texel of the map, which a wall at a flat angle
-// to the lamp needs against its own shadow.
-float lampOpen(int i, vec3 d, vec3 side) {
+// The share of the light of the lamp [i] that a place [d] away from it on the
+// side [side] gets, by one compare with the face of its cube that the place is
+// in. In y the part that a character takes. The place moves off its side by the
+// width of a texel of the map, which a wall at a flat angle to the lamp needs
+// against its own shadow.
+vec2 lampOpen(int i, vec3 d, vec3 side) {
   float slot = glowing.colour[i].w;
-  if (slot < 0.0) return 1.0;
   vec3 a = abs(d);
   d += side * (0.03 + 2.0 * max(a.x, max(a.y, a.z)) / glowing.screen.w);
   a = abs(d);
   int axis = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
   float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / glowing.at[i].w + 1.0;
-  if (m <= near) return 1.0;
+  if (m <= near) return vec2(1.0, 0.0);
   float size = glowing.screen.w;
   vec2 to = (vec2(d[(axis + 1) % 3], d[(axis + 2) % 3]) / m * 0.5 + 0.5) * size;
   ivec3 texel = ivec3(clamp(ivec2(to), ivec2(0), ivec2(int(size) - 1)), int(slot) * 6 + axis * 2 + (d[axis] < 0.0 ? 1 : 0));
@@ -50,42 +52,46 @@ float lampOpen(int i, vec3 d, vec3 side) {
   float z = far / (far - near) * (1.0 - near / max(m - 0.03, near));
   // What stands still and what moves have a map each. A room sends a little of
   // the light back into the shadow.
-  if (texelFetch(lamp_shadows, texel, 0).x < z) return 0.12;
+  if (texelFetch(lamp_shadows, texel, 0).x < z) return vec2(0.12, 0.0);
   float moving = texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x;
-  if (moving >= z) return 1.0;
-  // A lamp is a whole block. Someone who stands right beside it hides only a
-  // part of it from a far wall, where a point of light would draw a huge shadow.
+  if (moving >= z) return vec2(1.0, 0.0);
+  // A lamp is no point. A hand right before it hides only a part of it from a
+  // far wall, where a point of light would draw a huge shadow.
   float caster = near / max(1.0 - moving * (far - near) / far, 0.0001);
-  return mix(1.0, 0.12, smoothstep(0.2, 0.6, caster / m));
+  float hides = smoothstep(0.05, 0.2, caster / m);
+  return vec2(mix(1.0, 0.12, hides), hides);
 }
 
-// The share of the lamp [i] that a place [d] away from it on the side [side]
-// sees. A lamp is as large as a block, thus an edge of its shadow is as wide as
-// the way behind it. The mean of five places of the side stands for that. One
-// alone draws a thin thing near a lamp as a hard spike over a far wall.
-float lampSeen(int i, vec3 d, vec3 side) {
-  float open = lampOpen(i, d, side), far = length(d);
-  if (glowing.colour[i].w < 0.0 || far < 1.0) return open;
-  vec3 u = normalize(cross(side, abs(side.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(side, u);
-  float wide = min(0.08 * far, 0.45);
-  u *= wide;
-  v *= wide;
-  float others = lampOpen(i, d + u + 0.5 * v, side) + lampOpen(i, d - u - 0.5 * v, side) +
-                 lampOpen(i, d + v - 0.5 * u, side) + lampOpen(i, d - v + 0.5 * u, side);
-  return 0.2 * (open + others);
+// The same for the pixel around that place. A side takes one compare, which
+// makes the edge of a shadow blocky, or four over a pixel with the sides [dx]
+// and [dy] that is larger than a texel. A character takes the mean of five
+// places, which [sunlitSkin] turns to a few steps.
+vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
+  if (glowing.colour[i].w < 0.0) return vec2(1.0, 0.0);
+  if (character) {
+    vec3 u = 0.1 * normalize(cross(side, abs(side.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(side, u);
+    return 0.2 * (lampOpen(i, d, side) + lampOpen(i, d + u + 0.5 * v, side) + lampOpen(i, d - u - 0.5 * v, side) +
+                  lampOpen(i, d + v - 0.5 * u, side) + lampOpen(i, d - v + 0.5 * u, side));
+  }
+  if (dot(dx, dx) + dot(dy, dy) <= 0.0) return lampOpen(i, d, side);
+  dx *= 0.25;
+  dy *= 0.25;
+  return 0.25 * (lampOpen(i, d + dx + dy, side) + lampOpen(i, d + dx - dy, side) + lampOpen(i, d - dx + dy, side) +
+                 lampOpen(i, d - dx - dy, side));
 }
 
-// The lamps on the place [p] of a side [side] with the relief [soft]. A
-// character takes the steps of its own shadows.
-LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
+// The lamps on the place [p] of a side [side] with the relief [soft]. A pixel
+// with the sides [dx] and [dy] takes the mean of its shadows, or that of [p]
+// alone where they are 0. A character takes the steps of its own shadows.
+LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
-  LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0);
+  LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0);
   ivec2 tile = clamp(ivec2(gl_FragCoord.xy * glowing.screen.xy), ivec2(0), ivec2(15, 8));
   int word = tile.y * 16 + tile.x;
   uint bits = glowing.tiles[word >> 2][word & 3];
-  float bare = 1.0;
+  float bare = 1.0, clear = 1.0;
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
@@ -107,9 +113,12 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
       bare *= 1.0 - 0.4 * cover;
       continue;
     }
-    float open = lampSeen(i, p - glowing.at[i].xyz, side);
-    // A place in a lamp's shadow keeps more of the baked light.
-    bare *= 1.0 - cover * mix(0.4, 1.0, open);
+    vec2 seen = lampSeen(i, p - glowing.at[i].xyz, dx, dy, side, character);
+    float open = seen.x;
+    clear *= 1.0 - seen.y * cover;
+    // A place in a lamp's shadow keeps more of the baked light, unless a
+    // character throws it. The maps have the shadows of what stands still.
+    bare *= 1.0 - cover * mix(0.4, 1.0, max(open, seen.y));
     if (character) open = sunlitSkin(open);
     if (open <= 0.0) continue;
     vec3 colour = glowing.colour[i].rgb;
@@ -124,5 +133,6 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
     sum.specular += 0.12 * light * sunlitHighlight(f0, roughness, normal, toEye, l);
   }
   sum.cover = 1.0 - bare;
+  sum.hidden = 1.0 - clear;
   return sum;
 }

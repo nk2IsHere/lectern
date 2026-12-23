@@ -95,7 +95,7 @@ void main() {
     for (final m in RegExp(r'vec4 \w+(?:\[(\d)\])?;').allMatches(block)) {
       rows += int.parse(m[1] ?? '1');
     }
-    expect(rows, 16);
+    expect(rows, 20);
   });
 
   group('what draws over the opaque sets', () {

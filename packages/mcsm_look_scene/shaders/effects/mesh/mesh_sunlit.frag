@@ -28,7 +28,10 @@ uniform sampler s4;
 uniform texture2D sun_near;
 uniform texture2D sun_far;
 uniform texture2D sun_glass;
+uniform texture2D key_shadow;
+uniform texture2D view_occlusion;
 #define SUNLIT_GLASS
+#define SUNLIT_KEY
 
 #include "bodies/four_lights.glsl"
 #include "bodies/sunlit.glsl"
@@ -50,6 +53,7 @@ uniform texture2D giSidesLamps;
 #define LIGHTMAP 0
 #include "bodies/look_sides.glsl"
 #endif
+#include "bodies/view_open.glsl"
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
@@ -158,7 +162,10 @@ void main() {
   vec3 f0 = mix(vec3(0.04), albedo, v.metalness);
   // The glowing blocks, on the middle of the texel where a pixel is smaller.
   vec3 place = v.character ? p : mix(sunlitCell(g, p), p, smoothstep(0.7, 1.4, g.footprint));
-  LampSum blocks = sunlitLamps(place, side, soft, normal, toEye, f0, roughness, v.character);
+  vec3 wide = g.footprint > 1.0 ? vec3(1.0) : vec3(0.0);
+  LampSum blocks = sunlitLamps(place, dFdx(p) * wide, dFdy(p) * wide, side, soft, normal, toEye, f0, roughness, v.character);
+  // The shadow of a character takes a share of the light that the maps hold.
+  float thrown = v.character ? 0.0 : sunlitKey(g, p, side) * sunlit.thrown.x;
 
   // The light of the scene's own lamps, which has no sun in it.
   vec4 lit4 = v_tt_light + dFdx(v_tt_light) * middle.x + dFdy(v_tt_light) * middle.y;
@@ -178,7 +185,11 @@ void main() {
     vec3 baked = lamps;
     lamps = mapped ? lamps * sunlit.shade.z : vec3(0.0);
     if (mapped) {
-      vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+      // One light per texel, that of its middle, as a shadow in the map would
+      // else have a soft edge.
+      vec2 at = material_params.misc.x > 0.5 ? GetUV1() : GetUV0();
+      vec2 way = g.footprint < 0.7 ? clamp(sunlitMiddle(g), vec2(-200.0), vec2(200.0)) : vec2(0.0);
+      vec4 lm = lightTexel(at + dFdx(at) * way.x + dFdy(at) * way.y);
       vec3 light = lm.rgb * material_params.lm.x * lm.a;
       baked = toLight(max(light * light + taker, vec3(0.0)));
     }
@@ -206,18 +217,13 @@ void main() {
     // A window without any light in the map stays a black hole, also when the
     // new sun is on it. Things behind it were never made to be seen.
     if (mapped) reached = smoothstep(0.0, 0.007, lum / max(sunlit.shade.x, 0.001));
-    vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover));
+    vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover) * (1.0 - 0.6 * blocks.hidden));
     if (hue < 0.0) {
       // The sky adds itself to the light of the lamps, also where they left a
       // place black, but not where a light below zero made it black.
       lampLit = 1.0;
       float left = clamp(1.0 + 4.0 * min(taker.r, min(taker.g, taker.b)), 0.0, 1.0);
       lampLight += sky * (left * mix(0.4, 1.0, open) * (1.0 - 0.8 * blocks.cover));
-      // The lights of the scene for characters stand for those lamps, thus
-      // their shadow of a character holds here, a whole texel at a time.
-      float own = ownShadow(g.footprint < 0.5 ? sunlitMiddle(g) : vec2(0.0));
-      lampLight *= own;
-      kept *= mix(0.5, 1.0, own);
     }
 #if BOUNCE
     float has = bounceAt(p);
@@ -234,14 +240,34 @@ void main() {
       lampLit *= mix(1.0, 0.6, has);
     }
 #endif
-    around = mix(around, lampLight, lampLit);
+    around = mix(around * (1.0 - thrown * sunlit.thrown.y), lampLight * (1.0 - thrown), lampLit);
+  } else if (!v.character) {
+    lamps *= 1.0 - thrown;
   }
 
+  // A corner and the ground at feet, grass and blocks have less light from all
+  // sides, and a little less of the lamps and of the sun.
+  float depth = dot(-v_viewvector, view_info.camera_forward.xyz), corner = 1.0;
+  if (sunlit.thrown.z > 0.0) {
+    vec2 way = g.footprint < 0.7 ? sunlitMiddle(g) : vec2(0.0);
+    float seen = viewOpen(way, depth, floor(sunlit.thrown.w));
+#if BOUNCE
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, side));
+#endif
+    corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
+    if (leaf) corner = mix(1.0, corner, 0.6);
+  }
+  around *= corner;
+  lamps *= corner;
+  open *= corner;
+
   float taken = v.character ? sunlit.skin.y : mix(0.05, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
+  // The light that shows a character is on the ground beside the lamps' too.
+  taken *= (1.0 - thrown) * mix(1.0, corner, 0.8);
   blocks.light *= taken * v.lamplight;
   blocks.specular *= taken * v.lamplight;
 
-  vec3 sun = sunlit.colour.rgb * (share * reached);
+  vec3 sun = sunlit.colour.rgb * (share * reached * mix(1.0, corner, 0.8) * (1.0 - thrown * sunlit.thrown.y));
   if (v.character) {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.
@@ -328,9 +354,7 @@ void main() {
     own = mix(own, shines, lit);
   }
   vec3 colour = toScreen(max(sunlitShoulder(light), own));
-  if (!outdoors && !v.character) colour *= sunlitSkin(ownShadow(vec2(0.0)));
 
-  float depth = dot(-v_viewvector, view_info.camera_forward.xyz);
   float f = clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
             material_params.fog_color.a * material_params.misc.z;
   // The mist of the scene takes a share of the hue of the sky's horizon.

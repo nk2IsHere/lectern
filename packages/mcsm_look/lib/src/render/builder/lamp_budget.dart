@@ -1,6 +1,9 @@
 // The budget of the lights of glowing blocks, for the light list of
 // block_lights.dart and for the lamps of the relit scenes (look_lamps.dart).
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../frame_source.dart' show SceneAgent;
 
 /// The seconds in which a lamp comes and goes at the border of the budget.
 const _fade = 0.4;
@@ -22,6 +25,74 @@ mixin LampShare {
     score = reach * reach * strength / (distance2 + 4);
     // One that is chosen already stays before one of the same size.
     if (goal > 0) score *= 1.3;
+  }
+}
+
+/// The characters of a shot that are nearest to the camera. A lamp beside them
+/// needs its shadow more than a large one at the end of a street.
+final class LampPeople {
+  static const _most = 8;
+
+  /// How much more a lamp counts that is right beside one of them.
+  static const _weight = 8.0;
+
+  /// The place of each at the height of the chest and the square of its
+  /// distance from the camera.
+  // alloc: once per list of lamps
+  final _at = Float64List(4 * _most);
+  int count = 0;
+
+  /// The camera's place and its forward axis.
+  // alloc: as above
+  final _eye = Float64List(6);
+
+  /// Starts the list of a frame whose camera is at [ex], [ey] and [ez] and
+  /// looks along [fx], [fy] and [fz].
+  void begin(double ex, double ey, double ez, double fx, double fy, double fz) {
+    count = 0;
+    _eye
+      ..[0] = ex
+      ..[1] = ey
+      ..[2] = ez
+      ..[3] = fx
+      ..[4] = fy
+      ..[5] = fz;
+  }
+
+  /// Takes [a] when it is a character in front of the camera and nearer than
+  /// the farthest of a full list.
+  void add(SceneAgent a) {
+    if (a.bones == null || !a.visible) return;
+    final at = _at, e = _eye, w = a.world;
+    final x = w[12], y = w[13] + 1, z = w[14];
+    final dx = x - e[0], dy = y - e[1], dz = z - e[2];
+    if (dx * e[3] + dy * e[4] + dz * e[5] < 0) return;
+    final far = dx * dx + dy * dy + dz * dz;
+    // The place in the list, which the farther ones leave.
+    var k = count < _most ? count++ : _most;
+    while (k > 0 && at[4 * k - 1] > far) {
+      k--;
+      if (k + 1 < _most) at.setRange(4 * k + 4, 4 * k + 8, at, 4 * k);
+    }
+    if (k == _most) return;
+    at
+      ..[4 * k] = x
+      ..[4 * k + 1] = y
+      ..[4 * k + 2] = z
+      ..[4 * k + 3] = far;
+  }
+
+  /// The score that the light on them adds to a lamp of [reach] and [strength]
+  /// at [x], [y] and [z].
+  double scoreOf(double x, double y, double z, double reach, double strength) {
+    var sum = 0.0;
+    for (var k = 0; k < count; k++) {
+      final dx = _at[4 * k] - x, dy = _at[4 * k + 1] - y;
+      final dz = _at[4 * k + 2] - z;
+      final near = 1 - (dx * dx + dy * dy + dz * dz) / (reach * reach);
+      if (near > 0) sum += near * near / (_at[4 * k + 3] + 4);
+    }
+    return _weight * reach * reach * strength * sum;
   }
 }
 

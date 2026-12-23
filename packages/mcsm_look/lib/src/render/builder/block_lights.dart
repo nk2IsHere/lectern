@@ -166,6 +166,8 @@ final class BlockLights {
   // alloc: once per builder memory
   final _cut = CameraCut();
   // alloc: once per builder memory
+  final _people = LampPeople();
+  // alloc: once per builder memory
   final _planes = Float64List(24), _matrix = Float64List(16);
   int _frame = -2;
 
@@ -353,7 +355,21 @@ final class BlockLights {
       _gather(f, draws, surfaces);
     }
     _setPlanes(f);
-    _score(f.cameraState.position, factor, check);
+    final eye = f.cameraState.position, r = f.cameraState.rotation;
+    // The camera's forward axis, the rotation of (0, 0, 1).
+    _people.begin(
+      eye[0],
+      eye[1],
+      eye[2],
+      2 * (r[0] * r[2] + r[3] * r[1]),
+      2 * (r[1] * r[2] - r[3] * r[0]),
+      1 - 2 * (r[0] * r[0] + r[1] * r[1]),
+    );
+    final agents = f.source.agents;
+    for (var i = 0; i < agents.length; i++) {
+      _people.add(agents[i]);
+    }
+    _score(eye, factor, check);
     // Where the sun leaves little of the lamps their shadows do not show.
     chooseLamps(
       _all,
@@ -398,7 +414,9 @@ final class BlockLights {
       if (!l._beside &&
           sphereInFrustumAt(_planes, p[0], p[1], p[2], l.radius)) {
         final x = p[0] - eye[0], y = p[1] - eye[1], z = p[2] - eye[2];
-        l.rate(l.radius, l._power * l._values.strength, x * x + y * y + z * z);
+        final strength = l._power * l._values.strength;
+        l.rate(l.radius, strength, x * x + y * y + z * z);
+        l.score += _people.scoreOf(p[0], p[1], p[2], l.radius, strength);
       }
       l.goal = 0;
     }

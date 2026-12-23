@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_look/src/render/builder/lamp_budget.dart';
+import 'package:mcsm_look/src/render/frame_source.dart';
 import 'package:test/test.dart';
 
 final class _Lamp with LampShare {
@@ -44,5 +47,28 @@ void main() {
       ..shadows = true;
     expect(fadeLamp(l, 0.1, snap: false), isFalse);
     expect((l.level, l.shadows), (0, false));
+  });
+
+  test('a lamp beside a character near the camera wins over a large one', () {
+    final people = LampPeople()..begin(0, 0, 0, 0, 0, 1);
+    SceneAgent at(double z) => SceneAgent(
+      name: 'person $z',
+      position: [0, 0, z],
+      rotation: const [0, 0, 0, 1],
+      keys: (_) => null,
+      world: Float32List(16)..[14] = z,
+      bones: (_) => null,
+    );
+    for (var z = 40.0; z > 0; z -= 4) {
+      people.add(at(z));
+    }
+    // One behind the camera does not count.
+    people.add(at(-2));
+    expect(people.count, 8);
+    final near = people.scoreOf(2, 1, 4, 7, 1);
+    expect(near, greaterThan(people.scoreOf(2, 1, 32, 7, 1)));
+    expect(people.scoreOf(0, 1, -5, 7, 1), 0);
+    final street = _Lamp(0)..rate(9, 2, 100);
+    expect(near, greaterThan(street.score));
   });
 }

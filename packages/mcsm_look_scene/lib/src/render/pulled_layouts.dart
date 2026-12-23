@@ -89,6 +89,7 @@ final ttPulledLayout = PulledLayout(
     'sun_near',
     'sun_far',
     'sun_glass',
+    'key_shadow',
     'main_over',
   },
   passPrefixes: const ['main ', 'rtt ', 'lamps '],
