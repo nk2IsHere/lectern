@@ -2,29 +2,36 @@
 // occlusion of post/view_occlusion.frag. A texel of a surface has one value,
 // which draws the dark of a corner in pixels.
 
+// The depth that a texel [c] of the occlusion holds.
+float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
+
 // The open share of the texel whose middle is [middle] pixels away. [depth] is
 // that of the pixel and [scale] the pixels of the view to a side of one of the
-// occlusion. Only its pixels on the same side count. The middle of a texel that
-// something covers has the value of the pixel.
+// occlusion. Only its pixels on the same side count. Where something covers the
+// middle of the texel, the darkest pixel close by counts. That is a strip at a
+// seam, which would show as a bright line between its dark sides.
 float viewOpen(vec2 middle, float depth, float scale) {
   vec2 turn = vec2(dFdx(depth), dFdy(depth));
   ivec2 last = textureSize(view_occlusion, 0) - 1;
-  for (int turnOf = 0; turnOf < 2; turnOf++) {
-    vec2 at = (gl_FragCoord.xy + middle - 0.5) / scale, base = floor(at), part = at - base;
-    float there = max(depth + dot(turn, middle), 0.01), sum = 0.0, all = 0.0;
-    for (int i = 0; i < 4; i++) {
-      ivec2 to = ivec2(i & 1, i >> 1);
-      vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
-      float z = exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0;
-      vec2 near = mix(1.0 - part, part, vec2(to));
-      float weight = (near.x * near.y + 0.001) * step(abs(z - there), 0.02 * there + 0.02);
-      sum += c.x * weight;
-      all += weight;
-    }
-    if (all > 0.0) return sum / all;
-    middle = vec2(0.0);
+  vec2 at = (gl_FragCoord.xy + middle - 0.5) / scale, base = floor(at), part = at - base;
+  float there = max(depth + dot(turn, middle), 0.01), sum = 0.0, all = 0.0;
+  float off = 0.006 * there + 0.012 + 0.75 * scale * (abs(turn.x) + abs(turn.y));
+  for (int i = 0; i < 4; i++) {
+    ivec2 to = ivec2(i & 1, i >> 1);
+    vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
+    vec2 near = mix(1.0 - part, part, vec2(to));
+    float weight = (near.x * near.y + 0.001) * step(abs(viewDepth(c) - there), off);
+    sum += c.x * weight;
+    all += weight;
   }
-  return 1.0;
+  if (all > 0.0) return sum / all;
+  float least = 1.0;
+  ivec2 own = ivec2(gl_FragCoord.xy / scale);
+  for (int i = 0; i < 9; i++) {
+    vec4 c = texelFetch(view_occlusion, clamp(own + (ivec2(i % 3, i / 3) - 1) * 2, ivec2(0), last), 0);
+    if (abs(viewDepth(c) - depth) < 0.25 + off) least = min(least, c.x);
+  }
+  return least;
 }
 
 // The factor of the light for the open share [open]. It is 0.38 at a seam and

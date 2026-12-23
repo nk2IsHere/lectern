@@ -461,9 +461,11 @@ draw anew (`takeSurfaces`).
   come together in a mean of 4 by 4 pixels, which leaves out another depth. A surface reads it once per texel, at the
   middle of the texel, and turns it evenly to 0.38 of the light at a seam. Steps would draw rings on a large plain wall.
   What the depth cannot show, such as the foot of a wall behind a ledge, comes from the cells of the bounce light. A
-  texel takes the distance to the next block that stands on its plane (`blockOpen`). The factor holds for the light of
-  the surroundings, a third of it for the sun and for the lamps. `light.occlusion` is its power. Characters have the
-  power `light.skin_occlusion` and no cells, as a higher one draws dark patches under the hair.
+  texel takes the distance to the next block that stands on its plane (`blockOpen`). Where a thing hides the middle of
+  the texel, the darkest pixel close by counts, since such a strip lies in a seam and would show as a bright line. The
+  factor holds for the light of the surroundings. It fades out where the sun or a lamp outshines them, as it looks like
+  dirt on a bright wall. `light.occlusion` is its power. Characters have the power `light.skin_occlusion` and no cells,
+  as a higher one draws dark patches under the hair.
 - **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
   glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
   lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the

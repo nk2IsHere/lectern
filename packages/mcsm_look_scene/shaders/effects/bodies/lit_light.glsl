@@ -416,8 +416,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   sum.diffuse *= keyShadow;
   sum.specular *= keyShadow;
 #if !CIN_LIGHTING
-  // A place in the light of the sun or of a lamp loses most of it too.
-  sum.diffuse *= mix(1.0, contact, 0.35);
+  // A place in the light of the sun or of a lamp loses a little of it.
+  sum.diffuse *= mix(1.0, contact, 0.15);
   sum.specular *= contact;
 #endif
 
@@ -495,6 +495,13 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   around *= Scene.lookAmbient.rgb;
 #if BOUNCE
   around = mix(around, own, has);
+#endif
+#if !CIN_LIGHTING
+  // The sun and the lamps outshine a contact, whose dark looks like dirt on a
+  // bright wall.
+  vec3 direct = sum.diffuse, shade = m.diffuse * around;
+  float shone = dot(direct, vec3(0.3, 0.59, 0.11));
+  contact = mix(contact, 1.0, 0.8 * smoothstep(0.2, 0.7, shone / max(shone + dot(shade, vec3(0.3, 0.59, 0.11)), 0.0001)));
 #endif
   around *= contact;
 #if CIN_LIGHTING

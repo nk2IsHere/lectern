@@ -256,6 +256,12 @@ void main() {
 #endif
     corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);
+    if (!v.character) {
+      // The sun outshines a contact, whose dark looks like dirt on a bright
+      // wall.
+      float shone = dot(sunlit.colour.rgb, LUMINANCE) * facing * shadow * share * reached;
+      corner = mix(corner, 1.0, 0.8 * smoothstep(0.2, 0.7, shone / max(shone + dot(around + lamps, LUMINANCE), 0.0001)));
+    }
   }
   around *= corner;
   lamps *= corner;
@@ -263,11 +269,11 @@ void main() {
 
   float taken = v.character ? sunlit.skin.y : mix(0.05, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
   // The light that shows a character is on the ground beside the lamps' too.
-  taken *= (1.0 - thrown) * mix(1.0, corner, 0.35);
+  taken *= (1.0 - thrown) * mix(1.0, corner, 0.15);
   blocks.light *= taken * v.lamplight;
   blocks.specular *= taken * v.lamplight;
 
-  vec3 sun = sunlit.colour.rgb * (share * reached * mix(1.0, corner, 0.35) * (1.0 - thrown * sunlit.thrown.y));
+  vec3 sun = sunlit.colour.rgb * (share * reached * mix(1.0, corner, 0.15) * (1.0 - thrown * sunlit.thrown.y));
   if (v.character) {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.
