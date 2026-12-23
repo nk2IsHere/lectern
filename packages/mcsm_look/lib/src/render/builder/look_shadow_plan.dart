@@ -53,6 +53,10 @@ class _ShadowSet {
         _ => false,
       };
 
+  /// True when its main draw reads the occlusion buffer. In the light of a look
+  /// the characters alone do (`ownShadow` of mesh/mesh_sunlit.frag).
+  late final bool readsOcclusion = !castsSun || person;
+
   /// Its draw's FrameInfo block.
   late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
 
@@ -482,8 +486,9 @@ extension _TtShadowPlan on LookPasses {
     // By role (one a view), its bytes written in place: a set's occlusion
     // draw holds while the rows change.
     final info = _viewRole(_shadowInfoRoles, 'S1 ShadowInfo', view.rowsBytes);
-    // A set that receives none of them reads zero rows of the same size
-    // (info is the role's block, empty: its bytes are the view's rows).
+    // A set that receives none of them, or whose main draw does not read them,
+    // reads zero rows of the same size (info is the role's block, empty: its
+    // bytes are the view's rows).
     final size = view.rowsBytes.length;
     // alloc: once per row count
     final zeroInfo = _zeroInfos[size] ??= Uint8List(size);
@@ -522,7 +527,7 @@ extension _TtShadowPlan on LookPasses {
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
         if (set.hull) continue;
-        final m = receiving.contains(set)
+        final m = set.readsOcclusion && receiving.contains(set)
             ? _occlusionDraw(set, info, atlas, gobo, prepass, view.cellTexture)
             : _occlusionDraw(set, zeroInfo, null, null, prepass, null);
         occlusion.add(m.depth);

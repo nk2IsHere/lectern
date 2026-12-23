@@ -650,8 +650,9 @@ In a scene whose light is baked into its textures a look can give a light of its
   texels of a glowing block keep their contrast and most of the hue that they have in the original, whose lamps get it
   from the light and the glow on them. A deep orange is clipped, which makes lava yellow.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
-  read at the middle of the texel, the occlusion only when that pixel is on the same side. Its shadow has the steps and
-  the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
+  read at the middle of the texel, the occlusion only when that pixel is on the same side. The occlusion pass reads the
+  original's shadow maps for the characters and the sets with the shipped light alone (`readsOcclusion`), and its filters
+  end early everywhere else. The shadow has the steps and the share of `shadow.skin_levels` and `shadow.skin`, as in S2. `relight.faces` is the share of the sun on them and
   `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
 - **Metals** show the brightest light around them as white light, and the map of a room that the artists gave them.
   Gold in a hall would else be brown.

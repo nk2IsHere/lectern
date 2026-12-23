@@ -75,6 +75,12 @@ void main() {
   vec4 c = Texel(here);
   vec4 cf = FloatTexel(here);
   float d = texture(sampler2D(centre_depth, centre_depth_S), (here + 0.5) * info.size.zw).r;
+  // A pixel without a receiver holds zeros and no tap of the smooth filter
+  // counts for it.
+  if (d == 0.0 && c.g == 0.0 && info.axis.w > 0.0) {
+    frag_color = vec4(0.0);
+    return;
+  }
   float stride = d > 0.0 ? min(1.0, info.axis.z / d) : 1.0;
   float sum = cf.a;
   float weights = 0.0;
