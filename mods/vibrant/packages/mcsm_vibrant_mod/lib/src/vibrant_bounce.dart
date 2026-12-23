@@ -318,7 +318,7 @@ class VibrantBounce {
     // light. Only the views show it there.
     if (f.displayValues && mood.relitSun == null && v.view == 0) return;
     if (_p == null) {
-      _load(f, v);
+      if (!_loading.contains(_key) && !_copies.containsKey(_key)) _load(f, v);
       _take(_copies[_key]);
       if (_p == null) return _wait(f);
     }

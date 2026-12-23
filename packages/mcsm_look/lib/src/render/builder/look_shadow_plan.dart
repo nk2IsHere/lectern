@@ -39,6 +39,13 @@ class _ShadowSet {
   /// (formats/telltale/visual/materials.md "TriangleSet mFlags").
   bool get casts => !hull && tt.flags & 0x100 != 0;
 
+  /// True when the light of a look draws it into its maps. A set that keeps its
+  /// shipped light, such as the sky, casts nothing there.
+  late final bool castsSun =
+      !hull &&
+      (draw.pixel == LookPrograms.sunlit ||
+          draw.pixel == LookPrograms.sunlitBounce);
+
   /// Its draw's FrameInfo block.
   late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
 
@@ -46,10 +53,11 @@ class _ShadowSet {
   /// the masks of [receiveStamp] and [goboStamp] ([_GroupMasks]).
   int receiveBits = 0, receiveStamp = -1, goboBits = 0, goboStamp = -1;
 
-  /// Its caster memos by view and its FrameInfo's caster blocks of the view
-  /// [infosView], as [_TtShadowKeep._casterDraw] last found them.
-  Map<String, List<_CasterMemo?>>? memos;
-  String? infosView;
+  /// Its caster memos of the view [memosView] and its FrameInfo's caster
+  /// blocks of the view [infosView], as [_TtShadowKeep._casterDraw] last found
+  /// them.
+  List<_CasterMemo?>? memos;
+  String? memosView, infosView;
   List<_CasterInfo?>? infos;
 }
 
