@@ -1,7 +1,7 @@
 # A burning town under green smoke, whose light was baked into its textures. The sun is low and orange, the shade
 # is a cool grey in which each block keeps its colour, and fires and lava light what is around them.
 bloom: {bright: 0, highlights: 0.3, glow: 2, core: 0.6}
-grade: {share: 0.35, saturation: 1.25}
+grade: {share: 0.35, saturation: 1.35}
 light: {through: 1.0, blocks: 0.9, faces_blocks: 0.7, rig: 0.75}
 shadow: {skin: 0.7}
 fog: {density: 0.0012, scene_share: 0, height_falloff: 0.02, sun: 0.5, ambient: 0, whiten: 0, anisotropy: 0.8, clear: 0.4, lamps: 3, distance: 160, sky: 0}
@@ -19,15 +19,16 @@ sky:
   halo_colour: [1.0, 0.45, 0.15]
   cloud_sun: [0.9, 0.42, 0.22]
   cloud_shade: [0.12, 0.08, 0.08]
-  haze: 0.02
-  haze_from: 80
+  # Layers of green smoke between the ruins.
+  haze: 0.09
+  haze_from: 55
 relight:
-  sun: [4.6, 2.7, 1.2]
+  sun: [4.4, 2.9, 1.45]
   # From behind most cameras.
   toward: [0.45, 0.36, 0.82]
-  zenith: [0.22, 0.27, 0.36]
-  horizon: [0.32, 0.3, 0.3]
-  ground: [0.13, 0.08, 0.05]
+  zenith: [0.14, 0.3, 0.32]
+  horizon: [0.2, 0.32, 0.28]
+  ground: [0.1, 0.09, 0.06]
   shade: 0.5
   # The baked colour is green here.
   bounce: 0.08
