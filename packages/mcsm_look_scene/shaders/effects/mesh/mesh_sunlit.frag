@@ -263,11 +263,11 @@ void main() {
 
   float taken = v.character ? sunlit.skin.y : mix(0.05, 1.0, mapped ? kept : notDark(dot(lamps, LUMINANCE)));
   // The light that shows a character is on the ground beside the lamps' too.
-  taken *= (1.0 - 0.7 * thrown) * mix(1.0, corner, 0.8);
+  taken *= (1.0 - thrown) * mix(1.0, corner, 0.8);
   blocks.light *= taken * v.lamplight;
   blocks.specular *= taken * v.lamplight;
 
-  vec3 sun = sunlit.colour.rgb * (share * reached * mix(1.0, corner, 0.8));
+  vec3 sun = sunlit.colour.rgb * (share * reached * mix(1.0, corner, 0.8) * (1.0 - thrown * sunlit.thrown.y));
   if (v.character) {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.

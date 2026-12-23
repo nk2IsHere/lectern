@@ -546,7 +546,7 @@ In a scene whose light is baked into its textures a look can give a light of its
   of the character nearest to the camera, or of the scene's shadow light. It is turned to between 20 and 63 degrees from
   the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
   chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
-  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun have none.
+  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
 - **Texels.** The baked map is read once per texel of the base texture, at its middle. Its own soft shadows step like
   those of the maps.
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
