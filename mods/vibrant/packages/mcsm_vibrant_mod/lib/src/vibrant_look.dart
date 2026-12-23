@@ -201,7 +201,7 @@ class VibrantPasses extends FrameLookPasses {
         _text,
         scene,
         displayValues: displayValues,
-      ).skyPaint.paint;
+      ).skyPaint.paintOf(scene);
     } on FormatException {
       // The passes report the file's problem.
     } on FileSystemException {

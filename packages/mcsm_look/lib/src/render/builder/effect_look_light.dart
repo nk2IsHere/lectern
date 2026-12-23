@@ -54,7 +54,7 @@ void fillLookLight(BuildFrame f, LookInputs i, {required bool listing}) {
   final env = lights.environment[0];
   if (env != null && env.flags & 2 != 0) {
     for (var k = 0; k < 3; k++) {
-      l.fogColour[k] = _linear(env.fogColour[k]);
+      l.fogColour[k] = linearLight(env.fogColour[k]);
     }
     final fall = (env.fogHeight - v.position[1]) * 0.01 * env.fogHeightFalloff;
     l
@@ -85,7 +85,7 @@ void _key(BuildFrame f, LookInputs i) {
   final l = i.light, layers = f.keyShadow.layers;
   final lit = key.intensity * key.dimmer * key.diffuse;
   for (var k = 0; k < 3; k++) {
-    l.keyColour[k] = _linear(key.colour[k]) * lit;
+    l.keyColour[k] = linearLight(key.colour[k]) * lit;
     l.keyDirection[k] = -direction[k];
   }
   l.cascades = cells.cascades.length;
@@ -100,7 +100,8 @@ double _between(double v, double low, double high) => v < low
     ? high
     : v;
 
-double _linear(double v) => ucrt.powf(v, 2.2);
+/// The display value [v] in linear light.
+double linearLight(double v) => ucrt.powf(v, 2.2);
 
 /// Fills the sun and the lamps of light group 0 into [i], those that the
 /// lightmaps hold among them.
@@ -125,7 +126,7 @@ void fillLookLamps(BuildFrame f, LookInputs i) {
     for (var c = 0; c < 3; c++) {
       out
         ..[at + c] = e.position[c]
-        ..[at + 4 + c] = _linear(e.colour[c]) * lit
+        ..[at + 4 + c] = linearLight(e.colour[c]) * lit
         ..[at + 8 + c] = d[c];
     }
     out

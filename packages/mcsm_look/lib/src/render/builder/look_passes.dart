@@ -444,6 +444,9 @@ class LookPasses extends PassSet {
   /// keeps its own and in the other views.
   SkyPaint? _sky;
 
+  /// The constants of the shown dome, which the builder rewrites in place.
+  Float32List? _domeParams;
+
   /// What the builder could not draw as the game asks, each message once.
   @override
   final Set<String> warnings = <String>{};

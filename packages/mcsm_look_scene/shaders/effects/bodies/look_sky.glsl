@@ -26,8 +26,7 @@ uniform LookSky {
   // rgb the sides of the clouds in the light, w 1 where the look draws the
   // clouds
   vec4 cloudSun;
-  // rgb the sides in the shade and the underside, w the share by which a
-  // cloud's own colour fades to the sky's as the haze does
+  // rgb the sides in the shade and the underside
   vec4 cloudShade;
 }
 skyBlock;
@@ -90,5 +89,5 @@ vec3 skyCloud(vec3 place, vec3 eye) {
   colour = mix(colour, skyBlock.warm.rgb, low * mix(0.75, 0.35, lit));
   // The light around the disc comes through.
   colour += skyHalo(view) * 0.6;
-  return mix(colour, skyOf(view), skyHaze(length(ray)) * skyBlock.cloudShade.w);
+  return colour;
 }

@@ -76,8 +76,10 @@ extension _TtModLook on LookPasses {
     final frame = _context.passes, at = frame.length;
     slot.passes.beforeOpaque(f);
     f.light.sky = _sky;
-    if (_sunlit case final lit?) {
-      _sunlitInputs(lit, f, camera, prepass);
+    final lit = _sunlit;
+    if (lit != null || (_sky?.hazes ?? false)) {
+      _linearInputs(f, camera, prepass);
+      if (lit != null) _sunlitInputs(lit, f);
       slot.passes.afterOpaque(f);
     }
     slot.passes.beforePost(f);

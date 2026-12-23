@@ -581,7 +581,10 @@ keeps the original sky, as places without an open one need it: the End, the Neth
 - **Dome.** A colour for each direction of the view, from the one above to the one at the horizon, with a warm band
   around the azimuth of the sun and the halo of the disc. A grain of one step of the target's format hides bands. S2's
   dome draws with `mesh/mesh_sky.frag`, S1's with `mesh/mesh_sky_display.frag` in display values. S1's layers over a dome
-  are left out while the share is 1.
+  are left out while the share is 1. The sets of blocks in a dome's mesh are listed as `<mesh>/<texture>`.
+- **Light.** The light that a scene gives its own dome changes the painted sky too, against the light at the scene's
+  opening (`SkyPaint.takeLight`). A nightfall, lightning and lights that go out thus work as in the original. S2's
+  dome has a light group of its own (`builder/sky_light.dart`), S1's one light for all sides.
 - **Clouds.** The meshes are boxes whose alpha ends at 0 at their top. The look draws them solid, with the brightness of
   a side by its own direction, which makes the thin bright edges from below. They write depth, thus near ones hide the
   others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. They end 480 to 700 metres
@@ -590,9 +593,9 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
   `light.sun_height` the mesh of S2's disc stands where the moved key light comes from.
 - **One source.** The haze of things far away (`vibrant_sky.dart`, `sky.frag`) ends in the colour that the sky has behind
-  them. The scene's own fog takes the colour of the horizon. The reflected sky and the light of a relit scene take the
+  them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the
   sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
-  without `relight` has the dome, the clouds and the fog, but no haze.
+  without `relight` turns into linear light for the haze alone.
 
 The colours are linear light. On a sunny scene of S2 a value of 1 shows as about 0.8 of the display.
 

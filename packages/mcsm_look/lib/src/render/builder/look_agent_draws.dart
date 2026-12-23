@@ -240,7 +240,7 @@ extension _TtAgentDraws on LookPasses {
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final diffuse = _diffuseOf(a, look, tt);
-      final part = _skyPartOf(diffuse, kind);
+      final part = _skyPartOf(diffuse, kind, mesh);
       // The layers over the dome have the same sky as the dome behind them.
       if (part == SkyPart.dome && kind != DrawBlend.opaque) continue;
       final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
@@ -287,7 +287,7 @@ extension _TtAgentDraws on LookPasses {
             emissiveKey: emissiveKey,
           ),
         );
-        _putSurface(base, diffuse);
+        _putSurface(base, diffuse, mesh);
         _constants[(a.name, mesh)] = (
           look: look,
           textureEpoch: look.textureEpoch,
@@ -306,6 +306,7 @@ extension _TtAgentDraws on LookPasses {
       final st = _setState(a.name, mesh, base.length);
       final params = st.params;
       _putParams(st, base, bounds.idOf(o));
+      if (part == SkyPart.dome) _domeParams = params;
       giveRole(_frameBlocks, st.paramsRole, st.paramsBytes);
       paramsOf.add((
         params: params,

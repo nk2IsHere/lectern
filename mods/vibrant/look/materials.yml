@@ -57,7 +57,9 @@ materials:
     glows: false
     sky: clouds
   - match: ['obj_skydomeWhiteNoise', 'obj_skydome*Blue', 'obj_skydomeNight*', 'obj_skydomeTwilight*', 'obj_skydome*Courtyard',
-            'obj_skydomeSunset*', 'obj_skydomeThroneRoom*', 'obj_skydomeTempleHub*', 'tile_skydomeNight*']
+            'obj_skydomeSunset*', 'obj_skydomeThroneRoom*', 'obj_skydomeTempleHub*', 'tile_skydomeNight*',
+            # The sets of a dome's mesh with the textures of blocks, as <mesh>/<texture>.
+            'obj_skydome*/tile_*', 'obj_skydome*/color_*']
     light: shipped
     glows: false
     sky: dome

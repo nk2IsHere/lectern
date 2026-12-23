@@ -97,11 +97,12 @@ class SkyValues {
     return true;
   }
 
-  /// The sky for the scene's meshes and for the haze, or null for a mood that
-  /// changes nothing.
-  SkyPaint? get paint => share <= 0 && halo <= 0 && haze <= 0
+  /// The sky for the meshes and the haze of the scene [scene], or null for a
+  /// mood that changes nothing.
+  SkyPaint? paintOf(String scene) => share <= 0 && halo <= 0 && haze <= 0
       ? null
       : SkyPaint(
+          scene: scene,
           zenith: zenith,
           horizon: horizon,
           blend: blend,

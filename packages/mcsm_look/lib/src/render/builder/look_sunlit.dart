@@ -150,6 +150,7 @@ extension _TtSunlit on LookPasses {
       ..scene = shown
       ..light = light == null ? null : _Sunlit(light)
       ..sky = sky;
+    _domeParams = null;
   }
 
   /// Whether the look lights an opaque set with the base texture [diffuse] in
@@ -173,19 +174,20 @@ extension _TtSunlit on LookPasses {
   /// Gives the fog the colour of the look's sky. Writes the values that the
   /// look's table gives the base texture [diffuse] into the members of [base]
   /// that the shipped programs leave out, as whole numbers below 2^24.
-  void _putSurface(Float32List base, TextureRef diffuse) {
+  void _putSurface(Float32List base, TextureRef diffuse, String mesh) {
     if (_sunlitState.sky case final sky?) {
-      for (var i = 0; i < 3; i++) {
-        base[_fogAt + i] = sky.fogOf(i, base[_fogAt + i]);
-      }
+      sky.tintFog(Float32List.sublistView(base, _fogAt, _fogAt + 3));
     }
     if (diffuse is! FileTexture) return;
     final name = diffuse.stem;
     final v = _sunlitState.surfaces?.valuesOfTexture(name);
     if (v == null) return;
-    if (_sunlitState.sky != null && v.sky != SkyPart.none) {
-      base[_skyPartAt] = v.sky.index.toDouble();
-      return;
+    if (_sunlitState.sky != null) {
+      final part = _skyPart(name, mesh);
+      if (part != SkyPart.none) {
+        base[_skyPartAt] = part.index.toDouble();
+        return;
+      }
     }
     if (_sunlitState.light == null) return;
     final range = v.mixed
@@ -415,14 +417,9 @@ extension _TtSunlit on LookPasses {
     ]
     ..depth = Attachment(_sunDepths[k], clearDepth: 1, clearStencil: 0);
 
-  /// Gives the look the scene in linear light, its depth and the light of
-  /// [lit], for its sky and its air.
-  void _sunlitInputs(
-    _Sunlit lit,
-    LookInputs f,
-    MirroredCamera camera,
-    bool prepass,
-  ) {
+  /// Gives the look the scene in linear light with its depth and the camera, for
+  /// its haze and its air.
+  void _linearInputs(LookInputs f, MirroredCamera camera, bool prepass) {
     final linear = _n('scene_linear'), depth = _n('scene_reversed');
     _context
       ..target(linear, _spec(width, height, 'R16G16B16A16_FLOAT'))
@@ -443,10 +440,7 @@ extension _TtSunlit on LookPasses {
       // The camera's exposure is a factor of the display values.
       ..exposureStops *= 2.2
       ..[FrameInput.sceneColour] = _tex('scene_linear')
-      ..[FrameInput.depth] = _tex('scene_reversed')
-      ..[FrameInput.sunNear] = _sunTextures[0]
-      ..[FrameInput.sunFar] = _sunTextures[1]
-      ..[FrameInput.lampShadows] = _lampTexture;
+      ..[FrameInput.depth] = _tex('scene_reversed');
     final c = _screenCamera(camera.transform), v = f.view;
     final r = camera.forward;
     v
@@ -462,6 +456,14 @@ extension _TtSunlit on LookPasses {
       ..far = c.far;
     final u = camera.up;
     v.up.setAll(0, _telltale(u.x, u.y, -u.z));
+  }
+
+  /// Gives the look the light of [lit] with its maps.
+  void _sunlitInputs(_Sunlit lit, LookInputs f) {
+    f
+      ..[FrameInput.sunNear] = _sunTextures[0]
+      ..[FrameInput.sunFar] = _sunTextures[1]
+      ..[FrameInput.lampShadows] = _lampTexture;
     final l = f.light, b = lit.light, rows = lit.rows;
     rows.setRange(0, 24, lit.block, 24);
     rows.setRange(24, 28, lit.block, 48);
