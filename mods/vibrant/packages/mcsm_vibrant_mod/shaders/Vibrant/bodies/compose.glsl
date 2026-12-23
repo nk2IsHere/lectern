@@ -44,8 +44,10 @@ void main() {
 #if GLOWING
   float glows = max(texture(sampler2D(glow, s3), uv.xy).x, texture(sampler2D(glowOver, s4), uv.xy).x);
   // Not beyond the white of the screen, where lava and windows would lose
-  // their colour.
-  c *= min(1.0 + cb0.glow.x * glows, max(1.1 / max(max(c.r, max(c.g, c.b)), 1e-4), 1.0));
+  // their colour. The dark texels of a glowing block get less of it, as the
+  // swirls of a portal would end as bright as what is between them.
+  float most = max(c.r, max(c.g, c.b));
+  c *= min(1.0 + cb0.glow.x * glows * smoothstep(0.1, 0.8, most), max(1.1 / max(most, 1e-4), 1.0));
 #endif
   c += texture(sampler2D(bloom, s1), uv.xy).rgb * cb0.scene.y;
   float adapted = texelFetch(sampler2D(exposure, s2), ivec2(0), 0).r;

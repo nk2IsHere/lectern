@@ -224,10 +224,26 @@ void main() {
   vec4 mirrored = mirror > 0.01 ? mirrorOver(p + side * 0.02, to, 0.01, 0.75) : vec4(0.0);
   vec3 reflected = mix(sunlitSky(to) * around.w, mirrored.rgb, mirrored.w);
   vec3 flash = min(sunlitHighlight(vec3(f0), 0.12, normal, toEye, l) * sun * open + blocks.specular, vec3(2.0));
+  // The light that the pane has of its own in the shipped look, from the
+  // scene's lights for it, its glow and its environment. It stays where it is
+  // stronger than that of the look, as glass can glow or stand for a window of
+  // a bright day.
+  vec3 paint = d.rgb * material_params.diffuse_color.rgb, shipped = lit4.rgb * paint;
+  if (material_params.mode.x > 0.5) {
+    vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
+    vec3 map = lm.rgb * material_params.lm.x * lm.a;
+    shipped += map * map * paint;
+  }
+  shipped += emissiveTexel(GetUV0()).rgb * paint * material_params.lm.w;
+  if (material_params.aux.x > 0.5) {
+    vec3 r = reflect(-toEye, side);
+    shipped += auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * auxTexel(uv).a * material_params.spec.z;
+  }
+  vec3 shades = max(albedo * light, toLight(min(shipped, vec3(1.5))));
   // The pane takes the light from what is behind by its own colour.
   vec3 hue = d.rgb / max(max(d.r, max(d.g, d.b)), 0.001);
   vec3 passes = (1.0 - a) * (1.0 - mirror) * mix(vec3(1.0), hue, 0.35 * smoothstep(0.02, 0.3, a));
-  writeOver(albedo * light * a * (1.0 - mirror) + reflected * mirror + flash, behindAt(bent, 0.0), passes, at, depth, lit4.a, 1.0);
+  writeOver(shades * a * (1.0 - mirror) + reflected * mirror + flash, behindAt(bent, 0.0), passes, at, depth, lit4.a, 1.0);
 
 #else
   float a = d.a * vc.a * material_params.lm.z;

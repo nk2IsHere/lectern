@@ -288,15 +288,18 @@ void main() {
   // What the scene lights and glows by itself keeps its brightness.
   vec3 own = min(albedo * (lamps + around) + glow, light);
   if (v.emissive > 0.0) {
-    // The factor makes the middle of a lamp nearly white and lava yellow. The
-    // end at the white of the screen keeps the grading from turning them pink.
-    // A blue portal has no white middle and keeps its colour, which a grey
-    // texture takes from the light of its object.
+    // A texel keeps its hue and its place among the others up to the white of
+    // the screen, as a plain clip there would make a portal or a lamp one bright
+    // area. A share of the clip makes the middle of a lamp paler and lava
+    // yellow. A blue portal has none, and a grey texture takes its colour from
+    // the light of its object.
     vec3 shines = albedo * v.emissive;
     if (!mapped) shines *= dyed;
     float hot = smoothstep(-0.3, 0.1, (shines.r - shines.b) / max(max(shines.r, shines.b), 0.0001));
-    vec3 cold = shines / max(max(shines.r, max(shines.g, shines.b)), 1.0);
-    shines = mix(cold, min(1.7 * shines, vec3(1.0)), hot);
+    shines *= mix(1.0, 1.7, hot);
+    float most = max(shines.r, max(shines.g, max(shines.b, 0.0001)));
+    float tone = most < 0.5 ? most : 0.5 + 0.6 * (1.0 - exp((0.5 - most) / 0.6));
+    shines = mix(shines * (tone / most), min(shines, vec3(1.0)), 0.3 * hot);
     float lit = smoothstep(v.from - 0.04, v.from + 0.04, max(d.r, max(d.g, d.b)));
     light = mix(light, shines, lit);
     own = mix(own, shines, lit);

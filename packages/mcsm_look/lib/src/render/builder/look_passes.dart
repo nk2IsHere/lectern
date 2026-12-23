@@ -449,8 +449,10 @@ class LookPasses extends PassSet {
   /// keeps its own and in the other views.
   SkyPaint? _sky;
 
-  /// The constants of the shown dome, which the builder rewrites in place.
-  Float32List? _domeParams;
+  /// The constants of the sets of the shown dome, which the builder rewrites in
+  /// place, and whether the look leaves the scene its sky (SkyPaint.lightless).
+  final _domeParams = <Float32List>[];
+  bool _skyLeft = false;
 
   /// What the builder could not draw as the game asks, each message once.
   @override
