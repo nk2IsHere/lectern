@@ -1,6 +1,6 @@
 // The light of glowing blocks in a scene that a look lights anew
-// (mcsm_look's look_lamps.dart). A lamp has a falloff of the power 2 up to its
-// reach and a wide cone when it is in a wall. Its pool has the corners of a
+// (mcsm_look's look_lamps.dart). A lamp has a bright core that falls off fast
+// and a dim rest up to its reach, and a wide cone when it is in a wall. Its pool has the corners of a
 // diamond, as light goes from block to block along the axes, and its colour is
 // deeper towards the rim.
 uniform texture2DArray lamp_shadows;
@@ -44,13 +44,18 @@ float lampOpen(int i, vec3 d) {
   // The compare is a little nearer to the lamp, against a side that shades
   // itself.
   float z = far / (far - near) * (1.0 - near / max(m - 0.03, near));
-  return texelFetch(lamp_shadows, texel, 0).x < z ? 0.0 : 1.0;
+  // What stands still and what moves have a map each. A room sends a little of
+  // the light back into the shadow.
+  float first = min(texelFetch(lamp_shadows, texel, 0).x, texelFetch(lamp_shadows, texel + ivec3(0, 0, 48), 0).x);
+  return first < z ? 0.12 : 1.0;
 }
 
 // The lamps on the place [p] of a side [side] with the relief [soft]. A
-// character takes the steps of its own shadows and leaves out lamps that the
-// scene has a light for.
+// character takes the steps of its own shadows.
 LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
+  // The rig of a character has the light of the lamps that the scene has a
+  // light for, as far as that is not turned down.
+  float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
   LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0);
   ivec2 tile = clamp(ivec2(gl_FragCoord.xy * glowing.screen.xy), ivec2(0), ivec2(15, 8));
   int word = tile.y * 16 + tile.x;
@@ -70,10 +75,16 @@ LampSum sunlitLamps(vec3 p, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 
       float c = clamp((dot(-l, facing.xyz) - 0.2588) / 0.4483, 0.0, 1.0);
       cone = c * c;
     }
-    bare *= 1.0 - cone * clamp(1.6 * (1.0 - x), 0.0, 1.0);
-    float front = dot(l, side), strength = (1.0 - x) * (1.0 - x) * cone * smoothstep(0.0, 0.05, front);
-    if (strength <= 0.0 || character && facing.w > 1.5) continue;
+    float near = 1.0 - x, cover = cone * clamp(1.6 * near, 0.0, 1.0);
+    float front = dot(l, side), strength = near * near * (0.4 + 3.0 * near * near * near) * cone * smoothstep(0.0, 0.05, front);
+    if (facing.w > 1.5) strength *= beside;
+    if (strength <= 0.0) {
+      bare *= 1.0 - 0.4 * cover;
+      continue;
+    }
     float open = lampOpen(i, p + side * 0.04 - glowing.at[i].xyz);
+    // A place in a lamp's shadow keeps more of the baked light.
+    bare *= 1.0 - cover * mix(0.4, 1.0, open);
     if (character) open = sunlitSkin(open);
     if (open <= 0.0) continue;
     vec3 colour = glowing.colour[i].rgb;

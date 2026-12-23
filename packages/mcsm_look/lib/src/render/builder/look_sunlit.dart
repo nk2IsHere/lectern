@@ -38,7 +38,7 @@ final class _Sunlit {
   final toward = Vector3(0, 1, 0);
 
   /// The block `Sunlit` of `bodies/sunlit.glsl`.
-  final block = Float32List(4 * 15);
+  final block = Float32List(4 * 16);
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
 
@@ -231,6 +231,7 @@ extension _TtSunlit on LookPasses {
       l.skinLevels,
     );
     _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, l.lampHue);
+    _TtShadowPlan._put4(b, 60, l.rig, 0, 0, 0);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
@@ -477,7 +478,8 @@ extension _TtSunlit on LookPasses {
 /// a float holds exactly.
 abstract final class SunlitMembers {
   /// The floats of the block for the two numbers, the range of the texture's
-  /// brightness and the relief with the mark of a character.
+  /// brightness and the relief with the mark of a character and the share of
+  /// the lamps' light.
   static final int first = _paramAt['fog_params']! * 4 + 2,
       second = first + 1,
       dark = _paramAt['aux']! * 4 + 3,
@@ -509,6 +511,8 @@ abstract final class SunlitMembers {
               .toDouble()
       ..[dark] = range?.dark ?? 0
       ..[bright] = range?.bright ?? 0
-      ..[third] = (bits(v.relief, 5) | (character ? 32 : 0)).toDouble();
+      ..[third] =
+          (bits(v.relief, 5) | (character ? 32 : 0) | bits(v.lamplight, 4) << 6)
+              .toDouble();
   }
 }

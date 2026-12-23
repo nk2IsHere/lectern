@@ -510,10 +510,13 @@ In a scene whose light is baked into its textures a look can give a light of its
   strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
   pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
   Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
-  cube of six layers in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face is
-  drawn again when something in it moves, comes or goes, and twice a second besides. A lamp
-  behind the camera counts less for the budget. A lamp within 2.5 units of a light that the scene places does not light
-  characters, whose rig has that light.
+  cube of maps in `lamp_shadows`. Lamps of one kind over each other are one, such as the parts of a beam. A face has a
+  layer for what stands still, kept from frame to frame, and one for what moves. A lamp behind the camera counts less
+  for the budget. A lamp within 2.5 units of a light that the scene places does not light characters as far as
+  `light.rig` leaves them the light of their rig.
+- **What stays dark.** A place that is nearly black in the baked map, or whose own lights are, takes little light from
+  the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in `materials.yml` is the
+  share of the lamps' light on a texture, which keeps a sign from looking lit from inside.
 - **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
   `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
   all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.

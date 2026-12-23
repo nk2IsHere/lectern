@@ -40,6 +40,9 @@ uniform Sunlit {
   // than blue that light is, negative for a scene whose baked light is all
   // from lamps
   vec4 skin;
+  // x the share of the rig's own light on a character. The rest is the light
+  // of the sky and of the lamps around it.
+  vec4 rig;
 }
 sunlit;
 
@@ -68,6 +71,8 @@ struct SunlitValues {
   float from;
   float relief;
   bool character;
+  // The share of the light of glowing blocks
+  float lamplight;
   vec2 range;
 };
 
@@ -82,6 +87,7 @@ SunlitValues sunlitValues() {
   v.from = float((b >> 15u) & 31u) / 31.0;
   v.relief = float(c & 31u) / 31.0 * 3.0;
   v.character = (c & 32u) != 0u;
+  v.lamplight = float((c >> 6u) & 15u) / 15.0;
   v.range = vec2(material_params.aux.w, material_params.spec_color.w);
   return v;
 }

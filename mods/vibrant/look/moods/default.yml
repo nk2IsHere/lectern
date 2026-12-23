@@ -35,6 +35,9 @@ light:
   faces: 1.0
   # The share of the light of glowing blocks on such a character, up to 1.
   faces_blocks: 0.6
+  # The factor of the lights that the scene gives its characters alone, in a scene with a baked light. The sky and the
+  # lamps around them give the rest.
+  rig: 1.0
   # The light of windows and lamps that the game's own data makes emit.
   emissive: 1.6
   # The strength of the blocks' relief.
