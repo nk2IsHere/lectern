@@ -218,6 +218,7 @@ scenes:
     expect(read.probes.probes, made.probes.probes);
     expect(read.probes.probeOrigin, made.probes.probeOrigin);
     // Other meshes have another file, and a broken file gives no copy.
+    expect(name, matches(r'^adv_one-[0-9a-f]{16}$'));
     expect(BounceStore.nameOf(set([('floor', 0), ('lamp', 5)])), isNot(name));
     final file = File('${store.root}/cells-${BounceStore.version}/$name.z');
     file.writeAsBytesSync(file.readAsBytesSync().sublist(0, 40));
@@ -296,7 +297,7 @@ scenes:
     }
 
     setUp(() {
-      bounce = VibrantBounce('${tmp.path}/look')
+      bounce = VibrantBounce('${tmp.path}/look', store: '${tmp.path}/store')
         ..optionsChanged(const {vibrantBounceKey: 'medium'});
       inputs = LookInputs();
       dim = 1;
@@ -333,7 +334,7 @@ scenes:
 
     test('show the light at once in a scene whose cells are there', () {
       next(scene: 'adv_ready');
-      bounce = VibrantBounce('${tmp.path}/look')
+      bounce = VibrantBounce('${tmp.path}/look', store: '${tmp.path}/store')
         ..optionsChanged(const {vibrantBounceKey: 'medium'});
       inputs = LookInputs();
       final light = lightOf('adv_ready');

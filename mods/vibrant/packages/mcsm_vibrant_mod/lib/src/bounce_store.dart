@@ -51,8 +51,8 @@ class BounceStore {
       words(m.world);
       add(sliceGameFile(set.folder, 'meshes/${m.stem}.glb')?.length ?? 0);
     }
-    final hash = h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
-    return '${set.scene}-$hash';
+    String half(int v) => (v & 0xffffffff).toRadixString(16).padLeft(8, '0');
+    return '${set.scene}-${half(h >>> 32)}${half(h)}';
   }
 
   // alloc-cold: as above.

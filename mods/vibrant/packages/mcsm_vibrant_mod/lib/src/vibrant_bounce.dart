@@ -35,8 +35,11 @@ typedef BounceQuality = ({
 
 /// The light of the surroundings of the shown scene in one builder.
 class VibrantBounce {
-  VibrantBounce(this._folder);
+  /// The light with the values of the look's folder [_folder]. The cut scenes
+  /// are kept in [store], by default a folder of the player's data.
+  VibrantBounce(this._folder, {String? store}) : _store = store;
   final String _folder;
+  final String? _store;
 
   static const BounceQuality medium = (
     cells: 10000000,
@@ -234,7 +237,7 @@ class VibrantBounce {
       problem = 'vibrant: ${e.path} cannot be read, ${e.message}.';
       return _keep(key, null);
     }
-    final scene = f.scene, store = mcsmPath('cache/bounce');
+    final scene = f.scene, store = _store ?? mcsmPath('cache/bounce');
     Isolate.run(() => loadBounceCopy(set, BounceStore(store))).then(
       (c) => _keep(key, c),
       onError: (Object e) {
