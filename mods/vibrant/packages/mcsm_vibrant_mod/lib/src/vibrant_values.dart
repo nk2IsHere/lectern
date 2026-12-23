@@ -34,7 +34,7 @@ class VibrantValues {
   List<double> relitHorizon = const [0.3, 0.3, 0.35];
   List<double> relitGround = const [0.08, 0.08, 0.05];
   double relitShade = 0.25, relitBounce = 0.5, relitLamps = 1, relitFaces = 0;
-  double relitWarmth = 0.5, relitReach = 1, relitHue = 0.2;
+  double relitWarmth = 0.5, relitReach = 1, relitHue = 0.2, relitMist = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
@@ -180,6 +180,8 @@ class VibrantValues {
         relitReach = number().clamp(0.1, 4);
       case 'relight.lamp_hue':
         relitHue = number().clamp(-1, 1);
+      case 'relight.mist':
+        relitMist = number().clamp(0, 1);
       case 'relight.lamps':
         relitLamps = number().clamp(0, 10);
       case 'relight.faces':

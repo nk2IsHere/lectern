@@ -431,6 +431,7 @@ final class BakedSceneLight {
     this.blocks = 1,
     this.faceBlocks = 0.6,
     this.rig = 1,
+    this.mist = 0,
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
@@ -478,6 +479,9 @@ final class BakedSceneLight {
   /// The factor of the lights that the scene gives its characters alone. The
   /// sky and the lamps around them give the rest.
   final double rig;
+
+  /// The share by which the scene's own mist takes the hue of the [horizon].
+  final double mist;
 
   /// The factor of [LampValues.reach].
   final double reach;

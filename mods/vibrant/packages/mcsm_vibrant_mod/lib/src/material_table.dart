@@ -357,6 +357,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v) => switch (v.relitSun) {
     blocks: v.blocks,
     faceBlocks: v.faceBlocks,
     rig: v.rig,
+    mist: v.relitMist,
     warmth: v.relitWarmth,
     reach: v.relitReach,
     lampHue: v.relitHue,

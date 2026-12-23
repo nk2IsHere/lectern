@@ -520,6 +520,7 @@ In a scene whose light is baked into its textures a look can give a light of its
 - **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
   `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
   all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.
+- **Mist.** `relight.mist` is the share by which the scene's own mist takes the hue of `relight.horizon`.
 - **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
   the original game lies on them too.
 - **Characters** keep the light of their rig, one shade per texel of the skin. The light and the shipped occlusion are
