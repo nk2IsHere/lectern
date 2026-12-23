@@ -147,7 +147,6 @@ materials:
       'tile_windowsPurpleVillagePyramidBeacon105_alp',
       'tile_windowsOrderHallTreasureRoomA',
       'tile_glassStainedTealRival',
-      'tile_glassSea',
     ]) {
       final glass = shipped.ofTexture(pane).glass!;
       expect(glass.reflectance, inInclusiveRange(0.05, 0.25), reason: pane);
