@@ -119,6 +119,8 @@ final class LampValues {
     this.reach = 7,
     this.at,
     this.always = false,
+    this.beam = false,
+    this.glow = false,
   });
 
   /// The colour as the eye sees it, red, green and blue from 0 to 1.
@@ -135,6 +137,15 @@ final class LampValues {
   /// True for a light that stays beside a light that the scene places there,
   /// which often reaches a single object alone.
   final bool always;
+
+  /// True for a column of light, which shines along its whole length and has
+  /// no shadow.
+  final bool beam;
+
+  /// True for a light that follows the glow that the game gives the texture. Its
+  /// strength and its hue are those of the material's own light or of the
+  /// particles with the texture, and it is off while they do not glow.
+  final bool glow;
 }
 
 /// The look of glass, which has no metalness and lets no light through as a

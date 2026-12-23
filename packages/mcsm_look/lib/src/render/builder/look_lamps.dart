@@ -37,20 +37,32 @@ const _lampStack = 3.2;
 /// A glowing block of an agent's set.
 final class _Lamp with LampShare {
   // alloc-cold: once per lamp of a set.
-  _Lamp(this.values, Float32List places, int i)
-    : at = Float32List.sublistView(places, i, i + 3),
-      facing = Float32List.sublistView(places, i + 3, i + 6),
-      near = math.max(0.2, places[i + 6] + 0.05),
-      power = math.sqrt(math.min(places[i + 7], 6)),
-      // One in a wall must not light the room behind the wall.
-      wall =
-          places[i + 3] * places[i + 3] +
-              places[i + 4] * places[i + 4] +
-              places[i + 5] * places[i + 5] >
-          0.36;
+  _Lamp(
+    this.values,
+    Float32List places,
+    int i, {
+    this.texture = '',
+    this.follows = false,
+  }) : at = Float32List.sublistView(places, i, i + 3),
+       facing = Float32List.sublistView(places, i + 3, i + 6),
+       near = math.max(0.2, places[i + 6] + 0.05),
+       power = math.sqrt(math.min(places[i + 7], 6)),
+       // One in a wall must not light the room behind the wall.
+       wall =
+           !values.beam &&
+           places[i + 3] * places[i + 3] +
+                   places[i + 4] * places[i + 4] +
+                   places[i + 5] * places[i + 5] >
+               0.36;
   final LampValues values;
 
-  /// The place and the direction of its faces in the mesh's own space.
+  /// The base texture of its set. A beam, a portal and other things with joints
+  /// have a grey one, and the lamp follows the colour that their agent gives it.
+  final String texture;
+  final bool follows;
+
+  /// The place and the direction of its faces in the mesh's own space, or the
+  /// lower end of a beam and the way to its upper one.
   final Float32List at, facing;
   final double near, power;
   final bool wall;
@@ -66,9 +78,29 @@ final class _Lamp with LampShare {
   /// The cube of shadow maps that it has, or -1.
   int slot = -1;
 
+  /// The factors of its strength and of its colour that follow the game, and
+  /// the look of the agent that gave the colour.
+  double glow = 1;
+  final hue = Float64List(3)..fillRange(0, 3, 1);
+  AgentLook? hueOf;
+
+  /// A thing that glows in a hand would hide its light behind the fingers.
+  @override
+  bool get open => values.beam || values.glow;
+
   /// Places the lamp by the matrix [w] of its agent with its render scale.
   void put(Float32List w, Vector3 scale) {
     final x = at[0] * scale.x, y = at[1] * scale.y, z = at[2] * scale.z;
+    if (values.beam) {
+      final fx = facing[0] * scale.x, fy = facing[1] * scale.y;
+      final fz = facing[2] * scale.z;
+      for (var k = 0; k < 3; k++) {
+        place[k] = x * w[k] + y * w[4 + k] + z * w[8 + k] + w[12 + k];
+        toward[k] = fx * w[k] + fy * w[4 + k] + fz * w[8 + k];
+      }
+      placed = true;
+      return;
+    }
     var length = 0.0;
     for (var k = 0; k < 3; k++) {
       place[k] = x * w[k] + y * w[4 + k] + z * w[8 + k] + w[12 + k];
@@ -90,6 +122,7 @@ final class _Lamp with LampShare {
 /// The lamps of a scene's light, with their block and their shadow maps.
 final class _Lamps {
   final all = KeptList<_Lamp>();
+  final halos = _Halos();
 
   /// The lamps of the last frame, to tell a change of them.
   int last = -1;
@@ -115,6 +148,12 @@ final class _Lamps {
   final people = LampPeople();
   final eye = Float64List(3);
   int frame = -2, sinceCheck = 0;
+
+  /// The first and the last column and row of the tiles of a lamp.
+  final reached = Int32List(4);
+
+  /// The planes of the view for the beams.
+  final planes = Float64List(24);
 
   /// The scratch of [_TtLamps._checkLamps].
   var places = Float64List(3 * 64);
@@ -156,12 +195,23 @@ extension _TtLamps on LookPasses {
       final diffuse = _diffuseOf(a, look, tt);
       if (diffuse is! FileTexture) continue;
       final lamp = surfaces.lampOf(diffuse.stem);
-      if (lamp == null || lamp.strength <= 0) continue;
+      // The halo of a thing that the story makes glow has the light.
+      if (lamp == null || lamp.strength <= 0 || lamp.glow) continue;
       final places = _lampPlaces(mesh, lamp);
       for (var i = 0; i < places.length; i += lampStride) {
-        lamps.add(_Lamp(lamp, places, i));
+        lamps.add(
+          _Lamp(
+            lamp,
+            places,
+            i,
+            texture: diffuse.stem,
+            // A name with a folder is a rig's.
+            follows: lamp.beam || mesh.contains('/'),
+          ),
+        );
       }
     }
+    _TtGlowLamps._joinBeams(lamps);
     return kept.lamps = lamps;
   }
 
@@ -178,6 +228,7 @@ extension _TtLamps on LookPasses {
         final glb = GlbSource.of(file);
         final corners = glb.cornersOf(int.parse(mesh.substring(cut + 1)));
         if (corners == null) return Float32List(0);
+        if (lamp.beam) return beamPlaces(boxOf(corners));
         // A mesh that bends has no fixed place but its box, as the beam of a
         // beacon.
         if (glb.json['skins'] case final List<Object?> s when s.isNotEmpty) {
@@ -210,14 +261,18 @@ extension _TtLamps on LookPasses {
         final lamps = _lampsOf(w.agent, look, w.kept, surfaces);
         for (var k = 0; k < lamps.length; k++) {
           final lamp = lamps[k];
-          if (!lamp.placed || !w.rests) {
+          // A beam grows by the scale of its agent.
+          final grows = lamp.follows && !identical(lamp.hueOf, look);
+          if (!lamp.placed || !w.rests || grows) {
             lamp.put(w.agent.world, look.renderScaleValue);
             if (lamp.slot >= 0) l.drawn[lamp.slot] = null;
             moved = true;
           }
+          if (lamp.follows) _followAgent(lamp, look);
           all.add(lamp);
         }
       }
+      _addHalos(l, frame);
     }
     if (moved || all.length != l.last || ++l.sinceCheck > 15) {
       _checkLamps(l, frame);
@@ -235,6 +290,11 @@ extension _TtLamps on LookPasses {
     for (var i = 0; i < all.length; i++) {
       final lamp = all[i], q = lamp.place, v = lamp.values;
       lamp.score = 0;
+      if (v.beam) {
+        _rateBeam(l, lamp);
+        lamp.goal = 0;
+        continue;
+      }
       _lampSphere
         ..center.setValues(q[0], q[1], -q[2])
         ..radius = v.reach * wide;
@@ -246,7 +306,7 @@ extension _TtLamps on LookPasses {
             : 0.4;
         lamp.rate(
           v.reach * wide,
-          v.strength * lamp.power * ahead,
+          v.strength * lamp.power * lamp.glow * ahead,
           x * x + y * y + z * z,
         );
         lamp.score += people.scoreOf(
@@ -297,6 +357,9 @@ extension _TtLamps on LookPasses {
         final x = px - at[3 * k], z = pz - at[3 * k + 2];
         if (!(x * x + z * z < _lampApart * _lampApart)) continue;
         final other = all[k];
+        if (lamp.open || other.open) {
+          if (!lamp.values.beam || !other.values.beam) continue;
+        }
         final high = identical(other.values, lamp.values)
             ? _lampStack
             : _lampApart;
@@ -305,6 +368,7 @@ extension _TtLamps on LookPasses {
           break;
         }
       }
+      if (lamp.open) continue;
       lamp.beside = false;
       for (var k = first; k < end && !lamp.beside; k += 3) {
         final x = px - at[k], y = py - at[k + 1], z = pz - at[k + 2];
@@ -335,8 +399,9 @@ extension _TtLamps on LookPasses {
       }
       if (!shown || n == _mostLamps) continue;
       final v = lamp.values, q = lamp.place, t = lamp.toward;
-      final by = v.strength * lamp.power * factor * lamp.level;
-      final c = v.colour;
+      final by = v.strength * lamp.power * factor * lamp.level * lamp.glow;
+      final c = v.colour, hue = lamp.hue;
+      final red = c[0] * hue[0], green = c[1] * hue[1], blue = c[2] * hue[2];
       _TtShadowPlan._put4(
         b,
         _Lamps._at + 4 * n,
@@ -348,9 +413,9 @@ extension _TtLamps on LookPasses {
       _TtShadowPlan._put4(
         b,
         _Lamps._colour + 4 * n,
-        c[0] * c[0] * by,
-        c[1] * c[1] * by,
-        c[2] * c[2] * by,
+        red * red * by,
+        green * green * by,
+        blue * blue * by,
         lamp.slot < 0 ? -1 : lamp.slot + math.min(lamp.near, 15.0) / 16,
       );
       _TtShadowPlan._put4(
@@ -359,9 +424,11 @@ extension _TtLamps on LookPasses {
         t[0],
         t[1],
         t[2],
-        (lamp.wall ? 1.0 : 0.0) + (lamp.beside ? 2.0 : 0.0),
+        (lamp.wall ? 1.0 : 0.0) +
+            (lamp.beside ? 2.0 : 0.0) +
+            (v.beam ? 4.0 : 0.0),
       );
-      _tilesOf(l, q, v.reach * l.wide, 1 << n, camera);
+      _tilesOf(l, q, v.beam ? t : null, v.reach * l.wide, 1 << n, camera);
       n++;
     }
     l.count = n;
@@ -376,15 +443,50 @@ extension _TtLamps on LookPasses {
     giveRole(_frameBlocks, l.role, _slots.roleCopy(l.role, l.bytes));
   }
 
-  /// Sets [bit] in the tiles that the sphere of [reach] around [q] can meet.
+  /// Sets [bit] in the tiles that the sphere of [reach] around [q] can meet, or
+  /// those between that one and the one at the other end [way] of a beam.
   void _tilesOf(
     _Lamps l,
     Float64List q,
+    Float64List? way,
     double reach,
     int bit,
     MirroredCamera camera,
   ) {
-    final m = camera.transform.storage, x = q[0], y = q[1], z = -q[2];
+    final r = l.reached
+      ..[0] = _lampColumns
+      ..[1] = -1
+      ..[2] = _lampRows
+      ..[3] = -1;
+    _reachTiles(r, q[0], q[1], q[2], reach, camera);
+    if (way != null) {
+      _reachTiles(
+        r,
+        q[0] + way[0],
+        q[1] + way[1],
+        q[2] + way[2],
+        reach,
+        camera,
+      );
+    }
+    for (var row = r[2]; row <= r[3]; row++) {
+      for (var column = r[0]; column <= r[1]; column++) {
+        l.words[_Lamps._tiles + row * _lampColumns + column] |= bit;
+      }
+    }
+  }
+
+  /// Widens the columns and the rows of [r] to the tiles that the sphere of
+  /// [reach] around the place [x], [y], [far] can meet.
+  static void _reachTiles(
+    Int32List r,
+    double x,
+    double y,
+    double far,
+    double reach,
+    MirroredCamera camera,
+  ) {
+    final m = camera.transform.storage, z = -far;
     // The clip space of the middle and how far the sphere reaches in it.
     final cx = m[0] * x + m[4] * y + m[8] * z + m[12];
     final cy = m[1] * x + m[5] * y + m[9] * z + m[13];
@@ -401,11 +503,11 @@ extension _TtLamps on LookPasses {
       y0 = _tile(-cy - sy, near, far, _lampRows);
       y1 = _tile(-cy + sy, near, far, _lampRows, up: true);
     }
-    for (var row = y0; row <= y1; row++) {
-      for (var column = x0; column <= x1; column++) {
-        l.words[_Lamps._tiles + row * _lampColumns + column] |= bit;
-      }
-    }
+    r
+      ..[0] = math.min(r[0], x0)
+      ..[1] = math.max(r[1], x1)
+      ..[2] = math.min(r[2], y0)
+      ..[3] = math.max(r[3], y1);
   }
 
   /// The tile of [count] across the screen where the edge [c] of a sphere is

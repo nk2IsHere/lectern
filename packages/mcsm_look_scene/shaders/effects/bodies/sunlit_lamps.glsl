@@ -3,6 +3,7 @@
 // and a dim rest up to its reach, and a wide cone when it is in a wall. Its pool has the corners of a
 // diamond, as light goes from block to block along the axes, and its colour is
 // deeper towards the rim.
+#include "bodies/lamp_beam.glsl"
 uniform texture2DArray lamp_shadows;
 
 uniform Lamps {
@@ -15,7 +16,8 @@ uniform Lamps {
   // near plane in the fraction, or -1 without a shadow.
   vec4 colour[32];
   // xyz the direction of the lamp's faces. In w 1 for a lamp in a wall, and 2
-  // more for one beside a light that the scene has for characters
+  // more for one beside a light that the scene has for characters. A beam has 4
+  // there, its lower end as its place and the way to the upper one in xyz.
   vec4 facing[32];
   // The lamps of each tile, a bit each, 16 tiles in a row
   uvec4 tiles[36];
@@ -95,12 +97,13 @@ LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal,
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
-    vec3 to = glowing.at[i].xyz - p;
+    vec4 facing = glowing.facing[i];
+    vec3 from = facing.w > 3.5 ? beamPoint(glowing.at[i].xyz, facing.xyz, p, side) : glowing.at[i].xyz;
+    vec3 to = from - p;
     float far = length(to);
     float x = mix(far, dot(abs(to), vec3(0.8)), 0.6) * glowing.at[i].w;
     if (x >= 1.0) continue;
     vec3 l = to / max(far, 0.001);
-    vec4 facing = glowing.facing[i];
     float cone = 1.0;
     if (mod(facing.w, 2.0) > 0.5) {
       float c = clamp((dot(-l, facing.xyz) - 0.2588) / 0.4483, 0.0, 1.0);
@@ -108,7 +111,7 @@ LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal,
     }
     float near = 1.0 - x, cover = cone * clamp(1.6 * near, 0.0, 1.0);
     float front = dot(l, side), strength = near * near * (0.4 + 3.0 * near * near * near) * cone * smoothstep(0.0, 0.05, front);
-    if (facing.w > 1.5) strength *= beside;
+    if (mod(facing.w, 4.0) > 1.5) strength *= beside;
     if (strength <= 0.0) {
       bare *= 1.0 - 0.4 * cover;
       continue;

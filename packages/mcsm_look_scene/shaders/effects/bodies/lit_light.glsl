@@ -254,6 +254,8 @@ float litHardLocal(LitGrid g, LitCells cells, Projection p, vec3 light, uint lay
   return open / float(cells.count);
 }
 
+#include "bodies/lit_beam.glsl"
+
 // One local light, whose terms are those of mesh_light's environmentLight.
 void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye, vec3 toX, vec3 toY,
               float ao, inout float keyShadow, inout LitSum sum) {
@@ -262,6 +264,21 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   vec3 toLight = head.xyz - position;
   float d2 = dot(toLight, toLight), invRadius = lo16(shape);
   if (d2 * invRadius * invRadius >= 1.0) return;
+  uvec4 c = LightEnvDataHigh.sLightEnvColorData[int(i)];
+  if (c.y == 0xffffffffu) {
+    if (hi16(shape) == 0.0) {
+      litBeam(LightEnvDataHigh.sLightEnvDirectionData[int(i)], c, head.xyz, m, g, cells, position, toEye, sum);
+      return;
+    }
+    // One without a highlight is a light for the air alone.
+    if (hi16(c.z) == 0.0) return;
+    // A glowing block gives a texel one shade.
+    if (cells.count == 1) {
+      toLight = head.xyz - litPlace(g, cells, position, 0);
+      d2 = dot(toLight, toLight);
+      if (d2 * invRadius * invRadius >= 1.0) return;
+    }
+  }
   bool spot = invRadius < 0.0;
   float rd = inversesqrt(d2);
   vec3 l = rd * toLight;
@@ -318,7 +335,6 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   float aoFlag = (info.w & 0x100u) != 0u ? 1.0 : 0.0;
   float visible = aoFlag * (min(ao, shadow) - shadow) + shadow;
   if (visible <= 0.0) return;
-  uvec4 c = LightEnvDataHigh.sLightEnvColorData[int(i)];
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
   float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);

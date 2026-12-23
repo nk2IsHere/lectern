@@ -205,6 +205,12 @@ class EnvLight {
   /// `EnvLight - Color` as stored (RGBA, not linear).
   final List<double> colour;
   final double intensity, dimmer, diffuse, specular, nprBanding;
+
+  /// The way from [position] to one end of a column of light, whose other end is
+  /// as far on the other side, or null for a light of the game. A look's column
+  /// shines up to [columnReach] away from it. [radius] holds all of its light.
+  List<double>? get column => null;
+  double get columnReach => 0;
   final List<double> nprThresholds;
   final double wrap, radius, opacity, falloff;
 

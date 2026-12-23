@@ -4,9 +4,9 @@ import '../constant_block.dart' show keyEnum;
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../sky_paint.dart';
-import 'block_lights.dart' show BlockLight;
 import 'effect_look_light.dart' show linearLight;
 import 'effect_passes.dart';
+import 'lamp_budget.dart' show LampShare;
 
 /// The start of the name of a dome's agent and the names after it of agents
 /// that are no dome.
@@ -26,7 +26,7 @@ void takeDomeLight(BuildFrame f, SkyPaint sky) {
   for (var k = 0; k < all.length; k++) {
     final l = all[k];
     // The look's own lamps are in every group.
-    if (l is BlockLight ||
+    if (l is LampShare ||
         l.groups & (1 << group) == 0 ||
         !lightActive(l, 0, false)) {
       continue;

@@ -10,10 +10,10 @@ import '../frame_look.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../look_light.dart';
-import 'block_lights.dart' show BlockLight;
 import 'cascade_passes.dart' show cascadesTexture;
 import 'effect_passes.dart';
 import 'frame_targets.dart';
+import 'lamp_budget.dart' show LampShare;
 import 'mesh_draws.dart' show drawLightBlocks;
 import 'post_draws.dart';
 import 'shadow_cells.dart';
@@ -112,7 +112,7 @@ void fillLookLamps(BuildFrame f, LookInputs i) {
     final e = all[k];
     // The camera chooses the glowing blocks that light a frame. Light that
     // stays, such as the one of probes, must take them from the scene.
-    if (e is BlockLight) continue;
+    if (e is LampShare) continue;
     if (e.type > LightType.directional || e.groups & 1 == 0) continue;
     if (!lightActive(e, 0, false)) continue;
     final held = !lightActive(e, 0, false, includeStatic: false);

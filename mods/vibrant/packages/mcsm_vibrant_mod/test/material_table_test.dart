@@ -122,12 +122,31 @@ materials:
     final beam = shipped.ofTexture('fx_mcBeamBeaconInner');
     expect((beam.steps, beam.hidden), (0, false));
     expect((beam.lamp!.always, beam.lamp!.at), (false, null));
+    expect((beam.lamp!.beam, beam.lamp!.glow), (true, false));
     final t = MaterialTable.read('''
 fallback: {roughness: 0.9}
 materials:
   - {match: [fx_card], light: shipped, hidden: true}
 ''');
     expect(t.ofTexture('fx_card').hidden, isTrue);
+  });
+
+  test('things that the story makes glow follow its glow', () {
+    for (final thing in [
+      'fx_glowWhite',
+      'obj_medallionOrderGlowRed',
+      'obj_gauntletPrismarine',
+      'obj_gauntletGold',
+      'skM0_guardian',
+      'skM1_prismarineSoldier_skin',
+      'skM1_ironGolemMagma',
+    ]) {
+      final lamp = shipped.ofTexture(thing).lamp!;
+      expect((lamp.glow, lamp.beam), (true, false), reason: thing);
+      expect(lamp.reach, lessThanOrEqualTo(5), reason: thing);
+    }
+    expect(shipped.ofTexture('obj_medallionOrder').lamp, isNull);
+    expect(shipped.ofTexture('obj_portalNetherEffect').lamp!.glow, isFalse);
   });
 
   test('the texels of an atlas compare with those around them', () {
