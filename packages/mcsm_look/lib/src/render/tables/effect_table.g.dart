@@ -394,6 +394,14 @@ const effectTable = <String, EffectInfo>{
     'post/smaa_weights.vert',
     'post/smaa_weights.frag',
   ),
+  'post/view_occlusion': EffectInfo(
+    'post/screen.vert',
+    'post/view_occlusion.frag',
+  ),
+  'post/view_occlusion_blur': EffectInfo(
+    'post/screen.vert',
+    'post/view_occlusion_blur.frag',
+  ),
   'shadow/caster': EffectInfo(
     'mesh/mesh_four_lights.vert',
     'shadow/caster.frag',

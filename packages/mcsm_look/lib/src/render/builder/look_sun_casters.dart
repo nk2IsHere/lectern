@@ -8,8 +8,11 @@ final class _SunCasters {
   /// The sphere of each set in the scene, its middle and its radius.
   var spheres = Float64List(4 * 256);
 
-  /// 1 for each set whose agent rests.
+  /// [still] for a set whose agent rests, [idle] for one of a character that
+  /// rests and 0 for one that moves. A character rests for a few frames only,
+  /// thus its sets are never among those that a map keeps.
   var rests = Uint8List(256);
+  static const still = 1, idle = 2;
 
   /// The matrix of the agent being listed. The matrices of the agents are
   /// lists of several classes, of which each read would box its value.
@@ -22,14 +25,17 @@ final class _SunCasters {
     for (var ai = 0; ai < agents.length; ai++) {
       final a = agents[ai], own = a.sets, reach = a.reach;
       w.setAll(0, a.world!);
-      final still = a.rests ? 1 : 0;
       for (var si = 0; si < own.length; si++) {
         final set = own[si];
         if (!set.castsSun) continue;
         final n = sets.length, at = 4 * n;
         if (n == rests.length) _grow();
         sets.add(set);
-        rests[n] = still;
+        rests[n] = !a.rests
+            ? 0
+            : set.person
+            ? idle
+            : still;
         final c = set.tt.sphereCenter, s = spheres;
         s[at] = c.x * w[0] + c.y * w[4] + c.z * w[8] + w[12];
         s[at + 1] = c.x * w[1] + c.y * w[5] + c.z * w[9] + w[13];
@@ -37,6 +43,17 @@ final class _SunCasters {
         s[at + 3] = set.tt.sphereRadius * reach;
       }
     }
+  }
+
+  /// Returns true when the sphere at the float [at] of [s] is in the square of a
+  /// map with the clip space [m]. [r] is its radius as a share of half of the
+  /// map.
+  static bool isIn(Float32List m, Float64List s, int at, double r) {
+    final x = s[at], y = s[at + 1], z = -s[at + 2], most = 1 + r;
+    final u = m[0] * x + m[4] * y + m[8] * z + m[12];
+    if (u > most || u < -most) return false;
+    final v = m[1] * x + m[5] * y + m[9] * z + m[13];
+    return v <= most && v >= -most;
   }
 
   // alloc-cold: more sets than in any frame before.
@@ -138,7 +155,8 @@ extension _TtSunCasters on LookPasses {
   }
 
   /// Lists the sets of [from] for the maps of the cube [s] around [lamp]. Each
-  /// face has a map for the sets that rest and one for those that move. Bit f
+  /// face has a map for the sets that rest and one for the characters and what
+  /// moves. Bit f
   /// of [open] is set when the face f has maps. The light ends at [reach].
   void _listFaces(
     List<_SunMap> faces,
@@ -174,7 +192,9 @@ extension _TtSunCasters on LookPasses {
       seen &= open;
       if (seen == 0) continue;
       final set = sets[i];
-      final layers = rests[i] == 1 ? first : first + _stillLayers;
+      final layers = rests[i] == _SunCasters.still
+          ? first
+          : first + _stillLayers;
       for (var f = 0; f < _lampFaces; f++) {
         if ((seen >> f) & 1 != 0) faces[layers + f].take(set);
       }

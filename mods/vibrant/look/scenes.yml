@@ -218,7 +218,8 @@ adv_towerTwisted: {mood: lamp_night, light: {rig: 1.0, faces: 1.0, sun: 1.6}, ex
 adv_townFair: {mood: fair_night}
 adv_townFairDestroyed: {mood: fair_night}
 adv_townFairDestroyed101: {like: adv_townFairDestroyed}
-adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, relight: {faces_tint: 0}}
+# The light of the stage comes over the heads of the audience and throws the shadows of the actors on the wall.
+adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, shadow: {cast: 1}, relight: {faces_tint: 0, key: [0.08, 0.08, 1.0]}}
 adv_townFairHall101: {like: adv_townFairHall}
 adv_townFairHallBackstage: {mood: lamp_room}
 adv_underneathAdminCabin: {mood: cave}

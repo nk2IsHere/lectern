@@ -164,7 +164,7 @@ void main() {
   vec4 around = aroundHere(side, lit);
   vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
   float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
+  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   // The strongest suns of these scenes would wash the water out.
   vec3 glare = sun * min(1.0, 2.0 / max(dot(sun, LUMINANCE), 0.01));
@@ -236,7 +236,7 @@ void main() {
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
   vec4 around = aroundHere(side, lit);
   float open = dot(l, side) > 0.0 ? sunlitShadow(g, p, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, side, side, normal, toEye, vec3(f0), 0.1, false);
+  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   vec3 to = reflect(-toEye, normal);

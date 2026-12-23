@@ -46,6 +46,13 @@ class _ShadowSet {
       (draw.pixel == LookPrograms.sunlit ||
           draw.pixel == LookPrograms.sunlitBounce);
 
+  /// True for a set of a character, by its base texture.
+  late final bool person =
+      switch (draw.pixelResources.textures['diffuse_map']) {
+        FileTexture(:final stem) => stem.startsWith('sk'),
+        _ => false,
+      };
+
   /// Its draw's FrameInfo block.
   late final Uint8List frameInfo = draw.vertexResources.blocks['FrameInfo']!;
 
@@ -154,7 +161,7 @@ extension _TtShadowPlan on LookPasses {
         lights.add(l);
       }
     }
-    if (lights.isEmpty) return const [];
+    if (lights.isEmpty) return _barePrepass(agents, camera, targets);
     final lead = lights[0];
     // The lights' groups as bits, light k at bit k: the casters of light k
     // and the receivers of its shadows have bit k.
@@ -324,7 +331,7 @@ extension _TtShadowPlan on LookPasses {
         }
       }
     }
-    if (!drawn) return const [];
+    if (!drawn) return _barePrepass(agents, camera, targets);
     // The projectors' rows (formats/telltale/visual/shadows.md "Projection").
     for (var i = 0; i < gobos.length; i++) {
       final g = gobos[i];

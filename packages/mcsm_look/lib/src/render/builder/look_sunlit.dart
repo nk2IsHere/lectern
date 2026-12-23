@@ -41,14 +41,17 @@ final class _Sunlit {
   String get program =>
       light.around == null ? LookPrograms.sunlit : LookPrograms.sunlitBounce;
 
-  /// The block `Sunlit` of `bodies/sunlit.glsl`.
-  final block = Float32List(4 * 16);
+  /// The block `Sunlit` of `bodies/sunlit.glsl` and the first rows of its key
+  /// light and of the shares of that light's shadow.
+  final block = Float32List(4 * 20);
+  static const keyRow = 16, castRow = 19;
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
 
   final maps = [for (final _ in _sunMaps) _SunMap()];
   final casters = _SunCasters();
   final lamps = _Lamps();
+  final key = _KeyShadow();
 
   /// The rows of the maps for the look's air ([LookLight.sunMaps]).
   final rows = Float32List(28);
@@ -162,6 +165,10 @@ extension _TtSunlit on LookPasses {
         for (var k = 0; k < _sunMaps.length; k++) _sunMaps[k]: _sunTextures[k],
         _lampShadows: _lampTexture,
         _sunGlass: _sunGlassTexture,
+        _keyMap: _keyTexture,
+        _viewOpen: _sunlit!.light.occlusion > 0
+            ? _tex(_viewOpen)
+            : LookPasses._white,
         if (_sunlit?.light.around case final a?) ...{
           'giProbes': a.probes,
           'giIrradiance': a.irradiance,
@@ -294,7 +301,15 @@ extension _TtSunlit on LookPasses {
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     for (var k = 0; k < _sunMaps.length; k++) {
-      final moved = _fitSun(lit, k, camera);
+      final moved = _fitLight(
+        lit.toward,
+        lit.maps[k],
+        _sunReach[k],
+        k == 1 ? _sunStep : 0,
+        b,
+        (6 + 3 * k) * 4,
+        camera,
+      );
       targets
         ..[_sunMaps[k]] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
         ..[_sunDepths[k]] = _spec(
@@ -306,6 +321,7 @@ extension _TtSunlit on LookPasses {
       passes.add(_sunPass(lit, k, k == 1 ? lit.maps[k].casters : casters.sets));
     }
     _glassMapInto(passes, lit, agents, targets);
+    if (_keyPass(lit, frame, camera, targets) case final key?) passes.add(key);
     _takeLamps(lit, frame, camera);
     _lampPassesInto(passes, lit, targets);
     final bytes = _slots.roleCopy(lit.role, lit.blockBytes);
@@ -321,20 +337,29 @@ extension _TtSunlit on LookPasses {
     final sets = from.sets;
     map.begin();
     for (var i = 0; i < sets.length; i++) {
-      if (from.rests[i] == 1) map.take(sets[i]);
+      if (from.rests[i] == _SunCasters.still) map.take(sets[i]);
     }
     final holds = !moved && identical(_SunlitState.drawn, map);
     _SunlitState.drawn = map;
     return !map.end(holds: holds);
   }
 
-  /// Places map [k] before the camera on whole texels, which keeps the
-  /// shadows still while the camera moves, and writes its rows. Returns
+  /// Places [map] of the light in the direction [s] before the camera on whole
+  /// texels, which keeps the shadows still while the camera moves. The map
+  /// reaches [half] to each side and moves by steps of [step] units, or by its
+  /// texels with 0. Writes its rows into [b] from the float [at] on. Returns
   /// whether it moved.
-  bool _fitSun(_Sunlit lit, int k, MirroredCamera camera) {
-    final s = lit.toward, half = _sunReach[k];
+  bool _fitLight(
+    Vector3 s,
+    _SunMap map,
+    double half,
+    double step,
+    Float32List b,
+    int at,
+    MirroredCamera camera,
+  ) {
     // Across the light, level first.
-    final map = lit.maps[k], across = map.eye..setValues(s.z, 0, -s.x);
+    final across = map.eye..setValues(s.z, 0, -s.x);
     if (across.length2 < 1e-8) {
       across.setValues(1, 0, 0);
     } else {
@@ -347,17 +372,16 @@ extension _TtSunlit on LookPasses {
     var cx = p.x + f.x * ahead,
         cy = p.y + f.y * ahead,
         cz = -(p.z + f.z * ahead);
-    if (k == 1) {
-      cx = (cx / _sunStep).roundToDouble() * _sunStep;
-      cy = (cy / _sunStep).roundToDouble() * _sunStep;
-      cz = (cz / _sunStep).roundToDouble() * _sunStep;
+    if (step > 0) {
+      cx = (cx / step).roundToDouble() * step;
+      cy = (cy / step).roundToDouble() * step;
+      cz = (cz / step).roundToDouble() * step;
     }
     final texel = 2 * half / _sunTexels;
     final cr = ((cx * rx + cz * rz) / texel).roundToDouble() * texel;
     final cu = ((cx * ux + cy * uy + cz * uz) / texel).roundToDouble() * texel;
     final cs = cx * s.x + cy * s.y + cz * s.z;
     const n = _sunTexels / 2;
-    final b = lit.block, at = (6 + 3 * k) * 4;
     final g = n / half;
     _TtShadowPlan._put4(b, at, rx * g, 0, rz * g, n - cr * g);
     _TtShadowPlan._put4(b, at + 4, -ux * g, -uy * g, -uz * g, n + cu * g);

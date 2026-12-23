@@ -47,6 +47,11 @@ class VibrantValues {
       relitMistShare = 1;
   double relitRich = 1, relitOwnHue = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
+
+  /// The direction towards the light of the characters' shadows, or null for
+  /// the light that shows them, and the share of a lamp that they take.
+  List<double>? relitKey;
+  double cast = 0.7;
   double compensation = 0, key = 0, adaptation = 0, lowest = 0, highest = 0;
   double brighter = 0, darker = 0;
 
@@ -220,6 +225,8 @@ class VibrantValues {
         relitSun = tint();
       case 'relight.toward':
         relitToward = tint();
+      case 'relight.key':
+        relitKey = tint();
       case 'relight.zenith':
         relitZenith = tint();
       case 'relight.horizon':
@@ -260,6 +267,8 @@ class VibrantValues {
             : throw FormatException('$where is not soft, crisp or blocky.');
       case 'shadow.contrast':
         shadowContrast = number();
+      case 'shadow.cast':
+        cast = number().clamp(0, 1);
       case 'shadow.skin':
         skinShade = number().clamp(0, 1);
       case 'shadow.skin_levels':

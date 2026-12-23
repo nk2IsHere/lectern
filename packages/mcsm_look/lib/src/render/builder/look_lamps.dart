@@ -488,7 +488,7 @@ extension _TtLamps on LookPasses {
   }
 
   RenderPassPlan _facePass(int k, _SunMap map) {
-    final i = _TtShadowPlan._maxCasters + _sunMaps.length + k;
+    final i = _keyIndex + 1 + k;
     _drawCasters(map, map.casters, i, _lampTexels);
     if (map.colors == null) _faceTargets(map, k);
     return _pass(

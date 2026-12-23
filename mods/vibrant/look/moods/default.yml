@@ -34,8 +34,8 @@ light:
   blocks: 1.0
   # The light in the shade as factors of the scene's own for red, green and blue. A shaded texture must stay readable.
   ambient: [1.9, 1.92, 1.95]
-  # The power of the ambient occlusion in the shade, 1 for the original game's. Higher values darken corners, the feet
-  # of characters and the underside of roofs.
+  # The power of the ambient occlusion, which darkens the seams where blocks, plants and characters touch, one step per
+  # texel. 0 is none. A place in the sun loses most of it too, a character's own skin nothing.
   occlusion: 1.0
   # The same power on characters, 0 for none. It makes soft edges between the parts of a body.
   skin_occlusion: 0.0
@@ -83,6 +83,9 @@ shadow:
   # that shadow, 0 for a smooth one. Each texel of the skin has one shade. A house gives its whole shadow.
   skin: 0.35
   skin_levels: 2
+  # The share of a lamp's light on the ground and the walls that the shadow of a character takes, in a scene with baked
+  # light. The light that shows the character throws it. A scene can give its direction as key: [x, y, z] of relight.
+  cast: 0.7
   # The texels per block of the blocky style.
   texels: 16
   # The contrast of the crisp edge, 1 for the original game's.
