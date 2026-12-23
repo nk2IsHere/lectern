@@ -37,14 +37,23 @@ adv_creepyMansionExterior:
   light: {rig: 1.0, blocks: 1.2}
   relight: {sun: [0.6, 1.7, 1.35], toward: [-0.27, 0.6, -0.75], bounce: 1.0, most: 1.0, mist_share: 0.6}
 adv_creepyMansionGraveyard: {mood: lamp_room}
-adv_creepyMansionInterior: {mood: lamp_room, light: {blocks: 0.55}}
+adv_creepyMansionInterior:
+  mood: lamp_room
+  light: {blocks: 0.55}
+  # The moon through the windows.
+  fog: {density: 0.0016, sun: 12.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, clear: 0, hides: 0, start: 3}
+  relight: {sun: [0.3, 0.5, 0.85], toward: [-0.78, 0.5, 0.38]}
 adv_creepyMansionInteriorChase: {mood: lamp_room, light: {blocks: 0.4}, relight: {warmth: 1.3}}
 adv_creepyMansionSwampTile:
   mood: swamp_night
   light: {blocks: 0}
   relight: {sun: [0.5, 1.3, 1.0], bounce: 0.8, most: 0.7}
 adv_ellieCourtyard: {mood: red_desert}
-adv_ellieInterior: {mood: lamp_room, light: {blocks: 0.28}, relight: {reach: 0.8, rich: 1.5}}
+adv_ellieInterior:
+  mood: lamp_room
+  light: {blocks: 0.28}
+  fog: {density: 0.0016, sun: 5.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, clear: 0, hides: 0, start: 3}
+  relight: {sun: [2.6, 1.9, 1.1], toward: [-0.45, 0.78, 0.44], reach: 0.8, rich: 1.5}
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
 adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 2.0, rich: 2.0}}
@@ -91,14 +100,14 @@ adv_nextTimeOnMC204: {mood: open_hall}
 adv_orderHallTreasureRoom:
   mood: bright_town
   # The opening is to the south. The sun comes in from its side over the floor.
-  fog: {density: 0.0003}
+  fog: {density: 0.0016, sun: 6.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, start: 3}
   sky: {zenith: [0.02, 0.14, 0.6], horizon: [0.24, 0.48, 0.95], warm_share: 0.15, haze: 0}
   relight: {sun: [3.0, 2.4, 1.7], toward: [0.35, 0.56, 0.75], own_hue: 0.4, mist_share: 0.1}
   bounce: {strength: 2.2, sky: 0.3}
 adv_orderHallTreasureRoom108:
   mood: bright_town
   # The opening is to the south. The sun comes in from its side over the floor.
-  fog: {density: 0.0003}
+  fog: {density: 0.0016, sun: 6.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, start: 3}
   sky: {zenith: [0.02, 0.14, 0.6], horizon: [0.24, 0.48, 0.95], warm_share: 0.15, haze: 0}
   relight: {sun: [3.0, 2.4, 1.7], toward: [0.35, 0.56, 0.75], own_hue: 0.4, mist_share: 0.1}
   bounce: {strength: 2.2, sky: 0.3}
