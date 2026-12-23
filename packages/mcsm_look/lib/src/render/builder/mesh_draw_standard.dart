@@ -54,14 +54,20 @@ bool _baseByRole(BuildFrame f, MeshDraw d, LookMaterial look) {
 /// The draw of [d]'s main pass by mesh_clustered for the slice's program
 /// [key], or null for the slice's program: a material that the effect
 /// draws, whose UV transforms that agents move are in the description,
-/// and whose texture fields' textures are among its inputs.
-DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
-  final look = d.look;
+/// and whose texture fields' textures are among its inputs. [form] stands
+/// for a custom surface.
+DepthEffect? _clusteredDraw(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramKey key, [
+  LookMaterial? form,
+]) {
+  final look = form ?? d.look;
   if (look == null || !clusteredMaterial(look)) return null;
   if (d.material.runtimeTransforms && !_movesDescribed(look)) return null;
   final effect = clusteredEffect(key, look, d.mesh);
   if (effect == null) return null;
-  final inputs = _roleInputs(f, d);
+  final inputs = form == null ? _roleInputs(f, d) : _formInputs(d, form);
   for (var role = 0; role < clusteredRoles; role++) {
     if (_roleField(look, role) != null && inputs[role] == null) return null;
   }
@@ -446,7 +452,12 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
     if (libraryMaterial(look)) {
       final entry = f.builder.assets.library?.indexOf(libraryEntryKey(look));
       draw |= (entry ?? 0) << 16;
-      if (libraryCustom(look)) return libraryStandardBlock(look, draw);
+      if (libraryCustom(look)) {
+        final form = _litForm(f, d);
+        return form == null
+            ? libraryStandardBlock(look, draw)
+            : _formBlock(f, d, form, draw, read);
+      }
     }
     if (fn == null) {
       return _withSurface(f, d, standardBlock(look, moved: moved, draw: draw));
@@ -471,11 +482,17 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
 }
 
 // alloc-cold: once per material's values made.
-/// Returns the standard block [block] of [d] with the values of the frame's
-/// look in the bits that the shipped programs leave at zero.
-Uint8List _withSurface(BuildFrame f, MeshDraw d, Uint8List block) {
+/// Returns the standard block [block] of [d], or of its standard form [form],
+/// with the values of the frame's look in the bits that the shipped programs
+/// leave at zero.
+Uint8List _withSurface(
+  BuildFrame f,
+  MeshDraw d,
+  Uint8List block, [
+  LookMaterial? form,
+]) {
   if (surfaceValues(f, d) case final v?) {
-    final base = d.look?.base?.stem;
+    final base = (form ?? d.look)?.base?.stem;
     // An agent can draw another texture in its place, whose range the block
     // does not follow.
     final own =
