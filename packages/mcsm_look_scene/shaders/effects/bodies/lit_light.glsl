@@ -367,7 +367,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
 #else
 #if BOUNCE
-    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), m.side));
+    seen = min(seen, blockOpen(litPlace(g, litCells(g), position, 0), position, m.side));
 #endif
     contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
 #endif

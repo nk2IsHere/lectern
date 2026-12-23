@@ -252,7 +252,7 @@ void main() {
     vec2 way = g.footprint < 0.7 ? sunlitMiddle(g) : vec2(0.0);
     float seen = viewOpen(way, depth, floor(sunlit.thrown.w));
 #if BOUNCE
-    if (!leaf && !v.character) seen = min(seen, blockOpen(place, side));
+    if (!leaf && !v.character) seen = min(seen, blockOpen(place, p, side));
 #endif
     corner = contactLight(seen, v.character ? fract(sunlit.thrown.w) * 10.0 : sunlit.thrown.z);
     if (leaf) corner = mix(1.0, corner, 0.6);

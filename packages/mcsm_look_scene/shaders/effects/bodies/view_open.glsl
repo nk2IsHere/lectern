@@ -56,13 +56,16 @@ bool blockAt(ivec3 c) {
 // The open share of the place [p] on the side [n] by the blocks that stand on
 // the plane of the side around it. They count out of the view and behind a
 // ledge too, unlike what the depth shows. Cells of two blocks are too coarse.
-float blockOpen(vec3 p, vec3 n) {
+// [own] is the place of the pixel. It counts where the middle of its texel is
+// inside of a block that stands on the plane, whose foot would be a bright line.
+float blockOpen(vec3 p, vec3 own, vec3 n) {
   float size = cb4.voxelOrigin.w;
   vec3 a = abs(n);
   int axis = a.x > 0.9 ? 0 : a.y > 0.9 ? 1 : a.z > 0.9 ? 2 : 3;
   if (axis == 3 || size <= 0.0 || size > 1.5) return 1.0;
   int u = (axis + 1) % 3, v = (axis + 2) % 3;
   vec3 at = (p - cb4.voxelOrigin.xyz) / size + n * 0.3;
+  if (blockAt(ivec3(floor(at)))) at = (own - cb4.voxelOrigin.xyz) / size + n * 0.3;
   ivec3 c = ivec3(floor(at));
   if (blockAt(c)) return 1.0;
   vec2 part = fract(vec2(at[u], at[v]));
