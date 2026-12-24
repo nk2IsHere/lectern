@@ -624,16 +624,17 @@ they never need. Every other set draws with the form 0.
   S1 together with the baked light of lamps. The step has a short slope, as a flame that flickers would make texels jump
   between two levels. Both are weak on purpose: they show close to a wall and not from afar, where a texel is smaller
   than a pixel. Characters keep one even shade per texel. Shadows and highlights keep their own cells.
-- **Shadows of characters** (`builder/look_key_shadow.dart`). The light that shows the characters, the key light of their
-  rig, has no place in the light of a room. The map `key_shadow` gives the ground and the walls its shadow. It holds the
-  characters and what moves alone, thus a ceiling does not hide the light. The direction is that of the strongest light
-  of the character nearest to the camera, or of the scene's shadow light. It is turned to between 20 and 63 degrees from
-  the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
-  chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
-  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. It is
-  0 but for such a stage. The lights that a scene has for its characters alone keep their strength (`light.rig`) and
-  their hue and throw no shadow, as nothing in the shot shows them. Shadows come from the sun, the moon and the lamps in
-  view.
+- **Shadows of characters** (`builder/look_key_shadow.dart`). The light that shows the characters, the key light of
+  their rig, has no place in the light of a room. The map `key_shadow` gives the ground and the walls its shadow. It
+  holds the characters and what moves alone, thus a ceiling does not hide the light. The direction is that of the
+  strongest light of the character nearest to the camera, or of the scene's shadow light. It is turned to between 20 and
+  63 degrees from the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the
+  shadow. It is chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage
+  of the town fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. It is 0 but for
+  such a stage. A lamp of the scene behind a wall does not reach a character (`litSkinLevel`, `sunlitLamps`), as only
+  the shadows of the own hair and arms are weak. The lights that a scene has for its characters alone keep their
+  strength (`light.rig`) and their hue and throw no shadow, as nothing in the shot shows them. Shadows come from the
+  sun, the moon and the lamps in view.
 - **Texels.** The baked map is read once per texel of the base texture, at its middle. A map has one to six texels per
   metre, and the blend between them makes its shadows soft. `litHardLight` in `bodies/lit_types.glsl` compares the place
   with eight around it, up to 1.25 texels of the map away, and takes the darker or the brighter light by the side of their

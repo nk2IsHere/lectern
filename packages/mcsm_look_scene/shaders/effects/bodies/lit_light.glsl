@@ -175,14 +175,15 @@ vec4 litHardShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, bool sol
 // soft shadow [soft] is read at the centre of the texel. A few levels keep a
 // texel's shade steady while the character moves, and the least share keeps
 // a face readable under its own hair.
-float litSkin(float soft) {
+float litSkinLevel(float soft) {
   float levels = float((Scene.lookSkin >> 8u) & 15u);
-  float least = 1.0 - float(Scene.lookSkin & 255u) / 255.0;
   // The way from one level to the next is long. A short one makes the texels of
   // a character that moves flash and turns rounding into speckles.
   float at = soft * levels;
-  return mix(least, 1.0, levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft);
+  return levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft;
 }
+
+float litSkin(float soft) { return mix(1.0 - float(Scene.lookSkin & 255u) / 255.0, 1.0, litSkinLevel(soft)); }
 #endif
 
 float litEdge(float shadow) {
@@ -352,7 +353,9 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
         iw = 1.0 / max(dot(from, p.w), 0.0001);
         atlas = clamp(vec2(dot(from, p.u), dot(from, p.v)) * iw, 0.0, 1.0) * p.atlas.xy + p.atlas.zw;
         stored = textureLod(sampler2DArray(Sampler_sEVSMShadow0, Sampler_sEVSMShadow0_S), vec3(atlas, float(layer)), 0.0);
-        shadow = litSkin(envShadow(stored, dot(from, p.depth) * iw));
+        // A lamp of the scene stays behind its wall. The character's own lights
+        // keep the face readable.
+        shadow = litSkinLevel(envShadow(stored, dot(from, p.depth) * iw));
       } else
 #endif
       shadow = envShadow(stored, dot(from, p.depth) * iw);

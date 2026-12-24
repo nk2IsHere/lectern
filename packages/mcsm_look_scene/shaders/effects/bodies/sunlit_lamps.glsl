@@ -129,7 +129,9 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
     // A place in a lamp's shadow keeps more of the baked light, unless a
     // character throws it. The maps have the shadows of what stands still.
     bare *= 1.0 - cover * mix(0.4, 1.0, max(open, seen.y));
-    if (character) open = sunlitSkin(open);
+    // A wall keeps a lamp from a character. The own hair and arms take a part of
+    // its light, which leaves a face readable.
+    if (character) open = max(open + 0.88 * seen.y, 0.0) * sunlitSkin(1.0 - seen.y);
     if (open <= 0.0) continue;
     vec3 colour = glowing.colour[i].rgb;
     float most = max(colour.r, max(colour.g, max(colour.b, 0.0001)));
