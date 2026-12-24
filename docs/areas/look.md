@@ -618,16 +618,18 @@ they never need. Every other set draws with the form 0.
   and has the halos of the glowing blocks. `fog.clear` leaves out the light of air that is far from the sun in the view,
   which keeps dark places dark. Blended sets take the air of what stands behind them.
 - **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
-  strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them. A
-  pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its rim.
-  Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a shadow, a
-  cube of maps in `lamp_shadows`. Lamps of one kind over each other are one. A face has a
-  layer for what stands still, kept from frame to frame, and one for the characters and what moves. A side takes one hard
-  compare per texel. A character takes the eight places of its texels. A thing right before a lamp
-  casts none far away. A character in the light takes a part of the baked light of the lamps too. A lamp behind the
-  camera counts less for the budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene places
-  does not light characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives all
-  lamps of a scene another colour, as the mine of Episode 1 has orange torches.
+  strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them.
+  A pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its
+  rim. Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a
+  shadow, a cube of maps in `lamp_shadows`. The camera's way through a room changes which ones they are, thus a shadow
+  comes and goes within 0.4 s in the middle of a shot (`LampShare.dark`, also for S2's block lights, whose share is in
+  bits 16 to 23 of the word of the shadow's layer). Lamps of one kind over each other are one. A face has a layer for
+  what stands still, kept from frame to frame, and one for the characters and what moves. A side takes one hard compare
+  per texel. A character takes the eight places of its texels. A thing right before a lamp casts none far away. A
+  character in the light takes a part of the baked light of the lamps too. A lamp behind the camera counts less for the
+  budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene
+  places does not light characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives
+  all lamps of a scene another colour, as the mine of Episode 1 has orange torches.
 - **Levels of light.** The light of lamps on walls and on the ground has one value for a square of `light.lamp_cells`
   to a block (`litWideCells` in `bodies/lit_texels.glsl`), and its sum steps by `light.lamp_step` stops (`litLevel`), in
   S1 together with the baked light of lamps. The step has a short slope, as a flame that flickers would make texels jump
