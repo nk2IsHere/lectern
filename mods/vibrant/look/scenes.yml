@@ -2,24 +2,43 @@
 # adv_rivalTown: {mood: golden_hour, light: {sun: 0.9}}. A scene without an entry has the mood baked_light when its
 # light is baked into the textures, else the values of moods/default.yml alone. A recap takes the values of the place
 # that it shows with {like: adv_sorenValley}.
+# A scene keeps the colours that make it this place: a small `sky.share` leaves the painted sky of the original, and
+# `relight` and `fog` have its hues. The mood and the hour give the shadows, the air and the depth.
 adv_arenaLavaRace: {mood: lamp_room}
 adv_arenaSpleef: {mood: lamp_room, light: {rig: 0.85}}
 adv_arenaWalls: {mood: lamp_room, bloom: {core: 6, glow: 4}, relight: {warmth: 1.5}}
-adv_badlandsMaze: {mood: badlands, time: 19.25, relight: {toward: [-0.555, 0.136, 0.821]}}
-adv_badlandsOutskirts: {mood: badlands, time: 7.25}
-adv_badlandsTown: {mood: badlands, time: 14}
+adv_badlandsMaze: {mood: badlands, time: 19.25, relight: {toward: [-0.555, 0.136, 0.821]}, sky: {share: 0.15}}
+adv_badlandsOutskirts:
+  mood: badlands
+  time: 7.25
+  sky: {haze: 0.02, share: 0.15}
+  relight: {own_hue: 0.6}
+  grade: {saturation: 1.2}
+adv_badlandsTown:
+  mood: badlands
+  time: 14
+  sky: {share: 0.2}
+  relight: {own_hue: 0.7, rich: 1.1, sun: [3.4, 2.4, 1.4]}
 adv_badlandsTownConstruct: {mood: lamp_room}
 adv_badlandsTownExcavated: {mood: badlands, time: 22}
 adv_badlandsTownExcavatedDawn: {mood: badlands, time: 6.5}
-adv_beaconTown: {mood: plains, time: 8.5}
+adv_beaconTown: {mood: plains, time: 8.5, sky: {share: 0.2}}
 adv_beaconTownAlley: {mood: lamp_night}
 adv_beaconTownDamaged: {mood: red_dusk}
 adv_beaconTownMapShop: {mood: cave}
 adv_beaconTownMapShopTwisted: {mood: cave}
-adv_beaconTownOutskirts: {mood: plains, time: 16}
-adv_beaconTownRebuilt: {mood: plains, time: 21.5}
-adv_beaconTownTwisted: {mood: golden_hour, light: {sun_tint: [1.3, 1.0, 0.65]}, fog: {sun: 5.0}, sky: {zenith: [0.1, 0.075, 0.3], horizon: [0.95, 0.52, 0.22], blend: 0.2, warm: [1.0, 0.5, 0.12], cloud_sun: [1.3, 0.9, 0.6], cloud_shade: [0.5, 0.36, 0.5]}}
-adv_beaconTownTwistedNight: {mood: badlands, time: 22}
+adv_beaconTownOutskirts: {mood: plains, time: 16, sky: {share: 0.15}}
+adv_beaconTownRebuilt:
+  mood: plains
+  time: 21.5
+  sky: {share: 0.2}
+  light: {ambient: [0.1, 0.2, 0.22], sun_tint: [0.6, 1.05, 1.1]}
+adv_beaconTownTwisted:
+  mood: golden_hour
+  light: {sun_tint: [1.3, 1.0, 0.65]}
+  fog: {sun: 5.0}
+  sky: {zenith: [0.1, 0.075, 0.3], horizon: [0.95, 0.52, 0.22], blend: 0.2, warm: [1.0, 0.5, 0.12], cloud_sun: [1.3, 0.9, 0.6], cloud_shade: [0.5, 0.36, 0.5]}
+adv_beaconTownTwistedNight: {mood: badlands, time: 22, sky: {share: 0.2}}
 adv_biomeMontage: {mood: lamp_room, light: {blocks: 0.4}, relight: {warmth: 1.3}}
 adv_caveWonders: {mood: cave}
 adv_caveWonders205: {mood: cave}
@@ -29,9 +48,12 @@ adv_creepyMansionBasement: {mood: lamp_room}
 adv_creepyMansionExterior:
   mood: pale_garden
   time: 23
-  relight: {toward: [-0.279, 0.569, -0.774]}
-  exposure: {compensation: 0.35}
-  light: {rig: 0.95}
+  relight: {horizon: [0.06, 0.18, 0.14], mist: 0.5, most: 2.5, own_hue: 1.0, rich: 1.5, shade: 0.35, sun: [0.7, 2.2, 1.6], toward: [-0.279, 0.569, -0.774], zenith: [0.05, 0.14, 0.13]}
+  exposure: {compensation: 0.15}
+  light: {rig: 1.0}
+  sky: {share: 0.15}
+  grade: {saturation: 1.3}
+  fog: {colour: [0.3, 1.0, 0.75], density: 0.004}
 adv_creepyMansionGraveyard: {mood: lamp_room}
 adv_creepyMansionInterior:
   mood: lamp_room
@@ -40,8 +62,19 @@ adv_creepyMansionInterior:
   fog: {density: 0.0016, sun: 12.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, clear: 0.5, hides: 0, start: 3}
   relight: {sun: [0.3, 0.5, 0.85], toward: [-0.67, 0.42, -0.61]}
 adv_creepyMansionInteriorChase: {mood: lamp_room, light: {blocks: 0.4}, relight: {warmth: 1.3}}
-adv_creepyMansionSwampTile: {mood: pale_garden, time: 23}
-adv_ellieCourtyard: {mood: badlands, time: 17.75, relight: {toward: [-0.643, 0.301, 0.705]}}
+adv_creepyMansionSwampTile:
+  mood: pale_garden
+  time: 23
+  sky: {share: 0.2}
+  exposure: {compensation: -0.6}
+  grade: {saturation: 1.0}
+  fog: {colour: [0.45, 0.9, 0.8]}
+  relight: {own_hue: 1.0, rich: 1.0, sun: [0.3, 0.7, 0.57]}
+adv_ellieCourtyard:
+  mood: badlands
+  time: 17.25
+  relight: {own_hue: 0.9, rich: 1.1, sun: [3.6, 2.3, 1.2], toward: [-0.631, 0.35, 0.692]}
+  sky: {share: 0.2}
 adv_ellieInterior:
   mood: lamp_room
   light: {blocks: 0.28}
@@ -49,7 +82,11 @@ adv_ellieInterior:
   relight: {sun: [2.6, 1.9, 1.1], toward: [-0.72, 0.65, 0.23], reach: 0.8, rich: 1.5}
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
-adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0.25}, light: {rig: 1.2}, relight: {warmth: 2.0, rich: 2.0}}
+adv_farlandsMaze:
+  mood: lamp_room
+  exposure: {compensation: 0.25}
+  light: {rig: 1.2}
+  relight: {warmth: 2.0, rich: 2.0}
 # Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall dissolves in a
 # mist that is thick at its foot, which shows how large it is. The three lamps that the original game hangs before the
 # wall are out, since they look like one close to the camera in the mist. The sun gives the wall its amber.
@@ -108,9 +145,10 @@ adv_forestCave: {mood: lamp_room}
 adv_forestChasm:
   mood: dark_forest
   time: 5.1
-  relight: {toward: [-0.699, 0.093, 0.709]}
+  relight: {horizon: [0.1, 0.055, 0.15], own_hue: 0.9, toward: [-0.699, 0.093, 0.709], zenith: [0.06, 0.035, 0.13]}
   light: {rig: 1.0}
   exposure: {compensation: -0.1}
+  sky: {horizon: [0.2, 0.1, 0.27], zenith: [0.05, 0.025, 0.14]}
 adv_forestStage:
   mood: plains
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
@@ -134,7 +172,12 @@ adv_forestTreehouse/1:
   relight: {toward: [-0.38, 0.222, -0.898], mist: 0.4}
   light: {highlights: 1.0, sky: 1.0}
   sky: {haze: 0.05}
-adv_jungleFortress: {mood: jungle, time: 10.5, relight: {toward: [0.679, 0.656, 0.33]}}
+adv_jungleFortress:
+  mood: jungle
+  time: 10.5
+  relight: {own_hue: 0.9, toward: [0.679, 0.656, 0.33]}
+  sky: {share: 0.3}
+  exposure: {compensation: -0.4}
 adv_jungleFortressNight:
   mood: jungle
   time: 22.5
@@ -144,7 +187,12 @@ adv_jungleFortressNight:
 adv_keyArt201: {mood: clear_noon}
 adv_labMesaInterior: {mood: lamp_room, exposure: {compensation: 0.2}, relight: {rich: 1.4, warmth: 1.7}}
 adv_labMesaUnderground: {mood: lamp_room}
-adv_magnusCourtyard: {mood: badlands, time: 18.75, relight: {toward: [0.472, 0.195, 0.86]}}
+adv_magnusCourtyard:
+  mood: badlands
+  time: 18.75
+  relight: {horizon: [0.15, 0.26, 0.14], own_hue: 1.0, rich: 0.95, sun: [1.6, 1.4, 0.7], toward: [0.472, 0.195, 0.86], zenith: [0.1, 0.2, 0.15]}
+  sky: {haze: 0.02, share: 0.12}
+  exposure: {compensation: -0.2}
 adv_magnusInterior: {mood: lamp_room, light: {blocks: 0.3}, relight: {reach: 0.8}}
 adv_newWorld:
   mood: bright_town
@@ -159,7 +207,7 @@ adv_nextTimeOnMC201: {mood: late_hall}
 adv_nextTimeOnMC202: {mood: cave}
 adv_nextTimeOnMC203: {mood: open_hall}
 adv_nextTimeOnMC204: {mood: open_hall}
-adv_orderHallTreasureRoom: {mood: savanna, time: 17, relight: {toward: [0.392, 0.375, 0.84]}}
+adv_orderHallTreasureRoom: {mood: plains, time: 17, relight: {toward: [0.392, 0.375, 0.84]}, sky: {share: 0.15}}
 adv_orderHallTreasureRoom108:
   mood: bright_town
   # The opening is to the south. The sun comes in from its side over the floor.
@@ -187,7 +235,10 @@ adv_previouslyOnNewWorld105: {like: adv_newWorld}
 adv_previouslyOnOrderHallTreasureRoom105: {like: adv_orderHallTreasureRoom}
 adv_previouslyOnPortalHallway107: {like: adv_portalHallway}
 adv_previouslyOnPrisonCellXara: {mood: cave}
-adv_previouslyOnPrisonMaze: {mood: red_dusk, fog: {sun: 5.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
+adv_previouslyOnPrisonMaze:
+  mood: red_dusk
+  fog: {sun: 5.0}
+  sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}
 adv_previouslyOnPrisonOffice: {mood: cave}
 adv_previouslyOnPrisonZombieMine203: {mood: cave}
 adv_previouslyOnSeaTempleInteriorCenter201: {mood: cave}
@@ -206,8 +257,8 @@ adv_previouslyOnWonderlandHub202: {mood: lamp_night}
 adv_previouslyOnWonderlandSpire202: {mood: lamp_night}
 adv_prisonCellXara: {mood: cave}
 adv_prisonHallway: {mood: cave}
-adv_prisonMaze: {mood: red_dusk, fog: {sun: 5.0}, sky: {zenith: [0.11, 0.022, 0.03], horizon: [0.7, 0.19, 0.05], cloud_sun: [0.9, 0.36, 0.18], cloud_shade: [0.2, 0.06, 0.06]}}
-adv_prisonMushRoom: {mood: cave}
+adv_prisonMaze: {mood: red_dusk, sky: {share: 0.1}, exposure: {compensation: -0.4}, grade: {share: 0.3}}
+adv_prisonMushRoom: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
 adv_prisonOffice: {mood: cave}
 adv_prisonZombieMine: {mood: cave}
 adv_rivalTown: {mood: golden_hour}
@@ -216,11 +267,20 @@ adv_seaTempleExterior: {mood: deep_sea}
 adv_seaTempleInterior: {mood: cave}
 adv_seaTempleInteriorCenter: {mood: cave}
 # Open water by moonlight, without lamps that could light the characters.
-adv_seaTempleOcean: {mood: lamp_night, light: {rig: 1.05, faces: 1.0, sun: 1.8}, fog: {scene_share: 0, density: 0.0003, ambient: 0}, exposure: {compensation: 0.1}, sky: {zenith: [0.0012, 0.005, 0.017], horizon: [0.006, 0.05, 0.08], blend: 0.14, stars: 3.5, haze: 0}}
+adv_seaTempleOcean:
+  mood: lamp_night
+  light: {rig: 1.05, faces: 1.0, sun: 1.8}
+  fog: {scene_share: 0, density: 0.0003, ambient: 0}
+  exposure: {compensation: 0.1}
+  sky: {zenith: [0.0012, 0.005, 0.017], horizon: [0.006, 0.05, 0.08], blend: 0.14, stars: 3.5, haze: 0}
 adv_skylandSpeakeasy: {mood: lamp_room}
 adv_skylandThroneRoom: {mood: warm_ocean, time: 15, relight: {toward: [0.358, 0.588, -0.726]}}
-adv_skylandThroneRoomNight: {mood: warm_ocean, time: 22.5, relight: {faces_tint: 0.2, toward: [-0.422, 0.515, -0.746]}}
-adv_skylandTown: {mood: warm_ocean, time: 12, relight: {toward: [-0.348, 0.743, 0.572]}}
+adv_skylandThroneRoomNight:
+  mood: warm_ocean
+  time: 22.5
+  relight: {faces_tint: 0.15, sun: [0.3, 0.27, 0.75], toward: [-0.422, 0.515, -0.746]}
+  sky: {share: 0.15}
+adv_skylandTown: {mood: warm_ocean, time: 12, relight: {toward: [-0.348, 0.743, 0.572]}, sky: {share: 0.4}}
 adv_skylandTownDestroyed:
   mood: moon_night
   grade: {share: 0, contrast: 1.2, lift: [0, 0, 0]}
@@ -228,13 +288,14 @@ adv_skylandTownDestroyed:
   sky: {share: 0, haze: 0}
   relight: {sun: [0.04, 0.09, 0.13], toward: [-0.38, 0.5, 0.78], bounce: 0.7, warmth: 1.2, mist: 0.0}
 adv_snowyVillage: {mood: snowy_plains, time: 9, relight: {toward: [0.521, 0.559, 0.645]}}
-adv_snowyVillageNight:
-  mood: snowy_plains
-  time: 22
-  relight: {lamps: 1.6, toward: [-0.315, 0.459, -0.831]}
-  light: {rig: 1.0}
+adv_snowyVillageNight: {mood: moon_night, relight: {sun: [0.2, 0.28, 0.6], toward: [-0.25, 0.7, -0.66]}}
 adv_snowyVillagePalace: {mood: lamp_room, bloom: {core: 4, glow: 3}, light: {blocks: 0.5}}
-adv_snowyVillagePond: {mood: snowy_plains, time: 18.75, relight: {toward: [0.967, 0.195, -0.163]}}
+adv_snowyVillagePond:
+  mood: snowy_plains
+  time: 19.5
+  relight: {faces: 0.15, faces_tint: 0.15, own_hue: 0.5, sun: [2.3, 0.75, 0.16], toward: [0.981, 0.106, -0.165]}
+  exposure: {compensation: -0.45}
+  sky: {cloud_shade: [0.1, 0.17, 0.19], cloud_sun: [0.3, 0.36, 0.36], horizon: [0.02, 0.12, 0.15], warm_share: 0.1, zenith: [0.004, 0.045, 0.075]}
 adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.8, rich: 1.7}}
 adv_sorenCourtyard104Destroyed: {mood: storm_dusk, relight: {toward: [-0.13, 0.28, 0.95]}}
 adv_sorenGrinder: {mood: lamp_room}
@@ -243,23 +304,40 @@ adv_sorenInterior103: {mood: lamp_room}
 adv_sorenPortalRoom: {mood: lamp_room}
 adv_sorenValley:
   mood: dark_forest
-  time: 19.5
-  relight: {toward: [-0.457, 0.106, 0.883]}
+  time: 19.75
+  relight: {toward: [-0.458, 0.076, 0.886]}
   light: {rig: 1.1}
   exposure: {compensation: -0.15}
+  sky: {horizon: [0.3, 0.12, 0.38], warm: [0.8, 0.3, 0.5], zenith: [0.05, 0.03, 0.16]}
 adv_sorenValley104:
+  mood: storm_dusk
+  time: 19.4
+  relight: {own_hue: 0.9, toward: [-0.414, 0.118, 0.902]}
+  sky: {haze: 0.05, share: 0.12}
+adv_sorenValleyDestroyed:
   mood: dark_forest
-  time: 20.5
-  relight: {toward: [-0.406, 0.231, 0.884]}
-  light: {rig: 1.0}
-  exposure: {compensation: -0.15}
-adv_sorenValleyDestroyed: {mood: dark_forest, time: 20.25, relight: {toward: [-0.404, 0.174, 0.898]}}
+  time: 20.25
+  relight: {own_hue: 0.9, toward: [-0.404, 0.174, 0.898]}
+  sky: {share: 0.2}
 # The first light of the morning. The sun stands behind the ruins, as it would light the dirt walls flat from the
 # camera's side.
-adv_templeHub: {mood: dark_forest, time: 5.35, relight: {toward: [0.764, 0.088, -0.64]}}
+adv_templeHub:
+  mood: dark_forest
+  time: 5.6
+  relight: {toward: [0.761, 0.118, -0.638]}
+  sky: {horizon: [0.5, 0.4, 0.2], warm: [1.2, 0.75, 0.25], warm_share: 0.8, zenith: [0.05, 0.09, 0.2]}
 adv_templeHub101: {like: adv_templeHub}
-adv_templeHub204: {mood: lamp_night, fog: {scene_share: 0}, light: {rig: 0.85}, sky: {zenith: [0.002, 0.007, 0.03], horizon: [0.008, 0.035, 0.085]}}
-adv_templeHubDusk: {mood: savanna, time: 19, relight: {toward: [0.336, 0.166, 0.927]}}
+adv_templeHub204:
+  mood: lamp_night
+  fog: {scene_share: 0}
+  light: {rig: 0.85}
+  sky: {zenith: [0.002, 0.007, 0.03], horizon: [0.008, 0.035, 0.085]}
+adv_templeHubDusk:
+  mood: savanna
+  time: 19
+  relight: {own_hue: 0.8, toward: [0.336, 0.166, 0.927]}
+  sky: {share: 0.2}
+  exposure: {compensation: -0.2}
 adv_templeHubInterior: {mood: lamp_room}
 adv_templeHubInterior101: {like: adv_templeHubInterior}
 adv_templeHubNight: {mood: moon_night}
@@ -270,13 +348,30 @@ adv_theEnd: {mood: lamp_room, light: {blocks: 0.5}, relight: {rich: 1.2, warmth:
 adv_theEnd103: {like: adv_theEnd}
 adv_theEndMansion: {like: adv_theEnd}
 adv_theEndMansionLab: {mood: lamp_room, light: {blocks: 0.35}, relight: {rich: 0.85, warmth: 1.2}}
-adv_theNetherArrival: {mood: nether_wastes, fog: {density: 0.0012}, relight: {faces_tint: 0.2}}
-adv_theNetherStation: {mood: lamp_room, bloom: {core: 0, highlights: 0}, fog: {density: 0}, light: {blocks: 0.5}, relight: {rich: 1.2, warmth: 1.25}}
+adv_theNetherArrival:
+  mood: lamp_room
+  bloom: {core: 0, highlights: 0}
+  fog: {density: 0}
+  light: {blocks: 0.3}
+  relight: {rich: 1.2, warmth: 1.25}
+adv_theNetherStation:
+  mood: lamp_room
+  bloom: {core: 0, highlights: 0}
+  fog: {density: 0}
+  light: {blocks: 0.5}
+  relight: {rich: 1.2, warmth: 1.25}
 adv_theNetherStation101: {like: adv_theNetherStation}
 adv_theNetherTransition: {like: adv_theNetherStation}
-adv_towerOfficeTwisted: {mood: late_hall, light: {sun: 1.2, sun_tint: [1.1, 1.0, 0.8], blocks: 0.8}, sky: {share: 0, halo: 0.3}}
-adv_towerPrisonTwisted: {mood: cave}
-adv_towerTwisted: {mood: lamp_night, light: {rig: 1.0, faces: 1.0, sun: 1.6}, exposure: {compensation: 0}, sky: {zenith: [0.004, 0.032, 0.055], horizon: [0.02, 0.11, 0.15], stars: 1.0, cloud_sun: [0.1, 0.24, 0.3], cloud_shade: [0.02, 0.07, 0.1]}}
+adv_towerOfficeTwisted:
+  mood: late_hall
+  light: {sun: 1.2, sun_tint: [1.1, 1.0, 0.8], blocks: 0.8}
+  sky: {share: 0, halo: 0.3}
+adv_towerPrisonTwisted: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
+adv_towerTwisted:
+  mood: lamp_night
+  light: {rig: 1.0, faces: 1.0, sun: 1.6}
+  exposure: {compensation: 0}
+  sky: {zenith: [0.004, 0.032, 0.055], horizon: [0.02, 0.11, 0.15], stars: 1.0, cloud_sun: [0.1, 0.24, 0.3], cloud_shade: [0.02, 0.07, 0.1]}
 adv_townFair:
   mood: plains
   time: 23.0
@@ -383,14 +478,24 @@ adv_townFair/14:
   at: [26.6, 1.96, -56.85]
   toward: [-0.98, 0.13, 0.13]
   shadow: {skin: 0.0}
-adv_townFairDestroyed: {mood: plains, time: 23.5, relight: {faces_tint: 0.25}}
+adv_townFairDestroyed:
+  mood: plains
+  time: 23.5
+  sky: {share: 0.15}
+  exposure: {compensation: -0.2}
+  relight: {faces_tint: 0.1, own_hue: 0.9, sun: [0.1, 0.17, 0.3]}
 adv_townFairDestroyed101: {like: adv_townFairDestroyed}
 # The light of the stage comes over the heads of the audience and throws the shadows of the actors on the wall.
 # The spotlight of the stage shines from above, so the actors' shadows fall behind their feet.
-adv_townFairHall: {mood: lamp_room, bloom: {core: 14, glow: 5}, light: {rig: 1}, shadow: {cast: 1}, relight: {faces_tint: 0, key: [0.1, 0.8, 0.6]}}
+adv_townFairHall:
+  mood: lamp_room
+  bloom: {core: 14, glow: 5}
+  light: {rig: 1}
+  shadow: {cast: 1}
+  relight: {faces_tint: 0, key: [0.1, 0.8, 0.6]}
 adv_townFairHall101: {like: adv_townFairHall}
-adv_townFairHallBackstage: {mood: lamp_room}
-adv_underneathAdminCabin: {mood: cave}
+adv_townFairHallBackstage: {mood: lamp_room, light: {blocks: 0.45}, relight: {own_hue: 1.0, warmth: 0.6}}
+adv_underneathAdminCabin: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
 adv_underneathCliffs: {mood: cave}
 adv_underneathFredTown: {mood: cave}
 adv_underneathRoad: {mood: cave}
@@ -398,8 +503,8 @@ adv_underneathRomeoChallenge: {mood: cave}
 adv_underneathRomeoTown: {mood: cave}
 adv_underneathTower: {mood: cave}
 adv_underneathXaraTown: {mood: cave}
-adv_villagePyramidBeacon: {mood: plains, time: 8, relight: {toward: [0.77, 0.432, -0.47]}}
-adv_villagePyramidBeacon105: {mood: plains, time: 16.5, relight: {toward: [0.628, 0.431, -0.649]}}
+adv_villagePyramidBeacon: {mood: plains, time: 8, relight: {toward: [0.77, 0.432, -0.47]}, sky: {share: 0.25}}
+adv_villagePyramidBeacon105: {mood: plains, time: 16.5, relight: {toward: [0.628, 0.431, -0.649]}, sky: {share: 0.2}}
 adv_wilderness:
   mood: plains
   time: 19.0
@@ -411,12 +516,24 @@ adv_wildernessMine:
   mood: plains
   time: 22.25
   relight: {sun: [0.01663, 0.02946, 0.102], toward: [0.709, 0.00873, -0.705]}
-adv_wildernessTile: {mood: plains, time: 0, relight: {most: 3, own_hue: 0.9, sun: [0.12, 0.17, 0.35]}}
+adv_wildernessTile:
+  mood: plains
+  time: 0
+  sky: {share: 0.2}
+  relight: {faces_tint: 0.1, most: 3, own_hue: 0.9, sun: [0.12, 0.17, 0.35]}
 adv_wildernessTile101: {like: adv_wildernessTile}
 adv_witherstormInterior: {mood: lamp_room}
-adv_wonderland: {mood: lamp_night, light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}, exposure: {compensation: 0.25}, sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}}
-adv_wonderlandForest: {mood: lamp_night, light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}, exposure: {compensation: 0.25}, sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}}
-adv_wonderlandHub: {mood: snowy_plains, time: 22}
+adv_wonderland:
+  mood: lamp_night
+  light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}
+  exposure: {compensation: 0.25}
+  sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}
+adv_wonderlandForest:
+  mood: lamp_night
+  light: {rig: 0.9, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}
+  exposure: {compensation: 0.25}
+  sky: {zenith: [0.003, 0.014, 0.036], horizon: [0.014, 0.08, 0.14], cloud_sun: [0.06, 0.15, 0.22], cloud_shade: [0.012, 0.04, 0.07], stars: 3.0}
+adv_wonderlandHub: {mood: lamp_night, exposure: {compensation: -0.4}}
 adv_wonderlandRideA: {mood: cave}
 adv_wonderlandRideB: {mood: cave}
 adv_wonderlandRideC: {mood: cave}
