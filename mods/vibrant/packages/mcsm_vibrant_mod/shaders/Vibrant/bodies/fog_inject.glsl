@@ -143,7 +143,7 @@ float lampOpen(int i, vec3 d) {
   if (slot < 0.0) return 1.0;
   vec3 a = abs(d);
   int axis = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
-  float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / glowing.at[i].w + 1.0;
+  float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / abs(glowing.at[i].w) + 1.0;
   if (m <= near) return 1.0;
   float size = glowing.screen.w;
   vec2 to = (vec2(d[(axis + 1) % 3], d[(axis + 2) % 3]) / m * 0.5 + 0.5) * size;
@@ -164,7 +164,7 @@ vec3 localLights(vec3 p, vec2 uv, float thick) {
     int i = findLSB(bits);
     bits &= bits - 1u;
     vec3 d = p - glowing.at[i].xyz;
-    float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * glowing.at[i].w;
+    float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * abs(glowing.at[i].w);
     if (x >= 1.0) continue;
     float reach = (1.0 - x) * (1.0 - x);
     if (mod(glowing.facing[i].w, 2.0) > 0.5) {
@@ -172,7 +172,7 @@ vec3 localLights(vec3 p, vec2 uv, float thick) {
       reach *= c * c;
     }
     if (reach <= 0.0) continue;
-    float size = min(1.0 / glowing.at[i].w, 6.0);
+    float size = min(1.0 / abs(glowing.at[i].w), 6.0);
     reach *= lampOpen(i, d) * cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
     sum += glowing.colour[i].rgb * reach;
   }
