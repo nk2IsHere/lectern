@@ -514,6 +514,20 @@ const lookFields = <LookField>[
     standard: 0,
   ),
   NumberField(
+    'light.lamp_step',
+    'Levels of Light',
+    'The step between two levels of the light of lamps. 0 is a smooth light.',
+    most: 0.99,
+    standard: 0,
+  ),
+  NumberField(
+    'light.lamp_cells',
+    'Squares of Light',
+    'The squares of the light of lamps along a block.',
+    most: 16,
+    standard: 0,
+  ),
+  NumberField(
     'light.lamps',
     'Lamps of the Scene',
     'The factor of the lights that the scene has itself.',

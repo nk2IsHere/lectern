@@ -31,8 +31,10 @@ vec2 litWideCells(float cells, vec3 u, vec3 v) {
 float litLevel(float cells, float light, float footprint) {
   float height = fract(fract(cells) * 32.0);
   if (height <= 0.0 || light <= 0.0001) return 1.0;
-  float level = log2(light) / height;
-  return mix(exp2((floor(level) + 0.5 - level) * height), 1.0, smoothstep(0.7, 1.4, footprint));
+  float level = log2(light) / height, part = fract(level);
+  // A few texels lie between two levels. With a hard step a texel there would
+  // jump back and forth as a flame flickers.
+  return mix(exp2((smoothstep(0.3, 0.7, part) - part) * height), 1.0, smoothstep(0.7, 1.4, footprint));
 }
 
 // The way from the texture coordinates [at] to the middle of their cell, less

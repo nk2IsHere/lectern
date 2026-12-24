@@ -93,7 +93,6 @@ abstract final class LookTimes {
     'light.ground': ([0.75, 0.6, 0.52], [0.04, 0.05, 0.1]),
     'light.blocks': ([1.5], [2.6]),
     'light.faces_blocks': ([1.2], [1.8]),
-    'light.rig': ([0.85], [0.5]),
     'relight.sun': ([1.7, 0.95, 0.36], [0.16, 0.26, 0.67]),
     'relight.zenith': ([0.85, 0.75, 0.9], [0.2, 0.23, 0.42]),
     'relight.horizon': ([1.05, 0.75, 0.82], [0.15, 0.2, 0.47]),

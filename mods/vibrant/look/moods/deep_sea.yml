@@ -1,6 +1,6 @@
 # A place under the sea. Large spot lights make the light from the surface. The rays in the water come from the
 # direction that the original game's cards of light have there.
-light: {rig: 0.8, ambient: [1.25, 1.95, 2.25], blocks: 2.3}
+light: {rig: 1.0, ambient: [1.25, 1.95, 2.25], blocks: 2.3}
 exposure: {compensation: -0.1}
 grade: {contrast: 1.25, saturation: 1.45}
 fog: {density: 0.0017, scene_share: 0, sun: 16.0, ambient: 0, anisotropy: 0.42, shafts: 2.5, even: 0.1, hides: 0, start: 4, distance: 90, rays: 1.0,

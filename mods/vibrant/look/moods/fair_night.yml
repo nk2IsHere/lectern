@@ -4,8 +4,8 @@ time: night
 bloom: {bright: 0, highlights: 0.3, glow: 3, core: 4}
 grade: {share: 0.35, contrast: 1, saturation: 1.25}
 exposure: {compensation: 0}
-light: {through: 0.6, blocks: 1.7, faces_blocks: 0.8, rig: 0.5}
-shadow: {skin: 0.6, cast: 0.85}
+light: {through: 0.6, blocks: 1.7, faces_blocks: 0.8, rig: 1.0}
+shadow: {skin: 0.6}
 fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 18, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 2, distance: 60, sky: 0}
 sky:
   share: 1.0

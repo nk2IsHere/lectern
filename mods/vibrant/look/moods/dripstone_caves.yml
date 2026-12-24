@@ -2,7 +2,7 @@
 bloom: {bright: 0, highlights: 0.3, glow: 2.2, core: 2}
 grade: {share: 0.3, contrast: 1.2, saturation: 1.25}
 exposure: {compensation: -0.1}
-light: {sun: 0.25, sun_tint: [1, 1, 1], ambient: [1.2, 1.1, 1], through: 0.8, blocks: 1.9, faces_blocks: 0.7, rig: 0.85}
+light: {sun: 0.25, sun_tint: [1, 1, 1], ambient: [1.2, 1.1, 1], through: 0.8, blocks: 1.9, faces_blocks: 0.7, rig: 1.0}
 shadow: {skin: 0.6}
 fog: {colour: [2.6, 1.95, 1.56], density: 0.0014, scene_share: 0, height_falloff: 0.02, sun: 0, sun_tint: [1, 1, 1], ambient: 0.25, whiten: 0, anisotropy: 0.4, clear: 0.6, shafts: 0, even: 0.25, cells: 0.5, hides: 0.15, start: 2, lamps: 5, distance: 70, sky: 0}
 sky:

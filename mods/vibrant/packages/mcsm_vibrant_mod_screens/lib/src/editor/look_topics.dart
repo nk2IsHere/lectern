@@ -251,6 +251,8 @@ const lookTopics = [
       'bloom.glow',
       'bloom.core',
       'bloom.cells',
+      'light.lamp_step',
+      'light.lamp_cells',
     ],
   ),
   LookTopic(

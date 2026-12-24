@@ -78,9 +78,9 @@ void main() {
   }
 
   for (final (name, prefs, passes) in [
-    ('every pass', const <String, Object?>{}, 14),
+    ('every pass', const <String, Object?>{}, 15),
     ('no bloom', const {vibrantBloomKey: '0'}, 3),
-    ('no adaptation', const {vibrantAdaptationKey: '0'}, 12),
+    ('no adaptation', const {vibrantAdaptationKey: '0'}, 13),
   ]) {
     test('$name binds what its programs declare', () {
       for (final displayValues in [false, true]) {
@@ -121,9 +121,11 @@ void main() {
       for (final MapEntry(:key, :value) in frames.next().targets.entries)
         if (key.startsWith('look.bloom')) (value.width, value.height),
     ];
-    expect(sizes, hasLength(VibrantPasses.levels));
+    expect(sizes, hasLength(VibrantPasses.levels + 1));
     expect(sizes.first, (1920, 1080));
-    expect(sizes.last, (60, 33));
+    expect(sizes[VibrantPasses.levels - 1], (60, 33));
+    // The squares of the bloom, 135 down the height of the view.
+    expect(sizes.last, (240, 135));
     // A small view keeps every level at a pixel or more.
     expect(
       frames.next(width: 40, height: 16).targets['look.bloom5']!.height,

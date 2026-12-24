@@ -617,14 +617,23 @@ they never need. Every other set draws with the form 0.
   compare per texel. A character takes the eight places of its texels. A thing right before a lamp
   casts none far away. A character in the light takes a part of the baked light of the lamps too. A lamp behind the
   camera counts less for the budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene places
-  does not light characters as far as `light.rig` leaves them the light of their rig.
+  does not light characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives all
+  lamps of a scene another colour, as the mine of Episode 1 has orange torches.
+- **Levels of light.** The light of lamps on walls and on the ground has one value for a square of `light.lamp_cells`
+  to a block (`litWideCells` in `bodies/lit_texels.glsl`), and its sum steps by `light.lamp_step` stops (`litLevel`), in
+  S1 together with the baked light of lamps. The step has a short slope, as a flame that flickers would make texels jump
+  between two levels. Both are weak on purpose: they show close to a wall and not from afar, where a texel is smaller
+  than a pixel. Characters keep one even shade per texel. Shadows and highlights keep their own cells.
 - **Shadows of characters** (`builder/look_key_shadow.dart`). The light that shows the characters, the key light of their
   rig, has no place in the light of a room. The map `key_shadow` gives the ground and the walls its shadow. It holds the
   characters and what moves alone, thus a ceiling does not hide the light. The direction is that of the strongest light
   of the character nearest to the camera, or of the scene's shadow light. It is turned to between 20 and 63 degrees from
   the way back to the camera and to between 9 and 30 degrees over the ground, where the shot shows the shadow. It is
   chosen at a cut and stays for the shot. `relight.key` gives a scene its own direction, such as the stage of the town
-  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. Places in the sun of a day have none.
+  fair's hall. `shadow.cast` is the share of the baked light of lamps that the shadow takes. It is
+  0 but for such a stage. The lights that a scene has for its characters alone keep their strength (`light.rig`) and
+  their hue and throw no shadow, as nothing in the shot shows them. Shadows come from the sun, the moon and the lamps in
+  view.
 - **Texels.** The baked map is read once per texel of the base texture, at its middle. A map has one to six texels per
   metre, and the blend between them makes its shadows soft. `litHardLight` in `bodies/lit_types.glsl` compares the place
   with eight around it, up to 1.25 texels of the map away, and takes the darker or the brighter light by the side of their
@@ -769,6 +778,7 @@ The passes at 3840 by 2160 are these.
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
+| `look.bloomCells` | 240 by 135 | R11G11B10_FLOAT | 16 samples, the mean of the bloom behind a square of `bloom.cells` down the height, which `compose` reads without a blend |
 | `look.exposureHistogram` | every fourth pixel in each direction | buffer of 256 counts | Compute |
 | `look.exposureAdapt` | 1 by 1 | R32_FLOAT | Compute |
 | `look.compose` in `hdrLook` | 3840 by 2160 | R11G11B10_FLOAT | Bloom and exposure |

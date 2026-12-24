@@ -3,7 +3,7 @@
 time: evening
 bloom: {bright: 0, highlights: 0.3, glow: 2, core: 1.5}
 grade: {share: 0.15, saturation: 1.3}
-light: {through: 1.2, blocks: 1.2, faces_blocks: 0.7, rig: 0.75}
+light: {through: 1.2, blocks: 1.2, faces_blocks: 0.7, rig: 1.0}
 shadow: {skin: 0.6}
 fog: {density: 0.0016, scene_share: 0, height_falloff: 0.02, sun: 10, ambient: 0, whiten: 0, anisotropy: 0.35, clear: 0.7, shafts: 2, even: 0, cells: 0.5, hides: 0, start: 5, lamps: 2, distance: 60, sky: 0}
 sky:
