@@ -718,6 +718,13 @@ const lookFields = <LookField>[
     curve: 2,
   ),
   NumberField(
+    'bloom.white',
+    'White Core',
+    'Lets a strong coloured glow end white in its middle.',
+    most: 1,
+    standard: 0,
+  ),
+  NumberField(
     'bloom.highlights',
     'Highlights',
     'The bloom of the sun on metal and water.',

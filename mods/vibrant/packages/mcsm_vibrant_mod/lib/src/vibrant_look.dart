@@ -496,7 +496,8 @@ class VibrantPasses extends FrameLookPasses {
       _compose
         ..[12] = v.core
         ..[13] = f.extendedRange ? _brightest : 1.1
-        ..[14] = f.extendedRange ? 1 : 0;
+        ..[14] = f.extendedRange ? 1 : 0
+        ..[15] = v.white;
       f.draw(
         'compose',
         'Vibrant/compose_glow.frag',

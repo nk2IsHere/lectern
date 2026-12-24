@@ -528,6 +528,11 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   light has its cone. The row has no strength for the programs of the game, which leave it out. A second row at the
   beam's lower end lights the air. S1's town fair has a beam of 13 parts with a colour each, of which the longest one
   gives the lamp its colour.
+- **Wide beams.** The beams from the eyes of the Wither Storm share a plain white texture with other things, so the
+  section `meshes` of `materials.yml` names their mesh (`SurfaceLook.lampOfMesh`). Such a cone fills its whole width with
+  light. A surface and the air take the light of its edge, and within the cone the light is full. The air takes at most
+  the light of `fog.lamps` 2 from it, as the cone has a draw of its own, and thick air would hide the scene. Only S1's
+  relit scenes have these lamps, which cast no shadows.
 - **Faked lights.** The game draws the light around some lamps as a smooth card. With `steps` in `materials.yml` the
   card draws in whole texels (`mesh/mesh_card.frag`), and its `lamp` lights the surroundings. `always` keeps that lamp
   beside a light that the scene places there. `hidden` leaves a card out.
@@ -834,7 +839,9 @@ factor of 0.75, the default of Minecraft. The air is nearly clear with the sun b
 The lobe levels off near the sun. Air in a shadow gets the ambient light alone, which gives the beams. The density falls
 with the height above the lowest place of the camera in the scene. Lamps shine evenly and with the square of the
 distance in the air. A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the
-light from the surface at the sea temple. A froxel keeps a share of the last frame at its place, which starts anew with
+light from the surface at the sea temple. `lamp_shafts` spreads the halo of a lamp further into the air (`lampFall`), so
+that whatever stands before one of the lamps with a shadow cuts shafts. `smoke` lets the density drift in clouds. A
+froxel keeps a share of the last frame at its place, which starts anew with
 `reset`. The option Light Shafts sets the size of the grid or takes the passes out. The player sets `Render - No
 Volumes` on a GPU that cannot write 3D textures of half floats, which takes them out as well.
 

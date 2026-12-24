@@ -14,7 +14,8 @@ uniform Compose {
   vec4 cells;
 #if GLOWING
   // x how much brighter a glowing surface gets, y the light at which that
-  // ends and z how much more a block that glows itself gets
+  // ends and z how much more a block that glows itself gets, w the share of
+  // the light over that end which turns it white
   vec4 glow;
 #endif
 } cb0;
@@ -54,7 +55,11 @@ void main() {
   float own = texture(sampler2D(glow, s3), uv.xy).x * smoothstep(0.02, 0.5, most);
   float glows = max(own, texture(sampler2D(glowOver, s4), uv.xy).x);
   float brightest = mix(1.1, cb0.glow.y, clamp(own, 0.0, 1.0));
-  c *= min((1.0 + cb0.glow.x * glows) * (1.0 + cb0.glow.z * own), max(brightest / max(most, 1e-4), 1.0));
+  float more = (1.0 + cb0.glow.x * glows) * (1.0 + cb0.glow.z * own), end = max(brightest / max(most, 1e-4), 1.0);
+  // The original game ends each colour on its own, thus a strong glow is white
+  // with a coloured edge.
+  vec3 white = min(c * more, vec3(max(brightest, most)));
+  c = mix(c * min(more, end), white, cb0.glow.w);
 #endif
   vec3 around = cb0.cells.x > 0.0 ? texelFetch(sampler2D(bloom, s1), ivec2(gl_FragCoord.xy / cb0.cells.x), 0).rgb
                                   : texture(sampler2D(bloom, s1), uv.xy).rgb;

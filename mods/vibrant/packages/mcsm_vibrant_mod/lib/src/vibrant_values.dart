@@ -13,6 +13,10 @@ class VibrantValues {
 
   /// How much brighter a glowing surface gets itself, 0 for its own colour.
   double core = 0;
+
+  /// The share of the light of [core] over the white of the screen that turns
+  /// a coloured glow white.
+  double white = 0;
   double bright = 0, bloomHighlights = 0;
 
   /// The square cells of the bloom down the height of the frame, 0 for a smooth
@@ -268,6 +272,8 @@ class VibrantValues {
         glow = number();
       case 'bloom.cells':
         bloomCells = number().clamp(0, 540);
+      case 'bloom.white':
+        white = number().clamp(0, 1);
       case 'bloom.core':
         core = number().clamp(0, 32);
       case 'exposure.compensation':

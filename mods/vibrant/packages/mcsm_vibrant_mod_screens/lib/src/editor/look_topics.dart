@@ -257,6 +257,7 @@ const lookTopics = [
       'fog.lamp_shafts',
       'bloom.glow',
       'bloom.core',
+      'bloom.white',
       'bloom.cells',
       'light.lamp_step',
       'light.lamp_cells',
