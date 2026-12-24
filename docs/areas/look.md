@@ -860,8 +860,9 @@ values of `fog` make beams of it.
   light into moving beams where nothing else does.
 
 The bounce light of the look (`Vibrant - Bounce Light`, medium by default) lights a scene in the place of Enlighten and
-the scene's ambient colours, in the moods whose section `bounce` turns it `on`. The lightmaps stay, as they have the
-lamps that are baked into them.
+the scene's ambient colours, in the moods whose section `bounce` turns it `on`. A character with a rig in S2 keeps the
+ambient light of the scene, as the rig is made for it and the walls would tint the skin (`litEffect`). The lightmaps
+stay, as they have the lamps that are baked into them.
 
 - **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
   that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half,

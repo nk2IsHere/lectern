@@ -71,6 +71,9 @@ DepthEffect litEffect(
   final lightmap = key.staticBits & lgtTexture != 0;
   final enlighten = key.dynamicBits & enlTexture != 0;
   final cinematic = key.dynamicBits & cinLighting != 0;
+  // A character with a rig has the light that the scene gives it alone. The
+  // look's light of the surroundings would tint the skin by the walls.
+  if (cinematic) bounce = false;
   final maps =
       m.normal != null ||
       m.specular != null ||

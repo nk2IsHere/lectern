@@ -721,7 +721,7 @@ final class ChorePoses {
     final done = () async {
       // A start under way attaches to the tables that this one retires.
       await _settled(prev);
-      if (old != null) await old.close();
+      if (old != null) await _end(old);
       _closeAll(retired);
       if (n <= 0) return;
       final pool = await WorkerPool.spawn(
@@ -736,7 +736,7 @@ final class ChorePoses {
           _pool != null ||
           gen != assets.generation ||
           targetGen != _targetGen) {
-        await pool.close();
+        await _end(pool);
         return;
       }
       _pool = pool;
@@ -913,7 +913,7 @@ final class ChorePoses {
     _routingPooled = null;
     unawaited(() async {
       await _settled(prev);
-      await oldPool?.close();
+      if (oldPool != null) await _end(oldPool);
       await old.close();
     }());
     if (workers > 0) unawaited(_restart());
@@ -934,9 +934,20 @@ final class ChorePoses {
     _oddPooled = null;
     _valuesPooled = null;
     _routingPooled = null;
-    await pool?.close();
+    if (pool != null) await _end(pool);
     await _w.close();
     assets.close();
+  }
+}
+
+/// Closes [pool]. The pool gives its workers a time to exit, which also passes
+/// while a scene loads on this isolate and reads no message of theirs. Nothing
+/// here needs the memory back by then, so it waits on.
+Future<void> _end(WorkerPool pool) async {
+  try {
+    await pool.close();
+  } on StateError {
+    await pool.close();
   }
 }
 
@@ -949,7 +960,7 @@ final class _PoseMemory {
   void free() {
     final p = pool, w = writer;
     unawaited(() async {
-      await p?.close();
+      if (p != null) await _end(p);
       await w?.close();
     }());
     assets?.close();
