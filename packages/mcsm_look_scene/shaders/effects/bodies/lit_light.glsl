@@ -547,6 +547,12 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     // they hide it.
     inOpen = BOUNCE_SKY.w * smoothstep(0.02, 0.2, sky);
     own = mix(own, dot(own, vec3(0.3, 0.59, 0.11)) * BOUNCE_SKY.rgb, inOpen);
+#if CIN_LIGHTING
+    // The rig of a character says how much of the light of its surroundings it
+    // takes and how much of the colour, as for the scene's own.
+    own = max(mix(vec3(dot(own, vec3(0.3, 0.59, 0.11))), own, LightCin.sLightCinEnlightenSaturation), vec3(0.0));
+    own *= LightCin.sLightCinEnlightenIntensity;
+#endif
     // A share of the scene's own ambient colours keeps its mood in the shade.
     own += ambient(m.side) * (scale * cb4.probeLamps.w) * Scene.lookAmbient.rgb;
   }

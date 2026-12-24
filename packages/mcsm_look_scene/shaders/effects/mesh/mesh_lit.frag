@@ -298,8 +298,10 @@ void main() {
 
   LitSum light = litPixel(lm, grid, position, toEye);
   vec3 colour = light.diffuse + lm.emissive;
-  // A see-through surface keeps its highlights at their full strength. The
-  // colour is weighted by the alpha when it is blended.
+  // A pane keeps its highlights at their full strength. The colour is weighted
+  // by the alpha when it is blended. The empty texels around a flower on a card
+  // are no pane and have none.
+  if (litHas(STANDARD_ALPHA_BLEND) && !litHas(LIT_GLASS)) light.specular *= m.alpha;
   float shine = dot(light.specular, vec3(0.3, 0.59, 0.11));
   if (litHas(STANDARD_ALPHA_BLEND)) {
     float alpha = clamp(m.alpha + min(shine, 1.0) * (1.0 - m.alpha), 0.001, 1.0);

@@ -1,9 +1,9 @@
 # Night with the moon and lamps, which have a halo in the air. The air is thin, so that dark places stay dark. The lamps
 # colour the characters more than their own rigs do.
 time: night
-light: {rig: 1.0, faces: 0.65, faces_blocks: 0.7, blocks: 1.6}
-exposure: {compensation: -0.2}
-fog: {density: 0.0011, scene_share: 0.12, sun: 6.0, lamps: 8.0, ambient: 0.05, sky: 0.1}
+light: {rig: 1.0, faces: 0.65, faces_blocks: 0.7, blocks: 1.1, ambient: [1.4, 1.42, 1.5]}
+exposure: {compensation: -0.35}
+fog: {density: 0.0011, scene_share: 0.12, sun: 6.0, lamps: 4.0, ambient: 0.05, sky: 0.1}
 sky:
   share: 1.0
   zenith: [0.004, 0.011, 0.055]
@@ -15,7 +15,7 @@ sky:
   cloud_sun: [0.075, 0.1, 0.23]
   cloud_shade: [0.022, 0.034, 0.1]
   haze: 0.05
-grade: {shoulder: 0.36, lift: [0.002, 0.003, 0.006]}
+grade: {share: 0.4, saturation: 1.3, shoulder: 0.36, lift: [0.002, 0.003, 0.006]}
 # The light in the place of a baked one, for a scene of Season One.
 relight:
   sun: [0.3, 0.44, 0.95]
