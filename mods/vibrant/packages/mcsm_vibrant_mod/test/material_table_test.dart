@@ -9,6 +9,16 @@ void main() {
     File('../../look/materials.yml').readAsStringSync(),
   );
 
+  test('a mesh of its own name is a lamp and its white texture is none', () {
+    final table = MaterialTable.read(
+      File('../../look/materials.yml').readAsStringSync(),
+    );
+    final beam = table.lampOfMesh('obj_coneWitherstormA')!;
+    expect(beam.beam, isTrue);
+    expect(table.lampOfMesh('obj_logical_sunBeam'), isNull);
+    expect(table.lampOf('color_FFFFFF'), isNull);
+  });
+
   test('the first entry that matches takes a texture', () {
     final t = MaterialTable.read('''
 fallback: {roughness: 0.9, relief: 0.5}

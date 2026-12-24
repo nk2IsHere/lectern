@@ -1,3 +1,10 @@
+// The radius of the light of a beam at the place [p]. A beam is as wide as [wide]
+// at its lower end [from] and narrows towards its upper one, from which it
+// shines.
+float beamRadius(vec3 from, vec3 way, vec3 p, float wide) {
+  return wide * (1.0 - clamp(dot(p - from, way) / max(dot(way, way), 0.0001), 0.0, 1.0));
+}
+
 // The point of a column of light from [from] along [way] whose light a place
 // [p] of a side [side] takes. A wall takes the nearest one. The nearest point to
 // a floor is in the floor itself, thus it takes one as high above as it is away,

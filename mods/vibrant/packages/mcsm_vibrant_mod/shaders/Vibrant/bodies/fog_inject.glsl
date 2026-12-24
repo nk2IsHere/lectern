@@ -163,17 +163,27 @@ vec3 localLights(vec3 p, vec2 uv, float thick) {
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
+    vec4 facing = glowing.facing[i];
     vec3 d = p - glowing.at[i].xyz;
+    float inside = 0.0;
+    if (facing.w > 3.5) {
+      // The air takes the light of a beam from the nearest point of it, and all
+      // of it within the beam.
+      float along = clamp(dot(d, facing.xyz) / max(dot(facing.xyz, facing.xyz), 0.0001), 0.0, 1.0);
+      d -= facing.xyz * along;
+      inside = (-glowing.colour[i].w - 1.0) * (1.0 - along);
+      d *= max(1.0 - inside / max(length(d), 0.0001), 0.0);
+    }
     float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * glowing.at[i].w;
     if (x >= 1.0) continue;
     float reach = (1.0 - x) * (1.0 - x);
-    if (mod(glowing.facing[i].w, 2.0) > 0.5) {
-      float c = clamp((dot(d / sqrt(d2), glowing.facing[i].xyz) - 0.2588) / 0.4483, 0.0, 1.0);
+    if (mod(facing.w, 2.0) > 0.5) {
+      float c = clamp((dot(d / sqrt(d2), facing.xyz) - 0.2588) / 0.4483, 0.0, 1.0);
       reach *= c * c;
     }
     if (reach <= 0.0) continue;
     float size = min(1.0 / glowing.at[i].w, 6.0);
-    reach *= lampOpen(i, d) * cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
+    reach *= lampOpen(i, d) * cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick + inside * inside);
     sum += glowing.colour[i].rgb * reach;
   }
   return sum;

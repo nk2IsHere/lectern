@@ -690,6 +690,12 @@ abstract class SurfaceLook {
   /// of its material's own.
   LampValues? lampOf(String texture) => null;
 
+  // alloc-cold: once per primitive of an agent.
+  /// Returns the light of the mesh [mesh], a file name without its extension,
+  /// or null for one whose texture tells whether it is a lamp. Many things share
+  /// a plain white texture with the cone of a beam.
+  LampValues? lampOfMesh(String mesh) => null;
+
   /// The most glowing blocks that light a frame and those of them that cast
   /// shadows. A look with 0 has no block lights.
   int get blockLights => 0;

@@ -13,7 +13,8 @@ uniform Lamps {
   // xyz the place and w one over the reach
   vec4 at[32];
   // rgb the light. In w the whole part is the cube of shadow maps with its
-  // near plane in the fraction, or -1 without a shadow.
+  // near plane in the fraction, or -1 without a shadow, less the radius of a
+  // beam.
   vec4 colour[32];
   // xyz the direction of the lamp's faces. In w 1 for a lamp in a wall, and 2
   // more for one beside a light that the scene has for characters. A beam has 4
@@ -108,7 +109,10 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
     vec3 from = facing.w > 3.5 ? beamPoint(glowing.at[i].xyz, facing.xyz, lit, side) : glowing.at[i].xyz;
     vec3 to = from - lit;
     float far = length(to);
-    float x = mix(far, dot(abs(to), vec3(0.8)), 0.6) * glowing.at[i].w;
+    float x = mix(far, dot(abs(to), vec3(0.8)), 0.6);
+    // The light of a wide beam starts at its edge.
+    if (facing.w > 3.5) x = max(x - beamRadius(glowing.at[i].xyz, facing.xyz, lit, -glowing.colour[i].w - 1.0), 0.0);
+    x *= glowing.at[i].w;
     if (x >= 1.0) continue;
     vec3 l = to / max(far, 0.001);
     float cone = 1.0;

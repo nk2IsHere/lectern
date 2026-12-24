@@ -51,6 +51,12 @@
 #              One that a mood lights anew.
 # sky          the part of the sky that the texture stands for: dome, clouds, disc for the sun and the moon, or stars.
 #              A mood with a sky of its own draws it anew, the others keep the original one.
+# A lamp by the name of its mesh, for a thing whose texture many others share. It stands in Season One's scenes whose
+# light a mood makes anew. The texture keeps its own values.
+meshes:
+  # The beams from the eyes of the Wither Storm. The game gives them a tenth of a full colour, which the strength makes
+  # good, and lets them fade in and out.
+  - {match: ['obj_coneWitherstorm*'], lamp: {colour: [0.58, 0.22, 1.0], strength: 45, reach: 16, beam: true}}
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
   # The sky, painted backgrounds and the textures of the screens. The skies of the End and of the Nether have no part

@@ -71,6 +71,9 @@ final class _Lamp with LampShare {
   final place = Float64List(3), toward = Float64List(3);
   bool placed = false;
 
+  /// The radius of a beam at its lower end.
+  double wide = 0;
+
   /// Whether another lamp stands here, and whether the scene has a light for
   /// characters here.
   bool twin = false, beside = false;
@@ -98,6 +101,8 @@ final class _Lamp with LampShare {
         place[k] = x * w[k] + y * w[4 + k] + z * w[8 + k] + w[12 + k];
         toward[k] = fx * w[k] + fy * w[4 + k] + fz * w[8 + k];
       }
+      // The half of its width at the lower end, across the longest axis.
+      wide = near * (facing[1] == 0 ? scale.y : scale.x);
       placed = true;
       return;
     }
@@ -197,7 +202,10 @@ extension _TtLamps on LookPasses {
     for (final (mesh, tt, _, _, _) in kept.sets) {
       final diffuse = _diffuseOf(a, look, tt);
       if (diffuse is! FileTexture) continue;
-      final lamp = surfaces.lampOf(diffuse.stem);
+      final cut = mesh.lastIndexOf('#');
+      final lamp =
+          surfaces.lampOfMesh(cut < 0 ? mesh : mesh.substring(0, cut)) ??
+          surfaces.lampOf(diffuse.stem);
       // The halo of a thing that the story makes glow has the light.
       if (lamp == null || lamp.strength <= 0 || lamp.glow) continue;
       final places = _lampPlaces(mesh, lamp);
@@ -422,7 +430,10 @@ extension _TtLamps on LookPasses {
         red * red * by * tint[0],
         green * green * by * tint[1],
         blue * blue * by * tint[2],
-        lamp.slot < 0 ? -1 : lamp.slot + math.min(lamp.near, 15.0) / 16,
+        // A beam has no shadow. It has its radius there.
+        lamp.slot < 0
+            ? -1 - lamp.wide
+            : lamp.slot + math.min(lamp.near, 15.0) / 16,
       );
       _TtShadowPlan._put4(
         b,
