@@ -6,25 +6,55 @@
 # agent with one of those names is visible.
 # A scene keeps the colours that make it this place: a small `sky.share` leaves the painted sky of the original, and
 # `relight` and `fog` have its hues. The mood and the hour give the shadows, the air and the depth.
-adv_arenaLavaRace: {mood: lamp_room}
+adv_arenaLavaRace: {mood: lamp_room, light: {blocks: 0.12}, relight: {blocks_tint: [1.25, 0.85, 0.7], warmth: 1.2}}
 adv_arenaSpleef: {mood: lamp_room, light: {rig: 1.0}}
-adv_arenaWalls: {mood: lamp_room, bloom: {core: 6, glow: 4}, relight: {warmth: 1.5}}
-adv_badlandsMaze: {mood: badlands, time: 19.25, relight: {toward: [-0.555, 0.136, 0.821]}, sky: {share: 0.15}}
+adv_arenaWalls:
+  mood: lamp_room
+  bloom: {core: 4, glow: 3}
+  light: {blocks: 0.1}
+  relight: {warmth: 1.1, blocks_tint: [1.25, 0.98, 0.98]}
+adv_badlandsMaze:
+  mood: badlands
+  time: 19.25
+  exposure: {compensation: -0.1}
+  sky: {share: 0.15}
+  relight: {toward: [-0.555, 0.136, 0.821], sun: [0.8, 0.48, 0.3]}
 adv_badlandsOutskirts:
   mood: badlands
   time: 7.25
-  sky: {haze: 0.02, share: 0.15}
-  relight: {own_hue: 0.6}
   grade: {saturation: 1.2}
+  sky: {haze: 0.02, share: 0.15, cloud_sun: [1.3, 0.72, 0.5], cloud_shade: [0.7, 0.42, 0.36]}
+  relight: {own_hue: 0.55, sun: [2.9, 2.05, 0.95]}
 adv_badlandsTown:
   mood: badlands
   time: 14
+  grade: {saturation: 1.15}
   sky: {share: 0.2}
-  relight: {own_hue: 0.7, rich: 1.1, sun: [3.4, 2.4, 1.4]}
-adv_badlandsTownConstruct: {mood: lamp_room}
-adv_badlandsTownExcavated: {mood: badlands, time: 22}
-adv_badlandsTownExcavatedDawn: {mood: badlands, time: 6.5}
-adv_beaconTown: {mood: plains, time: 8.5, sky: {share: 0.2}}
+  relight: {own_hue: 0.95, rich: 1.1, sun: [3.1, 2.5, 1.85]}
+adv_badlandsTownConstruct:
+  mood: lamp_room
+  exposure: {compensation: -0.2}
+  light: {blocks: 0.1}
+  relight: {rich: 1.35, blocks_tint: [1.0, 0.45, 0.35]}
+adv_badlandsTownExcavated:
+  mood: badlands
+  time: 22
+  exposure: {compensation: -0.25}
+  light: {blocks: 0.5}
+  fog: {sun: 0, lamps: 0.4}
+  sky: {share: 0.1, haze: 0, warm_share: 0, halo: 0}
+adv_badlandsTownExcavatedDawn:
+  mood: badlands
+  time: 6.5
+  exposure: {compensation: -0.15}
+  sky: {share: 0.25, horizon: [0.85, 0.52, 0.5], zenith: [0.25, 0.25, 0.42]}
+  relight: {sun: [1.9, 1.35, 0.72], own_hue: 0.8}
+adv_beaconTown:
+  mood: plains
+  time: 11
+  grade: {saturation: 1.2}
+  light: {sun: 1.3, sun_tint: [1.1, 1.0, 0.86], ambient: [1.55, 1.62, 1.8]}
+  sky: {share: 0.12, haze: 0.02}
 # The Colossus rises behind the feast. The light of the sea comes with it.
 adv_beaconTown/colossus:
   while: [Colossus]
@@ -72,37 +102,37 @@ adv_beaconTownAlley:
   fog: {lamps: 8.0}
 adv_beaconTownDamaged:
   mood: red_dusk
-  grade: {share: 0.4, saturation: 1.15}
-  exposure: {compensation: -0.25}
-  light: {sun: 1.2, sun_tint: [1.3, 1.0, 0.62], ambient: [1.0, 1.5, 1.45]}
+  grade: {share: 0.2, saturation: 1.3, contrast: 1.15}
+  exposure: {compensation: -0.3}
+  light: {sun: 1.2, sun_tint: [1.3, 1.0, 0.62], ambient: [0.95, 1.4, 1.35]}
   fog:
-    density: 0.005
+    density: 0.0035
     height_falloff: 0.02
     distance: 220
-    ambient: 0.35
-    colour: [0.5, 1.0, 0.82]
-    hides: 0.8
+    ambient: 0.22
+    colour: [0.35, 1.0, 0.8]
+    hides: 0.5
     smoke: 0.9
-    start: 6
-    sky: 0.4
+    start: 8
+    sky: 0.3
     lamps: 2
     lamp_shafts: 0.7
-    sun: 2
+    sun: 1
     shafts: 2
     even: 0.3
   sky:
-    share: 0.85
-    zenith: [0.02, 0.1, 0.1]
-    horizon: [0.17, 0.34, 0.25]
+    share: 1.0
+    zenith: [0.01, 0.075, 0.075]
+    horizon: [0.05, 0.22, 0.165]
     blend: 0.4
-    warm: [0.95, 0.45, 0.2]
-    warm_share: 0.65
-    warm_width: 60
-    warm_height: 0.18
-    cloud_sun: [0.6, 0.6, 0.4]
-    cloud_shade: [0.1, 0.2, 0.18]
-    haze: 0.12
-    halo: 0.2
+    warm: [0.95, 0.42, 0.16]
+    warm_share: 0.4
+    warm_width: 40
+    warm_height: 0.08
+    cloud_sun: [0.28, 0.45, 0.33]
+    cloud_shade: [0.05, 0.14, 0.12]
+    haze: 0.08
+    halo: 0.1
 # The night that the clock brings, with the fires of the town.
 adv_beaconTownDamaged/battle:
   while: [fx_fireBlockFlames, fx_fireBlockFlames01, Zombie*, Skeleton*]
@@ -137,29 +167,41 @@ adv_beaconTownDamaged/battle:
     sun: 1.5
     shafts: 2
     even: 0.4
-adv_beaconTownMapShop: {mood: cave}
+adv_beaconTownMapShop: {mood: cave, bloom: {glow: 2.6, core: 0.8}, light: {ambient: [0.95, 0.88, 0.85], blocks: 0.4}}
 adv_beaconTownMapShopTwisted: {mood: cave}
-adv_beaconTownOutskirts: {mood: plains, time: 16, sky: {share: 0.15}}
+adv_beaconTownOutskirts:
+  mood: plains
+  time: 16
+  sky:
+    share: 0.45
+    cloud_sun: [1.3, 1.15, 0.92]
+    cloud_shade: [0.95, 0.85, 0.72]
+    zenith: [0.15, 0.52, 0.58]
+    horizon: [0.9, 0.95, 0.78]
+    blend: 0.3
+    haze: 0.02
 adv_beaconTownRebuilt:
   mood: plains
   time: 21.5
-  sky: {share: 0.2}
-  light: {ambient: [0.1, 0.2, 0.22], sun_tint: [0.6, 1.05, 1.1]}
+  light: {ambient: [0.11, 0.28, 0.34], sun_tint: [0.6, 1.05, 1.1]}
+  fog: {sun: 2}
+  sky: {share: 0.1, haze: 0.01}
 adv_beaconTownTwisted:
   mood: golden_hour
   bloom: {glow: 0.8}
   grade: {share: 0.1, saturation: 1.1}
   exposure: {compensation: -0.55}
-  light: {sun_tint: [1.05, 1.0, 0.9], ambient: [1.0, 1.05, 1.3], blocks: 0.4, sun: 1.3}
-  fog: {sun: 1.5}
+  light: {sun_tint: [1.05, 1.0, 0.9], ambient: [1.0, 1.0, 1.4], blocks: 0.4, sun: 1.3}
+  fog: {sun: 0.5}
   sky:
     zenith: [0.1, 0.075, 0.3]
     horizon: [0.95, 0.52, 0.22]
     blend: 0.2
     warm: [1.0, 0.5, 0.12]
-    cloud_sun: [1.3, 0.9, 0.6]
-    cloud_shade: [0.5, 0.36, 0.5]
-    share: 0.05
+    cloud_sun: [1.25, 0.72, 0.7]
+    cloud_shade: [0.42, 0.3, 0.52]
+    share: 0
+    haze: 0
 # The smoke of Champion City.
 adv_beaconTownTwisted/ashes:
   while: [fx_smokeTree*, fx_smokeRivalTownFire*]
@@ -179,12 +221,29 @@ adv_beaconTownTwisted/ashes:
     sun: 1.5
     shafts: 2
     even: 0.4
-adv_beaconTownTwistedNight: {mood: badlands, time: 22, sky: {share: 0.2}}
+adv_beaconTownTwistedNight:
+  mood: badlands
+  time: 22
+  exposure: {compensation: -0.25}
+  light: {ambient: [0.1, 0.1, 0.16]}
+  sky: {share: 0.05, haze: 0, zenith: [0.004, 0.006, 0.02], horizon: [0.012, 0.018, 0.04]}
 adv_biomeMontage: {mood: lamp_room, light: {blocks: 0.4}, relight: {warmth: 1.3}}
-adv_caveWonders: {mood: cave}
+adv_caveWonders:
+  mood: cave
+  exposure: {compensation: -0.3}
+  light: {blocks: 0.08, faces_blocks: 0.4, ambient: [0.9, 1.3, 2.2]}
 adv_caveWonders205: {mood: cave}
-adv_caveWondersTunnels: {mood: cave}
-adv_creepyGraveyardTrap: {mood: lamp_room, light: {blocks: 0.5}}
+adv_caveWondersTunnels: {mood: cave, exposure: {compensation: -0.2}, light: {ambient: [0.9, 1.35, 2.4]}}
+adv_creepyGraveyardTrap:
+  mood: lamp_room
+  grade: {lift: [0, 0, 0]}
+  light: {blocks: 0.2}
+  relight:
+    zenith: [0.002, 0.002, 0.004]
+    horizon: [0.002, 0.002, 0.003]
+    ground: [0.002, 0.002, 0.002]
+    rich: 1.2
+    blocks_tint: [1.0, 0.7, 0.5]
 # The fire in the pit.
 adv_creepyGraveyardTrap/fire:
   while: [fx_fireLargeSmokeEmitter, fx_fireBlockFlames_column01, fx_fireBlockFlamesHollow]
@@ -197,45 +256,52 @@ adv_creepyGraveyardTrap/fire:
     hides: 0.4
     lamps: 1.5
     lamp_shafts: 0.6
-adv_creepyMansionBasement: {mood: lamp_room}
+adv_creepyMansionBasement: {mood: lamp_room, exposure: {compensation: -0.25}, relight: {rich: 1.35}}
 adv_creepyMansionExterior:
   mood: pale_garden
   time: 23
+  grade: {saturation: 1.3, contrast: 1.15}
+  exposure: {compensation: 0}
+  light: {rig: 1.0}
+  fog: {colour: [0.3, 1.0, 0.6], density: 0.0025}
+  sky: {share: 0.15, haze: 0.06, haze_from: 40}
   relight:
     horizon: [0.06, 0.18, 0.14]
-    mist: 0.5
+    mist: 0.8
     most: 2.5
     own_hue: 1.0
     rich: 1.5
     shade: 0.35
-    sun: [0.7, 2.2, 1.6]
+    sun: [0.95, 2.9, 1.7]
     toward: [-0.279, 0.569, -0.774]
     zenith: [0.05, 0.14, 0.13]
-  exposure: {compensation: 0.15}
-  light: {rig: 1.0}
-  sky: {share: 0.15}
-  grade: {saturation: 1.3}
-  fog: {colour: [0.3, 1.0, 0.75], density: 0.004}
 adv_creepyMansionGraveyard: {mood: lamp_room, light: {blocks: 0.25}, relight: {warmth: 0.65, rich: 1.2}}
 adv_creepyMansionInterior:
-  mood: lamp_room
-  light: {blocks: 0.55}
   # The moon from the side of the light that the scene has at the windows of its dining room.
+  mood: lamp_room
+  exposure: {compensation: -0.2}
+  light: {blocks: 0.12}
   fog: {density: 0.0016, sun: 12.0, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, clear: 0.5, hides: 0, start: 3}
-  relight: {sun: [0.3, 0.5, 0.85], toward: [-0.67, 0.42, -0.61]}
+  relight: {sun: [0.3, 0.5, 0.85], toward: [-0.67, 0.42, -0.61], warmth: 0.6, rich: 1.3, blocks_tint: [1.0, 0.72, 0.6]}
 adv_creepyMansionInteriorChase:
   mood: lamp_room
+  bloom: {glow: 1.2}
   grade: {share: 0.1}
   exposure: {compensation: -0.4}
   light: {blocks: 0.08}
-  relight: {warmth: 0.4, blocks_tint: [1, 0.72, 0.45], lamps: 0.45, rich: 1.2}
+  relight: {warmth: 0.4, blocks_tint: [1.0, 0.62, 0.36], lamps: 0.45, rich: 1.4}
 adv_creepyMansionSwampTile:
   mood: pale_garden
   time: 23
-  sky: {share: 0.2}
-  exposure: {compensation: -0.6}
   grade: {saturation: 1.0}
-  fog: {colour: [0.45, 0.9, 0.8]}
+  exposure: {compensation: -0.6}
+  fog: {colour: [0.45, 0.9, 0.8], lamps: 0.7}
+  sky:
+    share: 0.2
+    cloud_sun: [0.045, 0.145, 0.13]
+    cloud_shade: [0.02, 0.065, 0.06]
+    horizon: [0.05, 0.13, 0.13]
+    haze: 0.15
   relight: {own_hue: 1.0, rich: 1.0, sun: [0.3, 0.7, 0.57]}
 adv_ellieCourtyard:
   mood: badlands
@@ -291,7 +357,7 @@ adv_ellieInterior/storm:
   exposure: {compensation: -0.3}
   bloom: {core: 6, glow: 1, white: 1}
   light: {faces_blocks: 0.1}
-  relight: {sun: [0.5, 0.36, 0.24]}
+  relight: {sun: [0.5, 0.36, 0.24], lamps: 0.25}
   fog:
     density: 0.004
     smoke: 0.9
@@ -302,13 +368,11 @@ adv_ellieInterior/storm:
     sun: 2
     lamps: 1.2
     lamp_shafts: 0.6
+    sky: 0.5
+    distance: 200
 adv_farlandsCottage: {mood: lamp_room}
 adv_farlandsCottageBasement: {mood: lamp_room}
-adv_farlandsMaze:
-  mood: lamp_room
-  exposure: {compensation: 0.25}
-  light: {rig: 1.2}
-  relight: {warmth: 2.0, rich: 2.0}
+adv_farlandsMaze: {mood: lamp_room, exposure: {compensation: 0}, light: {rig: 1.2}, relight: {warmth: 1.0, rich: 1.0}}
 # Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall dissolves in a
 # mist that is thick at its foot, which shows how large it is. The three lamps that the original game hangs before the
 # wall are out, since they look like one close to the camera in the mist. The sun gives the wall its amber.
@@ -358,28 +422,37 @@ adv_farlandsMazeExterior:
     rich: 1.15
     mist: 0.6
 adv_farlandsSwamp:
+  # A pale teal behind the riders, who are dark before it.
   mood: swamp_night
   light: {rig: 1.1}
-  # A pale teal behind the riders, who are dark before it.
-  sky: {zenith: [0.12, 0.35, 0.36], horizon: [0.4, 0.8, 0.76], blend: 0.5}
+  fog: {density: 0.0025}
+  sky: {zenith: [0.19, 0.35, 0.32], horizon: [0.5, 0.7, 0.62], blend: 0.5}
   relight: {sun: [0.7, 1.9, 1.7], bounce: 1.0, most: 1.0, faces: 0.35}
-adv_forestCave: {mood: lamp_room}
+adv_forestCave: {mood: lamp_room, exposure: {compensation: -0.2}}
 adv_forestChasm:
   mood: dark_forest
   time: 5.1
   bloom: {core: 8, glow: 1, white: 1}
   exposure: {compensation: -0.1}
-  light: {rig: 1.0}
+  light: {rig: 1.0, faces_blocks: 0.08}
   fog: {lamps: 0.25}
-  sky: {horizon: [0.2, 0.1, 0.27], zenith: [0.05, 0.025, 0.14]}
-  relight: {horizon: [0.1, 0.055, 0.15], own_hue: 0.9, toward: [-0.699, 0.093, 0.709], zenith: [0.06, 0.035, 0.13]}
+  sky: {horizon: [0.2, 0.1, 0.27], zenith: [0.05, 0.025, 0.14], haze: 0.05}
+  relight:
+    horizon: [0.1, 0.055, 0.15]
+    own_hue: 0.9
+    toward: [-0.699, 0.093, 0.709]
+    zenith: [0.06, 0.035, 0.13]
+    mist: 0.2
 adv_forestStage:
   mood: plains
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
   sky: {haze: 0.56}
   light: {highlights: 1.992, sky: 1.992}
 adv_forestStage101: {like: adv_forestStage}
-adv_forestTile: {mood: moon_night, relight: {toward: [0.42, 0.64, 0.64]}}
+adv_forestTile:
+  mood: moon_night
+  sky: {share: 0.35}
+  relight: {toward: [0.42, 0.64, 0.64], own_hue: 0.95, zenith: [0.04, 0.058, 0.27], horizon: [0.055, 0.075, 0.29]}
 adv_forestTreehouse:
   mood: plains
   time: morning
@@ -399,48 +472,76 @@ adv_forestTreehouse/1:
 adv_jungleFortress:
   mood: jungle
   time: 10.5
-  relight: {own_hue: 0.9, toward: [0.679, 0.656, 0.33]}
-  sky: {share: 0.3}
   exposure: {compensation: -0.4}
+  fog: {sun: 5}
+  sky: {share: 0.3}
+  relight:
+    own_hue: 1.0
+    toward: [-0.679, 0.656, -0.33]
+    sun: [1.2, 1.4, 0.65]
+    zenith: [0.09, 0.17, 0.12]
+    horizon: [0.16, 0.24, 0.13]
+    rich: 1.0
+    warmth: 0.7
 adv_jungleFortressNight:
   mood: jungle
   time: 22.5
-  relight: {toward: [-0.436, 0.515, 0.738]}
+  exposure: {compensation: 0.2}
   light: {rig: 1.0}
-  exposure: {compensation: 0.35}
+  fog: {sun: 1.5, density: 0.002}
+  sky: {share: 0.4, cloud_sun: [0.045, 0.075, 0.15], cloud_shade: [0.015, 0.028, 0.065]}
+  relight: {toward: [-0.436, 0.515, 0.738]}
 adv_keyArt201: {mood: clear_noon}
-adv_labMesaInterior: {mood: lamp_room, exposure: {compensation: 0.2}, relight: {rich: 1.4, warmth: 1.7}}
-adv_labMesaUnderground: {mood: lamp_room}
+adv_labMesaInterior:
+  mood: lamp_room
+  exposure: {compensation: 0}
+  light: {blocks: 0.2}
+  relight: {rich: 1.2, warmth: 1.3}
+adv_labMesaUnderground: {mood: lamp_room, light: {blocks: 0.18}}
 adv_magnusCourtyard:
   mood: badlands
   time: 18.75
+  bloom: {white: 0.3}
   grade: {share: 0.1, saturation: 1.0, contrast: 1.0}
   exposure: {compensation: -0.3}
   light: {blocks: 0.12, faces_blocks: 0.08}
-  fog: {density: 0.005, ambient: 0.4, colour: [0.7, 1.0, 0.6], smoke: 0.9, start: 4, hides: 0.7}
-  sky: {haze: 0.02, share: 0.12}
+  fog: {density: 0.003, ambient: 0.4, colour: [0.45, 1.0, 0.5], smoke: 0.9, start: 4, hides: 0.5, lamps: 0.4}
+  sky: {haze: 0.02, share: 0.05, warm_share: 0, halo: 0, cloud_sun: [0.13, 0.17, 0.09], cloud_shade: [0.08, 0.11, 0.06]}
   relight:
     horizon: [0.15, 0.26, 0.14]
     own_hue: 1.0
     rich: 0.85
-    sun: [1.0, 0.95, 0.5]
+    sun: [0.42, 0.58, 0.26]
     toward: [0.472, 0.195, 0.86]
     zenith: [0.1, 0.2, 0.15]
     faces_tint: 0
     lamps: 0.6
+    warmth: 0.3
 adv_magnusInterior:
   mood: lamp_room
+  bloom: {white: 0.35}
   grade: {share: 0, contrast: 1.0, saturation: 1.0}
   exposure: {compensation: -0.1}
   light: {blocks: 0.05}
-  relight: {reach: 0.8, warmth: 0.7, rich: 1.0}
+  relight: {reach: 0.8, warmth: 0.6, rich: 1.0}
 # The storm breaks into the arena.
 adv_magnusInterior/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
   bloom: {core: 6, glow: 1, white: 1}
   light: {faces_blocks: 0.1}
-  fog: {density: 0.004, smoke: 0.9, start: 4, ambient: 0.3, hides: 0.6, lamps: 1.2, lamp_shafts: 0.6}
-  exposure: {compensation: -0.25}
+  fog:
+    density: 0.006
+    smoke: 0.9
+    start: 4
+    ambient: 0.3
+    hides: 0.6
+    lamps: 1.2
+    lamp_shafts: 0.6
+    sky: 0.5
+    distance: 200
+    colour: [0.6, 0.9, 0.7]
+  exposure: {compensation: -0.35}
+  relight: {lamps: 0.25}
 adv_newWorld:
   mood: bright_town
   # The fall starts at night, thus the air has no light of the sun.
@@ -454,7 +555,11 @@ adv_nextTimeOnMC201: {mood: late_hall}
 adv_nextTimeOnMC202: {mood: cave}
 adv_nextTimeOnMC203: {mood: open_hall}
 adv_nextTimeOnMC204: {mood: open_hall}
-adv_orderHallTreasureRoom: {mood: plains, time: 17, relight: {toward: [0.392, 0.375, 0.84]}, sky: {share: 0.15}}
+adv_orderHallTreasureRoom:
+  mood: plains
+  time: 17
+  sky: {share: 0.15}
+  relight: {toward: [0.392, 0.375, 0.84], sun: [3.2, 2.4, 1.5], own_hue: 0.7}
 adv_orderHallTreasureRoom108:
   mood: bright_town
   # The opening is to the south. The sun comes in from its side over the floor.
@@ -467,10 +572,15 @@ adv_orderHallTreasureRoomNight201:
   mood: lamp_night
   grade: {share: 0.2}
   exposure: {compensation: -0.5}
-  light: {ambient: [1.0, 1.0, 1.05], blocks: 0.6}
+  light: {ambient: [0.5, 1.35, 1.65], blocks: 0.6}
   fog: {lamps: 2}
-adv_portalHallway: {mood: lamp_room, bloom: {core: 0.3}, light: {blocks: 0.3}, relight: {warmth: 1.9, rich: 1.6}}
-adv_portalHallway108: {mood: lamp_room, light: {blocks: 0.22}, relight: {rich: 1.5}}
+adv_portalHallway:
+  mood: lamp_room
+  bloom: {core: 0, glow: 1.2}
+  exposure: {compensation: -0.2}
+  light: {blocks: 0.2}
+  relight: {warmth: 1.9, rich: 1.8}
+adv_portalHallway108: {mood: lamp_room, bloom: {core: 0, glow: 1.2}, light: {blocks: 0.22}, relight: {rich: 1.65}}
 adv_previouslyOn: {mood: cave}
 adv_previouslyOn205: {mood: cave}
 adv_previouslyOnBadlandsTown107: {like: adv_badlandsTown}
@@ -518,45 +628,99 @@ adv_prisonMaze:
   grade: {share: 0.1, saturation: 1.15}
   exposure: {compensation: -0.45}
   light: {blocks: 0.3, ambient: [1.0, 1.0, 1.25], sun: 1.2, sun_tint: [1.1, 1.0, 0.85]}
-  sky: {share: 0.1}
-adv_prisonMushRoom: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
-adv_prisonOffice: {mood: cave}
+  sky:
+    share: 0.4
+    zenith: [0.09, 0.016, 0.018]
+    horizon: [0.6, 0.13, 0.035]
+    cloud_sun: [0.5, 0.14, 0.07]
+    cloud_shade: [0.12, 0.03, 0.03]
+    warm_share: 0.3
+    haze: 0.03
+adv_prisonMushRoom:
+  mood: cave
+  exposure: {compensation: -0.3}
+  light: {blocks: 0.2, faces_blocks: 0.2, ambient: [0.95, 1.1, 1.05]}
+adv_prisonOffice: {mood: cave, exposure: {compensation: -0.4}, light: {ambient: [1.25, 0.98, 0.8]}}
 adv_prisonZombieMine: {mood: cave}
 adv_rivalTown: {mood: golden_hour}
 adv_rivalTownTreasureRoom: {mood: late_hall, bounce: {strength: 0.5}}
-adv_seaTempleExterior: {mood: deep_sea}
-adv_seaTempleInterior: {mood: cave}
+adv_seaTempleExterior: {mood: deep_sea, grade: {contrast: 1.3}, fog: {density: 0.0013}}
+adv_seaTempleInterior: {mood: cave, exposure: {compensation: -0.2}}
 adv_seaTempleInteriorCenter: {mood: cave}
 # Open water by moonlight, without lamps that could light the characters.
 adv_seaTempleOcean:
   mood: lamp_night
-  light: {rig: 1.05, faces: 1.0, sun: 1.8}
-  fog: {scene_share: 0, density: 0.0003, ambient: 0}
   exposure: {compensation: 0.1}
-  sky: {zenith: [0.0012, 0.005, 0.017], horizon: [0.006, 0.05, 0.08], blend: 0.14, stars: 3.5, haze: 0}
+  light: {rig: 1.05, faces: 1.0, sun: 1.4}
+  fog: {scene_share: 0, density: 0.0003, ambient: 0, sun: 0}
+  sky:
+    zenith: [0.001, 0.006, 0.02]
+    horizon: [0.006, 0.09, 0.19]
+    blend: 0.12
+    stars: 3.5
+    haze: 0
+    share: 0.6
+    halo: 0.15
+    halo_colour: [0.08, 0.45, 0.5]
 adv_skylandSpeakeasy: {mood: lamp_room}
-adv_skylandThroneRoom: {mood: warm_ocean, time: 15, relight: {toward: [0.358, 0.588, -0.726]}}
+adv_skylandThroneRoom:
+  mood: warm_ocean
+  time: 15
+  exposure: {compensation: -0.35}
+  sky: {share: 0.2}
+  relight: {toward: [0.358, 0.588, -0.726], sun: [1.5, 1.25, 0.95]}
 adv_skylandThroneRoomNight:
   mood: warm_ocean
   time: 22.5
-  relight: {faces_tint: 0.15, sun: [0.3, 0.27, 0.75], toward: [-0.422, 0.515, -0.746]}
+  exposure: {compensation: -0.45}
   sky: {share: 0.15}
-adv_skylandTown: {mood: warm_ocean, time: 12, relight: {toward: [-0.348, 0.743, 0.572]}, sky: {share: 0.4}}
+  relight: {faces_tint: 0.1, sun: [0.22, 0.2, 0.6], toward: [-0.422, 0.515, -0.746]}
+adv_skylandTown:
+  mood: warm_ocean
+  time: 12
+  exposure: {compensation: -0.35}
+  sky: {share: 0.08, haze: 0, halo: 0.4}
+  relight: {toward: [-0.348, 0.743, 0.572], sun: [2.5, 2.05, 1.5], rich: 1.0}
 adv_skylandTownDestroyed:
   mood: moon_night
+  bloom: {white: 0.35}
   grade: {share: 0, contrast: 1.2, lift: [0, 0, 0]}
-  fog: {density: 0.0002, sun: 0, lamps: 1}
+  fog:
+    density: 0.003
+    sun: 0
+    lamps: 0.6
+    smoke: 0.85
+    start: 8
+    ambient: 0.1
+    hides: 0.35
+    distance: 200
+    sky: 0.35
+    lamp_shafts: 0.4
+    colour: [0.8, 0.95, 1.0]
   sky: {share: 0, haze: 0}
   relight: {sun: [0.04, 0.09, 0.13], toward: [-0.38, 0.5, 0.78], bounce: 0.7, warmth: 1.2, mist: 0.0}
-adv_snowyVillage: {mood: snowy_plains, time: 9, relight: {toward: [0.521, 0.559, 0.645]}}
-adv_snowyVillageNight: {mood: moon_night, relight: {sun: [0.2, 0.28, 0.6], toward: [-0.25, 0.7, -0.66]}}
-adv_snowyVillagePalace: {mood: lamp_room, bloom: {core: 4, glow: 3}, light: {blocks: 0.5}}
+adv_snowyVillage:
+  mood: snowy_plains
+  time: 9
+  sky: {share: 0.2, haze: 0.03}
+  relight: {toward: [0.521, 0.559, 0.645], own_hue: 0.8, sun: [2.0, 1.95, 2.0]}
+adv_snowyVillageNight:
+  mood: moon_night
+  exposure: {compensation: -0.1}
+  sky: {share: 0.4, zenith: [0.004, 0.009, 0.05], horizon: [0.014, 0.03, 0.12]}
+  relight: {sun: [0.2, 0.28, 0.6], toward: [-0.25, 0.7, -0.66]}
+adv_snowyVillagePalace:
+  mood: lamp_room
+  bloom: {core: 4, glow: 2, white: 0.6}
+  exposure: {compensation: -0.2}
+  light: {blocks: 0.18}
+  relight: {blocks_tint: [1.25, 1.0, 1.0], zenith: [0.012, 0.035, 0.05], horizon: [0.015, 0.045, 0.06]}
 adv_snowyVillagePond:
   mood: snowy_plains
   time: 19.5
   grade: {share: 0.1, saturation: 1.15}
   exposure: {compensation: -0.35}
-  light: {blocks: 0.1}
+  light: {blocks: 0.45}
   sky:
     cloud_shade: [0.1, 0.17, 0.19]
     cloud_sun: [0.3, 0.36, 0.36]
@@ -569,16 +733,18 @@ adv_snowyVillagePond:
     own_hue: 1.0
     sun: [0.06, 0.18, 0.32]
     toward: [0.981, 0.106, -0.165]
-    warmth: 0.2
-    blocks_tint: [1, 0.8, 0.6]
+    warmth: 1.0
+    blocks_tint: [1.0, 0.62, 0.36]
     zenith: [0.02, 0.05, 0.09]
     horizon: [0.03, 0.06, 0.09]
-adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.8, rich: 1.7}}
+adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.2, rich: 1.15}}
 # The storm falls apart in the first shots of the end, where its teeth still glow.
 adv_sorenCourtyard104Destroyed:
   mood: storm_dusk
   bloom: {core: 6, glow: 1, white: 1}
-  relight: {toward: [-0.13, 0.28, 0.95]}
+  grade: {saturation: 1.05}
+  exposure: {compensation: -0.35}
+  relight: {toward: [-0.13, 0.28, 0.95], sun: [0.9, 0.55, 0.4]}
 # The farewell to Reuben. The colours go for a moment.
 adv_sorenCourtyard104Destroyed/farewell:
   while: [obj_porkchopReuben]
@@ -610,7 +776,7 @@ adv_sorenCourtyard104Destroyed/storm:
     lamps: 1.5
     lamp_shafts: 0.7
     sun: 0
-adv_sorenGrinder: {mood: lamp_room}
+adv_sorenGrinder: {mood: lamp_room, grade: {contrast: 1.15}, exposure: {compensation: -0.25}}
 adv_sorenInterior: {mood: lamp_room}
 adv_sorenInterior103: {mood: lamp_room}
 adv_sorenPortalRoom: {mood: lamp_room}
@@ -635,6 +801,9 @@ adv_sorenValley:
     zenith: [0.05, 0.03, 0.16]
     cloud_sun: [0.13, 0.06, 0.2]
     cloud_shade: [0.05, 0.025, 0.1]
+    share: 0.3
+    warm_share: 0.25
+    halo: 0
   relight: {toward: [-0.458, 0.076, 0.886]}
 adv_sorenValley104:
   mood: storm_dusk
@@ -648,23 +817,25 @@ adv_sorenValley104:
 adv_sorenValleyDestroyed:
   mood: dark_forest
   time: 20.25
-  exposure: {compensation: 0.35}
+  grade: {saturation: 0.85}
+  exposure: {compensation: 0.25}
   light: {blocks: 0.4}
-  fog: {lamps: 0.3, density: 0.001}
+  fog: {lamps: 0.3, density: 0.0018, smoke: 0.9, start: 8, ambient: 0.05, hides: 0.15, colour: [0.9, 0.88, 0.92]}
   sky: {share: 0.2}
   relight:
     own_hue: 1.0
     toward: [-0.404, 0.174, 0.898]
-    sun: [0.85, 1.25, 0.9]
+    sun: [1.15, 1.4, 1.1]
     zenith: [0.07, 0.13, 0.12]
     horizon: [0.1, 0.17, 0.13]
+    rich: 0.6
 # The storm that everyone thought dead rises again.
 adv_sorenValleyDestroyed/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
   exposure: {compensation: -0.1}
   bloom: {core: 6, glow: 1, white: 1}
   light: {faces_blocks: 0.1}
-  relight: {sun: [0.3, 0.36, 0.34]}
+  relight: {sun: [0.3, 0.36, 0.34], lamps: 0.4}
   fog:
     density: 0.004
     smoke: 1
@@ -674,33 +845,39 @@ adv_sorenValleyDestroyed/storm:
     colour: [0.8, 0.65, 1.0]
     lamps: 1.2
     lamp_shafts: 0.6
+    sky: 0.5
+    distance: 200
 # A low sun under the original's blue and golden sky. The sun stands behind the ruins, as it would light the dirt walls
 # flat from the camera's side.
 adv_templeHub:
   mood: savanna
   time: 18.9
   exposure: {compensation: -0.35}
-  relight: {own_hue: 0.85, toward: [0.754, 0.178, -0.632]}
-  sky: {share: 0.15}
+  sky: {share: 0.15, cloud_sun: [1.25, 1.02, 0.62], cloud_shade: [0.72, 0.56, 0.36]}
+  relight: {own_hue: 0.85, toward: [0.754, 0.178, -0.632], sun: [3.6, 2.4, 1.05]}
 adv_templeHub101: {like: adv_templeHub}
 adv_templeHub204:
   mood: lamp_night
-  grade: {share: 0.1, saturation: 1.5}
+  grade: {share: 0.1, saturation: 1.6}
   exposure: {compensation: -0.6}
-  light: {rig: 1.0, ambient: [0.9, 0.85, 1.5], sun_tint: [0.75, 0.75, 1.3]}
+  light: {rig: 1.0, ambient: [0.75, 0.7, 1.6], sun_tint: [0.7, 0.72, 1.4]}
   fog: {scene_share: 0, density: 0.0004}
-  sky: {zenith: [0.002, 0.007, 0.03], horizon: [0.008, 0.035, 0.085]}
+  sky:
+    zenith: [0.002, 0.007, 0.03]
+    horizon: [0.008, 0.035, 0.085]
+    cloud_sun: [0.05, 0.2, 0.32]
+    cloud_shade: [0.012, 0.05, 0.1]
 adv_templeHubDusk:
   mood: savanna
   time: 19
-  relight: {own_hue: 0.8, toward: [0.336, 0.166, 0.927]}
-  sky: {share: 0.2}
   exposure: {compensation: -0.2}
+  sky: {share: 0.1, warm_share: 0.3}
+  relight: {own_hue: 0.95, toward: [0.336, 0.166, 0.927]}
 adv_templeHubInterior: {mood: lamp_room}
 adv_templeHubInterior101: {like: adv_templeHubInterior}
 adv_templeHubNight: {mood: moon_night}
 adv_templeHubNight101: {like: adv_templeHubNight}
-adv_terminalControlCenter: {mood: cave}
+adv_terminalControlCenter: {mood: cave, light: {blocks: 0.2, emissive: 1.0}}
 # The statues of the sea temple are back.
 adv_terminalControlCenter/colossi:
   while: [Colossus01, Colossus02, Colossus03, Colossus04]
@@ -716,7 +893,11 @@ adv_terminalControlCenter/colossi:
     hides: 0.4
     lamps: 2
     lamp_shafts: 0.6
-adv_terminalMontage: {mood: cave, fog: {density: 0, scene_share: 0}, light: {ambient: [1.2, 1.25, 1.35]}}
+adv_terminalMontage:
+  mood: cave
+  exposure: {compensation: -0.4}
+  light: {ambient: [0.35, 0.37, 0.45]}
+  fog: {density: 0, scene_share: 0}
 adv_theEnd:
   mood: lamp_room
   grade: {share: 0.3, contrast: 1.12, saturation: 1.35}
@@ -736,34 +917,43 @@ adv_theNetherArrival:
   relight: {rich: 1.0, warmth: 0.75}
 adv_theNetherStation:
   mood: lamp_room
-  bloom: {core: 0, highlights: 0}
+  bloom: {core: 0.6, highlights: 0}
+  grade: {share: 0, saturation: 1.1}
+  exposure: {compensation: 0.2}
+  light: {blocks: 0.15}
   fog: {density: 0}
-  light: {blocks: 0.5}
   relight: {rich: 1.2, warmth: 1.25}
 adv_theNetherStation101: {like: adv_theNetherStation}
-adv_theNetherTransition: {like: adv_theNetherStation}
+adv_theNetherTransition:
+  mood: lamp_room
+  bloom: {core: 0, highlights: 0}
+  exposure: {compensation: 0}
+  light: {blocks: 0.5}
+  fog: {density: 0}
+  relight: {rich: 1.2, warmth: 1.25}
 adv_towerOfficeTwisted:
   mood: late_hall
   grade: {share: 0.15, saturation: 1.2}
   exposure: {compensation: -0.4}
-  light: {sun: 1.0, sun_tint: [1, 1, 0.9], blocks: 0.3, ambient: [1.0, 1.0, 1.05]}
+  light: {sun: 1.0, sun_tint: [1, 1, 0.9], blocks: 0.3, ambient: [1.05, 1.02, 0.92]}
   fog: {density: 0.0003, sun: 2}
   sky: {share: 0, halo: 0.3}
-adv_towerPrisonTwisted: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
+adv_towerPrisonTwisted: {mood: cave, exposure: {compensation: -0.4}, light: {blocks: 0.12, faces_blocks: 0.12}}
 adv_towerTwisted:
   mood: lamp_night
-  bloom: {glow: 0.7}
-  grade: {share: 0.2, saturation: 1.25}
+  bloom: {glow: 1.3}
+  grade: {share: 0.1, saturation: 1.35}
   exposure: {compensation: -0.6}
-  light: {rig: 1.0, faces: 1.0, sun: 1.0, blocks: 0.7, ambient: [1.1, 1.1, 1.15]}
+  light: {rig: 1.0, faces: 1.0, sun: 1.0, blocks: 0.9, ambient: [1.1, 1.1, 1.15], emissive: 1.0}
   fog: {lamps: 3}
   sky:
     zenith: [0.004, 0.032, 0.055]
     horizon: [0.02, 0.11, 0.15]
     stars: 1.0
-    cloud_sun: [0.1, 0.24, 0.3]
-    cloud_shade: [0.02, 0.07, 0.1]
+    cloud_sun: [0.06, 0.22, 0.2]
+    cloud_shade: [0.015, 0.07, 0.08]
     share: 0.15
+    haze: 0
 adv_townFair:
   mood: plains
   time: 23.0
@@ -879,13 +1069,13 @@ adv_townFairDestroyed:
     ambient: 0.06
     anisotropy: 0.25
     clear: 0
-    colour: [0.85, 0.7, 0.8]
+    colour: [0.75, 0.72, 0.9]
     density: 0.03
     distance: 160
     height_falloff: 0.06
     hides: 0.6
     lamp_shafts: 0.8
-    lamps: 8
+    lamps: 2.5
     sky: 0.3
     smoke: 1.0
     start: 1.5
@@ -914,17 +1104,36 @@ adv_townFairHallBackstage:
   mood: lamp_room
   grade: {saturation: 1.1, share: 0.1}
   light: {blocks: 0.15}
-  relight: {lamps: 0.4, own_hue: 1.0, rich: 1.1, warmth: 0}
-adv_underneathAdminCabin: {mood: cave, light: {blocks: 0.6}, exposure: {compensation: -0.3}}
+  relight: {lamps: 0.4, own_hue: 1.0, rich: 1.1, warmth: 0.25}
+adv_underneathAdminCabin:
+  mood: cave
+  bloom: {glow: 3, core: 2.5}
+  exposure: {compensation: -0.3}
+  light: {blocks: 0.3, ambient: [0.95, 1.02, 1.45], emissive: 2.3}
+  fog: {lamps: 3}
 adv_underneathCliffs: {mood: cave}
 adv_underneathFredTown: {mood: cave}
 adv_underneathRoad: {mood: cave}
 adv_underneathRomeoChallenge: {mood: cave}
 adv_underneathRomeoTown: {mood: cave}
 adv_underneathTower: {mood: cave}
-adv_underneathXaraTown: {mood: cave}
-adv_villagePyramidBeacon: {mood: plains, time: 8, relight: {toward: [0.77, 0.432, -0.47]}, sky: {share: 0.25}}
-adv_villagePyramidBeacon105: {mood: plains, time: 16.5, relight: {toward: [0.628, 0.431, -0.649]}, sky: {share: 0.2}}
+adv_underneathXaraTown:
+  mood: cave
+  light: {emissive: 1.0, blocks: 0.35}
+  fog: {density: 0.0022, smoke: 0.6, start: 7, ambient: 0.15, colour: [1.0, 0.6, 0.42], hides: 0.3}
+adv_villagePyramidBeacon:
+  mood: plains
+  time: 8
+  grade: {share: 0, contrast: 1.2, saturation: 1.25}
+  exposure: {compensation: -0.15}
+  sky: {share: 0.15}
+  relight: {toward: [0.77, 0.432, -0.47], sun: [2.0, 1.65, 1.3]}
+adv_villagePyramidBeacon105:
+  mood: plains
+  time: 16.5
+  fog: {sun: 4}
+  sky: {share: 0.2}
+  relight: {toward: [0.628, 0.431, -0.649]}
 adv_wilderness:
   mood: plains
   time: 19.0
@@ -948,7 +1157,7 @@ adv_wildernessTile:
   mood: plains
   time: 0
   exposure: {compensation: -0.3}
-  light: {blocks: 0.7, faces_blocks: 0.3}
+  light: {blocks: 0.35, faces_blocks: 0.3}
   fog:
     ambient: 0.1
     density: 0.012
@@ -975,12 +1184,13 @@ adv_wildernessTile:
     sun: [0.03, 0.04, 0.09]
     horizon: [0.006, 0.007, 0.013]
     zenith: [0.005, 0.007, 0.016]
+    warmth: 1.25
 adv_wildernessTile101: {like: adv_wildernessTile}
-adv_witherstormInterior: {mood: lamp_room}
+adv_witherstormInterior: {mood: lamp_room, grade: {contrast: 1.15}, exposure: {compensation: -0.3}}
 adv_wonderland:
   mood: lamp_night
-  light: {rig: 1.0, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}
-  exposure: {compensation: 0.25}
+  exposure: {compensation: 0.05}
+  light: {rig: 1.0, faces: 1.0, sun: 2.4, sun_tint: [0.92, 0.96, 1.2], ambient: [1.45, 1.5, 2.2]}
   sky:
     zenith: [0.003, 0.014, 0.036]
     horizon: [0.014, 0.08, 0.14]
@@ -989,8 +1199,9 @@ adv_wonderland:
     stars: 3.0
 adv_wonderlandForest:
   mood: lamp_night
-  light: {rig: 1.0, faces: 1.0, sun: 3.0, sun_tint: [0.85, 1.0, 1.1], ambient: [1.9, 2.1, 2.3]}
-  exposure: {compensation: 0.25}
+  exposure: {compensation: 0.05}
+  light: {rig: 1.0, faces: 1.0, sun: 2.4, sun_tint: [0.85, 1.0, 1.1], ambient: [1.6, 1.85, 2.2]}
+  fog: {density: 0.0007}
   sky:
     zenith: [0.003, 0.014, 0.036]
     horizon: [0.014, 0.08, 0.14]
@@ -1000,14 +1211,14 @@ adv_wonderlandForest:
 adv_wonderlandHub:
   mood: lamp_night
   grade: {share: 0.1, saturation: 1.15}
-  exposure: {compensation: -0.45}
-  light: {sun: 0.7, blocks: 0.4, ambient: [0.95, 0.95, 1.0]}
+  exposure: {compensation: -0.5}
+  light: {sun: 0.7, blocks: 0.2, ambient: [0.35, 0.34, 0.72]}
   fog: {density: 0.0002, scene_share: 0.5}
 adv_wonderlandRideA: {mood: cave}
 adv_wonderlandRideB: {mood: cave}
 adv_wonderlandRideC: {mood: cave}
 adv_wonderlandRollercoaster: {mood: cave}
-adv_wonderlandSpire: {mood: lamp_night}
+adv_wonderlandSpire: {mood: lamp_night, light: {blocks: 0.75}}
 # The Admin shows himself.
 adv_wonderlandSpire/admin:
   while: [Admin]
@@ -1017,5 +1228,12 @@ adv_wonderlandSpire/admin:
   fog: {lamps: 2}
 adv_worldChickenZombie:
   mood: violet_evening
-  sky: {zenith: [0.34, 0.06, 0.42], horizon: [0.2, 0.36, 0.06], warm: [0.3, 0.5, 0.08], warm_share: 0.05, haze: 0.02}
-  relight: {sun: [1.2, 1.7, 0.5], toward: [0.68, 0.55, -0.48], faces_tint: 0.3}
+  grade: {contrast: 1.2}
+  sky:
+    zenith: [0.3, 0.05, 0.4]
+    horizon: [0.25, 0.5, 0.05]
+    warm: [0.3, 0.5, 0.08]
+    warm_share: 0.05
+    haze: 0.02
+    share: 0.25
+  relight: {sun: [0.18, 0.27, 0.09], toward: [0.68, 0.55, -0.48], faces_tint: 0.1, rich: 1.1}
