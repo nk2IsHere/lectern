@@ -174,8 +174,8 @@ void main() {
     expect(beams, isNotEmpty, reason: '${b.sublist(0, 4)}');
     for (final (:way, :colour) in beams) {
       expect(way[1], greaterThan(50));
-      // Without a shadow.
-      expect(colour[3], -1);
+      // Without a shadow, and with the radius of the beam, a quarter of a block.
+      expect(colour[3], -1.25);
     }
   }, skip: skipOf(ep104));
 

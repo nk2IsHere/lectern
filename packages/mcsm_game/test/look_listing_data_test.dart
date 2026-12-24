@@ -34,7 +34,13 @@ void main() {
     };
     final own = lit(builder(), listed);
     expect(own, isNotEmpty);
-    expect(own.every((p) => p.contains('BOUNCE')), isTrue);
+    // The characters keep the light of their own rig, without the colours that
+    // the walls around them send back.
+    final people = own.where((p) => p.contains('CIN_LIGHTING'));
+    expect(people.where((p) => p.contains('BOUNCE')), isEmpty);
+    final places = own.where((p) => !p.contains('CIN_LIGHTING'));
+    expect(places, isNotEmpty);
+    expect(places.every((p) => p.contains('BOUNCE')), isTrue);
     expect(lit(builder(), shown).where((p) => p.contains('BOUNCE')), isEmpty);
     final playing = builder()..build(SliceFrameSource(files, shown));
     final before = (playing.surfaces, playing.surfaceLight, playing.sky);
