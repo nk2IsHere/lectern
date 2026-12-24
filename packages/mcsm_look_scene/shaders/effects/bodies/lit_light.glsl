@@ -315,6 +315,9 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   }
   if (cone <= 0.0) return;
   float falloff = exp2(log2(1.0 - min(abs(invRadius) * away, 1.0)) * hi16(shape));
+#if !CIN_LIGHTING
+  falloff *= litLevel(Scene.lookLight.w, falloff * cone, g.footprint);
+#endif
   uvec4 info = LightEnvDataHigh.sLightEnvShadowViewportData[int(i)];
   float wrap = clamp(clamp(dot(towards, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A light behind the side needs no shadow, but for one that darkens others.

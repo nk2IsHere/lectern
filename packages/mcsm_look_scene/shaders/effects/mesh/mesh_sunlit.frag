@@ -171,6 +171,7 @@ void main() {
   vec3 wideY = v.character ? g.v : g.footprint > 1.0 ? dFdy(p) : vec3(0.0);
   vec2 wide = v.character ? vec2(0.0) : litWideWay(g.at, litWideCells(sunlit.sun.w, g.u, g.v), g.dx, g.dy);
   vec3 lampPlace = wide == vec2(0.0) ? place : p + g.u * wide.x + g.v * wide.y;
+  lampFootprint = g.footprint;
   LampSum blocks = sunlitLamps(place, lampPlace, wideX, wideY, side, soft, normal, toEye, f0, roughness, v.character);
   // The shadow of a character takes a share of the light that the maps hold.
   float thrown = v.character ? 0.0 : sunlitKey(g, per, p, side) * sunlit.thrown.x;
@@ -229,7 +230,7 @@ void main() {
     // A window without any light in the map stays a black hole, also when the
     // new sun is on it. Things behind it were never made to be seen.
     if (mapped) reached = smoothstep(0.0, 0.007, lum / max(sunlit.shade.x, 0.001));
-    vec3 lampLight = baked * (sunlit.skin.z * (1.0 - 0.65 * blocks.cover) * (1.0 - 0.6 * blocks.hidden));
+    vec3 lampLight = baked * (litLevel(sunlit.sun.w, lum, g.footprint) * sunlit.skin.z * (1.0 - 0.65 * blocks.cover) * (1.0 - 0.6 * blocks.hidden));
     if (hue < 0.0) {
       // The sky adds itself to the light of the lamps, also where they left a
       // place black, but not where a light below zero made it black.

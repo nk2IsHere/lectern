@@ -272,7 +272,7 @@ extension _TtSunlit on LookPasses {
       s.x,
       s.y,
       s.z,
-      packCells(l.cells, l.lampCells),
+      packCells(l.cells, l.lampCells, l.lampStep),
     );
     _TtShadowPlan._put4(b, 4, l.sun[0], l.sun[1], l.sun[2], l.highlights);
     _TtShadowPlan._put4(b, 8, l.zenith[0], l.zenith[1], l.zenith[2], l.sky);

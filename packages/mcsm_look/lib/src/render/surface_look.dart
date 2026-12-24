@@ -317,6 +317,11 @@ final class SurfaceLight {
   /// that changes with each pixel. A look has them with blocky shadows alone.
   double lampCells = 0;
 
+  /// The step between two levels of that light in stops, 0 for one that falls
+  /// off evenly. The light of the block game loses a fifth for each block, a
+  /// step of 0.32.
+  double lampStep = 0;
+
   /// The shadows on characters in the blocky style, one shade per texel of
   /// the skin. A shadow from their own body takes at most the share
   /// [skinShade] of a light, in [skinLevels] steps up to 8, and 0 for a
@@ -377,7 +382,7 @@ final class SurfaceLight {
 
   late final Float32List _values = Float32List.fromList([
     ...ambient, emissive, //
-    sun, lamps, edge, packCells(cells, lampCells),
+    sun, lamps, edge, packCells(cells, lampCells, lampStep),
     ...zenith, sky,
     ...horizon, highlights,
     ...ground, through,
@@ -465,9 +470,14 @@ final class SurfaceLight {
 }
 
 /// The [cells] of the blocky shadows, a whole number, with those of the light of
-/// lamps in the fraction, in 64ths (`litWideCells`).
-double packCells(double cells, double lampCells) =>
-    cells <= 0 ? 0 : cells.roundToDouble() + lampCells.clamp(0, 16) / 64;
+/// lamps in the fraction, in 32nds, and the step [lampStep] between two levels
+/// of that light in the fraction of these (`litWideCells`, `litLevel`).
+double packCells(double cells, double lampCells, double lampStep) {
+  if (cells <= 0) return 0;
+  final wide = lampCells.clamp(0, 16).roundToDouble();
+  final step = (lampStep.clamp(0, 0.99) * 64).roundToDouble() / 64;
+  return cells.roundToDouble() + (wide + step) / 32;
+}
 
 /// The light of the surroundings of a look as the pixel stages read it. The
 /// open sides of the scene's cells have it for the surfaces
@@ -525,6 +535,7 @@ final class BakedSceneLight {
     this.skinTint = 0,
     this.cells = 16,
     this.lampCells = 0,
+    this.lampStep = 0,
     this.blocks = 1,
     this.faceBlocks = 0.6,
     this.rig = 1,
@@ -601,8 +612,9 @@ final class BakedSceneLight {
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;
 
-  /// The cells of the light of lamps, as [SurfaceLight.lampCells].
-  final double lampCells;
+  /// The cells and the levels of the light of lamps, as
+  /// [SurfaceLight.lampCells] and [SurfaceLight.lampStep].
+  final double lampCells, lampStep;
 
   /// The factor of the light of glowing blocks ([LampValues]) and the share of
   /// it on characters.

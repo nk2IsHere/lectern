@@ -378,6 +378,7 @@ SurfaceLight _surfaceLight(VibrantValues v, List<double> tint) => SurfaceLight()
   ..blocks = v.blocks
   ..faceBlocks = v.faceBlocks
   ..lampCells = v.lampCells
+  ..lampStep = v.lampStep
   ..relief = v.relief
   ..edge = v.shadowStyle == 'soft' ? 1 : v.shadowContrast
   ..caustics = v.caustics
@@ -430,6 +431,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         key: v.relitKey,
         cells: v.shadowStyle == 'blocky' ? v.shadowTexels : 0,
         lampCells: v.lampCells,
+        lampStep: v.lampStep,
         around: around,
         water: v.water,
         waterDepth: v.waterDepth,

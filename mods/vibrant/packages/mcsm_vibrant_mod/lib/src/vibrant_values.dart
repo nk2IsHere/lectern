@@ -38,6 +38,9 @@ class VibrantValues {
   /// The squares of the light of lamps along a block, 0 for a smooth light.
   double lampCells = 0;
 
+  /// The step between two levels of that light in stops, 0 for an even one.
+  double lampStep = 0;
+
   /// The light that takes the place of a baked one, null without a sun.
   List<double>? relitSun, relitToward;
 
@@ -244,6 +247,8 @@ class VibrantValues {
         faceBlocks = number().clamp(0, 1);
       case 'light.faces':
         faces = number().clamp(0, 2);
+      case 'light.lamp_step':
+        lampStep = number().clamp(0, 0.99);
       case 'light.lamp_cells':
         lampCells = number().clamp(0, 16);
       case 'shadow.texels':

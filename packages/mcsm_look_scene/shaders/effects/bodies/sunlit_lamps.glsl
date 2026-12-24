@@ -24,6 +24,10 @@ uniform Lamps {
 }
 glowing;
 
+// The size of a texel on the frame, one over the pixels across it, for the levels
+// of the light.
+float lampFootprint = 2.0;
+
 struct LampSum {
   vec3 light;
   vec3 specular;
@@ -121,6 +125,7 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
       bare *= 1.0 - 0.4 * cover;
       continue;
     }
+    if (!character) strength *= litLevel(sunlit.sun.w, strength, lampFootprint);
     vec2 seen = lampSeen(i, p - glowing.at[i].xyz, dx, dy, side, character);
     float open = seen.x;
     clear *= 1.0 - seen.y * cover;

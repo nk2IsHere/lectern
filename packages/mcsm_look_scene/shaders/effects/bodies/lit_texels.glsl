@@ -17,12 +17,22 @@ float litBright(vec2 range, float here, float mean) {
 }
 
 // The cells of the light of lamps along a texel of the directions [u] and [v]
-// of the texture, 0 for a smooth light. The number [cells] holds them in its
-// fraction (mcsm_look's packCells).
+// of the texture, 0 for a smooth light. The number [cells] holds them and the
+// step between two levels of that light in its fraction (mcsm_look's packCells).
 vec2 litWideCells(float cells, vec3 u, vec3 v) {
-  float wide = fract(cells) * 64.0, lu = length(u), lv = length(v);
+  float wide = floor(fract(cells) * 32.0), lu = length(u), lv = length(v);
   if (wide < 0.5 || lu <= 0.0 || lv <= 0.0) return vec2(0.0);
   return exp2(round(log2(vec2(lu, lv) * wide)));
+}
+
+// The factor that brings the brightness [light] of a lamp to its level, as light
+// loses a fixed share from one block to the next. A texel smaller than a pixel
+// of the size [footprint] keeps a smooth light.
+float litLevel(float cells, float light, float footprint) {
+  float height = fract(fract(cells) * 32.0);
+  if (height <= 0.0 || light <= 0.0001) return 1.0;
+  float level = log2(light) / height;
+  return mix(exp2((floor(level) + 0.5 - level) * height), 1.0, smoothstep(0.7, 1.4, footprint));
 }
 
 // The way from the texture coordinates [at] to the middle of their cell, less
