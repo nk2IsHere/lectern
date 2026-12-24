@@ -15,7 +15,7 @@ class VibrantValues {
   double core = 0;
 
   /// The share of the light of [core] over the white of the screen that turns
-  /// a coloured glow white.
+  /// a coloured glow and its halo white.
   double white = 0;
   double bright = 0, bloomHighlights = 0;
 

@@ -14,6 +14,8 @@ uniform BloomFirst {
   // x the threshold, y the half width of its soft start, z the share of a
   // glowing surface that blooms, w the share of the light above the threshold
   vec4 bright;
+  // x the share by which the glow keeps the white of its core
+  vec4 core;
 } cb0;
 
 uniform texture2D scene; // t0
@@ -30,9 +32,10 @@ layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 color;
 
 // The colour of a glow around a core that is near white. The core's colour
-// is what its channels have over the least one.
+// is what its channels have over the least one. A core that ends white has a
+// white glow.
 vec3 halo(vec3 c) {
-  vec3 own = c - 0.85 * min(c.r, min(c.g, c.b));
+  vec3 own = c - 0.85 * (1.0 - cb0.core.x) * min(c.r, min(c.g, c.b));
   return own * (max(c.r, max(c.g, c.b)) / max(max(own.r, max(own.g, own.b)), 1e-5));
 }
 

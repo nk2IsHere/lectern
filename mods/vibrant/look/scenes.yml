@@ -415,7 +415,11 @@ adv_snowyVillagePond:
     zenith: [0.02, 0.05, 0.09]
     horizon: [0.03, 0.06, 0.09]
 adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.8, rich: 1.7}}
-adv_sorenCourtyard104Destroyed: {mood: storm_dusk, relight: {toward: [-0.13, 0.28, 0.95]}}
+# The storm falls apart in the first shots of the end, where its teeth still glow.
+adv_sorenCourtyard104Destroyed:
+  mood: storm_dusk
+  bloom: {core: 6, glow: 1, white: 1}
+  relight: {toward: [-0.13, 0.28, 0.95]}
 # The city lies in the shade of the storm until that is gone.
 adv_sorenCourtyard104Destroyed/storm:
   while: [WitherstormStage*, '*coneWitherstorm*']

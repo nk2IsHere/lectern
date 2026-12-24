@@ -19,7 +19,7 @@ bloom:
   # light have this from the glow of the original game.
   core: 0.0
   # The share of that light which goes over the white of the screen and turns a coloured glow white in its middle, as in
-  # the original game. At 0 a glow keeps its colour.
+  # the original game. Its halo is whiter then too. At 0 a glow keeps its colour.
   white: 0
   # The glow of lamps in fine squares, as many down the height of the frame.
   cells: 135

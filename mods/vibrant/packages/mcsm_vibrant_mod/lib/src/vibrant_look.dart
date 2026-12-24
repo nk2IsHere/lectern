@@ -364,6 +364,10 @@ class VibrantPasses extends FrameLookPasses {
       _values.knee,
       _values.glow,
       _values.bright,
+      _values.white,
+      0,
+      0,
+      0,
     ]).buffer.asUint8List();
     final cells = _values.bloomCells;
     _cell = cells > 0 ? math.max(1, _height / cells).roundToDouble() : 0;
