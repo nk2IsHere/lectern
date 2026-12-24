@@ -28,7 +28,7 @@ relight:
   leaves: 3.5
   lamps: 1.0
   faces: 0.4
-  faces_tint: 0.15
+  faces_tint: 0.1
   warmth: 0.85
   # The factor of the reach of the lamps.
   reach: 1.5

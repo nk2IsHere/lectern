@@ -49,7 +49,7 @@ relight:
   lamps: 1.0
   faces: 0.5
   # The share by which the hues of the sun and of the sky tint the light of the characters' rigs.
-  faces_tint: 0.4
+  faces_tint: 0.1
   # The share of the warm light in the baked maps that stays where no sun explains it, as the light of lamps.
   warmth: 0.7
   # How much more red than blue the baked light of a lamp is, from 0 to 1. Below 0 all baked light is from lamps.

@@ -417,6 +417,10 @@ the RTX, its window shows nowhere and the engine paces its frames at 60 Hz. Thos
 
 ## Open items
 
+- A remake of the pose store (`ChorePoses._remake`) closes its old `WorkerPool` without anyone who waits for it. Four
+  workers did not exit within 10 seconds in 4 of 16 captures of Episode 2's rebuilt Beacon Town, with four players at
+  once on the computer. The error is caught by no one and ends a capture. Whether a worker hangs or is only late is not
+  known, and what a normal session does then is not checked.
 - **The stages over budget on the RTX.** Sky City's sim tick (7.1 / 8.9 / 14.9 to 17.3, its poses pass) and build (p99
   8.4 to 10.4, the agents' draws of its posed skeletons), the
   escape's GPU p90 of about 9.5 ms in its other passes and the build's p99 when agents come into view (Ep106 at 1090 s,

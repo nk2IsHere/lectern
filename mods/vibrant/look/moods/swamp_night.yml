@@ -26,7 +26,7 @@ relight:
   leaves: 3.0
   lamps: 1.0
   faces: 0.5
-  faces_tint: 0.35
+  faces_tint: 0.1
   warmth: 0.8
   lamp_hue: 0.3
   reach: 1.4
