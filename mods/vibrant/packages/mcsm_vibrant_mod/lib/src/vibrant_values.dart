@@ -35,6 +35,9 @@ class VibrantValues {
   String shadowStyle = 'soft';
   double shadowContrast = 1, shadowTexels = 16;
 
+  /// The squares of the light of lamps along a block, 0 for a smooth light.
+  double lampCells = 0;
+
   /// The light that takes the place of a baked one, null without a sun.
   List<double>? relitSun, relitToward;
 
@@ -53,8 +56,7 @@ class VibrantValues {
       relitReach = 1,
       relitHue = 0.2,
       relitMist = 0,
-      relitMistShare = 1,
-      relitSteps = 0;
+      relitMistShare = 1;
   double relitRich = 1, relitOwnHue = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
 
@@ -206,8 +208,6 @@ class VibrantValues {
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':
         relitWarmth = number().clamp(0, 2);
-      case 'relight.lamp_steps':
-        relitSteps = number().clamp(0, 1);
       case 'relight.reach':
         relitReach = number().clamp(0.1, 4);
       case 'relight.lamp_hue':
@@ -244,6 +244,8 @@ class VibrantValues {
         faceBlocks = number().clamp(0, 1);
       case 'light.faces':
         faces = number().clamp(0, 2);
+      case 'light.lamp_cells':
+        lampCells = number().clamp(0, 16);
       case 'shadow.texels':
         shadowTexels = number();
       case 'bloom.strength':

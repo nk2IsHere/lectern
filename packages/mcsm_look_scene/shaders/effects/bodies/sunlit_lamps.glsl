@@ -10,7 +10,7 @@ uniform Lamps {
   // xy the tiles of the screen per pixel, z the lamps and w the texels across
   // a face of a shadow map
   vec4 screen;
-  // xyz the place and w one over the reach, negative for a light in steps
+  // xyz the place and w one over the reach
   vec4 at[32];
   // rgb the light. In w the whole part is the cube of shadow maps with its
   // near plane in the fraction, or -1 without a shadow.
@@ -44,7 +44,7 @@ vec2 lampOpen(int i, vec3 d, vec3 side) {
   d += side * (0.03 + 2.0 * max(a.x, max(a.y, a.z)) / glowing.screen.w);
   a = abs(d);
   int axis = a.x >= a.y && a.x >= a.z ? 0 : a.y >= a.z ? 1 : 2;
-  float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / abs(glowing.at[i].w) + 1.0;
+  float m = max(a[axis], 0.001), near = fract(slot) * 16.0, far = 1.0 / glowing.at[i].w + 1.0;
   if (m <= near) return vec2(1.0, 0.0);
   float size = glowing.screen.w;
   vec2 to = (vec2(d[(axis + 1) % 3], d[(axis + 2) % 3]) / m * 0.5 + 0.5) * size;
@@ -88,8 +88,9 @@ vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
 // The lamps on the place [p] of a side [side] with the relief [soft]. A pixel
 // with the sides [dx] and [dy] takes the mean of its shadows, or that of [p]
 // alone where they are 0. A character has the sides of its texel there and the
-// levels of its own shadows.
-LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
+// levels of its own shadows. The light itself is that of the place [lit], the
+// middle of a larger cell.
+LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
@@ -102,13 +103,10 @@ LampSum sunlitLamps(vec3 p, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal,
     int i = findLSB(bits);
     bits &= bits - 1u;
     vec4 facing = glowing.facing[i];
-    vec3 from = facing.w > 3.5 ? beamPoint(glowing.at[i].xyz, facing.xyz, p, side) : glowing.at[i].xyz;
-    vec3 to = from - p;
+    vec3 from = facing.w > 3.5 ? beamPoint(glowing.at[i].xyz, facing.xyz, lit, side) : glowing.at[i].xyz;
+    vec3 to = from - lit;
     float far = length(to);
-    float reach = 1.0 / abs(glowing.at[i].w), x = mix(far, dot(abs(to), vec3(0.8)), 0.6);
-    // One level of light for each block, in the middle of its step.
-    if (glowing.at[i].w < 0.0 && !character) x = floor(x) + 0.5;
-    x /= reach;
+    float x = mix(far, dot(abs(to), vec3(0.8)), 0.6) * glowing.at[i].w;
     if (x >= 1.0) continue;
     vec3 l = to / max(far, 0.001);
     float cone = 1.0;

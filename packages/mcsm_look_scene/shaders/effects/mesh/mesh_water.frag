@@ -143,6 +143,7 @@ struct SurfaceOut {
 #define OPEN_WATER 1
 #include "bodies/look_caustics.glsl"
 #include "bodies/water_waves.glsl"
+#include "bodies/lit_texels.glsl"
 #include "bodies/lit_light.glsl"
 
 // The camera's axis to the right for 0 and up for 1.

@@ -169,7 +169,9 @@ void main() {
   vec3 place = v.character ? p : mix(shadeCell, p, smoothstep(0.7, 1.4, g.footprint));
   vec3 wideX = v.character ? g.u : g.footprint > 1.0 ? dFdx(p) : vec3(0.0);
   vec3 wideY = v.character ? g.v : g.footprint > 1.0 ? dFdy(p) : vec3(0.0);
-  LampSum blocks = sunlitLamps(place, wideX, wideY, side, soft, normal, toEye, f0, roughness, v.character);
+  vec2 wide = v.character ? vec2(0.0) : litWideWay(g.at, litWideCells(sunlit.sun.w, g.u, g.v), g.dx, g.dy);
+  vec3 lampPlace = wide == vec2(0.0) ? place : p + g.u * wide.x + g.v * wide.y;
+  LampSum blocks = sunlitLamps(place, lampPlace, wideX, wideY, side, soft, normal, toEye, f0, roughness, v.character);
   // The shadow of a character takes a share of the light that the maps hold.
   float thrown = v.character ? 0.0 : sunlitKey(g, per, p, side) * sunlit.thrown.x;
 

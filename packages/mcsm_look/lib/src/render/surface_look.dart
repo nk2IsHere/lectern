@@ -313,6 +313,10 @@ final class SurfaceLight {
   /// a smooth one.
   double edge = 1, cells = 0;
 
+  /// The cells of the light of lamps on surfaces per unit of length, 0 for one
+  /// that changes with each pixel. A look has them with blocky shadows alone.
+  double lampCells = 0;
+
   /// The shadows on characters in the blocky style, one shade per texel of
   /// the skin. A shadow from their own body takes at most the share
   /// [skinShade] of a light, in [skinLevels] steps up to 8, and 0 for a
@@ -373,7 +377,7 @@ final class SurfaceLight {
 
   late final Float32List _values = Float32List.fromList([
     ...ambient, emissive, //
-    sun, lamps, edge, cells,
+    sun, lamps, edge, packCells(cells, lampCells),
     ...zenith, sky,
     ...horizon, highlights,
     ...ground, through,
@@ -460,6 +464,11 @@ final class SurfaceLight {
   static const waterAt = 70;
 }
 
+/// The [cells] of the blocky shadows, a whole number, with those of the light of
+/// lamps in the fraction, in 64ths (`litWideCells`).
+double packCells(double cells, double lampCells) =>
+    cells <= 0 ? 0 : cells.roundToDouble() + lampCells.clamp(0, 16) / 64;
+
 /// The light of the surroundings of a look as the pixel stages read it. The
 /// open sides of the scene's cells have it for the surfaces
 /// (`bodies/look_sides.glsl`), and irradiance probes in the open between them for
@@ -515,6 +524,7 @@ final class BakedSceneLight {
     this.skinLevels = 2,
     this.skinTint = 0,
     this.cells = 16,
+    this.lampCells = 0,
     this.blocks = 1,
     this.faceBlocks = 0.6,
     this.rig = 1,
@@ -524,7 +534,6 @@ final class BakedSceneLight {
     this.ownHue = 0,
     this.warmth = 0.5,
     this.reach = 1,
-    this.lampSteps = false,
     this.lampHue = 0.2,
     this.cast = 0.7,
     this.occlusion = 0,
@@ -592,12 +601,12 @@ final class BakedSceneLight {
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;
 
+  /// The cells of the light of lamps, as [SurfaceLight.lampCells].
+  final double lampCells;
+
   /// The factor of the light of glowing blocks ([LampValues]) and the share of
   /// it on characters.
   final double blocks, faceBlocks;
-
-  /// Whether the light of a lamp falls off in one step for each block.
-  final bool lampSteps;
 
   /// The factor of the lights that the scene gives its characters alone. The
   /// sky and the lamps around them give the rest.

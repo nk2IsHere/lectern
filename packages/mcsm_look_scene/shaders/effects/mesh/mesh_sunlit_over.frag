@@ -142,7 +142,7 @@ void main() {
   vec4 around = aroundHere(side, lit);
   vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
   float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
+  LampSum blocks = sunlitLamps(cell, cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   light = sunlitShoulder(light);
   float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
@@ -246,7 +246,7 @@ void main() {
   vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
   vec4 around = aroundHere(side, lit);
   float open = dot(l, side) > 0.0 ? sunlitShadow(g, per, p, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
+  LampSum blocks = sunlitLamps(cell, cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   // A side mirrors in one flat direction with one ray for each texel, as a

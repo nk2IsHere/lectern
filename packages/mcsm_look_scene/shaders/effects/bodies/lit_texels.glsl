@@ -16,6 +16,25 @@ float litBright(vec2 range, float here, float mean) {
   return clamp((here - 0.5 * (range.x + range.y)) / width + 0.5, 0.0, 1.0);
 }
 
+// The cells of the light of lamps along a texel of the directions [u] and [v]
+// of the texture, 0 for a smooth light. The number [cells] holds them in its
+// fraction (mcsm_look's packCells).
+vec2 litWideCells(float cells, vec3 u, vec3 v) {
+  float wide = fract(cells) * 64.0, lu = length(u), lv = length(v);
+  if (wide < 0.5 || lu <= 0.0 || lv <= 0.0) return vec2(0.0);
+  return exp2(round(log2(vec2(lu, lv) * wide)));
+}
+
+// The way from the texture coordinates [at] to the middle of their cell, less
+// of it where a pixel with the sides [dx] and [dy] is as large as a cell.
+vec2 litWideWay(vec2 at, vec2 per, vec2 dx, vec2 dy) {
+  if (per.x <= 0.0) return vec2(0.0);
+  dx *= per;
+  dy *= per;
+  float size = sqrt(max(dot(dx, dx), dot(dy, dy)));
+  return ((floor(at * per) + 0.5) / per - at) * (1.0 - smoothstep(0.7, 1.4, size));
+}
+
 // How strong a colour differs from grey, 0 to 1.
 float litVivid(vec3 colour) {
   float most = max(colour.r, max(colour.g, colour.b));

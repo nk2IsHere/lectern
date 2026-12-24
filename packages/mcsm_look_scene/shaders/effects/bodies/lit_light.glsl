@@ -124,6 +124,10 @@ vec3 litPlace(LitGrid g, LitCells c, vec3 position, int i) {
 // The first of these places for the pixel itself, which [litPixel] sets.
 vec3 litFirst;
 
+// The middle of the cell of the lamps' light, the place itself without one.
+vec3 litWide;
+bool litCoarse;
+
 // The key light on the pixel's cells by one compare each with the depth of
 // the first cascade that holds the pixel, the share of the cells in the
 // light in w and the colour that glass gives that light in rgb. The place is
@@ -294,17 +298,25 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   bool spot = invRadius < 0.0;
   float rd = inversesqrt(d2);
   vec3 l = rd * toLight;
+  // The light of a cell, which its shadow does not take part in.
+  vec3 towards = l;
+  float away = d2 * rd;
+  if (litCoarse) {
+    towards = head.xyz - litWide;
+    away = max(length(towards), 0.001);
+    towards /= away;
+  }
   float cone = 1.0;
   if (spot) {
     uint w = LightEnvDataHigh.sLightEnvDirectionData[int(i)].w;
     vec3 axis = uintBitsToFloat(LightEnvDataHigh.sLightEnvDirectionData[int(i)]).xyz;
-    float c = clamp(hi16(w) * (dot(-l, axis) - lo16(w)), 0.0, 1.0);
+    float c = clamp(hi16(w) * (dot(-towards, axis) - lo16(w)), 0.0, 1.0);
     cone = c * c;
   }
   if (cone <= 0.0) return;
-  float falloff = exp2(log2(1.0 - min(abs(invRadius) * d2 * rd, 1.0)) * hi16(shape));
+  float falloff = exp2(log2(1.0 - min(abs(invRadius) * away, 1.0)) * hi16(shape));
   uvec4 info = LightEnvDataHigh.sLightEnvShadowViewportData[int(i)];
-  float wrap = clamp(clamp(dot(l, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
+  float wrap = clamp(clamp(dot(towards, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A light behind the side needs no shadow, but for one that darkens others.
   if (wrap <= 0.0 && dot(m.normal, l) <= 0.0 && (info.z == 65535u || hi16(info.w) <= 0.0)) return;
   vec3 gobo = vec3(1.0);
@@ -399,6 +411,13 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
   LitCells cells = litCells(g);
   litFirst = litPlace(g, cells, position, 0);
+#if CIN_LIGHTING
+  litCoarse = false;
+#else
+  vec2 wide = litWideCells(Scene.lookLight.w, g.u, g.v), way = litWideWay(g.at, wide, g.dx, g.dy);
+  litCoarse = wide.x > 0.0;
+  litWide = position + g.u * way.x + g.v * way.y;
+#endif
   // The dark of a contact, one value per texel (bodies/view_open.glsl). It is
   // weak on a character, whose face must stay clear.
   float contact = 1.0;

@@ -266,7 +266,14 @@ extension _TtSunlit on LookPasses {
     final lit = _sunlit;
     if (lit == null) return const [];
     final b = lit.block, l = lit.light, s = lit.toward;
-    _TtShadowPlan._put4(b, 0, s.x, s.y, s.z, l.cells);
+    _TtShadowPlan._put4(
+      b,
+      0,
+      s.x,
+      s.y,
+      s.z,
+      packCells(l.cells, l.lampCells),
+    );
     _TtShadowPlan._put4(b, 4, l.sun[0], l.sun[1], l.sun[2], l.highlights);
     _TtShadowPlan._put4(b, 8, l.zenith[0], l.zenith[1], l.zenith[2], l.sky);
     _TtShadowPlan._put4(
