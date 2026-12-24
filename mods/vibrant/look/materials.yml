@@ -126,10 +126,10 @@ materials:
   - {match: ['tile_magma*'], roughness: 0.6, emissive: 1.6, from: 0.4, lamp: {colour: [1.0, 0.4, 0.12], strength: 1.5, reach: 5}}
   - {match: ['fx_mcFireLarge*', 'tile_fire*'], roughness: 0.6, emissive: 2, from: 0.4, lamp: {colour: [1.0, 0.54, 0.2], strength: 3, reach: 8, at: 0.3}}
   - {match: ['fx_*ire*'], roughness: 0.6, emissive: 2, from: 0.4}
-  - {match: ['obj_portalNetherEffect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [0.62, 0.3, 1.0], strength: 2, reach: 6}}
-  - {match: ['obj_portal106Effect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [1.0, 0.25, 0.2], strength: 2, reach: 6}}
-  - {match: ['obj_portalSkylandEffect'], roughness: 0.2, emissive: 1.2, from: 0.05, lamp: {colour: [0.35, 0.8, 1.0], strength: 2, reach: 6}}
-  - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 1.2, from: 0.05}
+  - {match: ['obj_portalNetherEffect'], roughness: 0.2, emissive: 0.7, from: 0.05, lamp: {colour: [0.62, 0.3, 1.0], strength: 2, reach: 6}}
+  - {match: ['obj_portal106Effect'], roughness: 0.2, emissive: 0.7, from: 0.05, lamp: {colour: [1.0, 0.25, 0.2], strength: 2, reach: 6}}
+  - {match: ['obj_portalSkylandEffect'], roughness: 0.2, emissive: 0.7, from: 0.05, lamp: {colour: [0.35, 0.8, 1.0], strength: 2, reach: 6}}
+  - {match: ['fx_*ortal*', 'tile_portal*', 'obj_portal*'], roughness: 0.2, emissive: 0.7, from: 0.05}
   - {match: ['*urnaceFrontOn*', '*urnaceFrontLit*', '*jackOLantern*', '*pumpkinLit*', 'obj_pumpkinFaceOn'], roughness: 0.8, emissive: 2, from: 0.65, lamp: {colour: [1.0, 0.68, 0.3], strength: 2.5}}
 
   # Metals.

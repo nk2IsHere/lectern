@@ -360,6 +360,8 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
 #endif
       shadow = envShadow(stored, dot(from, p.depth) * iw);
     }
+    // The shadow of a lamp of the look comes and goes with a fade.
+    shadow = mix(shadow, 1.0, float((info.z >> 16) & 0xffu) * 0.003921569);
     float keyStrength = hi16(info.w);
     if (keyStrength > 0.0) {
       float facing = clamp(falloff * cone * dot(l, m.side), 0.0, 1.0);

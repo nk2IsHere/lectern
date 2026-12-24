@@ -122,7 +122,10 @@ final class BlockLight extends EnvLight with LampShare {
       _values.strength * _power * _factor * level * (_glow?.level ?? 1);
 
   @override
-  int get shadowType => shadows ? 2 : 0;
+  int get shadowType => shadows || dark > 0 ? 2 : 0;
+
+  @override
+  double get shadowOpen => 1 - dark;
 
   // alloc-cold: the draws are gathered anew.
   /// Takes the colour [tint] that its material has now with the one of [lamp].

@@ -360,7 +360,8 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
   }
   if (reach <= 0.0) return vec3(0.0);
   vec4 at = lightMapAt(i, -d, spot);
-  if (at.w >= 0.0) reach *= mapVisible(at.xy, at.w, at.z, 1.0);
+  // A shadow that comes or goes shows a part of itself, as in lit_light.glsl.
+  if (at.w >= 0.0) reach *= mix(mapVisible(at.xy, at.w, at.z, 1.0), 1.0, float((lights.places[i].z >> 16) & 0xffu) / 255.0);
   // The scene's lights fall off without a bright core. The light in the air
   // falls off with the square of the distance, which is what shows a lamp's
   // place. The slice's thickness widens the core that its samples can miss.

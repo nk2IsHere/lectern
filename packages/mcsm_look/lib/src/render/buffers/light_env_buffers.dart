@@ -179,7 +179,9 @@ void _shadow(
       _rows(out, m + 4, x, 32, 2, 48, 2);
     }
   }
-  out[at + 2] = (shadowed ? s.layer & 0xff : 0xff) | (gobo & 0xff) << 8;
+  final open = shadowed ? (l.shadowOpen * 255).round() & 0xff : 0;
+  out[at + 2] =
+      (shadowed ? s.layer & 0xff : 0xff) | (gobo & 0xff) << 8 | open << 16;
   out[at + 3] = layer | hbao << 8 | floatToHalf(modulated) << 16;
 }
 

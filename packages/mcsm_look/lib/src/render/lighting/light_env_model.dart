@@ -188,6 +188,10 @@ class EnvLight {
   final String name;
   final int type, mobility, shadowType, lodBehavior;
 
+  /// The share of its shadow that does not show, while the shadow of a look's
+  /// lamp comes or goes.
+  double get shadowOpen => 0;
+
   /// `EnvLight - Shadow Quality` (0 low, 1 medium, 2 high), which sets a
   /// key light's cascade count and split (formats/s2/lighting.md "The key
   /// light's cascades").
