@@ -10,6 +10,8 @@ uniform Compose {
   // x the log2 luminance that needs no adaptation, y the strength of the
   // bloom, z 1 for a scene of display values, w 1 to write such values
   vec4 scene;
+  // x the pixels to a side of the bloom's square cells, 0 for a smooth bloom
+  vec4 cells;
 #if GLOWING
   // x how much brighter a glowing surface gets
   vec4 glow;
@@ -51,7 +53,9 @@ void main() {
                     texture(sampler2D(glowOver, s4), uv.xy).x);
   c *= min(1.0 + cb0.glow.x * glows, max(1.1 / max(most, 1e-4), 1.0));
 #endif
-  c += texture(sampler2D(bloom, s1), uv.xy).rgb * cb0.scene.y;
+  vec3 around = cb0.cells.x > 0.0 ? texelFetch(sampler2D(bloom, s1), ivec2(gl_FragCoord.xy / cb0.cells.x), 0).rgb
+                                  : texture(sampler2D(bloom, s1), uv.xy).rgb;
+  c += around * cb0.scene.y;
   float adapted = texelFetch(sampler2D(exposure, s2), ivec2(0), 0).r;
   float stops = clamp((cb0.scene.x - adapted) * cb0.exposure.y,
                       cb0.exposure.z, cb0.exposure.w);

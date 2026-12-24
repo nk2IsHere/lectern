@@ -422,6 +422,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         ownHue: v.relitOwnHue,
         warmth: v.relitWarmth,
         reach: v.relitReach,
+        lampSteps: v.relitSteps > 0,
         lampHue: v.relitHue,
         cast: v.cast,
         occlusion: v.occlusion,

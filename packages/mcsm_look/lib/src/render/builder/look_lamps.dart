@@ -160,6 +160,9 @@ final class _Lamps {
 
   /// The factor of the reach of every lamp.
   double wide = 1;
+
+  /// Whether their light falls off in one step for each block.
+  bool steps = false;
 }
 
 final _lampSphere = Sphere();
@@ -281,7 +284,9 @@ extension _TtLamps on LookPasses {
         ..sinceCheck = 0;
     }
     final eye = l.eye, forward = camera.forward, wide = lit.light.reach;
-    l.wide = wide;
+    l
+      ..wide = wide
+      ..steps = lit.light.lampSteps;
     final people = l.people
       ..begin(eye[0], eye[1], eye[2], forward.x, forward.y, -forward.z);
     for (var i = 0; i < walks.length; i++) {
@@ -408,7 +413,7 @@ extension _TtLamps on LookPasses {
         q[0],
         q[1],
         q[2],
-        1 / (v.reach * l.wide),
+        (l.steps ? -1 : 1) / (v.reach * l.wide),
       );
       _TtShadowPlan._put4(
         b,

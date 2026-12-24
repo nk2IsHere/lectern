@@ -14,6 +14,10 @@ class VibrantValues {
   /// How much brighter a glowing surface gets itself, 0 for its own colour.
   double core = 0;
   double bright = 0, bloomHighlights = 0;
+
+  /// The square cells of the bloom down the height of the frame, 0 for a smooth
+  /// one.
+  double bloomCells = 0;
   double sun = 1, lamps = 1, emissive = 1, sky = 1, gleam = 1;
   double bloomFrom = 2, through = 1, reflectance = 0.04;
   double skyline = 0, relief = 1, occlusion = 1;
@@ -49,7 +53,8 @@ class VibrantValues {
       relitReach = 1,
       relitHue = 0.2,
       relitMist = 0,
-      relitMistShare = 1;
+      relitMistShare = 1,
+      relitSteps = 0;
   double relitRich = 1, relitOwnHue = 0;
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
 
@@ -201,6 +206,8 @@ class VibrantValues {
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':
         relitWarmth = number().clamp(0, 2);
+      case 'relight.lamp_steps':
+        relitSteps = number().clamp(0, 1);
       case 'relight.reach':
         relitReach = number().clamp(0.1, 4);
       case 'relight.lamp_hue':
@@ -247,6 +254,8 @@ class VibrantValues {
         knee = number();
       case 'bloom.glow':
         glow = number();
+      case 'bloom.cells':
+        bloomCells = number().clamp(0, 540);
       case 'bloom.core':
         core = number().clamp(0, 32);
       case 'exposure.compensation':

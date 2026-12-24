@@ -524,6 +524,7 @@ final class BakedSceneLight {
     this.ownHue = 0,
     this.warmth = 0.5,
     this.reach = 1,
+    this.lampSteps = false,
     this.lampHue = 0.2,
     this.cast = 0.7,
     this.occlusion = 0,
@@ -594,6 +595,9 @@ final class BakedSceneLight {
   /// The factor of the light of glowing blocks ([LampValues]) and the share of
   /// it on characters.
   final double blocks, faceBlocks;
+
+  /// Whether the light of a lamp falls off in one step for each block.
+  final bool lampSteps;
 
   /// The factor of the lights that the scene gives its characters alone. The
   /// sky and the lamps around them give the rest.

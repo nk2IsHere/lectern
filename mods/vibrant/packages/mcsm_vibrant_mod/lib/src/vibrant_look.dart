@@ -81,14 +81,20 @@ class VibrantPasses extends FrameLookPasses {
   int _width = 0, _height = 0;
   bool _displayValues = false;
   final _steps = <_BloomStep>[];
+
+  /// The pixels to a side of a cell of the bloom, 0 for a smooth bloom, and the
+  /// size of the target with a texel for each.
+  double _cell = 0;
+  int _cellsAcross = 1, _cellsDown = 1;
+  final _cellBlocks = <String, Uint8List>{};
   final _groups = <int>[1, 1, 1];
 
   final _bins = Uint8List(256 * 4);
   final _exposure = Float32List(16);
   late final _exposureBytes = _exposure.buffer.asUint8List();
-  // The third row is the one of compose_glow.frag.
-  final _compose = Float32List(12);
-  late final _composeBytes = _compose.buffer.asUint8List(0, 32);
+  // The fourth row is the one of compose_glow.frag.
+  final _compose = Float32List(16);
+  late final _composeBytes = _compose.buffer.asUint8List(0, 48);
   late final _glowBytes = _compose.buffer.asUint8List();
 
   final _firstBlocks = <String, Uint8List>{};
@@ -349,6 +355,18 @@ class VibrantPasses extends FrameLookPasses {
       _values.glow,
       _values.bright,
     ]).buffer.asUint8List();
+    final cells = _values.bloomCells;
+    _cell = cells > 0 ? math.max(1, _height / cells).roundToDouble() : 0;
+    if (_cell > 0) {
+      _cellsAcross = (_width / _cell).ceil();
+      _cellsDown = (_height / _cell).ceil();
+      _cellBlocks['Cells'] = Float32List.fromList([
+        _cell,
+        1 / _width,
+        1 / _height,
+        0,
+      ]).buffer.asUint8List();
+    }
     _steps.clear();
     var w = _width, h = _height;
     for (var i = 0; i < levels; i++) {
@@ -392,7 +410,19 @@ class VibrantPasses extends FrameLookPasses {
         add: true,
       );
     }
+    if (_cell > 0) {
+      f.draw(
+        'bloomCells',
+        'Vibrant/bloom_cells.frag',
+        target: _cellsIn(f),
+        blocks: _cellBlocks,
+        textures: _steps[0].texturesIn(f),
+      );
+    }
   }
+
+  TargetTexture _cellsIn(LookInputs f) =>
+      f.target('bloomCells', _cellsAcross, _cellsDown, 'R11G11B10_FLOAT');
 
   void _adapt(LookInputs f) {
     final v = _values;
@@ -455,10 +485,11 @@ class VibrantPasses extends FrameLookPasses {
       ..[4] = v.key - f.gradingStops
       ..[5] = _blooms ? v.strength * _bloomShare / levels : 0
       ..[6] = f.displayValues ? 1 : 0
-      ..[7] = f.displayOutput ? 1 : 0;
+      ..[7] = f.displayOutput ? 1 : 0
+      ..[8] = _cell;
     final glow = f[FrameInput.glowMask], over = f[FrameInput.glowOver];
     if (v.core > 0 && (glow != null || over != null)) {
-      _compose[8] = v.core;
+      _compose[12] = v.core;
       f.draw(
         'compose',
         'Vibrant/compose_glow.frag',
@@ -487,7 +518,11 @@ class VibrantPasses extends FrameLookPasses {
     Map<String, TextureRef> textures,
   ) => textures
     ..['scene'] = f[FrameInput.sceneColour]!
-    ..['bloom'] = _blooms ? _steps[0].targetIn(f) : _black
+    ..['bloom'] = !_blooms
+        ? _black
+        : _cell > 0
+        ? _cellsIn(f)
+        : _steps[0].targetIn(f)
     ..['exposure'] = _adapting ? f[FrameInput.exposure]! : _noExposure;
 }
 
