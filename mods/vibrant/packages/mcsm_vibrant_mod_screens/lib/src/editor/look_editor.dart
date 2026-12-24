@@ -143,6 +143,12 @@ class _LookEditorState extends State<LookEditor> {
     _shot = s == null
         ? null
         : LookShots.find(shots, s.camera, [...s.at, ...s.toward]);
+    // A case of the scene stands where the shot has no entry.
+    if (LookShots.shown case final on?
+        when _shot == null &&
+            LookShots.sceneOf(on).toLowerCase() == scene.toLowerCase()) {
+      _shot = on;
+    }
     var n = 1;
     while (shots.containsKey(LookShots.nameOf(scene, '$n'))) {
       n++;

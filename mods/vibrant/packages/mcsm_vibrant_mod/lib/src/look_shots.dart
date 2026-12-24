@@ -1,6 +1,7 @@
 // The shots of a scene that have values of their own. A cutscene moves one
 // camera from place to place, so that a shot has no name in the game. It is
-// known by the place to which the camera cuts.
+// known by the place to which the camera cuts. A case of a scene holds for all
+// shots while one of some things is in it.
 import 'dart:math' as math;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -50,6 +51,34 @@ abstract final class LookShots {
   static String sceneOf(String name) => name.split('/').first;
 
   static bool isShot(String name) => name.contains('/');
+
+  /// The entry of the shot or the case on the screen, or null for the scene's
+  /// own values.
+  static String? shown;
+
+  /// The patterns of the names of agents in the entry [own] of a case, or null
+  /// for an entry without them.
+  static List<RegExp>? whileOf(Object? own) => switch (own) {
+    {'while': final List<Object?> names} => [
+      for (final n in names)
+        RegExp('^${'$n'.split('*').map(RegExp.escape).join('.*')}\$'),
+    ],
+    _ => null,
+  };
+
+  // alloc-cold: once per cut of a scene with cases
+  /// Returns the first of [cases] with a visible one among [agents], or null.
+  static String? caseOf(
+    Map<String, List<RegExp>> cases,
+    Iterable<SceneAgent> agents,
+  ) {
+    for (final MapEntry(:key, value: names) in cases.entries) {
+      for (final a in agents) {
+        if (a.visible && names.any((n) => n.hasMatch(a.name))) return key;
+      }
+    }
+    return null;
+  }
 
   /// The farthest place in metres and the largest turn at which a cut is still
   /// the start of a stored shot. The first frame that is drawn after a cut is

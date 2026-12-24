@@ -26,7 +26,11 @@ import 'sky_light.dart';
 void takeSurfaces(EffectPasses passes, FrameSource source) {
   final look = passes.look, camera = source.camera;
   if (look != null && camera != null) {
-    look.passes.beforeFrame(LookInputs.nameOf(sceneFileOf(source)), camera);
+    look.passes.beforeFrame(
+      LookInputs.nameOf(sceneFileOf(source)),
+      camera,
+      source,
+    );
   }
   final surfaces = look?.passes.surfaces;
   final other = !identical(surfaces, passes.surfaces);

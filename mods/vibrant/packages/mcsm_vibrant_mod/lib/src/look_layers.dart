@@ -321,6 +321,21 @@ class LookLayers {
     return out;
   }
 
+  /// The cases of [scene] in `scenes.yml` with the names of the agents that
+  /// bring them on, by the name of their entry. A recap has none.
+  static Map<String, List<RegExp>> casesOf(
+    String Function(String file) read,
+    String scene,
+  ) => {
+    for (final MapEntry(:key, :value) in _map(
+      read(scenesFile),
+      scenesFile,
+    ).entries)
+      if (LookShots.isShot('$key') &&
+          LookShots.sceneOf('$key').toLowerCase() == scene.toLowerCase())
+        '$key': ?LookShots.whileOf(value),
+  };
+
   /// The scenes in [read]'s `scenes.yml` that have the mood [mood].
   static int scenesOf(String Function(String file) read, String mood) {
     final scenes = _map(read(scenesFile), scenesFile);
@@ -427,6 +442,7 @@ class LookLayers {
           ..remove('time')
           ..remove('times')
           ..remove('like')
+          ..remove('while')
           ..remove('camera')
           ..remove('at')
           ..remove('toward'));

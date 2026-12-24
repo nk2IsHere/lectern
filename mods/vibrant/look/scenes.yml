@@ -174,10 +174,12 @@ adv_forestCave: {mood: lamp_room}
 adv_forestChasm:
   mood: dark_forest
   time: 5.1
-  relight: {horizon: [0.1, 0.055, 0.15], own_hue: 0.9, toward: [-0.699, 0.093, 0.709], zenith: [0.06, 0.035, 0.13]}
-  light: {rig: 1.0}
+  bloom: {core: 8, glow: 1, white: 1}
   exposure: {compensation: -0.1}
+  light: {rig: 1.0}
+  fog: {lamps: 0.25}
   sky: {horizon: [0.2, 0.1, 0.27], zenith: [0.05, 0.025, 0.14]}
+  relight: {horizon: [0.1, 0.055, 0.15], own_hue: 0.9, toward: [-0.699, 0.093, 0.709], zenith: [0.06, 0.035, 0.13]}
 adv_forestStage:
   mood: plains
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
@@ -581,8 +583,32 @@ adv_townFair/14:
 adv_townFairDestroyed:
   mood: plains
   time: 23.5
-  sky: {share: 0.15}
+  bloom: {core: 6, glow: 1, white: 1}
   exposure: {compensation: -0.2}
+  fog:
+    ambient: 0.06
+    anisotropy: 0.25
+    clear: 0
+    colour: [0.85, 0.7, 0.8]
+    density: 0.03
+    distance: 160
+    height_falloff: 0.06
+    hides: 0.6
+    lamp_shafts: 0.8
+    lamps: 8
+    sky: 0.3
+    smoke: 1.0
+    start: 1.5
+  sky:
+    share: 1.0
+    cloud_shade: [0.003, 0.01, 0.024]
+    cloud_sun: [0.012, 0.03, 0.06]
+    halo: 0
+    haze: 0.02
+    horizon: [0.006, 0.03, 0.055]
+    stars: 0
+    warm_share: 0
+    zenith: [0.001, 0.007, 0.022]
   relight: {faces_tint: 0.1, own_hue: 0.9, sun: [0.1, 0.17, 0.3]}
 adv_townFairDestroyed101: {like: adv_townFairDestroyed}
 # The light of the stage comes over the heads of the audience and throws the shadows of the actors on the wall.
@@ -631,8 +657,34 @@ adv_wildernessMine:
 adv_wildernessTile:
   mood: plains
   time: 0
-  sky: {share: 0.2}
-  relight: {faces_tint: 0.1, most: 3, own_hue: 0.9, sun: [0.12, 0.17, 0.35]}
+  exposure: {compensation: -0.3}
+  light: {blocks: 0.7, faces_blocks: 0.3}
+  fog:
+    ambient: 0.1
+    density: 0.012
+    height_falloff: 0.08
+    hides: 0.4
+    lamp_shafts: 0.5
+    lamps: 1.5
+    smoke: 1
+    start: 3
+  sky:
+    share: 1.0
+    cloud_shade: [0.004, 0.008, 0.018]
+    cloud_sun: [0.012, 0.02, 0.045]
+    halo: 0
+    haze: 0.02
+    horizon: [0.004, 0.015, 0.045]
+    stars: 1
+    warm_share: 0
+    zenith: [0.001, 0.005, 0.02]
+  relight:
+    faces_tint: 0.1
+    most: 3
+    own_hue: 1.0
+    sun: [0.03, 0.04, 0.09]
+    horizon: [0.006, 0.007, 0.013]
+    zenith: [0.005, 0.007, 0.016]
 adv_wildernessTile101: {like: adv_wildernessTile}
 adv_witherstormInterior: {mood: lamp_room}
 adv_wonderland:

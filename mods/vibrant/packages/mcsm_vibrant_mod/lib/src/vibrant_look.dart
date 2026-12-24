@@ -159,33 +159,39 @@ class VibrantPasses extends FrameLookPasses {
   /// The scene whose shots [_shots] are, and the shot on the screen.
   String? _shotsOf, _shot;
   var _shots = const <String, ShotStart>{};
+  var _cases = const <String, List<RegExp>>{};
 
   @override
-  void beforeFrame(String scene, CameraState camera) {
+  void beforeFrame(String scene, CameraState camera, FrameSource source) {
     // alloc: once per scene
     final watch = _watches[scene] ??= ShotWatch();
     final cut = watch.nextOf(scene, camera.game ?? camera);
-    if (cut || scene != _shotsOf) _findShot(scene, watch);
+    if (cut || scene != _shotsOf) _findShot(scene, watch, source);
   }
 
   // alloc-cold: a cut, another scene or a change of an option.
-  void _findShot(String scene, ShotWatch watch) {
+  void _findShot(String scene, ShotWatch watch, FrameSource source) {
     if (scene != _shotsOf) {
       _shotsOf = scene;
       try {
         _shots = LookLayers.shotsOf(_text, scene, edits: _edits);
+        _cases = LookLayers.casesOf(_text, scene);
       } on FormatException {
         // The passes report the file's problem.
         _shots = const {};
+        _cases = const {};
       } on FileSystemException {
         // As above.
         _shots = const {};
+        _cases = const {};
       }
     }
     final start = watch.start;
-    final shot = _shots.isEmpty || start == null
+    var shot = _shots.isEmpty || start == null
         ? null
         : LookShots.find(_shots, start.camera, [...start.at, ...start.toward]);
+    if (_cases.isNotEmpty) shot ??= LookShots.caseOf(_cases, source.agents);
+    LookShots.shown = shot;
     if (shot == _shot) return;
     _shot = shot;
     _scene = null;

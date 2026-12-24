@@ -29,10 +29,10 @@ abstract class FrameLookPasses {
   /// Takes the player's options [prefs] at the start and after each change.
   void optionsChanged(Map<String, Object?> prefs) {}
 
-  /// Takes the shown scene without its `.scene` and the camera of the frame
-  /// that is built next, before the builder reads [surfaces]. A look whose
-  /// values differ from shot to shot changes them here.
-  void beforeFrame(String scene, CameraState camera) {}
+  /// Takes the shown scene without its `.scene`, the camera and the [source] of
+  /// the frame that is built next, before the builder reads [surfaces]. A look
+  /// whose values differ from shot to shot changes them here.
+  void beforeFrame(String scene, CameraState camera, FrameSource source) {}
 
   /// The look's surfaces, which light the scene's materials in the place of
   /// the shipped light, or null to keep that. Another object takes the place
