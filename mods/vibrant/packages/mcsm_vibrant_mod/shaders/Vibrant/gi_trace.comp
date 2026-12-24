@@ -32,7 +32,7 @@ void main() {
     vec3 towards;
     float away;
     vec3 light = lampAt(lamp, origin, towards, away);
-    light = max(light.r, max(light.g, light.b)) < 0.002 ? vec3(0.0) : light * lampSeen(origin, towards, away);
+    light = max(light.r, max(light.g, light.b)) < 0.002 ? vec3(0.0) : soundLight(light * lampSeen(origin, towards, away));
     imageStore(giRays, ivec2(ray, row), vec4((ray - rays & 1) == 0 ? light * PI : towards, 0.0));
     return;
   }
@@ -46,5 +46,5 @@ void main() {
       result.rgb = m.tint * (texelFetch(giSidesOut, texel, 0).rgb + texelFetch(giSidesLampsOut, texel, 0).rgb);
     }
   }
-  imageStore(giRays, ivec2(ray, row), result);
+  imageStore(giRays, ivec2(ray, row), vec4(soundLight(result.rgb), result.a));
 }

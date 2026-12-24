@@ -96,7 +96,8 @@ vec3 lampAt(int i, vec3 p, out vec3 towards, out float away) {
   away = max(length(d), 1e-3);
   towards = d / away;
   if (away >= place.w) return vec3(0.0);
-  float falls = pow(1.0 - away / place.w, colour.w);
+  // A falloff of 0 has no value right at the end of the reach.
+  float falls = pow(max(1.0 - away / place.w, 1e-5), colour.w);
   if (way.w > 0.5) {
     float c = clamp((dot(-towards, way.xyz) - cone.y) * cone.x, 0.0, 1.0);
     falls *= c * c;
@@ -119,6 +120,10 @@ ivec2 sideTexel(int i) {
   int row = int(cb0.cells.w);
   return ivec2(i % row, i / row);
 }
+
+// The light [v], or none for one that is no number or beyond every lamp. The
+// rays would carry it from side to side through the whole scene, for good.
+vec3 soundLight(vec3 v) { return all(lessThan(v, vec3(4096.0))) ? max(v, vec3(0.0)) : vec3(0.0); }
 
 // Whether side [i] has light in the textures.
 bool sideWritten(int i) { return i >= 0 && float(i) < cb0.turn.y; }

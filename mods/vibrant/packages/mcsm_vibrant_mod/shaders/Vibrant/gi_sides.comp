@@ -98,8 +98,8 @@ void main() {
   } else {
     now = 1.0;
   }
-  vec3 a = mix(old.rgb, scene, now), b = mix(oldLamps, held + lamps, now);
-  vec3 outA = mix(oldOut, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now);
+  vec3 a = soundLight(mix(old.rgb, scene, now)), b = soundLight(mix(oldLamps, held + lamps, now));
+  vec3 outA = soundLight(mix(oldOut, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, 1.0 + mix(max(old.w - 1.0, 0.0), sky / float(rays), now)));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 1), vec4(b, 1.0));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 2), vec4(outA, 1.0));

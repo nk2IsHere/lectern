@@ -311,7 +311,7 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
   float distance = sqrt(d2);
   if (distance * inverse >= 1.0) return vec3(0.0);
   vec3 L = d / distance;
-  float reach = pow(1.0 - distance * inverse, range.y);
+  float reach = pow(max(1.0 - distance * inverse, 1e-5), range.y);
   if (spot) {
     vec3 axis = uintBitsToFloat(lights.directions[i].xyz);
     vec2 edge = unpackHalf2x16(lights.directions[i].w);
