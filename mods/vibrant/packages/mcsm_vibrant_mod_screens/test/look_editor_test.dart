@@ -133,13 +133,13 @@ void main() {
       final edits = LookEdits(file, changed: () => changes++);
       VibrantValues values() => VibrantValues.read(
         _read,
-        'adv_beaconTown',
+        'adv_rivalTown',
         displayValues: false,
         edits: File(file).existsSync() ? File(file).readAsStringSync() : null,
       );
       final mood = LookLayers.read(
         _read,
-        'adv_beaconTown',
+        'adv_rivalTown',
         displayValues: false,
       ).mood!;
       final before = values().skyPaint.stars;
@@ -149,10 +149,10 @@ void main() {
       expect(values().skyPaint.stars, 3.5);
       edits
         ..begin()
-        ..set(EditTarget.scene, 'adv_beacontown', 'sky.stars', 2.0)
+        ..set(EditTarget.scene, 'adv_rivaltown', 'sky.stars', 2.0)
         ..flush();
       expect(values().skyPaint.stars, 2);
-      expect(edits.countOf(EditTarget.scene, 'adv_beaconTown'), 1);
+      expect(edits.countOf(EditTarget.scene, 'adv_rivalTown'), 1);
       edits
         ..undo()
         ..flush();
@@ -165,7 +165,7 @@ void main() {
       expect(changes, 4);
       // Another editor finds what the last one saved.
       edits
-        ..set(EditTarget.scene, 'adv_beaconTown', 'sky.warm', [1.0, 0.5, 0.25])
+        ..set(EditTarget.scene, 'adv_rivalTown', 'sky.warm', [1.0, 0.5, 0.25])
         ..flush();
       final next = LookEdits(file, changed: () {});
       expect(next.text, edits.text);

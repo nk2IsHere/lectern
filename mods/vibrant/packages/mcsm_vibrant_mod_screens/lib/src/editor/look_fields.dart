@@ -121,6 +121,7 @@ const lookFields = <LookField>[
     'Colour',
     'The factors of the colour that the scene gives the sun.',
     use: _live,
+    most: 2.5,
   ),
   DirectionField(
     'relight.toward',
