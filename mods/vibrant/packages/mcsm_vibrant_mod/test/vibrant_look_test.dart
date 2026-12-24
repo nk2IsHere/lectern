@@ -115,6 +115,18 @@ void main() {
     }
   });
 
+  test('lamps end at white but in the extended range', () {
+    for (final (extended, most) in [(false, 1.1), (true, 4.0)]) {
+      final frames = _Frames(const {})..inputs.extendedRange = extended;
+      final plan = frames.next();
+      final draw = (plan.passes.last as RenderPassPlan).draws.single;
+      expect(draw.pixel, 'Vibrant/compose_glow.frag');
+      final bytes = plan.frameBlocks[draw.pixelResources.blocks['Compose']!]!;
+      final row = bytes.buffer.asFloat32List(bytes.offsetInBytes + 48, 2);
+      expect(row[1], closeTo(most, 1e-6));
+    }
+  });
+
   test('the bloom chain starts at half the size of the view', () {
     final frames = _Frames(const {});
     final sizes = [

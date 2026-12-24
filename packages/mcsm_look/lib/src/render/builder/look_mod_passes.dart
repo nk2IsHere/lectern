@@ -19,6 +19,7 @@ extension _TtModLook on LookPasses {
       ..height = height
       ..displayValues = true
       ..displayOutput = true
+      ..extendedRange = prefs.extendedRange
       ..view.take(camera, width / height)
       ..folder = slice
       ..source = source;

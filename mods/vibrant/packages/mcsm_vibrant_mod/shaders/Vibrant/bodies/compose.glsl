@@ -13,7 +13,8 @@ uniform Compose {
   // x the pixels to a side of the bloom's square cells, 0 for a smooth bloom
   vec4 cells;
 #if GLOWING
-  // x how much brighter a glowing surface gets
+  // x how much brighter a glowing surface gets, y the light at which that
+  // ends
   vec4 glow;
 #endif
 } cb0;
@@ -45,13 +46,15 @@ void main() {
   if (cb0.scene.z > 0.5) c = toLinear(c);
 #if GLOWING
   // Not beyond the white of the screen, where lava and windows would lose
-  // their colour. The dark texels of a glowing block get less of it, as the
-  // swirls of a portal would end as bright as what is between them. A beam of
-  // light, which is over other things, brightens the darkest wall behind it.
+  // their colour. In the extended range a block that glows itself goes on, but
+  // no beam of light on a wall. The dark texels of a glowing block get less of
+  // it, as the swirls of a portal would end as bright as what is between them.
+  // A beam, which is over other things, brightens the darkest wall behind it.
   float most = max(c.r, max(c.g, c.b));
-  float glows = max(texture(sampler2D(glow, s3), uv.xy).x * smoothstep(0.02, 0.5, most),
-                    texture(sampler2D(glowOver, s4), uv.xy).x);
-  c *= min(1.0 + cb0.glow.x * glows, max(1.1 / max(most, 1e-4), 1.0));
+  float own = texture(sampler2D(glow, s3), uv.xy).x * smoothstep(0.02, 0.5, most);
+  float glows = max(own, texture(sampler2D(glowOver, s4), uv.xy).x);
+  float brightest = mix(1.1, cb0.glow.y, clamp(own, 0.0, 1.0));
+  c *= min(1.0 + cb0.glow.x * glows, max(brightest / max(most, 1e-4), 1.0));
 #endif
   vec3 around = cb0.cells.x > 0.0 ? texelFetch(sampler2D(bloom, s1), ivec2(gl_FragCoord.xy / cb0.cells.x), 0).rgb
                                   : texture(sampler2D(bloom, s1), uv.xy).rgb;

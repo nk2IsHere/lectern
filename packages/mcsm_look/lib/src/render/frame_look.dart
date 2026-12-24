@@ -208,6 +208,9 @@ final class LookInputs {
   /// ([FrameLookPasses.compose]).
   bool displayOutput = false;
 
+  /// True where the display shows more than white ([RenderPrefs.extendedRange]).
+  bool extendedRange = false;
+
   /// True for the first frame of a camera or a scene and for a frame after a
   /// gap. The texels that a look keeps from the frames before do not belong
   /// to this frame then.

@@ -159,11 +159,17 @@ vec3 gameAppDepthOfField(vec3 scene) {
 // The grading of a build-time mod's look (mcsm_look's look_grade.dart). It
 // bends bright light towards white, mostly per channel, so that a hot orange
 // turns yellow as a flame does. On the brightness alone it would turn pink.
-vec3 lookBend(vec3 x, float bend, float room) {
-  return mix(x, bend + room * (1.0 - exp((bend - x) / room)), greaterThan(x, vec3(bend)));
+vec3 lookBend(vec3 x, float bend, bool hdr) {
+  float room = 1.0 - bend;
+  vec3 bent = mix(x, bend + room * (1.0 - exp((bend - x) / room)), greaterThan(x, vec3(bend)));
+  // The extended range has the white of a wall where the SDR picture has it.
+  // What is brighter than that wall, a lamp or the sun on metal, goes on above
+  // white, at last with the slope of the light itself.
+  vec3 over = hdr ? max(x - 1.0, 0.0) : vec3(0.0);
+  return bent + over * over / (over + 1.5);
 }
 
-vec3 lookGrade(vec3 c, bool display, float most) {
+vec3 lookGrade(vec3 c, bool display, bool hdr) {
   c = max(c, 0.0);
   if (display) {
     c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), greaterThan(c, vec3(0.04045)));
@@ -171,7 +177,7 @@ vec3 lookGrade(vec3 c, bool display, float most) {
   c *= cb1.levels.w;
   float l = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-5);
   float t = 0.18 * pow(l / 0.18, cb1.rgbToe[3].w);
-  float bend = cb1.rgbShoulder[0].w, room = most - bend;
+  float bend = cb1.rgbShoulder[0].w, most = hdr ? 16.0 : 1.0;
   // More colour is for dull ones. A pure one would lose its weakest channels,
   // which turns a bright teal lamp green. The even share of a bright pure
   // colour would add white to it, which turns red pink.
@@ -180,11 +186,11 @@ vec3 lookGrade(vec3 c, bool display, float most) {
   pure *= pure * pure;
   float more = cb1.vignette.w > 1.0 ? mix(cb1.vignette.w, 1.0, pure) : cb1.vignette.w;
   c = max(mix(vec3(t), c * (t / l), more), 0.0);
-  float white = lookBend(vec3(t), bend, room).x;
+  float white = lookBend(vec3(t), bend, hdr).x;
   vec3 even = c * (white / t);
   float top = max(even.r, max(even.g, even.b));
   if (top > most) even = mix(vec3(white), even, (most - white) / (top - white));
-  c = mix(even, lookBend(c, bend, room), mix(0.88, 1.0, pure));
+  c = mix(even, lookBend(c, bend, hdr), mix(0.88, 1.0, pure));
   vec3 lift = vec3(cb1.rgbShoulder[1].w, cb1.rgbShoulder[2].w, cb1.rgbShoulder[3].w);
   c = lift + c * (1.0 - lift);
   if (display) {
@@ -243,7 +249,7 @@ void main() {
     c = fma(vec3(amount), fma(cb1.vignetteTint.xyz, vec3(lum), -c), c);
   }
   if (cb1.stages.w > 0.0) {
-    c = mix(c, lookGrade(ungraded, premultiplied, hdr ? 4.0 : 1.0), cb1.stages.w);
+    c = mix(c, lookGrade(ungraded, premultiplied, hdr), cb1.stages.w);
   }
   if (cb1.stages.y > 0.5) {
     float blur = clamp((sqrt(r2) - cb1.radial.x) * cb1.radial.y, 0.0, 1.0) *
