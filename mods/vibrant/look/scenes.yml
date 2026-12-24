@@ -26,7 +26,12 @@ adv_caveWonders205: {mood: cave}
 adv_caveWondersTunnels: {mood: cave}
 adv_creepyGraveyardTrap: {mood: lamp_room, light: {blocks: 0.5}}
 adv_creepyMansionBasement: {mood: lamp_room}
-adv_creepyMansionExterior: {mood: pale_garden, time: 23, relight: {toward: [-0.279, 0.569, -0.774]}}
+adv_creepyMansionExterior:
+  mood: pale_garden
+  time: 23
+  relight: {toward: [-0.279, 0.569, -0.774]}
+  exposure: {compensation: 0.35}
+  light: {rig: 0.95}
 adv_creepyMansionGraveyard: {mood: lamp_room}
 adv_creepyMansionInterior:
   mood: lamp_room
@@ -100,7 +105,12 @@ adv_farlandsSwamp:
   sky: {zenith: [0.12, 0.35, 0.36], horizon: [0.4, 0.8, 0.76], blend: 0.5}
   relight: {sun: [0.7, 1.9, 1.7], bounce: 1.0, most: 1.0, faces: 0.35}
 adv_forestCave: {mood: lamp_room}
-adv_forestChasm: {mood: dark_forest, time: 5.1, relight: {toward: [-0.699, 0.093, 0.709]}}
+adv_forestChasm:
+  mood: dark_forest
+  time: 5.1
+  relight: {toward: [-0.699, 0.093, 0.709]}
+  light: {rig: 1.0}
+  exposure: {compensation: -0.1}
 adv_forestStage:
   mood: plains
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
@@ -125,7 +135,12 @@ adv_forestTreehouse/1:
   light: {highlights: 1.0, sky: 1.0}
   sky: {haze: 0.05}
 adv_jungleFortress: {mood: jungle, time: 10.5, relight: {toward: [0.679, 0.656, 0.33]}}
-adv_jungleFortressNight: {mood: jungle, time: 22.5, relight: {toward: [-0.436, 0.515, 0.738]}}
+adv_jungleFortressNight:
+  mood: jungle
+  time: 22.5
+  relight: {toward: [-0.436, 0.515, 0.738]}
+  light: {rig: 1.0}
+  exposure: {compensation: 0.35}
 adv_keyArt201: {mood: clear_noon}
 adv_labMesaInterior: {mood: lamp_room, exposure: {compensation: 0.2}, relight: {rich: 1.4, warmth: 1.7}}
 adv_labMesaUnderground: {mood: lamp_room}
@@ -213,7 +228,11 @@ adv_skylandTownDestroyed:
   sky: {share: 0, haze: 0}
   relight: {sun: [0.04, 0.09, 0.13], toward: [-0.38, 0.5, 0.78], bounce: 0.7, warmth: 1.2, mist: 0.0}
 adv_snowyVillage: {mood: snowy_plains, time: 9, relight: {toward: [0.521, 0.559, 0.645]}}
-adv_snowyVillageNight: {mood: snowy_plains, time: 22, relight: {toward: [-0.315, 0.459, -0.831]}}
+adv_snowyVillageNight:
+  mood: snowy_plains
+  time: 22
+  relight: {lamps: 1.6, toward: [-0.315, 0.459, -0.831]}
+  light: {rig: 1.0}
 adv_snowyVillagePalace: {mood: lamp_room, bloom: {core: 4, glow: 3}, light: {blocks: 0.5}}
 adv_snowyVillagePond: {mood: snowy_plains, time: 18.75, relight: {toward: [0.967, 0.195, -0.163]}}
 adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.8, rich: 1.7}}
@@ -222,8 +241,18 @@ adv_sorenGrinder: {mood: lamp_room}
 adv_sorenInterior: {mood: lamp_room}
 adv_sorenInterior103: {mood: lamp_room}
 adv_sorenPortalRoom: {mood: lamp_room}
-adv_sorenValley: {mood: dark_forest, time: 19.5, relight: {toward: [-0.457, 0.106, 0.883]}}
-adv_sorenValley104: {mood: dark_forest, time: 20.5, relight: {toward: [-0.406, 0.231, 0.884]}}
+adv_sorenValley:
+  mood: dark_forest
+  time: 19.5
+  relight: {toward: [-0.457, 0.106, 0.883]}
+  light: {rig: 1.1}
+  exposure: {compensation: -0.15}
+adv_sorenValley104:
+  mood: dark_forest
+  time: 20.5
+  relight: {toward: [-0.406, 0.231, 0.884]}
+  light: {rig: 1.0}
+  exposure: {compensation: -0.15}
 adv_sorenValleyDestroyed: {mood: dark_forest, time: 20.25, relight: {toward: [-0.404, 0.174, 0.898]}}
 # The first light of the morning. The sun stands behind the ruins, as it would light the dirt walls flat from the
 # camera's side.
