@@ -145,14 +145,15 @@ float lampFall(float d2, float size, float thick) {
 }
 
 // The density of drifting smoke at the place p as a factor, about 1 in the mean.
+// It rises by 0.6 metres a second and drifts as fast to the side.
 float smoke(vec3 p) {
   if (cb0.beamDirection.w <= 0.0) return 1.0;
   float t = cb0.depth.w;
-  vec3 q = p * 0.22 + vec3(0.05, -0.04, 0.03) * t;
+  vec3 q = p * 0.22 + vec3(0.11, -0.13, 0.06) * t;
   float level = floor(q.y), up = q.y - level;
   vec2 low = q.xz + level * vec2(17.3, 9.1), high = low + vec2(17.3, 9.1);
   float wide = mix(rayNoise(low), rayNoise(high), up * up * (3.0 - 2.0 * up));
-  float fine = rayNoise(vec2(q.x + q.z, q.y - q.z) * 2.7 + 0.11 * t);
+  float fine = rayNoise(vec2(q.x + q.z, q.y - q.z) * 2.7 + 0.15 * t);
   return mix(1.0, 2.6 * smoothstep(0.25, 0.85, 0.7 * wide + 0.3 * fine), cb0.beamDirection.w);
 }
 
