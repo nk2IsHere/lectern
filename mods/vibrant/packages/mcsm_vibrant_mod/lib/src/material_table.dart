@@ -416,6 +416,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         skinLevels: v.skinLevels,
         skinTint: v.relitTint,
         blocks: v.blocks,
+        blocksTint: v.relitBlocksTint,
         faceBlocks: v.faceBlocks,
         rig: v.rig,
         mist: v.relitMist,

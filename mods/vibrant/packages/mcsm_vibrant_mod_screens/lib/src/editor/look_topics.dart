@@ -236,7 +236,12 @@ const lookTopics = [
         baked: {'bloom.glow': 0.5, 'bloom.core': 0.3},
       ),
     ],
-    fields: ['light.blocks', 'relight.warmth', 'relight.lamp_hue'],
+    fields: [
+      'light.blocks',
+      'relight.blocks_tint',
+      'relight.warmth',
+      'relight.lamp_hue',
+    ],
     more: [
       'light.lamps',
       'relight.lamps',
@@ -245,6 +250,7 @@ const lookTopics = [
       'fog.lamps',
       'bloom.glow',
       'bloom.core',
+      'bloom.cells',
     ],
   ),
   LookTopic(

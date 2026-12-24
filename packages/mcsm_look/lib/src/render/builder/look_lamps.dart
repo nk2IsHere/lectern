@@ -160,6 +160,9 @@ final class _Lamps {
 
   /// The factor of the reach of every lamp.
   double wide = 1;
+
+  /// The factors of the colour of every lamp.
+  List<double> tint = const [1, 1, 1];
 }
 
 final _lampSphere = Sphere();
@@ -281,7 +284,9 @@ extension _TtLamps on LookPasses {
         ..sinceCheck = 0;
     }
     final eye = l.eye, forward = camera.forward, wide = lit.light.reach;
-    l.wide = wide;
+    l
+      ..wide = wide
+      ..tint = lit.light.blocksTint;
     final people = l.people
       ..begin(eye[0], eye[1], eye[2], forward.x, forward.y, -forward.z);
     for (var i = 0; i < walks.length; i++) {
@@ -382,6 +387,7 @@ extension _TtLamps on LookPasses {
   void _putLamps(_Lamps l, MirroredCamera camera, double factor, bool snap) {
     final all = l.all, slots = l.slots, b = l.block;
     final step = _sunlitState.step;
+    final tint = l.tint;
     for (var s = 0; s < slots.length; s++) {
       final had = slots[s];
       if (had != null && (!had.shadows || had.slot != s)) slots[s] = null;
@@ -413,9 +419,9 @@ extension _TtLamps on LookPasses {
       _TtShadowPlan._put4(
         b,
         _Lamps._colour + 4 * n,
-        red * red * by,
-        green * green * by,
-        blue * blue * by,
+        red * red * by * tint[0],
+        green * green * by * tint[1],
+        blue * blue * by * tint[2],
         lamp.slot < 0 ? -1 : lamp.slot + math.min(lamp.near, 15.0) / 16,
       );
       _TtShadowPlan._put4(

@@ -537,6 +537,7 @@ final class BakedSceneLight {
     this.lampCells = 0,
     this.lampStep = 0,
     this.blocks = 1,
+    this.blocksTint = const [1, 1, 1],
     this.faceBlocks = 0.6,
     this.rig = 1,
     this.mist = 0,
@@ -619,6 +620,10 @@ final class BakedSceneLight {
   /// The factor of the light of glowing blocks ([LampValues]) and the share of
   /// it on characters.
   final double blocks, faceBlocks;
+
+  /// The factors of the colour of that light, as a scene has torches of a
+  /// colour of its own.
+  final List<double> blocksTint;
 
   /// The factor of the lights that the scene gives its characters alone. The
   /// sky and the lamps around them give the rest.

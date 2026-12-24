@@ -499,6 +499,19 @@ const lookFields = <LookField>[
     most: 6,
     curve: 2,
   ),
+  ColourField(
+    'relight.blocks_tint',
+    'Colour of Glowing Blocks',
+    'The factors of the colour of torches and glowing blocks.',
+    use: _baked,
+  ),
+  NumberField(
+    'bloom.cells',
+    'Square Glow',
+    'The squares of the glow down the height of the frame. 0 is a smooth glow.',
+    most: 270,
+    standard: 0,
+  ),
   NumberField(
     'light.lamps',
     'Lamps of the Scene',

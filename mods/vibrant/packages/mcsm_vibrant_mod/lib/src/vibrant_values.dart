@@ -61,6 +61,9 @@ class VibrantValues {
       relitMist = 0,
       relitMistShare = 1;
   double relitRich = 1, relitOwnHue = 0;
+
+  /// The factors of the colour of every glowing block.
+  List<double> relitBlocksTint = const [1, 1, 1];
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
 
   /// The direction towards the light of the characters' shadows, or null for
@@ -211,6 +214,8 @@ class VibrantValues {
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':
         relitWarmth = number().clamp(0, 2);
+      case 'relight.blocks_tint':
+        relitBlocksTint = tint();
       case 'relight.reach':
         relitReach = number().clamp(0.1, 4);
       case 'relight.lamp_hue':
