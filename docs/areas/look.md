@@ -762,6 +762,11 @@ the place and the direction to which the camera cuts, and the rest covers the sc
 `ShotWatch` finds the cuts and `LookShots.find` the entry that starts within 3 metres and 15 degrees. The editor follows
 the cuts by the same rule.
 
+**Cases.** An entry with `while` in the place of a camera holds for all shots of its scene while an agent with one of
+those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus darkens Redstonia when the Wither Storm
+comes. The look tests it at each cut, so that no shot changes its light. A shot with an entry of its own wins. The
+editor shows a case as the shot on the screen.
+
 The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |

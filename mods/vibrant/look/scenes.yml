@@ -2,6 +2,8 @@
 # adv_rivalTown: {mood: golden_hour, light: {sun: 0.9}}. A scene without an entry has the mood baked_light when its
 # light is baked into the textures, else the values of moods/default.yml alone. A recap takes the values of the place
 # that it shows with {like: adv_sorenValley}.
+# An entry adv_x/name with `while` is a case of the scene. Its values go over the scene's from the next cut on while an
+# agent with one of those names is visible.
 # A scene keeps the colours that make it this place: a small `sky.share` leaves the painted sky of the original, and
 # `relight` and `fog` have its hues. The mood and the hour give the shadows, the air and the depth.
 adv_arenaLavaRace: {mood: lamp_room}
@@ -104,6 +106,39 @@ adv_ellieCourtyard:
   time: 17.25
   relight: {own_hue: 0.9, rich: 1.1, sun: [3.6, 2.3, 1.2], toward: [-0.631, 0.35, 0.692]}
   sky: {share: 0.2}
+# The storm above Redstonia. Its dust hides the sun and keeps the red of the desert.
+adv_ellieCourtyard/storm:
+  while: [WitherstormStage*, '*coneWitherstorm*']
+  exposure: {compensation: -0.35}
+  bloom: {core: 6, glow: 1, white: 1}
+  light: {faces_blocks: 0.3, blocks: 0.6}
+  grade: {share: 0.4, saturation: 0.95, contrast: 1.1}
+  relight: {sun: [1.1, 0.7, 0.4], zenith: [0.1, 0.09, 0.08], horizon: [0.17, 0.12, 0.08], faces_tint: 0.05, rich: 1.0}
+  sky:
+    share: 1.0
+    zenith: [0.035, 0.033, 0.03]
+    horizon: [0.2, 0.12, 0.06]
+    warm_share: 0
+    halo: 0
+    stars: 0
+    cloud_sun: [0.16, 0.13, 0.09]
+    cloud_shade: [0.05, 0.045, 0.04]
+    haze: 0.15
+  fog:
+    density: 0.0035
+    height_falloff: 0.02
+    ambient: 0.4
+    colour: [1.0, 0.75, 0.5]
+    hides: 0.9
+    distance: 250
+    sky: 0.5
+    smoke: 1
+    start: 4
+    lamps: 2
+    lamp_shafts: 0.7
+    sun: 2
+    shafts: 2
+    even: 0.3
 adv_ellieInterior:
   mood: lamp_room
   light: {blocks: 0.28}
@@ -221,21 +256,32 @@ adv_labMesaUnderground: {mood: lamp_room}
 adv_magnusCourtyard:
   mood: badlands
   time: 18.75
+  grade: {share: 0.1, saturation: 1.0, contrast: 1.0}
+  exposure: {compensation: -0.3}
+  light: {blocks: 0.12, faces_blocks: 0.08}
+  fog: {density: 0.005, ambient: 0.4, colour: [0.7, 1.0, 0.6], smoke: 0.9, start: 4, hides: 0.7}
+  sky: {haze: 0.02, share: 0.12}
   relight:
     horizon: [0.15, 0.26, 0.14]
     own_hue: 1.0
-    rich: 0.95
-    sun: [1.6, 1.4, 0.7]
+    rich: 0.85
+    sun: [1.0, 0.95, 0.5]
     toward: [0.472, 0.195, 0.86]
     zenith: [0.1, 0.2, 0.15]
-  sky: {haze: 0.02, share: 0.12}
-  exposure: {compensation: -0.2}
+    faces_tint: 0
+    lamps: 0.6
 adv_magnusInterior:
   mood: lamp_room
   grade: {share: 0, contrast: 1.0, saturation: 1.0}
   exposure: {compensation: -0.1}
   light: {blocks: 0.05}
   relight: {reach: 0.8, warmth: 0.7, rich: 1.0}
+# The storm breaks into the arena.
+adv_magnusInterior/storm:
+  while: [WitherstormStage*, '*coneWitherstorm*']
+  bloom: {core: 6, glow: 1, white: 1}
+  light: {faces_blocks: 0.1}
+  fog: {density: 0.004, smoke: 0.9, start: 4, ambient: 0.3, hides: 0.6, lamps: 1.2, lamp_shafts: 0.6}
 adv_newWorld:
   mood: bright_town
   # The fall starts at night, thus the air has no light of the sun.
@@ -370,6 +416,30 @@ adv_snowyVillagePond:
     horizon: [0.03, 0.06, 0.09]
 adv_sorenCourtyard: {mood: lamp_room, light: {rig: 1.1}, relight: {warmth: 1.8, rich: 1.7}}
 adv_sorenCourtyard104Destroyed: {mood: storm_dusk, relight: {toward: [-0.13, 0.28, 0.95]}}
+# The city lies in the shade of the storm until that is gone.
+adv_sorenCourtyard104Destroyed/storm:
+  while: [WitherstormStage*, '*coneWitherstorm*']
+  exposure: {compensation: -0.35}
+  bloom: {core: 6, glow: 1, white: 1}
+  light: {faces_blocks: 0.3, blocks: 0.6}
+  relight:
+    sun: [0.12, 0.08, 0.13]
+    zenith: [0.055, 0.038, 0.095]
+    horizon: [0.075, 0.045, 0.095]
+    warmth: 0.35
+    lamps: 0.3
+  fog:
+    density: 0.005
+    height_falloff: 0.03
+    ambient: 0.2
+    colour: [0.8, 0.65, 1.0]
+    hides: 0.7
+    distance: 200
+    smoke: 1
+    start: 4
+    lamps: 1.5
+    lamp_shafts: 0.7
+    sun: 0
 adv_sorenGrinder: {mood: lamp_room}
 adv_sorenInterior: {mood: lamp_room}
 adv_sorenInterior103: {mood: lamp_room}
@@ -377,15 +447,34 @@ adv_sorenPortalRoom: {mood: lamp_room}
 adv_sorenValley:
   mood: dark_forest
   time: 19.75
+  bloom: {core: 6, glow: 1, white: 1}
+  exposure: {compensation: -0.35}
+  light: {rig: 1.1, faces_blocks: 0.1, blocks: 0.6}
+  fog:
+    density: 0.003
+    smoke: 0.9
+    start: 5
+    ambient: 0.2
+    hides: 0.4
+    colour: [0.8, 0.65, 1.0]
+    lamps: 1.2
+    lamp_shafts: 0.6
+  sky:
+    horizon: [0.3, 0.12, 0.38]
+    warm: [0.8, 0.3, 0.5]
+    zenith: [0.05, 0.03, 0.16]
+    cloud_sun: [0.13, 0.06, 0.2]
+    cloud_shade: [0.05, 0.025, 0.1]
   relight: {toward: [-0.458, 0.076, 0.886]}
-  light: {rig: 1.1}
-  exposure: {compensation: -0.15}
-  sky: {horizon: [0.3, 0.12, 0.38], warm: [0.8, 0.3, 0.5], zenith: [0.05, 0.03, 0.16]}
 adv_sorenValley104:
   mood: storm_dusk
   time: 19.4
-  relight: {own_hue: 0.9, toward: [-0.414, 0.118, 0.902]}
+  bloom: {core: 6, glow: 1, white: 1}
+  exposure: {compensation: -0.2}
+  light: {faces_blocks: 0.04, blocks: 0.6}
+  fog: {density: 0.003, smoke: 0.8, start: 6, ambient: 0.3, lamps: 1, lamp_shafts: 0.6}
   sky: {haze: 0.05, share: 0.12}
+  relight: {own_hue: 0.9, toward: [-0.414, 0.118, 0.902]}
 adv_sorenValleyDestroyed:
   mood: dark_forest
   time: 20.25
