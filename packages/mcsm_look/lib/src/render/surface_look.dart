@@ -474,9 +474,10 @@ final class SurfaceLight {
 /// of that light in the fraction of these (`litWideCells`, `litLevel`).
 double packCells(double cells, double lampCells, double lampStep) {
   if (cells <= 0) return 0;
-  final wide = lampCells.clamp(0, 16).roundToDouble();
-  final step = (lampStep.clamp(0, 0.99) * 64).roundToDouble() / 64;
-  return cells.roundToDouble() + (wide + step) / 32;
+  // `clamp` would make an object for each number in every frame.
+  final wide = lampCells > 16.0 ? 16.0 : lampCells.roundToDouble();
+  final step = lampStep > 0.98 ? 0.98 : lampStep;
+  return cells.roundToDouble() + (wide + (step * 64).roundToDouble() / 64) / 32;
 }
 
 /// The light of the surroundings of a look as the pixel stages read it. The
