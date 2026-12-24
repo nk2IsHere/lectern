@@ -189,7 +189,7 @@ adv_beaconTownTwisted:
     warm: [1.0, 0.5, 0.12]
     cloud_sun: [1.25, 0.72, 0.7]
     cloud_shade: [0.42, 0.3, 0.52]
-    share: 0.5
+    share: 0
     haze: 0
 # The smoke of Champion City.
 adv_beaconTownTwisted/ashes:

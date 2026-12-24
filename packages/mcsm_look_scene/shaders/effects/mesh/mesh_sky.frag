@@ -125,6 +125,8 @@ void main() {
     colour = light * (m.albedo * tint) + m.emissive;
   }
   if (PART == DOME) {
+    // The fog of the scene is the bright band at the horizon of many skies.
+    colour = fog(colour, position - Camera.sCameraPosition);
     vec3 view = -toEye;
     colour = mix(colour, skyColour(view), skyBlock.horizon.w) + skyHalo(view);
     colour *= skyGrain(gl_FragCoord.xy);
