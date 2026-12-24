@@ -1013,6 +1013,16 @@ programs, while another scene shows.
 
 ## Open items
 
+- The moods by the story were compared with the original in stills of the player on the RTX 4060 Ti at 1920 by 1080.
+  Not seen in a frame: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
+  `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
+  of `adv_theEndMansion`, the ground of `adv_newWorld`, `adv_biomeMontage` and `adv_prisonZombieMine`. Not measured: the
+  GPU time of `fog.smoke`, `fog.lamp_shafts`, the wide beams and the squares of light. S2's lamps were not seen in
+  motion while a shadow of theirs fades.
+- Known faults of the look: portals have grey blotches in their swirls, lava is more orange than the original's in
+  `adv_magnusInterior` and `adv_skylandTownDestroyed`, the bright band at the horizon is missing in some skies of S2
+  (`adv_beaconTownTwisted`), the windows of `adv_snowyVillagePalace` are grey, white quartz in `adv_sorenCourtyard` has
+  mint and pink blotches, and the painted shadows of the wilderness run out over a block or more in places.
 - The relit scenes of S1 were seen in the player on the RTX 4060 Ti at two moments each, 84 entries of the debug menus
   with water, glass, reflections and lamps. Not checked: the rest of each scene, motion outside of the treehouse and
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
