@@ -164,6 +164,8 @@ materials:
   # The large window of the treasure room, whose warm light is a part of the scene.
   - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
   - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
+  # The windows of the rival town, whose rooms live from their warm sun. Its full colour would turn that green.
+  - {match: ['tile_glassStainedTealRival*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 0.3}}
   - {match: ['tile_glass*', '*GlassAtlas', 'obj_bottle*'], roughness: 0.08, relief: 0, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}
   - {match: ['tile_iceSnowyVillageA'], roughness: 0.15, relief: 0, glass: {reflectance: 0.07, refraction: 4, shadow: 0.5}}
   - {match: ['obj_blockSlime*', 'obj_slime'], roughness: 0.3, relief: 0, glass: {reflectance: 0.05, refraction: 3, shadow: 0.6}}
