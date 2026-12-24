@@ -24,10 +24,6 @@ uniform Lamps {
 }
 glowing;
 
-// The size of a texel on the frame, one over the pixels across it, for the levels
-// of the light.
-float lampFootprint = 2.0;
-
 struct LampSum {
   vec3 light;
   vec3 specular;
@@ -35,6 +31,8 @@ struct LampSum {
   float cover;
   // The share of them that a character hides
   float hidden;
+  // The brightness on a side without relief, for the level of the light
+  float flatLight;
 };
 
 // The share of the light of the lamp [i] that a place [d] away from it on the
@@ -98,7 +96,7 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
-  LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0);
+  LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
   ivec2 tile = clamp(ivec2(gl_FragCoord.xy * glowing.screen.xy), ivec2(0), ivec2(15, 8));
   int word = tile.y * 16 + tile.x;
   uint bits = glowing.tiles[word >> 2][word & 3];
@@ -125,7 +123,6 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
       bare *= 1.0 - 0.4 * cover;
       continue;
     }
-    if (!character) strength *= litLevel(sunlit.sun.w, strength, lampFootprint);
     vec2 seen = lampSeen(i, p - glowing.at[i].xyz, dx, dy, side, character);
     float open = seen.x;
     clear *= 1.0 - seen.y * cover;
@@ -142,6 +139,7 @@ LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, ve
     // A lamp on a wall lights the wall around it too, as its flame is no
     // point and the room sends light back.
     sum.light += light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4);
+    sum.flatLight += dot(light, vec3(0.3, 0.59, 0.11)) * mix(clamp(front, 0.0, 1.0), 1.0, 0.4);
     // A glowing block is larger than a point, whose highlight would be a star.
     sum.specular += 0.12 * light * sunlitHighlight(f0, roughness, normal, toEye, l);
   }

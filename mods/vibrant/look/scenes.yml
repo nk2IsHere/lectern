@@ -517,10 +517,18 @@ adv_wilderness:
   sky: {warm_share: 0.158}
   relight: {toward: [0.984, 0.116, -0.131], sun: [1.541, 1.018, 0.598]}
   fog: {sun: 1.046}
+# The torches have the warm colour of the original on walls and on characters alike. The hue of the night sky stays
+# above the mine.
 adv_wildernessMine:
   mood: plains
   time: 22.25
-  relight: {sun: [0.01663, 0.02946, 0.102], toward: [0.709, 0.00873, -0.705]}
+  light: {faces_blocks: 0.7}
+  relight:
+    sun: [0.01663, 0.02946, 0.102]
+    toward: [0.709, 0.00873, -0.705]
+    blocks_tint: [1.0, 0.62, 0.45]
+    faces_tint: 0.08
+    own_hue: 1.0
 adv_wildernessTile:
   mood: plains
   time: 0

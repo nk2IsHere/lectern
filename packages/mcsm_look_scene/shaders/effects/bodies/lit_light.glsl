@@ -128,6 +128,9 @@ vec3 litFirst;
 vec3 litWide;
 bool litCoarse;
 
+// The brightness of the local lights on a side without relief.
+float litFlat = 0.0;
+
 // The key light on the pixel's cells by one compare each with the depth of
 // the first cascade that holds the pixel, the share of the cells in the
 // light in w and the colour that glass gives that light in rgb. The place is
@@ -315,9 +318,6 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   }
   if (cone <= 0.0) return;
   float falloff = exp2(log2(1.0 - min(abs(invRadius) * away, 1.0)) * hi16(shape));
-#if !CIN_LIGHTING
-  falloff *= litLevel(Scene.lookLight.w, falloff * cone, g.footprint);
-#endif
   uvec4 info = LightEnvDataHigh.sLightEnvShadowViewportData[int(i)];
   float wrap = clamp(clamp(dot(towards, m.diffuseNormal), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A light behind the side needs no shadow, but for one that darkens others.
@@ -370,6 +370,7 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
   sum.diffuse += m.diffuse * light * wrap;
+  litFlat += dot(light, vec3(0.3, 0.59, 0.11)) * clamp(clamp(dot(towards, m.side), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A glowing block is larger than a point, whose highlight would be a star.
   float gleam = c.y == 0xffffffffu ? 0.12 : 1.0;
   sum.specular += litHighlight(m, toEye, l) * light * (gleam * Scene.lookHorizon.w);
@@ -462,6 +463,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
   // One loop over the four words, as a loop inside of another one would put the
   // whole light into the program four times.
+  vec3 before = sum.diffuse;
   uint bits = mask.x;
   for (int word = 0; word < 4;) {
     if (bits == 0u) {
@@ -476,6 +478,10 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
     litLocal(uint(bit + word * 32), m, g, cells, position, toEye, toX, toY, ao, keyShadow, sum);
   }
+#if !CIN_LIGHTING
+  // All the light of lamps at a place has one level.
+  sum.diffuse = before + (sum.diffuse - before) * litLevel(Scene.lookLight.w, litFlat, g.footprint);
+#endif
 #ifndef OPEN_WATER
   float under = float(Scene.lookCaustics >> 24u) / 126.0;
   if (under > 0.0) {
