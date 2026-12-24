@@ -551,8 +551,7 @@ class VibrantBounce {
   }
 
   /// The sides of [g] whose light has been written since the start.
-  double _writtenOf(BounceGrid g) =>
-      (_turn == 0 ? _first : g.sides).toDouble();
+  double _writtenOf(BounceGrid g) => (_turn == 0 ? _first : g.sides).toDouble();
 
   /// Writes the cells and the update of [count] sides with [rays] rays and the
   /// weight [weight] of their light.

@@ -36,6 +36,17 @@ adv_c: {mood: cellar}
     expect((x > 0, y > 0.6 && y < 0.7, z), (true, true, 0));
   });
 
+  test('only a scene and its shots have a side for the sun', () {
+    VibrantValues values(String name, [String? edits]) =>
+        VibrantValues.read(read, name, displayValues: false, edits: edits);
+    expect(values('adv_a').towardOfScene, isTrue);
+    expect(values('adv_b').towardOfScene, isFalse);
+    const mood = 'moods: {garden: {relight: {toward: [0, 1, 1]}}}';
+    expect(values('adv_b', mood).towardOfScene, isFalse);
+    const own = 'scenes: {adv_b: {relight: {toward: [0, 1, 1]}}}';
+    expect(values('adv_b', own).towardOfScene, isTrue);
+  });
+
   test('a scene that is made for the night keeps its values there', () {
     expect(at(of('adv_b'), 'sky.haze'), 4);
     final day = of('adv_b', 'scenes: {adv_b: {time: day}}');

@@ -396,6 +396,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
       final sun => BakedSceneLight(
         sun: sun,
         toward: v.relitToward,
+        sideOfScene: !v.towardOfScene,
         zenith: v.skyPaint.tinted(v.relitZenith, v.skyPaint.fromAbove, 1),
         horizon: v.skyPaint.tinted(v.relitHorizon, v.skyPaint.fromSides, 1),
         ground: v.relitGround,

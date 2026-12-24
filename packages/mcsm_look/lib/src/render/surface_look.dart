@@ -500,6 +500,7 @@ final class BakedSceneLight {
     required this.horizon,
     required this.ground,
     this.toward,
+    this.sideOfScene = false,
     this.shade = 0.25,
     this.bounce = 0.5,
     this.most = 1,
@@ -557,8 +558,10 @@ final class BakedSceneLight {
   final List<double> sun, zenith, horizon, ground;
 
   /// The direction towards the sun, or null for that of the scene's shadow
-  /// light.
+  /// light. With [sideOfScene] it gives the height alone, and the sun stands on
+  /// the side of that light where the scene has one.
   final List<double>? toward;
+  final bool sideOfScene;
 
   /// The luminance that the open shade has in the baked maps. A darker place
   /// sees less of the sky.

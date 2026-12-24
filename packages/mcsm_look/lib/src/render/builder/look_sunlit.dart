@@ -100,19 +100,35 @@ extension _TtSunlit on LookPasses {
     }
     final lit = s.light;
     if (lit == null) return null;
-    if (lit.light.toward case final t?) {
-      lit.toward.setValues(t[0], t[1], t[2]);
-    } else {
+    final to = lit.light.toward, side = lit.toward;
+    if (to != null) side.setValues(to[0], to[1], to[2]);
+    if (to == null || lit.light.sideOfScene) {
       final lights = frame.lights;
-      var found = false;
-      for (var i = 0; i < lights.length && !found; i++) {
+      for (var i = 0; i < lights.length; i++) {
         final l = lights[i];
         if (l.type != 3 || !l.on) continue;
-        lit.toward.setValues(-l.direction.x, -l.direction.y, -l.direction.z);
-        found = true;
+        final from = l.direction;
+        if (to == null) {
+          side.setValues(-from.x, -from.y, -from.z);
+          break;
+        }
+        // The way along the ground is as long as that of the mood's sun.
+        final high = side.y;
+        side.y = 0;
+        final wide = side.length;
+        side.setValues(-from.x, 0, -from.z);
+        if (side.length > 1e-3) {
+          side
+            ..normalize()
+            ..scale(wide)
+            ..y = high;
+        } else {
+          side.setValues(to[0], to[1], to[2]);
+        }
+        break;
       }
     }
-    lit.toward.normalize();
+    side.normalize();
     return lit;
   }
 

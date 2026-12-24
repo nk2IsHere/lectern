@@ -34,6 +34,11 @@ class VibrantValues {
   /// The light that takes the place of a baked one, null without a sun.
   List<double>? relitSun, relitToward;
 
+  /// Whether [relitToward] was found for the scene or its shot. The one of a
+  /// mood gives the height alone, as the baked light of a scene comes from the
+  /// side of its own sun.
+  bool towardOfScene = false;
+
   /// The light of the sky from above and from the horizon. A sky of the look
   /// gives it its hues.
   List<double> relitZenith = const [0.2, 0.25, 0.4];
@@ -82,6 +87,11 @@ class VibrantValues {
       edits: edits,
     ).layers) {
       out._apply(layer.values, layer.where);
+      if (layer.kind case LookLayerKind.scene || LookLayerKind.shot) {
+        if (layer.values['relight'] case final Map<Object?, Object?> relight) {
+          out.towardOfScene |= relight.containsKey('toward');
+        }
+      }
     }
     return out;
   }

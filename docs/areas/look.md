@@ -714,7 +714,10 @@ Fine Tune the values behind them. A slider of the first level multiplies several
 `look_topics.dart`), where 100 % is what the files have. A value that was tuned alone keeps its distance to the others.
 The changes go to the shot on the screen, to its scene or to its whole mood and reach the frames within about 60 ms.
 Another mood takes the place of the scene's own values too, but for those of its place such as the side of the sun
-(`LookLayers.placeKeys`). They are saved in
+(`LookLayers.placeKeys`). The `relight.toward` of a mood gives the height of the sun alone where the scene has a shadow
+light: the sun stands on the side of that light, from which the baked light comes too
+(`BakedSceneLight.sideOfScene`). The pad for the sun in the editor does not know that side and shows the one of the
+mood until the sun is moved. They are saved in
 `vibrant/edits.yml` in the player's data folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`),
 and stay for the next start. They have the form of the look's own files, so a finished mood can be copied from there into
 `mods/vibrant/look`. The editor is `mcsm_vibrant_mod_screens/lib/src/editor/`. `look_fields.dart` lists its values with
@@ -872,6 +875,8 @@ lamps that are baked into them.
   light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
   the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
   each cut. The light of the lamps that the lightmaps hold is kept apart. A surface with a lightmap leaves it out.
+  Only numbers are kept (`soundLight`), and a ray takes nothing from a side that has no light so far (`sideWritten`).
+  One value that is no number would spread from side to side through the whole scene within half a second and stay.
 - **Probes** (`gi_trace.comp`, prismarine_gi's `gi_blend_main.glsl`) in the open between the cells light characters and
   what else has no cell. They stand in the part around the agents alone, as over a whole town they would be too far
   apart for a face. Their rays take the light of the sides.
