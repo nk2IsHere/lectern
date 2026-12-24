@@ -135,6 +135,27 @@ float sunVisible(vec3 p) {
 }
 #endif
 
+// The fall of the light of a lamp whose radius is size in the air, at the square
+// d2 of the distance. With beam.w above 0 the air beside the lamp gives a part
+// of its light to the air further away, where things before the lamp cut it
+// into shafts.
+float lampFall(float d2, float size, float thick) {
+  float even = cb0.beam.w * size * 0.5;
+  return 0.05 * size * size * (1.0 + 3.0 * cb0.beam.w) / (d2 + 0.1 + 0.25 * thick * thick + even * even);
+}
+
+// The density of drifting smoke at the place p as a factor, about 1 in the mean.
+float smoke(vec3 p) {
+  if (cb0.beamDirection.w <= 0.0) return 1.0;
+  float t = cb0.depth.w;
+  vec3 q = p * 0.22 + vec3(0.05, -0.04, 0.03) * t;
+  float level = floor(q.y), up = q.y - level;
+  vec2 low = q.xz + level * vec2(17.3, 9.1), high = low + vec2(17.3, 9.1);
+  float wide = mix(rayNoise(low), rayNoise(high), up * up * (3.0 - 2.0 * up));
+  float fine = rayNoise(vec2(q.x + q.z, q.y - q.z) * 2.7 + 0.11 * t);
+  return mix(1.0, 2.6 * smoothstep(0.25, 0.85, 0.7 * wide + 0.3 * fine), cb0.beamDirection.w);
+}
+
 #if SUN_MAPS
 // Whether the lamp i lights a place d away from it, as lampOpen of
 // bodies/sunlit_lamps.glsl.
@@ -183,7 +204,13 @@ vec3 localLights(vec3 p, vec2 uv, float thick) {
     }
     if (reach <= 0.0) continue;
     float size = min(1.0 / glowing.at[i].w, 6.0);
-    reach *= lampOpen(i, d) * cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick + inside * inside);
+    if (inside > 0.0) {
+      // The wide beams have a cone of their own in the scene, thus thick air
+      // adds no more than a haze to it.
+      reach *= min(cb0.scatter.y, 0.5) * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick + inside * inside);
+    } else {
+      reach *= lampOpen(i, d) * cb0.scatter.y * lampFall(d2, size, thick);
+    }
     sum += glowing.colour[i].rgb * reach;
   }
   return sum;
@@ -343,7 +370,7 @@ vec3 localLight(int i, vec3 p, float thick, vec3 view) {
     share = waveShare(p, L);
   }
   reach *= beam ? cb0.image.z * share * phase(dot(L, view))
-    : cb0.scatter.y * 0.05 * size * size / (d2 + 0.1 + 0.25 * thick * thick);
+    : cb0.scatter.y * lampFall(d2, size, thick);
   uvec4 c = lights.colours[i];
   vec3 colour = vec3(uvec3(c.x, c.x >> 8, c.x >> 16) & 0xffu) * 0.003921569;
   return colour * colour * (unpackHalf2x16(c.z).x * reach);
@@ -416,6 +443,7 @@ void main() {
   vec3 p = cb0.camera.xyz + ray * mix(from, to, place.z);
 
   float density = cb0.air.x * exp(-max(p.y - cb0.air.z, 0.0) * cb0.air.y);
+  density *= smoke(p);
   // Clear air near the camera keeps a veil off the characters close to it.
   if (cb0.shape.y > 0.0) density *= smoothstep(0.0, 2.0 * cb0.shape.y, middle);
   vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view, keep > 0.0 ? 2 : 6, place.z);

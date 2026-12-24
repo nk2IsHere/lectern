@@ -359,6 +359,20 @@ const lookFields = <LookField>[
     curve: 2,
   ),
   NumberField(
+    'fog.lamp_shafts',
+    'Shafts of Lamps',
+    'Spreads the halo of a lamp, so that things before it cut shafts.',
+    most: 1,
+    standard: 0,
+  ),
+  NumberField(
+    'fog.smoke',
+    'Drifting Smoke',
+    'Lets the air drift in clouds. At 0 it is even.',
+    most: 1,
+    standard: 0,
+  ),
+  NumberField(
     'fog.height_falloff',
     'Stays Low',
     'Higher values keep the air near the ground.',

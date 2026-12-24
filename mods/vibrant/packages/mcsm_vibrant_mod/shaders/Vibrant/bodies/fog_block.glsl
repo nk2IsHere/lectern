@@ -50,7 +50,8 @@ uniform Fog {
   // The columns u, v and w of the four faces of a point light's shadow
   vec4 faces[12];
   // rgb a light from far above that only the air shows, xyz the direction
-  // towards it
+  // towards it. w of the first how far the lamps shine into the air, w of the
+  // second the share of the air that drifts in clouds
   vec4 beam;
   vec4 beamDirection;
   // x the strength of the key light in a beam, whose surroundings are in shade,

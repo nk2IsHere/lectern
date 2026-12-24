@@ -190,7 +190,13 @@ const lookTopics = [
         shows: {'fog.density': 0.008, 'fog.ambient': 0.4, 'fog.hides': 0.36},
       ),
     ],
-    fields: ['fog.density', 'fog.ambient', 'fog.hides', 'fog.distance'],
+    fields: [
+      'fog.density',
+      'fog.ambient',
+      'fog.hides',
+      'fog.distance',
+      'fog.smoke',
+    ],
     more: [
       'sky.haze',
       'sky.haze_from',
@@ -248,6 +254,7 @@ const lookTopics = [
       'relight.reach',
       'light.emissive',
       'fog.lamps',
+      'fog.lamp_shafts',
       'bloom.glow',
       'bloom.core',
       'bloom.cells',

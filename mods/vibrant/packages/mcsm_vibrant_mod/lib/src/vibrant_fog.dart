@@ -252,6 +252,8 @@ class VibrantFog {
       ..[137] = v.start
       ..[138] = v.even
       ..[139] = v.cells
+      ..[131] = v.lampShafts
+      ..[135] = v.smoke
       ..[143] = v.hides;
     // The level axis across the light, any one below a light from straight
     // above.

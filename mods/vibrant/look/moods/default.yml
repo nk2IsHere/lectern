@@ -163,6 +163,11 @@ fog:
   # lamp.
   lamps: 1.0
   largest_lamp: 60
+  # How far the lamps shine into the air, up to 1. At 0 a lamp has a halo. Higher values spread its light, and whatever
+  # stands before the lamp cuts shafts into dense air.
+  lamp_shafts: 0
+  # The share of the air that drifts in clouds, as smoke does, up to 1. At 0 the air is even.
+  smoke: 0
   # The strength of the rays that moving waves above water or clouds make of the sunlight, up to 1, and their width in
   # metres, about 2 under water and 24 under clouds.
   rays: 0

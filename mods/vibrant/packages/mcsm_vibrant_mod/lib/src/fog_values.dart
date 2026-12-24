@@ -10,6 +10,10 @@ class FogValues {
   List<double> sunTint = const [1, 1, 1];
   double lamps = 0, largest = 60;
 
+  /// How far the lamps shine into the air, up to 1, and the share of the air
+  /// that drifts in clouds.
+  double lampShafts = 0, smoke = 0;
+
   /// The strength of the sun in its beams, which are lit air beside air in
   /// shade, 0 for one light in all of the air, and the depth in metres at which the air has half of its
   /// density.
@@ -78,6 +82,10 @@ class FogValues {
         anisotropy = value.clamp(-0.95, 0.95);
       case 'lamps':
         lamps = value;
+      case 'lamp_shafts':
+        lampShafts = value.clamp(0, 1);
+      case 'smoke':
+        smoke = value.clamp(0, 1);
       case 'largest_lamp':
         largest = value;
       case 'rays':

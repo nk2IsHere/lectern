@@ -56,7 +56,7 @@
 meshes:
   # The beams from the eyes of the Wither Storm. The game gives them a tenth of a full colour, which the strength makes
   # good, and lets them fade in and out.
-  - {match: ['obj_coneWitherstorm*'], lamp: {colour: [0.58, 0.22, 1.0], strength: 45, reach: 16, beam: true}}
+  - {match: ['obj_coneWitherstorm*'], lamp: {colour: [0.46, 0.17, 1.0], strength: 40, reach: 16, beam: true}}
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
   # The sky, painted backgrounds and the textures of the screens. The skies of the End and of the Nether have no part
