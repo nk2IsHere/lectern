@@ -65,7 +65,7 @@ void main() {
     if (m.away < 0.0) {
       scene += m.tint * bounceSky(dir);
       sky += step(0.0, dir.y);
-    } else if (m.side >= 0) {
+    } else if (sideWritten(m.side)) {
       ivec2 texel = sideTexel(m.side);
       scene += m.tint * texelFetch(giSidesOut, texel, 0).rgb;
       held += m.tint * texelFetch(giSidesLampsOut, texel, 0).rgb;
@@ -88,11 +88,18 @@ void main() {
 
   ivec2 texel = sideTexel(int(side));
   float now = cb0.update.w;
-  vec4 old = texelFetch(giSides, texel, 0);
+  vec4 old = vec4(0.0);
+  vec3 oldLamps = vec3(0.0), oldOut = vec3(0.0);
   // A side without light so far takes the new one whole.
-  if (old.w < 0.5) now = 1.0;
-  vec3 a = mix(old.rgb, scene, now), b = mix(texelFetch(giSidesLamps, texel, 0).rgb, held + lamps, now);
-  vec3 outA = mix(texelFetch(giSidesOut, texel, 0).rgb, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now);
+  if (sideWritten(int(side))) {
+    old = texelFetch(giSides, texel, 0);
+    oldLamps = texelFetch(giSidesLamps, texel, 0).rgb;
+    oldOut = texelFetch(giSidesOut, texel, 0).rgb;
+  } else {
+    now = 1.0;
+  }
+  vec3 a = mix(old.rgb, scene, now), b = mix(oldLamps, held + lamps, now);
+  vec3 outA = mix(oldOut, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now);
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, 1.0 + mix(max(old.w - 1.0, 0.0), sky / float(rays), now)));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 1), vec4(b, 1.0));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 2), vec4(outA, 1.0));

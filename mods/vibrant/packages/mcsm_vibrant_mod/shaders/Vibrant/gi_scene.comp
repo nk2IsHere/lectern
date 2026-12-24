@@ -33,7 +33,7 @@ void main() {
     Meets m = marchCells((cb0.camera.xyz + ray * enter - low) / cell, ray, 1e9);
     if (m.away >= 0.0) {
       colour = vec3(1.0, 0.0, 0.0);
-      if (m.side >= 0) colour = texelFetch(giSidesOut, sideTexel(m.side), 0).rgb + texelFetch(giSidesLampsOut, sideTexel(m.side), 0).rgb;
+      if (sideWritten(m.side)) colour = texelFetch(giSidesOut, sideTexel(m.side), 0).rgb + texelFetch(giSidesLampsOut, sideTexel(m.side), 0).rgb;
     }
     colour *= m.tint;
   }

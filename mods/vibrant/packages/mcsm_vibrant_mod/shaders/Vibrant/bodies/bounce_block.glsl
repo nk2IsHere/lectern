@@ -15,7 +15,8 @@ uniform Bounce {
   // x the first side of this update, y the sides of it, z the rays of each and w
   // the weight of the new light
   vec4 update;
-  // x the number of the update for its rays
+  // x the number of the update for its rays, y the sides that have been written.
+  // The texels of the others hold what the memory held before
   vec4 turn;
   // Four per lamp as LookLight.sources has them
   vec4 lamps[512];

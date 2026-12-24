@@ -120,6 +120,9 @@ ivec2 sideTexel(int i) {
   return ivec2(i % row, i / row);
 }
 
+// Whether side [i] has light in the textures.
+bool sideWritten(int i) { return i >= 0 && float(i) < cb0.turn.y; }
+
 // Four numbers from 0 to 1 for the side [i] in the update [turn].
 vec4 sideNoise(uint i, float turn) {
   uint h = i * 0x9E3779B1u;

@@ -41,7 +41,7 @@ void main() {
   vec4 result = vec4(m.tint * bounceSky(dir), -1.0);
   if (m.away >= 0.0) {
     result = vec4(0.0, 0.0, 0.0, m.away * cb4.voxelOrigin.w);
-    if (m.side >= 0) {
+    if (sideWritten(m.side)) {
       ivec2 texel = sideTexel(m.side);
       result.rgb = m.tint * (texelFetch(giSidesOut, texel, 0).rgb + texelFetch(giSidesLampsOut, texel, 0).rgb);
     }

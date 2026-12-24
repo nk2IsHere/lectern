@@ -550,6 +550,10 @@ class VibrantBounce {
     );
   }
 
+  /// The sides of [g] whose light has been written since the start.
+  double _writtenOf(BounceGrid g) =>
+      (_turn == 0 ? _first : g.sides).toDouble();
+
   /// Writes the cells and the update of [count] sides with [rays] rays and the
   /// weight [weight] of their light.
   void _aim(BounceGrid g, int count, int rays, double weight) {
@@ -563,7 +567,8 @@ class VibrantBounce {
       ..[21] = count.toDouble()
       ..[22] = rays.toDouble()
       ..[23] = weight
-      ..[24] = _turn.toDouble();
+      ..[24] = _turn.toDouble()
+      ..[25] = _writtenOf(g);
   }
 
   void _updateSides(
@@ -618,6 +623,7 @@ class VibrantBounce {
       ..hysteresis = math.min(_keeps, 1 - 1 / (1 + round))
       ..advance();
     final block = f.block(u.probeRole, p.block.bytes);
+    _bounce[25] = _writtenOf(_copy!.grid);
     _groups
       ..[0] = p.traceGroups
       ..[1] = p.rayHeight;
