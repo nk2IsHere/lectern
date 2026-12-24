@@ -60,7 +60,7 @@ class VibrantPasses extends FrameLookPasses {
 
   /// The light of a glowing surface on a display that shows more than white,
   /// a torch's flame beside a wall in its light.
-  static const _brightest = 4.0;
+  static const _brightest = 6.0;
 
   /// The range of the histogram in log2 luminance.
   static const _least = -12.0, _most = 4.0;
@@ -495,7 +495,8 @@ class VibrantPasses extends FrameLookPasses {
     if (v.core > 0 && (glow != null || over != null)) {
       _compose
         ..[12] = v.core
-        ..[13] = f.extendedRange ? _brightest : 1.1;
+        ..[13] = f.extendedRange ? _brightest : 1.1
+        ..[14] = f.extendedRange ? 1 : 0;
       f.draw(
         'compose',
         'Vibrant/compose_glow.frag',

@@ -344,6 +344,10 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
   where no glow runs, while the glow's composite takes its input at 1 and below and keeps the glow above 1. SMAA's
   edges read the picture clamped and rounded to 8 bits as SDR holds it (`smaa_edges.frag` mode). Without the extended
   range every plan is the same, byte for byte.
+- A look's own grading keeps the white of a wall where the SDR picture has it. Only light above 1 before the grading,
+  such as a lamp or the sun on metal, goes on above white (`lookBend` in `post_color.frag`). `LookInputs.extendedRange`
+  tells a look's passes. The vibrant look then gives a block that glows itself more light (`compose.glsl`), but no beam
+  of light on a wall.
 - S2's particles take their colour as four floats after the corner (`ParticleLayout.wideColour`), which keep the
   channels above 1 that the fill's byte clamps and the byte's steps up to 1. A glowing S2 bucket has that colour
   multiplied by `Render - Particle Gain`, which the HDR mod sets from its Glowing Particles row (400 % by default).

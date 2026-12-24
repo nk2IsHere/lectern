@@ -116,7 +116,7 @@ void main() {
   });
 
   test('lamps end at white but in the extended range', () {
-    for (final (extended, most) in [(false, 1.1), (true, 4.0)]) {
+    for (final (extended, most) in [(false, 1.1), (true, 6.0)]) {
       final frames = _Frames(const {})..inputs.extendedRange = extended;
       final plan = frames.next();
       final draw = (plan.passes.last as RenderPassPlan).draws.single;
