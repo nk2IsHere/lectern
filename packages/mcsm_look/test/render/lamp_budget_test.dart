@@ -49,6 +49,26 @@ void main() {
     expect((l.level, l.shadows), (0, false));
   });
 
+  test('a shadow fades when it comes or goes within a shot', () {
+    final l = _Lamp(1)
+      ..goal = 1
+      ..shadows = true;
+    fadeLamp(l, 0.1, snap: false);
+    expect(l.dark, 1);
+    l.shadows = false;
+    fadeLamp(l, 0.1, snap: false);
+    expect(l.dark, closeTo(0.75, 1e-9));
+    for (var i = 0; i < 3; i++) {
+      fadeLamp(l, 0.1, snap: false);
+    }
+    expect(l.dark, 0);
+    l.shadows = true;
+    fadeLamp(l, 0.1, snap: false);
+    expect(l.dark, closeTo(0.25, 1e-9));
+    fadeLamp(l, 0.1, snap: true);
+    expect(l.dark, 1);
+  });
+
   test('a lamp beside a character near the camera wins over a large one', () {
     final people = LampPeople()..begin(0, 0, 0, 0, 0, 1);
     SceneAgent at(double z) => SceneAgent(

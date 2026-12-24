@@ -13,6 +13,10 @@ mixin LampShare {
   /// The share of its strength, 0 to 1, and the one it goes to.
   double level = 0, goal = 0;
 
+  /// The share of its shadow that shows, 0 to 1. A shadow that came or went at
+  /// once in the middle of a shot would change the room.
+  double dark = 0;
+
   /// How much it lights of the view, 0 for a light out of it.
   double score = 0;
 
@@ -127,10 +131,17 @@ void chooseLamps(List<LampShare> all, int most, int shadows) {
   }
 }
 
-/// Moves the level of [l] towards its goal in a frame of [step] seconds.
-/// [snap] shows it at once, as after a cut. Returns whether it gives light.
+/// Moves the level of [l] towards its goal and its shadow towards all or none
+/// of it in a frame of [step] seconds. [snap] shows them at once, as after a
+/// cut. Returns whether it gives light.
 bool fadeLamp(LampShare l, double step, {required bool snap}) {
   final seen = l.score > 0, by = step / _fade;
+  final whole = l.shadows ? 1.0 : 0.0;
+  if (snap || !l.seen || (whole - l.dark).abs() <= by) {
+    l.dark = whole;
+  } else {
+    l.dark += whole > l.dark ? by : -by;
+  }
   if (!seen) {
     l.level = 0;
   } else if (snap || !l.seen) {
@@ -143,5 +154,6 @@ bool fadeLamp(LampShare l, double step, {required bool snap}) {
   }
   l.seen = seen;
   if (l.level > 0) return true;
+  l.dark = 0;
   return l.shadows = false;
 }

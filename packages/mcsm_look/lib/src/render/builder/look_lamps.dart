@@ -398,7 +398,10 @@ extension _TtLamps on LookPasses {
     final tint = l.tint;
     for (var s = 0; s < slots.length; s++) {
       final had = slots[s];
-      if (had != null && (!had.shadows || had.slot != s)) slots[s] = null;
+      // A shadow that fades keeps its maps until it is gone.
+      if (had != null && (!had.shadows && had.dark <= 0 || had.slot != s)) {
+        slots[s] = null;
+      }
     }
     l.words.fillRange(_Lamps._tiles, l.words.length, 0);
     var n = 0;
@@ -406,11 +409,12 @@ extension _TtLamps on LookPasses {
       final lamp = all[i];
       final shown = fadeLamp(lamp, step, snap: snap);
       if (!lamp.shadows) {
-        lamp.slot = -1;
+        if (lamp.dark <= 0) lamp.slot = -1;
       } else if (lamp.slot < 0 || !identical(slots[lamp.slot], lamp)) {
         lamp.slot = slots.indexOf(null);
         if (lamp.slot >= 0) slots[lamp.slot] = lamp;
       }
+      if (lamp.slot < 0) lamp.dark = 0;
       if (!shown || n == _mostLamps) continue;
       final v = lamp.values, q = lamp.place, t = lamp.toward;
       final by = v.strength * lamp.power * factor * lamp.level * lamp.glow;
@@ -443,7 +447,8 @@ extension _TtLamps on LookPasses {
         t[2],
         (lamp.wall ? 1.0 : 0.0) +
             (lamp.beside ? 2.0 : 0.0) +
-            (v.beam ? 4.0 : 0.0),
+            (v.beam ? 4.0 : 0.0) +
+            0.49 * lamp.dark,
       );
       _tilesOf(l, q, v.beam ? t : null, v.reach * l.wide, 1 << n, camera);
       n++;

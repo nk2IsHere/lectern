@@ -19,6 +19,7 @@ uniform Lamps {
   // xyz the direction of the lamp's faces. In w 1 for a lamp in a wall, and 2
   // more for one beside a light that the scene has for characters. A beam has 4
   // there, its lower end as its place and the way to the upper one in xyz.
+  // The fraction is the share of its shadow that shows, 0.49 for all of it.
   vec4 facing[32];
   // The lamps of each tile, a bit each, 16 tiles in a row
   uvec4 tiles[36];
@@ -71,8 +72,7 @@ vec2 lampOpen(int i, vec3 d, vec3 side) {
 // makes the edge of a shadow blocky, or four over a pixel with the sides [dx]
 // and [dy] that is larger than a texel. A character takes the mean of the parts
 // of a texel with the sides [dx] and [dy].
-vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
-  if (glowing.colour[i].w < 0.0) return vec2(1.0, 0.0);
+vec2 lampAround(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
   if (character) {
     vec2 open = vec2(0.0);
     for (int k = 0; k < LIT_PARTS; k++) {
@@ -86,6 +86,14 @@ vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
   dy *= 0.25;
   return 0.25 * (lampOpen(i, d + dx + dy, side) + lampOpen(i, d + dx - dy, side) + lampOpen(i, d - dx + dy, side) +
                  lampOpen(i, d - dx - dy, side));
+}
+
+// The same with the share of the shadow that shows, as it comes and goes with
+// the budget of the maps.
+vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
+  if (glowing.colour[i].w < 0.0) return vec2(1.0, 0.0);
+  float share = min(fract(glowing.facing[i].w) * 2.05, 1.0);
+  return mix(vec2(1.0, 0.0), lampAround(i, d, dx, dy, side, character), share);
 }
 
 // The lamps on the place [p] of a side [side] with the relief [soft]. A pixel

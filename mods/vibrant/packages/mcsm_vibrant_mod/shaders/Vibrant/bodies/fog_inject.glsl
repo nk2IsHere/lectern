@@ -171,7 +171,9 @@ float lampOpen(int i, vec3 d) {
   vec2 to = (vec2(d[(axis + 1) % 3], d[(axis + 2) % 3]) / m * 0.5 + 0.5) * size;
   ivec3 texel = ivec3(clamp(ivec2(to), ivec2(0), ivec2(int(size) - 1)), int(slot) * 6 + axis * 2 + (d[axis] < 0.0 ? 1 : 0));
   float first = min(texelFetch(lampShadows, texel, 0).x, texelFetch(lampShadows, texel + ivec3(0, 0, 48), 0).x);
-  return first < far / (far - near) * (1.0 - near / m) ? 0.0 : 1.0;
+  // The share of the shadow that shows, as in that body
+  float share = min(fract(glowing.facing[i].w) * 2.05, 1.0);
+  return first < far / (far - near) * (1.0 - near / m) ? 1.0 - share : 1.0;
 }
 
 // The halos of the glowing blocks, which fall off as those of the lights of
