@@ -329,7 +329,8 @@ extension _TtAgentDraws on LookPasses {
       ));
       // The layers over the dome have the same sky as the dome behind them. Their
       // light counts alone.
-      if (part == SkyPart.dome && kind != DrawBlend.opaque) {
+      if (part == SkyPart.halo ||
+          part == SkyPart.dome && kind != DrawBlend.opaque) {
         st.prim = prim;
         continue;
       }

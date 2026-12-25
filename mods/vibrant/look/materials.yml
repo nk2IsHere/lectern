@@ -49,7 +49,8 @@
 # light        shipped for a texture that keeps the light of the original game
 # dust         true for particles without a light of their own, such as smoke. They take the light of a scene of Season
 #              One that a mood lights anew.
-# sky          the part of the sky that the texture stands for: dome, clouds, disc for the sun and the moon, or stars.
+# sky          the part of the sky that the texture stands for: dome, clouds, disc for the sun and the moon, stars, or halo
+#              for the card around a moon, which a sky with a halo of its own leaves out.
 #              A mood with a sky of its own draws it anew, the others keep the original one.
 # A lamp by the name of its mesh, for a thing whose texture many others share. It stands in Season One's scenes whose
 # light a mood makes anew. The texture keeps its own values.
@@ -64,6 +65,7 @@ materials:
   - {match: ['obj_skydomeTheEnd*', 'obj_skydomeTheNether*', 'tile_cloudsTheEnd*', 'obj_skydomeStarsTwinkle'], light: shipped, glows: false}
   - {match: ['obj_skydomeStars*'], light: shipped, glows: false, sky: stars}
   - {match: ['obj_skydomeSunA', 'obj_skydomeMoonA', 'obj_sunA'], light: shipped, glows: false, sky: disc}
+  - {match: ['obj_glowMoonA'], light: shipped, glows: false, sky: halo}
   - match: ['obj_matteSkydomeCloudBase', 'tile_cloudsA*', 'tile_cloudsTownFairNight', 'tile_cloudsVillagePyramid*',
             'tile_cloudsTempleHubInterior', 'tile_cloudsWildernessMine_alp']
     light: shipped

@@ -8,7 +8,7 @@ import 'package:prismarine_frame/prismarine_frame.dart' show FrameRole;
 
 /// What a material of the sky draws. The order is the one of the numbers that
 /// the shaders read.
-enum SkyPart { none, dome, clouds, disc, stars }
+enum SkyPart { none, dome, clouds, disc, stars, halo }
 
 /// The sky of a scene in a look, as the block `LookSky`. The colours are linear
 /// light before the camera's exposure. A builder turns it to the disc of the
@@ -196,6 +196,10 @@ final class SkyPaint {
   /// Whether nothing of the shipped sky is left.
   bool get covers => values[7] >= 1;
 
+  /// Whether the dome has a halo of its own in the place of the shipped one,
+  /// which is a card in the colour of the sky that it was made for.
+  bool get haloes => covers && _halo > 0;
+
   /// Takes the unit direction towards the disc of the sun or the moon, which
   /// has a halo while the scene has it [shown]. Without a disc it is the one
   /// towards the scene's sun, or zeros. The dome draws the disc of a sun that is
@@ -227,6 +231,7 @@ final class SkyPaint {
     SkyPart.clouds => clouds,
     // A mood without colours of its own keeps the shipped disc.
     SkyPart.dome => draws,
+    SkyPart.halo => haloes,
     _ => values[7] > 0,
   };
 }

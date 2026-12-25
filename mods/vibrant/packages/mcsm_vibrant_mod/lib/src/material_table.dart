@@ -269,7 +269,8 @@ class MaterialTable extends SurfaceLook {
         final part => SkyPart.values.firstWhere(
           (p) => p != SkyPart.none && p.name == part,
           orElse: () => throw FormatException(
-            'materials.yml: sky of $where is not dome, clouds, disc or stars.',
+            'materials.yml: sky of $where is not dome, clouds, disc, stars '
+            'or halo.',
           ),
         ),
       },

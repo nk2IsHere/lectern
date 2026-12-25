@@ -111,6 +111,7 @@ extension _TtSky on LookPasses {
           SkyPart.dome => kind == DrawBlend.opaque || sky.covers,
           SkyPart.clouds ||
           SkyPart.disc => kind == DrawBlend.opaque || kind == DrawBlend.blend,
+          SkyPart.halo => true,
           // The stars' texels are sharp already.
           _ => false,
         }
