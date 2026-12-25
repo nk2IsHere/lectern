@@ -25,6 +25,8 @@ bloom:
   cells: 135
 light:
   # The factors of the sun and of the lamps, which keep the colours that the scene gives them.
+  # lamps_tint: [red, green, blue] changes the colour of a clustered scene's own lamps, such as orange ones in a room
+  # that has to be cold. The characters' own lights and the lamps of the look keep theirs.
   sun: 1.2
   lamps: 1.1
   # The light of lamps on walls and on the ground in squares of an eighth of a block, whose levels are 0.6 stops apart.

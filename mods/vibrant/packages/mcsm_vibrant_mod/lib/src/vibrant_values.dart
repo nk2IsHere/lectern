@@ -28,6 +28,7 @@ class VibrantValues {
   double skinShade = 0.35, skinLevels = 2, skinOcclusion = 1, faces = 1;
   double blocks = 1, faceBlocks = 0, rig = 1;
   List<double> sunTint = const [1, 1, 1];
+  List<double>? lampsTint;
   double sunHeight = 0, sunTurn = 0;
   List<double> ambient = const [1, 1, 1], zenith = const [1, 1, 1];
   List<double> water = const [1, 1, 1];
@@ -155,6 +156,8 @@ class VibrantValues {
         rig = number();
       case 'light.lamps':
         lamps = number();
+      case 'light.lamps_tint':
+        lampsTint = tint();
       case 'light.emissive':
         emissive = number();
       case 'light.sky':

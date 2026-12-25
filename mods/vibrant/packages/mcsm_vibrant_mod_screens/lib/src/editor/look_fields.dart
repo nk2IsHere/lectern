@@ -548,6 +548,13 @@ const lookFields = <LookField>[
     most: 16,
     standard: 0,
   ),
+  ColourField(
+    'light.lamps_tint',
+    'Colour of the Scene\'s Lamps',
+    'The factors of the colour of the lights that the scene has itself.',
+    use: _live,
+    most: 2.5,
+  ),
   NumberField(
     'light.lamps',
     'Lamps of the Scene',

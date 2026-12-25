@@ -657,6 +657,9 @@ they never need. Every other set draws with the form 0.
   light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
   `materials.yml` is the share of the lamps' light on a texture, which keeps a sign from looking lit from inside.
+- **The scene's own lamps.** `light.lamps` is their factor and `light.lamps_tint` the factors of their red, green and blue
+  in S2, for a room whose dozens of orange lamps would keep every mood orange (`lightEnvDataHigh`). The sky's lights, the
+  characters' own lights and the lamps of the look keep their colour.
 - **Baked lamps.** A baked place that is far more red than blue and out of the new sun has the light of a lamp.
   `relight.warmth` is the share of it that stays and `relight.lamp_hue` how much more red than blue it must be. Below 0
   all baked light is from lamps, as at a fair at night. The lamps of the table take the place of 65 % of it around them.

@@ -86,6 +86,7 @@ Uint8List _envDataHigh(BuildFrame f) {
     f.lights,
     shadows: f.lightShadows,
     into: mem.envDataScratch,
+    tint: f.builder.surfaceLight?.lampsTint,
   );
   // A scratch of the block's size was written into; else the block was
   // made anew and becomes the scratch.

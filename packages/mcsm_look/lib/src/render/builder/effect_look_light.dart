@@ -107,6 +107,7 @@ double linearLight(double v) => ucrt.powf(v, 2.2);
 /// lightmaps hold among them.
 void fillLookLamps(BuildFrame f, LookInputs i) {
   final l = i.light, all = f.sceneLights, out = l.sources;
+  final tint = f.builder.surfaceLight?.lampsTint;
   var n = 0;
   for (var k = 0; k < all.length && n < LookLight.mostLamps; k++) {
     final e = all[k];
@@ -125,10 +126,12 @@ void fillLookLamps(BuildFrame f, LookInputs i) {
     // The key light can come from where the look has placed its sun.
     final moved = e.type == LightType.directional && l.cascades > 0;
     final d = e.axisZ;
+    final own = e.type == LightType.directional ? null : tint;
     for (var c = 0; c < 3; c++) {
+      final root = own == null ? 1.0 : own[c];
       out
         ..[at + c] = e.position[c]
-        ..[at + 4 + c] = linearLight(e.colour[c]) * lit
+        ..[at + 4 + c] = linearLight(e.colour[c]) * lit * root * root
         ..[at + 8 + c] = moved ? -l.keyDirection[c] : d[c];
     }
     out

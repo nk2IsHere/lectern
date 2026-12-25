@@ -291,6 +291,11 @@ final class SurfaceLight {
   double sun = 1, lamps = 1;
   List<double> ambient = const [1, 1, 1];
 
+  /// The roots of the factors of the red, green and blue of the lamps that the
+  /// scene has itself, or null as they are. The characters' own lights, the lamps of the
+  /// look and the lights of the sky keep their colour.
+  List<double>? lampsTint;
+
   /// The factors of the key light's red, green and blue, up to 2, and of the
   /// lights of a character's rig, up to 2.
   List<double> sunTint = const [1, 1, 1];

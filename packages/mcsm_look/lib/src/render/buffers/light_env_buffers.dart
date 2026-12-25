@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+import '../builder/lamp_budget.dart' show LampShare;
 import '../constant_block.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
@@ -72,12 +73,15 @@ class KeyShadow {
 /// BufferLightEnvData_High: the listed lights' records at their slots
 /// (position and radius, direction and cone, colour, shadow placement,
 /// shadow matrices). [shadows] gives a light's shadow by name; scalars the
-/// exe leaves alone (unused slots, a point light's direction) stay zero.
+/// exe leaves alone (unused slots, a point light's direction) stay zero. A look
+/// gives the scene's own lamps a [tint],
+/// the roots of its factors.
 Uint8List lightEnvDataHigh(
   Map<String, BufferMember> members,
   LightFrame frame, {
   Map<String, LightShadow> shadows = const {},
   Uint32List? into,
+  List<double>? tint,
 }) {
   // Into [into] when it fits (zeroed first), the caller's scratch.
   final n = blockSize(members);
@@ -99,17 +103,35 @@ Uint8List lightEnvDataHigh(
         floatToHalf(ucrt.r32(ucrt.r32(1 / l.radius) * sign)) |
         floatToHalf(l.falloff) << 16;
     final gamma = ucrt.r32(1.1);
+    var r = ucrt.powf(l.colour[0], gamma);
+    var g = ucrt.powf(l.colour[1], gamma);
+    var b = ucrt.powf(l.colour[2], gamma);
+    var lit = ucrt.r32(l.intensity * l.dimmer);
+    if (tint != null && l is! LampShare && l.groups & 1 != 0) {
+      // The shader squares the colour, whose bytes end at 1. What is above that
+      // goes into the strength.
+      r *= tint[0];
+      g *= tint[1];
+      b *= tint[2];
+      var most = r > g ? r : g;
+      if (b > most) most = b;
+      if (most > 1) {
+        r /= most;
+        g /= most;
+        b /= most;
+        lit *= most * most;
+      }
+    }
     out[col + s] =
-        _byte(ucrt.powf(l.colour[0], gamma)) |
-        _byte(ucrt.powf(l.colour[1], gamma)) << 8 |
-        _byte(ucrt.powf(l.colour[2], gamma)) << 16 |
+        _byte(r) |
+        _byte(g) << 8 |
+        _byte(b) << 16 |
         _byte(ucrt.r32(l.opacity * l.dimmer)) << 24;
     out[col + s + 1] =
         _byte(l.nprThresholds[0]) |
         _byte(l.nprThresholds[1]) << 8 |
         _byte(l.nprThresholds[2]) << 16 |
         _byte(l.nprBanding) << 24;
-    final lit = ucrt.r32(l.intensity * l.dimmer);
     out[col + s + 2] =
         floatToHalf(ucrt.r32(lit * l.diffuse)) |
         floatToHalf(ucrt.r32(lit * l.specular)) << 16;

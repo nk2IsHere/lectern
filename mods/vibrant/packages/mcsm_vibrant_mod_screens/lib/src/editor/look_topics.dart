@@ -250,6 +250,7 @@ const lookTopics = [
     ],
     more: [
       'light.lamps',
+      'light.lamps_tint',
       'relight.lamps',
       'relight.reach',
       'light.emissive',

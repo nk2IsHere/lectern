@@ -1,5 +1,6 @@
 // The values of the look per material, read from the mod's
 // look/materials.yml, and the light per scene of its look/scenes.yml.
+import 'dart:math' as math;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:yaml/yaml.dart';
 
@@ -392,6 +393,10 @@ SurfaceLight _surfaceLight(VibrantValues v, List<double> tint) => SurfaceLight()
   ..sunHeight = v.sunHeight
   ..sunTurn = v.sunTurn
   ..lamps = v.lamps
+  ..lampsTint = switch (v.lampsTint) {
+    null => null,
+    final t => [for (final c in t) math.sqrt(c < 0 ? 0 : c)],
+  }
   ..ambient = [for (var i = 0; i < 3; i++) v.ambient[i] * tint[i]]
   ..emissive = v.emissive
   ..zenith = v.skyPaint.tinted(v.zenith, v.skyPaint.zenith, 1)
