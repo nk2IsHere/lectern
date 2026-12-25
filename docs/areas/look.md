@@ -1100,11 +1100,10 @@ programs, while another scene shows.
   destroyed fair 5.3 and 11.2 ms, attack on Redstonia 5.9 and 15.4 ms, Beacon Town 5.7 and 10.0 ms. `fog.smoke`,
   `fog.lamp_shafts`, `fog.density` or the squares of light at 0 change it by at most 0.4 ms. In Redstonia the slowest 5 %
   of the frames take 16.9 ms, more than a frame at 60 Hz has. Not measured: the parts that make up the rest.
-- Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The panes of
-  `adv_snowyVillagePalace` turn the teal night behind them grey, and with the shipped light on them they do not. The
-  walls of `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The
-  painted shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp
-  lights the background in some runs and not in others, six seconds into the scene.
+- Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The walls of
+  `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The painted
+  shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp lights
+  the background in some runs and not in others, six seconds into the scene.
 - On the first visit to a scene the bounce light comes 2 to more than 13 seconds after the opening, by the load of the
   machine, and takes up to 17 % of a room's brightness (`adv_magnusCourtyard`, `adv_orderHallTreasureRoom`). Stills of a
   scene that has no cells in the cache yet thus differ from run to run.
