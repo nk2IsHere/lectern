@@ -29,6 +29,7 @@ uniform Lamps {
 uniform texture2DArray lampShadows;
 // The colour and the depth of the glass beside the near map
 uniform texture2D glassColour;
+uniform texture2D fogReach;
 #else
 // The scene's local lights as LookLight.list holds them.
 uniform LightList {
@@ -49,6 +50,7 @@ uniform textureBuffer lightGridSlices;
 // The colour and the depth of the glass in a square per cascade, one texel in
 // a frame without glass
 uniform texture2D glassColour;
+uniform texture2D fogReach;
 #endif
 
 layout(rgba16f) uniform image3D scatter;
@@ -421,6 +423,12 @@ void main() {
   vec2 uv = (vec2(id.xy) + 0.5) / vec2(grid.xy);
   vec2 ndc = uv * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
   float n = float(grid.z);
+  // Two slices behind the farthest thing in and around its column a froxel has
+  // no light. The mark is far enough below zero to show in a blend with others.
+  if (float(id.z) > fogSlice(texelFetch(fogReach, id.xy, 0).x) * n + 2.0) {
+    imageStore(scatter, id, vec4(0.0, 0.0, 0.0, HIDDEN));
+    return;
+  }
   float from = fogDepth(float(id.z) / n), to = fogDepth(float(id.z + 1) / n);
   float middle = fogDepth((float(id.z) + 0.5) / n);
   vec3 ray = cb0.forward.xyz + ndc.x * cb0.right.xyz + ndc.y * cb0.up.xyz;
@@ -436,8 +444,8 @@ void main() {
                      max(z, 1e-4) * 0.5 + 0.5, fogSlice(z));
     bool held = z > 0.0 && all(greaterThanEqual(at, vec3(0.0))) && all(lessThanEqual(at, vec3(1.0)));
     if (held) last = textureLod(sampler3D(history, s0), at, 0.0);
-    // A new target holds any bits.
-    if (!held || any(isnan(last)) || !all(lessThan(abs(last), vec4(1000.0)))) keep = 0.0;
+    // A new target holds any bits, and a froxel that was hidden no light.
+    if (!held || last.a < 0.0 || any(isnan(last)) || !all(lessThan(abs(last), vec4(1000.0)))) keep = 0.0;
   }
 
   vec3 place = placeInFroxel(uvec3(id));

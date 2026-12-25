@@ -1,6 +1,7 @@
 // The rows of the look in the Graphics tab, and its pipeline states, which the
 // player makes as soon as the look is on.
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show Widget;
@@ -13,6 +14,18 @@ import 'editor/look_editor.dart';
 
 /// The settings of the look. Its options show while it is on.
 class VibrantSettings extends UiSettingsExtension {
+  VibrantSettings({int Function()? screenLines})
+    : _screenLines = screenLines ?? _linesOfScreen;
+
+  /// The lines of the screen that the window is on.
+  final int Function() _screenLines;
+
+  static int _linesOfScreen() {
+    final views = PlatformDispatcher.instance.views;
+    final height = views.isEmpty ? 0 : views.first.display.size.height.round();
+    return height > 0 ? height : 1080;
+  }
+
   static const _most = 200;
 
   VibrantStates? _states;
@@ -62,7 +75,8 @@ class VibrantSettings extends UiSettingsExtension {
 
   /// The row of the presets. A mix of values that no preset has reads Custom.
   UiSetting _presetRow(UiOptions options) {
-    final now = VibrantPreset.of(options.prefs);
+    final lines = _screenLines();
+    final now = VibrantPreset.of(options.prefs, lines);
     return UiSettingChoice(
       'vibrantPreset',
       'Quality',
@@ -75,14 +89,13 @@ class VibrantSettings extends UiSettingsExtension {
       onChanged: (i) {
         if (i >= VibrantPreset.values.length) return;
         for (final key in VibrantPreset.keys) {
-          options.setPref(key, VibrantPreset.values[i][key]);
+          options.setPref(key, VibrantPreset.values[i].valueOf(key, lines));
         }
       },
       description:
           'Sets Render Scale and the options below for the speed of your '
-          'graphics card. Low and Medium draw the 3D scenes at a lower '
-          'resolution and scale them up, menus and text stay sharp. Ultra is '
-          'for fast cards. The default is High.',
+          'graphics card. On a large screen all but Ultra draw the 3D scenes '
+          'at a lower resolution and scale them up. Menus and text stay sharp.',
     );
   }
 

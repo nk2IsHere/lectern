@@ -24,7 +24,7 @@ void main() {
     last = end;
     ivec3 at = ivec3(id, k);
     vec4 v = texelFetch(sampler3D(scatter, s0), at, 0);
-    float x = v.a * thick;
+    float x = max(v.a, 0.0) * thick;
     // The mean of the share over the slice. The series holds for thin air,
     // where the difference of the exponential has no digits left.
     float mean = x < 0.01 ? 1.0 - 0.5 * x : (1.0 - exp(-x)) / x;

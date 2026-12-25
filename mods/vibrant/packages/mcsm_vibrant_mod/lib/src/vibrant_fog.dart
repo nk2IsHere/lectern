@@ -28,7 +28,11 @@ class VibrantFog {
   /// The froxels along x, y and depth at medium and at high.
   static const medium = (160, 90, 64), high = (240, 135, 96);
 
-  (int, int, int)? _size = medium;
+  /// The width of a view in pixels from which on the grid has its full size. A
+  /// froxel as small as a few pixels shows nothing more.
+  static const _fullWidth = 1920;
+
+  (int, int, int)? _size = medium, _grid;
   bool _writable = true;
 
   /// False until a frame has filled the grid, which holds the froxels of
@@ -77,6 +81,7 @@ class VibrantFog {
     // Another option keeps the light that the last frames have gathered.
     if (!identical(size, _size)) _filled = false;
     _size = size;
+    _grid = null;
   }
 
   /// Whether the frames have the fog.
@@ -97,7 +102,7 @@ class VibrantFog {
       f.light.fogStart,
       f.light.fogOpacity,
     );
-    final (w, h, d) = size;
+    final (w, h, d) = _gridOf(f);
     final scatter = f.volume('fogScatter', w, h, d, format);
     final history = f.volume('fogHistory', w, h, d, format);
     volumeOf(f);
@@ -107,6 +112,7 @@ class VibrantFog {
       ..[0] = _columns[0] = (w + 7) ~/ 8
       ..[1] = _columns[1] = (h + 7) ~/ 8
       ..[2] = d;
+    _reachOf(f, w, h);
     if (list == null) {
       f.dispatch(
         'fogInject',
@@ -121,7 +127,8 @@ class VibrantFog {
           ..['sunNear'] = f[FrameInput.sunNear]!
           ..['sunFar'] = f[FrameInput.sunFar]!
           ..['lampShadows'] = f[FrameInput.lampShadows]!
-          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass,
+          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass
+          ..['fogReach'] = _reach,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     } else {
@@ -138,7 +145,8 @@ class VibrantFog {
           ..['shadowCascades'] = f[FrameInput.shadowCascades]!
           ..['lightGrid'] = f[FrameInput.lightGrid]!
           ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!
-          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass,
+          ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass
+          ..['fogReach'] = _reach,
         storage: _injectStorage..['scatter'] = f.image('fogScatter'),
       );
     }
@@ -159,9 +167,50 @@ class VibrantFog {
 
   /// The volume with the sum of the air that [add] fills.
   TargetTexture volumeOf(LookInputs f) {
-    final (w, h, d) = _size!;
+    final (w, h, d) = _gridOf(f);
     return f.volume(LookInputs.air, w, h, d, format);
   }
+
+  /// The froxels of the grid for the view of [f].
+  (int, int, int) _gridOf(LookInputs f) {
+    final (w, h, d) = _size!;
+    final had = _grid;
+    final width = f.width < _fullWidth ? f.width * w ~/ _fullWidth : w;
+    if (had != null && had.$1 == width) return had;
+    _filled = false;
+    // alloc: a change of the view's size or of the option
+    return _grid = (width, (width * h / w).ceil(), d);
+  }
+
+  /// Adds the passes that find how far the view shows the air of each of the [w]
+  /// by [h] columns.
+  void _reachOf(LookInputs f, int w, int h) {
+    final columns = f.storage('fogColumns', w, h, 'R32_FLOAT');
+    _reach = f.storage('fogReach', w, h, 'R32_FLOAT');
+    f
+      ..dispatch(
+        'fogReach',
+        'Vibrant/fog_reach.comp',
+        _columns,
+        blocks: _blocks,
+        textures: _reachTextures..['depth'] = f[FrameInput.depth]!,
+        storage: _reachStorage..['fogColumns'] = f.image('fogColumns'),
+      )
+      ..dispatch(
+        'fogReachWide',
+        'Vibrant/fog_reach_wide.comp',
+        _columns,
+        blocks: _blocks,
+        textures: _wideTextures..['fogColumns'] = columns,
+        storage: _wideStorage..['fogReach'] = f.image('fogReach'),
+      );
+  }
+
+  late TextureRef _reach;
+  final _reachTextures = <String, TextureRef>{};
+  final _wideTextures = <String, TextureRef>{};
+  final _reachStorage = <String, StorageRef>{};
+  final _wideStorage = <String, StorageRef>{};
 
   /// The bytes of [rows], one view while they are the same object.
   Uint8List _bytesOf(Float32List rows) {
@@ -227,6 +276,7 @@ class VibrantFog {
     b
       ..[3] = c.near
       ..[7] = c.far
+      ..[15] = f.displayValues ? 1 : 0
       ..[19] = keep
       ..[32] = w.toDouble()
       ..[33] = h.toDouble()

@@ -9,7 +9,7 @@ uniform Fog {
   vec4 right;
   // xyz the up axis times the tangent of half the angle of view
   vec4 up;
-  // xyz the view direction
+  // xyz the view direction, w 1 for a scene whose depth is 0 at the near plane
   vec4 forward;
   // The camera of the last frame. The axes are divided by their tangents.
   // w of the first the share of the last frame in a froxel, w of the others
@@ -65,6 +65,9 @@ uniform Fog {
   // the air hides what is behind it
   vec4 across;
 } cb0;
+
+// The density of a froxel that nobody sees (fog_reach.comp)
+const float HIDDEN = -1000.0;
 
 float fogDepth(float t) {
   return cb0.depth.x * exp(t * cb0.depth.z);

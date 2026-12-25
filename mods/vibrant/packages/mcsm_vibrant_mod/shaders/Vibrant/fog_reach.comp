@@ -1,0 +1,30 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// The farthest depth that the view shows in each column of the froxel grid.
+// Nobody sees the air behind it, which is more than half of the grid in most
+// shots.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "Vibrant/bodies/fog_block.glsl"
+
+uniform texture2D depth; // t0
+uniform sampler s0;
+
+layout(r32f) uniform writeonly image2D fogColumns;
+
+void main() {
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(id, ivec2(cb0.grid.xy)))) return;
+  vec2 size = cb0.image.xy, column = size / cb0.grid.xy;
+  vec2 from = floor(vec2(id) * column), to = ceil(vec2(id + 1) * column);
+  // 1 at the near plane. The depth of a scene of display values is 0 there.
+  float least = 1.0;
+  for (float y = from.y + 1.0; y < to.y + 1.0; y += 2.0) {
+    for (float x = from.x + 1.0; x < to.x + 1.0; x += 2.0) {
+      vec4 d = textureGather(sampler2D(depth, s0), vec2(x, y) / size);
+      d = mix(d, 1.0 - d, cb0.forward.w);
+      least = min(least, min(min(d.x, d.y), min(d.z, d.w)));
+    }
+  }
+  float near = cb0.camera.w, far = cb0.right.w;
+  imageStore(fogColumns, id, vec4(far * near / (least * (far - near) + near)));
+}

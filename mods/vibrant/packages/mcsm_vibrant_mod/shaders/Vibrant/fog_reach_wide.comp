@@ -1,0 +1,21 @@
+#version 460
+#extension GL_EXT_samplerless_texture_functions : require
+// The farthest depth of a column and of those around it (fog_reach.comp). A
+// pixel takes its air from the blend of the columns beside it.
+layout(local_size_x = 8, local_size_y = 8) in;
+#include "Vibrant/bodies/fog_block.glsl"
+
+uniform texture2D fogColumns; // t0
+
+layout(r32f) uniform writeonly image2D fogReach;
+
+void main() {
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy), last = ivec2(cb0.grid.xy) - 1;
+  if (any(greaterThan(id, last))) return;
+  float most = 0.0;
+  for (int i = 0; i < 9; i++) {
+    ivec2 at = clamp(id + ivec2(i % 3, i / 3) - 1, ivec2(0), last);
+    most = max(most, texelFetch(fogColumns, at, 0).x);
+  }
+  imageStore(fogReach, id, vec4(most));
+}

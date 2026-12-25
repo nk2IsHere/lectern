@@ -86,11 +86,11 @@ void main() {
 
   test('the passes bind what their programs declare', () {
     final plain = _Frames().next();
-    expect(plain.passes, hasLength(3));
+    expect(plain.passes, hasLength(5));
     final shaped = (_Frames()..values.shafts = 3).next();
-    expect(shaped.passes, hasLength(3));
+    expect(shaped.passes, hasLength(5));
     final hazy = _Frames().next(haze: true);
-    expect(hazy.passes, hasLength(3));
+    expect(hazy.passes, hasLength(5));
     for (final p in [...plain.passes, ...shaped.passes, ...hazy.passes]) {
       final (id, r) = switch (p) {
         DispatchPlan() => (p.shader, p.resources),
