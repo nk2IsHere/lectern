@@ -1879,18 +1879,18 @@ adv_skylandTownDestroyed:
     ambient: 0.06
     hides: 0.3
     distance: 200
-    sky: 0.2
+    sky: 0
     lamp_shafts: 0.7
     colour: [1.0, 0.42, 0.25]
   sky:
     share: 0.92
-    scene_light: 0.1
+    scene_light: 0.07
     haze: 0
     zenith: [0.005, 0.003, 0.034]
-    horizon: [0.135, 0.017, 0.021]
-    blend: 0.22
-    warm: [0.42, 0.08, 0.008]
-    warm_width: 100
+    horizon: [0.19, 0.018, 0.026]
+    blend: 0.19
+    warm: [0.85, 0.15, 0.008]
+    warm_width: 85
     warm_share: 0.8
     disc: [1.0, 0.22, 0.1]
     cloud_sun: [0.10, 0.028, 0.025]
