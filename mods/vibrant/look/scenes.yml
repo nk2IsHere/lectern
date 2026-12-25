@@ -1874,7 +1874,8 @@ adv_skylandTown:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
-# The end of Sky City: a thunderstorm at night. The burning city below lights the smoke, the sky itself stays dark.
+# The end of Sky City: a thunderstorm at night. The burning city lights the smoke in the abyss and sends embers up into
+# the rain, the sky itself stays dark.
 adv_skylandTownDestroyed:
   mood: moon_night
   bloom: {core: 0.8, glow: 1.8, white: 0.5}
@@ -1882,11 +1883,11 @@ adv_skylandTownDestroyed:
   exposure: {compensation: 0.05}
   light: {blocks: 0.09, faces_blocks: 0.25, rig: 1.1}
   fog:
-    ambient: 2.2
+    ambient: 2.0
     colour: [1.0, 0.2, 0.05]
-    density: 0.026
+    density: 0.032
     distance: 200
-    height_falloff: 0.32
+    height_falloff: 0.3
     hides: 0.5
     lamp_shafts: 0.7
     lamps: 2.4
@@ -1894,6 +1895,20 @@ adv_skylandTownDestroyed:
     smoke: 1
     start: 5
     sun: 0
+    flash: 0.25
+    base: -7
+  weather:
+    embers: 0.5
+    embers_colour: [3.0, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.4
+    dust_colour: [0.1, 0.06, 0.05]
+    rain: 0.85
+    rain_colour: [0.1, 0.13, 0.24]
+    rain_length: 0.85
+    wind_speed: 8
+    wind_direction: 90
+    gusts: 0.5
   sky:
     blend: 0.35
     cloud_shade: [0.004, 0.005, 0.01]
@@ -1903,8 +1918,8 @@ adv_skylandTownDestroyed:
     horizon: [0.002, 0.012, 0.066]
     scene_light: 0.07
     share: 0.92
-    warm: [0.6, 0.05, 0.003]
-    warm_height: 0.01
+    warm: [0.36, 0.031, 0.003]
+    warm_height: 0.02
     warm_share: 0.88
     warm_width: 75
     zenith: [0.0008, 0.0022, 0.018]
