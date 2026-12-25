@@ -127,7 +127,9 @@ final class SkyPaint {
   }) {
     if (sceneLight > 0) {
       final by = _grey(r, g, b) / sceneLight;
-      _factor.fillRange(0, 3, by > _most ? _most : by);
+      for (var i = 0; i < 3; i++) {
+        _factor[i] = by > _most ? _most : by;
+      }
       return;
     }
     final o = _openings[scene] ?? _open(scene);

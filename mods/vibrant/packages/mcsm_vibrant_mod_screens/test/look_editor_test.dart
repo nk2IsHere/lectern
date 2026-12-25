@@ -231,6 +231,7 @@ void main() {
       'exposure.key', 'exposure.lowest', 'exposure.highest', //
       'exposure.brighter', 'exposure.darker', //
       'fog.largest_lamp', 'fog.beam_from', //
+      'sky.scene_light', //
       'bounce.ambient', 'bounce.fade', 'bounce.lamps', 'bounce.baked', //
       'bounce.whiten', 'bounce.zenith', 'bounce.horizon', //
       'bounce.ground', 'bounce.day', 'bounce.box', 'bounce.view', //
