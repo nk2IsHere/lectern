@@ -9,12 +9,17 @@ const _values = '../../look';
 
 /// Frames of a look over targets of the test's own.
 class _Frames {
-  _Frames(Map<String, Object?> prefs, {this.displayValues = false}) {
+  _Frames(
+    Map<String, Object?> prefs, {
+    this.displayValues = false,
+    this.scene = 'adv_beaconTown',
+  }) {
     look.optionsChanged(prefs);
   }
 
   final look = VibrantLook(_values).open();
   final bool displayValues;
+  final String scene;
   final inputs = LookInputs();
   final slots = FrameSlots();
   final screens = DrawKeep();
@@ -35,7 +40,7 @@ class _Frames {
       ..begin(
         c,
         frame: _frame++,
-        scene: 'adv_beaconTown.scene',
+        scene: '$scene.scene',
         camera: CameraState(
           agent: 'cam',
           keys: (k) => null,
@@ -117,7 +122,9 @@ void main() {
 
   test('lamps end at white but in the extended range', () {
     for (final (extended, most) in [(false, 1.1), (true, 6.0)]) {
-      final frames = _Frames(const {})..inputs.extendedRange = extended;
+      // A scene whose lamps have a core.
+      final frames = _Frames(const {}, scene: 'adv_townFair')
+        ..inputs.extendedRange = extended;
       final plan = frames.next();
       final draw = (plan.passes.last as RenderPassPlan).draws.single;
       expect(draw.pixel, 'Vibrant/compose_glow.frag');
