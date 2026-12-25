@@ -86,9 +86,9 @@ adv_arenaWalls:
     faces: 0.1
     faces_tint: 0
   weather:
-    dust: 0.4
+    dust: 0.68
     dust_colour: [0.4, 0.26, 0.15]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 2
     wind_direction: 80
@@ -122,9 +122,9 @@ adv_badlandsMaze:
     faces: 0.2
     faces_tint: 0
   weather:
-    dust: 0.5
+    dust: 0.85
     dust_colour: [0.42, 0.2, 0.13]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 5
     wind_direction: 80
@@ -160,9 +160,9 @@ adv_badlandsOutskirts:
     faces: 0.35
     faces_tint: 0
   weather:
-    dust: 0.4
+    dust: 0.68
     dust_colour: [0.6, 0.3, 0.16]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 4
     wind_direction: 80
@@ -196,9 +196,9 @@ adv_badlandsTown:
     faces: 0.2
     faces_tint: 0
   weather:
-    dust: 0.45
+    dust: 0.765
     dust_colour: [0.7, 0.4, 0.2]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 5
     wind_direction: 80
@@ -254,9 +254,9 @@ adv_badlandsTownExcavated:
     faces: 0.03
     faces_tint: 0
   weather:
-    dust: 0.35
+    dust: 0.595
     dust_colour: [0.16, 0.12, 0.16]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 3
     wind_direction: 80
@@ -292,9 +292,9 @@ adv_badlandsTownExcavatedDawn:
     faces: 0.35
     faces_tint: 0
   weather:
-    dust: 0.35
+    dust: 0.595
     dust_colour: [0.6, 0.3, 0.2]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 3
     wind_direction: 80
@@ -471,10 +471,10 @@ adv_beaconTownDamaged:
   weather:
     embers: 0.35
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.5
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -639,10 +639,10 @@ adv_beaconTownTwisted:
   weather:
     embers: 0.3
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.5
     dust_colour: [0.16, 0.05, 0.05]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -712,10 +712,10 @@ adv_beaconTownTwistedNight:
   weather:
     embers: 0.25
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.4
     dust_colour: [0.1, 0.05, 0.07]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 2.5
     wind_direction: 70
@@ -878,9 +878,9 @@ adv_creepyMansionExterior:
     faces_tint: 0
     most: 3.5
   weather:
-    embers: 0.07
-    embers_colour: [0.7, 1.4, 0.35]
-    embers_size: 0.03
+    embers: 0.17
+    embers_colour: [1.05, 2.1, 0.52]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -919,7 +919,7 @@ adv_creepyMansionGraveyard:
     ground: [0.002, 0.0006, 0.002]
     faces: 0.05
     faces_tint: 0
-  weather: {rain: 0.8, rain_colour: [0.09, 0.13, 0.14], rain_length: 0.8, wind_speed: 6, wind_direction: 75, gusts: 0.5}
+  weather: {dust: 0.2, dust_colour: [0.16, 0.12, 0.2], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Dining room at night. Almost cosy at the fire, with the dark right behind the chairs.
 adv_creepyMansionInterior:
   mood: lamp_room
@@ -1018,9 +1018,9 @@ adv_creepyMansionSwampTile:
     faces: 0.03
     faces_tint: 0
   weather:
-    embers: 0.09
-    embers_colour: [0.7, 1.5, 0.3]
-    embers_size: 0.03
+    embers: 0.22
+    embers_colour: [1.05, 2.25, 0.45]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -1055,9 +1055,9 @@ adv_ellieCourtyard:
     faces: 0.35
     faces_tint: 0
   weather:
-    dust: 0.35
+    dust: 0.595
     dust_colour: [0.55, 0.27, 0.12]
-    dust_size: 0.03
+    dust_size: 0.036
     dust_fall: 0.05
     wind_speed: 3.5
     wind_direction: 80
@@ -1314,9 +1314,9 @@ adv_farlandsSwamp:
     faces: 0.4
     faces_tint: 0.4
   weather:
-    embers: 0.1
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.24
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -1392,10 +1392,10 @@ adv_forestChasm:
   weather:
     embers: 0.4
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.55
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 4
     wind_direction: 70
@@ -1449,10 +1449,10 @@ adv_forestTile:
   weather:
     embers: 0.35
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.5
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 4
     wind_direction: 70
@@ -1559,9 +1559,9 @@ adv_jungleFortressNight:
     faces: 0.2
     faces_tint: 0
   weather:
-    embers: 0.1
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.24
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -1645,10 +1645,10 @@ adv_magnusCourtyard:
   weather:
     embers: 0.35
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.4
     dust_colour: [0.09, 0.09, 0.06]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 2.5
     wind_direction: 70
@@ -1938,10 +1938,10 @@ adv_prisonMaze:
   weather:
     embers: 0.12
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.35
     dust_colour: [0.16, 0.07, 0.05]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 2
     wind_direction: 70
@@ -2453,10 +2453,10 @@ adv_sorenCourtyard104Destroyed:
   weather:
     embers: 0.25
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.4
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -2639,10 +2639,10 @@ adv_sorenValley:
   weather:
     embers: 0.08
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.3
     dust_colour: [0.12, 0.07, 0.06]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -2683,19 +2683,16 @@ adv_sorenValley104:
     faces: 0.12
     faces_tint: 0
   weather:
-    rain: 0.6
-    rain_colour: [0.1, 0.13, 0.24]
-    rain_length: 0.8
-    wind_speed: 5
-    wind_direction: 75
-    gusts: 0.5
-    embers: 0.15
+    embers: 0.3
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
-    dust: 0.3
+    embers_size: 0.038
+    dust: 0.5
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The valley as a field of ruins after the fight, evening. Relief that turns into grief.
 adv_sorenValleyDestroyed:
   mood: last_light
@@ -2743,10 +2740,10 @@ adv_sorenValleyDestroyed:
   weather:
     embers: 0.3
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.5
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -2874,9 +2871,9 @@ adv_templeHubDusk:
     faces: 0.15
     faces_tint: 0
   weather:
-    embers: 0.05
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.12
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -2937,9 +2934,9 @@ adv_templeHubNight:
     faces: 0.15
     faces_tint: 0
   weather:
-    embers: 0.06
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.14
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -3180,10 +3177,10 @@ adv_towerTwisted:
   weather:
     embers: 0.15
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.35
     dust_colour: [0.1, 0.05, 0.07]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 4
     wind_direction: 70
@@ -3342,10 +3339,10 @@ adv_townFairDestroyed:
   weather:
     embers: 0.4
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.5
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70
@@ -3397,9 +3394,9 @@ adv_underneathAdminCabin:
     emissive: 1.2
   fog: {density: 0.001, start: 8, lamps: 3, lamp_shafts: 0.4}
   weather:
-    embers: 0.05
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.12
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -3436,9 +3433,9 @@ adv_underneathFredTown:
     emissive: 1.6
   fog: {density: 0.0012, start: 8, lamps: 4, lamp_shafts: 0.4}
   weather:
-    embers: 0.06
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.14
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -3620,9 +3617,9 @@ adv_wilderness:
   relight: {toward: [0.984, 0.116, -0.131], sun: [1.541, 1.018, 0.598]}
   fog: {sun: 1.046}
   weather:
-    embers: 0.06
-    embers_colour: [1.1, 1.7, 0.25]
-    embers_size: 0.03
+    embers: 0.14
+    embers_colour: [1.65, 2.55, 0.38]
+    embers_size: 0.036
     embers_rise: 0.06
     wind_speed: 0.25
     gusts: 0.6
@@ -3688,10 +3685,10 @@ adv_wildernessTile:
   weather:
     embers: 0.25
     embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.045
+    embers_size: 0.038
     dust: 0.45
     dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.045
+    dust_size: 0.04
     dust_fall: 0.35
     wind_speed: 3
     wind_direction: 70

@@ -910,6 +910,8 @@ once (`lastRight.w` and the two after it in `bodies/fog_block.glsl`).
 The section `weather` of a mood or of a scene puts particles into the air (`vibrant_weather.dart`,
 `bodies/weather.glsl`). It is off by default, and a frame without it has no pass of it. `default.yml` explains the
 values.
+Rain is in the scenes in which the game rains, snow in the snowy ones, embers and ash where something burns or lava
+stands. Slow green embers are fireflies (`embers_rise`), and dust that falls faster is snow or petals (`dust_fall`).
 
 - **Particles.** `embers` rise, flicker and go out, `dust` drifts sideways and `rain` falls as streaks of texels. One
   instanced draw has all three. They are hard squares in whole steps of brightness. The wind of `wind_speed`,
@@ -1163,10 +1165,12 @@ programs, while another scene shows.
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.
   Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
-- The weather of the vibrant look was compiled for Metal and Vulkan and tested by its plans alone. Not checked: any frame
-  of the game, the GPU time and the values for `adv_skylandTownDestroyed`. The list of drawing states
-  (`mods/vibrant/look/states.json`) does not have its draws yet. Rain falls under a roof too. A particle behind a pane
-  of glass or behind water is drawn over it, as these write no depth. The depth of field does not know the particles.
+- The weather of the vibrant look was looked at in frames of 89 scenes on Vulkan and in motion in
+  `adv_skylandTownDestroyed`. Not checked: the GPU time, Metal and eight scenes without a route of their own, such as
+  `adv_farlandsMazeExterior` and `adv_theNetherTrainTile`. The list of drawing states (`mods/vibrant/look/states.json`)
+  does not have its draws yet. Rain falls under a roof too, thus a scene that starts in a room has none, such as
+  `adv_creepyMansionGraveyard`. A particle behind a pane of glass or behind water is drawn over it, as these write no
+  depth. The depth of field does not know the particles.
 - The fog of the vibrant look: blended custom surfaces, such as beams of light and the armor of creepers, take no fog at
   their own depth, as the cook writes their programs. It needs a second set of library forms. Season One's blended draws
   take the air of the surface behind them. The fog stops growing at the end of its grid, 150 metres from the camera.
