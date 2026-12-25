@@ -170,6 +170,10 @@ final class SkyPaint {
     }
   }
 
+  /// The brightness of the scene's light on its own dome in this frame as a
+  /// factor of the one for which this sky was made. Lightning raises it.
+  double get light => _grey(_factor[0], _factor[1], _factor[2]);
+
   /// Whether the scene has given its dome no light since it opened, in the mood
   /// of a day. What lights the original sky is unknown then, and the look leaves
   /// that sky alone. A night's mood paints a black sky blue.

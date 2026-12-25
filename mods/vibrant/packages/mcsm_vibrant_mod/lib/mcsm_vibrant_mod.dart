@@ -26,6 +26,8 @@ export 'src/vibrant_look.dart';
 export 'src/vibrant_sky.dart';
 export 'src/vibrant_states.dart';
 export 'src/vibrant_values.dart';
+export 'src/vibrant_weather.dart';
+export 'src/weather_values.dart';
 
 /// The mod's folder, or null when the game folder does not point to it with
 /// its `vibrant.yml`.

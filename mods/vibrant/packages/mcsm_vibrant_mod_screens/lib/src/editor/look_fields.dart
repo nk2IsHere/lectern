@@ -1,4 +1,5 @@
 // The values that the look's editor shows, with their names and ranges.
+import 'weather_fields.dart';
 
 /// The scenes that a value acts in. The light of the older games' scenes is
 /// baked into their textures, and the look relights them.
@@ -89,6 +90,7 @@ const _live = FieldUse.live, _baked = FieldUse.baked;
 
 /// Every value of the editor.
 const lookFields = <LookField>[
+  ...weatherFields,
   NumberField(
     'light.sun_height',
     'Height',
@@ -348,6 +350,14 @@ const lookFields = <LookField>[
     'Fog Brightness',
     'The light from all sides in the air. At 0 the fog only darkens.',
     most: 6,
+    standard: 0,
+  ),
+  NumberField(
+    'fog.flash',
+    'Lightning in the Fog',
+    'The share by which the light of the scene\'s sky, such as lightning, '
+        'lights the fog, the dust and the rain.',
+    most: 1,
     standard: 0,
   ),
   NumberField(

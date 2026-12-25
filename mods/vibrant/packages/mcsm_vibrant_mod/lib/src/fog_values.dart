@@ -6,6 +6,10 @@ import 'dart:math' as math;
 class FogValues {
   double density = 0, sceneShare = 0, heightFalloff = 0, distance = 100;
   double sky = 1, ambient = 0;
+
+  /// The share by which [ambient] follows the light that the scene gives its
+  /// sky, up to 1.
+  double flash = 0;
   double sun = 0, whiten = 0, anisotropy = 0;
   List<double> sunTint = const [1, 1, 1];
   double lamps = 0, largest = 60;
@@ -62,6 +66,8 @@ class FogValues {
         sky = value;
       case 'ambient':
         ambient = value;
+      case 'flash':
+        flash = value.clamp(0, 1);
       case 'sun':
         sun = value;
       case 'clear':
@@ -97,6 +103,10 @@ class FogValues {
     }
     return true;
   }
+
+  /// The factor of [ambient] in a frame whose scene gives its sky [light] times
+  /// the light for which the look's sky was made.
+  double lit(double light) => 1 + flash * (light - 1);
 
   /// The part [i] of the colour that air of [colour] has in the light [light].
   /// The further the colour is from grey, the less it takes of the hue of the

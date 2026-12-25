@@ -461,6 +461,12 @@ void main() {
                              phase(dot(cb0.beamDirection.xyz, view)));
   }
   vec4 now = vec4(light * density, density * cb0.across.w);
-  if (keep > 0.0) now = mix(now, last, keep);
+  if (keep > 0.0) {
+    // A flash of lightning is over before the history has faded. The light of
+    // the last frames changes with it at once.
+    vec3 gained = vec3(cb0.lastRight.w, cb0.lastUp.w, cb0.lastForward.w);
+    last.rgb = max(last.rgb + gained * density, vec3(0.0));
+    now = mix(now, last, keep);
+  }
   imageStore(scatter, id, now);
 }
