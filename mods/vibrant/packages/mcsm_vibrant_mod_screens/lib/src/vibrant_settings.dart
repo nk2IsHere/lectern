@@ -94,8 +94,9 @@ class VibrantSettings extends UiSettingsExtension {
       },
       description:
           'Sets Render Scale and the options below for the speed of your '
-          'graphics card. On a large screen all but Ultra draw the 3D scenes '
-          'at a lower resolution and scale them up. Menus and text stay sharp.',
+          'graphics card. Low suits laptops and Ultra fast desktop cards. On a '
+          'large screen all but Ultra draw the 3D scenes at a lower resolution '
+          'and scale them up. Menus and text stay sharp.',
     );
   }
 

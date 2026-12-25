@@ -810,7 +810,9 @@ the Nether station, the attack on Redstonia.
 | High, the default | 1800 | 85 % | medium | medium | medium | medium | on | PHIGH |
 | Ultra | all | 100 % | high | high | high | high | on | PULTRA |
 
-Without any of these options set the scale is 100 %, which reads High too.
+Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964,
+on battery, Low has 115 frames a second in the Nether station and 84 in Beacon Town, Medium 49 and 40, High 38 and 34.
+All options at high with a scale of 50 % have 84 and 59 there. That GPU ran at its middle clock.
 
 The passes at 3840 by 2160 are these.
 
