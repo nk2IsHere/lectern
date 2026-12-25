@@ -154,6 +154,10 @@ Specs live in `docs/superpowers/specs/`.
 ## Process
 
 - **Main only (2026-10-20).** One long-lived branch; agents branch from it and land by cherry-pick, gate and fast-forward.
+- **The Vibrant look is no copy of the original's lighting (2026-12-25, owner).** Each scene is lit as an environment: a
+  biome or a kind of room, an hour and a feeling from the story, in the bold colours of Vibrant Visuals. The original
+  gives the one colour that a scene is known for. How close a frame is to the original is no measure of it. The mansion
+  of Ep106 is a haunted house. The characters' own lights keep their strength and hue.
 - **The oracle's tools are private (2026-11-24).** The harnesses, the Wine and VM scripts and the exe data files of the oracle are in the private repository (`private/oracle`); they stay scripts where they are scripts.
 - **Wine oracle first (2026-10-29).** Exe questions go to the Wine oracle on the workstation; the Windows VMs stay paused for what Wine can't answer (WARP-exact pixels, Windows-only behaviour, the first wall-clock seconds after a scene start); VM 1 is out of service and not repaired.
 - **CI paused (2026-10-21).** GitHub Actions workflows stay disabled until the owner says the minutes are back; landings rely on the local gate.

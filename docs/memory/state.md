@@ -39,9 +39,9 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - **0.6.0** is a draft release that the owner keeps unpublished for now, on the workstation and the Mac (tag `v0.6.0`, game folder format 7, engine prismarine18, prismarine pin 69f3e2f). Its corpus was 32 of 32 runs the same. It brings the mods that players add: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The open checks are in [player](../areas/player.md) "Open items".
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
-  scene of both seasons has a mood by its story, made from its dialogue, over the colours of the original, and was
-  compared with it at two or three moments. The storm, the Colossus and other turns of the story have values of their
-  own (cases). The owner tunes moods in the player's editor and tests builds on Linux and the Mac. Open: the GPU time of
+  scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
+  shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
+  up to six moments. The storm, the Colossus and other turns of the story have values of their own (cases). The owner tunes moods in the player's editor and tests builds on Linux and the Mac. Open: the GPU time of
   the smoke and of the lamps' light, the Far Lands, the slowest frames of the towns and presets, all before a release.
   Its first run no longer stalls in play on Linux and is unchecked elsewhere.
 - The owner plays 0.5.3 on Linux and Windows with a PlayStation pad; a profile of the Redstonia intro and the Nether transition on their RTX at 4K is planned (perf.md open items).

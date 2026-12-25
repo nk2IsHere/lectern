@@ -1,3 +1,13 @@
+# The mood of each scene, a file of moods/ without its extension. A scene can change single values after it, such as
+# adv_rivalTown: {mood: golden_hour, light: {sun: 0.9}}. A scene without an entry has the mood baked_light when its
+# light is baked into the textures, else the values of moods/default.yml alone. A recap takes the values of the place
+# that it shows with {like: adv_sorenValley}.
+# An entry adv_x/name with `while` is a case of the scene. Its values go over the scene's from the next cut on while an
+# agent with one of those names is visible.
+# A scene is lit as the environment that it is. Its place, its hour and what the story feels like choose one strong
+# light, a shade in the colour of the place and air that glows at its sources. Of the original it keeps the one colour
+# that people know it for. The comment above an entry names the place.
+
 # Changing room beside a field of lava. Heat, nerves before the start.
 adv_arenaLavaRace:
   mood: lamp_room

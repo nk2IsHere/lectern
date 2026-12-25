@@ -1017,7 +1017,7 @@ programs, while another scene shows.
 
 ## Open items
 
-- The moods by the story were compared with the original in stills of the player on the RTX 4060 Ti at 1920 by 1080.
+- The environments of the scenes were seen in stills of the player on the RTX 4060 Ti at 1920 by 1080, up to six of each.
   Not seen for sure: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
   of `adv_theEndMansion` and `adv_prisonZombieMine`. S2's lamps were not seen in motion while a shadow of theirs fades.
