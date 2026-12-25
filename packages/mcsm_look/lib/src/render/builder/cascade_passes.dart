@@ -127,8 +127,12 @@ void _cascadeSet(BuildFrame f, EnvLight light, ShadowCells shadows) {
   cullCasterSets(f, casters, cascadesTex);
   if (f.builder.surfaces != null) addGlassShadow(f, count, cascadesTex);
   _casterPass(f, casters, count, cascadesTex);
-  if (f.builder.surfaces != null) _cascadeDepth(f, count);
-  _blurs(f, layers, cascadesTex);
+  if (f.builder.surfaces != null) {
+    _cascadeDepth(f, count);
+    _sharpMoments(f, layers);
+  } else {
+    _blurs(f, layers, cascadesTex);
+  }
   for (final layer in layers) {
     atlasMips(f, layer, const [wholeLayer]);
   }
@@ -523,6 +527,55 @@ Map<String, (TextureRef, SamplerState?)> _casterTextures(
 
 final _casterMaps = <Map<String, (TextureRef, SamplerState?)>>[];
 var _casterMapsStride = -1;
+
+/// The moments of each cascade as they are, for the surfaces of a look. Its
+/// shadows have the edges of the map's depth, and what still reads the moments,
+/// such as a character's shade of one value per texel, needs no blur.
+void _sharpMoments(BuildFrame f, List<int> layers) {
+  final c = f.context;
+  for (var cascade = 0; cascade < layers.length; cascade++) {
+    // alloc: once per cascade
+    final k = _sharpKept[cascade] ??= _Sharp(cascade);
+    if (k.layer != layers[cascade]) {
+      k
+        ..layer = layers[cascade]
+        // alloc: once per cascade and layer
+        ..storage['u0'] = ImageRef(
+          TargetNames.shadowAtlas,
+          layer: layers[cascade],
+        );
+    }
+    c.dispatchFromOf(
+      k.name,
+      _sharpKernel,
+      _sharpGroups,
+      blocks: k.blocks
+        ..['BufferCamera'] = f.camera
+        ..['BufferSimple'] = _blurSimple(f, cascade),
+      textures: _sharpTextures,
+      storage: k.storage,
+    );
+  }
+}
+
+final _sharpKernel = EvsmKernels.moments(array: true);
+const _sharpGroups = [_cascadeSide ~/ 256, _cascadeSide, 1];
+const _sharpTextures = <String, TextureRef>{
+  'Sampler_sPostOutput0': TargetTexture('cascadeMap'),
+};
+final _sharpKept = <int, _Sharp>{};
+
+/// The name and the bindings of a cascade's moments, kept from frame to frame.
+final class _Sharp {
+  // alloc: once per cascade
+  _Sharp(int cascade) : name = 'cascadeMoments C$cascade';
+  final String name;
+  int layer = -1;
+  // alloc: once per cascade
+  final blocks = <String, Uint8List>{};
+  // alloc: once per cascade
+  final storage = <String, StorageRef>{};
+}
 
 /// Per cascade, the four moment blurs' horizontal and vertical passes, each
 /// dispatched from the arguments the fit wrote (zero groups but for the
