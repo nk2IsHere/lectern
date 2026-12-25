@@ -20,9 +20,9 @@ class VibrantWeather {
   /// The sides of the boxes of the kinds in metres.
   static const embersSide = 24.0, dustSide = 20.0, rainSide = 28.0;
 
-  /// The metres per second with which an ember rises and a flake and a drop
-  /// fall. An ember follows the share [follows] of the wind.
-  static const rise = 1.1, sink = 0.25, falls = 13.0, follows = 0.7;
+  /// The metres per second with which a drop falls, and the share of the wind
+  /// that an ember follows.
+  static const falls = 13.0, follows = 0.7;
 
   /// The seconds after which the waves of the shader start again.
   static const _round = 64.0;
@@ -188,8 +188,16 @@ class VibrantWeather {
       ..[56] = l.fogStart
       ..[57] = l.fogOpacity
       ..[58] = 1;
-    _kind(0, embersSide, way * follows, rise, x, z, w.embers * mostEmbers);
-    _kind(1, dustSide, way, -sink, x, z, w.dust * mostDust);
+    _kind(
+      0,
+      embersSide,
+      way * follows,
+      w.embersRise,
+      x,
+      z,
+      w.embers * mostEmbers,
+    );
+    _kind(1, dustSide, way, -w.dustFall, x, z, w.dust * mostDust);
     _kind(2, rainSide, way, -falls, x, z, w.rain * mostRain);
     // The light of the sky falls on the dust and on the rain as on the fog.
     final lit = v.fog.lit(l.sky?.light ?? 1);

@@ -16,6 +16,10 @@ class WeatherValues {
   /// rain in metres.
   double embersSize = 0.06, dustSize = 0.05, rainLength = 0.7;
 
+  /// The metres per second by which embers rise and dust falls. Dust with a
+  /// negative one rises.
+  double embersRise = 1.1, dustFall = 0.25;
+
   /// The speed of the wind in metres per second and the degrees around the
   /// world's upward axis towards which it blows, 0 along z and 90 along x.
   double windSpeed = 0, windDirection = 0;
@@ -35,6 +39,10 @@ class WeatherValues {
         embers = value.clamp(0, 1);
       case 'embers_size':
         embersSize = value.clamp(0.01, 0.5);
+      case 'embers_rise':
+        embersRise = value.clamp(-5, 5);
+      case 'dust_fall':
+        dustFall = value.clamp(-5, 5);
       case 'dust':
         dust = value.clamp(0, 1);
       case 'dust_size':

@@ -238,8 +238,10 @@ const lookTopics = [
     more: [
       'weather.embers_colour',
       'weather.embers_size',
+      'weather.embers_rise',
       'weather.dust_colour',
       'weather.dust_size',
+      'weather.dust_fall',
       'weather.rain_colour',
       'weather.rain_length',
     ],

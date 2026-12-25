@@ -29,6 +29,17 @@ adv_arenaLavaRace:
     ground: [0.2789, 0.0609, 0.0]
     faces: 0.12
     faces_tint: 0
+  weather:
+    embers: 0.4
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # Stadium of snow in the ground, a game by floodlight. Thrown in at the deep end.
 adv_arenaSpleef:
   mood: lamp_room
@@ -47,6 +58,14 @@ adv_arenaSpleef:
     ground: [0.0436, 0.0238, 0.0932]
     faces: 0.1
     faces_tint: 0
+  weather:
+    dust: 0.4
+    dust_colour: [0.35, 0.42, 0.55]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 0.6
+    wind_direction: 60
+    gusts: 0.5
 # The great arena on the day of the final. A show that turns into a revolt.
 adv_arenaWalls:
   mood: lamp_room
@@ -66,6 +85,14 @@ adv_arenaWalls:
     ground: [0.0283, 0.0025, 0.0045]
     faces: 0.1
     faces_tint: 0
+  weather:
+    dust: 0.4
+    dust_colour: [0.4, 0.26, 0.15]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 2
+    wind_direction: 80
+    gusts: 0.6
 # Canyon at nightfall, the whole town hunts. Hunted.
 adv_badlandsMaze:
   mood: last_light
@@ -94,6 +121,14 @@ adv_badlandsMaze:
     mist: 1.0
     faces: 0.2
     faces_tint: 0
+  weather:
+    dust: 0.5
+    dust_colour: [0.42, 0.2, 0.13]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 5
+    wind_direction: 80
+    gusts: 0.6
 # Badlands without a soul, morning. Open, dry, slightly wrong.
 adv_badlandsOutskirts:
   mood: badlands
@@ -124,6 +159,14 @@ adv_badlandsOutskirts:
     mist: 1.0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.4
+    dust_colour: [0.6, 0.3, 0.16]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 4
+    wind_direction: 80
+    gusts: 0.6
 # Crown Mesa in the early afternoon. A day too bright and a quiet that is wrong.
 adv_badlandsTown:
   mood: desert
@@ -152,6 +195,14 @@ adv_badlandsTown:
     mist: 1.0
     faces: 0.2
     faces_tint: 0
+  weather:
+    dust: 0.45
+    dust_colour: [0.7, 0.4, 0.2]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 5
+    wind_direction: 80
+    gusts: 0.6
 # Inside the machine PAMA. Alarm, a mind under attack.
 adv_badlandsTownConstruct:
   mood: lamp_room
@@ -202,6 +253,14 @@ adv_badlandsTownExcavated:
     mist_share: 0.3
     faces: 0.03
     faces_tint: 0
+  weather:
+    dust: 0.35
+    dust_colour: [0.16, 0.12, 0.16]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 3
+    wind_direction: 80
+    gusts: 0.6
 # Crown Mesa in ruins at dawn. Relief with a price, a new day.
 adv_badlandsTownExcavatedDawn:
   mood: badlands
@@ -232,6 +291,14 @@ adv_badlandsTownExcavatedDawn:
     mist: 1.0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.35
+    dust_colour: [0.6, 0.3, 0.2]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 3
+    wind_direction: 80
+    gusts: 0.6
 # A plaza of a coast town full of coloured wool. Nine in the morning, the day before Founding Day. Proud and playful.
 adv_beaconTown:
   mood: bright_morning
@@ -258,6 +325,14 @@ adv_beaconTown:
     cloud_shade: [0.6102, 0.4922, 0.6338]
     haze: 0.05
   bounce: {strength: 0.37, mood: 1.0, ambient: 0.1}
+  weather:
+    dust: 0.12
+    dust_colour: [1, 0.9, 0.7]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.8
+    wind_direction: 50
+    gusts: 0.5
 # The Colossus rises behind the feast. The light of the sea comes with it.
 adv_beaconTown/colossus:
   while: [Colossus]
@@ -348,6 +423,7 @@ adv_beaconTownAlley:
     cloud_sun: [0.1698, 0.0518, 0.217]
     cloud_shade: [0.0413, 0.0177, 0.0885]
   bounce: {strength: 0.396}
+  weather: {rain: 0.55, rain_colour: [0.1, 0.13, 0.24], rain_length: 0.8, wind_speed: 2, wind_direction: 75, gusts: 0.5}
 # The town under the Colossus, a storm from the sea at dusk. Small people below a sea god.
 adv_beaconTownDamaged:
   mood: red_dusk
@@ -392,6 +468,17 @@ adv_beaconTownDamaged:
     haze: 0.05
     stars: 0
   bounce: {strength: 0.44}
+  weather:
+    embers: 0.35
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.5
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The night that the clock brings, with the fires of the town.
 adv_beaconTownDamaged/battle:
   while: [fx_fireBlockFlames, fx_fireBlockFlames01, Zombie*, Skeleton*]
@@ -455,6 +542,13 @@ adv_beaconTownMapShop:
     emissive: 0.3
     lamps_tint: [0.55, 0.95, 2.6]
   fog: {density: 0.001, start: 8, lamps: 1.5, lamp_shafts: 0.4}
+  weather:
+    dust: 0.15
+    dust_colour: [0.45, 0.33, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 # The ruined shop at night, friends around a hearth. Shelter in enemy land.
 adv_beaconTownMapShopTwisted:
   mood: lamp_room
@@ -491,6 +585,14 @@ adv_beaconTownOutskirts:
     cloud_sun: [1.61, 0.6071, 0.4301]
     cloud_shade: [0.5744, 0.303, 0.5744]
   bounce: {strength: 0.528}
+  weather:
+    dust: 0.18
+    dust_colour: [1, 0.7, 0.35]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.8
+    wind_direction: 50
+    gusts: 0.5
 # The coast town in a night that does not end, repaired by lamplight. Then a letter of ice. Tired hope.
 adv_beaconTownRebuilt:
   mood: lamp_night
@@ -502,6 +604,14 @@ adv_beaconTownRebuilt:
   fog: {lamps: 5}
   sky: {share: 1.0, zenith: [0.0018, 0.0054, 0.0514], horizon: [0.0156, 0.0333, 0.1808], stars: 3.5}
   bounce: {strength: 0.396}
+  weather:
+    dust: 0.55
+    dust_colour: [0.24, 0.28, 0.45]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 1
+    wind_direction: 60
+    gusts: 0.5
 # The town as a fortress with walls of lava, a red desert of an evening. Home as a lie, order by fear.
 adv_beaconTownTwisted:
   mood: red_dusk
@@ -526,6 +636,17 @@ adv_beaconTownTwisted:
     cloud_sun: [1.417, 0.3554, 0.1194]
     cloud_shade: [0.3294, 0.0462, 0.0934]
   bounce: {strength: 0.484}
+  weather:
+    embers: 0.3
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.5
+    dust_colour: [0.16, 0.05, 0.05]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The smoke of Champion City.
 adv_beaconTownTwisted/ashes:
   while: [fx_smokeTree*, fx_smokeRivalTownFire*]
@@ -588,6 +709,17 @@ adv_beaconTownTwistedNight:
     stars: 3
     cloud_sun: [0.0174, 0.0292, 0.1118]
     cloud_shade: [0.0034, 0.0057, 0.0282]
+  weather:
+    embers: 0.25
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.4
+    dust_colour: [0.1, 0.05, 0.07]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 2.5
+    wind_direction: 70
+    gusts: 0.5
 adv_biomeMontage: {mood: lamp_room, light: {blocks: 0.4}, relight: {warmth: 1.3}}
 # A stone hall behind a fall of lava. A voice like wind knows your name. Wonder with a chill.
 adv_caveWonders:
@@ -605,6 +737,7 @@ adv_caveWonders:
     emissive: 1.2
     lamps_tint: [0.3, 0.9, 2.5]
   fog: {density: 0.001, start: 8, lamps: 2, lamp_shafts: 0.4}
+  weather: {dust: 0.2, dust_colour: [0.2, 0.42, 0.4], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # The same cave on the way home, before the town under the red sky. So close to home.
 adv_caveWonders205:
   mood: lamp_room
@@ -621,6 +754,7 @@ adv_caveWonders205:
     emissive: 1.2
     lamps_tint: [0.6, 0.4, 2.5]
   fog: {density: 0.001, start: 8, lamps: 4, lamp_shafts: 0.4}
+  weather: {dust: 0.2, dust_colour: [0.2, 0.42, 0.4], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # An old mine with lanterns on its posts. An outing with a friend, light heart in the dark.
 adv_caveWondersTunnels:
   mood: lamp_room
@@ -637,6 +771,7 @@ adv_caveWondersTunnels:
     emissive: 1.2
     lamps_tint: [0.5, 1.1, 1.2]
   fog: {density: 0.001, start: 8, lamps: 5, lamp_shafts: 0.9}
+  weather: {dust: 0.2, dust_colour: [0.35, 0.38, 0.25], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Black pit under the graves. Helpless, a duel by fire.
 adv_creepyGraveyardTrap:
   mood: lamp_room
@@ -658,6 +793,7 @@ adv_creepyGraveyardTrap:
     ground: [0.001, 0.0003, 0.0015]
     faces: 0
     faces_tint: 0
+  weather: {dust: 0.2, dust_colour: [0.12, 0.16, 0.13], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # The fire in the pit.
 adv_creepyGraveyardTrap/fire:
   while: [fx_fireLargeSmokeEmitter, fx_fireBlockFlames_column01, fx_fireBlockFlamesHollow]
@@ -689,6 +825,7 @@ adv_creepyMansionBasement:
     ground: [0.0005, 0.0015, 0.004]
     faces: 0
     faces_tint: 0
+  weather: {dust: 0.25, dust_colour: [0.14, 0.2, 0.14], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Haunted garden at night, mist on the ground, zombies in it. Dread, the house as a lure.
 adv_creepyMansionExterior:
   mood: pale_garden
@@ -740,6 +877,17 @@ adv_creepyMansionExterior:
     faces: 0.05
     faces_tint: 0
     most: 3.5
+  weather:
+    embers: 0.07
+    embers_colour: [0.7, 1.4, 0.35]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
+    dust: 0.2
+    dust_colour: [0.05, 0.07, 0.06]
+    dust_size: 0.05
+    dust_fall: 0.4
 # Parlor of the haunted house in the last hour of the night, then the graves. A mask falls.
 adv_creepyMansionGraveyard:
   mood: lamp_room
@@ -771,6 +919,7 @@ adv_creepyMansionGraveyard:
     ground: [0.002, 0.0006, 0.002]
     faces: 0.05
     faces_tint: 0
+  weather: {rain: 0.8, rain_colour: [0.09, 0.13, 0.14], rain_length: 0.8, wind_speed: 6, wind_direction: 75, gusts: 0.5}
 # Dining room at night. Almost cosy at the fire, with the dark right behind the chairs.
 adv_creepyMansionInterior:
   mood: lamp_room
@@ -802,6 +951,7 @@ adv_creepyMansionInterior:
     ground: [0.0005, 0.0015, 0.001]
     faces: 0.05
     faces_tint: 0
+  weather: {dust: 0.2, dust_colour: [0.1, 0.14, 0.12], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Secret passages behind the walls. Narrow, breathless, the killer ahead.
 adv_creepyMansionInteriorChase:
   mood: lamp_room
@@ -867,6 +1017,13 @@ adv_creepyMansionSwampTile:
     mist_share: 0.35
     faces: 0.03
     faces_tint: 0
+  weather:
+    embers: 0.09
+    embers_colour: [0.7, 1.5, 0.3]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # Redstonia, a town in the badlands. Bright, busy and comic.
 adv_ellieCourtyard:
   mood: red_desert
@@ -897,6 +1054,14 @@ adv_ellieCourtyard:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.35
+    dust_colour: [0.55, 0.27, 0.12]
+    dust_size: 0.03
+    dust_fall: 0.05
+    wind_speed: 3.5
+    wind_direction: 80
+    gusts: 0.6
 # The storm above Redstonia. Its dust hides the sun and keeps the red of the desert.
 adv_ellieCourtyard/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
@@ -1003,6 +1168,13 @@ adv_farlandsCottage:
     ground: [0.0074, 0.0153, 0.0222]
     faces: 0.1
     faces_tint: 0
+  weather:
+    dust: 0.12
+    dust_colour: [0.45, 0.33, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 # Ivor's museum in the cellar. Solemn, then shame and broken faith.
 adv_farlandsCottageBasement:
   mood: lamp_room
@@ -1022,6 +1194,17 @@ adv_farlandsCottageBasement:
     ground: [0.0026, 0.0085, 0.0125]
     faces: 0
     faces_tint: 0
+  weather:
+    embers: 0.15
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # Flooded ruin of broken blocks with holes in its roof. Lost, cold, mistrustful.
 adv_farlandsMaze:
   mood: lamp_room
@@ -1040,6 +1223,7 @@ adv_farlandsMaze:
     ground: [0.0039, 0.0128, 0.0178]
     faces: 0.15
     faces_tint: 0
+  weather: {dust: 0.25, dust_colour: [0.7, 0.55, 0.3], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Dusk with the last sun low behind the camera, on the side from which the baked light comes. The wall dissolves in a
 # mist that is thick at its foot, which shows how large it is. The three lamps that the original game hangs before the
 # wall are out, since they look like one close to the camera in the mist. The sun gives the wall its amber.
@@ -1088,6 +1272,14 @@ adv_farlandsMazeExterior:
     lamps: 0
     rich: 1.15
     mist: 0.6
+  weather:
+    dust: 0.15
+    dust_colour: [0.7, 0.6, 0.35]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 1
+    wind_direction: 50
+    gusts: 0.5
 # Swamp by day at the edge of the world. Weary, damp and irritable.
 adv_farlandsSwamp:
   mood: swamp
@@ -1121,6 +1313,13 @@ adv_farlandsSwamp:
     mist_share: 0.6
     faces: 0.4
     faces_tint: 0.4
+  weather:
+    embers: 0.1
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # A camp by its torches at night. The Wither Storm hangs black over the horizon, its purple fog fills the valley.
 adv_forestCave:
   mood: moon_night
@@ -1190,11 +1389,30 @@ adv_forestChasm:
     mist_share: 0.6
     faces: 0.05
     faces_tint: 0
+  weather:
+    embers: 0.4
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.55
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 4
+    wind_direction: 70
+    gusts: 0.5
 adv_forestStage:
   mood: plains
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
   sky: {haze: 0.56}
   light: {highlights: 1.992, sky: 1.992}
+  weather:
+    dust: 0.12
+    dust_colour: [0.9, 0.7, 0.3]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.7
+    wind_direction: 50
+    gusts: 0.5
 adv_forestStage101: {like: adv_forestStage}
 # Dark forest, the last hours of the night. Nervous banter in a hostile wood.
 adv_forestTile:
@@ -1228,12 +1446,31 @@ adv_forestTile:
     mist: 1.0
     faces: 0.3
     faces_tint: 0
+  weather:
+    embers: 0.35
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.5
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 4
+    wind_direction: 70
+    gusts: 0.5
 adv_forestTreehouse:
   mood: plains
   time: morning
   relight: {toward: [-0.609, 0.409, -0.679], mist: 1.0}
   light: {highlights: 1.671, sky: 1.671}
   sky: {haze: 0.56}
+  weather:
+    dust: 0.12
+    dust_colour: [0.7, 0.5, 0.3]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.5
+    wind_direction: 50
+    gusts: 0.5
 adv_forestTreehouse/1:
   camera: cam_cutsceneChore
   at: [7.62, 2.28, 36.77]
@@ -1283,6 +1520,14 @@ adv_jungleFortress:
     mist_share: 0.6
     faces: 0.2
     faces_tint: 0
+  weather:
+    dust: 0.3
+    dust_colour: [1, 0.75, 0.25]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.6
+    wind_direction: 50
+    gusts: 0.5
 # Jungle temple at night. High spirits in the dark.
 adv_jungleFortressNight:
   mood: jungle
@@ -1313,6 +1558,13 @@ adv_jungleFortressNight:
     mist_share: 0.4
     faces: 0.2
     faces_tint: 0
+  weather:
+    embers: 0.1
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 adv_keyArt201: {mood: clear_noon}
 # Harper's secret lab, a sick room at night. A rescue and guilt.
 adv_labMesaInterior:
@@ -1333,6 +1585,7 @@ adv_labMesaInterior:
     ground: [0.0022, 0.0121, 0.0062]
     faces: 0
     faces_tint: 0
+  weather: {dust: 0.2, dust_colour: [0.35, 0.42, 0.2], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Clay cave with a stream and sea lanterns. Worry under warm rock.
 adv_labMesaUnderground:
   mood: lamp_room
@@ -1353,6 +1606,7 @@ adv_labMesaUnderground:
     ground: [0.1473, 0.0433, 0.0036]
     faces: 0
     faces_tint: 0
+  weather: {dust: 0.25, dust_colour: [0.3, 0.38, 0.15], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Boom Town, a scorched land of craters at the end of the day. Lawless, mean and funny.
 adv_magnusCourtyard:
   mood: scorched_town
@@ -1388,6 +1642,17 @@ adv_magnusCourtyard:
     mist_share: 0.5
     faces: 0.3
     faces_tint: 0
+  weather:
+    embers: 0.35
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.4
+    dust_colour: [0.09, 0.09, 0.06]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 2.5
+    wind_direction: 70
+    gusts: 0.5
 # Lava cave of obsidian and the arena under the green sky. Cocky danger, a show.
 adv_magnusInterior:
   mood: lamp_room
@@ -1409,6 +1674,17 @@ adv_magnusInterior:
     ground: [0.1479, 0.0389, 0.0012]
     faces: 0.1
     faces_tint: 0
+  weather:
+    embers: 0.18
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.2
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # The storm breaks into the arena.
 adv_magnusInterior/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
@@ -1499,6 +1775,7 @@ adv_orderHallTreasureRoom:
     blocks_tint: [1.0, 0.75, 0.45]
     faces: 0.3
     faces_tint: 0
+  weather: {dust: 0.15, dust_colour: [0.5, 0.38, 0.25], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 adv_orderHallTreasureRoom108: {like: adv_orderHallTreasureRoom}
 # The hall of the Order by the sea, a morning with old friends who leave early. Pride with a hole in it.
 adv_orderHallTreasureRoom201:
@@ -1508,6 +1785,7 @@ adv_orderHallTreasureRoom201:
   light: {sun: 1.7, sun_tint: [1.55, 1.0, 0.48], ambient: [0.4172, 0.665, 1.755], blocks: 0.832, rig: 1.0, lamps: 1.188}
   fog: {sun: 14, shafts: 3.5}
   bounce: {strength: 0.44}
+  weather: {dust: 0.15, dust_colour: [0.6, 0.5, 0.35], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # The same hall at night before the dive. Quiet, duty weighs.
 adv_orderHallTreasureRoomNight201:
   mood: lamp_room
@@ -1541,6 +1819,7 @@ adv_portalHallway:
     ground: [0.0008, 0.0008, 0.0028]
     faces: 0
     faces_tint: 0
+  weather: {dust: 0.15, dust_colour: [0.3, 0.16, 0.7], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # The last hall before the Old Builders, stairs up into light. Expectation, at the end a warm goodbye.
 adv_portalHallway108:
   mood: lamp_room
@@ -1559,6 +1838,7 @@ adv_portalHallway108:
     ground: [0.0045, 0.0084, 0.0164]
     faces: 0.1
     faces_tint: 0
+  weather: {dust: 0.15, dust_colour: [0.3, 0.16, 0.7], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 adv_previouslyOn: {mood: cave}
 adv_previouslyOn205: {mood: cave}
 adv_previouslyOnBadlandsTown107: {like: adv_badlandsTown}
@@ -1608,6 +1888,7 @@ adv_prisonCellXara:
     emissive: 1.2
     lamps_tint: [0.3, 0.55, 4.0]
   fog: {density: 0.001, start: 8, lamps: 2, lamp_shafts: 0.4}
+  weather: {dust: 0.2, dust_colour: [0.35, 0.25, 0.18], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # Corridors of blue stone at night, barred windows and torches. Guilt on tiptoe.
 adv_prisonHallway:
   mood: lamp_room
@@ -1624,6 +1905,13 @@ adv_prisonHallway:
     emissive: 1.2
     lamps_tint: [0.7, 0.9, 1.7]
   fog: {density: 0.0016, start: 8, lamps: 2, lamp_shafts: 0.8}
+  weather:
+    dust: 0.15
+    dust_colour: [0.35, 0.27, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 # A dead garden of the prison under a burning sky. Revolt, no sun.
 adv_prisonMaze:
   mood: red_dusk
@@ -1647,6 +1935,17 @@ adv_prisonMaze:
     cloud_shade: [0.2788, 0.0074, 0.0192]
     haze: 0.02
   bounce: {strength: 0.44, mood: 1.0, ambient: 0.1, whiten: 1.0}
+  weather:
+    embers: 0.12
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.35
+    dust_colour: [0.16, 0.07, 0.05]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 2
+    wind_direction: 70
+    gusts: 0.5
 # The yard of the prison, a hall under stone with mushrooms. Cold, watched, on your own.
 adv_prisonMushRoom:
   mood: lamp_room
@@ -1662,6 +1961,7 @@ adv_prisonMushRoom:
     faces: 0.8
     emissive: 1.6
   fog: {density: 0.0012, start: 8, lamps: 4, lamp_shafts: 0.4}
+  weather: {dust: 0.35, dust_colour: [0.1, 0.55, 0.5], dust_size: 0.03, dust_fall: -0.08, wind_speed: 0.3, gusts: 0.4}
 # The Warden's office high over the prison at sunset. A cage with a carpet, false courtesy.
 adv_prisonOffice:
   mood: lamp_room
@@ -1687,8 +1987,19 @@ adv_prisonOffice:
     haze: 0
     cloud_sun: [1.744, 0.4465, 0.0925]
     cloud_shade: [0.4399, 0.0623, 0.0859]
-adv_prisonZombieMine: {like: adv_prisonHallway}
-adv_rivalTown: {mood: golden_hour}
+adv_prisonZombieMine:
+  like: adv_prisonHallway
+  weather: {dust: 0.3, dust_colour: [0.4, 0.28, 0.15], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
+adv_rivalTown:
+  mood: golden_hour
+  weather:
+    dust: 0.15
+    dust_colour: [1, 0.85, 0.5]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.8
+    wind_direction: 50
+    gusts: 0.5
 # Stella's vault, right after the golden evening of Champion City. A heist with a bitter end.
 adv_rivalTownTreasureRoom:
   mood: late_hall
@@ -1780,6 +2091,7 @@ adv_seaTempleOcean:
     cloud_sun: [0.0146, 0.168, 0.109]
     cloud_shade: [0.0011, 0.0188, 0.0165]
   bounce: {strength: 0.44}
+  weather: {rain: 0.7, rain_colour: [0.09, 0.14, 0.2], rain_length: 0.8, wind_speed: 7, wind_direction: 75, gusts: 0.5}
 # Hidden cellar, evening. Conspiratorial, warm and slightly silly.
 adv_skylandSpeakeasy:
   mood: lamp_room
@@ -1845,6 +2157,13 @@ adv_skylandThroneRoomNight:
     mist_share: 0.3
     faces: 0.05
     faces_tint: 0
+  weather:
+    dust: 0.12
+    dust_colour: [0.45, 0.33, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 # Island in the sky above nothing, then Sky City. Vertigo and wonder.
 adv_skylandTown:
   mood: warm_ocean
@@ -1874,6 +2193,7 @@ adv_skylandTown:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
+  weather: {dust: 0.12, dust_colour: [1, 0.95, 0.85], dust_size: 0.022, dust_fall: 0, wind_speed: 2.5, gusts: 0.6}
 # The end of Sky City: a thunderstorm at night. The burning city lights the smoke in the abyss and sends embers up into
 # the rain, the sky itself stays dark.
 adv_skylandTownDestroyed:
@@ -1970,6 +2290,14 @@ adv_snowyVillage:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.7
+    dust_colour: [0.8, 0.8, 0.85]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 1
+    wind_direction: 60
+    gusts: 0.5
 # The village in falling snow, the night before the last game. Doubt by lantern light, then resolve.
 adv_snowyVillageNight:
   mood: moon_night
@@ -1994,6 +2322,14 @@ adv_snowyVillageNight:
     mist_share: 0.4
     faces: 0.15
     faces_tint: 0
+  weather:
+    dust: 0.9
+    dust_colour: [0.18, 0.24, 0.42]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 1.5
+    wind_direction: 60
+    gusts: 0.5
 # Hadrian's palace of obsidian and glass, night. Seduction with a blade in it.
 adv_snowyVillagePalace:
   mood: lamp_room
@@ -2013,6 +2349,17 @@ adv_snowyVillagePalace:
     ground: [0.0179, 0.006, 0.0328]
     faces: 0.1
     faces_tint: 0
+  weather:
+    embers: 0.12
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.12
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # Frozen pond in the evening, torches in a ring. Cold triumph that breaks.
 adv_snowyVillagePond:
   mood: snowy_plains
@@ -2047,6 +2394,14 @@ adv_snowyVillagePond:
     mist: 1.0
     faces: 0.03
     faces_tint: 0
+  weather:
+    dust: 0.9
+    dust_colour: [0.22, 0.26, 0.42]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 1.5
+    wind_direction: 60
+    gusts: 0.5
 # Soren's empty hall of white stairs deep below the ground, Endermen in it. Admiration that turns lonely.
 adv_sorenCourtyard:
   mood: lamp_room
@@ -2066,6 +2421,7 @@ adv_sorenCourtyard:
     ground: [0.002, 0.0129, 0.0179]
     faces: 0.1
     faces_tint: 0
+  weather: {dust: 0.3, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # The ruined hall under the open evening sky after the storm. Triumph, then the saddest moment of the season.
 adv_sorenCourtyard104Destroyed:
   mood: golden_hour
@@ -2094,6 +2450,17 @@ adv_sorenCourtyard104Destroyed:
     mist_share: 0.4
     faces: 0.35
     faces_tint: 0
+  weather:
+    embers: 0.25
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.4
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The farewell to Reuben. The colours go for a moment.
 adv_sorenCourtyard104Destroyed/farewell:
   while: [obj_porkchopReuben]
@@ -2216,6 +2583,17 @@ adv_sorenPortalRoom:
     ground: [0.0, 0.2256, 0.2454]
     faces: 0.1
     faces_tint: 0
+  weather:
+    embers: 0.15
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.15
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # Forest valley at dusk under the storm. Dread and a brave farewell.
 adv_sorenValley:
   mood: storm_dusk
@@ -2258,6 +2636,17 @@ adv_sorenValley:
     mist_share: 0.5
     faces: 0.3
     faces_tint: 0
+  weather:
+    embers: 0.08
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.3
+    dust_colour: [0.12, 0.07, 0.06]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The same valley, burning. Urgent rescue, later grim resolve.
 adv_sorenValley104:
   mood: storm_dusk
@@ -2293,6 +2682,20 @@ adv_sorenValley104:
     mist_share: 0.5
     faces: 0.12
     faces_tint: 0
+  weather:
+    rain: 0.6
+    rain_colour: [0.1, 0.13, 0.24]
+    rain_length: 0.8
+    wind_speed: 5
+    wind_direction: 75
+    gusts: 0.5
+    embers: 0.15
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.3
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
 # The valley as a field of ruins after the fight, evening. Relief that turns into grief.
 adv_sorenValleyDestroyed:
   mood: last_light
@@ -2337,6 +2740,17 @@ adv_sorenValleyDestroyed:
     mist_share: 0.6
     faces: 0.3
     faces_tint: 0
+  weather:
+    embers: 0.3
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.5
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 # The storm that everyone thought dead rises again.
 adv_sorenValleyDestroyed/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
@@ -2409,6 +2823,7 @@ adv_templeHub:
     mist_share: 0.4
     faces: 0.1
     faces_tint: 0
+  weather: {dust: 0.12, dust_colour: [0.6, 0.42, 0.16], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 adv_templeHub101: {like: adv_templeHub}
 # The overgrown ruin of the old temple. Back in the world, but not home.
 adv_templeHub204:
@@ -2458,6 +2873,13 @@ adv_templeHubDusk:
     mist: 1.0
     faces: 0.15
     faces_tint: 0
+  weather:
+    embers: 0.05
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # Trapped corridor of an old temple below the earth. Awe in the dark.
 adv_templeHubInterior:
   mood: lamp_room
@@ -2477,6 +2899,13 @@ adv_templeHubInterior:
     ground: [0.0015, 0.0104, 0.0064]
     faces: 0
     faces_tint: 0
+  weather:
+    dust: 0.18
+    dust_colour: [0.45, 0.33, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 adv_templeHubInterior101: {like: adv_templeHubInterior}
 # Ruins in a spruce wood, first night in the open. Exposed and short-tempered.
 adv_templeHubNight:
@@ -2507,6 +2936,13 @@ adv_templeHubNight:
     mist_share: 0.15
     faces: 0.15
     faces_tint: 0
+  weather:
+    embers: 0.06
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 adv_templeHubNight101: {like: adv_templeHubNight}
 # The void of the Admins, where pieces of worlds hang in space. Awe, the workshop of a god.
 adv_terminalControlCenter:
@@ -2523,6 +2959,7 @@ adv_terminalControlCenter:
     faces: 0.7
     emissive: 2.0
   fog: {density: 0.001, start: 8, lamps: 2, lamp_shafts: 0.4}
+  weather: {dust: 0.12, dust_colour: [0.2, 0.5, 0.5], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # The statues of the sea temple are back.
 adv_terminalControlCenter/colossi:
   while: [Colossus01, Colossus02, Colossus03, Colossus04]
@@ -2570,6 +3007,7 @@ adv_theEnd:
   exposure: {compensation: 0.05}
   light: {blocks: 0.5}
   relight: {rich: 1.2, warmth: 1.25}
+  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 adv_theEnd103: {like: adv_theEnd}
 # Obsidian shaft in the End with a garden of wool below a false day. Cheerful on top and wrong below.
 adv_theEndMansion:
@@ -2588,6 +3026,7 @@ adv_theEndMansion:
     ground: [0.0176, 0.0076, 0.0473]
     faces: 0.05
     faces_tint: 0
+  weather: {dust: 0.35, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # Soren's lab in the End, a cosy den of a lonely man. Puzzled amusement, then pity.
 adv_theEndMansionLab:
   mood: lamp_room
@@ -2607,6 +3046,7 @@ adv_theEndMansionLab:
     ground: [0.0175, 0.0096, 0.0324]
     faces: 0.1
     faces_tint: 0
+  weather: {dust: 0.25, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # The arrival, the ride of the train and the station have the values that the owner of the look gave them.
 adv_theNetherArrival:
   mood: nether_wastes
@@ -2614,12 +3054,34 @@ adv_theNetherArrival:
   fog: {density: 0.00027, ambient: 0.01342, hides: 0.00805, start: 2, lamps: 1.379}
   sky: {share: 1, haze: 0.143}
   relight: {mist: 0.287, lamps: 0.276, faces: 0.35, faces_tint: 0.1}
+  weather:
+    embers: 0.3
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 adv_theNetherStation:
   mood: nether_wastes
   light: {blocks: 0.448, faces_blocks: 0.7}
   fog: {density: 0.0035, ambient: 0.175, hides: 0.105, start: 2, lamps: 1.319}
   sky: {share: 1, haze: 0.3, warm_share: 0}
   relight: {mist: 0.6, lamps: 0.263, faces: 0.35, faces_tint: 0.1}
+  weather:
+    embers: 0.3
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 adv_theNetherStation101: {like: adv_theNetherStation}
 adv_theNetherTrainTile:
   mood: nether_wastes
@@ -2627,6 +3089,17 @@ adv_theNetherTrainTile:
   fog: {density: 0.00172, ambient: 0.08612, hides: 0.05167, start: 2, lamps: 1.049}
   sky: {share: 1, haze: 0.3}
   relight: {mist: 0.6, lamps: 0.21, faces: 0.35, faces_tint: 0.1}
+  weather:
+    embers: 0.3
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # The rails through the Nether: the light of the lava seas falls through each opening into the hot air.
 adv_theNetherTransition:
   mood: nether_wastes
@@ -2636,6 +3109,17 @@ adv_theNetherTransition:
   fog: {density: 0.004, ambient: 0.2, hides: 0.05167, start: 8, lamps: 2.5}
   sky: {share: 1, haze: 0.18, zenith: [0.5, 0.022, 0.01], horizon: [1.4, 0.17, 0.02]}
   relight: {mist: 0.6, lamps: 0.21, faces: 0.1, faces_tint: 0, ground: [1.8, 0.5, 0]}
+  weather:
+    embers: 0.35
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # The office of the false Jesse, high in the tower. Showdown while the sun goes down.
 adv_towerOfficeTwisted:
   mood: late_hall
@@ -2652,6 +3136,7 @@ adv_towerOfficeTwisted:
   fog: {sun: 5, shafts: 4, density: 0.0011, even: 0.05}
   sky: {share: 0.9, zenith: [0.1636, 0.0928, 0.3288], horizon: [1.193, 0.3673, 0.0605], halo: 0.6}
   bounce: {strength: 0.484}
+  weather: {dust: 0.15, dust_colour: [0.5, 0.2, 0.12], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # An empty prison inside the tower. Silence that listens.
 adv_towerPrisonTwisted:
   mood: lamp_room
@@ -2692,6 +3177,17 @@ adv_towerTwisted:
     cloud_sun: [0.1219, 0.0747, 0.2635]
     cloud_shade: [0.1304, 0.0301, 0.0478]
   bounce: {strength: 0.44}
+  weather:
+    embers: 0.15
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.35
+    dust_colour: [0.1, 0.05, 0.07]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 4
+    wind_direction: 70
+    gusts: 0.5
 adv_townFair:
   mood: plains
   time: 23.0
@@ -2843,6 +3339,17 @@ adv_townFairDestroyed:
     mist_share: 0.5
     faces: 0.15
     faces_tint: 0
+  weather:
+    embers: 0.4
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.5
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 adv_townFairDestroyed101: {like: adv_townFairDestroyed}
 # The light of the stage comes over the heads of the audience and throws the shadows of the actors on the wall.
 # The spotlight of the stage shines from above, so the actors' shadows fall behind their feet.
@@ -2889,6 +3396,13 @@ adv_underneathAdminCabin:
     faces: 0.7
     emissive: 1.2
   fog: {density: 0.001, start: 8, lamps: 3, lamp_shafts: 0.4}
+  weather:
+    embers: 0.05
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # A path on cliffs of terracotta over nothing, no sky. A giant Enderman hunts.
 adv_underneathCliffs:
   mood: lamp_room
@@ -2905,6 +3419,7 @@ adv_underneathCliffs:
     emissive: 1.2
   fog: {density: 0.001, start: 8, lamps: 4, lamp_shafts: 0.4}
   sky: {share: 0.9, zenith: [0.0127, 0.0009, 0.0339], horizon: [0.1762, 0.0051, 0.129], blend: 0.2, stars: 0, haze: 0}
+  weather: {dust: 0.35, dust_colour: [0.55, 0.12, 0.42], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # A wood of glowing mushrooms, then a keep on black water. Shelter, warm and a little odd.
 adv_underneathFredTown:
   mood: lamp_room
@@ -2920,6 +3435,13 @@ adv_underneathFredTown:
     faces: 0.8
     emissive: 1.6
   fog: {density: 0.0012, start: 8, lamps: 4, lamp_shafts: 0.4}
+  weather:
+    embers: 0.06
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # Rails through a sulphur waste with falls of lava. On the road, wry, one seat empty.
 adv_underneathRoad:
   mood: lamp_room
@@ -2936,6 +3458,7 @@ adv_underneathRoad:
     emissive: 1.2
   fog: {density: 0.002, start: 8, lamps: 4, lamp_shafts: 0.4, ambient: 0.06, colour: [1.2, 1.8, 0.25]}
   sky: {share: 0.8, zenith: [0.0487, 0.0723, 0.0], horizon: [0.453, 0.512, 0.0], blend: 0.3, stars: 0, haze: 0}
+  weather: {dust: 0.25, dust_colour: [0.3, 0.14, 0.5], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # An old arena with golems of magma. A game that can kill.
 adv_underneathRomeoChallenge:
   mood: lamp_room
@@ -2951,6 +3474,17 @@ adv_underneathRomeoChallenge:
     faces: 0.8
     emissive: 1.6
   fog: {density: 0.0012, start: 8, lamps: 5, lamp_shafts: 0.8}
+  weather:
+    embers: 0.25
+    embers_colour: [3, 0.6, 0.06]
+    embers_size: 0.04
+    embers_rise: 0.8
+    dust: 0.25
+    dust_colour: [0.09, 0.03, 0.02]
+    dust_size: 0.035
+    dust_fall: 0.15
+    wind_speed: 0.6
+    gusts: 0.4
 # A fortress of dark brick in a canyon of lava. A comic fortress in a furnace.
 adv_underneathRomeoTown:
   mood: lamp_room
@@ -2968,6 +3502,7 @@ adv_underneathRomeoTown:
     lamps_tint: [0.35, 0.8, 3.5]
   fog: {density: 0.001, start: 8, lamps: 2, lamp_shafts: 0.4}
   sky: {share: 0.6, zenith: [0.01, 0.0053, 0.0336], horizon: [0.553, 0.0692, 0.0], blend: 0.2, stars: 0, haze: 0}
+  weather: {dust: 0.2, dust_colour: [0.35, 0.2, 0.4], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
 # The tower of a dead world, black outside. Awe with torches.
 adv_underneathTower:
   mood: lamp_room
@@ -2984,6 +3519,7 @@ adv_underneathTower:
     emissive: 1.2
     lamps_tint: [0.3, 0.8, 4.0]
   fog: {density: 0.001, start: 8, lamps: 3, lamp_shafts: 0.4}
+  weather: {dust: 0.3, dust_colour: [0.4, 0.12, 0.5], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # A town in ruins under a black red vault. Grief over ashes.
 adv_underneathXaraTown:
   mood: lamp_room
@@ -3000,6 +3536,7 @@ adv_underneathXaraTown:
     emissive: 0.8
     lamps_tint: [0.6, 0.5, 2.5]
   fog: {density: 0.002, start: 8, lamps: 4, lamp_shafts: 0.4, smoke: 0.7, ambient: 0.05, colour: [1.0, 0.7, 1.1]}
+  weather: {dust: 0.3, dust_colour: [0.6, 0.2, 0.4], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # Town on the plains, a clear morning some days later. Mourning that turns into pride.
 adv_villagePyramidBeacon:
   mood: cherry_grove
@@ -3029,6 +3566,14 @@ adv_villagePyramidBeacon:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.3
+    dust_colour: [1.1, 0.5, 0.62]
+    dust_size: 0.05
+    dust_fall: 0.5
+    wind_speed: 1
+    wind_direction: 40
+    gusts: 0.5
 # The way into the home town, late summer day. Vain and merry heroes come home.
 adv_villagePyramidBeacon105:
   mood: golden_hour
@@ -3059,6 +3604,14 @@ adv_villagePyramidBeacon105:
     mist: 1.0
     faces: 0.35
     faces_tint: 0
+  weather:
+    dust: 0.15
+    dust_colour: [0.9, 0.7, 0.3]
+    dust_size: 0.022
+    dust_fall: -0.04
+    wind_speed: 0.7
+    wind_direction: 50
+    gusts: 0.5
 adv_wilderness:
   mood: plains
   time: 19.0
@@ -3066,6 +3619,13 @@ adv_wilderness:
   sky: {warm_share: 0.158}
   relight: {toward: [0.984, 0.116, -0.131], sun: [1.541, 1.018, 0.598]}
   fog: {sun: 1.046}
+  weather:
+    embers: 0.06
+    embers_colour: [1.1, 1.7, 0.25]
+    embers_size: 0.03
+    embers_rise: 0.06
+    wind_speed: 0.25
+    gusts: 0.6
 # The torches have the warm colour of the original on walls and on characters alike. The hue of the night sky stays
 # above the mine.
 adv_wildernessMine:
@@ -3078,6 +3638,13 @@ adv_wildernessMine:
     blocks_tint: [1.0, 0.62, 0.45]
     faces_tint: 0
     own_hue: 1.0
+  weather:
+    dust: 0.15
+    dust_colour: [0.45, 0.33, 0.18]
+    dust_size: 0.016
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 # Burning dark forest at midnight. Panic, heat in the night.
 adv_wildernessTile:
   mood: plains
@@ -3118,6 +3685,17 @@ adv_wildernessTile:
     blocks_tint: [1.0, 0.85, 0.65]
     faces: 0.1
     faces_tint: 0
+  weather:
+    embers: 0.25
+    embers_colour: [3, 0.8, 0.12]
+    embers_size: 0.045
+    dust: 0.45
+    dust_colour: [0.1, 0.085, 0.08]
+    dust_size: 0.045
+    dust_fall: 0.35
+    wind_speed: 3
+    wind_direction: 70
+    gusts: 0.5
 adv_wildernessTile101: {like: adv_wildernessTile}
 # Inside the Wither Storm: dense purple fog that glows by itself, with the magenta heart behind it.
 adv_witherstormInterior:
@@ -3148,6 +3726,7 @@ adv_witherstormInterior:
     rich: 1.5
     warmth: 0.45
     zenith: [0.035, 0.006, 0.13]
+  weather: {dust: 0.45, dust_colour: [0.32, 0.06, 0.62], dust_size: 0.035, dust_fall: -0.1, wind_speed: 0.5, gusts: 0.6}
 # A canyon of ice at night, guards somewhere above. Hushed, exposed.
 adv_wonderland:
   mood: lamp_night
@@ -3172,6 +3751,14 @@ adv_wonderland:
     cloud_sun: [0.0203, 0.4215, 0.2327]
     cloud_shade: [0.0042, 0.0514, 0.0986]
   bounce: {strength: 0.44}
+  weather:
+    dust: 0.9
+    dust_colour: [0.24, 0.36, 0.42]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 2.5
+    wind_direction: 60
+    gusts: 0.5
 # A snowed in spruce wood at night, the march to the palace. Cold, tired tempers.
 adv_wonderlandForest:
   mood: lamp_night
@@ -3196,6 +3783,14 @@ adv_wonderlandForest:
     cloud_sun: [0.0095, 0.4225, 0.2101]
     cloud_shade: [0.0028, 0.0465, 0.076]
   bounce: {strength: 0.396}
+  weather:
+    dust: 0.9
+    dust_colour: [0.22, 0.34, 0.42]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 2
+    wind_direction: 60
+    gusts: 0.5
 # A cathedral of ice. They wake in it, small in the cold.
 adv_wonderlandHub:
   mood: lamp_room
@@ -3211,6 +3806,14 @@ adv_wonderlandHub:
     faces: 0.8
     emissive: 1.6
   fog: {density: 0.0012, start: 8, lamps: 4, lamp_shafts: 0.8}
+  weather:
+    dust: 0.3
+    dust_colour: [0.35, 0.42, 0.5]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 0.4
+    wind_direction: 60
+    gusts: 0.5
 # A room of traps in the ice palace. A puzzle, fear behind sayings.
 adv_wonderlandRideA:
   mood: lamp_room
@@ -3284,6 +3887,14 @@ adv_wonderlandSpire:
     ray_width: 5
     beam_from: [-0.2, 0.97, 0.1]
     beam: [2.4, 0.8, 6.0]
+  weather:
+    dust: 0.5
+    dust_colour: [0.3, 0.4, 0.5]
+    dust_size: 0.04
+    dust_fall: 1.1
+    wind_speed: 0.8
+    wind_direction: 60
+    gusts: 0.5
 # The Admin shows himself.
 adv_wonderlandSpire/admin:
   while: [Admin]

@@ -26,6 +26,13 @@ const weatherFields = <LookField>[
     digits: 3,
   ),
   NumberField(
+    'weather.embers_rise',
+    'Rise of the Embers',
+    'The metres per second by which they rise. Slow ones are fireflies.',
+    most: 3,
+    standard: 1.1,
+  ),
+  NumberField(
     'weather.dust',
     'Ash and Dust',
     'How many flakes the wind carries by.',
@@ -47,6 +54,15 @@ const weatherFields = <LookField>[
     most: 0.25,
     standard: 0.05,
     digits: 3,
+  ),
+  NumberField(
+    'weather.dust_fall',
+    'Fall of the Dust',
+    'The metres per second by which it falls: 0.25 for ash, 1 for snow. '
+        'Below 0 it rises.',
+    least: -1,
+    most: 3,
+    standard: 0.25,
   ),
   NumberField(
     'weather.rain',
