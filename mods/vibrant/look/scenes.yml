@@ -912,30 +912,22 @@ adv_theEnd:
 adv_theEnd103: {like: adv_theEnd}
 adv_theEndMansion: {like: adv_theEnd}
 adv_theEndMansionLab: {mood: lamp_room, light: {blocks: 0.35}, relight: {rich: 0.85, warmth: 1.2}}
+# The arrival and the ride of the train have the values that the owner of the look gave them.
 adv_theNetherArrival:
-  mood: lamp_room
-  bloom: {core: 0, highlights: 0}
-  grade: {saturation: 1.15, share: 0.1}
-  exposure: {compensation: 0.05}
-  light: {blocks: 0.08}
-  fog: {density: 0}
-  relight: {rich: 1.0, warmth: 0.75}
-adv_theNetherStation:
-  mood: lamp_room
-  bloom: {core: 0.6, highlights: 0}
-  grade: {share: 0, saturation: 1.1}
-  exposure: {compensation: 0.2}
-  light: {blocks: 0.15}
-  fog: {density: 0}
-  relight: {rich: 1.2, warmth: 1.25}
+  mood: nether_wastes
+  light: {blocks: 0.469, faces_blocks: 0.7}
+  fog: {density: 0.00027, ambient: 0.01342, hides: 0.00805, start: 2, lamps: 1.379}
+  sky: {share: 1, haze: 0.143}
+  relight: {mist: 0.287, lamps: 0.276, faces: 0.35, faces_tint: 0.1}
+adv_theNetherStation: {mood: nether_wastes}
 adv_theNetherStation101: {like: adv_theNetherStation}
-adv_theNetherTransition:
-  mood: lamp_room
-  bloom: {core: 0, highlights: 0}
-  exposure: {compensation: 0}
-  light: {blocks: 0.5}
-  fog: {density: 0}
-  relight: {rich: 1.2, warmth: 1.25}
+adv_theNetherTrainTile:
+  mood: nether_wastes
+  light: {blocks: 0.357, faces_blocks: 0.7}
+  fog: {density: 0.00172, ambient: 0.08612, hides: 0.05167, start: 2, lamps: 1.049}
+  sky: {share: 1, haze: 0.3}
+  relight: {mist: 0.6, lamps: 0.21, faces: 0.35, faces_tint: 0.1}
+adv_theNetherTransition: {mood: nether_wastes}
 adv_towerOfficeTwisted:
   mood: late_hall
   grade: {share: 0.15, saturation: 1.2}
