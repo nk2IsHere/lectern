@@ -131,7 +131,10 @@ void main() {
   });
 
   test('a scene without weather has no pass and no target of it', () {
-    final plan = _Frames('weather: {wind_speed: 9, gusts: 1}').next();
+    // The scene of these frames has some of its own.
+    final plan = _Frames(
+      'weather: {embers: 0, dust: 0, rain: 0, wind_speed: 9, gusts: 1}',
+    ).next();
     expect(
       plan.passes.map((p) => p.name),
       isNot(contains(contains('weather'))),
