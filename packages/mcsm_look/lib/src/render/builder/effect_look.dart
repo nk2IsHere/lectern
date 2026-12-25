@@ -289,7 +289,7 @@ List<PassPlan> lookListing(BuildFrame f) {
   final c = f.context;
   final at = c.passes.length;
   // Inputs of its own, as the slot's follow the drawn frames.
-  final inputs = LookInputs();
+  final inputs = LookInputs()..listing = true;
   _fill(f, inputs, 0, listing: true);
   look.passes
     ..beforeScene(inputs)

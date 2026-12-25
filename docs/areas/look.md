@@ -374,10 +374,11 @@ glow mask and one texel of exposure that the runner keeps from frame to frame. A
 moment shadow maps, the key light's cascades and the light grid as textures. `LookInputs.view` is the camera and
 `LookInputs.light` holds the key light with its cascades, the list of the local lights with the bits of light group 0,
 the scene's fog, its ambient light and its tint (`look_light.dart`, filled in `builder/effect_look_light.dart`).
-`LookInputs.volume` declares a 3D texture that compute stages write. `reset` is true at a camera cut, at a change of the
-scene and after a frame without the look. The inputs also hold the scene's file, the camera's exposure and the stops by
-which the scene's grading brightens a middle grey (`middle_grey.dart`). With a look S2's main pass writes the glow mask
-into a target of its own and keeps the G-buffer.
+`LookInputs.volume` declares a 3D texture that compute stages write. `LookInputs.drawInstances` draws strips of four
+vertices, whose vertex stage makes them from the number of the instance. `reset` is true at a camera cut, at a change
+of the scene and after a frame without the look. The inputs also hold the scene's file, the camera's exposure and the
+stops by which the scene's grading brightens a middle grey (`middle_grey.dart`). With a look S2's main pass writes the
+glow mask into a target of its own and keeps the G-buffer.
 
 Both seasons' builders have the pass points, S2's in `builder/effect_look.dart` and S1's in
 `builder/look_mod_passes.dart`. S1's scene colour holds display values, which `LookInputs.displayValues` says. The look
@@ -796,7 +797,9 @@ The passes at 3840 by 2160 are these.
 | `lookTrace` | the same, two targets | R16G16B16A16_FLOAT | 49 rays around each cell |
 | `lookMirror 0` to `4` | 1920 by 1080 down to 120 by 67 | R11G11B10_FLOAT | One sample of the scene, then of the mip before |
 | `look.marks` | 960 by 540, at high 1920 by 1080 | R8_UNORM | Four gathers of the glow target |
+| `look.weather` | 3840 by 2160 | the scene's colour | Only with a section `weather`. Up to 4,000 particles as instances, of which a camera sees a few hundred, with one depth sample a pixel |
 | `look.bloomDown0` | 1920 by 1080 | R11G11B10_FLOAT | The glowing pixels and the highlights, 4 samples of each input |
+| `look.weatherGlow` | 1920 by 1080, over `look.bloomDown0` | R11G11B10_FLOAT | Only with embers, which are added to the bloom |
 | `look.bloomDown1` to `5` | 960 by 540 down to 60 by 33 | R11G11B10_FLOAT | 13 samples |
 | `look.bloomUp4` to `0` | 120 by 67 up to 1920 by 1080 | R11G11B10_FLOAT | 9 samples, added |
 | `look.bloomCells` | 240 by 135 | R11G11B10_FLOAT | 16 samples, the mean of the bloom behind a square of `bloom.cells` down the height, which `compose` reads without a blend |
@@ -883,6 +886,30 @@ values of `fog` make beams of it.
   `rays` is for water, whose waves are the source. A room takes the direction of the light that its scene has there.
 - **Strength.** `sun` is the factor of all beams and `sun_tint` their colour as factors of the sun's. `rays` cuts the
   light into moving beams where nothing else does.
+
+The light from all sides in the fog, `fog.ambient`, follows the light that the scene gives its sky by the share
+`fog.flash`. The factor is the one of the painted sky (`SkyPaint.light`), thus a scene without a sky of the look has
+none. Lightning is shorter than the history of the fog. The froxels of the last frames therefore gain the same light at
+once (`lastRight.w` and the two after it in `bodies/fog_block.glsl`).
+
+The section `weather` of a mood or of a scene puts particles into the air (`vibrant_weather.dart`,
+`bodies/weather.glsl`). It is off by default, and a frame without it has no pass of it. `default.yml` explains the
+values.
+
+- **Particles.** `embers` rise, flicker and go out, `dust` drifts sideways and `rain` falls as streaks of texels. One
+  instanced draw has all three. They are hard squares in whole steps of brightness. The wind of `wind_speed`,
+  `wind_direction` and `gusts` carries them.
+- **Place.** The vertex stage finds the place of a particle from its number and from the time that the scene has run.
+  Nothing is simulated on the CPU. A held game holds the particles, and the same steps give the same frame. The world is
+  filled with equal boxes of 20 to 28 metres, and the draw shows the one in front of the camera. A particle thus keeps
+  its place in the world as the camera moves or cuts. The ones closer than 1.5 metres are left out. From there to 7.5
+  metres they get more frequent.
+- **Frame.** The draw runs in `beforePost`, after the blended surfaces and the game's own particles and before the
+  bloom. The pixel stage compares the depth of the scene itself, as the two frames have opposite depths. The vertex
+  stage lays the scene's own fog and the look's air at the particle's depth over it. A second draw adds the embers to
+  the first level of the bloom by `bloom.glow`. A frame of display values without the look's light gets display values.
+- **Light.** The colours are linear light. That of dust and rain follows the light of the sky by `fog.flash`, as the
+  fog does. Lamps and shadows do not change it.
 
 The bounce light of the look (`Vibrant - Bounce Light`, medium by default) lights a scene in the place of Enlighten and
 the scene's ambient colours, in the moods whose section `bounce` turns it `on`. A character with a rig in S2 keeps the
@@ -1121,6 +1148,10 @@ programs, while another scene shows.
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.
   Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
+- The weather of the vibrant look was compiled for Metal and Vulkan and tested by its plans alone. Not checked: any frame
+  of the game, the GPU time and the values for `adv_skylandTownDestroyed`. The list of drawing states
+  (`mods/vibrant/look/states.json`) does not have its draws yet. Rain falls under a roof too. A particle behind a pane
+  of glass or behind water is drawn over it, as these write no depth. The depth of field does not know the particles.
 - The fog of the vibrant look: blended custom surfaces, such as beams of light and the armor of creepers, take no fog at
   their own depth, as the cook writes their programs. It needs a second set of library forms. Season One's blended draws
   take the air of the surface behind them. The fog stops growing at the end of its grid, 150 metres from the camera.

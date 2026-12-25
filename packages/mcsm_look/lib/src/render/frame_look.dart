@@ -216,6 +216,10 @@ final class LookInputs {
   /// to this frame then.
   bool reset = true;
 
+  /// True for a listing of a scene's passes, which are never drawn
+  /// ([FrameLookPasses.beforeScene]). A look keeps no state from it.
+  bool listing = false;
+
   /// The camera and the light of the scene. A frame of display values has
   /// neither.
   final view = LookCamera();
@@ -466,6 +470,66 @@ final class LookInputs {
     );
   }
 
+  /// Adds a pass that draws [count] instances of a strip of four vertices over
+  /// [target], which keeps its texels. The stage [vertex] makes the vertices
+  /// from `gl_VertexIndex` and `gl_InstanceIndex`. The pass has no depth
+  /// attachment, thus the stage [pixel] compares the depth itself. The colour
+  /// is premultiplied by its alpha. With [add] it adds to the texels. The
+  /// blocks are results of [block]. The textures are sampled as in [draw].
+  void drawInstances(
+    String name,
+    String vertex,
+    String pixel,
+    int count, {
+    required TargetTexture target,
+    Map<String, Uint8List> vertexBlocks = const {},
+    Map<String, TextureRef> vertexTextures = const {},
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    bool add = false,
+  }) {
+    final spec = _context.targets[target.target];
+    final w = spec?.width ?? width, h = spec?.height ?? height;
+    final had = _instances[name];
+    final draw =
+        had != null &&
+            had.count == count &&
+            had.vertex == vertex &&
+            had.pixel == pixel &&
+            had.width == w &&
+            had.height == h &&
+            had.add == add &&
+            had.vertexBlocks.same(vertexBlocks) &&
+            had.vertexTextures.same(vertexTextures) &&
+            had.blocks.same(blocks) &&
+            had.textures.same(textures)
+        ? had
+        // alloc: once per draw and change of what it binds
+        : _instances[name] = _Instances(
+            _name(name),
+            vertex,
+            pixel,
+            count,
+            w,
+            h,
+            add,
+            // alloc: as above
+            _Refs(vertexBlocks),
+            // alloc: as above
+            _Refs(vertexTextures),
+            // alloc: as above
+            _Refs(blocks),
+            // alloc: as above
+            _Refs(textures),
+          );
+    _context
+        .renderPass(_name(name), _attachment(target.target, true))
+        .draws
+        .add(draw.plan);
+  }
+
+  final _instances = <String, _Instances>{};
+
   List<Attachment> _attachment(String target, bool keep) =>
       // alloc: once per target
       (keep ? _kept : _cleared)[target] ??= [
@@ -520,6 +584,21 @@ final class LookInputs {
     ],
   );
 
+  static const _coverState = DrawState(
+    cull: 'none',
+    depthTest: false,
+    depthWrite: false,
+    depthFunc: 'always',
+    topology: 'triangleStrip',
+    blends: [
+      Blend(
+        enabled: true,
+        color: ['one', 'invSrcAlpha', 'add'],
+        alpha: ['zero', 'one', 'add'],
+      ),
+    ],
+  );
+
   static const _overState = DrawState(
     cull: 'none',
     depthTest: false,
@@ -533,6 +612,66 @@ final class LookInputs {
         alpha: ['zero', 'one', 'add'],
       ),
     ],
+  );
+}
+
+/// The entries of a map as a draw was made with them.
+final class _Refs<T extends Object> {
+  // alloc-cold: a draw made anew.
+  _Refs(Map<String, T> of) : _names = [...of.keys], _refs = [...of.values];
+  final List<String> _names;
+  final List<T> _refs;
+
+  bool same(Map<String, T> now) {
+    if (now.length != _names.length) return false;
+    for (var i = 0; i < _names.length; i++) {
+      if (!identical(now[_names[i]], _refs[i])) return false;
+    }
+    return true;
+  }
+
+  Map<String, T> get map => Map.fromIterables(_names, _refs);
+}
+
+/// A draw of [LookInputs.drawInstances], kept while it stays the same.
+final class _Instances {
+  _Instances(
+    this.label,
+    this.vertex,
+    this.pixel,
+    this.count,
+    this.width,
+    this.height,
+    this.add,
+    this.vertexBlocks,
+    this.vertexTextures,
+    this.blocks,
+    this.textures,
+  );
+  final String label, vertex, pixel;
+  final int count, width, height;
+  final bool add;
+  final _Refs<Uint8List> vertexBlocks, blocks;
+  final _Refs<TextureRef> vertexTextures, textures;
+
+  late final DrawPlan plan = DrawPlan(
+    label: label,
+    vertex: vertex,
+    pixel: pixel,
+    geometry: ScreenGeometry(4, instances: count),
+    state: add ? LookInputs._addState : LookInputs._coverState,
+    viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+    vertexResources: _stage(vertexBlocks, vertexTextures),
+    pixelResources: _stage(blocks, textures),
+  );
+
+  static StageResources _stage(
+    _Refs<Uint8List> blocks,
+    _Refs<TextureRef> textures,
+  ) => StageResources(
+    blocks: blocks.map,
+    textures: textures.map,
+    samplers: LookInputs._samplersOf(textures._names.length),
   );
 }
 

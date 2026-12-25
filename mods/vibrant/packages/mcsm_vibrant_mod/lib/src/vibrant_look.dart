@@ -13,6 +13,7 @@ import 'material_table.dart';
 import 'vibrant_air.dart';
 import 'vibrant_bounce.dart';
 import 'vibrant_values.dart';
+import 'vibrant_weather.dart';
 
 /// The look's name in the option [FrameLooks.key].
 const vibrantId = 'vibrant';
@@ -77,6 +78,7 @@ class VibrantPasses extends FrameLookPasses {
   /// The factors that the mood's sky gives the light in the air.
   List<double> _airTint = const [1, 1, 1];
   final _air = VibrantAir();
+  final _weather = VibrantWeather();
   late final bounce = VibrantBounce(_folder);
 
   String? _scene;
@@ -217,6 +219,7 @@ class VibrantPasses extends FrameLookPasses {
   @override
   void beforeOpaque(LookInputs f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
+    _air.begin();
     bounce.update(f, _values);
   }
 
@@ -329,6 +332,9 @@ class VibrantPasses extends FrameLookPasses {
     if (_surfacesProblem case final p?) f.warn(p);
     if (bounce.problem case final p?) f.warn(p);
     if (f.displayValues) bounce.view(f);
+    _weather
+      ..step(f)
+      ..add(f, _values, _air);
     if (_blooms) _bloom(f);
     if (_adapting) _adapt(f);
   }
@@ -403,6 +409,7 @@ class VibrantPasses extends FrameLookPasses {
         ..['glow'] = glow ?? _black
         ..['glowOver'] = f[FrameInput.glowOver] ?? _black,
     );
+    _weather.addGlow(f, _values, _air, first.targetIn(f), first.height);
     for (var i = 1; i < levels; i++) {
       final from = _steps[i - 1], to = _steps[i];
       f.draw(

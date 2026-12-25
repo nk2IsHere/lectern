@@ -139,6 +139,9 @@ fog:
   # The strength of the light from all sides in the air, in the colour of the scene's fog or of its ambient light. It
   # gives the haze of the distance its colour.
   ambient: 0.35
+  # The share by which that light follows the light that the scene gives its sky, up to 1. Lightning then lights the fog,
+  # the dust and the rain. It needs a sky of the look. A scene that changes its light needs scene_light of sky too.
+  flash: 0
   # The factors of the colour of that light, which is the colour of the fog.
   colour: [1.0, 1.0, 1.0]
   # The strength of the beams of the key light and of spot lights that are too large for a lamp. The moods of
@@ -218,3 +221,26 @@ sky:
   # The brightness of the scene's own light on its sky for which these colours were made. 0 takes the light at the
   # scene's opening. A scene that changes its light needs a number, as a save opens it in its middle.
   scene_light: 0
+weather:
+  # Embers rise and go out, dust drifts by and rain falls. Each is the share of the most particles that the air around
+  # the camera holds, up to 1, which shows about two hundred of them. 0 is none. A scene with a roof has rain below it
+  # too. The colours are linear light.
+  embers: 0
+  # The light of an ember, whose glow blooms as that of a lamp. The size is the mean side of its square in metres. A
+  # texel of a block is 0.0625.
+  embers_colour: [3.0, 0.9, 0.15]
+  embers_size: 0.06
+  # Flakes of ash and dust, dark or lit, with the mean side of a flake in metres.
+  dust: 0
+  dust_colour: [0.1, 0.1, 0.1]
+  dust_size: 0.05
+  # Streaks of rain beside the game's own, with their length in metres.
+  rain: 0
+  rain_colour: [0.3, 0.35, 0.45]
+  rain_length: 0.7
+  # The wind carries all three. Its speed is in metres per second. Its direction is the one towards which it blows, in
+  # degrees around the world's upward axis, 0 along z and 90 along x.
+  wind_speed: 2.0
+  wind_direction: 0
+  # How much the wind swells and calms, up to 1. At 1 it goes from none to twice its speed.
+  gusts: 0.3

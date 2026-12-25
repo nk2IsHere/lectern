@@ -159,4 +159,59 @@ void main() {
     final block = pass.draws.single.pixelResources.blocks['Values']!;
     expect(Float32List.sublistView(b.frameBlocks[block]!), [2]);
   });
+
+  test('a draw of instances stays the same object while it binds the same', () {
+    final slots = FrameSlots(), inputs = LookInputs();
+    const maps = {'depth': TargetTexture('depth')};
+    DrawPlan draw(int n, double value, {int count = 3, bool add = false}) {
+      final c = FrameContext(
+        ShaderIndex.empty(FolderSource('none')),
+        width: 64,
+        height: 32,
+        slots: slots,
+      )..target('scene', const TargetSpec(48, 24, 'R11G11B10_FLOAT'));
+      inputs.begin(
+        c,
+        frame: n,
+        scene: 'adv_one.scene',
+        camera: _camera('a'),
+        step: 0,
+      );
+      final block = inputs.block(
+        'instances',
+        Float32List.fromList([value]).buffer.asUint8List(),
+      );
+      inputs.drawInstances(
+        'dots',
+        'Test/dots.vert',
+        'Test/dots.frag',
+        count,
+        target: const TargetTexture('scene'),
+        vertexBlocks: {'Values': block},
+        blocks: {'Values': block},
+        textures: maps,
+        add: add,
+      );
+      final plan = c.plan, pass = plan.passes.single as RenderPassPlan;
+      expect(pass.name, 'look.dots');
+      // The texels of the target stay.
+      expect(pass.colors.single.clear, isNull);
+      expect(pass.depth, isNull);
+      expect(Float32List.sublistView(plan.frameBlocks[block]!), [value]);
+      return pass.draws.single;
+    }
+
+    final a = draw(0, 1);
+    final g = a.geometry as ScreenGeometry;
+    expect((g.vertexCount, g.instances), (4, 3));
+    expect(a.viewport, [0, 0, 48, 24, 0, 1]);
+    expect(a.state.blends.single.color, ['one', 'invSrcAlpha', 'add']);
+    expect(draw(1, 2), same(a));
+    expect((draw(2, 2, count: 5).geometry as ScreenGeometry).instances, 5);
+    expect(draw(3, 2, add: true).state.blends.single.color, [
+      'one',
+      'one',
+      'add',
+    ]);
+  });
 }

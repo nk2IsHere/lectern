@@ -99,6 +99,7 @@ void main() {
 
     final sky = _sky(scene: 'night falls');
     expect(zenith(sky), closeTo(0.6, 1e-6));
+    expect(sky.light, closeTo(1, 1e-9));
     for (var k = 0; k < 10; k++) {
       sky.takeLight(0.3, 0.4, 0.7, step: 0.1);
     }
@@ -115,6 +116,7 @@ void main() {
         ..takeLight(opening, opening, opening, step: 1)
         ..takeLight(0.1, 0.1, 0.1, step: 0.1);
       expect(zenith(fixed), closeTo(0.3, 1e-6));
+      expect(fixed.light, closeTo(0.5, 1e-9));
     }
     // A scene that opens dark is dark.
     final dark = _sky(scene: 'dark')..takeLight(0, 0, 0, step: 0.1);

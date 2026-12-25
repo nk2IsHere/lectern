@@ -49,6 +49,9 @@ class VibrantFog {
   double _lowest = 0;
   String? _scene;
 
+  /// The factor of the light from all sides in the last frame.
+  double _lit = 1;
+
   final _block = Float32List(36 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
@@ -216,6 +219,8 @@ class VibrantFog {
     final gathered = (_frame + 2) / (_frame + 3);
     if (keep > gathered) keep = gathered;
     if (fresh) keep = 0;
+    final lit = v.lit(l.sky?.light ?? 1), flash = fresh ? 0.0 : lit - _lit;
+    _lit = lit;
     final sun = v.sun * 0.25, air = v.ambient;
     final key = l.keyColour, sky = l.fogDensity > 0 ? l.fogColour : l.ambient;
     final grey = 0.3 * key[0] + 0.59 * key[1] + 0.11 * key[2];
@@ -268,7 +273,8 @@ class VibrantFog {
       b
         ..[44 + i] = sun * v.sunTint[i] * (key[i] + (grey - key[i]) * v.whiten)
         ..[48 + i] = l.keyDirection[i]
-        ..[52 + i] = air * v.inLight(sky, i) * tint[i]
+        ..[52 + i] = air * v.inLight(sky, i) * tint[i] * lit
+        ..[23 + 4 * i] = air * v.inLight(sky, i) * tint[i] * flash
         ..[128 + i] = v.beam[i] * 0.25
         ..[132 + i] = v.beamFrom[i]
         ..[60 + i] = l.shadowBias[i];

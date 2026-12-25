@@ -6,6 +6,7 @@ import 'bounce_values.dart';
 import 'fog_values.dart';
 import 'look_layers.dart';
 import 'sky_values.dart';
+import 'weather_values.dart';
 
 /// The values of the look for a scene. A new object changes nothing.
 class VibrantValues {
@@ -85,6 +86,7 @@ class VibrantValues {
   final fog = FogValues();
   final skyPaint = SkyValues();
   final bounce = BounceValues();
+  final weather = WeatherValues();
 
   /// Reads the values of [scene] with [read], which returns the text of a
   /// file of the look's folder, and with the text [edits] of the editor over
@@ -318,6 +320,13 @@ class VibrantValues {
           final known = value is List
               ? skyPaint.setColour(key, tint())
               : skyPaint.set(key, number());
+          if (known) return;
+        }
+        if (name.startsWith('weather.')) {
+          final key = name.substring(8);
+          final known = value is List
+              ? weather.setColour(key, tint())
+              : weather.set(key, number());
           if (known) return;
         }
         throw FormatException('$where is no value of the look.');

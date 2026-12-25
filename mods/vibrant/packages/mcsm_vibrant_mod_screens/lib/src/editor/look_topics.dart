@@ -227,6 +227,24 @@ const lookTopics = [
     ],
   ),
   LookTopic(
+    'Weather',
+    quick: [
+      QuickField('weather.embers'),
+      QuickField('weather.dust'),
+      QuickField('weather.rain'),
+      QuickField('weather.wind_speed'),
+    ],
+    fields: ['fog.flash', 'weather.wind_direction', 'weather.gusts'],
+    more: [
+      'weather.embers_colour',
+      'weather.embers_size',
+      'weather.dust_colour',
+      'weather.dust_size',
+      'weather.rain_colour',
+      'weather.rain_length',
+    ],
+  ),
+  LookTopic(
     'Lamps',
     quick: [
       QuickScale(

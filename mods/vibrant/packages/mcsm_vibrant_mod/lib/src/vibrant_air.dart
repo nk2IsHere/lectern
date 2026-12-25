@@ -32,6 +32,16 @@ class VibrantAir {
   /// Takes the player's options [prefs].
   void optionsChanged(Map<String, Object?> prefs) => _fog.optionsChanged(prefs);
 
+  /// The block `Fog` of this frame, or null in a frame without the fog.
+  Uint8List? get fog => _laid;
+  Uint8List? _laid;
+
+  /// Starts a frame, which has no fog until [add].
+  void begin() => _laid = null;
+
+  /// The volume with the sum of the air of a frame with [fog].
+  TargetTexture volumeOf(LookInputs f) => _fog.volumeOf(f);
+
   /// Whether the frames have the fog.
   bool get fogs => _fog.enabled;
 
@@ -39,13 +49,14 @@ class VibrantAir {
   /// [v] over both, with the factors [tint] of the light from all sides in the
   /// air. A scene of display values is in linear light from then on.
   void add(LookInputs f, FogValues v, [List<double> tint = const [1, 1, 1]]) {
+    _laid = null;
     final scene = f[FrameInput.sceneColour];
     if (scene is! TargetTexture) return;
     final turns = f.displayValues;
     final target = turns
         ? f.takeLinear(f.target(light, f.width, f.height, _format))
         : scene;
-    final fog = _fog.add(f, v, tint), hazes = _sky.hazes(f);
+    final fog = _laid = _fog.add(f, v, tint), hazes = _sky.hazes(f);
     final program =
         _programs[(hazes ? 1 : 0) | (fog != null ? 2 : 0) | (turns ? 4 : 0)];
     if (program.isEmpty) return;

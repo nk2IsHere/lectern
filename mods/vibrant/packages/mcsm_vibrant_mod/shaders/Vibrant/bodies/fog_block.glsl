@@ -12,7 +12,9 @@ uniform Fog {
   // xyz the view direction
   vec4 forward;
   // The camera of the last frame. The axes are divided by their tangents.
-  // w of the first the share of the last frame in a froxel
+  // w of the first the share of the last frame in a froxel, w of the others
+  // the red, green and blue that the ambient light has gained since then with
+  // the light of the scene's sky
   vec4 lastCamera;
   vec4 lastRight;
   vec4 lastUp;
