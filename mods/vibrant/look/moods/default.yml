@@ -215,3 +215,6 @@ sky:
   # The share of the sky's hue in the light of the shade and of the air. What water, glass and metal mirror has the
   # sky's whole hue.
   light: 0.15
+  # The brightness of the scene's own light on its sky for which these colours were made. 0 takes the light at the
+  # scene's opening. A scene that changes its light needs a number, as a save opens it in its middle.
+  scene_light: 0

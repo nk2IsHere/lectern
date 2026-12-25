@@ -820,6 +820,8 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   dome has a light group of its own (`builder/sky_light.dart`). S1's has one light for all sides, the sum of its ambient
   light, its lamps and the layers over it, as some scenes light it by lamps alone. A dome that has had no light since its
   scene opened keeps the original sky in the mood of a day (`lightless`), since the look cannot tell what lights it.
+  A save opens a scene in its middle, at another light. A scene that changes its light thus has `sky.scene_light`, the
+  brightness for which its sky was made. Captures count their first stop as the opening.
 - **Clouds.** The meshes are boxes whose alpha ends at 0 at their top. The look draws them solid, with the brightness of
   a side by its own direction, which makes the thin bright edges from below. They write depth, thus near ones hide the
   others. S2's clouds have a surface of their own and draw with `mesh/mesh_sky_cloud.frag`. The map over the

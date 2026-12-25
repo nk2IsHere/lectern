@@ -11,8 +11,10 @@ SkyPaint _sky({
   double haze = 0,
   bool clouds = true,
   String scene = '',
+  double sceneLight = 0,
 }) => SkyPaint(
   scene: scene,
+  sceneLight: sceneLight,
   zenith: const [0.1, 0.2, 0.6],
   horizon: const [0.4, 0.5, 0.8],
   blend: 0.25,
@@ -107,6 +109,13 @@ void main() {
     final again = _sky(scene: 'night falls')
       ..takeLight(0.15, 0.2, 0.35, step: 0.1);
     expect(zenith(again), closeTo(0.3, 1e-6));
+    // A sky with a light of its own does not ask how the scene opened.
+    for (final opening in [0.0, 1.0]) {
+      final fixed = _sky(scene: 'saved at $opening', sceneLight: 0.2)
+        ..takeLight(opening, opening, opening, step: 1)
+        ..takeLight(0.1, 0.1, 0.1, step: 0.1);
+      expect(zenith(fixed), closeTo(0.3, 1e-6));
+    }
     // A scene that opens dark is dark.
     final dark = _sky(scene: 'dark')..takeLight(0, 0, 0, step: 0.1);
     expect(zenith(dark), 0);

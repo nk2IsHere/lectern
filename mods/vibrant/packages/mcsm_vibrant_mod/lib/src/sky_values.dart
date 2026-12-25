@@ -39,6 +39,10 @@ class SkyValues {
   /// The share of the sky's hue in the light of the shade and of the air.
   double light = 0;
 
+  /// The brightness of the scene's light on its own dome for which the colours
+  /// were made, or 0 for the one at the scene's opening.
+  double sceneLight = 0;
+
   /// Sets the value [name] of the section to a number. Returns false for a
   /// name that the section does not have as one.
   bool set(String name, double value) {
@@ -67,6 +71,8 @@ class SkyValues {
         hazeFrom = value < 0 ? 0 : value;
       case 'light':
         light = value.clamp(0, 1);
+      case 'scene_light':
+        sceneLight = value < 0 ? 0 : value;
       default:
         return false;
     }
@@ -103,6 +109,7 @@ class SkyValues {
       ? null
       : SkyPaint(
           scene: scene,
+          sceneLight: sceneLight,
           zenith: zenith,
           horizon: horizon,
           blend: blend,

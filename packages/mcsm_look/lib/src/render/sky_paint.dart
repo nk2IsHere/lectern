@@ -34,6 +34,7 @@ final class SkyPaint {
     List<double> cloudSun = const [1, 1, 1],
     List<double> cloudShade = const [1, 1, 1],
     this.scene = '',
+    this.sceneLight = 0,
   }) : _halo = haloStrength,
        _haze = haze {
     void row(int at, List<double> colour, double w) => values
@@ -67,6 +68,11 @@ final class SkyPaint {
   /// The scene that the sky is for, whose light on its own dome dims or
   /// brightens this one ([takeLight]).
   final String scene;
+
+  /// The brightness of the scene's light on its own dome for which this sky was
+  /// made, or 0 for the one at the scene's opening. A scene that changes its
+  /// light needs it, as it opens at another one from a save in its middle.
+  final double sceneLight;
 
   static double _grey(double r, double g, double b) =>
       0.3 * r + 0.59 * g + 0.11 * b;
@@ -119,6 +125,11 @@ final class SkyPaint {
     double scale = 1,
     double power = 1,
   }) {
+    if (sceneLight > 0) {
+      final by = _grey(r, g, b) / sceneLight;
+      _factor.fillRange(0, 3, by > _most ? _most : by);
+      return;
+    }
     final o = _openings[scene] ?? _open(scene);
     if (o[3] < _settles) {
       o
