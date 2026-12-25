@@ -1015,18 +1015,21 @@ programs, while another scene shows.
 ## Open items
 
 - The moods by the story were compared with the original in stills of the player on the RTX 4060 Ti at 1920 by 1080.
-  Not seen in a frame: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
+  Not seen in a frame: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
-  of `adv_theEndMansion`, the ground of `adv_newWorld`, `adv_biomeMontage` and `adv_prisonZombieMine`. S2's lamps were
-  not seen in motion while a shadow of theirs fades.
+  of `adv_theEndMansion` and `adv_prisonZombieMine`. S2's lamps were not seen in motion while a shadow of theirs fades.
 - GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti, median of a frame in two runs, look off and on:
   destroyed fair 5.3 and 11.2 ms, attack on Redstonia 5.9 and 15.4 ms, Beacon Town 5.7 and 10.0 ms. `fog.smoke`,
   `fog.lamp_shafts`, `fog.density` or the squares of light at 0 change it by at most 0.4 ms. In Redstonia the slowest 5 %
   of the frames take 16.9 ms, more than a frame at 60 Hz has. Not measured: the parts that make up the rest.
-- Known faults of the look: portals have grey blotches in their swirls, lava is more orange than the original's in
-  `adv_magnusInterior` and `adv_skylandTownDestroyed`, the bright band at the horizon is missing in some skies of S2
-  (`adv_beaconTownTwisted`), the windows of `adv_snowyVillagePalace` are grey, white quartz in `adv_sorenCourtyard` has
-  mint and pink blotches, and the painted shadows of the wilderness run out over a block or more in places.
+- Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The panes of
+  `adv_snowyVillagePalace` turn the teal night behind them grey, and with the shipped light on them they do not. The
+  walls of `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The
+  painted shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp
+  lights the background in some runs and not in others, six seconds into the scene.
+- On the first visit to a scene the bounce light comes 2 to more than 13 seconds after the opening, by the load of the
+  machine, and takes up to 17 % of a room's brightness (`adv_magnusCourtyard`, `adv_orderHallTreasureRoom`). Stills of a
+  scene that has no cells in the cache yet thus differ from run to run.
 - The relit scenes of S1 were seen in the player on the RTX 4060 Ti at two moments each, 84 entries of the debug menus
   with water, glass, reflections and lamps. Not checked: the rest of each scene, motion outside of the treehouse and
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
