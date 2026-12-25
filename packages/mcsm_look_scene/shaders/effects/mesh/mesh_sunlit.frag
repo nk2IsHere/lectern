@@ -371,7 +371,7 @@ void main() {
     // A grey texture has no hue of its own. A tenth of it would make a blue
     // portal pale.
     float theirs = mix(1.0, 0.9, smoothstep(0.1, 0.3, litVivid(albedo)));
-    shines = mix(shines, shipped * (most / max(brightest, 0.0001)), theirs * smoothstep(0.0, 0.05, brightest));
+    shines = mix(shines, shipped * (most / max(brightest, 0.0001)), theirs * smoothstep(0.0, 0.008, brightest));
     shines *= mix(1.0, 1.7, hot);
     most = max(shines.r, max(shines.g, max(shines.b, 0.0001)));
     float tone = most < 0.5 ? most : 0.5 + 0.6 * (1.0 - exp((0.5 - most) / 0.6));
