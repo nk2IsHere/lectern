@@ -685,6 +685,7 @@ adv_skylandTown:
 adv_skylandTownDestroyed:
   mood: moon_night
   bloom: {white: 0.35}
+  light: {blocks: 0.12}
   grade: {share: 0, contrast: 1.2, lift: [0, 0, 0]}
   fog:
     density: 0.003

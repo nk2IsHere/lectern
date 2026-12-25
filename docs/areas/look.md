@@ -680,7 +680,8 @@ they never need. Every other set draws with the form 0.
     it casts no shadow and has its ground. It writes its depth after the blended sets, by which
     the haze and the air end at it. So does a set of blocks that the game draws a little see-through, such as the ground
     of the temple hub, over which the haze of the sky behind lay before. The mood's `water`
-    values hold. `materials.yml` has the others.
+    values hold. `relight.water` is the factor of the light that deep water sends back in its own colour, for a lake that
+    has to stay blue under trees and hills which it mirrors. `materials.yml` has the others.
   - Glass mirrors the scene, in one flat direction for a side and one ray for a texel, and does not shift what is behind
     it. The copy of the opaque scene lacks the panes in between, thus a shift would emboss the things behind two panes.
     `refraction` in `materials.yml` holds for S2 alone. A pane whose `glass` has a `shadow` draws into the target

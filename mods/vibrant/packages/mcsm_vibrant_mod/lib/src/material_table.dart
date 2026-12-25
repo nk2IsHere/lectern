@@ -456,6 +456,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         mistShare: v.relitMistShare,
         rich: v.relitRich,
         ownHue: v.relitOwnHue,
+        waterGlow: v.relitWater,
         warmth: v.relitWarmth,
         reach: v.relitReach,
         lampHue: v.relitHue,

@@ -302,7 +302,7 @@ const lookTopics = [
       ),
     ],
     fields: ['light.relief', 'light.through', 'water.tint', 'water.caustics'],
-    more: ['light.highlights', 'light.sky', 'water.depth'],
+    more: ['light.highlights', 'light.sky', 'water.depth', 'relight.water'],
   ),
 ];
 

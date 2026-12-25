@@ -355,7 +355,7 @@ class LookLayers {
   /// as the side on which its walls are lit.
   static const placeKeys = {
     'relight.toward', 'relight.key', 'relight.lamps', //
-    'fog.base', 'fog.beam_from', 'water.depth', //
+    'fog.base', 'fog.beam_from', 'water.depth', 'relight.water', //
   };
 
   /// The values of a scene in [sections] under another light than the one for

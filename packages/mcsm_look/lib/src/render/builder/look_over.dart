@@ -467,7 +467,7 @@ extension _TtOver on LookPasses {
     _TtShadowPlan._put4(b, 16, c.near, c.far, l.waterDepth, l.causticSpeed);
     final w = l.water;
     _TtShadowPlan._put4(b, 20, w[0], w[1], w[2], l.caustics);
-    _TtShadowPlan._put4(b, 24, l.causticCells, 0, 0, 0);
+    _TtShadowPlan._put4(b, 24, l.causticCells, l.waterGlow, 0, 0);
     giveRole(
       _frameBlocks,
       _OverState.role,

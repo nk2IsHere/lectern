@@ -189,7 +189,7 @@ void main() {
   // A fall is full of air, which its texture shows.
   float film = mix(0.3 + 0.4 * texel, 0.25 * texel, flatness) * drawn;
   film = max(film, 0.8 * dim * (1.0 - flatness));
-  vec3 scattered = light * (mix(0.65, v.deep, hidden) * (1.0 - shows) + film);
+  vec3 scattered = light * (mix(0.65, v.deep * seen.web.y, hidden) * (1.0 - shows) + film);
   // Without a sun nothing glitters. The waves shade the water then, and single
   // texels on their crests lean to the eye and show the sky.
   float crest = dot(normal.xz, vec2(0.6, 0.8)) * 14.0;

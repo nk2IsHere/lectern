@@ -493,6 +493,13 @@ const lookFields = <LookField>[
     standard: 0,
   ),
   NumberField(
+    'relight.water',
+    'Water Glow',
+    'How strongly deep water shows its own colour.',
+    use: _baked,
+    most: 8,
+  ),
+  NumberField(
     'relight.mist',
     'Original Mist',
     'The share of the original mist cards.',

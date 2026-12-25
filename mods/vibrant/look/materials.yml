@@ -160,7 +160,8 @@ materials:
   - {match: ['tile_purpur*', 'tile_end*', 'tile_bone*'], roughness: [0.4, 0.65], relief: 0.35}
   - {match: ['tile_brickNether*'], roughness: [0.5, 0.8], relief: 0.5}
 
-  # Glass, ice and water.
+  # Glass, ice and water. The black panes are windows of rooms that show the hour outside in a light of their own.
+  - {match: ['tile_glassStainedBlackA'], light: shipped}
   # The large window of the treasure room, whose warm light is a part of the scene.
   - {match: ['tile_windowsOrderHall*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 0.7}}
   - {match: ['tile_window*'], roughness: [0.1, 0.25], relief: 0.15, glass: {reflectance: 0.1, refraction: 5, shadow: 1}}

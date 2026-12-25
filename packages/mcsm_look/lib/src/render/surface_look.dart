@@ -545,6 +545,7 @@ final class BakedSceneLight {
     this.mistShare = 1,
     this.rich = 1,
     this.ownHue = 0,
+    this.waterGlow = 1,
     this.warmth = 0.5,
     this.reach = 1,
     this.lampHue = 0.2,
@@ -640,6 +641,9 @@ final class BakedSceneLight {
   /// the share of its hue in the light of the sky, which keeps the colour that
   /// a place is known for.
   final double rich, ownHue;
+
+  /// The factor of the light that deep water sends back in its own colour.
+  final double waterGlow;
 
   /// The factor of [LampValues.reach].
   final double reach;

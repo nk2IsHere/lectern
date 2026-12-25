@@ -22,7 +22,8 @@ uniform SunlitView {
   // rgb the factors of the water's colour and w the strength of the web of
   // light on the ground
   vec4 water;
-  // x the cells of that web per unit of length
+  // x the cells of that web per unit of length and y the factor of the light
+  // that deep water sends back
   vec4 web;
 }
 seen;

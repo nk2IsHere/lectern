@@ -64,7 +64,7 @@ class VibrantValues {
       relitHue = 0.2,
       relitMist = 0,
       relitMistShare = 1;
-  double relitRich = 1, relitOwnHue = 0;
+  double relitRich = 1, relitOwnHue = 0, relitWater = 1;
 
   /// The factors of the colour of every glowing block.
   List<double> relitBlocksTint = const [1, 1, 1];
@@ -232,6 +232,8 @@ class VibrantValues {
         relitRich = number().clamp(0, 4);
       case 'relight.own_hue':
         relitOwnHue = number().clamp(0, 1);
+      case 'relight.water':
+        relitWater = number().clamp(0, 8);
       case 'relight.lamps':
         relitLamps = number().clamp(0, 10);
       case 'relight.faces':
