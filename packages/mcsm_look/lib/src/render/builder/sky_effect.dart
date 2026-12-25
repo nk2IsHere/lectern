@@ -46,7 +46,7 @@ DepthEffect skyEffect(
   return (
     program: EffectProgram(
       had.program.vertex,
-      _forms.program([cinematic ? 1 : 0, environment ? 1 : 0]).pixel,
+      skyDomeProgram(cinematic: cinematic, environment: environment).pixel,
       Float32List(7)
         ..setAll(0, own ?? const [])
         ..[6] = part.index.toDouble(),
@@ -129,4 +129,18 @@ Uint8List? _newCloudBlock(LibraryLayout layout) {
 final _records = <int, ShaderRecord>{};
 final ShaderRecord _cloudRecord = depthRecord(skyCloudInterface, 'pixel');
 final _forms = EffectForms(effectTable['mesh/mesh_sky']!);
+
+/// The form of `mesh/mesh_sky` for a dome with these lights. The features of
+/// the vertex stage have places in the same list.
+EffectProgram skyDomeProgram({
+  required bool cinematic,
+  required bool environment,
+}) => _forms.program([
+  for (final s in _forms.effect.statics)
+    switch (s.name) {
+      'CIN_LIGHTING' => cinematic ? 1 : 0,
+      'ENV_LIGHTING' => environment ? 1 : 0,
+      _ => 0,
+    },
+]);
 final _cloudForms = EffectForms(effectTable['mesh/mesh_sky_cloud']!);

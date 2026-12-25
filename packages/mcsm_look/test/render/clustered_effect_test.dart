@@ -201,6 +201,14 @@ void main() {
     expect(_resources(cloud), _resources(skyCloudInterface));
   });
 
+  test("a dome's program has the lights of its draw", () {
+    String of({bool cinematic = false, bool environment = false}) =>
+        skyDomeProgram(cinematic: cinematic, environment: environment).pixel;
+    expect(of(), 'mesh/mesh_sky.frag');
+    expect(of(environment: true), 'mesh/mesh_sky.ENV_LIGHTING_1.frag');
+    expect(of(cinematic: true), 'mesh/mesh_sky.CIN_LIGHTING_1.frag');
+  });
+
   test("the pixel interface of water is mesh_water.frag's", () {
     final fs = File('$effectsDir/mesh/mesh_water.frag').readAsStringSync();
     for (var form = 0; form < 96; form++) {
