@@ -160,7 +160,14 @@ void main() {
 
   test('the glowing blocks of the shader are those of the mesh program', () {
     final block = members('$effects/sunlit_lamps.glsl', 'Lamps');
-    expect(block, ['vec4', 'vec4[32]', 'vec4[32]', 'vec4[32]', 'uvec4[432]']);
+    expect(block, [
+      'vec4',
+      'vec4[32]',
+      'vec4[32]',
+      'vec4[32]',
+      'vec4[32]',
+      'uvec4[432]',
+    ]);
     expect(members('shaders/Vibrant/bodies/fog_inject.glsl', 'Lamps'), block);
   });
 

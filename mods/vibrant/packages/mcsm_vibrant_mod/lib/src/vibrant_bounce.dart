@@ -113,6 +113,9 @@ class VibrantBounce {
   double _probeStart = 0;
   int _probeRound = 0;
 
+  /// Whether this frame updates the sides, where they take turns with the probes.
+  bool _sidesNext = false;
+
   /// The frames that still write the cells into their volume. A frame that never
   /// reached the GPU would leave it empty.
   int _cellFrames = 0;
@@ -344,12 +347,18 @@ class VibrantBounce {
     if (_cellFrames > 0) _writeCells(f, grid, p);
     final all = _count(grid, q, opens: f.reset);
     final rounds = roundsOf(grid.sides, q);
-    var u = 0;
-    for (; u < all && _round < rounds; u++) {
-      _updateSides(f, grid, q, p, u);
+    // A light that shows already takes its last rounds in turn with the probes,
+    // as both in one frame would make the frames after each cut slower.
+    _sidesNext = !_sidesNext;
+    final both = _forced != null || _turn < _rushRounds;
+    if (both || _sidesNext) {
+      for (var u = 0; u < all && _round < rounds; u++) {
+        _updateSides(f, grid, q, p, u);
+      }
     }
     // The probes follow the sides and rest a few rounds after them.
-    if (p.cycles - _probeStart < rounds * 0.5 + 4 || _round < rounds) {
+    if ((both || !_sidesNext) &&
+        (p.cycles - _probeStart < rounds * 0.5 + 4 || _round < rounds)) {
       final n = p.cycles < 1 ? (p.volume.activeCount / p.count).ceil() : 0;
       for (var i = 0; i < math.max(all, f.reset ? n : 0); i++) {
         _updateProbes(f, p, i);

@@ -23,6 +23,7 @@ uniform Lamps {
   vec4 at[32];
   vec4 colour[32];
   vec4 facing[32];
+  vec4 deep[32];
   uvec4 cells[432];
 } glowing;
 uniform texture2DArray lampShadows;

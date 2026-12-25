@@ -136,7 +136,8 @@ final class _Lamps {
   /// are after the rows of the lamps.
   static const _at = 4, _colour = _at + 4 * _mostLamps;
   static const _facing = _colour + 4 * _mostLamps;
-  static const _cells = _facing + 4 * _mostLamps;
+  static const _deep = _facing + 4 * _mostLamps;
+  static const _cells = _deep + 4 * _mostLamps;
   final block = Float32List(_cells + LampCells.count);
   late final words = block.buffer.asUint32List();
   late final bytes = block.buffer.asUint8List();
@@ -451,6 +452,7 @@ extension _TtLamps on LookPasses {
             (v.beam ? 4.0 : 0.0) +
             0.49 * lamp.dark,
       );
+      _deepen(b, n);
       l.cells.mark(
         n,
         q,
@@ -470,6 +472,17 @@ extension _TtLamps on LookPasses {
       _lampTexels.toDouble(),
     );
     giveRole(_frameBlocks, l.role, _slots.roleCopy(l.role, l.bytes));
+  }
+
+  /// Writes the powers of 2 by which the colour of lamp [n] in [b] gets deeper
+  /// towards the rim of its light. The strongest channel keeps its brightness.
+  static void _deepen(Float32List b, int n) {
+    final c = _Lamps._colour + 4 * n, to = _Lamps._deep + 4 * n;
+    final most = math.max(b[c], math.max(b[c + 1], math.max(b[c + 2], 1e-4)));
+    for (var k = 0; k < 3; k++) {
+      // alloc: three logarithms for each lamp
+      b[to + k] = 1.4 / math.ln2 * math.log(math.max(b[c + k] / most, 1e-3));
+    }
   }
 
   /// The passes of the lamps' shadow maps. A face of what stands still is

@@ -21,6 +21,8 @@ uniform Lamps {
   // there, its lower end as its place and the way to the upper one in xyz.
   // The fraction is the share of its shadow that shows, 0.49 for all of it.
   vec4 facing[32];
+  // xyz the powers of 2 by which the hue of a lamp gets deeper up to its reach
+  vec4 deep[32];
   // The lamps of each cell of the view, a bit each. 16 by 9 cells cover the
   // screen and 12 follow each other in the depth.
   uvec4 cells[432];
@@ -116,29 +118,34 @@ LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, v
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
   LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
+  // A glowing block is larger than a point, whose highlight would be a star. One
+  // on a rough side is less than a hundredth of the light there.
+  float gleam = 0.12 * (1.0 - smoothstep(0.6, 0.8, roughness));
   uint bits = lampsAt(away);
   float bare = 1.0, clear = 1.0;
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
     vec4 facing = glowing.facing[i];
-    vec3 from = facing.w > 3.5 ? beamPoint(glowing.at[i].xyz, facing.xyz, lit, side) : glowing.at[i].xyz;
+    uint kind = uint(facing.w);
+    bool beam = (kind & 4u) != 0u;
+    vec3 from = beam ? beamPoint(glowing.at[i].xyz, facing.xyz, lit, side) : glowing.at[i].xyz;
     vec3 to = from - lit;
     float far = length(to);
     float x = mix(far, dot(abs(to), vec3(0.8)), 0.6);
     // The light of a wide beam starts at its edge.
-    if (facing.w > 3.5) x = max(x - beamRadius(glowing.at[i].xyz, facing.xyz, lit, -glowing.colour[i].w - 1.0), 0.0);
+    if (beam) x = max(x - beamRadius(glowing.at[i].xyz, facing.xyz, lit, -glowing.colour[i].w - 1.0), 0.0);
     x *= glowing.at[i].w;
     if (x >= 1.0) continue;
     vec3 l = to / max(far, 0.001);
     float cone = 1.0;
-    if (mod(facing.w, 2.0) > 0.5) {
+    if ((kind & 1u) != 0u) {
       float c = clamp((dot(-l, facing.xyz) - 0.2588) / 0.4483, 0.0, 1.0);
       cone = c * c;
     }
     float near = 1.0 - x, cover = cone * clamp(1.6 * near, 0.0, 1.0);
     float front = dot(l, side), strength = near * near * (0.4 + 3.0 * near * near * near) * cone * smoothstep(0.0, 0.05, front);
-    if (mod(facing.w, 4.0) > 1.5) strength *= beside;
+    if ((kind & 2u) != 0u) strength *= beside;
     if (strength <= 0.0) {
       bare *= 1.0 - 0.4 * cover;
       continue;
@@ -153,17 +160,14 @@ LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, v
     // its light, which leaves a face readable.
     if (character) open = max(open + 0.88 * seen.y, 0.0) * sunlitSkin(1.0 - seen.y);
     if (open <= 0.0) continue;
-    vec3 colour = glowing.colour[i].rgb;
-    float most = max(colour.r, max(colour.g, max(colour.b, 0.0001)));
-    vec3 light = colour * pow(max(colour / most, vec3(0.001)), vec3(1.4 * x)) * (strength * open);
+    vec3 light = glowing.colour[i].rgb * exp2(glowing.deep[i].xyz * x) * (strength * open);
     // A wall right beside a lamp stays below white, with the lamp's colour.
     light /= 1.0 + 0.35 * max(light.r, max(light.g, light.b));
     // A lamp on a wall lights the wall around it too, as its flame is no
     // point and the room sends light back.
     sum.light += light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4);
     sum.flatLight += dot(light, vec3(0.3, 0.59, 0.11)) * mix(clamp(front, 0.0, 1.0), 1.0, 0.4);
-    // A glowing block is larger than a point, whose highlight would be a star.
-    sum.specular += 0.12 * light * sunlitHighlight(f0, roughness, normal, toEye, l);
+    if (gleam > 0.0) sum.specular += gleam * light * sunlitHighlight(f0, roughness, normal, toEye, l);
   }
   sum.cover = 1.0 - bare;
   sum.hidden = 1.0 - clear;
