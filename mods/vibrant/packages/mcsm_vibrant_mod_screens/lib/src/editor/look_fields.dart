@@ -207,7 +207,7 @@ const lookFields = <LookField>[
     'The factors of the disc of the sun or the moon.',
     most: 6,
   ),
-  NumberField('sky.stars', 'Stars', 'The brightness of the stars.', most: 6),
+  NumberField('sky.stars', 'Stars', 'The brightness of the stars.', most: 10),
   SwitchField(
     'sky.clouds',
     'Block Clouds',
@@ -376,7 +376,7 @@ const lookFields = <LookField>[
     'fog.height_falloff',
     'Stays Low',
     'Higher values keep the air near the ground.',
-    most: 0.3,
+    most: 0.5,
     standard: 0,
     curve: 2,
     digits: 3,
@@ -518,7 +518,7 @@ const lookFields = <LookField>[
     'light.blocks',
     'Glowing Blocks',
     'The light that lamps, torches and lava throw around them.',
-    most: 6,
+    most: 8,
     curve: 2,
   ),
   ColourField(
@@ -553,7 +553,7 @@ const lookFields = <LookField>[
     'Colour of the Scene\'s Lamps',
     'The factors of the colour of the lights that the scene has itself.',
     use: _live,
-    most: 2.5,
+    most: 5,
   ),
   NumberField(
     'light.lamps',
