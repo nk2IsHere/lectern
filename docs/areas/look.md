@@ -798,14 +798,19 @@ start doubled the registers of `mesh_sunlit`. The driver of NVIDIA gives the num
 `VK_KHR_pipeline_executable_properties`.
 
 **Presets.** The row Quality of the settings sets the options that cost time (`vibrant_presets.dart`). A mix that no
-preset has reads Custom.
+preset has reads Custom. A preset gives the lines that the 3D scenes have at about the most, from which it takes the
+nearest step of Render Scale for the screen. The table has the scale for a screen of 2160 lines and the frames a second
+there on an RTX 4060 Ti at 120 Hz, as the mean of four seconds with the look's bounce light still at work: Beacon Town,
+the Nether station, the attack on Redstonia.
 
-| Preset | Render Scale | Light Shafts | Block Lights | Reflections | Bounce Light | Contact Shadows |
-|---|---|---|---|---|---|---|
-| Low | 67 % | off | medium | off | off | off |
-| Medium | 75 % | medium | medium | off | medium | on |
-| High, the default | 100 % | medium | medium | medium | medium | on |
-| Ultra | 100 % | high | high | high | high | on |
+| Preset | Lines | Scale | Light Shafts | Block Lights | Reflections | Bounce Light | Contact Shadows | Frames a second |
+|---|---|---|---|---|---|---|---|---|
+| Low | 1080 | 50 % | off | medium | off | off | off | PLOW |
+| Medium | 1440 | 67 % | medium | medium | off | medium | on | PMED |
+| High, the default | 1800 | 85 % | medium | medium | medium | medium | on | PHIGH |
+| Ultra | all | 100 % | high | high | high | high | on | PULTRA |
+
+Without any of these options set the scale is 100 %, which reads High too.
 
 The passes at 3840 by 2160 are these.
 
@@ -822,7 +827,8 @@ The passes at 3840 by 2160 are these.
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96 | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
+| `look.fogReach`, `look.fogReachWide` | one texel a column of the grid | R32_FLOAT, twice | The farthest depth that the view shows in a column, then the farthest of nine columns |
+| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96, less for a view under 1920 pixels wide | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters up to two slices behind what its column shows, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
 | `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
 | `look.air` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT, or `look.light`, R16G16B16A16_FLOAT, in a relit scene | The haze of the distance and the air. One depth and one sample of the sum, blended over the scene, with one sample of the scene in a relit one |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
