@@ -3,6 +3,8 @@
 import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show Widget;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
@@ -73,6 +75,21 @@ class VibrantSettings extends UiSettingsExtension {
     ),
   };
 
+  /// Gives a player who turns the look on for the first time the preset that
+  /// suits a Mac, whose GPU is that of a laptop in most cases.
+  void _choosePreset(UiOptions options) {
+    if (defaultTargetPlatform != TargetPlatform.macOS) return;
+    if (VibrantPreset.keys.any(options.prefs.containsKey)) return;
+    _setPreset(options, VibrantPreset.low);
+  }
+
+  void _setPreset(UiOptions options, VibrantPreset preset) {
+    final lines = _screenLines();
+    for (final key in VibrantPreset.keys) {
+      options.setPref(key, preset.valueOf(key, lines));
+    }
+  }
+
   /// The row of the presets. A mix of values that no preset has reads Custom.
   UiSetting _presetRow(UiOptions options) {
     final lines = _screenLines();
@@ -87,9 +104,8 @@ class VibrantSettings extends UiSettingsExtension {
       index: now?.index ?? VibrantPreset.values.length,
       defaultIndex: VibrantPreset.high.index,
       onChanged: (i) {
-        if (i >= VibrantPreset.values.length) return;
-        for (final key in VibrantPreset.keys) {
-          options.setPref(key, VibrantPreset.values[i].valueOf(key, lines));
+        if (i < VibrantPreset.values.length) {
+          _setPreset(options, VibrantPreset.values[i]);
         }
       },
       description:
@@ -115,8 +131,10 @@ class VibrantSettings extends UiSettingsExtension {
         values: const ['Off', 'On'],
         index: on ? 1 : 0,
         defaultIndex: 0,
-        onChanged: (i) =>
-            options.setPref(FrameLooks.key, i == 1 ? vibrantId : null),
+        onChanged: (i) {
+          options.setPref(FrameLooks.key, i == 1 ? vibrantId : null);
+          if (i == 1) _choosePreset(options);
+        },
         description: switch (LookStates.shared.progress) {
           (:final done, :final all)? =>
             'Preparing ${done * 100 ~/ all} %. The graphics driver compiles '

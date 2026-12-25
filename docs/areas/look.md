@@ -947,6 +947,10 @@ Without any of these options set the scale is 100 %, which reads High too. On th
 120 Hz, with the power adapter, Low has 118 frames a second in the Nether station and 116 in Beacon Town, Medium 80 and
 61, High 64 and 50, Ultra 44 and 36. All options at high with a scale of 50 % have 116 and 81 there. On battery that GPU
 runs at its middle clock.
+Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964,
+on battery, Low has 115 frames a second in the Nether station and 84 in Beacon Town, Medium 49 and 40, High 38 and 34.
+All options at high with a scale of 50 % have 84 and 59 there. That GPU ran at its middle clock. A player
+who turns the look on for the first time on a Mac thus starts with Low.
 
 The passes at 3840 by 2160 are these.
 

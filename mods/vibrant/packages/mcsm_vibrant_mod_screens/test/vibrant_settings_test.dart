@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -91,6 +92,27 @@ void main() {
     expect(options.prefs[renderScaleKey], '50');
     custom.onChanged(VibrantPreset.high.index);
     expect(options.prefs, {FrameLooks.key: vibrantId, renderScaleKey: '85'});
+  });
+
+  test('a Mac starts with Low, unless the player has chosen before', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final settings = VibrantSettings(screenLines: () => 1964);
+    _Options turnOn(TargetPlatform platform, [Map<String, String>? had]) {
+      debugDefaultTargetPlatformOverride = platform;
+      final options = _Options()..prefs.addAll(had ?? const {});
+      (settings.rows('graphics', options).single as UiSettingChoice).onChanged(
+        1,
+      );
+      return options;
+    }
+
+    final mac = turnOn(TargetPlatform.macOS).prefs;
+    expect(VibrantPreset.of(mac, 1964), VibrantPreset.low);
+    expect(turnOn(TargetPlatform.linux).prefs, {FrameLooks.key: vibrantId});
+    expect(turnOn(TargetPlatform.macOS, {vibrantBounceKey: 'high'}).prefs, {
+      FrameLooks.key: vibrantId,
+      vibrantBounceKey: 'high',
+    });
   });
 
   test('a preset has about the same lines on every screen', () {
