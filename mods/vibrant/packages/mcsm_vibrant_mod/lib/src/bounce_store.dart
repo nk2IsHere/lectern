@@ -22,8 +22,9 @@ class BounceStore {
   /// files of the last behind, which [write] deletes.
   static const version = 5;
 
-  /// The bytes of all files at most. The oldest go first.
-  static const most = 256 * 1024 * 1024;
+  /// The bytes of all files at most. The oldest go first. A scene takes 5 MB in
+  /// the mean and 12 at most, thus both seasons have room.
+  static const most = 1024 * 1024 * 1024;
 
   /// The bytes that stay free on the disk. With fewer no file is written.
   static const spare = 5 * 1024 * 1024 * 1024;

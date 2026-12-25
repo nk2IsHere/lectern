@@ -934,23 +934,23 @@ ambient light of the scene, as the rig is made for it and the walls would tint t
 stay, as they have the lamps that are baked into them.
 
 - **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
-  that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half,
-  one or two blocks that line up with the blocks. The part is the box of the scene in `bounce_boxes.g.dart`, which
-  holds what its cameras see. `packages/mcsm_game/tool/bounce_boxes.dart` measures it along the first minute of each
-  scene of the debug menu. A scene has half-unit cells where a box of them loses at most 5 % of the seen surfaces, or
-  1 % when the part around its agents is too large for them. The rest takes one unit and four scenes are fixed in the
-  tool, among them Beacon Town with half a unit. On average 3 % of the view is outside of the boxes. A scene without a
-  box there takes the part around the places that its file gives its agents (`scenePlaces`, `playedBox`), as wide as
-  the cells allow. The places of a running game would give other cells at each start. The light ends within eight
-  units inside of a face of the box that cuts the scene (`bounceAt`), since a wall behind it has no light at all. A
-  cell just inside of a surface has its colour. A cell in which a small thing stands alone, such as a button, a torch
-  or a post, stays empty, else the wall behind it would lose its light and its neighbours would get the contact of a
-  whole block (`_isThin`). Each of its sides towards the open has a number. Grass and flowers have no cells. Glass
-  lets rays through and tints them. Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut
-  scene is kept in the player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 256 MB. The
-  file's name changes with the meshes, the materials, the box and the scene file. A disk with less than 5 GB free gets
-  no file. The listing of a scene reads it ahead of the first frame in S2, once the game has opened the scene and
-  placed its agents.
+  that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half, one
+  or two blocks that line up with the blocks. The part is the box of the scene in `bounce_boxes.g.dart`, which holds
+  what its cameras see. `packages/mcsm_game/tool/bounce_boxes.dart` measures it along the first minute of each scene of
+  the debug menu. A scene has half-unit cells where a box of them loses at most 5 % of the seen surfaces, or 1 % when
+  the part around its agents is too large for them. The rest takes one unit and four scenes are fixed in the tool, among
+  them Beacon Town with half a unit. On average 3 % of the view is outside of the boxes. A scene without a box there
+  takes the part around the places that its file gives its agents (`scenePlaces`, `playedBox`), as wide as the cells
+  allow. The places of a running game would give other cells at each start. The light ends within eight units inside of
+  a face of the box that cuts the scene (`bounceAt`), since a wall behind it has no light at all. A cell just inside of
+  a surface has its colour. A cell in which a small thing stands alone, such as a button, a torch or a post, stays
+  empty, else the wall behind it would lose its light and its neighbours would get the contact of a whole block
+  (`_isThin`). Each of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through
+  and tints them. Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the
+  player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 1 GB, which has room for the scenes
+  of both seasons. The file's name changes with the meshes, the materials, the box and the scene file. A disk with less
+  than 5 GB free gets no file. The listing of a scene reads it ahead of the first frame in S2, once the game has opened
+  the scene and placed its agents.
 - **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
   light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
   the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
