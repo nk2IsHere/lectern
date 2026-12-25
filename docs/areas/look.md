@@ -220,12 +220,14 @@ S2's look is in [s2](s2.md).
 ### Passes
 
 - The occlusion pass is the frame's opaque depth prepass. It draws every set's depth first (`shadow/occlusion_depth`:
-  the alpha test, no colour) and then the sets' surfaces under an equal depth test without depth writes, so the
-  caster loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at
-  3840 x 2160 the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is
-  the depth of field's linear depth, and the glow mask draws only the glowing sets over its depth. In the light of a
-  look a set that takes nothing from the pass draws once, its depth with the linear depth (the form `LINEAR`). A set
-  without an alpha test has a form without the discard (`SOLID`).
+  the alpha test, no colour) and then the sets' surfaces under an equal depth test without depth writes, so the caster
+  loop runs once a pixel. With the depth in draw order it ran for every surface over a pixel: on the RTX at 3840 x 2160
+  the pass took 8.2 ms p50 and 12.0 p90 in the Redstonia escape, 3.4 and 7.8 split. Its second output is the depth of
+  field's linear depth, and the glow mask draws only the glowing sets over its depth. In the light of a look a set that
+  takes nothing from the pass draws its depth alone, and `post/view_depth` makes the linear depth of all sets from the
+  depth buffer. The sets without an alpha test have a form without the discard (`SOLID`) and draw first. A character
+  there has one value for each texel of its skin (`TEXELS`), the mean of eight places with one gather each, and the
+  filter's passes run only in a frame with another receiver.
 - A pixel of the occlusion pass walks only the maps that its cell lists (`shadows/occlusion_cells.dart`). Each shadow
   light has a grid of 32 × 32 cells in its light's plane. A map is orthographic along its light, and the points whose
   taps reach into its tile form a rectangle in that plane. A cell lists each map whose rectangle it meets inside the
@@ -502,13 +504,13 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   dirt on a bright wall. `light.occlusion` is its power. Characters have the power `light.skin_occlusion` and no cells,
   as a higher one draws dark patches under the hair.
 - **Block lights** (`lamp` in `materials.yml`, `builder/block_lights.dart`). `lamp_places.dart` finds the blocks of a
-  glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or a
-  lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of the
-  room behind. The lamps join the frame's light list after the scene's own lights, with their grid, shadows and air. A
-  lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
-  the lamps that are near and strong in the view, 24 with 3 shadows at medium. A lamp beside one of the eight characters nearest to
-  the camera counts more (`LampPeople`). They fade over 0.4 seconds at its border
-  and show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
+  glowing texture in the triangles of a mesh, read beside the frames. Blocks that touch are one lamp, and a long row or
+  a lake of lava is one per three blocks. A lamp in a wall is a wide spot before its face, which keeps its light out of
+  the room behind. The lamps join the frame's light list after the scene's own lights, with their grid, shadows and air.
+  A lamp within 2.5 units of a small light that the scene places has none. The budget of the option Block Lights goes to
+  the lamps that are near and strong in the view, 16 with 3 shadows at medium and 48 with 8 at high. A lamp beside one
+  of the eight characters nearest to the camera counts more (`LampPeople`). They fade over 0.4 seconds at its border and
+  show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
   emission of the game's own data. A character whose rig leaves out the scene's lights takes the share
   `light.faces_blocks` of the glowing blocks. The value 0xffffffff in the exe's word for the painted bands marks a
   block's light in the shaders. Its highlight has an eighth of the strength, as the block is no point. A texel gets one
@@ -621,16 +623,17 @@ they never need. Every other set draws with the form 0.
 - **Block lights** (`builder/look_lamps.dart`, `bodies/sunlit_lamps.glsl`). The lamps of `materials.yml` have the
   strength, the falloff and the cone of S2's, and `light.blocks` is their factor here too. `relight.reach` widens them.
   A pool has the corners of a diamond, as light in Minecraft goes from block to block, and a deeper colour towards its
-  rim. Each of 16 by 9 tiles of the screen has a word with the lamps that reach it, up to 32 a frame. Up to 8 have a
-  shadow, a cube of maps in `lamp_shadows`. The camera's way through a room changes which ones they are, thus a shadow
-  comes and goes within 0.4 s in the middle of a shot (`LampShare.dark`, also for S2's block lights, whose share is in
-  bits 16 to 23 of the word of the shadow's layer). Lamps of one kind over each other are one. A face has a layer for
-  what stands still, kept from frame to frame, and one for the characters and what moves. A side takes one hard compare
-  per texel. A character takes the eight places of its texels. A thing right before a lamp casts none far away. A
-  character in the light takes a part of the baked light of the lamps too. A lamp behind the camera counts less for the
-  budget, and one beside a character near the camera counts more. A lamp within 2.5 units of a light that the scene
-  places does not light characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives
-  all lamps of a scene another colour, as the mine of Episode 1 has orange torches.
+  rim. Each cell of the view has a word with the lamps that reach it (`builder/lamp_cells.dart`), 16 by 9 across the
+  screen and 12 steps deep. A frame has 16 lamps at medium and 32 at high. Of them 6 and 8 have a shadow, a cube of maps
+  in `lamp_shadows`. The camera's way through a room changes which ones they are, thus a shadow comes and goes within
+  0.4 s in the middle of a shot (`LampShare.dark`, also for S2's block lights, whose share is in bits 16 to 23 of the
+  word of the shadow's layer). Lamps of one kind over each other are one. A face has a layer for what stands still, kept
+  from frame to frame, and one for the characters and what moves. A side takes one hard compare per texel. A character
+  takes the eight places of its texels. A thing right before a lamp casts none far away. A character in the light takes
+  a part of the baked light of the lamps too. A lamp behind the camera counts less for the budget, and one beside a
+  character near the camera counts more. A lamp within 2.5 units of a light that the scene places does not light
+  characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives all lamps of a scene
+  another colour, as the mine of Episode 1 has orange torches.
 - **Levels of light.** The light of lamps on walls and on the ground has one value for a square of `light.lamp_cells`
   to a block (`litWideCells` in `bodies/lit_texels.glsl`), and its sum steps by `light.lamp_step` stops (`litLevel`), in
   S1 together with the baked light of lamps. The step has a short slope, as a flame that flickers would make texels jump
@@ -789,6 +792,21 @@ those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus dar
 comes. The look tests it at each cut, so that no shot changes its light. A shot with an entry of its own wins. The
 editor shows a case as the shot on the screen.
 
+**Programs of the surfaces.** A GPU works on more pixels at once the fewer registers a program takes. `materialRow`
+reads a row of the material where a stage needs it (`bodies/four_lights_params.glsl`), as a copy of all rows at the
+start doubled the registers of `mesh_sunlit`. The driver of NVIDIA gives the number through
+`VK_KHR_pipeline_executable_properties`.
+
+**Presets.** The row Quality of the settings sets the options that cost time (`vibrant_presets.dart`). A mix that no
+preset has reads Custom.
+
+| Preset | Render Scale | Light Shafts | Block Lights | Reflections | Bounce Light | Contact Shadows |
+|---|---|---|---|---|---|---|
+| Low | 67 % | off | medium | off | off | off |
+| Medium | 75 % | medium | medium | off | medium | on |
+| High, the default | 100 % | medium | medium | medium | medium | on |
+| Ultra | 100 % | high | high | high | high | on |
+
 The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
@@ -798,6 +816,7 @@ The passes at 3840 by 2160 are these.
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `key_shadow` | 2048 by 2048 in a relit scene with a character near the camera | R32_FLOAT with a D32 depth | The characters and what moves |
+| `view_occlusion_depth` | 1920 by 1080, none up to 1500 lines | R32_FLOAT | One sample of the linear depth |
 | `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | 1920 by 1080, up to 1500 lines the whole size | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
@@ -954,9 +973,10 @@ stay, as they have the lamps that are baked into them.
 - **Sides** (`gi_sides.comp`). Each open side sends 16 rays over its half of the space in an update. A ray takes the
   light that leaves the side it meets, thus every round adds a bounce, or that of the sky. The sun and the lamps light
   the sides with shadows from the cells, those out of the view too, as light that follows the camera would change with
-  each cut. The light of the lamps that the lightmaps hold is kept apart. A surface with a lightmap leaves it out.
-  Only numbers are kept (`soundLight`), and a ray takes nothing from a side that has no light so far (`sideWritten`).
-  One value that is no number would spread from side to side through the whole scene within half a second and stay.
+  each cut. The part of the light from the lamps that the lightmaps hold is kept beside the whole. A surface with a
+  lightmap subtracts it. After the first four rounds the sides take turns with the probes, a frame each. Only numbers
+  are kept (`soundLight`), and a ray takes nothing from a side that has no light so far (`sideWritten`). One value that
+  is no number would spread from side to side through the whole scene within half a second and stay.
 - **Probes** (`gi_trace.comp`, prismarine_gi's `gi_blend_main.glsl`) in the open between the cells light characters and
   what else has no cell. They stand in the part around the agents alone, as over a whole town they would be too far
   apart for a face. Their rays take the light of the sides.

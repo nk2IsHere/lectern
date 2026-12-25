@@ -126,7 +126,7 @@ class VibrantPasses extends FrameLookPasses {
     final (lights, shadows) = switch (prefs[vibrantBlocksKey]) {
       'off' => (0, 0),
       'high' => (48, 8),
-      _ => (24, 3),
+      _ => (16, 3),
     };
     _blockLights = lights;
     _blockShadows = shadows;

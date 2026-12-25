@@ -250,10 +250,10 @@ extension _TtLamps on LookPasses {
         return lampPlaces(corners, at: lamp.at);
       });
 
-  /// The lamps with a shadow. These scenes have few other lights, thus more of
-  /// them than the budget of the clustered scenes.
+  /// The lamps with a shadow. These scenes have few other lights, thus twice as
+  /// many of them as in the clustered scenes.
   static int _shadowsOf(SurfaceLook surfaces) =>
-      surfaces.blockShadows == 0 ? 0 : _mostLampShadows;
+      math.min(2 * surfaces.blockShadows, _mostLampShadows);
 
   /// Chooses the lamps of the frame among those of the walk, as
   /// BlockLights does for a scene with a light list, and writes their block.
@@ -336,7 +336,7 @@ extension _TtLamps on LookPasses {
     }
     chooseLamps(
       all,
-      surfaces.blockLights == 0 ? 0 : _mostLamps,
+      math.min(surfaces.blockLights, _mostLamps),
       _shadowsOf(surfaces),
     );
     _putLamps(l, camera, factor, snap);
