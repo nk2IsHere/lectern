@@ -87,8 +87,6 @@ abstract final class LookPrograms {
   /// each texel of its skin.
   static const occlusionTexels = 'shadow/occlusion.TEXELS_1.frag';
   static const occlusionDepth = 'shadow/occlusion_depth.frag';
-  static const occlusionLinear = 'shadow/occlusion_depth.LINEAR_1.frag';
-  static const occlusionLinearSolid =
-      'shadow/occlusion_depth.LINEAR_1.SOLID_1.frag';
+  static const occlusionDepthSolid = 'shadow/occlusion_depth.SOLID_1.frag';
   static const occlusionFilter = 'shadow/occlusion_filter.frag';
 }

@@ -396,6 +396,7 @@ const effectTable = <String, EffectInfo>{
     'post/smaa_weights.vert',
     'post/smaa_weights.frag',
   ),
+  'post/view_depth': EffectInfo('post/screen.vert', 'post/view_depth.frag'),
   'post/view_occlusion': EffectInfo(
     'post/screen.vert',
     'post/view_occlusion.frag',
@@ -424,7 +425,6 @@ const effectTable = <String, EffectInfo>{
     'shadow/occlusion_depth.frag',
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
-      (name: 'LINEAR', values: [0, 1], vertex: false, pixel: true),
       (name: 'SOLID', values: [0, 1], vertex: false, pixel: true),
     ],
   ),

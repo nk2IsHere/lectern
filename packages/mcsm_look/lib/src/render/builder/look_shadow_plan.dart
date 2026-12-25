@@ -527,12 +527,17 @@ extension _TtShadowPlan on LookPasses {
     );
     // Every set's depth first, then the surfaces, which test equal: the
     // caster loop runs once a pixel (occlusion_depth.frag). In the light of a
-    // look a set that takes nothing from the pass has its depth alone, with the
-    // linear depth. A receiver in front of it then writes its own over that.
+    // look a set that takes nothing from the pass has its depth alone, and a pass
+    // of its own makes the linear depth of all sets.
     final relit = _sunlit != null;
     final occlusion = keep.occlusion..clear();
     final depths = keep.occlusionDepths..clear();
     final surfaces = keep.occlusionSurfaces..clear();
+    // Whole walls come before leaves and grass, which then draw no texel behind
+    // one. The nearest depth is the same in any order.
+    final cuts = keep.occlusionCuts..clear();
+    // The filter leaves out the characters that have one value for each texel.
+    var filtered = !relit;
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
@@ -541,7 +546,7 @@ extension _TtShadowPlan on LookPasses {
         if (set.hull) continue;
         final takes = set.readsOcclusion && receiving.contains(set);
         if (relit && !takes) {
-          occlusion.add(_occlusionLinear(set, prepass));
+          (set.solid ? occlusion : cuts).add(_depthAlone(set));
           continue;
         }
         final m = takes
@@ -549,7 +554,11 @@ extension _TtShadowPlan on LookPasses {
             : _occlusionDraw(set, zeroInfo, null, null, prepass, null);
         depths.add(m.depth);
         surfaces.add(m.draw);
+        if (takes && !set.castsSun) filtered = true;
       }
+    }
+    for (var i = 0; i < cuts.length; i++) {
+      occlusion.add(cuts[i]);
     }
     for (var i = 0; i < depths.length; i++) {
       occlusion.add(depths[i]);
@@ -571,15 +580,17 @@ extension _TtShadowPlan on LookPasses {
     // over 720 lines, the size of the exe's captures. The exe's taps reach
     // 6 pixels at every size.
     final reach = exeTaps == 1 ? 0.0 : math.max(1.0, h / 720);
+    passes.add(
+      _pass(
+        'occlusion',
+        _occlusionColors(view, camera.far),
+        view.depth!,
+        occlusion,
+      ),
+    );
+    if (relit) passes.add(_viewDepthPass(camera));
+    if (!filtered) return passes;
     passes
-      ..add(
-        _pass(
-          'occlusion',
-          _occlusionColors(view, camera.far),
-          view.depth!,
-          occlusion,
-        ),
-      )
       ..add(
         _filterPass(
           view,
@@ -797,34 +808,27 @@ extension _TtShadowPlan on LookPasses {
     ),
   );
 
-  /// The depth of [set] with the linear depth of the camera of [prepass], last
-  /// frame's draw while the view holds.
-  DrawPlan _occlusionLinear(_ShadowSet set, Uint8List prepass) {
-    final had = _linearDraws[set.draw];
+  /// The depth of [set] without any colour, last frame's draw while the view
+  /// holds.
+  DrawPlan _depthAlone(_ShadowSet set) {
+    final had = _aloneDraws[set.draw];
     final pixel = set.solid
-        ? LookPrograms.occlusionLinearSolid
-        : LookPrograms.occlusionLinear;
+        ? LookPrograms.occlusionDepthSolid
+        : LookPrograms.occlusionDepth;
     if (had != null &&
         had.pixel == pixel &&
         had.viewport[2] == width &&
-        had.viewport[3] == height &&
-        identical(had.pixelResources.blocks['TtPrepassInfo'], prepass)) {
+        had.viewport[3] == height) {
       return had;
     }
-    return _linearDraws[set.draw] = _occlusionDepthOf(
-      set,
-      pixel: pixel,
-      linear: prepass,
-    );
+    return _aloneDraws[set.draw] = _occlusionDepthOf(set, pixel: pixel);
   }
 
   // alloc-cold: a set whose occlusion draw changed.
-  /// [set]'s depth in the occlusion pass: its alpha test, no colour. With
-  /// [linear], the block of the prepass's camera, it writes the linear depth.
+  /// [set]'s depth in the occlusion pass: its alpha test, no colour.
   DrawPlan _occlusionDepthOf(
     _ShadowSet set, {
     String pixel = LookPrograms.occlusionDepth,
-    Uint8List? linear,
   }) => DrawPlan(
     label: 'occlusion depth ${set.draw.label}',
     vertex: set.draw.vertex,
@@ -835,7 +839,7 @@ extension _TtShadowPlan on LookPasses {
       frontCounterClockwise: true,
       blends: [
         const Blend(writeMask: 0),
-        linear == null ? const Blend(writeMask: 0) : const Blend(),
+        const Blend(writeMask: 0),
         const Blend(writeMask: 0),
       ],
     ),
@@ -844,7 +848,6 @@ extension _TtShadowPlan on LookPasses {
     pixelResources: StageResources(
       blocks: {
         'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
-        'TtPrepassInfo': ?linear,
       },
       textures: {
         'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,

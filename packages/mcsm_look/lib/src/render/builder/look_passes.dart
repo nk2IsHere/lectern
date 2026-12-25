@@ -310,7 +310,7 @@ class LookPasses extends PassSet {
   /// shadow passes' blocks kept while their bytes hold
   /// (look_shadow_plan.dart).
   final _occlusionMemos = Expando<_OcclusionMemo>();
-  final _linearDraws = Expando<DrawPlan>('occlusion linear');
+  final _aloneDraws = Expando<DrawPlan>('depth alone');
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
   final _steady = _SteadyParams();
@@ -455,6 +455,7 @@ class LookPasses extends PassSet {
   final _sunlitState = _SunlitState();
   final _over = _OverState();
   final _open = _ViewOcclusionState();
+  final _viewDepth = _ViewDepthState();
 
   /// The look's sky for the shown scene (look_sky.dart), null for a scene that
   /// keeps its own and in the other views.

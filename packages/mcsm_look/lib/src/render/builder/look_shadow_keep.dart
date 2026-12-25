@@ -41,6 +41,9 @@ final class _ShadowScratch {
   /// The depth draws of the sets with such a surface, which follow the ones
   /// that write the linear depth themselves.
   final occlusionDepths = KeptList<DrawPlan>();
+
+  /// The depth draws of the sets with an alpha test, which follow whole ones.
+  final occlusionCuts = KeptList<DrawPlan>();
   final passes = KeptList<PassPlan>();
   final mid = Vector3.zero(), mn = Vector3.zero(), mx = Vector3.zero();
   final sample = Matrix4.zero(), toSample = Matrix4.zero();

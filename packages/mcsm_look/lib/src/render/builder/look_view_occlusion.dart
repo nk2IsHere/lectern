@@ -22,6 +22,17 @@ final class _ViewOcclusionState {
   TargetSpec? size, halfSize;
 }
 
+/// The pass of the linear depth of a scene that a look lights anew.
+final class _ViewDepthState {
+  static final role = FrameRole('S1 ViewDepth');
+  final block = Float32List(4);
+  late final bytes = block.buffer.asUint8List();
+  late final blocks = {'ViewDepth': role.block};
+  String? tag;
+  List<Attachment> colour = const [];
+  Map<String, TextureRef> source = const {};
+}
+
 extension _TtViewOcclusion on LookPasses {
   /// The passes of the occlusion of the view of [camera], or null in a scene
   /// whose look has none. They read the linear depth of the prepass.
@@ -123,26 +134,19 @@ extension _TtViewOcclusion on LookPasses {
       ..[_n('occ_a')] = _spec(width, height, 'R8G8B8A8_UNORM')
       ..[_n('occ_centre')] = _spec(width, height, 'R32_FLOAT')
       ..[_n('linear_depth')] = _spec(width, height, 'R32_FLOAT');
-    final f = camera.forward;
-    view.prepass
-      ..[0] = f.x
-      ..[1] = f.y
-      ..[2] = f.z
-      ..[3] = 0;
-    final prepass = _viewRole(
-      _prepassRoles,
-      'S1 PrepassInfo',
-      view.prepassBytes,
-    );
     final keep = _shadowScratch;
-    final draws = keep.occlusion..clear();
+    final draws = keep.occlusion..clear(), cuts = keep.occlusionCuts..clear();
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
-        if (!set.hull) draws.add(_occlusionLinear(set, prepass));
+        if (set.hull) continue;
+        (set.solid ? draws : cuts).add(_depthAlone(set));
       }
+    }
+    for (var i = 0; i < cuts.length; i++) {
+      draws.add(cuts[i]);
     }
     return keep.passes
       ..clear()
@@ -153,6 +157,42 @@ extension _TtViewOcclusion on LookPasses {
           view.depth!,
           draws,
         ),
-      );
+      )
+      ..add(_viewDepthPass(camera));
   }
+
+  /// The pass of the linear depth from the depth buffer of the prepass.
+  PassPlan _viewDepthPass(MirroredCamera camera) {
+    final d = _viewDepth;
+    if (d.tag != _tag) _nameViewDepth();
+    // The device depth is x less y over the distance.
+    final near = camera.near, far = camera.far, x = far / (far - near);
+    d.block
+      ..[0] = x
+      ..[1] = near * x;
+    giveRole(
+      _frameBlocks,
+      _ViewDepthState.role,
+      _slots.roleCopy(_ViewDepthState.role, d.bytes),
+    );
+    final all = _context.passes;
+    _context.screenOf(
+      'linear_depth',
+      'post/screen.vert',
+      'post/view_depth.frag',
+      colors: d.colour,
+      blocks: d.blocks,
+      textures: d.source,
+      samplers: const {},
+    );
+    return all.removeLast();
+  }
+
+  // alloc-cold: once per target tag.
+  void _nameViewDepth() => _viewDepth
+    ..tag = _tag
+    ..colour = [
+      Attachment(_n('linear_depth'), clear: const [1, 1, 1, 1]),
+    ]
+    ..source = {'depth': _tex('depth')};
 }
