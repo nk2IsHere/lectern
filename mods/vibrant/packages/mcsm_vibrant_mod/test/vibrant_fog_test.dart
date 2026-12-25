@@ -29,6 +29,7 @@ class _Frames {
     double height = 0,
     String scene = 'adv_one',
     bool haze = false,
+    bool relit = false,
   }) {
     final c = FrameContext(
       ShaderIndex.empty(const FolderSource('none')),
@@ -67,11 +68,21 @@ class _Frames {
         ..[FrameInput.lightGrid] = const TargetTexture('grid')
         ..[FrameInput.lightGridSlices] = _texels;
     }
+    if (relit) {
+      inputs
+        ..light.list = null
+        ..light.sunMaps = _maps
+        ..light.lamps = _lights
+        ..[FrameInput.sunNear] = const TargetTexture('near')
+        ..[FrameInput.sunFar] = const TargetTexture('far')
+        ..[FrameInput.lampShadows] = const TargetTexture('lamps', layers: 96);
+    }
     air.add(inputs, values);
     return c.plan;
   }
 
   static final _lights = Uint8List(768 * 16);
+  static final _maps = Float32List(28);
   static const _texels = BufferTextureRef(BufferRef('texels'));
 }
 
@@ -215,6 +226,16 @@ void main() {
     expect(keep(c), closeTo(0.92, 0.01));
     expect(frames.next(light: false).passes, isEmpty);
     expect(keep(frames.next()), 0);
+  });
+
+  test('the depth of a scene that the look lights anew is 0 at the camera', () {
+    // The columns of the grid would else end at the nearest thing.
+    expect(_block(_Frames().next())[15], 0);
+    final p = _Frames().next(relit: true);
+    expect(_block(p)[15], 1);
+    expect([
+      for (final d in p.passes.whereType<DispatchPlan>()) d.shader,
+    ], contains(startsWith('Vibrant/fog_inject_maps')));
   });
 
   test('the grid follows the option', () {

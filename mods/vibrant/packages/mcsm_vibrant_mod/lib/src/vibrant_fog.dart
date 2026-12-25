@@ -276,7 +276,9 @@ class VibrantFog {
     b
       ..[3] = c.near
       ..[7] = c.far
-      ..[15] = f.displayValues ? 1 : 0
+      // The scenes without a light list are those of display values, which the
+      // look has turned into linear light by now.
+      ..[15] = l.list == null ? 1 : 0
       ..[19] = keep
       ..[32] = w.toDouble()
       ..[33] = h.toDouble()
