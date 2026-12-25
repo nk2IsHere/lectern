@@ -973,7 +973,8 @@ stay, as they have the lamps that are baked into them.
   a surface has its colour. A cell in which a small thing stands alone, such as a button, a torch or a post, stays
   empty, else the wall behind it would lose its light and its neighbours would get the contact of a whole block
   (`_isThin`). Each of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through
-  and tints them. Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the
+  and tints them. A long and thin triangle has as many rows across it as its length needs and as few places in each as
+  its width needs. Ten million cells take half a second to two seconds on an M2 Pro. The cut scene is kept in the
   player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 1 GB, which has room for the scenes
   of both seasons. The file's name changes with the meshes, the materials, the box and the scene file. A disk with less
   than 5 GB free gets no file. The listing of a scene reads it ahead of the first frame in S2, once the game has opened

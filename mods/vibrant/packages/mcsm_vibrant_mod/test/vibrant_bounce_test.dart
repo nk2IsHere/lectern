@@ -149,6 +149,49 @@ scenes:
     expect(g.sides, greaterThanOrEqualTo(2 * 2 * 16 * 16));
   });
 
+  test('a long and thin side has each of its cells and its own colour', () {
+    // The corner between the long sides comes first, last or in the middle.
+    for (final turn in const [0, 1, 2]) {
+      final corners = [
+        0.0,
+        0.0,
+        0.0,
+        60.0,
+        0.0,
+        0.0,
+        60.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+      ];
+      List<int> turned(List<int> i) => [
+        for (var k = 0; k < 3; k++) i[(k + turn) % 3],
+      ];
+      final g = BounceGrid.of([
+        GiMesh(
+          positions: Float32List.fromList(corners),
+          normals: Float32List.fromList([
+            for (var i = 0; i < 4; i++) ...[0, 1, 0],
+          ]),
+          indices: Uint32List.fromList([
+            ...turned([0, 1, 2]),
+            ...turned([0, 2, 3]),
+          ]),
+          color: const [0.25, 0.25, 0.25, 1],
+        ),
+      ])!;
+      expect(g.cell, 0.5);
+      for (var x = 0.25; x < 60; x += 0.5) {
+        for (final z in const [0.25, 0.75]) {
+          expect(markAt(g, x, -0.1, z)! & 255, 128, reason: '$turn $x $z');
+        }
+      }
+      expect(g.sides, greaterThanOrEqualTo(2 * 120 * 2));
+    }
+  });
+
   test('a button and a post are no blocks, unlike a wall and a step', () {
     final box = <double>[], index = <int>[];
     void add(List<double> lo, List<double> hi) {
