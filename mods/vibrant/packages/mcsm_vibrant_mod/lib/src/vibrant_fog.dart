@@ -35,6 +35,9 @@ class VibrantFog {
   (int, int, int)? _size = medium, _grid;
   bool _writable = true;
 
+  /// The frames after a cut that light each slice of the grid.
+  static const _settling = 12;
+
   /// False until a frame has filled the grid, which holds the froxels of
   /// that frame from then on.
   bool _filled = false;
@@ -63,12 +66,12 @@ class VibrantFog {
 
   final _groups = <int>[1, 1, 1], _columns = <int>[1, 1, 1];
   final _blocks = <String, Uint8List>{}, _injectBlocks = <String, Uint8List>{};
-  final _injectTextures = <String, TextureRef>{};
   final _mapBlocks = <String, Uint8List>{};
-  final _mapTextures = <String, TextureRef>{};
-  final _injectStorage = <String, StorageRef>{};
-  final _integrateTextures = <String, TextureRef>{};
   final _integrateStorage = <String, StorageRef>{};
+
+  /// The froxels are in two volumes that change places in every frame. The one
+  /// of the last frame is the history of this one.
+  final _turns = [_FogTurn('A'), _FogTurn('B')];
 
   /// Takes the player's options [prefs].
   void optionsChanged(Map<String, Object?> prefs) {
@@ -103,10 +106,11 @@ class VibrantFog {
       f.light.fogOpacity,
     );
     final (w, h, d) = _gridOf(f);
-    final scatter = f.volume('fogScatter', w, h, d, format);
-    final history = f.volume('fogHistory', w, h, d, format);
-    volumeOf(f);
     _fill(f, v, density, w, h, d, tint);
+    final now = _turns[_frame & 1], before = _turns[1 - (_frame & 1)];
+    final scatter = f.volume(now.volume, w, h, d, format);
+    final history = f.volume(before.volume, w, h, d, format);
+    volumeOf(f);
     final block = _blocks['Fog'] = f.block('vibrant fog', _bytes);
     _groups
       ..[0] = _columns[0] = (w + 7) ~/ 8
@@ -115,31 +119,31 @@ class VibrantFog {
     _reachOf(f, w, h);
     if (list == null) {
       f.dispatch(
-        'fogInject',
+        now.inject,
         'Vibrant/fog_inject_maps.comp',
         _groups,
         blocks: _mapBlocks
           ..['Fog'] = block
           ..['SunMaps'] = f.block('vibrant sun maps', _bytesOf(maps!))
           ..['Lamps'] = f.light.lamps!,
-        textures: _mapTextures
+        textures: now.mapTextures
           ..['history'] = history
           ..['sunNear'] = f[FrameInput.sunNear]!
           ..['sunFar'] = f[FrameInput.sunFar]!
           ..['lampShadows'] = f[FrameInput.lampShadows]!
           ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass
           ..['fogReach'] = _reach,
-        storage: _injectStorage..['scatter'] = f.image('fogScatter'),
+        storage: now.storage..['scatter'] = f.image(now.volume),
       );
     } else {
       f.dispatch(
-        'fogInject',
+        now.inject,
         'Vibrant/fog_inject.comp',
         _groups,
         blocks: _injectBlocks
           ..['Fog'] = block
           ..['LightList'] = list,
-        textures: _injectTextures
+        textures: now.injectTextures
           ..['history'] = history
           ..['shadowMaps'] = f[FrameInput.shadowMaps]!
           ..['shadowCascades'] = f[FrameInput.shadowCascades]!
@@ -147,18 +151,18 @@ class VibrantFog {
           ..['lightGridSlices'] = f[FrameInput.lightGridSlices]!
           ..['glassColour'] = f[FrameInput.glassShadow] ?? _noGlass
           ..['fogReach'] = _reach,
-        storage: _injectStorage..['scatter'] = f.image('fogScatter'),
+        storage: now.storage..['scatter'] = f.image(now.volume),
       );
     }
     f.dispatch(
-      'fogIntegrate',
+      now.integrate,
       'Vibrant/fog_integrate.comp',
       _columns,
       blocks: _blocks,
-      textures: _integrateTextures..['scatter'] = scatter,
-      storage: _integrateStorage
-        ..['integrated'] = f.image(LookInputs.air)
-        ..['history'] = f.image('fogHistory'),
+      textures: now.integrateTextures
+        ..['scatter'] = scatter
+        ..['fogReach'] = _reach,
+      storage: _integrateStorage..['integrated'] = f.image(LookInputs.air),
     );
     return block;
   }
@@ -268,6 +272,10 @@ class VibrantFog {
     final gathered = (_frame + 2) / (_frame + 3);
     if (keep > gathered) keep = gathered;
     if (fresh) keep = 0;
+    // From there on each slice takes its turn every second frame, over the same
+    // time.
+    final turns = _frame >= _settling;
+    if (turns) keep *= keep;
     final lit = v.lit(l.sky?.light ?? 1), flash = fresh ? 0.0 : lit - _lit;
     _lit = lit;
     final sun = v.sun * 0.25, air = v.ambient;
@@ -276,6 +284,7 @@ class VibrantFog {
     b
       ..[3] = c.near
       ..[7] = c.far
+      ..[11] = turns ? 1.0 + (_frame & 1) : 0
       // The scenes without a light list are those of display values, which the
       // look has turned into linear light by now.
       ..[15] = l.list == null ? 1 : 0
@@ -347,4 +356,19 @@ class VibrantFog {
       ..[6 + i] = c.up[i] / c.tanY
       ..[9 + i] = c.forward[i];
   }
+}
+
+/// The names and the bindings of the fog's passes in every second frame, kept
+/// from frame to frame.
+class _FogTurn {
+  // alloc-cold: twice per builder.
+  _FogTurn(String name)
+    : volume = 'fogScatter$name',
+      inject = 'fogInject$name',
+      integrate = 'fogIntegrate$name';
+  final String volume, inject, integrate;
+  final injectTextures = <String, TextureRef>{};
+  final mapTextures = <String, TextureRef>{};
+  final integrateTextures = <String, TextureRef>{};
+  final storage = <String, StorageRef>{};
 }

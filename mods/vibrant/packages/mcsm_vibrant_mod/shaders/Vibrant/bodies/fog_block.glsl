@@ -7,7 +7,8 @@ uniform Fog {
   // xyz the right axis times the tangent of half the angle of view, w the
   // camera's far plane
   vec4 right;
-  // xyz the up axis times the tangent of half the angle of view
+  // xyz the up axis times the tangent of half the angle of view, w 0 for a frame
+  // that lights each slice, 1 or 2 for one that lights every second slice
   vec4 up;
   // xyz the view direction, w 1 for a scene whose depth is 0 at the near plane
   vec4 forward;

@@ -447,6 +447,15 @@ void main() {
     // A new target holds any bits, and a froxel that was hidden no light.
     if (!held || last.a < 0.0 || any(isnan(last)) || !all(lessThan(abs(last), vec4(1000.0)))) keep = 0.0;
   }
+  // A flash of lightning is over before the history has faded. The light of the
+  // last frames changes with it at once.
+  vec3 gained = vec3(cb0.lastRight.w, cb0.lastUp.w, cb0.lastForward.w);
+  // The slices take turns. A pixel sees the sum of all of them, thus every frame
+  // renews the half of its air. A whole group of the program rests at a time.
+  if (keep > 0.0 && cb0.up.w > 0.0 && ((id.z + int(cb0.up.w)) & 1) == 0) {
+    imageStore(scatter, id, vec4(max(last.rgb + gained * (last.a / max(cb0.across.w, 1e-3)), vec3(0.0)), last.a));
+    return;
+  }
 
   vec3 place = placeInFroxel(uvec3(id));
   chance = placeInFroxel(uvec3(id) + 517u);
@@ -471,9 +480,6 @@ void main() {
   }
   vec4 now = vec4(light * density, density * cb0.across.w);
   if (keep > 0.0) {
-    // A flash of lightning is over before the history has faded. The light of
-    // the last frames changes with it at once.
-    vec3 gained = vec3(cb0.lastRight.w, cb0.lastUp.w, cb0.lastForward.w);
     last.rgb = max(last.rgb + gained * density, vec3(0.0));
     now = mix(now, last, keep);
   }

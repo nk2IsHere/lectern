@@ -216,14 +216,27 @@ void main() {
     final b = frames.next();
     // The first frame has three times the samples of the second one.
     expect(keep(b), 0.75);
+    // The froxels change places in every frame, thus the passes of the frame
+    // before the last one come back.
+    final again = frames.next();
     for (var i = 0; i < a.passes.length; i++) {
-      expect(b.passes[i], same(a.passes[i]));
+      expect(again.passes[i], same(a.passes[i]));
     }
     var c = b;
-    for (var i = 0; i < 20; i++) {
+    for (var i = 0; i < 9; i++) {
+      c = frames.next();
+      // Each slice gets its light in the frames after a cut.
+      expect(_block(c)[11], 0);
+    }
+    for (var i = 0; i < 10; i++) {
       c = frames.next();
     }
-    expect(keep(c), closeTo(0.92, 0.01));
+    // Then each slice takes its turn every second frame and keeps the light of
+    // two frames.
+    expect(keep(c), closeTo(0.92 * 0.92, 0.01));
+    final turn = _block(c)[11];
+    expect(turn, anyOf(1, 2));
+    expect(_block(frames.next())[11], 3 - turn);
     expect(frames.next(light: false).passes, isEmpty);
     expect(keep(frames.next()), 0);
   });
@@ -240,7 +253,7 @@ void main() {
 
   test('the grid follows the option', () {
     TargetSpec? grid(Map<String, Object?> prefs) =>
-        _Frames(prefs).next().targets['look.fogScatter'];
+        _Frames(prefs).next().targets['look.fogScatterA'];
     expect(grid(const {})!.width, 160);
     expect(grid(const {vibrantShaftsKey: 'high'})!.width, 240);
     expect(grid(const {vibrantShaftsKey: 'off'}), isNull);
