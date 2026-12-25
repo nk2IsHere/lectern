@@ -3,6 +3,7 @@
 // menu, and the way back replays the run's own recording. A start ends the
 // session and its widgets, so what the next one needs is kept here.
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PhysicalKeyboardKey;
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiJump, UiJumps;
 
@@ -67,6 +68,19 @@ class LookJumps extends ChangeNotifier implements UiJumps {
     if (_cuts.isNotEmpty && time - _cuts.last < cutGap) return;
     _cuts.add(time);
   }
+
+  /// The step of the key [key], or null. The three keys lie side by side on
+  /// every keyboard, whatever its layout prints on them. A laptop can lack
+  /// Page Up and Page Down.
+  static UiJump? stepOf(PhysicalKeyboardKey key, {required bool shift}) =>
+      switch (key) {
+        PhysicalKeyboardKey.comma => shift ? UiJump.lastScene : UiJump.lastCut,
+        PhysicalKeyboardKey.period => shift ? UiJump.nextScene : UiJump.nextCut,
+        PhysicalKeyboardKey.slash => shift ? UiJump.farAhead : UiJump.ahead,
+        PhysicalKeyboardKey.pageUp => UiJump.lastScene,
+        PhysicalKeyboardKey.pageDown => UiJump.nextScene,
+        _ => null,
+      };
 
   /// The tool is open again.
   void opened() => _reopens = false;

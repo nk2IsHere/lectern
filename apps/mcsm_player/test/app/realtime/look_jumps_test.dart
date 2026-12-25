@@ -1,5 +1,6 @@
 import 'dart:ui' show VoidCallback;
 
+import 'package:flutter/services.dart' show PhysicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_player/src/app/debug/fast_forward.dart';
@@ -129,6 +130,19 @@ void main() {
     await pumpEventQueue();
     expect(jumps.note, contains('no recording'));
     expect(host.log, isEmpty);
+  });
+
+  test('three keys side by side go every step', () {
+    UiJump? at(PhysicalKeyboardKey k, bool shift) =>
+        LookJumps.stepOf(k, shift: shift);
+    const comma = PhysicalKeyboardKey.comma;
+    const period = PhysicalKeyboardKey.period;
+    const slash = PhysicalKeyboardKey.slash;
+    expect({
+      for (final k in [comma, period, slash])
+        for (final shift in [false, true]) at(k, shift),
+    }, UiJump.values.toSet());
+    expect(at(PhysicalKeyboardKey.keyW, false), isNull);
   });
 
   test('a scene belongs to a script whatever the season calls it', () {

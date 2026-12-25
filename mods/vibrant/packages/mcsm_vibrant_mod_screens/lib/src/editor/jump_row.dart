@@ -8,6 +8,9 @@ class JumpRow extends StatelessWidget {
   const JumpRow(this.jumps, {super.key});
   final UiJumps jumps;
 
+  /// What the key to the right of the full stop prints.
+  static const _slash = 'the key after the .';
+
   static const _small = TextStyle(fontSize: 11, color: Color(0xFF8D95A3));
 
   @override
@@ -22,7 +25,7 @@ class JumpRow extends StatelessWidget {
             children: [
               _icon(
                 Icons.skip_previous,
-                'Last scene (Page Up). Starts the episode there. A run after '
+                'Last scene (Shift and ,). Starts the episode there. A run after '
                 'a start writes no save.',
                 UiJump.lastScene,
               ),
@@ -35,11 +38,15 @@ class JumpRow extends StatelessWidget {
               ),
               Expanded(child: _scenes()),
               _icon(Icons.chevron_right, 'Next cut (.)', UiJump.nextCut),
-              _text('+10 s', 'On by 10 seconds (Shift and .)', UiJump.ahead),
-              _text('+1 min', 'On by a minute', UiJump.farAhead),
+              _text('+10 s', 'On by 10 seconds ($_slash)', UiJump.ahead),
+              _text(
+                '+1 min',
+                'On by a minute (Shift and $_slash)',
+                UiJump.farAhead,
+              ),
               _icon(
                 Icons.skip_next,
-                'Next scene (Page Down). Starts the episode there. A run '
+                'Next scene (Shift and .). Starts the episode there. A run '
                 'after a start writes no save.',
                 UiJump.nextScene,
               ),

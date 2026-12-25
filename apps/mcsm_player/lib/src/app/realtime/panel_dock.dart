@@ -140,14 +140,10 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
   /// The keys of the way through the game while the tool is open. Returns
   /// whether [e] is one.
   bool key(KeyEvent e) {
-    final far = HardwareKeyboard.instance.isShiftPressed;
-    final step = switch (e.physicalKey) {
-      PhysicalKeyboardKey.pageUp => UiJump.lastScene,
-      PhysicalKeyboardKey.pageDown => UiJump.nextScene,
-      PhysicalKeyboardKey.comma => UiJump.lastCut,
-      PhysicalKeyboardKey.period => far ? UiJump.ahead : UiJump.nextCut,
-      _ => null,
-    };
+    final step = LookJumps.stepOf(
+      e.physicalKey,
+      shift: HardwareKeyboard.instance.isShiftPressed,
+    );
     if (step == null) return false;
     if (e is KeyDownEvent) jumps.jump(step);
     return true;

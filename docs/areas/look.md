@@ -752,14 +752,15 @@ their ranges, and a test finds a value of the look that no topic has. A build-ti
 
 **The way through the game.** The row above the moods goes from scene to scene and from cut to cut (`jump_row.dart`,
 `UiToolHost.jumps`, `realtime/look_jumps.dart` in the player). The keys work while the editor is open and no field has
-the keyboard.
+the keyboard. They are the three keys at the right end of the bottom row by their place, `,` `.` `/` on an English
+keyboard, since a laptop can lack Page Up and Page Down.
 
-- Page Up and Page Down start the episode at the last and the next scene, a press on the scene's name at any of them.
-  They are the points of the episode's shipped debug menu, thus a scene can have several, such as `Skyland TD - Aiden
-  Fight`. An episode without that menu has no list.
-- `.` runs the game ahead to the next cut without drawing it (`next:cut` of the [player](player.md)'s fast-forward), the
-  buttons `+10 s` (Shift and `.`) and `+1 min` by a time. A run ends at an open choice, and one to a cut also in free
-  play. A held game shows the frame there and stays held.
+- Shift with `,` or `.` starts the episode at the last or the next scene, as Page Up and Page Down do. A press on the
+  scene's name lists them all. They are the points of the episode's shipped debug menu, thus a scene can have several,
+  such as `Skyland TD - Aiden Fight`. An episode without that menu has no list.
+- `.` runs the game ahead to the next cut without drawing it (`next:cut` of the [player](player.md)'s fast-forward), `/`
+  by 10 seconds and Shift with `/` by a minute. A run ends at an open choice, and one to a cut also in free play. A held
+  game shows the frame there and stays held.
 - `,` starts the run again along its own recording up to the cut before the shot on the screen. That takes the start of
   an episode and the run's length at the speed of the fast-forward.
 - A run after a start by these keys reads the saves and writes none (`readOnly` in the run's start).
