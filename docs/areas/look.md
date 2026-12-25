@@ -973,7 +973,8 @@ stay, as they have the lamps that are baked into them.
   a surface has its colour. A cell in which a small thing stands alone, such as a button, a torch or a post, stays
   empty, else the wall behind it would lose its light and its neighbours would get the contact of a whole block
   (`_isThin`). Each of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through
-  and tints them. Ten million cells take two to seven seconds on an M2 Pro in the debugger. The cut scene is kept in the
+  and tints them. A long and thin triangle has as many rows across it as its length needs and as few places in each as
+  its width needs. Ten million cells take half a second to two seconds on an M2 Pro. The cut scene is kept in the
   player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 1 GB, which has room for the scenes
   of both seasons. The file's name changes with the meshes, the materials, the box and the scene file. A disk with less
   than 5 GB free gets no file. The listing of a scene reads it ahead of the first frame in S2, once the game has opened
@@ -1100,11 +1101,10 @@ programs, while another scene shows.
   pass takes 3.6 to 5.9 ms of it, the passes after it 2.5, the fog 0.6, the contact shadows 0.4 to 1.0 and the bounce
   light 0.5 to 1.1 until it has settled. A lamp costs 0.06 ms where it reaches the whole view, half of it for the test
   of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing.
-- Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The panes of
-  `adv_snowyVillagePalace` turn the teal night behind them grey, and with the shipped light on them they do not. The
-  walls of `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The
-  painted shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp
-  lights the background in some runs and not in others, six seconds into the scene.
+- Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The walls of
+  `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The painted
+  shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp lights
+  the background in some runs and not in others, six seconds into the scene.
 - On the first visit to a scene the bounce light comes 2 to more than 13 seconds after the opening, by the load of the
   machine, and takes up to 17 % of a room's brightness (`adv_magnusCourtyard`, `adv_orderHallTreasureRoom`). Stills of a
   scene that has no cells in the cache yet thus differ from run to run.

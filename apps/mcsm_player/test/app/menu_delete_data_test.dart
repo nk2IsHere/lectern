@@ -20,6 +20,18 @@ import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+/// Removes [folder], which an isolate of the menu can still write to.
+void _remove(Directory folder) {
+  for (var i = 0; ; i++) {
+    try {
+      return folder.deleteSync(recursive: true);
+    } on FileSystemException {
+      if (i == 20) rethrow;
+      sleep(const Duration(milliseconds: 250));
+    }
+  }
+}
+
 /// The menu's deletions on copies of both seasons' stores. Save Files
 /// deletes a save and a playthrough, More Options a playthrough, each after
 /// the popup's question, with the lists read again from the store.
@@ -38,7 +50,7 @@ void main() {
     for (final (season, from) in [(1, firstStore), (2, nextStore)]) {
       if (!Directory(from).existsSync()) continue;
       final tmp = Directory.systemTemp.createTempSync('mcsm_menu_delete');
-      addTearDown(() => tmp.deleteSync(recursive: true));
+      addTearDown(() => _remove(tmp));
       Process.runSync('cp', ['-a', '$from/.', tmp.path]);
       stores[season] = tmp.path;
     }

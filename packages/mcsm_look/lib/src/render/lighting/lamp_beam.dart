@@ -5,8 +5,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// How much more a beam counts than a lamp of its strength when the lamps of a
-/// frame are chosen. It lights much more of a scene.
-const beamWeight = 4.0;
+/// frame are chosen. It lights much more of a scene, and a pool of lava with its
+/// many lamps would else take the place of every beam.
+const beamWeight = 8.0;
 
 /// The lamp of a column of light in the box [box], its least and then its
 /// greatest corner, in the layout of `lampPlaces`. Its place is the lower end of

@@ -20,7 +20,7 @@ class BounceStore {
 
   /// The form of the files and of the cells in them. Another one leaves the
   /// files of the last behind, which [write] deletes.
-  static const version = 5;
+  static const version = 6;
 
   /// The bytes of all files at most. The oldest go first. A scene takes 5 MB in
   /// the mean and 12 at most, thus both seasons have room.
