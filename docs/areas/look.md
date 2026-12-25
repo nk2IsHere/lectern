@@ -805,10 +805,10 @@ the Nether station, the attack on Redstonia.
 
 | Preset | Lines | Scale | Light Shafts | Block Lights | Reflections | Bounce Light | Contact Shadows | Frames a second |
 |---|---|---|---|---|---|---|---|---|
-| Low | 1080 | 50 % | off | medium | off | off | off | PLOW |
-| Medium | 1440 | 67 % | medium | medium | off | medium | on | PMED |
-| High, the default | 1800 | 85 % | medium | medium | medium | medium | on | PHIGH |
-| Ultra | all | 100 % | high | high | high | high | on | PULTRA |
+| Low | 1080 | 50 % | off | medium | off | off | off | 110, 119, 120 |
+| Medium | 1440 | 67 % | medium | medium | off | medium | on | 112, 119, 114 |
+| High, the default | 1800 | 85 % | medium | medium | medium | medium | on | 102, 116, 101 |
+| Ultra | all | 100 % | high | high | high | high | on | 81, 89, 74 |
 
 Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964,
 on battery, Low has 115 frames a second in the Nether station and 84 in Beacon Town, Medium 49 and 40, High 38 and 34.
@@ -1095,10 +1095,11 @@ programs, while another scene shows.
   Not seen for sure: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
   of `adv_theEndMansion` and `adv_prisonZombieMine`. S2's lamps were not seen in motion while a shadow of theirs fades.
-- GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti, median of a frame in two runs, look off and on:
-  destroyed fair 5.3 and 11.2 ms, attack on Redstonia 5.9 and 15.4 ms, Beacon Town 5.7 and 10.0 ms. `fog.smoke`,
-  `fog.lamp_shafts`, `fog.density` or the squares of light at 0 change it by at most 0.4 ms. In Redstonia the slowest 5 %
-  of the frames take 16.9 ms, more than a frame at 60 Hz has. Not measured: the parts that make up the rest.
+- GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with all options at high, as medians: 10.4 ms in the
+  Nether station, 10.7 in Beacon Town and 12.9 in the attack on Redstonia, with the look off 5.0, 5.4 and 5.7. The main
+  pass takes 3.6 to 5.9 ms of it, the passes after it 2.5, the fog 0.6, the contact shadows 0.4 to 1.0 and the bounce
+  light 0.5 to 1.1 until it has settled. A lamp costs 0.06 ms where it reaches the whole view, half of it for the test
+  of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing.
 - Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The panes of
   `adv_snowyVillagePalace` turn the teal night behind them grey, and with the shipped light on them they do not. The
   walls of `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The
@@ -1152,13 +1153,11 @@ programs, while another scene shows.
   `mesh_sunlit` have 16 states. A scene has up to 77 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone
   makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in the uniform block could take its place.
   Its cost on the GPU is not measured.
-- The time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with every option at its default, as medians with the
-  look off and on. GPU: Beacon Town 2.4 and 4.3 to 4.9 ms, Redstonia 1.9 and 4.8 ms, the temple hub 1.7 and 4.6 ms, the
-  fair 1.9 and 4.3 ms, the snowy palace 1.8 and 5.5 ms, the sea temple 2.6 and 4.3 ms. The p99 is 9 to 12 ms in Beacon
-  Town, Redstonia and the fair, which costs single frames at 120 Hz. The wide lamps, with up to five shadow reads each,
-  took 1.6 ms of the palace's time. The build of a plan takes 3.9 ms of CPU time in the fair and 3.4 ms in Redstonia,
-  against 2.7 and 1.8 ms with the look off. The render thread records 2.8 to 2.9 ms there, with about 42 passes of lamp
-  shadows in a frame of the fair. Not measured: another GPU and the Mac.
+- CPU time of the vibrant look on the workstation of the RTX 4060 Ti: the build of a plan takes 3.9 ms in the fair and
+  3.4 ms in Redstonia, against 2.7 and 1.8 ms with the look off. The render thread records 2.8 to 2.9 ms there. Beacon
+  Town at Low, whose GPU time is 3 ms, thus has 110 frames a second. On the M2 Pro the compute passes of the fog took 7
+  of 22 ms at every scale before they left out the air behind the scene. Not measured: Windows, another GPU and a preset
+  that the player picks by itself.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.

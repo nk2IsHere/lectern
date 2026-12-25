@@ -50,8 +50,8 @@ Done goals leave this page: their results are in the area docs and their choices
   rays, water, caustics, glass, reflections, block lights, bounce light by probes and a grading of its own. All of
   Season Two and nearly all of Season One has moods, the latter with a real sun in the place of its baked light. The owner's
   order of 2026-12-23: the best look first, then speed, the stalls of the first run and presets.
-- Missing: a steady 120 fps in the towns, bounce light that beats the lightmaps in every room, performance and quality
-  presets and moods from players' mods.
+- Missing: a steady 120 fps in the towns above the preset Medium, bounce light that beats the lightmaps in every room, a
+  preset picked by the machine's speed and moods from players' mods.
 
 ### Mods not compiled into the player
 
