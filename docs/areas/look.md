@@ -1016,9 +1016,12 @@ programs, while another scene shows.
 - The moods by the story were compared with the original in stills of the player on the RTX 4060 Ti at 1920 by 1080.
   Not seen in a frame: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
-  of `adv_theEndMansion`, the ground of `adv_newWorld`, `adv_biomeMontage` and `adv_prisonZombieMine`. Not measured: the
-  GPU time of `fog.smoke`, `fog.lamp_shafts`, the wide beams and the squares of light. S2's lamps were not seen in
-  motion while a shadow of theirs fades.
+  of `adv_theEndMansion`, the ground of `adv_newWorld`, `adv_biomeMontage` and `adv_prisonZombieMine`. S2's lamps were
+  not seen in motion while a shadow of theirs fades.
+- GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti, median of a frame in two runs, look off and on:
+  destroyed fair 5.3 and 11.2 ms, attack on Redstonia 5.9 and 15.4 ms, Beacon Town 5.7 and 10.0 ms. `fog.smoke`,
+  `fog.lamp_shafts`, `fog.density` or the squares of light at 0 change it by at most 0.4 ms. In Redstonia the slowest 5 %
+  of the frames take 16.9 ms, more than a frame at 60 Hz has. Not measured: the parts that make up the rest.
 - Known faults of the look: portals have grey blotches in their swirls, lava is more orange than the original's in
   `adv_magnusInterior` and `adv_skylandTownDestroyed`, the bright band at the horizon is missing in some skies of S2
   (`adv_beaconTownTwisted`), the windows of `adv_snowyVillagePalace` are grey, white quartz in `adv_sorenCourtyard` has
