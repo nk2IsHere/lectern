@@ -182,7 +182,6 @@ extension _TtSunlit on LookPasses {
           'giDistance': a.distance,
           'giCells': a.cells,
           'giSides': a.sides,
-          'giSidesLamps': a.sidesLamps,
         },
       };
 

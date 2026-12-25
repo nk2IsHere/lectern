@@ -86,7 +86,7 @@ struct SunlitValues {
 };
 
 SunlitValues sunlitValues() {
-  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.diffuse_color.w);
+  uint a = uint(materialRow(M_FOG_PARAMS).z), b = uint(materialRow(M_FOG_PARAMS).w), c = uint(materialRow(M_DIFFUSE_COLOR).w);
   SunlitValues v;
   v.brightRoughness = float(a & 255u) / 255.0;
   v.darkRoughness = float((a >> 8u) & 255u) / 255.0;
@@ -97,7 +97,7 @@ SunlitValues sunlitValues() {
   v.relief = float(c & 31u) / 31.0 * 3.0;
   v.character = (c & 32u) != 0u;
   v.lamplight = float((c >> 6u) & 15u) / 15.0;
-  v.range = vec2(material_params.aux.w, material_params.spec_color.w);
+  v.range = vec2(materialRow(M_AUX).w, materialRow(M_SPEC_COLOR).w);
   return v;
 }
 

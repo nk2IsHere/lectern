@@ -33,7 +33,7 @@ vec3 toScreen(vec3 light) { return pow(max(light, vec3(0.0)), vec3(1.0 / 2.2)); 
 
 void main() {
   PULL_MATERIAL_PARAMS(vPulledMaterial.x);
-  float part = material_params.fog_params.z;
+  float part = materialRow(M_FOG_PARAMS).z;
   MaterialInputs shipped = InitMaterialInputs();
   Surface(shipped);
   vec4 colour = vec4(shipped.base_color.rgb, 1.0) * shipped.base_color.a;
@@ -48,14 +48,14 @@ void main() {
     share = 1.0;
     vec3 eye = place + TtFrame(v_viewvector);
     sky = toScreen(skyCloud(place, eye));
-    colour.a = mix(shipped.base_color.a, material_params.lm.z, skySolid(place, eye));
+    colour.a = mix(shipped.base_color.a, materialRow(M_LM).z, skySolid(place, eye));
     if (colour.a < 0.01) discard;
   } else {
     if (skyBlock.cloudShade.w > 0.0) discard;
     colour.rgb *= toScreen(skyBlock.square.rgb);
   }
   if (share > 0.0) {
-    sky = max(TtColorCorrect(sky, v_tt_light.a) * material_params.misc.y, vec3(0.0));
+    sky = max(TtColorCorrect(sky, v_tt_light.a) * materialRow(M_MISC).y, vec3(0.0));
     if (part == CLOUDS) colour = vec4(sky, 1.0) * colour.a;
     else colour = mix(colour, vec4(sky, 1.0), share);
   }

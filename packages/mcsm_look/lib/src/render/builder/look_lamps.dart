@@ -2,10 +2,10 @@ part of 'look_passes.dart';
 
 // The light of glowing blocks on a scene that a build-time mod's look lights
 // anew (bodies/sunlit_lamps.glsl). These scenes have no light list of the
-// exe. A tile of the screen names the lamps that reach it.
+// exe. A cell of the view names the lamps that reach it.
 
-/// The most lamps of a frame, one bit each in a tile's word, and the tiles.
-const _mostLamps = 32, _lampColumns = 16, _lampRows = 9;
+/// The most lamps of a frame, one bit each in a cell's word.
+const _mostLamps = 32;
 
 /// The most lamps with a shadow, the faces of the cube around each and the
 /// texels across a face. Each face has a map for what stands still and one for
@@ -132,12 +132,12 @@ final class _Lamps {
   /// The lamps of the last frame, to tell a change of them.
   int last = -1;
 
-  /// The block `Lamps` of `bodies/sunlit_lamps.glsl`. The words of its tiles
+  /// The block `Lamps` of `bodies/sunlit_lamps.glsl`. The words of its cells
   /// are after the rows of the lamps.
   static const _at = 4, _colour = _at + 4 * _mostLamps;
   static const _facing = _colour + 4 * _mostLamps;
-  static const _tiles = _facing + 4 * _mostLamps;
-  final block = Float32List(_tiles + _lampColumns * _lampRows);
+  static const _cells = _facing + 4 * _mostLamps;
+  final block = Float32List(_cells + LampCells.count);
   late final words = block.buffer.asUint32List();
   late final bytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Lamps');
@@ -154,8 +154,9 @@ final class _Lamps {
   final eye = Float64List(3);
   int frame = -2, sinceCheck = 0;
 
-  /// The first and the last column and row of the tiles of a lamp.
-  final reached = Int32List(4);
+  late final cells = LampCells(
+    Uint32List.sublistView(words, _cells, _cells + LampCells.count),
+  );
 
   /// The planes of the view for the beams.
   final planes = Float64List(24);
@@ -403,7 +404,7 @@ extension _TtLamps on LookPasses {
         slots[s] = null;
       }
     }
-    l.words.fillRange(_Lamps._tiles, l.words.length, 0);
+    l.cells.clear();
     var n = 0;
     for (var i = 0; i < all.length; i++) {
       final lamp = all[i];
@@ -450,101 +451,25 @@ extension _TtLamps on LookPasses {
             (v.beam ? 4.0 : 0.0) +
             0.49 * lamp.dark,
       );
-      _tilesOf(l, q, v.beam ? t : null, v.reach * l.wide, 1 << n, camera);
+      l.cells.mark(
+        n,
+        q,
+        v.beam ? t : null,
+        v.reach * l.wide,
+        camera.transform.storage,
+      );
       n++;
     }
     l.count = n;
     _TtShadowPlan._put4(
       b,
       0,
-      _lampColumns / width,
-      _lampRows / height,
+      LampCells.columns / width,
+      LampCells.rows / height,
       n.toDouble(),
       _lampTexels.toDouble(),
     );
     giveRole(_frameBlocks, l.role, _slots.roleCopy(l.role, l.bytes));
-  }
-
-  /// Sets [bit] in the tiles that the sphere of [reach] around [q] can meet, or
-  /// those between that one and the one at the other end [way] of a beam.
-  void _tilesOf(
-    _Lamps l,
-    Float64List q,
-    Float64List? way,
-    double reach,
-    int bit,
-    MirroredCamera camera,
-  ) {
-    final r = l.reached
-      ..[0] = _lampColumns
-      ..[1] = -1
-      ..[2] = _lampRows
-      ..[3] = -1;
-    _reachTiles(r, q[0], q[1], q[2], reach, camera);
-    if (way != null) {
-      _reachTiles(
-        r,
-        q[0] + way[0],
-        q[1] + way[1],
-        q[2] + way[2],
-        reach,
-        camera,
-      );
-    }
-    for (var row = r[2]; row <= r[3]; row++) {
-      for (var column = r[0]; column <= r[1]; column++) {
-        l.words[_Lamps._tiles + row * _lampColumns + column] |= bit;
-      }
-    }
-  }
-
-  /// Widens the columns and the rows of [r] to the tiles that the sphere of
-  /// [reach] around the place [x], [y], [far] can meet.
-  static void _reachTiles(
-    Int32List r,
-    double x,
-    double y,
-    double far,
-    double reach,
-    MirroredCamera camera,
-  ) {
-    final m = camera.transform.storage, z = -far;
-    // The clip space of the middle and how far the sphere reaches in it.
-    final cx = m[0] * x + m[4] * y + m[8] * z + m[12];
-    final cy = m[1] * x + m[5] * y + m[9] * z + m[13];
-    final cw = m[3] * x + m[7] * y + m[11] * z + m[15];
-    // alloc: the lengths of two rows for each lamp
-    final sx = math.sqrt(m[0] * m[0] + m[4] * m[4] + m[8] * m[8]) * reach;
-    // alloc: as above
-    final sy = math.sqrt(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]) * reach;
-    var x0 = 0, x1 = _lampColumns - 1, y0 = 0, y1 = _lampRows - 1;
-    if (cw - reach > 0.05) {
-      final near = 1 / (cw - reach), far = 1 / (cw + reach);
-      x0 = _tile(cx - sx, near, far, _lampColumns);
-      x1 = _tile(cx + sx, near, far, _lampColumns, up: true);
-      y0 = _tile(-cy - sy, near, far, _lampRows);
-      y1 = _tile(-cy + sy, near, far, _lampRows, up: true);
-    }
-    r
-      ..[0] = math.min(r[0], x0)
-      ..[1] = math.max(r[1], x1)
-      ..[2] = math.min(r[2], y0)
-      ..[3] = math.max(r[3], y1);
-  }
-
-  /// The tile of [count] across the screen where the edge [c] of a sphere is
-  /// farthest out, the lower one or with [up] the upper one. [near] and [far]
-  /// are one over the depths of its two ends.
-  static int _tile(
-    double c,
-    double near,
-    double far,
-    int count, {
-    bool up = false,
-  }) {
-    final at = ((c * (c > 0 == up ? near : far) * 0.5 + 0.5) * count);
-    if (at <= 0) return 0;
-    return at >= count ? count - 1 : at.toInt();
   }
 
   /// The passes of the lamps' shadow maps. A face of what stands still is

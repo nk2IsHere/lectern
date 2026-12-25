@@ -36,12 +36,12 @@ uniform sampler s4;
 // at the pixel itself (program 22, ps 19, texld at
 // (vPos + 0.5)·sBackbufferParams).
 float TtShadowOcc() {
-  if (material_params.shadow.y < 0.5 || material_params.shadow.x < 0.5) {
+  if (materialRow(M_SHADOW).y < 0.5 || materialRow(M_SHADOW).x < 0.5) {
     return 0.0;
   }
   // The buffer is the render size (20 / shadow_screen.xy): the texel
   // centre under this pixel.
-  vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * material_params.shadow_screen.xy / 20.0;
+  vec2 uv = (floor(gl_FragCoord.xy) + 0.5) * materialRow(M_SHADOW_SCREEN).xy / 20.0;
   return texture(sampler2D(tt_occlusion, tt_occlusion_S), uv).a;
 }
 #endif
@@ -74,7 +74,7 @@ void main() {
   frag_color = DebugViewOutput(material, shaded);
   // The branch never runs. It keeps every input in the stage's interface.
   if ((gl_FragCoord.x < -1.0 ? 1.0 : 0.0) != 0.0) {
-    frag_color.r += (gl_FragCoord.x < -1.0 ? 1.0 : 0.0) * (material_params.mode.x +
+    frag_color.r += (gl_FragCoord.x < -1.0 ? 1.0 : 0.0) * (materialRow(M_MODE).x +
         diffuseTexel(vec2(0.0)).x + lightTexel(vec2(0.0)).x +
         emissiveTexel(vec2(0.0)).x + auxTexel(vec2(0.0)).x
 #if !BLEND

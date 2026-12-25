@@ -41,32 +41,32 @@ const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
 vec2 surfaceUv() {
   highp vec2 uv0 = GetUV0();
-  vec4 ur = material_params.uv_rot;
-  return vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) * material_params.uv_xform.xy +
-         material_params.uv_xform.zw;
+  vec4 ur = materialRow(M_UV_ROT);
+  return vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) * materialRow(M_UV_XFORM).xy +
+         materialRow(M_UV_XFORM).zw;
 }
 
 // The light of the scene around the place without the sun, and in w how much of
 // the sky it sees, by the baked light as in mesh_sunlit.
 vec4 aroundHere(vec3 side, vec3 lit) {
   vec3 sky = sunlitSky(side);
-  if (material_params.mode.x < 0.5) {
+  if (materialRow(M_MODE).x < 0.5) {
     // Without a map the scene's light for the set tells how bright it is.
     float open = clamp(dot(lit, LUMINANCE) / max(sunlit.shade.x, 0.001), 0.0, 1.0);
     return vec4(mix(lit, sky, 0.5 + 0.5 * open), open);
   }
-  vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
-  vec3 light = lm.rgb * material_params.lm.x * lm.a, baked = toLight(light * light);
+  vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+  vec3 light = lm.rgb * materialRow(M_LM).x * lm.a, baked = toLight(light * light);
   float open = clamp(dot(baked, LUMINANCE) / max(sunlit.shade.x, 0.001), 0.0, 1.0);
   return vec4(mix(baked, sky, open), open);
 }
 
 // The scene's own mist at the place, its colour and in w its share.
 vec4 mistHere(float depth) {
-  vec3 mist = material_params.fog_color.rgb;
+  vec3 mist = materialRow(M_FOG_COLOR).rgb;
   mist = mix(mist, dot(mist, LUMINANCE) * sunlitHue(toScreen(sunlit.horizon.rgb)), sunlit.rig.y);
-  return vec4(mist, clamp((depth - material_params.fog_params.x) * material_params.fog_params.y, 0.0, 1.0) *
-                        material_params.fog_color.a * material_params.misc.z);
+  return vec4(mist, clamp((depth - materialRow(M_FOG_PARAMS).x) * materialRow(M_FOG_PARAMS).y, 0.0, 1.0) *
+                        materialRow(M_FOG_COLOR).a * materialRow(M_MISC).z);
 }
 
 // 1 for a side at a flat angle to the view. The rays of two of its texels meet
@@ -81,7 +81,7 @@ void writeOver(vec3 own, vec3 behind, vec3 passes, vec2 at, float depth, float l
   vec4 mist = mistHere(depth);
   vec3 display = toScreen(own / max(alpha, 0.05));
   display = mix(display, mist.rgb, mist.w);
-  display = max(TtColorCorrect(display, litA) * material_params.misc.y, vec3(0.0));
+  display = max(TtColorCorrect(display, litA) * materialRow(M_MISC).y, vec3(0.0));
   vec3 whole = toScreen(toLight(min(display, vec3(3.0))) * alpha + behind * passes);
   vec3 here = max(textureLod(sampler2D(over_behind, over_behind_S), at, 0.0).rgb, vec3(0.0));
   frag_color = vec4(whole - here * mean, alpha) * edge;
@@ -91,9 +91,9 @@ void writeOver(vec3 own, vec3 behind, vec3 passes, vec2 at, float depth, float l
 // The light that a set has in the original game, in display values, with [own]
 // from the lights for its object.
 vec3 shippedLight(vec3 own) {
-  if (material_params.mode.x < 0.5) return own;
-  vec4 lm = lightTexel(material_params.misc.x > 0.5 ? GetUV1() : GetUV0());
-  vec3 map = lm.rgb * material_params.lm.x * lm.a;
+  if (materialRow(M_MODE).x < 0.5) return own;
+  vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+  vec3 map = lm.rgb * materialRow(M_LM).x * lm.a;
   return own + map * map;
 }
 #endif
@@ -101,7 +101,7 @@ vec3 shippedLight(vec3 own) {
 void main() {
   PULL_MATERIAL_PARAMS(vPulledMaterial.x);
   vec2 uv = surfaceUv();
-  vec4 vc = material_params.mode.w > 0.5 ? GetVertexColor() : vec4(1.0);
+  vec4 vc = materialRow(M_MODE).w > 0.5 ? GetVertexColor() : vec4(1.0);
   vec3 p = TtFrame(GetWorldPosition()), eye = seen.eye.xyz - p;
   float away = length(eye);
   vec3 toEye = eye / away;
@@ -109,7 +109,7 @@ void main() {
   vec3 side = normalize(TtFrame(GetWorldNormal()));
   vec2 at = gl_FragCoord.xy / vec2(seen.right.w, seen.up.w);
   vec4 lit4 = max(v_tt_light, vec4(0.0));
-  if (material_params.mode.y > 0.5) lit4 = max(TtLit(p, side, vc.rgb), vec4(0.0));
+  if (materialRow(M_MODE).y > 0.5) lit4 = max(TtLit(p, side, vc.rgb), vec4(0.0));
   vec3 lit = toLight(lit4.rgb), l = sunlit.sun.xyz, sun = sunlit.colour.rgb;
   vec4 d = diffuseTexel(uv);
 
@@ -142,13 +142,13 @@ void main() {
   vec4 around = aroundHere(side, lit);
   vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
   float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
+  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   light = sunlitShoulder(light);
   float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
 
   // A set may tint its water, such as that of a swamp.
-  vec3 hue = seen.water.rgb * material_params.diffuse_color.rgb;
+  vec3 hue = seen.water.rgb * materialRow(M_DIFFUSE_COLOR).rgb;
   // Dark water hides its ground sooner. The steps of the ground would else be
   // the one thing to see in it.
   float depthOf = max(v.depth * seen.planes.z * mix(1.0, 0.2, dim), 0.01);
@@ -183,7 +183,7 @@ void main() {
   light = body * mix(vec3(dot(light, LUMINANCE)), light, 0.4);
   // Where nearly no light of the look comes, such as under the moon, water keeps
   // the light that the scene has for it, in a deep blue of its own.
-  vec3 own = shippedLight(lit4.rgb) * d.rgb * material_params.diffuse_color.rgb;
+  vec3 own = shippedLight(lit4.rgb) * d.rgb * materialRow(M_DIFFUSE_COLOR).rgb;
   vec3 night = toLight(min(own, vec3(1.0)));
   night = mix(night, vec3(0.04, 0.2, 1.0) * hue * dot(night, LUMINANCE) * 5.0, 0.6);
   // A fall is full of air, which its texture shows.
@@ -224,15 +224,15 @@ void main() {
     behind += glare * (0.08 * shines * line);
   }
   vec3 passes = shows * (1.0 - film) * (1.0 - mirror);
-  float edge = material_params.misc.w > 0.5 ? clamp(vc.a * material_params.lm.z, 0.0, 1.0) : 1.0;
+  float edge = materialRow(M_MISC).w > 0.5 ? clamp(vc.a * materialRow(M_LM).z, 0.0, 1.0) : 1.0;
   writeOver(scattered * (1.0 - mirror) + reflected * mirror + flash, behind, passes, at, depth, lit4.a, edge);
 
 #elif KIND == 1
   bool front = dot(side, toEye) > 0.0;
   if (!front) side = -side;
-  float a = material_params.misc.w > 0.5 ? d.a * vc.a * material_params.lm.z : 1.0;
-  if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
-  float f0 = material_params.aux.w;
+  float a = materialRow(M_MISC).w > 0.5 ? d.a * vc.a * materialRow(M_LM).z : 1.0;
+  if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) discard;
+  float f0 = materialRow(M_AUX).w;
   LitGrid g = litGridAt(uv, diffuseSize(), -TtFrame(v_viewvector));
   vec2 per = sunlitCells(g);
   vec3 cell = mix(sunlitCell(g, per, p), p, smoothstep(0.7, 1.4, g.footprint));
@@ -243,10 +243,10 @@ void main() {
   lean = lean * 0.05 + 0.012 * sin(p.yzx * vec3(5.1, 4.3, 4.7) + 6.2831 * lean);
   vec3 normal = normalize(side + lean - side * dot(lean, side));
 
-  vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
+  vec3 albedo = toLight(d.rgb * materialRow(M_DIFFUSE_COLOR).rgb);
   vec4 around = aroundHere(side, lit);
   float open = dot(l, side) > 0.0 ? sunlitShadow(g, per, p, side) : 0.0;
-  LampSum blocks = sunlitLamps(cell, cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
+  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   // A side mirrors in one flat direction with one ray for each texel, as a
@@ -261,11 +261,11 @@ void main() {
   // scene's lights for it, its glow and its environment. It stays where it is
   // stronger than that of the look, as glass can glow or stand for a window of
   // a bright day.
-  vec3 paint = d.rgb * material_params.diffuse_color.rgb, shipped = shippedLight(lit4.rgb) * paint;
-  shipped += emissiveTexel(GetUV0()).rgb * paint * material_params.lm.w;
-  if (material_params.aux.x > 0.5) {
+  vec3 paint = d.rgb * materialRow(M_DIFFUSE_COLOR).rgb, shipped = shippedLight(lit4.rgb) * paint;
+  shipped += emissiveTexel(GetUV0()).rgb * paint * materialRow(M_LM).w;
+  if (materialRow(M_AUX).x > 0.5) {
     vec3 r = reflect(-toEye, side);
-    shipped += auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * auxTexel(uv).a * material_params.spec.z;
+    shipped += auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * auxTexel(uv).a * materialRow(M_SPEC).z;
   }
   vec3 shades = max(albedo * light, toLight(min(shipped, vec3(1.5))));
   // The pane takes the light from what is behind by its own colour.
@@ -276,10 +276,10 @@ void main() {
   writeOver(shades * a * (1.0 - mirror) + reflected * mirror + flash, behindAt(at, 0.0), passes, at, depth, lit4.a, 1.0);
 
 #else
-  float a = d.a * vc.a * material_params.lm.z;
-  if (material_params.mode.z > 0.5 && a <= material_params.lm.y) discard;
+  float a = d.a * vc.a * materialRow(M_LM).z;
+  if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) discard;
   SunlitValues v = sunlitValues();
-  vec3 albedo = toLight(d.rgb * material_params.diffuse_color.rgb);
+  vec3 albedo = toLight(d.rgb * materialRow(M_DIFFUSE_COLOR).rgb);
   LitGrid g = litGridAt(uv, diffuseSize(), -TtFrame(v_viewvector));
   // The texel's roughness and its lean are those of mesh_sunlit.
   vec2 cell = floor(g.at) + 0.5;

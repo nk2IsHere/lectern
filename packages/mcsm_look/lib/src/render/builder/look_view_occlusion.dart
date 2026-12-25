@@ -15,10 +15,11 @@ final class _ViewOcclusionState {
   /// The names of the targets, of their attachments and of the textures of the
   /// tag [tag].
   String? tag;
-  List<Attachment> raw = const [], colour = const [];
+  List<Attachment> raw = const [], colour = const [], half = const [];
   Map<String, TextureRef> depth = const {}, source = const {};
+  Map<String, TextureRef> halved = const {};
   int width = 0, height = 0;
-  TargetSpec? size;
+  TargetSpec? size, halfSize;
 }
 
 extension _TtViewOcclusion on LookPasses {
@@ -44,6 +45,19 @@ extension _TtViewOcclusion on LookPasses {
       _slots.roleCopy(_ViewOcclusionState.role, o.bytes),
     );
     final all = _context.passes, at = all.length;
+    final halves = ViewOcclusion.scaleOf(height) > 1;
+    if (halves) {
+      _context
+        ..target(o.half[0].target, o.halfSize!)
+        ..screenOf(
+          ViewOcclusion.half,
+          'post/screen.vert',
+          ViewOcclusion.halving,
+          colors: o.half,
+          textures: o.depth,
+          samplers: const {},
+        );
+    }
     _context
       ..target(o.raw[0].target, o.size!)
       ..target(o.colour[0].target, o.size!)
@@ -53,7 +67,7 @@ extension _TtViewOcclusion on LookPasses {
         ViewOcclusion.program,
         colors: o.raw,
         blocks: o.blocks,
-        textures: o.depth,
+        textures: halves ? o.halved : o.depth,
         samplers: const {},
       )
       ..screenOf(
@@ -80,14 +94,19 @@ extension _TtViewOcclusion on LookPasses {
     ..colour = [
       Attachment(_n(_viewOpen), clear: const [1, 1, 1, 1]),
     ]
+    ..half = [
+      Attachment(_n(ViewOcclusion.half), clear: const [1, 1, 1, 1]),
+    ]
     ..depth = {'depth': _tex('linear_depth')}
+    ..halved = {'depth': _tex(ViewOcclusion.half)}
     ..source = {'source': _tex(ViewOcclusion.raw)};
 
   // alloc-cold: a change of the view's size.
   void _sizeOpen() => _open
     ..width = width
     ..height = height
-    ..size = ViewOcclusion.specOf(width, height);
+    ..size = ViewOcclusion.specOf(width, height)
+    ..halfSize = ViewOcclusion.halfOf(width, height);
 
   /// The prepass of a frame in which no light of the scene throws a shadow. It
   /// is the occlusion pass without receivers.

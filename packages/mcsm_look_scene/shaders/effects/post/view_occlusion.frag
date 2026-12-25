@@ -13,7 +13,7 @@ uniform texture2D depth;
 uniform ViewOcclusion {
   // xy the tangents of half the view and zw the size of the depth in pixels
   vec4 view;
-  // x the reach in units of length, y the pixels of the depth to a side of a
+  // x the reach in units of length, y the pixels of the view to a side of a
   // pixel here, z the largest reach in pixels and w the steps to each side
   vec4 reach;
   // x the units of length of a depth of 1
@@ -45,11 +45,12 @@ vec3 slope(vec3 p, vec3 before, vec3 after) {
 }
 
 void main() {
-  ivec2 cell = ivec2(gl_FragCoord.xy), at = cell * int(info.reach.y);
+  ivec2 at = ivec2(gl_FragCoord.xy);
   vec3 p = placeAt(at);
   color = vec4(1.0, depthCode(p.z), 1.0);
   float pixels = info.reach.x / (p.z * info.view.y) * 0.5 * info.view.w;
-  if (pixels < 1.5) return;
+  float wide = pixels * info.reach.y;
+  if (wide < 1.5) return;
   // A place right before the camera has a smaller reach.
   float reach = info.reach.x * min(1.0, info.reach.z / pixels);
   pixels = min(pixels, info.reach.z);
@@ -57,7 +58,7 @@ void main() {
   vec3 up = slope(p, placeAt(at + ivec2(0, 1)), placeAt(at - ivec2(0, 1)));
   vec3 n = normalize(cross(up, right)), v = -normalize(p);
   if (dot(n, v) < 0.0) n = -n;
-  int turn = (cell.x & 3) * 4 + (cell.y & 3);
+  int turn = (at.x & 3) * 4 + (at.y & 3);
   // The 16 turns in an order that puts far ones beside each other.
   float angle = float((turn * 7) & 15) / 16.0, jitter = float((turn * 11 + 5) & 15) / 16.0;
   int steps = int(info.reach.w);
@@ -93,7 +94,7 @@ void main() {
     float sum = 2.0 * cos(lean) + 2.0 * (h0 + h1) * sin(lean) - cos(2.0 * h0 - lean) - cos(2.0 * h1 - lean);
     open += share * 0.25 * sum;
   }
-  color.x = clamp(mix(1.0, open * 0.5, smoothstep(1.5, 4.0, pixels)), 0.0, 1.0);
+  color.x = clamp(mix(1.0, open * 0.5, smoothstep(1.5, 4.0, wide)), 0.0, 1.0);
   // The branch never runs. It keeps the input in the stage's interface.
   if (gl_FragCoord.x < -1.0) color.r += uv.x;
 }

@@ -343,6 +343,7 @@ const effectTable = <String, EffectInfo>{
   ),
   'post/glow': EffectInfo('post/screen.vert', 'post/glow.frag'),
   'post/glow_prepare': EffectInfo('post/screen.vert', 'post/glow_prepare.frag'),
+  'post/half_depth': EffectInfo('post/screen.vert', 'post/half_depth.frag'),
   'post/linear_depth': EffectInfo('post/screen.vert', 'post/linear_depth.frag'),
   'post/mip_array': EffectInfo('post/mip.vert', 'post/mip_array.frag'),
   'post/mirror_marks': EffectInfo('post/screen.vert', 'post/mirror_marks.frag'),

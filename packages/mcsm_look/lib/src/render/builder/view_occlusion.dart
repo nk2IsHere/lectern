@@ -14,6 +14,9 @@ import 'post_draws.dart';
 /// The numbers of the two passes, the same for each way of drawing a scene.
 abstract final class ViewOcclusion {
   static const raw = 'view_occlusion_raw';
+
+  /// The depth of a view whose passes have half of its size.
+  static const half = 'view_occlusion_depth', halving = 'post/half_depth.frag';
   static const program = 'post/view_occlusion.frag';
   static const blur = 'post/view_occlusion_blur.frag';
 
@@ -32,13 +35,21 @@ abstract final class ViewOcclusion {
 
   // alloc-cold: a change of the view's size.
   /// The target of a view of [width] by [height] pixels.
-  static TargetSpec specOf(int width, int height) {
+  static TargetSpec specOf(int width, int height) =>
+      _specOf(width, height, 'R8G8B8A8_UNORM');
+
+  /// The target [half] of such a view.
+  static TargetSpec halfOf(int width, int height) =>
+      _specOf(width, height, 'R32_FLOAT');
+
+  // alloc-cold: a change of the view's size.
+  static TargetSpec _specOf(int width, int height, String format) =>
+      TargetSpec(_sideOf(width, height), _sideOf(height, height), format);
+
+  /// The pixels of the passes along a side of [side] pixels.
+  static int _sideOf(int side, int height) {
     final scale = scaleOf(height);
-    return TargetSpec(
-      (width + scale - 1) ~/ scale,
-      (height + scale - 1) ~/ scale,
-      'R8G8B8A8_UNORM',
-    );
+    return (side + scale - 1) ~/ scale;
   }
 
   /// Writes the block [b] for a view with the tangents [tanX] and [tanY] of its
@@ -53,11 +64,11 @@ abstract final class ViewOcclusion {
   }) => b
     ..[0] = tanX
     ..[1] = tanY
-    ..[2] = width.toDouble()
-    ..[3] = height.toDouble()
+    ..[2] = _sideOf(width, height).toDouble()
+    ..[3] = _sideOf(height, height).toDouble()
     ..[4] = _reach
     ..[5] = scaleOf(height).toDouble()
-    ..[6] = _most * height
+    ..[6] = _most * _sideOf(height, height)
     ..[7] = _steps
     ..[8] = unit;
 }
@@ -69,8 +80,10 @@ final _blocks = <String, Uint8List>{};
 final _rawColours = [PostDraws.cleared(ViewOcclusion.raw)];
 final _colours = [PostDraws.cleared(TargetNames.hbao)];
 final _depth = {'depth': PostDraws.tex(TargetNames.linearDepth)};
+final _half = {'depth': PostDraws.tex(ViewOcclusion.half)};
+final _halfColours = [PostDraws.cleared(ViewOcclusion.half)];
 final _source = {'source': PostDraws.tex(ViewOcclusion.raw)};
-TargetSpec? _spec;
+TargetSpec? _spec, _halfSpec;
 int _width = 0, _height = 0;
 
 /// Adds the occlusion of the look's surfaces in the place of the exe's HBAO,
@@ -81,6 +94,7 @@ void addViewOcclusion(BuildFrame f) {
     _width = w;
     _height = h;
     _spec = ViewOcclusion.specOf(w, h);
+    _halfSpec = ViewOcclusion.halfOf(w, h);
   }
   // alloc: a view of the frame's camera
   final s = Float32List.sublistView(f.camera), members = f.index.members[0]!;
@@ -95,6 +109,18 @@ void addViewOcclusion(BuildFrame f) {
   // alloc: a tool that draws one plan alone has no slots
   final bytes = c.slots?.roleCopy(_role, _bytes) ?? Uint8List.fromList(_bytes);
   _blocks['ViewOcclusion'] = c.role(_role, bytes);
+  final halves = ViewOcclusion.scaleOf(h) > 1;
+  if (halves) {
+    c
+      ..target(ViewOcclusion.half, _halfSpec!)
+      ..screenOf(
+        ViewOcclusion.half,
+        'post/screen.vert',
+        ViewOcclusion.halving,
+        colors: _halfColours,
+        textures: _depth,
+      );
+  }
   c
     ..target(ViewOcclusion.raw, _spec!)
     ..targets[TargetNames.hbao] = _spec!
@@ -104,7 +130,7 @@ void addViewOcclusion(BuildFrame f) {
       ViewOcclusion.program,
       colors: _rawColours,
       blocks: _blocks,
-      textures: _depth,
+      textures: halves ? _half : _depth,
     )
     ..screenOf(
       TargetNames.hbao,

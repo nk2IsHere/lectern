@@ -23,7 +23,7 @@ uniform Lamps {
   vec4 at[32];
   vec4 colour[32];
   vec4 facing[32];
-  uvec4 tiles[36];
+  uvec4 cells[432];
 } glowing;
 uniform texture2DArray lampShadows;
 // The colour and the depth of the glass beside the near map
@@ -178,12 +178,12 @@ float lampOpen(int i, vec3 d) {
 
 // The halos of the glowing blocks, which fall off as those of the lights of
 // the other scenes.
-vec3 localLights(vec3 p, vec2 uv, float thick) {
+vec3 localLights(vec3 p, vec2 uv, float z, float thick) {
   if (cb0.scatter.y <= 0.0) return vec3(0.0);
   vec3 sum = vec3(0.0);
-  ivec2 tile = clamp(ivec2(uv * vec2(16.0, 9.0)), ivec2(0), ivec2(15, 8));
-  int word = tile.y * 16 + tile.x;
-  uint bits = glowing.tiles[word >> 2][word & 3];
+  ivec2 at = clamp(ivec2(uv * vec2(16.0, 9.0)), ivec2(0), ivec2(15, 8));
+  int cell = (clamp(int(2.0 * log2(max(z, 1.0))), 0, 11) * 9 + at.y) * 16 + at.x;
+  uint bits = glowing.cells[cell >> 2][cell & 3];
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
@@ -452,7 +452,7 @@ void main() {
   if (cb0.shape.y > 0.0) density *= smoothstep(0.0, 2.0 * cb0.shape.y, middle);
   vec3 light = cb0.ambient.rgb + sunLight(ray, from, to, middle, view, keep > 0.0 ? 2 : 6, place.z);
 #if SUN_MAPS
-  light += localLights(p, uv, to - from);
+  light += localLights(p, uv, middle, to - from);
 #else
   light += localLights(p, uv, middle, to - from, view);
 #endif

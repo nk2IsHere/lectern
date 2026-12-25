@@ -7,7 +7,7 @@
 uniform texture2DArray lamp_shadows;
 
 uniform Lamps {
-  // xy the tiles of the screen per pixel, z the lamps and w the texels across
+  // xy the cells across the screen per pixel, z the lamps and w the texels across
   // a face of a shadow map
   vec4 screen;
   // xyz the place and w one over the reach
@@ -21,10 +21,20 @@ uniform Lamps {
   // there, its lower end as its place and the way to the upper one in xyz.
   // The fraction is the share of its shadow that shows, 0.49 for all of it.
   vec4 facing[32];
-  // The lamps of each tile, a bit each, 16 tiles in a row
-  uvec4 tiles[36];
+  // The lamps of each cell of the view, a bit each. 16 by 9 cells cover the
+  // screen and 12 follow each other in the depth.
+  uvec4 cells[432];
 }
 glowing;
+
+// The lamps that can reach the pixel at the view depth [away]. A step in the
+// depth ends at the square root of 2 times the depth of the one before, and the
+// first one at 1.4 units.
+uint lampsAt(float away) {
+  ivec2 at = clamp(ivec2(gl_FragCoord.xy * glowing.screen.xy), ivec2(0), ivec2(15, 8));
+  int cell = (clamp(int(2.0 * log2(max(away, 1.0))), 0, 11) * 9 + at.y) * 16 + at.x;
+  return glowing.cells[cell >> 2][cell & 3];
+}
 
 struct LampSum {
   vec3 light;
@@ -100,15 +110,13 @@ vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
 // with the sides [dx] and [dy] takes the mean of its shadows, or that of [p]
 // alone where they are 0. A character has the sides of its texel there and the
 // levels of its own shadows. The light itself is that of the place [lit], the
-// middle of a larger cell.
-LampSum sunlitLamps(vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
+// middle of a larger cell. [away] is the depth of the pixel in the view.
+LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
   LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
-  ivec2 tile = clamp(ivec2(gl_FragCoord.xy * glowing.screen.xy), ivec2(0), ivec2(15, 8));
-  int word = tile.y * 16 + tile.x;
-  uint bits = glowing.tiles[word >> 2][word & 3];
+  uint bits = lampsAt(away);
   float bare = 1.0, clear = 1.0;
   while (bits != 0u) {
     int i = findLSB(bits);

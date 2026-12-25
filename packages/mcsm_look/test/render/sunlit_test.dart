@@ -13,7 +13,8 @@ void main() {
     '$effectsDir/bodies/four_lights_params.glsl',
   ).readAsStringSync();
   final members = [
-    for (final m in RegExp(r'highp vec4 (\w+);').allMatches(params)) m[1]!,
+    for (final m in RegExp(r'const uint M_(\w+) =').allMatches(params))
+      m[1]!.toLowerCase(),
   ];
 
   test('the values are in members that the shipped programs leave out', () {
@@ -31,7 +32,8 @@ void main() {
         ('spec_color', 'wa'),
         ('diffuse_color', 'wa'),
       ]) {
-        for (final m in RegExp('$member\\.(\\w+)').allMatches(text)) {
+        final row = 'materialRow\\(M_${member.toUpperCase()}\\)';
+        for (final m in RegExp('$row\\.(\\w+)').allMatches(text)) {
           expect(m[1], isNot(matches('[$free]')), reason: '$file ${m[0]}');
         }
       }
@@ -188,7 +190,7 @@ void main() {
       final pane = File(
         '$effectsDir/mesh/mesh_sunlit_over.frag',
       ).readAsStringSync();
-      expect(pane, contains('f0 = material_params.aux.w'));
+      expect(pane, contains('f0 = materialRow(M_AUX).w'));
       // The copy of the opaque scene is wrong at another place than that of the
       // pixel when a second pane is between them.
       expect(

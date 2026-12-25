@@ -65,6 +65,7 @@ import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'joint_info_math.dart';
 import 'lamp_budget.dart';
+import 'lamp_cells.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
 import 'role_pool.dart';

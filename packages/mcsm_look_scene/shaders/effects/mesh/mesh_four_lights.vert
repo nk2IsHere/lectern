@@ -9,7 +9,7 @@
 invariant gl_Position;
 
 #include "bodies/four_lights_params.glsl"
-#define MATERIAL_PARAMS_KEEP_ALIVE (material_params.mode.x)
+#define MATERIAL_PARAMS_KEEP_ALIVE (materialRow(M_MODE).x)
 
 #define HAS_MATERIAL_VERTEX
 #include "bodies/scene/material_vertex.glsl"

@@ -132,7 +132,7 @@ struct OverWater {
 };
 
 OverWater overWater() {
-  uint a = uint(material_params.fog_params.z), b = uint(material_params.fog_params.w), c = uint(material_params.diffuse_color.w);
+  uint a = uint(materialRow(M_FOG_PARAMS).z), b = uint(materialRow(M_FOG_PARAMS).w), c = uint(materialRow(M_DIFFUSE_COLOR).w);
   OverWater v;
   v.depth = float(a & 255u) / 255.0 * 32.0;
   v.waves = float((a >> 8u) & 255u) / 255.0 * 4.0;

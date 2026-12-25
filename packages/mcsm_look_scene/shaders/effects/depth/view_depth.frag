@@ -36,7 +36,7 @@ void main() {
   frag_color = vec4(view_depth, 0.0, 0.0, 1.0);
   // The branch never runs. It keeps every input in the stage's interface.
   if ((gl_FragCoord.x < -1.0 ? 1.0 : 0.0) != 0.0) {
-    frag_color.r += (gl_FragCoord.x < -1.0 ? 1.0 : 0.0) * ((material_params.mode.x +
+    frag_color.r += (gl_FragCoord.x < -1.0 ? 1.0 : 0.0) * ((materialRow(M_MODE).x +
         diffuseTexel(vec2(0.0)).x + lightTexel(vec2(0.0)).x +
         emissiveTexel(vec2(0.0)).x + auxTexel(vec2(0.0)).x) +
         view_info.camera_forward.x);

@@ -3,8 +3,8 @@
 // Gathers the light that comes to the open sides of the cells from their
 // surroundings. Each side sends rays over its half of the space. A ray takes the
 // light that leaves the side it meets, of the last update, or that of the sky.
-// The light is kept in two parts. The lamps that the scene's lightmaps hold
-// give the second one, which a surface with a lightmap leaves out.
+// The part of the light from the lamps that the scene's lightmaps hold is kept
+// beside the whole, as a surface with a lightmap leaves it out.
 precision highp float;
 precision highp int;
 layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
@@ -14,9 +14,9 @@ layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 // rgb the light that comes to a side from the scene. w is 1 with the share of
 // the open in what the side sees, and 0 for a side without light so far
 uniform texture2D giSides; // t0
-// rgb that of the lamps of the lightmaps with their bounces
+// rgb the part of it from the lamps of the lightmaps with their bounces
 uniform texture2D giSidesLamps; // t1
-// rgb the light that leaves a side, by the same two parts
+// rgb the light that leaves a side without that part, and that part
 uniform texture2D giSidesOut; // t2
 uniform texture2D giSidesLampsOut; // t3
 layout(rgba16f) uniform writeonly image2D giSidesNew;
@@ -98,7 +98,7 @@ void main() {
   } else {
     now = 1.0;
   }
-  vec3 a = soundLight(mix(old.rgb, scene, now)), b = soundLight(mix(oldLamps, held + lamps, now));
+  vec3 a = soundLight(mix(old.rgb, scene + held + lamps, now)), b = soundLight(mix(oldLamps, held + lamps, now));
   vec3 outA = soundLight(mix(oldOut, albedo * (scene + lit + emits * emits * 16.0 * cb0.strength.w), now));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4), vec4(a, 1.0 + mix(max(old.w - 1.0, 0.0), sky / float(rays), now)));
   imageStore(giSidesNew, ivec2(at & 255, (at >> 8) * 4 + 1), vec4(b, 1.0));
