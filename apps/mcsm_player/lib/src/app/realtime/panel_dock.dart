@@ -104,9 +104,13 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
   @override
   Future<String?> recording() => _session.sim.routeLines();
 
+  /// The simulation is a frame ahead of the screen, and the look's air and
+  /// light settle over a few.
+  static const _held = 6;
+
   @override
   void showHeld() {
-    if (_app.widget.debug.paused) _app.widget.debug.step();
+    if (_app.widget.debug.paused) _app.widget.debug.step(_held);
   }
 
   @override

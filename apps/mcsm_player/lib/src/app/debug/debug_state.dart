@@ -279,7 +279,7 @@ class DebugState extends FrameSamples {
   }
 
   bool paused = false;
-  bool _step = false;
+  int _steps = 0;
   double _speed = 1;
 
   /// 0.1–8 (R2).
@@ -294,14 +294,14 @@ class DebugState extends FrameSamples {
   /// The game's clock stands, by the developer key or by a mod.
   bool get halted => paused || modHold;
 
-  /// Advances one 1/30 s frame while paused.
-  void step() => _step = true;
+  /// Advances [frames] frames of 1/30 s while paused.
+  void step([int frames = 1]) => _steps = frames;
 
   /// This frame's game dt from the exe's clamped frame dt (R2, R3).
   double dt(double frameDt) {
     if (paused) {
-      if (!_step) return 0;
-      _step = false;
+      if (_steps == 0) return 0;
+      _steps--;
       return 1 / 30;
     }
     if (modHold) return 0;

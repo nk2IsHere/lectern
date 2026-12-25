@@ -19,6 +19,13 @@ void main() {
     d.step();
     expect(d.dt(0.016), closeTo(1 / 30, 1e-12));
     expect(d.dt(0.016), 0);
+    d.step(3);
+    expect(
+      [for (var i = 0; i < 5; i++) d.dt(0.016) > 0],
+      [
+        true, true, true, false, false, //
+      ],
+    );
   });
 
   test('phases fold into the graph groups; a frame keeps its samples', () {

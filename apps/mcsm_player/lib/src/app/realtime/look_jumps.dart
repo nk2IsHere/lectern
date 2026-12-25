@@ -24,7 +24,7 @@ abstract interface class JumpHost {
   /// The run's recording so far, or null for a run without one.
   Future<String?> recording();
 
-  /// Draws one more frame of a held game.
+  /// Brings a held game's frame up to the place it has reached.
   void showHeld();
 
   /// Starts the episode again at [point].
