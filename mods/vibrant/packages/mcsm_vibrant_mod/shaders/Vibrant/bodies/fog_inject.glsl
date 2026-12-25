@@ -199,7 +199,7 @@ vec3 localLights(vec3 p, vec2 uv, float z, float thick) {
       inside = (-glowing.colour[i].w - 1.0) * (1.0 - along);
       d *= max(1.0 - inside / max(length(d), 0.0001), 0.0);
     }
-    float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * glowing.at[i].w;
+    float d2 = max(dot(d, d), 1e-4), x = sqrt(d2) * abs(glowing.at[i].w);
     if (x >= 1.0) continue;
     float reach = (1.0 - x) * (1.0 - x);
     if (mod(facing.w, 2.0) > 0.5) {
@@ -207,7 +207,7 @@ vec3 localLights(vec3 p, vec2 uv, float z, float thick) {
       reach *= c * c;
     }
     if (reach <= 0.0) continue;
-    float size = min(1.0 / glowing.at[i].w, 6.0);
+    float size = min(1.0 / abs(glowing.at[i].w), 6.0);
     if (inside > 0.0) {
       // The wide beams have a cone of their own in the scene, thus thick air
       // adds no more than a haze to it.

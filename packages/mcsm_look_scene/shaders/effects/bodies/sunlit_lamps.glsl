@@ -10,7 +10,7 @@ uniform Lamps {
   // xy the cells across the screen per pixel, z the lamps and w the texels across
   // a face of a shadow map
   vec4 screen;
-  // xyz the place and w one over the reach
+  // xyz the place and w one over the reach, below zero for a beam
   vec4 at[32];
   // rgb the light. In w the whole part is the cube of shadow maps with its
   // near plane in the fraction, or -1 without a shadow, less the radius of a
@@ -126,18 +126,21 @@ LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, v
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
+    // The test of the distance takes half of the time of a lamp, thus it reads no
+    // more than the place.
+    vec4 at = glowing.at[i];
+    bool beam = at.w < 0.0;
+    vec3 to = at.xyz - lit;
+    if (beam) to = beamPoint(at.xyz, glowing.facing[i].xyz, lit, side) - lit;
+    float d2 = max(dot(to, to), 0.000001), over = inversesqrt(d2);
+    float x = 0.4 * d2 * over + dot(abs(to), vec3(0.48));
+    // The light of a wide beam starts at its edge.
+    if (beam) x = max(x - beamRadius(at.xyz, glowing.facing[i].xyz, lit, -glowing.colour[i].w - 1.0), 0.0);
+    x *= abs(at.w);
+    if (x >= 1.0) continue;
     vec4 facing = glowing.facing[i];
     uint kind = uint(facing.w);
-    bool beam = (kind & 4u) != 0u;
-    vec3 from = beam ? beamPoint(glowing.at[i].xyz, facing.xyz, lit, side) : glowing.at[i].xyz;
-    vec3 to = from - lit;
-    float far = length(to);
-    float x = mix(far, dot(abs(to), vec3(0.8)), 0.6);
-    // The light of a wide beam starts at its edge.
-    if (beam) x = max(x - beamRadius(glowing.at[i].xyz, facing.xyz, lit, -glowing.colour[i].w - 1.0), 0.0);
-    x *= glowing.at[i].w;
-    if (x >= 1.0) continue;
-    vec3 l = to / max(far, 0.001);
+    vec3 l = to * over;
     float cone = 1.0;
     if ((kind & 1u) != 0u) {
       float c = clamp((dot(-l, facing.xyz) - 0.2588) / 0.4483, 0.0, 1.0);

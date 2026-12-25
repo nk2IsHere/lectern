@@ -428,7 +428,7 @@ extension _TtLamps on LookPasses {
         q[0],
         q[1],
         q[2],
-        1 / (v.reach * l.wide),
+        (v.beam ? -1 : 1) / (v.reach * l.wide),
       );
       _TtShadowPlan._put4(
         b,
