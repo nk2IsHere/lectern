@@ -68,6 +68,30 @@ void main() {
     }
   });
 
+  test('a preset sets its options and a change of one makes it custom', () {
+    final options = _Options()..prefs[FrameLooks.key] = vibrantId;
+    UiSettingChoice row(String id) =>
+        VibrantSettings()
+                .rows('graphics', options)
+                .firstWhere((r) => r.id == id)
+            as UiSettingChoice;
+    expect(row('vibrantPreset').values, ['Low', 'Medium', 'High', 'Ultra']);
+    row('vibrantPreset').onChanged(VibrantPreset.ultra.index);
+    expect(options.prefs[vibrantBounceKey], 'high');
+    row('vibrantPreset').onChanged(VibrantPreset.low.index);
+    expect(options.prefs[renderScaleKey], '67');
+    expect(row('vibrantContact').index, 0);
+    expect(row('vibrantBounce').index, 0);
+
+    row('vibrantContact').onChanged(1);
+    final custom = row('vibrantPreset');
+    expect(custom.values[custom.index], 'Custom');
+    custom.onChanged(custom.index);
+    expect(options.prefs[renderScaleKey], '67');
+    custom.onChanged(VibrantPreset.high.index);
+    expect(options.prefs, {FrameLooks.key: vibrantId});
+  });
+
   test('the options write the values that the look reads', () {
     final options = _Options()..prefs[FrameLooks.key] = vibrantId;
     UiSetting row(String id) => VibrantSettings()

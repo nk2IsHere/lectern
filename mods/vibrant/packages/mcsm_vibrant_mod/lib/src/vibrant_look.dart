@@ -32,6 +32,9 @@ const vibrantBlocksKey = 'Vibrant - Block Lights';
 /// default.
 const vibrantReflectionsKey = 'Vibrant - Reflections';
 
+/// The option of the contact shadows, `off` for none. On by default.
+const vibrantContactKey = 'Vibrant - Contact Shadows';
+
 /// The look with its values in the files `scenes.yml` and `materials.yml` and
 /// the folder `moods` of the folder [folder].
 class VibrantLook extends FrameLook {
@@ -70,6 +73,7 @@ class VibrantPasses extends FrameLookPasses {
   bool _adapts = true;
   int _blockLights = 0, _blockShadows = 0, _reflections = 0;
 
+  bool _contact = true;
   VibrantValues _values = VibrantValues();
 
   /// The values of the shown scene.
@@ -131,6 +135,7 @@ class VibrantPasses extends FrameLookPasses {
       'high' => 2,
       _ => 1,
     };
+    _contact = prefs[vibrantContactKey] != 'off';
     _air.optionsChanged(prefs);
     bounce.optionsChanged(prefs);
     // The next frame reads the values again.
@@ -300,13 +305,16 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the scene or of an option.
-  VibrantValues _valuesOf(String scene, bool displayValues) =>
-      VibrantValues.read(
-        _text,
-        scene == _shotsOf ? _shot ?? scene : scene,
-        displayValues: displayValues,
-        edits: _edits,
-      );
+  VibrantValues _valuesOf(String scene, bool displayValues) {
+    final v = VibrantValues.read(
+      _text,
+      scene == _shotsOf ? _shot ?? scene : scene,
+      displayValues: displayValues,
+      edits: _edits,
+    );
+    if (!_contact) v.occlusion = v.skinOcclusion = 0;
+    return v;
+  }
 
   // alloc-cold: as above.
   String _text(String file) => File('$_folder/$file').readAsStringSync();

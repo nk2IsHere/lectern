@@ -60,6 +60,32 @@ class VibrantSettings extends UiSettingsExtension {
     ),
   };
 
+  /// The row of the presets. A mix of values that no preset has reads Custom.
+  UiSetting _presetRow(UiOptions options) {
+    final now = VibrantPreset.of(options.prefs);
+    return UiSettingChoice(
+      'vibrantPreset',
+      'Quality',
+      values: [
+        for (final p in VibrantPreset.values) p.label,
+        if (now == null) 'Custom',
+      ],
+      index: now?.index ?? VibrantPreset.values.length,
+      defaultIndex: VibrantPreset.high.index,
+      onChanged: (i) {
+        if (i >= VibrantPreset.values.length) return;
+        for (final key in VibrantPreset.keys) {
+          options.setPref(key, VibrantPreset.values[i][key]);
+        }
+      },
+      description:
+          'Sets Render Scale and the options below for the speed of your '
+          'graphics card. Low and Medium draw the 3D scenes at a lower '
+          'resolution and scale them up, menus and text stay sharp. Ultra is '
+          'for fast cards. The default is High.',
+    );
+  }
+
   @override
   List<UiSetting> rows(String tab, UiOptions options) {
     if (tab != 'graphics') return const [];
@@ -89,6 +115,7 @@ class VibrantSettings extends UiSettingsExtension {
         },
       ),
       if (on) ...[
+        _presetRow(options),
         UiSettingSlider(
           'vibrantBloom',
           'Bloom',
@@ -176,6 +203,18 @@ class VibrantSettings extends UiSettingsExtension {
               'keeps the light that the original game stores for the shade. '
               'High follows the light faster and takes more of the GPU. '
               'Medium by default.',
+        ),
+        UiSettingChoice(
+          'vibrantContact',
+          'Contact Shadows',
+          values: const ['Off', 'On'],
+          index: prefs[vibrantContactKey] == 'off' ? 0 : 1,
+          defaultIndex: 1,
+          onChanged: (i) =>
+              options.setPref(vibrantContactKey, i == 0 ? 'off' : null),
+          description:
+              'Darkens corners, seams and the ground under feet and grass, '
+              'which gives a scene its depth. On by default.',
         ),
         UiSettingChoice(
           'vibrantAdaptation',

@@ -434,19 +434,20 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #ifdef OPEN_WATER
   contact = pow(max(ambientOcclusion(gl_FragCoord.xy), 0.001), float(Scene.lookWater >> 24u) / 63.0);
 #else
-  if (standardDraws(STANDARD_HBAO)) {
+#if CIN_LIGHTING
+  float power = float((Scene.lookSkin >> 16u) & 255u) / 63.0;
+#else
+  float power = float(Scene.lookWater >> 24u) / 63.0;
+#endif
+  if (standardDraws(STANDARD_HBAO) && power > 0.0) {
     float scale = round(1.0 / (Camera.sBackbufferParams.x * float(textureSize(Sampler_HBAO, 0).x)));
     // The game's depth is a share of the camera's reach.
     bool hidden;
     float seen = viewOpen(g, depth.w * Camera.sCameraFar, max(scale, 1.0), hidden);
-#if CIN_LIGHTING
-    contact = contactLight(seen, float((Scene.lookSkin >> 16u) & 255u) / 63.0);
-#else
-#if BOUNCE
+#if BOUNCE && !CIN_LIGHTING
     seen = min(seen, blockOpen(litFirst, position, m.side, hidden, g, depth.w * Camera.sCameraFar, max(scale, 1.0)));
 #endif
-    contact = contactLight(seen, float(Scene.lookWater >> 24u) / 63.0);
-#endif
+    contact = contactLight(seen, power);
   }
 #endif
 #if CIN_LIGHTING

@@ -288,14 +288,27 @@ vec3 TtSmoothNormal(vec3 n) {
 }
 
 #if TEXELS
+// The light at the place t of a map at the depth z, the blend of four compares.
+// The mean over the parts of a texel is as smooth as with the wide filter of
+// TtSmoothLit, whose reads are four times as many.
+float TtPartLit(vec2 t, vec4 tileXY, float z) {
+  float n = material_params.shadow_screen.z;
+  vec2 u = clamp(t, 0.0, 1.0) * n - 0.5, b = clamp(floor(u), vec2(0.0), vec2(n - 2.0)), f = clamp(u - b, 0.0, 1.0);
+  vec4 lit = step(z, textureGather(sampler2D(tt_shadow_atlas, tt_shadow_atlas_S), (tileXY.xy + (b + 1.0) / n) / tileXY.zw));
+  return mix(mix(lit.w, lit.z, f.x), mix(lit.x, lit.y, f.x), f.y);
+}
+
 // The occlusion of map i on a texel of [g] with the middle [p], as the share of
-// its parts in the shadow.
+// its parts in the shadow. A place outside of the map is in the light.
 float TtTexelOcc(int i, LitGrid g, vec3 p, float ndl, float intensity, vec4 tileXY) {
-  float occ = 0.0;
+  float occ = 0.0, m = 2.0 / material_params.shadow_screen.z;
   for (int k = 0; k < LIT_PARTS; k++) {
-    occ += TtCasterOcc(i, vec4(litTexelAt(g, p, litPart(k)), 1.0), ndl, intensity, vec4(0.0), tileXY, false);
+    vec4 q = vec4(litTexelAt(g, p, litPart(k)), 1.0);
+    vec3 s = vec3(dot(Info(0, i), q), dot(Info(1, i), q), dot(Info(2, i), q));
+    if (s.x < -m || s.x > 1.0 + m || s.y < -m || s.y > 1.0 + m) continue;
+    occ += 1.0 - TtPartLit(s.xy, tileXY, clamp(s.z, 0.0, 1.0));
   }
-  return occ / float(LIT_PARTS);
+  return occ / float(LIT_PARTS) * ndl * intensity;
 }
 
 // The light of a projector on the parts of a texel. [row] is that of its clip
@@ -389,6 +402,8 @@ void main() {
         shadowPass = true;
         // The apply pass's N·L: the G-buffer's interpolated vertex normal.
         float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+        // A side that is turned away takes nothing from the light's maps.
+        if (ndl <= 0.0) continue;
 #if TEXELS
         occ = max(occ, TtTexelOcc(i, grid, p1.xyz, ndl, l0.w, vec4(tile.xyz, mod(tile.w, 16.0))));
 #else
@@ -414,6 +429,8 @@ void main() {
         shadowPass = true;
         vec4 l0 = Info(0, kLightRow + k);
         float ndl = clamp(dot(nt, l0.xyz) + material_params.shadow.w, 0.0, 1.0);
+        // A side that is turned away takes nothing from the light's maps.
+        if (ndl <= 0.0) continue;
         uvec2 maps = TtCellMaps(k, p1);
         while (maps.x != 0u || maps.y != 0u) {
           int i;

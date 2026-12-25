@@ -47,7 +47,12 @@ void addHbao(BuildFrame f) {
     if (hbaoOn(f)) _hbaoCleared(f);
     return;
   }
-  if (f.surfaces != null && hbaoOn(f)) return addViewOcclusion(f);
+  if (f.surfaces != null && hbaoOn(f)) {
+    final light = f.builder.surfaceLight;
+    final none =
+        light != null && light.occlusion <= 0 && light.skinOcclusion <= 0;
+    return none ? _hbaoCleared(f) : addViewOcclusion(f);
+  }
   if (blocks.isEmpty) return;
   final d = PostDraws(f);
   final k = _HbaoKey(f.index, settings, w, h);

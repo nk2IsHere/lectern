@@ -23,6 +23,7 @@ export 'src/vibrant_air.dart';
 export 'src/vibrant_bounce.dart';
 export 'src/vibrant_fog.dart';
 export 'src/vibrant_look.dart';
+export 'src/vibrant_presets.dart';
 export 'src/vibrant_sky.dart';
 export 'src/vibrant_states.dart';
 export 'src/vibrant_values.dart';
