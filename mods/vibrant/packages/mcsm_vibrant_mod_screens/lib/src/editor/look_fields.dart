@@ -347,7 +347,7 @@ const lookFields = <LookField>[
     'fog.ambient',
     'Fog Brightness',
     'The light from all sides in the air. At 0 the fog only darkens.',
-    most: 3,
+    most: 6,
     standard: 0,
   ),
   NumberField(

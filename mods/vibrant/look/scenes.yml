@@ -1121,27 +1121,38 @@ adv_farlandsSwamp:
     mist_share: 0.6
     faces: 0.4
     faces_tint: 0.4
-# A camp by its torches at night. The moon draws the hills, the Wither Storm on the horizon paints the sky violet.
+# A camp by its torches at night. The Wither Storm hangs black over the horizon, its purple fog fills the valley.
 adv_forestCave:
   mood: moon_night
   time: 0
-  bloom: {glow: 1.3, core: 1.0}
-  grade: {share: 0.3, contrast: 1.251, saturation: 1.155}
+  bloom: {core: 1.0, glow: 1.3}
+  grade: {contrast: 1.34, saturation: 1.155, share: 0.3}
   exposure: {compensation: -0.3}
   light: {blocks: 1.6, faces_blocks: 0.1}
-  fog: {density: 0.005, lamps: 0.8, lamp_shafts: 0.5, start: 6, colour: [0.45, 0.55, 1.0], ambient: 0.07, hides: 0.35}
-  sky: {share: 0.85, zenith: [0.01, 0.016, 0.095], horizon: [0.13, 0.045, 0.3]}
+  fog:
+    ambient: 2.4
+    colour: [0.6, 0.18, 1.0]
+    density: 0.022
+    distance: 110
+    height_falloff: 0.28
+    hides: 0.8
+    lamp_shafts: 0.5
+    lamps: 0.5
+    sky: 0
+    smoke: 1.0
+    start: 18
+  sky: {blend: 0.24, horizon: [0.27, 0.065, 0.55], share: 0.85, zenith: [0.008, 0.009, 0.07]}
   relight:
-    warmth: 0.35
-    rich: 0.7
-    own_hue: 0
-    reach: 1.1
     blocks_tint: [0.95, 1.0, 0.85]
-    zenith: [0.006, 0.038, 0.15]
-    horizon: [0.012, 0.036, 0.12]
-    ground: [0.0028, 0.0067, 0.0167]
     faces: 0
     faces_tint: 0
+    ground: [0.0028, 0.0067, 0.0167]
+    horizon: [0.012, 0.036, 0.12]
+    own_hue: 0
+    reach: 1.1
+    rich: 0.7
+    warmth: 0.35
+    zenith: [0.006, 0.038, 0.15]
 # Chasm below bare mountains in the rain, first dawn. Breathless panic.
 adv_forestChasm:
   mood: dark_forest
@@ -3091,35 +3102,35 @@ adv_wildernessTile:
     faces: 0.1
     faces_tint: 0
 adv_wildernessTile101: {like: adv_wildernessTile}
-# Inside the Wither Storm: a sick green mist creeps over the ground below the magenta heart.
+# Inside the Wither Storm: dense purple fog that glows by itself, with the magenta heart behind it.
 adv_witherstormInterior:
   mood: lamp_room
-  bloom: {glow: 2.6, core: 2}
-  grade: {share: 0.25, contrast: 1.5, saturation: 1.7}
+  bloom: {core: 2, glow: 2.6}
+  grade: {contrast: 1.5, saturation: 1.7, share: 0.25}
   exposure: {compensation: 0.05}
   light: {blocks: 4, faces_blocks: 0.15}
   fog:
-    density: 0.04
-    lamps: 3
-    ambient: 0.32
-    colour: [0.08, 1.0, 0.5]
-    height_falloff: 0.5
-    hides: 0.25
+    ambient: 5.0
+    colour: [0.45, 0.05, 1.0]
+    density: 0.03
+    height_falloff: 0.05
+    hides: 0.7
     lamp_shafts: 0.9
+    lamps: 3
     smoke: 1
-    start: 4
+    start: 5
   relight:
-    warmth: 0.12
-    rich: 1.5
-    own_hue: 0
-    reach: 1.3
-    zenith: [0.002, 0.24, 0.13]
-    horizon: [0.002, 0.32, 0.17]
-    ground: [0.14, 0.0, 0.18]
-    mist: 0
-    mist_share: 1.0
     faces: 0
     faces_tint: 0
+    ground: [0.1, 0.0, 0.16]
+    horizon: [0.055, 0.008, 0.17]
+    mist: 0
+    mist_share: 1.0
+    own_hue: 0
+    reach: 1.3
+    rich: 1.5
+    warmth: 0.45
+    zenith: [0.035, 0.006, 0.13]
 # A canyon of ice at night, guards somewhere above. Hushed, exposed.
 adv_wonderland:
   mood: lamp_night
