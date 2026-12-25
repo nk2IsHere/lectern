@@ -912,14 +912,19 @@ adv_theEnd:
 adv_theEnd103: {like: adv_theEnd}
 adv_theEndMansion: {like: adv_theEnd}
 adv_theEndMansionLab: {mood: lamp_room, light: {blocks: 0.35}, relight: {rich: 0.85, warmth: 1.2}}
-# The arrival and the ride of the train have the values that the owner of the look gave them.
+# The arrival, the ride of the train and the station have the values that the owner of the look gave them.
 adv_theNetherArrival:
   mood: nether_wastes
   light: {blocks: 0.469, faces_blocks: 0.7}
   fog: {density: 0.00027, ambient: 0.01342, hides: 0.00805, start: 2, lamps: 1.379}
   sky: {share: 1, haze: 0.143}
   relight: {mist: 0.287, lamps: 0.276, faces: 0.35, faces_tint: 0.1}
-adv_theNetherStation: {mood: nether_wastes}
+adv_theNetherStation:
+  mood: nether_wastes
+  light: {blocks: 0.448, faces_blocks: 0.7}
+  fog: {density: 0.0035, ambient: 0.175, hides: 0.105, start: 2, lamps: 1.319}
+  sky: {share: 1, haze: 0.3, warm_share: 0}
+  relight: {mist: 0.6, lamps: 0.263, faces: 0.35, faces_tint: 0.1}
 adv_theNetherStation101: {like: adv_theNetherStation}
 adv_theNetherTrainTile:
   mood: nether_wastes
