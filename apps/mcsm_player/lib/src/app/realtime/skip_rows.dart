@@ -43,16 +43,18 @@ List<DebugMenuEntry>? gamePointsOf(
 /// The run's start at the game point [d], as the launcher starts a debug
 /// menu button. With [newPlaythrough] the run plays in the first free save
 /// slot of the store that [saves] gives for [slice], as the main menu's
-/// Debug tab does.
+/// Debug tab does. With [readOnly] the run writes no save.
 Map<String, Object?> gamePointStart(
   DebugMenuEntry d, {
   required String slice,
   String? saves,
   bool newPlaythrough = false,
+  bool readOnly = false,
 }) => {
   'kind': 'debug',
   'script': d.script,
   'command': ?d.command,
+  if (readOnly) 'readOnly': true,
   if (newPlaythrough)
     'slot': nextFreeSlot(seasonStoreOf(saves, sliceSeasonName(slice))),
 };

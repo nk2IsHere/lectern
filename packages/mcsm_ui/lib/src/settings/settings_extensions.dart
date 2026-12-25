@@ -21,6 +21,36 @@ abstract class UiOptions {
   void back();
 }
 
+/// A step through the running game that a tool can ask for. A step by scenes
+/// goes along the episode's own list of them. [ahead] goes on by 10 seconds and
+/// [farAhead] by a minute.
+enum UiJump { lastScene, lastCut, nextCut, ahead, farAhead, nextScene }
+
+/// The way through the running game for a tool.
+abstract class UiJumps {
+  /// Tells of each change of the fields below.
+  Listenable get changes;
+
+  /// The names of the episode's scenes in the order of the story, or null while
+  /// they are read.
+  List<String>? get scenes;
+
+  /// The place of the scene on the screen in [scenes], or null.
+  int? get at;
+
+  /// What the player is doing for the last jump, or null when it is done.
+  String? get busy;
+
+  /// Why the last jump ended early, or null.
+  String? get note;
+
+  /// Goes one step.
+  void jump(UiJump step);
+
+  /// Starts the episode at the scene [i] of [scenes].
+  void start(int i);
+}
+
 /// The running game as a mod's tool beside it sees it.
 abstract class UiToolHost {
   /// The 3D scene on the screen without its `.scene`, or null.
@@ -44,6 +74,9 @@ abstract class UiToolHost {
   /// Makes every builder of frames take the options again, for a look that
   /// reads its files then.
   void refreshLook();
+
+  /// The way through the game.
+  UiJumps get jumps;
 
   /// Closes the tool.
   void close();

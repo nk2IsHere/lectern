@@ -22,6 +22,7 @@ import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_game/mcsm_game.dart'
     show
         CameraShift,
+        DebugMenuEntry,
         ExtensionOp,
         FocusOp,
         HostCursorOp,
@@ -87,6 +88,7 @@ import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
 import 'frame_log.dart';
 import 'gap_stats.dart';
+import 'look_jumps.dart';
 import 'play_settings.dart';
 import 'skip_rows.dart';
 
@@ -474,8 +476,7 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   void initState() {
     super.initState();
-    // The replica's event log keeps a window too: the run's events.jsonl
-    // has every line (RunTrace).
+    // The run's events.jsonl has every line of the log (RunTrace).
     widget.session.runtime.log.window = EventLog.realTimeWindow;
     // The prompts show the inputs that the run applies.
     if (widget.bindings case final b?) UiActiveInput.bound.value = b.shown;
@@ -506,8 +507,7 @@ class _PlayerAppState extends State<PlayerApp>
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(_timings);
     final s = widget.session;
-    // The frame graph's game phases (timed on the sim), and the run's own
-    // recording.
+    // The frame graph's game phases, timed on the sim, and the recording.
     s.onPhases = (phases) {
       // The sections' names made once per phase (perf: two strings per
       // phase a frame).

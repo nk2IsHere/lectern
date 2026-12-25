@@ -14,6 +14,27 @@ final _look = Directory('../../look').absolute.uri.normalizePath().toFilePath();
 
 String _read(String file) => File('$_look/$file').readAsStringSync();
 
+class _Jumps extends ChangeNotifier implements UiJumps {
+  final steps = <UiJump>[];
+  final starts = <int>[];
+  @override
+  Listenable get changes => this;
+  @override
+  List<String>? scenes = ['Beacon Town', 'Map Shop', 'Sea Temple Ocean'];
+  @override
+  int? at = 1;
+  @override
+  String? busy, note;
+  @override
+  void jump(UiJump step) => steps.add(step);
+  @override
+  void start(int i) => starts.add(i);
+  void tell(void Function() f) {
+    f();
+    notifyListeners();
+  }
+}
+
 class _Host implements UiToolHost, UiOptions {
   @override
   final ValueNotifier<String?> scene = ValueNotifier('adv_beaconTown');
@@ -37,6 +58,8 @@ class _Host implements UiToolHost, UiOptions {
       value == null ? prefs.remove(key) : prefs[key] = value;
   @override
   void refreshLook() => refreshes++;
+  @override
+  final _Jumps jumps = _Jumps();
   @override
   void close() => closed = true;
   @override
@@ -256,7 +279,7 @@ void main() {
 
   Future<_Host> show(WidgetTester tester, {bool baked = false}) async {
     tester.view
-      ..physicalSize = const Size(380, 1080)
+      ..physicalSize = const Size(380, 1120)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final host = _Host()..displayValues = baked;
@@ -282,6 +305,40 @@ void main() {
         displayValues: baked,
         edits: File(file).existsSync() ? File(file).readAsStringSync() : null,
       );
+
+  testWidgets('the row above the values goes through the game', (tester) async {
+    final host = await show(tester);
+    final jumps = host.jumps;
+    for (final tip in ['Last scene', 'Last cut', 'Next cut', 'Next scene']) {
+      await tester.tap(find.byTooltip(RegExp('^$tip')));
+    }
+    await tester.tap(find.text('+10 s'));
+    await tester.tap(find.text('+1 min'));
+    expect(jumps.steps, [
+      UiJump.lastScene, UiJump.lastCut, UiJump.nextCut, //
+      UiJump.nextScene, UiJump.ahead, UiJump.farAhead,
+    ]);
+    await tester.tap(find.text('Map Shop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sea Temple Ocean'));
+    await tester.pumpAndSettle();
+    expect(jumps.starts, [2]);
+    // Nothing goes while a jump runs.
+    jumps.tell(() => jumps.busy = 'Going to the next cut…');
+    await tester.pump();
+    await tester.tap(find.text('+10 s'), warnIfMissed: false);
+    expect(jumps.steps, hasLength(6));
+    expect(find.text('Going to the next cut…'), findsOneWidget);
+    jumps.tell(() {
+      jumps
+        ..busy = null
+        ..note = 'A choice is open. Pick an answer to go on.'
+        ..scenes = null;
+    });
+    await tester.pump();
+    expect(find.textContaining('A choice is open'), findsOneWidget);
+    expect(find.text('Reading the scenes…'), findsOneWidget);
+  });
 
   testWidgets('a drag on the pad moves the sun and undo takes it back', (
     tester,

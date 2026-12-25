@@ -34,7 +34,10 @@ extension _PlayerInput on _PlayerAppState {
                 ?.findAncestorWidgetOfExactType<EditableText>() !=
             null;
     // The review has its own keys, of which Escape closes it.
-    if (k == null && _free.on && !typing && !_reviewing) _free.key(e);
+    if (k == null && !typing && !_reviewing) {
+      if (_free.on) _free.key(e);
+      if (_tool.view != null && _tool.key(e)) return true;
+    }
     if (k == null || (typing && typesCharacter(e.logicalKey))) return false;
     final repeat = k == DebugKey.step && e is KeyRepeatEvent;
     if (e is! KeyDownEvent && !repeat) return true;

@@ -182,7 +182,9 @@ class SimHost {
       store = null;
     } else {
       final live = seasonStore(a.saves, a.slice);
-      store = live == null ? null : UserStore(live);
+      // A jump of the developer tools plays without writing a save.
+      final keeps = runStart?['readOnly'] != true;
+      store = live == null ? null : UserStore(live, writable: keeps);
       runStart = {
         // The chosen start's fields (a save, a debug button's script and
         // command), recorded for replays.

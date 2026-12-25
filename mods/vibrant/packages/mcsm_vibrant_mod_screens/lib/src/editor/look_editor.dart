@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart' show UiToolHost;
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 import 'field_rows.dart';
+import 'jump_row.dart';
 import 'look_edits.dart';
 import 'look_topics.dart';
 import 'quick_rows.dart';
@@ -111,6 +112,7 @@ class _LookEditorState extends State<LookEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _header(scene, on),
+        JumpRow(_host.jumps),
         if (problem != null) _note(problem),
         if (scene == null) _note('No 3D scene is on the screen.'),
         if (scene != null && !on) _note('The frame shows the original look.'),

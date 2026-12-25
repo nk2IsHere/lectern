@@ -34,7 +34,7 @@ extension _PanelDock on _PlayerAppState {
 
 /// The tool of a build-time mod beside the game, such as the look's editor,
 /// and the game as the tool sees it.
-class _LookTool implements UiToolHost, UiOptions {
+class _LookTool implements UiToolHost, UiOptions, JumpHost {
   _LookTool(this._app);
   final _PlayerAppState _app;
 
@@ -56,6 +56,7 @@ class _LookTool implements UiToolHost, UiOptions {
   void watch(Session session, ViewCamera? camera) {
     final agent = session.view.shownCamera?.agent;
     if (camera == null || agent == null) return;
+    if (LookJumps.reopens) _reopen();
     // The view's camera is mirrored in z.
     final p = camera.position, f = camera.forward;
     final cut = _cut.nextAt(agent, p.x, p.y, -p.z, f.x, f.y, -f.z);
@@ -67,6 +68,7 @@ class _LookTool implements UiToolHost, UiOptions {
 
   // alloc-cold: once per cut
   void _start(String agent) {
+    jumps.cut(_session.runtime.time);
     final at = _cut.place;
     shot.value = (
       camera: agent,
@@ -76,6 +78,80 @@ class _LookTool implements UiToolHost, UiOptions {
   }
 
   Session get _session => _app.widget.session;
+
+  @override
+  late final LookJumps jumps = LookJumps(this);
+
+  /// Opens the tool again after a start that it asked for.
+  void _reopen() {
+    jumps.opened();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_app.mounted && view == null) toggle();
+    });
+  }
+
+  @override
+  List<DebugMenuEntry>? points(VoidCallback onRead) =>
+      gamePointsOf(_session.view.slice.root, onRead, log: _app.widget.log);
+
+  @override
+  String? get shownScene => _shown(_session);
+
+  @override
+  Future<FastForwardResult> runTo(FastForwardTarget target) =>
+      _app._runTo(target);
+
+  @override
+  Future<String?> recording() => _session.sim.routeLines();
+
+  @override
+  void showHeld() {
+    if (_app.widget.debug.paused) _app.widget.debug.step();
+  }
+
+  @override
+  void startAt(DebugMenuEntry point) {
+    // The scene plays from its start. A game held at its first frame would
+    // show nothing.
+    _app._setPaused(false);
+    _app.widget.onRestart?.call(null, (
+      replay: null,
+      script: null,
+      start: gamePointStart(
+        point,
+        slice: _session.view.slice.root,
+        saves: _session.saves,
+        newPlaythrough: _session.menuRun,
+        readOnly: true,
+      ),
+      fallback: null,
+    ));
+  }
+
+  @override
+  void replayTo(String recording, double time) =>
+      _app.widget.onRestart?.call('t:$time', (
+        replay: InputReplay.parse(recording),
+        script: null,
+        start: null,
+        fallback: null,
+      ));
+
+  /// The keys of the way through the game while the tool is open. Returns
+  /// whether [e] is one.
+  bool key(KeyEvent e) {
+    final far = HardwareKeyboard.instance.isShiftPressed;
+    final step = switch (e.physicalKey) {
+      PhysicalKeyboardKey.pageUp => UiJump.lastScene,
+      PhysicalKeyboardKey.pageDown => UiJump.nextScene,
+      PhysicalKeyboardKey.comma => UiJump.lastCut,
+      PhysicalKeyboardKey.period => far ? UiJump.ahead : UiJump.nextCut,
+      _ => null,
+    };
+    if (step == null) return false;
+    if (e is KeyDownEvent) jumps.jump(step);
+    return true;
+  }
 
   /// The scene on the screen as the look's files name it.
   static String? _shown(Session s) {

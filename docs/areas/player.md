@@ -277,7 +277,7 @@ bad command line exits with code 64.
 | `--menu-press=<id>,…` | Presses the main menu's buttons (below). |
 | `--route=<route.jsonl\|script.json>`, `--input=<script.json>` | Replays a recording or plays an input script. |
 | `--routes=<dir>` | The launcher's routes; the repository's `tool/routes` by default. |
-| `--start-at=t:<s>\|chore:<name>\|line:<id>\|scene:<name>` | Fast-forwards to the target first. `next:choice` is the next choice or free play, `next:scene` also the next 3D scene. |
+| `--start-at=t:<s>\|chore:<name>\|line:<id>\|scene:<name>` | Fast-forwards to the target first. `next:choice` is the next choice or free play, `next:scene` also the next 3D scene, `next:cut` also the next cut of the camera. `next:+<s>` goes on by that time or to an open choice. |
 | `--until=<s>` | Stops the run at that time. |
 | `--seed=<n>` | The `time()` seed; a replay keeps its header's. 0 is refused. |
 | `--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY>` | A debug camera in the Telltale frame. |

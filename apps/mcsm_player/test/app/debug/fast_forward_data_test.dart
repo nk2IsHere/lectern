@@ -51,8 +51,46 @@ void main() {
       FastForwardTarget.parse('scene:adv_forestStage').scene,
       'adv_forestStage',
     );
-    expect(() => FastForwardTarget.parse('nope'), throwsFormatException);
+    expect(FastForwardTarget.parse('next:+10').ahead, 10);
+    expect('${FastForwardTarget.parse('next:+10')}', 'next:+10');
+    expect(FastForwardTarget.parse('next:cut').next, 'cut');
+    for (final bad in ['nope', 'next:+x', 'next:word']) {
+      expect(() => FastForwardTarget.parse(bad), throwsFormatException);
+    }
   });
+
+  test('next:cut stops at the next shot and next:+1 a second later, both at '
+      'an open choice too', () async {
+    final g = boot();
+    final first = await fastForwardGame(g, FastForwardTarget.parse('next:cut'));
+    expect((first.reached, first.why), (true, 'cut'));
+    final at = g.runtime.time;
+    expect(first.cuts, [at]);
+    final second = await fastForwardGame(
+      g,
+      FastForwardTarget.parse('next:cut'),
+    );
+    expect(second.why, 'cut');
+    expect(second.cuts.single, greaterThan(at));
+    final from = g.runtime.time;
+    // A choice is the person's own.
+    final waits = await fastForwardGame(g, FastForwardTarget.parse('next:+60'));
+    expect(waits.why, 'choice');
+    expect(waits.cuts, everyElement(inInclusiveRange(from, g.runtime.time)));
+    expect(
+      (await fastForwardGame(g, FastForwardTarget.parse('next:cut'))).frames,
+      0,
+    );
+    // The same game run again has its shots at the same times.
+    final again = boot();
+    final r = await fastForwardGame(again, FastForwardTarget.parse('t:$from'));
+    expect(r.cuts, [...first.cuts, ...second.cuts]);
+    final ahead = await fastForwardGame(
+      boot(),
+      FastForwardTarget.parse('next:+1'),
+    );
+    expect((ahead.why, ahead.frames), ('time', 30));
+  }, skip: skip);
 
   test('along the free-walk script, chore:…cs_forestWalk_1 is reached at '
       'about 211 s', () async {

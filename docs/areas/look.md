@@ -750,6 +750,20 @@ and stay for the next start. They have the form of the look's own files, so a fi
 their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
 `UiSettingsExtension.tool`.
 
+**The way through the game.** The row above the moods goes from scene to scene and from cut to cut (`jump_row.dart`,
+`UiToolHost.jumps`, `realtime/look_jumps.dart` in the player). The keys work while the editor is open and no field has
+the keyboard.
+
+- Page Up and Page Down start the episode at the last and the next scene, a press on the scene's name at any of them.
+  They are the points of the episode's shipped debug menu, thus a scene can have several, such as `Skyland TD - Aiden
+  Fight`. An episode without that menu has no list.
+- `.` runs the game ahead to the next cut without drawing it (`next:cut` of the [player](player.md)'s fast-forward), the
+  buttons `+10 s` (Shift and `.`) and `+1 min` by a time. A run ends at an open choice, and one to a cut also in free
+  play. A held game shows the frame there and stays held.
+- `,` starts the run again along its own recording up to the cut before the shot on the screen. That takes the start of
+  an episode and the run's length at the speed of the fast-forward.
+- A run after a start by these keys reads the saves and writes none (`readOnly` in the run's start).
+
 **Times.** A mood is a place, and the `time` of its file is the time of day for which its values were made. A scene, a
 shot or an edit can name another `time` beside the mood, `morning` (6:30), `day` (12:00), `evening` (18:30), `night`
 (0:00) or an hour such as `17.25`. `LookTimes` makes the light, the sky and the air of that time from the mood's values
