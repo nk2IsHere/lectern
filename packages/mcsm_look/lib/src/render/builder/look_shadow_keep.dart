@@ -24,6 +24,9 @@ final class _ShadowScratch {
   final lightMasks = _GroupMasks(), goboMasks = _GroupMasks();
   final castMasks = _GroupMasks();
   final maps = <_ShadowMap>[];
+
+  /// The agents in the view that take the shadows of the maps.
+  final receivers = KeptList<_ShadowAgent>();
   final casters = KeptList<_ShadowAgent>();
   final gobos = KeptList<TtLight>();
   final goboAfter = KeptList<bool>();

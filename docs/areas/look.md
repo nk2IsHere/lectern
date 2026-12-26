@@ -611,9 +611,12 @@ they never need. Every other set draws with the form 0.
   The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
   starts to move, when the camera leaves its step of 16 units, and once in 128 frames besides. The near map has two
   layers of the same place. One holds what stands still around the camera and stays within a step of 2 units. The other
-  (`sun_moves`) holds the characters and what moves, new in every frame. A thing that moved counts as standing still
-  again after 30 frames at rest, as a large one that moves slowly has the same pose in single frames. The maps of the
-  lamps follow the same rules. A tool that draws one plan alone sets `LookPasses.wholePlans`.
+  (`sun_moves`) holds the characters and what moves, new in every frame, as far as their shadow falls into the view or
+  into the air close beside it (`shadowInView`). The scene's own maps for the shade of the characters (`shadow_maps`)
+  are drawn only where that shade reaches a character in the view (`shadowReaches`), with 512 texels a side in the place
+  of the exe's 1024. A thing that moved counts as standing still again after 30 frames at rest, as a large one that
+  moves slowly has the same pose in single frames. The maps of the lamps follow the same rules. A tool that draws one
+  plan alone sets `LookPasses.wholePlans`.
 - **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.

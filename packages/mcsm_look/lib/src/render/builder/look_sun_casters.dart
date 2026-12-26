@@ -10,32 +10,38 @@ final class _SunCasters {
 
   /// [still] for a set whose agent rests, [idle] for one of a character that
   /// rests and 0 for one that moves. A character rests for a few frames only,
-  /// thus its sets are never among those that a map keeps.
+  /// thus its sets are never among those that a map keeps. [away] is for one of
+  /// either kind whose shadow from the sun does not fall into the view.
   var rests = Uint8List(256);
-  static const still = 1, idle = 2;
+  static const still = 1, idle = 2, away = 3;
 
   /// The matrix of the agent being listed. The matrices of the agents are
   /// lists of several classes, of which each read would box its value.
   final _world = Float32List(16);
 
-  /// Lists the sets of [agents].
-  void gather(List<_ShadowAgent> agents) {
+  /// Lists the sets of [agents] for the view with the frustum [planes] and the
+  /// sun in the direction [toward].
+  void gather(List<_ShadowAgent> agents, Float64List planes, Vector3 toward) {
     sets.clear();
     final w = _world;
     for (var ai = 0; ai < agents.length; ai++) {
       final a = agents[ai], own = a.sets, reach = a.reach;
       w.setAll(0, a.world!);
+      final corners = a.corners;
+      final shows = corners == null || shadowInView(planes, corners, toward);
       for (var si = 0; si < own.length; si++) {
         final set = own[si];
         if (!set.castsSun) continue;
         final n = sets.length, at = 4 * n;
         if (n == rests.length) _grow();
         sets.add(set);
-        rests[n] = !a.rests
-            ? 0
-            : set.person
+        rests[n] = a.rests && !set.person
+            ? still
+            : !shows
+            ? away
+            : a.rests
             ? idle
-            : still;
+            : 0;
         final c = set.tt.sphereCenter, s = spheres;
         s[at] = c.x * w[0] + c.y * w[4] + c.z * w[8] + w[12];
         s[at + 1] = c.x * w[1] + c.y * w[5] + c.z * w[9] + w[13];

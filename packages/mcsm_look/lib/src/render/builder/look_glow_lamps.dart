@@ -152,19 +152,23 @@ extension _TtGlowLamps on LookPasses {
   void _rateBeam(_Lamps l, _Lamp lamp) {
     final v = lamp.values, reach = v.reach * l.wide, e = l.eye;
     if (lamp.twin || lamp.glow <= 0) return;
-    final f = _frustum, planes = l.planes;
-    _planeInto(planes, 0, f.plane0);
-    _planeInto(planes, 4, f.plane1);
-    _planeInto(planes, 8, f.plane2);
-    _planeInto(planes, 12, f.plane3);
-    _planeInto(planes, 16, f.plane4);
-    _planeInto(planes, 20, f.plane5);
-    if (!beamInView(planes, lamp.place, lamp.toward, reach)) return;
+    if (!beamInView(l.planes, lamp.place, lamp.toward, reach)) return;
     lamp.rate(
       reach,
       beamWeight * v.strength * lamp.power * lamp.glow,
       beamDistance2(lamp.place, lamp.toward, e[0], e[1], e[2]),
     );
+  }
+
+  /// Writes the planes of the view into [out].
+  void _viewPlanes(Float64List out) {
+    final f = _frustum;
+    _planeInto(out, 0, f.plane0);
+    _planeInto(out, 4, f.plane1);
+    _planeInto(out, 8, f.plane2);
+    _planeInto(out, 12, f.plane3);
+    _planeInto(out, 16, f.plane4);
+    _planeInto(out, 20, f.plane5);
   }
 
   /// Writes [p] into [out] from [at] on. The camera's frame has z the other way

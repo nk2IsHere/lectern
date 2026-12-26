@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
@@ -85,6 +86,52 @@ class ShadowFit {
   final Vector3 min, max, texel;
   double near, far, biasDepth;
 }
+
+/// Returns true when the shadow in the map of [fit] can reach a thing whose box
+/// has the [corners]. It goes on behind the caster without an end. The thing
+/// can look up places a little beside its box ([_beside]).
+bool shadowReaches(ShadowFit fit, List<Vector3> corners) {
+  final m = fit.viewProj.storage;
+  for (var axis = 0; axis < 3; axis++) {
+    final a = m[axis], b = m[axis + 4], c = m[axis + 8], d = m[axis + 12];
+    var low = double.infinity, high = double.negativeInfinity;
+    for (var i = 0; i < corners.length; i++) {
+      final p = corners[i], v = a * p.x + b * p.y + c * p.z + d;
+      if (v < low) low = v;
+      if (v > high) high = v;
+    }
+    final slack = 0.02 + _beside * (a.abs() + b.abs() + c.abs());
+    if (high < (axis == 2 ? 0 : -1) - slack) return false;
+    if (axis < 2 && low > 1 + slack) return false;
+  }
+  return true;
+}
+
+/// Returns true when the shadow of a thing whose box has the [corners] can fall
+/// into the view with the six frustum [planes], each a normal that looks inside
+/// and a distance. The light is in the direction [toward].
+bool shadowInView(Float64List planes, List<Vector3> corners, Vector3 toward) {
+  for (var p = 0; p < 24; p += 4) {
+    final a = planes[p], b = planes[p + 1], c = planes[p + 2];
+    // A shadow that goes to the inner side comes in somewhere.
+    if (a * toward.x + b * toward.y + c * toward.z < 0) continue;
+    var most = double.negativeInfinity;
+    for (var i = 0; i < corners.length; i++) {
+      final q = corners[i], v = a * q.x + b * q.y + c * q.z;
+      if (v > most) most = v;
+    }
+    if (most + planes[p + 3] < -_beyond) return false;
+  }
+  return true;
+}
+
+/// The units of length beside the view in which a shadow still counts. The air
+/// in the view looks for the sun up to five units beside a place
+/// (`besideBeam` of the look's fog).
+const _beyond = 8.0;
+
+/// The units of length that a place on a thing can lie beside its box.
+const _beside = 0.15;
 
 /// The caster map's transform from flutter_scene world (the Telltale frame
 /// mirrored by F = diag(1, 1, −1)) to the light's NDC: F, then the fit. F

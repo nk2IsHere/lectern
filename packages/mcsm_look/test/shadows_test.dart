@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
@@ -53,6 +55,47 @@ void main() {
       f.viewProj.transformed3(Vector3(5, 0.5, 0.5)).x.abs(),
       greaterThan(1),
     );
+  });
+
+  test('the shadow of a map reaches what stands behind the caster', () {
+    final f = fitCaster(
+      box(Vector3(0, 4, 0), Vector3(1, 6, 1)),
+      Vector3(1, -1, 0).normalized(),
+      0,
+    );
+    List<Vector3> at(double x, double y, double z) =>
+        box(Vector3(x, y, z), Vector3(x + 1, y + 2, z + 1));
+    // The caster takes its own shadow.
+    expect(shadowReaches(f, at(0, 4, 0)), isTrue);
+    // The light goes down along x, also far away.
+    expect(shadowReaches(f, at(5, 0, 0)), isTrue);
+    expect(shadowReaches(f, at(60, -56, 0)), isTrue);
+    // Towards the light, beside its way and above it.
+    expect(shadowReaches(f, at(-6, 10, 0)), isFalse);
+    expect(shadowReaches(f, at(5, 0, 4)), isFalse);
+    expect(shadowReaches(f, at(8, 6, 0)), isFalse);
+  });
+
+  test('a shadow comes into the view from outside of it', () {
+    // A view of the cube from 0 to 10 along each axis.
+    final planes = Float64List.fromList([
+      ...[1, 0, 0, 0, -1, 0, 0, 10],
+      ...[0, 1, 0, 0, 0, -1, 0, 10],
+      ...[0, 0, 1, 0, 0, 0, -1, 10],
+    ]);
+    List<Vector3> at(double x, double y, double z) =>
+        box(Vector3(x, y, z), Vector3(x + 1, y + 1, z + 1));
+    final low = Vector3(1, 0.5, 0).normalized();
+    expect(shadowInView(planes, at(4, 4, 4), low), isTrue);
+    // On the side of the light its shadow goes into the view, on the other one
+    // it goes away.
+    expect(shadowInView(planes, at(14, 8, 4), low), isTrue);
+    expect(shadowInView(planes, at(-12, 4, 4), low), isFalse);
+    expect(shadowInView(planes, at(4, -12, 4), low), isFalse);
+    // Beside the view the shadow stays beside it.
+    expect(shadowInView(planes, at(14, 8, 24), low), isFalse);
+    // The air looks a little beyond the view.
+    expect(shadowInView(planes, at(-4, 4, 4), low), isTrue);
   });
 
   test('the light NDC keeps flutter_scene\'s camera orientation (det > 0), '

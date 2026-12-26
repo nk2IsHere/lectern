@@ -186,7 +186,12 @@ extension _TtShadowPlan on LookPasses {
     // and eye (flutter_scene frame). The type-3 maps first, then the
     // cascades, as TtShadows lays them out.
     var count = 0;
-    final casters = keep.casters;
+    final casters = keep.casters, receivers = keep.receivers..clear();
+    // In the light of a look only the characters of the view take these
+    // shadows. A map that reaches none of them is left out, as those of a crowd
+    // behind the camera.
+    final relit = _sunlit != null;
+    if (relit) _receiversOf(agents, receivers);
     for (var k = 0; k < lights.length; k++) {
       final l = lights[k];
       if (l.type != 3 || !l.on) continue;
@@ -199,10 +204,12 @@ extension _TtShadowPlan on LookPasses {
           ..setFrom(corners[0])
           ..add(corners[7])
           ..scale(0.5);
-        final m = keep.map(count++)
+        final m = keep.map(count)
           ..k = k
           ..cascade = -1;
         m.fit = fitCasterInto(corners, l.direction, l.shadowBias, m.casterFit);
+        if (relit && !_reachesAny(m.fit, receivers)) continue;
+        count++;
         m.casters
           ..clear()
           ..add(c);
@@ -531,7 +538,6 @@ extension _TtShadowPlan on LookPasses {
     // caster loop runs once a pixel (occlusion_depth.frag). In the light of a
     // look a set that takes nothing from the pass has its depth alone, and a pass
     // of its own makes the linear depth of all sets.
-    final relit = _sunlit != null;
     final occlusion = keep.occlusion..clear();
     final depths = keep.occlusionDepths..clear();
     final surfaces = keep.occlusionSurfaces..clear();
@@ -658,6 +664,34 @@ extension _TtShadowPlan on LookPasses {
         }
       }
     }
+  }
+
+  /// Lists into [out] those of [agents] in the view that take the shadows of
+  /// the maps.
+  static void _receiversOf(
+    List<_ShadowAgent> agents,
+    KeptList<_ShadowAgent> out,
+  ) {
+    for (var i = 0; i < agents.length; i++) {
+      final c = agents[i];
+      if (!c.inView) continue;
+      for (var si = 0; si < c.sets.length; si++) {
+        if (c.sets[si].readsOcclusion) {
+          out.add(c);
+          break;
+        }
+      }
+    }
+  }
+
+  /// Returns true when the shadow in the map of [fit] reaches one of
+  /// [receivers]. One without a box counts as reached.
+  static bool _reachesAny(ShadowFit fit, KeptList<_ShadowAgent> receivers) {
+    for (var i = 0; i < receivers.length; i++) {
+      final corners = receivers[i].corners;
+      if (corners == null || shadowReaches(fit, corners)) return true;
+    }
+    return false;
   }
 
   // alloc-cold: once per view and atlas grid.

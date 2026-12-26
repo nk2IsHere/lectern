@@ -335,7 +335,9 @@ extension _TtSunlit on LookPasses {
     );
     _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, l.lampHue);
     _TtShadowPlan._put4(b, 60, l.rig, l.mist, l.rich, l.ownHue);
-    final casters = lit.casters..gather(agents);
+    final planes = lit.lamps.planes;
+    _viewPlanes(planes);
+    final casters = lit.casters..gather(agents, planes, s);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
     // A frame without these passes may have given their targets away.
@@ -385,14 +387,16 @@ extension _TtSunlit on LookPasses {
   /// Lists the sets of [from] for the map [map], which has the place of the map
   /// [k]. It holds the ones that stand [still] or the others. What rests outside
   /// of its square casts nothing into it. A pose can lie far from the sphere of
-  /// its set, thus what moves is always listed. What moves far away casts
-  /// nothing, as the far map would be new in every frame.
+  /// its set, thus what moves is always listed as long as its shadow falls into
+  /// the view. What moves far away casts nothing, as the far map would be new in
+  /// every frame.
   void _listSun(_SunMap map, _SunCasters from, int k, {required bool still}) {
     map.begin();
     final m = map.toNdc.storage, sets = from.sets, s = from.spheres;
     for (var i = 0; i < sets.length; i++) {
       final at = 4 * i, rests = from.rests[i];
       if ((rests == _SunCasters.still) != still) continue;
+      if (rests == _SunCasters.away) continue;
       if (rests == 0 || _SunCasters.isIn(m, s, at, s[at + 3] / _sunReach[k])) {
         map.take(sets[i]);
       }

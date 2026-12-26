@@ -159,7 +159,7 @@ final class _Lamps {
     Uint32List.sublistView(words, _cells, _cells + LampCells.count),
   );
 
-  /// The planes of the view for the beams.
+  /// The planes of the view.
   final planes = Float64List(24);
 
   /// The scratch of [_TtLamps._checkLamps].
