@@ -2,29 +2,32 @@
 // occlusion of post/view_occlusion.frag. A texel of a surface has one value,
 // which draws the dark of a corner in pixels.
 
+#include "bodies/half.glsl"
+
 // The depth that a texel [c] of the occlusion holds.
-float viewDepth(vec4 c) { return exp2(dot(c.yz, vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
+float viewDepth(half4 c) { return exp2(dot(vec2(c.yz), vec2(255.0, 1.0)) / 255.0 * 16.0) - 1.0; }
 
 // The open share at the place [way] pixels away on the plane of the pixel and in
 // y how sure it is, 0 where the view shows something else there. [turn] is the
 // slope of the depth and [scale] the pixels of the view to a side of one of the
 // occlusion. The way holds for a view without perspective. The depth there
 // gives the true one, which is the same place for every pixel of a texel.
-vec2 openAt(vec2 way, float depth, vec2 turn, float scale) {
+half2 openAt(vec2 way, float depth, vec2 turn, float scale) {
   ivec2 last = textureSize(view_occlusion, 0) - 1;
   float there = max(depth + dot(turn, way), 0.01);
-  vec2 at = (gl_FragCoord.xy + way * depth / there - 0.5) / scale, base = floor(at), part = at - base;
-  float sum = 0.0, all = 0.0;
+  vec2 at = (gl_FragCoord.xy + way * depth / there - 0.5) / scale, base = floor(at);
+  half2 part = half2(at - base);
+  half1 sum = half1(0.0), all = half1(0.0);
   float off = 0.006 * there + 0.012 + 0.75 * scale * (abs(turn.x) + abs(turn.y));
   for (int i = 0; i < 4; i++) {
     ivec2 to = ivec2(i & 1, i >> 1);
-    vec4 c = texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0);
-    vec2 near = mix(1.0 - part, part, vec2(to));
-    float weight = (near.x * near.y + 0.001) * (1.0 - smoothstep(0.8, 1.2, abs(viewDepth(c) - there) / off));
+    half4 c = half4(texelFetch(view_occlusion, clamp(ivec2(base) + to, ivec2(0), last), 0));
+    half2 near = mix(half1(1.0) - part, part, half2(to));
+    half1 weight = half1((near.x * near.y + 0.001) * (1.0 - smoothstep(0.8, 1.2, abs(viewDepth(c) - there) / off)));
     sum += c.x * weight;
     all += weight;
   }
-  return vec2(sum / max(all, 0.0001), all > 0.01 ? 1.0 : 0.0);
+  return half2(sum / max(all, 0.0001), all > 0.01 ? 1.0 : 0.0);
 }
 
 // The open share of the texel of [g]. [depth] is that of the pixel. The middle
@@ -33,13 +36,13 @@ vec2 openAt(vec2 way, float depth, vec2 turn, float scale) {
 // strip that shows none of them has its own place.
 float viewOpen(LitGrid g, float depth, float scale, out bool hidden) {
   vec2 turn = vec2(dFdx(depth), dFdy(depth)), to = litToMiddle(g);
-  vec2 open = openAt(litWay(g, to), depth, turn, scale);
+  half2 open = openAt(litWay(g, to), depth, turn, scale);
   hidden = open.y <= 0.0;
   if (!hidden) return open.x;
-  open = vec2(0.0);
+  open = half2(0.0);
   for (int i = 0; i < LIT_PARTS; i++) {
-    vec2 at = openAt(litWay(g, to + litPart(i)), depth, turn, scale);
-    open += vec2(at.x * at.y, at.y);
+    half2 at = openAt(litWay(g, to + litPart(i)), depth, turn, scale);
+    open += half2(at.x * at.y, at.y);
   }
   if (open.y > 0.0) return open.x / open.y;
   open = openAt(vec2(0.0), depth, turn, scale);
@@ -102,24 +105,24 @@ float blockOpen(vec3 p, vec3 own, vec3 n, bool hidden, LitGrid g, float depth, f
   int du = u == 0 ? 1 : u == 1 ? 3 : 9, dv = v == 0 ? 1 : v == 1 ? 3 : 9;
   ivec4 sides = 13 + ivec4(-du, du, -dv, dv);
   ivec4 corners = 13 + ivec4(-du - dv, du - dv, -du + dv, du + dv);
-  uvec4 besides = uvec4(word) >> uvec4(sides - ivec4(greaterThan(sides, ivec4(13)))) & 1u;
-  uvec4 across = uvec4(word) >> uvec4(corners - ivec4(greaterThan(corners, ivec4(13)))) & 1u;
-  vec4 way = vec4(part.x, 1.0 - part.x, part.y, 1.0 - part.y) * size;
-  vec4 ways = way * way;
-  vec4 slant = sqrt(vec4(ways.x + ways.z, ways.y + ways.z, ways.x + ways.w, ways.y + ways.w));
-  way = mix(vec4(1.0), way, vec4(besides));
-  slant = mix(vec4(1.0), slant, vec4(across));
-  float least = 1.0;
-  vec2 foot = vec2(0.0);
+  half4 besides = half4(uvec4(word) >> uvec4(sides - ivec4(greaterThan(sides, ivec4(13)))) & 1u);
+  half4 across = half4(uvec4(word) >> uvec4(corners - ivec4(greaterThan(corners, ivec4(13)))) & 1u);
+  half4 way = half4(vec4(part.x, 1.0 - part.x, part.y, 1.0 - part.y) * size);
+  half4 ways = way * way;
+  half4 slant = sqrt(half4(ways.x + ways.z, ways.y + ways.z, ways.x + ways.w, ways.y + ways.w));
+  way = mix(half4(1.0), way, besides);
+  slant = mix(half4(1.0), slant, across);
+  half1 least = half1(1.0);
+  half2 foot = half2(0.0);
   for (int i = 0; i < 4; i++) {
-    float sign = (i & 1) == 0 ? -1.0 : 1.0, along = (i & 2) == 0 ? -1.0 : 1.0;
+    half1 sign = half1((i & 1) == 0 ? -1.0 : 1.0), along = half1((i & 2) == 0 ? -1.0 : 1.0);
     if (way[i] < least) {
       least = way[i];
-      foot = i < 2 ? vec2(sign * way[i], 0.0) : vec2(0.0, sign * way[i]);
+      foot = i < 2 ? half2(sign * way[i], half1(0.0)) : half2(half1(0.0), sign * way[i]);
     }
     if (slant[i] < least) {
       least = slant[i];
-      foot = vec2(sign, along) * vec2((i & 1) == 0 ? part.x : 1.0 - part.x, (i & 2) == 0 ? part.y : 1.0 - part.y) * size;
+      foot = half2(vec2(sign, along) * vec2((i & 1) == 0 ? part.x : 1.0 - part.x, (i & 2) == 0 ? part.y : 1.0 - part.y) * size);
     }
   }
   float open = 1.0 - 0.35 * clamp(1.0 - least / 0.6, 0.0, 1.0);

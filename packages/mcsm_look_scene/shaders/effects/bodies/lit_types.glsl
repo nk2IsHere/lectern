@@ -4,34 +4,34 @@
 struct LitMaterial {
   // The side of the block, the normal of the highlights and the one of the
   // diffuse light
-  vec3 side;
-  vec3 normal;
-  vec3 diffuseNormal;
+  half3 side;
+  half3 normal;
+  half3 diffuseNormal;
   // The normal of the reflected sky, the one of the mirror image of the scene
   // and the place from which its ray starts, one for a texel
-  vec3 mirror;
-  vec3 plane;
+  half3 mirror;
+  half3 plane;
   vec3 from;
   // The pixels on a side of that texel, 1 for one smaller than a pixel
   float wide;
   // The way in pixels to the centre of that texel
   vec2 shift;
-  vec3 diffuse;
+  half3 diffuse;
   // The reflectance at a right angle
-  vec3 f0;
-  float roughness;
+  half3 f0;
+  half1 roughness;
   // The shares of the reflected sky and of the highlights that the surface
   // shows
-  float polish;
+  half1 polish;
   // The light of the ground that the reflection leaves out. Glass shows what
   // is bright in it and stays clear in its dark parts.
-  float clear;
-  vec3 gleam;
-  vec3 emissive;
-  float glow;
+  half1 clear;
+  half3 gleam;
+  half3 emissive;
+  half1 glow;
   // The colour of the light that comes through the surface, black for a
   // solid block
-  vec3 through;
+  half3 through;
 };
 
 // The base texture's coordinates in texels and the way in the world along a

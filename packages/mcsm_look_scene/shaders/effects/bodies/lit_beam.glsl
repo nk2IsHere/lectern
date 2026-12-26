@@ -14,6 +14,6 @@ void litBeam(uvec4 row, uvec4 colours, vec3 middle, LitMaterial m, LitGrid g, Li
   if (left <= 0.0) return;
   vec3 l = toLight / away, colour = unpackUnorm4x8(colours.x).rgb;
   vec3 light = colour * colour * (reach.y * left * left * Scene.lookLight.y);
-  sum.diffuse += m.diffuse * light * clamp(dot(l, m.diffuseNormal), 0.0, 1.0);
-  sum.specular += litHighlight(m, toEye, l) * light * (0.12 * Scene.lookHorizon.w);
+  sum.diffuse += half3(m.diffuse * light * clamp(dot(l, m.diffuseNormal), 0.0, 1.0));
+  sum.specular += half3(litHighlight(m, toEye, l) * light * (0.12 * Scene.lookHorizon.w));
 }

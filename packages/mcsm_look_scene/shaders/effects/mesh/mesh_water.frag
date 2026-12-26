@@ -253,9 +253,9 @@ void main() {
   grid.turned = 0.0;
   grid.u = grid.v = half3(0.0);
   LitMaterial m;
-  m.side = side;
-  m.normal = texelNormal;
-  m.mirror = flatter;
+  m.side = half3(side);
+  m.normal = half3(texelNormal);
+  m.mirror = half3(flatter);
   m.from = position;
   m.wide = 1.0;
   m.shift = vec2(0.0);
@@ -270,24 +270,24 @@ void main() {
       m.from.xz += off;
       m.wide = max(1.0 / (texels * 16.0), 1.0);
       m.shift = vec2(off.x * toY.y - off.y * toY.x, toX.x * off.y - toX.y * off.x) / turn;
-      m.mirror = normalize(flatter + turnX * m.shift.x + turnY * m.shift.y);
+      m.mirror = half3(normalize(flatter + turnX * m.shift.x + turnY * m.shift.y));
     }
   }
   m.plane = m.mirror;
-  m.diffuseNormal = side;
-  m.diffuse = vec3(1.0);
-  m.f0 = vec3(below ? 0.0 : 0.02);
-  m.roughness = clamp(Water.more.x, 0.02, 1.0);
-  m.polish = 1.0;
-  m.clear = 0.0;
-  m.gleam = vec3(Water.more.w);
-  m.emissive = vec3(0.0);
-  m.glow = 0.0;
-  m.through = vec3(0.0);
+  m.diffuseNormal = half3(side);
+  m.diffuse = half3(vec3(1.0));
+  m.f0 = half3(vec3(below ? 0.0 : 0.02));
+  m.roughness = half1(clamp(Water.more.x, 0.02, 1.0));
+  m.polish = half1(1.0);
+  m.clear = half1(0.0);
+  m.gleam = half3(vec3(Water.more.w));
+  m.emissive = half3(vec3(0.0));
+  m.glow = half1(0.0);
+  m.through = half3(vec3(0.0));
   LitSum light = litPixel(m, grid, position, toEye);
 
   // The water has its own colour in a yellow light too.
-  light.diffuse = body * mix(vec3(dot(light.diffuse, vec3(0.3, 0.59, 0.11))), light.diffuse, 0.4);
+  light.diffuse = half3(body * mix(vec3(dot(light.diffuse, vec3(0.3, 0.59, 0.11))), light.diffuse, 0.4));
 
   float hidden = 1.0 - dot(shows, vec3(0.3, 0.59, 0.11));
   // Deep water scatters less light back.

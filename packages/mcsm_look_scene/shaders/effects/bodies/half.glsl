@@ -25,6 +25,7 @@ vec3 min(half3 a, vec3 b) { return min(vec3(a), b); }
 vec3 min(vec3 a, half3 b) { return min(a, vec3(b)); }
 float clamp(half1 x, float a, float b) { return clamp(float(x), a, b); }
 float smoothstep(float a, float b, half1 x) { return smoothstep(a, b, float(x)); }
+float step(float a, half1 x) { return step(a, float(x)); }
 float mix(float a, float b, half1 x) { return mix(a, b, float(x)); }
 float mix(half1 a, float b, float x) { return mix(float(a), b, x); }
 float mix(float a, half1 b, float x) { return mix(a, float(b), x); }

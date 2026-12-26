@@ -98,11 +98,11 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
   } else if (glossed) {
     roughness += (0.5 - m.gloss) * 0.5;
   }
-  o.roughness = clamp(roughness, 0.05, 1.0);
+  o.roughness = half1(clamp(roughness, 0.05, 1.0));
 
-  o.side = side;
-  o.normal = mapped;
-  o.diffuseNormal = mapped;
+  o.side = half3(side);
+  o.normal = half3(mapped);
+  o.diffuseNormal = half3(mapped);
   // The bevel ends before it gets smaller than a pixel.
   relief *= 1.0 - smoothstep(0.2, 0.45, g.footprint);
   // Most normal maps of the atlases are flat but for a few blocks. The flat
@@ -115,26 +115,26 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     vec2 slopes = litSlopes(inside, here, beside, beside, above, above);
     if (litHas(LIT_INVERTED)) slopes = -slopes;
     vec3 tilt = slopes.x * g.u / max(length(g.u), 1e-9) + slopes.y * g.v / max(length(g.v), 1e-9);
-    o.normal = normalize(side - relief * tilt);
-    o.diffuseNormal = normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt);
+    o.normal = half3(normalize(side - relief * tilt));
+    o.diffuseNormal = half3(normalize(side - LIT_DIFFUSE_RELIEF * relief * tilt));
   }
 
   float reflectance = Scene.lookSurface.x;
-  o.clear = 0.0;
+  o.clear = half1(0.0);
   if (litHas(LIT_GLASS)) {
     // Glass keeps its reflectance in the place of the metalness and its
     // refraction in the place of the light through a leaf. The opaque texels
     // of a see-through pane are its frame.
     float pane = litHas(STANDARD_ALPHA_BLEND) ? 1.0 - smoothstep(0.85, 0.98, m.alpha) : 1.0;
     reflectance = mix(reflectance, metal * 0.25, pane);
-    o.roughness = mix(max(o.roughness, 0.5), o.roughness, pane);
-    o.normal = normalize(o.normal + litPane(side) * pane);
-    o.clear = pane;
+    o.roughness = half1(mix(max(o.roughness, 0.5), o.roughness, pane));
+    o.normal = half3(normalize(o.normal + litPane(side) * pane));
+    o.clear = half1(pane);
     metal = 0.0;
     through = 0.0;
   }
   o.mirror = o.normal;
-  o.plane = side;
+  o.plane = half3(side);
   o.from = world.xyz;
   o.wide = 1.0;
   o.shift = vec2(0.0);
@@ -143,35 +143,35 @@ LitMaterial litMaterial(SurfaceIn s, SurfaceOut m, LitGrid g, vec3 side, vec3 ma
     // side mirror the scene in its one direction. They differ only by their
     // colour and their roughness.
     // A pane is flat for the sky too.
-    if (litHas(LIT_GLASS)) o.mirror = side;
+    if (litHas(LIT_GLASS)) o.mirror = half3(side);
     vec2 off = (cell - g.at) * (1.0 - smoothstep(0.5, 1.0, g.footprint));
     o.wide = max(1.0 / max(pixel, 0.001), 1.0);
     o.shift = litWay(g, off);
     o.from += off.x * g.u + off.y * g.v;
   }
   // The body of a see-through pane takes little of the brighter shade.
-  o.diffuse = m.albedo * (1.0 - metal) * (litHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0);
-  o.f0 = mix(vec3(reflectance), colour, metal);
-  o.polish = mix(1.0 - smoothstep(0.3, 0.8, o.roughness), 1.0, metal);
+  o.diffuse = half3(m.albedo * (1.0 - metal) * (litHas(STANDARD_ALPHA_BLEND) ? 1.0 - 0.35 * o.clear : 1.0));
+  o.f0 = half3(mix(vec3(reflectance), colour, metal));
+  o.polish = half1(mix(1.0 - smoothstep(0.3, 0.8, o.roughness), 1.0, metal));
   // The rough grain of a block shades its dark texels and colours what it
   // scatters. The texture stays visible in the sheen for this reason.
   float grain = smoothstep(0.3, 0.8, o.roughness) * (1.0 - metal);
   float strongest = sqrt(max(colour.r, max(colour.g, colour.b)));
-  o.gleam = mix(vec3(1.0), mix(vec3(1.0), colour / max(strongest * strongest, 0.001), 0.35) * here * (0.4 + 0.8 * bright), grain);
-  o.through = colour * through;
+  o.gleam = half3(mix(vec3(1.0), mix(vec3(1.0), colour / max(strongest * strongest, 0.001), 0.35) * here * (0.4 + 0.8 * bright), grain));
+  o.through = half3(colour * through);
   // The strongest channel tells a pure red flame from the stone beside it.
   float lit = emissive > 0.0 && litEmits(g) ? smoothstep(from - 0.04, from + 0.04, strongest) : 0.0;
   // The table's light takes the place of the one that the game's own data
   // gives. The sum of both would bleach the colour of the block.
   float lamp = smoothstep(0.35, 0.7, litHeight(m.emissive)) * step(1.001, Scene.lookAmbient.w);
-  o.emissive = m.emissive + lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive);
+  o.emissive = half3(m.emissive + lamp * ((m.emissive + 0.1) * Scene.lookAmbient.w - m.emissive));
   if (emissive > 0.0) {
     // A block that the game's own data makes glow in a colour, such as a
     // green sea lantern, keeps its hue.
     float own = max(m.emissive.r, max(m.emissive.g, m.emissive.b));
     vec3 hue = mix(vec3(1.0), m.emissive / max(own, 1e-4), 0.85 * smoothstep(0.02, 0.1, own));
-    o.emissive = mix(min(m.emissive, colour), (colour + 0.03) * hue * emissive, lit);
+    o.emissive = half3(mix(min(m.emissive, colour), (colour + 0.03) * hue * emissive, lit));
   }
-  o.glow = lit * min(emissive, 1.0);
+  o.glow = half1(lit * min(emissive, 1.0));
   return o;
 }

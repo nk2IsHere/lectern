@@ -6,10 +6,10 @@
 #include "bodies/look_mirror.glsl"
 
 struct LitSum {
-  vec3 diffuse;
-  vec3 specular;
+  half3 diffuse;
+  half3 specular;
   // The share of a reflection of the screen that the surface asks for
-  float mirrors;
+  half1 mirrors;
 };
 
 // The highlight for light from [l] with the GGX distribution, Smith's height
@@ -246,8 +246,8 @@ void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye,
   // The light beside a shadow comes into the water under it.
   falls = 0.5 + 0.5 * visible;
 #endif
-  sum.diffuse += m.diffuse * light * (wrap * falls);
-  sum.specular += litHighlight(m, toEye, l) * light * (visible * front * Scene.lookHorizon.w);
+  sum.diffuse += half3(m.diffuse * light * (wrap * falls));
+  sum.specular += half3(litHighlight(m, toEye, l) * light * (visible * front * Scene.lookHorizon.w));
   float leaf = max(m.through.r, max(m.through.g, m.through.b));
   float behind = 1.0 - smoothstep(0.0, 0.5, dot(l, m.side));
   if (leaf > 0.0 && behind > 0.0) {
@@ -255,7 +255,7 @@ void litKey(LitMaterial m, LitGrid g, LitCells cells, vec3 position, vec3 toEye,
     // near side is in the sun when the leaf is.
     float sunny = litKeyShadow(g, cells, position + l * 0.75, vec3(0.0), toX, toY).w;
     float glare = clamp(-dot(toEye, l), 0.0, 1.0);
-    sum.diffuse += m.through * light * (sunny * behind * Scene.lookGround.w * (0.2 + 0.4 * glare * glare));
+    sum.diffuse += half3(m.through * light * (sunny * behind * Scene.lookGround.w * (0.2 + 0.4 * glare * glare)));
   }
 }
 
@@ -374,12 +374,12 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   if (visible <= 0.0) return;
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
-  sum.diffuse += m.diffuse * light * wrap;
+  sum.diffuse += half3(m.diffuse * light * wrap);
   litFlat += dot(light, vec3(0.3, 0.59, 0.11)) * clamp(clamp(dot(towards, m.side), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A glowing block is larger than a point, whose highlight would be a star. One
   // on a rough side is less than a hundredth of the light there.
   float gleam = c.y == 0xffffffffu ? 0.12 * (1.0 - smoothstep(0.6, 0.8, m.roughness)) : 1.0;
-  if (gleam > 0.0) sum.specular += litHighlight(m, toEye, l) * light * (gleam * Scene.lookHorizon.w);
+  if (gleam > 0.0) sum.specular += half3(litHighlight(m, toEye, l) * light * (gleam * Scene.lookHorizon.w));
 }
 
 #if CIN_LIGHTING
@@ -390,8 +390,8 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
   float visible = direction.w * (min(ao, a) - a) + a;
   float n = clamp(dot(direction.xyz, m.diffuseNormal), 0.0, 1.0);
   vec3 light = colour.xyz * (visible * colour.w);
-  sum.diffuse += m.diffuse * light * clamp(n * shape.x + shape.y, 0.0, 1.0);
-  sum.specular += litHighlight(m, toEye, direction.xyz) * light * Scene.lookHorizon.w;
+  sum.diffuse += half3(m.diffuse * light * clamp(n * shape.x + shape.y, 0.0, 1.0));
+  sum.specular += half3(litHighlight(m, toEye, direction.xyz) * light * Scene.lookHorizon.w);
 }
 #endif
 
@@ -418,7 +418,7 @@ vec3 litLightmap(LitGrid g, vec3 normal) {
 #endif
 
 LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
-  LitSum sum = LitSum(vec3(0.0), vec3(0.0), 0.0);
+  LitSum sum = LitSum(half3(0.0), half3(0.0), half1(0.0));
   LitCells cells = litCells(g);
   litFirst = litPlace(g, cells, position, 0);
 #if CIN_LIGHTING
@@ -487,7 +487,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   }
 #if !CIN_LIGHTING
   // All the light of lamps at a place has one level.
-  sum.diffuse = before + (sum.diffuse - before) * litLevel(Scene.lookLight.w, litFlat, g.footprint);
+  sum.diffuse = half3(before + (sum.diffuse - before) * litLevel(Scene.lookLight.w, litFlat, g.footprint));
 #endif
 #ifndef OPEN_WATER
   float under = float(Scene.lookCaustics >> 24u) / 126.0;
@@ -495,15 +495,15 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
     under *= mix(0.15, 1.0, step(0.7, m.side.y));
     // The first cell of the pixel. Without a style of cells it is a texel.
     float line = causticsAt(litFirst.xz + litFirst.y * 0.3, Scene.sMaterialSceneTime, length(toX) + length(toY));
-    sum.diffuse *= 1.0 + under * (2.2 * line - 0.5);
+    sum.diffuse = half3(sum.diffuse * (1.0 + under * (2.2 * line - 0.5)));
   }
 #endif
-  sum.diffuse *= keyShadow;
-  sum.specular *= keyShadow;
+  sum.diffuse = half3(sum.diffuse * keyShadow);
+  sum.specular = half3(sum.specular * keyShadow);
 #if !CIN_LIGHTING
   // A place in the light of the sun or of a lamp loses a little of it.
-  sum.diffuse *= mix(1.0, contact, 0.15);
-  sum.specular *= contact;
+  sum.diffuse = half3(sum.diffuse * (mix(1.0, contact, 0.15)));
+  sum.specular = half3(sum.specular * contact);
 #endif
 
   // The light of the surroundings reads the side of the block without its
@@ -512,8 +512,8 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
   float scale = LightEnv.sLightEnvEnlightenIntensity;
 #if CIN_LIGHTING
   float lamps = alone ? blocks : LightCin.sLightCinLightEnvIntensity;
-  sum.diffuse *= lamps;
-  sum.specular *= lamps;
+  sum.diffuse = half3(sum.diffuse * lamps);
+  sum.specular = half3(sum.specular * lamps);
   float cin = cinShadow(Scene.lookLight.w > 0.0 ? litFirst : position);
   if (Scene.lookLight.w > 0.0) cin = litSkin(cin);
   float rig = float(Scene.lookSun >> 24u) / 63.0;
@@ -592,7 +592,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #if CIN_LIGHTING
   if (LightCin.sLightCinLightEnvIntensity <= 0.0) around *= float(Scene.lookSkin >> 24u) / 63.0;
 #endif
-  sum.diffuse += m.diffuse * around;
+  sum.diffuse += half3(m.diffuse * around);
 
   if (REFLECT > 0.5 && m.roughness < 0.75) toEye = normalize(Camera.sCameraPosition - m.from);
   float nv = clamp(dot(m.mirror, toEye), 0.0, 1.0);
@@ -607,7 +607,7 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
   if (REFLECT > 0.5) {
     // A rough or a weak reflection shows no more than the colour of the sky.
-    sum.mirrors = (1.0 - smoothstep(0.55, 0.75, m.roughness)) * smoothstep(0.03, 0.08, max(share.r, max(share.g, share.b)));
+    sum.mirrors = half1((1.0 - smoothstep(0.55, 0.75, m.roughness)) * smoothstep(0.03, 0.08, max(share.r, max(share.g, share.b))));
     drawn *= sum.mirrors;
     if (drawn > 0.0) {
       // The ray must leave the side of the block.
@@ -637,6 +637,6 @@ LitSum litPixel(LitMaterial m, LitGrid g, vec3 position, vec3 toEye) {
 #endif
     sky = mix(above, seen.rgb, seen.a);
   }
-  sum.specular += share * sky;
+  sum.specular += half3(share * sky);
   return sum;
 }
