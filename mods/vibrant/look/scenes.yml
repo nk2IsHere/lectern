@@ -1987,9 +1987,20 @@ adv_prisonOffice:
     haze: 0
     cloud_sun: [1.744, 0.4465, 0.0925]
     cloud_shade: [0.4399, 0.0623, 0.0859]
+# A pit where zombies come out of the dark again and again. Blood red light and shade like rot.
 adv_prisonZombieMine:
   like: adv_prisonHallway
-  weather: {dust: 0.3, dust_colour: [0.4, 0.28, 0.15], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
+  light:
+    ambient: [0.05, 0.3, 0.16]
+    lamps_tint: [1.15, 0.62, 0.5]
+  fog: {density: 0.004, start: 5, lamps: 2, lamp_shafts: 1, smoke: 0.6}
+  weather:
+    dust: 0.35
+    dust_colour: [0.45, 0.3, 0.14]
+    dust_size: 0.018
+    dust_fall: 0.02
+    wind_speed: 0.12
+    gusts: 0.3
 adv_rivalTown:
   mood: golden_hour
   weather:
