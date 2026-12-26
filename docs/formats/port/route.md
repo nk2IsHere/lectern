@@ -59,7 +59,7 @@ Each line is the frame's input, applied before that frame's tick.
 | `events` | the input events the host posted before this frame (below) | when any |
 | `host` | the host's changes to the game since the last frame (below) | when any |
 | `ui` | the UI widgets' input before this frame, each `[screen, item, action, value?]` (`UiEvent`), delivered at the frame's input step | when any |
-| `probe` | the probe's calls before this frame (below) | probe routes only |
+| `probe` | the calls before this frame that no input made: a probe's (below), or `["answer"]` for each time that a run ahead of the player asked the dialog menu for its first answer | when any |
 
 - A replay sets focus, god mode, `godNoMash`, cursor and keys from each line (absent means off or none).
 - A replay sets the game's device from `window`, and the player renders at that window's screen while the route lasts ([player](../../areas/player.md) "Recordings and replays").

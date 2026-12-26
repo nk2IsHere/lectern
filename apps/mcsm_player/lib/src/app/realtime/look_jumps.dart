@@ -169,7 +169,7 @@ class LookJumps extends ChangeNotifier implements UiJumps {
     _say(busy: busy);
     final FastForwardResult r;
     try {
-      r = await _host.runTo(FastForwardTarget.parse(target));
+      r = await _host.runTo(FastForwardTarget.skim(target));
     } catch (e) {
       return _say(note: 'The jump failed: $e');
     }
@@ -177,11 +177,14 @@ class LookJumps extends ChangeNotifier implements UiJumps {
     _host.showHeld();
     _say(
       note: switch (r.why) {
-        'choice' => 'A choice is open. Pick an answer to go on.',
+        'choice' => 'This choice wants an answer of yours.',
         'control' => 'You have control here. Walk on or go to the next scene.',
         'stalled' => 'The game waits for you here.',
         'slice end' => 'The episode ends here.',
         'limit' => 'No cut within 20 minutes.',
+        _ when r.answers == 1 => 'Took the first answer of a choice.',
+        _ when r.answers > 1 =>
+          'Took the first answer of ${r.answers} choices.',
         _ => null,
       },
     );

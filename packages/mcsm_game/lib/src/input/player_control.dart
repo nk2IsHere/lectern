@@ -31,4 +31,32 @@ extension PlayerControl on GameSession {
     }
     return false;
   }
+
+  /// Presses the first answer that the game's dialog menu shows, as its button
+  /// does. Returns false while the menu is not up. The call belongs to the
+  /// run's recording.
+  bool takeFirstAnswer() {
+    controls.onAnswer?.call();
+    return lua.sm.doString(_firstAnswer).firstOrNull == 'true';
+  }
 }
+
+/// Both seasons' menus map the shown buttons to the answers and take one by its
+/// button while the dialog mode is on. With two answers these are the buttons 2
+/// and 3 [SRC GameDialog.lua, DialogChoices.lua Dialog_ActivateChoice]. A thread
+/// of its own, since the menu waits there for a line to end.
+const _firstAnswer = '''
+if Game_GetMode() ~= eModeDialog then return "" end
+local kinds = {"controller"}
+if Input_UseTouch() then kinds = {"touch", "mouse"}
+elseif Input_UseCursor() then kinds = {"mouse", "touch"} end
+for _, kind in ipairs(kinds) do
+  for i = 1, 4 do
+    local button = AgentFind("ui_dialog_" .. kind .. i)
+    if button and not AgentIsHidden(button) then
+      ThreadStart(Dialog_ActivateChoice, i)
+      return "true"
+    end
+  end
+end
+return ""''';

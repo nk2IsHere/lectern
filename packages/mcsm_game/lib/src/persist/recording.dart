@@ -15,6 +15,7 @@ import 'package:prismarine_replay/prismarine_replay.dart' hide HostChange;
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../input/input.dart';
 import '../input/pad.dart';
+import '../input/player_control.dart';
 import '../session/session.dart';
 
 /// The key of a duster result in a route: the scene, the light and the
@@ -241,7 +242,8 @@ class InputRecorder extends RouteRecorder {
       ..onPost = _posted.add
       ..onTick = _frame
       ..onHostChange = _hostChange
-      ..onExtensionEvent = _extensionEvent;
+      ..onExtensionEvent = _extensionEvent
+      ..controls.onAnswer = _answer;
     _window = (session.display.deviceWidth, session.display.deviceHeight);
   }
 
@@ -266,6 +268,10 @@ class InputRecorder extends RouteRecorder {
   final double t0;
   final int frame0;
   final _posted = <InputEvent>[];
+
+  /// The answers that a run ahead asked for since the last frame.
+  int _answers = 0;
+  void _answer() => _answers++;
 
   /// The extensions' events of the frame as route JSON, by id.
   final _events = <String, List<Object?>>{};
@@ -322,6 +328,10 @@ class InputRecorder extends RouteRecorder {
         'keys': (s.controls.keysDown.toList()..sort()),
       // The pad's state as the poll reads it (only once the host has one).
       if (s.controls.pad case final p?) 'pad': p.toJson(),
+      if (_answers > 0)
+        'probe': [
+          for (var i = 0; i < _answers; i++) ['answer'],
+        ],
       if (_posted.isNotEmpty)
         'events': [
           for (final e in _posted)
@@ -339,6 +349,7 @@ class InputRecorder extends RouteRecorder {
         if (value.isNotEmpty) key: [...value],
     };
     _posted.clear();
+    _answers = 0;
     for (final l in _events.values) {
       l.clear();
     }
@@ -353,6 +364,7 @@ class InputRecorder extends RouteRecorder {
     session.onPost = null;
     session.onHostChange = null;
     session.onExtensionEvent = null;
+    session.controls.onAnswer = null;
   }
 }
 
@@ -502,6 +514,8 @@ class InputReplay extends RouteReader {
           session.lua.sm.doString(probeChunks[id]);
         case ['select', final int id, final int choice]:
           session.dlg.selectChoice(id, choice);
+        case ['answer']:
+          session.takeFirstAnswer();
       }
     }
     _clock += (f['dt'] as num).toDouble();

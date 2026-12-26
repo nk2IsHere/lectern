@@ -769,8 +769,12 @@ keyboard, since a laptop can lack Page Up and Page Down.
   scene's name lists them all. They are the points of the episode's shipped debug menu, thus a scene can have several,
   such as `Skyland TD - Aiden Fight`. An episode without that menu has no list.
 - `.` runs the game ahead to the next cut without drawing it (`next:cut` of the [player](player.md)'s fast-forward), `/`
-  by 10 seconds and Shift with `/` by a minute. A run ends at an open choice, and one to a cut also in free play. A held
-  game shows the frame there and stays held.
+  by 10 seconds and Shift with `/` by a minute. A held game shows the frame there and stays held.
+- Such a run presses the first answer of a choice in the game's own menu, so the recording and the save have it too
+  (`FastForwardTarget.skim`, `takeFirstAnswer`). It ends at a choice whose menu does not come up within 5 seconds, and
+  one to a cut also in free play.
+- The voices stop with the key. After a run the music goes on, and a line that is being said there stays silent. A line
+  that starts in the first 0.8 s waits for them to pass, so key after key plays no line (`AudioBridge.leave`, `arrive`).
 - `,` starts the run again along its own recording up to the cut before the shot on the screen. That takes the start of
   an episode and the run's length at the speed of the fast-forward.
 - A run after a start by these keys reads the saves and writes none (`readOnly` in the run's start).

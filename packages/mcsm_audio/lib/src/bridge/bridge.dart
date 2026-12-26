@@ -10,6 +10,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../fmod/bank.dart';
 import 'sound_rules.dart';
 
+part 'bridge_ahead.dart';
 part 'bridge_chores.dart';
 part 'bridge_frame.dart';
 part 'bridge_sources.dart';
@@ -399,66 +400,10 @@ class AudioBridge {
   /// position and pause. One-shots the bridge doesn't hold (footsteps,
   /// Lua's) don't come back.
   void resync() {
-    final now = rt.time;
-    final seen = <_Channel>{};
-    void start(_Channel? ch, {double seek = 0, bool paused = false}) {
-      if (ch == null || !seen.add(ch)) return;
-      final path = ch.def.path;
-      if (path == null) return;
-      if (ch.snapshot) {
-        sink.command(StartMixState(ch.id, path), at: now);
-        for (final e in ch.params.entries) {
-          sink.command(SetMixStateParameter(ch.id, e.key, e.value), at: now);
-        }
-        return;
-      }
-      sink.command(
-        startChannel(
-          ch.id,
-          path,
-          seek: seek,
-          voice: ch.voice,
-          resync: resyncTolerance,
-        ),
-        at: now,
-      );
-      if (ch.volume case final v?) {
-        sink.command(channelVolume(ch.id, v), at: now);
-      }
-      for (final e in ch.params.entries) {
-        sink.command(SetParameter(ch.id, e.key, e.value), at: now);
-      }
-      if (ch.distance case final d?) {
-        sink.command(SetSpatial(ch.id, ch.azimuth, d, ch.cone), at: now);
-      }
-      if (paused) sink.command(SetPaused(ch.id, true), at: now);
-    }
-
-    for (final MapEntry(key: b, value: w) in _watched.entries) {
-      for (final ch in w.triggered.values) {
-        start(ch, seek: b.time, paused: w.paused);
-      }
-    }
-    for (final e in _emitters) {
-      for (final ch in e.instances) {
-        start(ch, paused: e.paused);
-      }
-    }
-    for (final m in _music) {
-      start(m.channel, paused: m.paused);
-    }
-    for (final o in _orphans) {
-      start(o.channel, paused: o.paused);
-    }
-    for (final a in _ambience) {
-      for (final s in a.slots) {
-        start(s.channel, paused: a.paused);
-      }
-    }
-    for (final f in _fades) {
-      start(f.channel);
-    }
-    start(_reverb.channel);
+    final now = rt.time, seen = <_Channel>{};
+    _eachHeld((ch, seek, paused) {
+      if (seen.add(ch)) _begin(ch, seek ?? 0, paused, now);
+    });
   }
 
   /// One frame of the sound system, in the exe's order: modules, then chore
@@ -494,6 +439,7 @@ class AudioBridge {
     } finally {
       sink = out;
     }
+    if (_waiting.isNotEmpty && now >= _quietTill) _startWaiting(now);
     _updateChoreSounds(now);
     if (!deferred) {
       _playFootsteps(now);
@@ -501,6 +447,14 @@ class AudioBridge {
     }
     _updateReverb(_reverb, now);
   }
+
+  /// The channels on the output as the game began to run ahead of it
+  /// ([BridgeAhead.leave]), by their ids.
+  Map<int, _Channel>? _left;
+
+  /// The time until which a voice line that starts waits, and the lines that do.
+  double _quietTill = double.negativeInfinity;
+  final _waiting = <(ResourceBinding, _Channel)>[];
 
   /// The sound frame's commands, held for the next frame.
   final _frame = _SoundFrame();
@@ -617,7 +571,7 @@ class AudioBridge {
   // --- chore sounds (§2–4) ---------------------------------------------------
 
   void _stop(_Channel? ch, double now) {
-    if (ch == null) return;
+    if (ch == null || ch.silent) return;
     sink.command(
       ch.snapshot
           ? StopMixState(ch.id)

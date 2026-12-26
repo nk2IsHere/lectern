@@ -9,6 +9,10 @@ class _Channel {
 
   /// A chore voice channel's voice file (a resync starts it again).
   String? voice;
+
+  /// A voice line that the output does not play, as the person has skipped to
+  /// the middle of it or it waits ([AudioBridge._waiting]).
+  bool silent = false;
   double? volume;
   final params = <String, double>{};
 

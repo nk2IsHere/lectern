@@ -92,6 +92,47 @@ void main() {
     expect((ahead.why, ahead.frames), ('time', 30));
   }, skip: skip);
 
+  test(
+    'a skip takes the first answer of a choice, also in its recording',
+    () async {
+      final g = boot();
+      final rec = InputRecorder(g, seed: fixedTimeSeed);
+      final r = await fastForwardGame(g, FastForwardTarget.skim('next:+30'));
+      expect((r.why, r.answers), ('time', 1));
+      List<Object?> said(GameSession g) => [
+        for (final l in g.runtime.log.lines)
+          if (l['type'] == 'line_start') l['text'],
+      ];
+      final lines = said(g);
+      final route = rec.toJsonLines();
+      expect(route, contains('"probe":[["answer"]]'));
+      final again = GameSession(
+        _slice,
+        log: (_) {},
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 30,
+      )..boot();
+      final on = InputRecorder(again, seed: fixedTimeSeed);
+      await fastForwardGame(
+        again,
+        FastForwardTarget.parse('t:${g.runtime.time - 0.1}'),
+        route: InputReplay.parse(route),
+      );
+      expect(said(again), lines);
+      // A recording of the replay has the answer too.
+      expect(on.toJsonLines(), contains('"probe":[["answer"]]'));
+      // The next cut lies behind the choice.
+      final cut = boot();
+      await fastForwardGame(cut, FastForwardTarget.parse('next:choice'));
+      final next = await fastForwardGame(
+        cut,
+        FastForwardTarget.skim('next:cut'),
+      );
+      expect((next.why, next.answers), ('cut', 1));
+    },
+    skip: skip,
+  );
+
   test('along the free-walk script, chore:…cs_forestWalk_1 is reached at '
       'about 211 s', () async {
     final g = boot();

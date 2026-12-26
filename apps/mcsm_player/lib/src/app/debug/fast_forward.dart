@@ -20,6 +20,7 @@ class FastForwardTarget {
     this.scene,
     this.next,
     this.ahead,
+    this.skims = false,
   });
 
   factory FastForwardTarget.parse(String s) {
@@ -50,6 +51,14 @@ class FastForwardTarget {
     };
   }
 
+  /// The target [s] of the form `next:` for a person who skips through the
+  /// game. An open choice gets its first answer, and the voices that are
+  /// talking there stay silent.
+  factory FastForwardTarget.skim(String s) {
+    final t = FastForwardTarget.parse(s);
+    return FastForwardTarget._(next: t.next, ahead: t.ahead, skims: true);
+  }
+
   static const _forms =
       'a target is chore:, line:, scene:, t:, next:choice, next:scene, '
       'next:cut or next:+<seconds>';
@@ -59,6 +68,9 @@ class FastForwardTarget {
 
   /// The seconds from the start of the run at which it ends.
   final double? ahead;
+
+  /// Whether the run answers choices ([FastForwardTarget.skim]).
+  final bool skims;
 
   bool _choreMatches(String file) {
     final want = chore!.toLowerCase();
@@ -86,12 +98,16 @@ class FastForwardResult {
     this.frames,
     this.why, [
     this.cuts = const [],
+    this.answers = 0,
   ]);
   final bool reached;
   final int frames;
 
   /// The game times of the camera's cuts on the way.
   final List<double> cuts;
+
+  /// The choices that the run has answered.
+  final int answers;
 
   // alloc-cold: once per fast-forward.
   /// The result for the log: the way to [target] ended at the game time [at]
@@ -123,6 +139,14 @@ const cutGap = 0.2;
 /// The seconds of free play that end a run to `next:`.
 const _controlTime = 0.5;
 
+/// The seconds between two tries to answer a choice, whose menu needs a moment
+/// to come up, and those after which a run gives the choice back to the person.
+const _answerEvery = 0.5, _answerGivesUp = 5.0;
+
+/// The same after an answer, which the menu keeps until the line that is being
+/// said has ended.
+const _answerHolds = 30.0;
+
 /// Ticks [game] until [target] (or [limit] game seconds from now). Input
 /// comes from [route] (a recording: its frames and their dt; after it ends,
 /// 1/30 s frames without input) or [script] (an input script at 1/30 s);
@@ -153,9 +177,30 @@ Future<FastForwardResult> fastForwardGame(
   var shot = start;
   final goal =
       target.time ?? (target.ahead == null ? null : start + target.ahead!);
+  var open = 0.0, ask = game.choiceOpen ? 0.0 : _answerEvery;
+  var givesUp = _answerGivesUp;
+  var answers = 0;
   String? waits(double dt) {
     if (target.next == null) return null;
-    if (game.choiceOpen) return 'choice';
+    if (game.choiceOpen) {
+      if (!target.skims) return 'choice';
+      // A thing that the person can use is a choice too while they walk.
+      if (!game.playerHasControl) {
+        open += dt;
+        if (open >= ask) {
+          ask = open + _answerEvery;
+          if (game.takeFirstAnswer()) {
+            answers++;
+            ask = givesUp = open + _answerHolds;
+          }
+        }
+        if (open > givesUp) return 'choice';
+      }
+    } else if (open > 0) {
+      open = 0;
+      ask = _answerEvery;
+      givesUp = _answerGivesUp;
+    }
     if (target.ahead != null) return null;
     control = game.playerHasControl ? control + dt : 0;
     return control > _controlTime ? 'control' : null;
@@ -230,23 +275,24 @@ Future<FastForwardResult> fastForwardGame(
     afterTick?.call();
     frames++;
     if (reached()) {
-      return FastForwardResult(true, frames, target.next ?? 'target', cuts);
+      final why = target.next ?? 'target';
+      return FastForwardResult(true, frames, why, cuts, answers);
     }
     if (waits(dt) case final why?) {
-      return FastForwardResult(true, frames, why, cuts);
+      return FastForwardResult(true, frames, why, cuts, answers);
     }
     if (game.sliceEnded != null) {
-      return FastForwardResult(false, frames, 'slice end', cuts);
+      return FastForwardResult(false, frames, 'slice end', cuts, answers);
     }
     if (rt.time - progress > stall) {
-      return FastForwardResult(false, frames, 'stalled', cuts);
+      return FastForwardResult(false, frames, 'stalled', cuts, answers);
     }
     if (frames % 300 == 0) {
       onProgress?.call(rt.time);
       await Future<void>.delayed(Duration.zero);
     }
   }
-  return FastForwardResult(false, frames, 'limit', cuts);
+  return FastForwardResult(false, frames, 'limit', cuts, answers);
 }
 
 /// Follows the camera of the shown 3D scene through the game's ticks.

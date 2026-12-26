@@ -8,6 +8,10 @@ class SessionInput {
   /// engine-api/input.md, "The gate").
   bool focused = false;
 
+  /// Called when a run ahead asks the dialog menu for an answer (the input
+  /// recorder).
+  void Function()? onAnswer;
+
   /// Cursor 0, normalized render-area coordinates (top-left origin).
   ({double x, double y}) cursor = (x: 0, y: 0);
 

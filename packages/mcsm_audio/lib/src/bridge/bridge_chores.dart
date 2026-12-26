@@ -48,7 +48,7 @@ extension _BridgeChores on AudioBridge {
       if (frozen != w.paused) {
         w.paused = frozen;
         for (final ch in w.triggered.values) {
-          if (ch != null && !ch.snapshot) {
+          if (ch != null && !ch.snapshot && !ch.silent) {
             sink.command(SetPaused(ch.id, frozen), at: now);
           }
         }
@@ -84,7 +84,7 @@ extension _BridgeChores on AudioBridge {
         }
       }
       for (final ch in w.triggered.values) {
-        if (ch == null) continue;
+        if (ch == null || ch.silent) continue;
         _updateChoreChannel(ch, b, inst, now);
         // Its record's agent: the chore agent's (see the formats' "3D").
         _spatial(ch, b.agentInst.sceneAgent, now);
@@ -151,6 +151,9 @@ extension _BridgeChores on AudioBridge {
     final ch = _Channel(_id(), def, snapshot: def.isMixState)..voice = voice;
     if (ch.snapshot) {
       sink.command(StartMixState(ch.id, path), at: now);
+    } else if (voice != null && now < _quietTill) {
+      ch.silent = true;
+      _waiting.add((b, ch));
     } else {
       // The desired position is the resource controller's time (§2).
       sink.command(

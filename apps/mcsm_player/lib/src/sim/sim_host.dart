@@ -811,6 +811,9 @@ class SimHost {
   DrawFrame draw(DrawRequest req) =>
       extractor.extractDraw(req, timings: _takeTimings(), replaying: replaying);
 
+  /// The seconds after a skip in which a voice line waits for the next one.
+  static const _skimQuiet = 0.8;
+
   /// Fast-forwards the game's logic to [target] along [route] or the
   /// script; the audio bridge resumes from the state it reaches.
   Future<FastForwardResult> fastForward(
@@ -830,6 +833,7 @@ class SimHost {
     // the game started at the route's start or at a snapshot.
     final b = bridge;
     final out = b?.sink;
+    if (target.skims) b?.leave();
     if (b != null) b.sink = const _DropSink();
     autopilot
       ..patient = false
@@ -851,7 +855,7 @@ class SimHost {
       if (b != null) {
         b.sink = out!;
         _resyncPending = false;
-        b.resync();
+        target.skims ? b.arrive(quiet: _skimQuiet) : b.resync();
       }
     });
     return p == null ? done : done.whenComplete(p.attach);
