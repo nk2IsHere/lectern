@@ -5,7 +5,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh;
+import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh, GiTexture;
 import 'package:vector_math/vector_math_64.dart';
 
 /// The cells of a scene as one buffer of words.
@@ -309,7 +309,7 @@ class _Builder {
             t,
             (si + third) / steps,
             third,
-            steps,
+            steps.toDouble(),
             steps - si - half,
             w,
             pane,
@@ -342,7 +342,7 @@ class _Builder {
     _Triangle t,
     double s,
     double first,
-    num steps,
+    double steps,
     int count,
     double w,
     bool pane,
@@ -361,10 +361,13 @@ class _Builder {
     final from = math.max(0, (_rowFrom * steps).floor() - 2);
     final to = math.min(count, (_rowTo * steps).ceil() + 2);
     if (from >= to) return;
-    final uv = m.uvs, tex = m.texture, f = m.color, emission = m.emission;
-    final textured = tex != null && uv != null;
+    final uv = m.uvs, f = m.color, emission = m.emission;
+    final textured = m.texture != null && uv != null;
+    // A mesh without a texture has a white one. With a null that only [textured]
+    // guards, a release build reads its texels ahead of the loop and crashes.
+    final tex = m.texture ?? _white, texels = tex.rgba;
     var pu = 0.0, pv = 0.0, u2 = 0.0, v2 = 0.0;
-    if (textured) {
+    if (uv != null) {
       final i0 = t.i0 * 2, i1 = t.i1 * 2, i2 = t.i2 * 2;
       pu = uv[i0] + (uv[i1] - uv[i0]) * s;
       pv = uv[i0 + 1] + (uv[i1 + 1] - uv[i0 + 1]) * s;
@@ -381,7 +384,7 @@ class _Builder {
       if (cx >= nx - 1 || cy >= ny - 1 || cz >= nz - 1) continue;
       var red = f[0], green = f[1], blue = f[2];
       if (textured) {
-        final p = tex.at(pu + u2 * r, pv + v2 * r), texels = tex.rgba;
+        final p = tex.at(pu + u2 * r, pv + v2 * r);
         if (cut > 0 && texels[p + 3] * f[3] < cut) continue;
         red *= texels[p];
         green *= texels[p + 1];
@@ -407,6 +410,8 @@ class _Builder {
       if (emission != null) sums[o + 4] += w * emission(red, green, blue);
     }
   }
+
+  static final _white = GiTexture(1, 1, Float32List(4)..fillRange(0, 4, 1));
 
   int _newMark() {
     final id = ++_marks;
