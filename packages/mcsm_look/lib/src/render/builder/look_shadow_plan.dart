@@ -54,8 +54,10 @@ class _ShadowSet {
       };
 
   /// True when its main draw reads the occlusion buffer. In the light of a look
-  /// the characters alone do (`ownShadow` of mesh/mesh_sunlit.frag).
-  late final bool readsOcclusion = !_sunlit || person;
+  /// the characters alone do (`ownShadow` of mesh/mesh_sunlit.frag), and its sky
+  /// has no shadow.
+  late final bool readsOcclusion =
+      draw.pixel != LookPrograms.sky && (!_sunlit || person);
 
   static final int _cuts = _paramAt['mode']! * 4 + 2;
 
@@ -280,8 +282,7 @@ extension _TtShadowPlan on LookPasses {
         towardY = -lead.direction.y,
         towardZ = -lead.direction.z;
     // The light of a look reads the occlusion of a texel as the pass wrote it.
-    final occTexture = drawn ? _tex('occ_c') : null;
-    final occTexels = drawn ? _tex('occ_a') : null;
+    final occTexture = drawn ? _tex(_sunlit != null ? 'occ_a' : 'occ_c') : null;
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
@@ -335,9 +336,8 @@ extension _TtShadowPlan on LookPasses {
         }
         if (occTexture != null) {
           final r = s.draw.pixelResources;
-          final from = s.castsSun ? occTexels! : occTexture;
-          if (!identical(r.textures['tt_occlusion'], from)) {
-            r.textures['tt_occlusion'] = from;
+          if (!identical(r.textures['tt_occlusion'], occTexture)) {
+            r.textures['tt_occlusion'] = occTexture;
           }
           if (!identical(r.samplers[s.occlusionSampler], _nearestClamp)) {
             r.samplers[s.occlusionSampler] = _nearestClamp;
@@ -538,8 +538,10 @@ extension _TtShadowPlan on LookPasses {
     // Whole walls come before leaves and grass, which then draw no texel behind
     // one. The nearest depth is the same in any order.
     final cuts = keep.occlusionCuts..clear();
-    // The filter leaves out the characters that have one value for each texel.
-    var filtered = !relit;
+    // In the light of a look the characters have one value for each texel. The
+    // few other sets that take the shadow, of one colour each, do without the
+    // filter.
+    final filtered = !relit;
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
@@ -556,7 +558,6 @@ extension _TtShadowPlan on LookPasses {
             : _occlusionDraw(set, zeroInfo, null, null, prepass, null);
         depths.add(m.depth);
         surfaces.add(m.draw);
-        if (takes && !set.castsSun) filtered = true;
       }
     }
     for (var i = 0; i < cuts.length; i++) {
