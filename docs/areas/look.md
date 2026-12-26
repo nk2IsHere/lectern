@@ -955,9 +955,11 @@ once (`lastRight.w` and the two after it in `bodies/fog_block.glsl`).
 
 The section `weather` of a mood or of a scene puts particles into the air (`vibrant_weather.dart`,
 `bodies/weather.glsl`). It is off by default, and a frame without it has no pass of it. `default.yml` explains the
-values.
-Rain is in the scenes in which the game rains, snow in the snowy ones, embers and ash where something burns or lava
-stands. Slow green embers are fireflies (`embers_rise`), and dust that falls faster is snow or petals (`dust_fall`).
+values. Rain is in the scenes in which the game rains, snow in the snowy ones, embers and ash where something burns or
+lava stands. Slow green embers are fireflies (`embers_rise`), and dust that falls faster is snow or petals
+(`dust_fall`). Scenes in daylight have no floating pollen, as single light squares before a wood or a bright sky look
+like a fault. `adv_theEnd` holds the whole opening of Episode 1, thus the particles of the End are in the case
+`adv_theEnd/end`, which its sky switches on.
 
 - **Particles.** `embers` rise, flicker and go out, `dust` drifts sideways and `rain` falls as streaks of texels. One
   instanced draw has all three. They are hard squares in whole steps of brightness. The wind of `wind_speed`,

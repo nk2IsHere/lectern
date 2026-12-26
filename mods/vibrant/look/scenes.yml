@@ -325,14 +325,6 @@ adv_beaconTown:
     cloud_shade: [0.6102, 0.4922, 0.6338]
     haze: 0.05
   bounce: {strength: 0.37, mood: 1.0, ambient: 0.1}
-  weather:
-    dust: 0.12
-    dust_colour: [1, 0.9, 0.7]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.8
-    wind_direction: 50
-    gusts: 0.5
 # The Colossus rises behind the feast. The light of the sea comes with it.
 adv_beaconTown/colossus:
   while: [Colossus]
@@ -585,14 +577,6 @@ adv_beaconTownOutskirts:
     cloud_sun: [1.61, 0.6071, 0.4301]
     cloud_shade: [0.5744, 0.303, 0.5744]
   bounce: {strength: 0.528}
-  weather:
-    dust: 0.18
-    dust_colour: [1, 0.7, 0.35]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.8
-    wind_direction: 50
-    gusts: 0.5
 # The coast town in a night that does not end, repaired by lamplight. Then a letter of ice. Tired hope.
 adv_beaconTownRebuilt:
   mood: lamp_night
@@ -1272,14 +1256,6 @@ adv_farlandsMazeExterior:
     lamps: 0
     rich: 1.15
     mist: 0.6
-  weather:
-    dust: 0.15
-    dust_colour: [0.7, 0.6, 0.35]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 1
-    wind_direction: 50
-    gusts: 0.5
 # Swamp by day at the edge of the world. Weary, damp and irritable.
 adv_farlandsSwamp:
   mood: swamp
@@ -1405,14 +1381,6 @@ adv_forestStage:
   relight: {toward: [-0.554, 0.832, -0.02017], mist: 1.0}
   sky: {haze: 0.56}
   light: {highlights: 1.992, sky: 1.992}
-  weather:
-    dust: 0.12
-    dust_colour: [0.9, 0.7, 0.3]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.7
-    wind_direction: 50
-    gusts: 0.5
 adv_forestStage101: {like: adv_forestStage}
 # Dark forest, the last hours of the night. Nervous banter in a hostile wood.
 adv_forestTile:
@@ -1463,14 +1431,6 @@ adv_forestTreehouse:
   relight: {toward: [-0.609, 0.409, -0.679], mist: 1.0}
   light: {highlights: 1.671, sky: 1.671}
   sky: {haze: 0.56}
-  weather:
-    dust: 0.12
-    dust_colour: [0.7, 0.5, 0.3]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.5
-    wind_direction: 50
-    gusts: 0.5
 adv_forestTreehouse/1:
   camera: cam_cutsceneChore
   at: [7.62, 2.28, 36.77]
@@ -1864,8 +1824,12 @@ adv_previouslyOnSorenPortalRoom: {like: adv_sorenPortalRoom}
 adv_previouslyOnSorenValley: {like: adv_sorenValley}
 adv_previouslyOnSorenValleyDestroyed: {like: adv_sorenValleyDestroyed}
 adv_previouslyOnTempleHubDusk: {like: adv_templeHubDusk}
-adv_previouslyOnTheEnd103: {like: adv_theEnd}
-adv_previouslyOnTheEndMansion: {like: adv_theEnd}
+adv_previouslyOnTheEnd103:
+  like: adv_theEnd
+  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
+adv_previouslyOnTheEndMansion:
+  like: adv_theEnd
+  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 adv_previouslyOnTownFairDestroyed: {like: adv_townFairDestroyed}
 adv_previouslyOnTownFairHall: {like: adv_townFairHall}
 adv_previouslyOnUnderneathXaraTown: {like: adv_underneathXaraTown}
@@ -2003,14 +1967,6 @@ adv_prisonZombieMine:
     gusts: 0.3
 adv_rivalTown:
   mood: golden_hour
-  weather:
-    dust: 0.15
-    dust_colour: [1, 0.85, 0.5]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.8
-    wind_direction: 50
-    gusts: 0.5
 # Stella's vault, right after the golden evening of Champion City. A heist with a bitter end.
 adv_rivalTownTreasureRoom:
   mood: late_hall
@@ -2204,7 +2160,6 @@ adv_skylandTown:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
-  weather: {dust: 0.12, dust_colour: [1, 0.95, 0.85], dust_size: 0.022, dust_fall: 0, wind_speed: 2.5, gusts: 0.6}
 # The end of Sky City: a thunderstorm at night. The burning city lights the smoke in the abyss and sends embers up into
 # the rain, the sky itself stays dark.
 adv_skylandTownDestroyed:
@@ -3015,8 +2970,13 @@ adv_theEnd:
   exposure: {compensation: 0.05}
   light: {blocks: 0.5}
   relight: {rich: 1.2, warmth: 1.25}
+# The End itself. The scene also holds the library, the temple and the rooms of the heroes.
+adv_theEnd/end:
+  while: [obj_skydomeTheEnd]
   weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
-adv_theEnd103: {like: adv_theEnd}
+adv_theEnd103:
+  like: adv_theEnd
+  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # Obsidian shaft in the End with a garden of wool below a false day. Cheerful on top and wrong below.
 adv_theEndMansion:
   mood: lamp_room
@@ -3612,14 +3572,6 @@ adv_villagePyramidBeacon105:
     mist: 1.0
     faces: 0.35
     faces_tint: 0
-  weather:
-    dust: 0.15
-    dust_colour: [0.9, 0.7, 0.3]
-    dust_size: 0.022
-    dust_fall: -0.04
-    wind_speed: 0.7
-    wind_direction: 50
-    gusts: 0.5
 adv_wilderness:
   mood: plains
   time: 19.0
