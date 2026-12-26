@@ -5,6 +5,7 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  analyzer: ^14.5.0
   prismarine_lint:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

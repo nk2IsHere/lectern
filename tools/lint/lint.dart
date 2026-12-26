@@ -12,12 +12,13 @@ const lints = [
   'check_links',
   'code_shape',
   'docs_index',
+  'null_flag',
   'privacy_check',
   'same_code',
 ];
 
 /// This repository's own lints, files of tools/lint/.
-const _own = {'game_names'};
+const _own = {'game_names', 'null_flag'};
 
 const usage = '''
 dart tools/lint/lint.dart <lint> [<args>…]
@@ -25,9 +26,9 @@ dart tools/lint/lint.dart <lint> [<args>…]
 Runs <lint> of the prismarine checkout that the package config resolves, with
 this repository's tools/lint/config.yaml. The arguments go to the lint.
 The lints are alloc, analyze, check_links, code_shape, docs_index,
-privacy_check and same_code. game_names is this repository's own, in
-tools/lint/game_names.dart. `dart tools/lint/lint.dart <lint> --help` prints
-the usage of a lint.''';
+privacy_check and same_code. game_names and null_flag are this repository's own,
+in tools/lint/. `dart tools/lint/lint.dart <lint> --help` prints the usage of a
+lint.''';
 
 Future<void> main(List<String> args) async {
   if (args.isEmpty || args.first == '--help' || args.first == '-h') {

@@ -45,6 +45,8 @@ jobs:
         run: dart tools/lint/lint.dart code_shape
       - name: game names in code
         run: dart tools/lint/lint.dart game_names
+      - name: loops that only a flag guards against null
+        run: dart tools/lint/lint.dart null_flag
       - name: per-frame allocations
         run: dart tools/lint/lint.dart alloc
       # The mods' Flutter packages are in no workspace and resolve first.
