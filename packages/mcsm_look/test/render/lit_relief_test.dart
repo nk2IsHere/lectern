@@ -104,7 +104,10 @@ void main() {
     ];
     expect(terms, hasLength(5));
     for (final t in terms) {
-      expect(t, matches(RegExp(r'^m\.(diffuse|through) \* (light|around)')));
+      expect(
+        t,
+        matches(RegExp(r'^half3\(m\.(diffuse|through) \* (light|around)')),
+      );
     }
     for (final call in ['ambient(', 'litLightmap(g, ', 'enlighten(']) {
       expect(light, contains('${call}m.side'));
