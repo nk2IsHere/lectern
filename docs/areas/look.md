@@ -1114,9 +1114,10 @@ programs, while another scene shows.
   `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The painted
   shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp lights
   the background in some runs and not in others, six seconds into the scene.
-- On the first visit to a scene the bounce light comes 2 to more than 13 seconds after the opening, by the load of the
-  machine, and takes up to 17 % of a room's brightness (`adv_magnusCourtyard`, `adv_orderHallTreasureRoom`). Stills of a
-  scene that has no cells in the cache yet thus differ from run to run.
+- On the first visit to a scene the bounce light needs its cells, which the isolate cuts in 0.4 to 1 second on the M2
+  Pro. In Boom Town and in the treasure room the frames of a first and of a second visit there differ by at most 1 % in
+  brightness from the third second on, while the scene still fades in. A slower machine or one under load shows the
+  change later, by up to 17 % of a room's brightness. Not measured: Windows.
 - The relit scenes of S1 were seen in the player on the RTX 4060 Ti at two moments each, 84 entries of the debug menus
   with water, glass, reflections and lamps. Not checked: the rest of each scene, motion outside of the treehouse and
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
