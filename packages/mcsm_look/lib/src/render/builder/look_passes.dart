@@ -445,6 +445,9 @@ class LookPasses extends PassSet {
   /// scale): a render camera's aspect when its own is 0.
   double _windowAspect = 16 / 9;
 
+  /// The lines of the window's view, whatever the render scale.
+  int _windowLines = 0;
+
   /// Whether each plan draws all that it reads, also what the last frame's
   /// target still holds. A tool that draws one plan alone sets it.
   static bool wholePlans = false;

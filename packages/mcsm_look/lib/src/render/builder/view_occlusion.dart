@@ -27,48 +27,50 @@ abstract final class ViewOcclusion {
   /// reach as a share of the view's height and the steps to each side.
   static const _reach = 0.8, _most = 0.3, _steps = 4.0;
 
-  /// The lines of a view from which on the passes have half of its size.
+  /// The lines of a window from which on the passes have half of the size of the
+  /// view. A pixel there is so small that the scene can be drawn at a render
+  /// scale and the passes still show no difference.
   static const _half = 1500;
 
-  /// The pixels of a view of [height] lines to a side of one of the occlusion.
-  static int scaleOf(int height) => height >= _half ? 2 : 1;
+  /// The pixels of the view in a window of [lines] lines to a side of one of the
+  /// occlusion.
+  static int scaleOf(int lines) => lines >= _half ? 2 : 1;
 
   // alloc-cold: a change of the view's size.
-  /// The target of a view of [width] by [height] pixels.
-  static TargetSpec specOf(int width, int height) =>
-      _specOf(width, height, 'R8G8B8A8_UNORM');
+  /// The target of a view of [width] by [height] pixels with [scale] of them to a
+  /// side of one of the occlusion.
+  static TargetSpec specOf(int width, int height, int scale) =>
+      _specOf(width, height, scale, 'R8G8B8A8_UNORM');
 
   /// The target [half] of such a view.
-  static TargetSpec halfOf(int width, int height) =>
-      _specOf(width, height, 'R32_FLOAT');
+  static TargetSpec halfOf(int width, int height, int scale) =>
+      _specOf(width, height, scale, 'R32_FLOAT');
 
   // alloc-cold: a change of the view's size.
-  static TargetSpec _specOf(int width, int height, String format) =>
-      TargetSpec(_sideOf(width, height), _sideOf(height, height), format);
+  static TargetSpec _specOf(int width, int height, int scale, String format) =>
+      TargetSpec(_sideOf(width, scale), _sideOf(height, scale), format);
 
   /// The pixels of the passes along a side of [side] pixels.
-  static int _sideOf(int side, int height) {
-    final scale = scaleOf(height);
-    return (side + scale - 1) ~/ scale;
-  }
+  static int _sideOf(int side, int scale) => (side + scale - 1) ~/ scale;
 
   /// Writes the block [b] for a view with the tangents [tanX] and [tanY] of its
-  /// halves. A depth of 1 is [unit] units of length.
+  /// halves and the [scale] of [scaleOf]. A depth of 1 is [unit] units of length.
   static void write(
     Float32List b, {
     required double tanX,
     required double tanY,
     required int width,
     required int height,
+    required int scale,
     double unit = 1,
   }) => b
     ..[0] = tanX
     ..[1] = tanY
-    ..[2] = _sideOf(width, height).toDouble()
-    ..[3] = _sideOf(height, height).toDouble()
+    ..[2] = _sideOf(width, scale).toDouble()
+    ..[3] = _sideOf(height, scale).toDouble()
     ..[4] = _reach
-    ..[5] = scaleOf(height).toDouble()
-    ..[6] = _most * _sideOf(height, height)
+    ..[5] = scale.toDouble()
+    ..[6] = _most * _sideOf(height, scale)
     ..[7] = _steps
     ..[8] = unit;
 }
@@ -84,17 +86,19 @@ final _half = {'depth': PostDraws.tex(ViewOcclusion.half)};
 final _halfColours = [PostDraws.cleared(ViewOcclusion.half)];
 final _source = {'source': PostDraws.tex(ViewOcclusion.raw)};
 TargetSpec? _spec, _halfSpec;
-int _width = 0, _height = 0;
+int _width = 0, _height = 0, _scale = 0;
 
 /// Adds the occlusion of the look's surfaces in the place of the exe's HBAO,
 /// into its target. Programs of the episode's cook read the hidden share there.
 void addViewOcclusion(BuildFrame f) {
   final c = f.context, w = c.width, h = c.height;
-  if (_spec == null || _width != w || _height != h) {
+  final scale = ViewOcclusion.scaleOf(f.builder.height);
+  if (_spec == null || _width != w || _height != h || _scale != scale) {
     _width = w;
     _height = h;
-    _spec = ViewOcclusion.specOf(w, h);
-    _halfSpec = ViewOcclusion.halfOf(w, h);
+    _scale = scale;
+    _spec = ViewOcclusion.specOf(w, h, scale);
+    _halfSpec = ViewOcclusion.halfOf(w, h, scale);
   }
   // alloc: a view of the frame's camera
   final s = Float32List.sublistView(f.camera), members = f.index.members[0]!;
@@ -104,12 +108,13 @@ void addViewOcclusion(BuildFrame f) {
     tanY: s[members['sTanCameraVFOV']!.offset],
     width: w,
     height: h,
+    scale: scale,
     unit: s[members['sCameraFar']!.offset],
   );
   // alloc: a tool that draws one plan alone has no slots
   final bytes = c.slots?.roleCopy(_role, _bytes) ?? Uint8List.fromList(_bytes);
   _blocks['ViewOcclusion'] = c.role(_role, bytes);
-  final halves = ViewOcclusion.scaleOf(h) > 1;
+  final halves = scale > 1;
   if (halves) {
     c
       ..target(ViewOcclusion.half, _halfSpec!)

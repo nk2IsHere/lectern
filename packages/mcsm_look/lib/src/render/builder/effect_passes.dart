@@ -816,7 +816,7 @@ class EffectPasses extends PassSet {
       // moves the main pass's AO lookup with its result's size.
       hbaoScale: surfaces == null
           ? HbaoSettings.scaleOf(prefs.atHeight(height))
-          : 1 / ViewOcclusion.scaleOf(workHeight),
+          : 1 / ViewOcclusion.scaleOf(height),
     );
     final context = FrameContext(
       index,

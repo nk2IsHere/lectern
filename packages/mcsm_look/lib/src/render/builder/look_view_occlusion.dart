@@ -18,7 +18,7 @@ final class _ViewOcclusionState {
   List<Attachment> raw = const [], colour = const [], half = const [];
   Map<String, TextureRef> depth = const {}, source = const {};
   Map<String, TextureRef> halved = const {};
-  int width = 0, height = 0;
+  int width = 0, height = 0, scale = 0;
   TargetSpec? size, halfSize;
 }
 
@@ -41,7 +41,10 @@ extension _TtViewOcclusion on LookPasses {
     if (power <= 0) return null;
     final o = _open;
     if (o.tag != _tag) _nameOpen();
-    if (o.width != width || o.height != height) _sizeOpen();
+    final scale = ViewOcclusion.scaleOf(_windowLines);
+    if (o.width != width || o.height != height || o.scale != scale) {
+      _sizeOpen(scale);
+    }
     final c = _screenCamera(camera.transform);
     ViewOcclusion.write(
       o.block,
@@ -49,6 +52,7 @@ extension _TtViewOcclusion on LookPasses {
       tanY: 1 / c.p11,
       width: width,
       height: height,
+      scale: scale,
     );
     giveRole(
       _frameBlocks,
@@ -56,7 +60,7 @@ extension _TtViewOcclusion on LookPasses {
       _slots.roleCopy(_ViewOcclusionState.role, o.bytes),
     );
     final all = _context.passes, at = all.length;
-    final halves = ViewOcclusion.scaleOf(height) > 1;
+    final halves = scale > 1;
     if (halves) {
       _context
         ..target(o.half[0].target, o.halfSize!)
@@ -113,11 +117,12 @@ extension _TtViewOcclusion on LookPasses {
     ..source = {'source': _tex(ViewOcclusion.raw)};
 
   // alloc-cold: a change of the view's size.
-  void _sizeOpen() => _open
+  void _sizeOpen(int scale) => _open
     ..width = width
     ..height = height
-    ..size = ViewOcclusion.specOf(width, height)
-    ..halfSize = ViewOcclusion.halfOf(width, height);
+    ..scale = scale
+    ..size = ViewOcclusion.specOf(width, height, scale)
+    ..halfSize = ViewOcclusion.halfOf(width, height, scale);
 
   /// The prepass of a frame in which no light of the scene throws a shadow. It
   /// is the occlusion pass without receivers.

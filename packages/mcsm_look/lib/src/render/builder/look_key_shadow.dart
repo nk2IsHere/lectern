@@ -94,7 +94,7 @@ extension _TtKeyShadow on LookPasses {
       list.isEmpty ? 0 : l.cast,
       bright < 0.5 ? 0.6 : 0,
       l.occlusion,
-      ViewOcclusion.scaleOf(height) + l.skinOcclusion / 10,
+      ViewOcclusion.scaleOf(_windowLines) + l.skinOcclusion / 10,
     );
     if (list.isEmpty) return null;
     final map = k.map;

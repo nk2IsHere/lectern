@@ -49,6 +49,7 @@ extension _TtViews on LookPasses {
     // buffer, and the UI scenes draw over it at the view's pixels.
     final viewWidth = width, viewHeight = height;
     _windowAspect = viewWidth / viewHeight;
+    _windowLines = viewHeight;
     final scale = _scaleOf(source);
     var work = scale < RenderPrefs.renderScaleFull;
     void leaveWork({required bool drawn}) {
