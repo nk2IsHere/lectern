@@ -795,7 +795,12 @@ editor shows a case as the shot on the screen.
 **Programs of the surfaces.** A GPU works on more pixels at once the fewer registers a program takes. `materialRow`
 reads a row of the material where a stage needs it (`bodies/four_lights_params.glsl`), as a copy of all rows at the
 start doubled the registers of `mesh_sunlit`. The driver of NVIDIA gives the number through
-`VK_KHR_pipeline_executable_properties`.
+`VK_KHR_pipeline_executable_properties`. On a Mac `bodies/half.glsl` makes `half1` to `half4` types of 16 bits, and the
+other GPUs take them as 32 bits. Colours, normals and shares have these types, while places, depths and texture
+coordinates keep all bits. The compute pipeline of the same code tells how many threads a GPU of Apple gives a program
+(`maxTotalThreadsPerThreadgroup`). 384 is the least, and the surfaces are there. `mesh_sunlit` reads what the place
+alone decides before it makes its material, such as the contact shadow, the bounce light and the lightmap. The same
+order made `mesh_lit` slower on the M2 Pro.
 
 **Presets.** The row Quality of the settings sets the options that cost time (`vibrant_presets.dart`). A mix that no
 preset has reads Custom. A preset gives the lines that the 3D scenes have at about the most, from which it takes the
@@ -810,28 +815,30 @@ the Nether station, the attack on Redstonia.
 | High, the default | 1800 | 85 % | medium | medium | medium | medium | on | 102, 116, 101 |
 | Ultra | all | 100 % | high | high | high | high | on | 81, 89, 74 |
 
-Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964,
-on battery, Low has 115 frames a second in the Nether station and 84 in Beacon Town, Medium 49 and 40, High 38 and 34.
-All options at high with a scale of 50 % have 84 and 59 there. That GPU ran at its middle clock.
+Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964 at
+120 Hz, with the power adapter, Low has 119 frames a second in the Nether station and 120 in Beacon Town, Medium 69 and
+60, High 56 and 48, Ultra 40 and 35. All options at high with a scale of 50 % have 108 and 84 there. On battery that GPU
+runs at its middle clock.
 
 The passes at 3840 by 2160 are these.
 
 | Pass | Size | Format | Work |
 |---|---|---|---|
 | `cascadeDepth` | 1024 by 1024 for each cascade | R32_FLOAT | Compute, one depth sample |
+| `cascadeMoments C<n>` | the same, a layer of the shadow atlas | R16G16B16A16_UNORM | Two depth samples as moments, in the place of the shipped blur. A character's shade of one value per texel and the air read them |
 | `look.giSides<n>`, `look.giSidesCopy<n>` | 16,384 sides, at high 32,768, in four textures of 2048 a row | R16G16B16A16_FLOAT | 16 rays a side through the cells, at high 24, and the lamps, only until the bounce light has settled |
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `key_shadow` | 2048 by 2048 in a relit scene with a character near the camera | R32_FLOAT with a D32 depth | The characters and what moves |
-| `view_occlusion_depth` | 1920 by 1080, none up to 1500 lines | R32_FLOAT | One sample of the linear depth |
-| `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | 1920 by 1080, up to 1500 lines the whole size | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
+| `view_occlusion_depth` | half the view in a window of 1500 lines or more, else none | R32_FLOAT | One sample of the linear depth |
+| `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | half the view in such a window, else all of it | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
 | `look.fogReach`, `look.fogReachWide` | one texel a column of the grid | R32_FLOAT, twice | The farthest depth that the view shows in a column, then the farthest of nine columns |
-| `look.fogInject` | 160 by 90 by 64, at high 240 by 135 by 96, less for a view under 1920 pixels wide | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters up to two slices behind what its column shows, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
-| `look.fogIntegrate` | the same, two targets | R16G16B16A16_FLOAT, 3D | The sum from near to far and the history of the next frame |
+| `look.fogInjectA`, `look.fogInjectB` | 160 by 90 by 64, at high 240 by 135 by 96, less for a view under 1920 pixels wide | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters up to two slices behind what its column shows, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |
+| `look.fogIntegrateA`, `look.fogIntegrateB` | the same | R16G16B16A16_FLOAT, 3D | The sum from near to far, as deep as the column shows |
 | `look.air` | 3840 by 2160 | the scene's colour, R11G11B10_FLOAT, or `look.light`, R16G16B16A16_FLOAT, in a relit scene | The haze of the distance and the air. One depth and one sample of the sum, blended over the scene, with one sample of the scene in a relit one |
 | `lookBehind` | 3840 by 2160 | R11G11B10_FLOAT | One sample of the scene, only in a frame with water or see-through glass |
 | `look.panes` | 960 by 540, at high 1920 by 1080 | R16G16B16A16_FLOAT with a D32 depth | The water and the panes |
@@ -899,9 +906,11 @@ with the height above the lowest place of the camera in the scene. Lamps shine e
 distance in the air. A spot light over the radius `largest_lamp` with a shadow map makes beams instead, such as the
 light from the surface at the sea temple. `lamp_shafts` spreads the halo of a lamp further into the air (`lampFall`), so
 that whatever stands before one of the lamps with a shadow cuts shafts. `smoke` lets the density drift in clouds. A
-froxel keeps a share of the last frame at its place, which starts anew with
-`reset`. The option Light Shafts sets the size of the grid or takes the passes out. The player sets `Render - No
-Volumes` on a GPU that cannot write 3D textures of half floats, which takes them out as well.
+froxel keeps a share of the last frame at its place, which starts anew with `reset`. From the twelfth frame after a cut
+on, the slices of the grid take turns: each frame lights every second one and the others carry their light on. A pixel
+sees the sum of all slices, thus half of its air is new in every frame. The froxels are in two volumes that change
+places, so nothing copies the history. The option Light Shafts sets the size of the grid or takes the passes out. The
+player sets `Render - No Volumes` on a GPU that cannot write 3D textures of half floats, which takes them out as well.
 
 The sum of a long way evens out what the shadows cut into the air, thus strong light alone gives an even veil. These
 values of `fog` make beams of it.
@@ -1155,8 +1164,10 @@ programs, while another scene shows.
   Its cost on the GPU is not measured.
 - CPU time of the vibrant look on the workstation of the RTX 4060 Ti: the build of a plan takes 3.9 ms in the fair and
   3.4 ms in Redstonia, against 2.7 and 1.8 ms with the look off. The render thread records 2.8 to 2.9 ms there. Beacon
-  Town at Low, whose GPU time is 3 ms, thus has 110 frames a second. On the M2 Pro the compute passes of the fog took 7
-  of 22 ms at every scale before they left out the air behind the scene. Not measured: Windows, another GPU and a preset
+  Town at Low, whose GPU time is 3 ms, thus has 110 frames a second. On the M2 Pro at 1512 by 850 with all options at
+  high a frame of Beacon Town takes 11.9 ms, with the look off 6.1. The main pass takes 4.6 ms of it and its vertices
+  1.7, the sun's shadow maps 1.5, the fog 1.3, the rays of the reflections 1.0, the contact shadows and the copy of the
+  frame for the window 0.3 each. Some of these run at the same time. Not measured: Windows, another GPU and a preset
   that the player picks by itself.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
