@@ -813,18 +813,19 @@ order made `mesh_lit` slower on the M2 Pro.
 preset has reads Custom. A preset gives the lines that the 3D scenes have at about the most, from which it takes the
 nearest step of Render Scale for the screen. The table has the scale for a screen of 2160 lines and the frames a second
 there on an RTX 4060 Ti at 120 Hz, as the mean of four seconds with the look's bounce light still at work: Beacon Town,
-the Nether station, the attack on Redstonia.
+the Nether station, Redstonia. With the look off they have 112, 119 and 120. The seconds of the attack on Redstonia with
+the whole crowd in view have 105 at High and 113 with the look off.
 
 | Preset | Lines | Scale | Light Shafts | Block Lights | Reflections | Bounce Light | Contact Shadows | Frames a second |
 |---|---|---|---|---|---|---|---|---|
-| Low | 1080 | 50 % | off | medium | off | off | off | 110, 119, 120 |
-| Medium | 1440 | 67 % | medium | medium | off | medium | on | 112, 119, 114 |
-| High, the default | 1800 | 85 % | medium | medium | medium | medium | on | 102, 116, 101 |
-| Ultra | all | 100 % | high | high | high | high | on | 81, 89, 74 |
+| Low | 1080 | 50 % | off | medium | off | off | off | 112, 119, 120 |
+| Medium | 1440 | 67 % | medium | medium | off | medium | on | 113, 119, 120 |
+| High, the default | 1800 | 85 % | medium | medium | medium | medium | on | 102, 118, 117 |
+| Ultra | all | 100 % | high | high | high | high | on | 83, 97, 85 |
 
 Without any of these options set the scale is 100 %, which reads High too. On the M2 Pro's own screen of 3024 by 1964 at
-120 Hz, with the power adapter, Low has 119 frames a second in the Nether station and 120 in Beacon Town, Medium 69 and
-60, High 56 and 48, Ultra 40 and 35. All options at high with a scale of 50 % have 108 and 84 there. On battery that GPU
+120 Hz, with the power adapter, Low has 118 frames a second in the Nether station and 116 in Beacon Town, Medium 80 and
+61, High 64 and 50, Ultra 44 and 36. All options at high with a scale of 50 % have 116 and 81 there. On battery that GPU
 runs at its middle clock.
 
 The passes at 3840 by 2160 are these.
@@ -1117,11 +1118,11 @@ programs, while another scene shows.
   Not seen for sure: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden
   of `adv_theEndMansion` and `adv_prisonZombieMine`. S2's lamps were not seen in motion while a shadow of theirs fades.
-- GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with all options at high, as medians: 10.4 ms in the
-  Nether station, 10.7 in Beacon Town and 12.9 in the attack on Redstonia, with the look off 5.0, 5.4 and 5.7. The main
-  pass takes 3.6 to 5.9 ms of it, the passes after it 2.5, the fog 0.6, the contact shadows 0.4 to 1.0 and the bounce
-  light 0.5 to 1.1 until it has settled. A lamp costs 0.06 ms where it reaches the whole view, half of it for the test
-  of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing.
+- GPU time of the vibrant look at 3840 by 2160 on the RTX 4060 Ti with all options at high, as medians: 9.4 ms in the
+  Nether station, 10.2 in Beacon Town and 11.5 in Redstonia, with the look off 5.0, 5.4 and 5.7. The main pass takes 3.6
+  to 5.9 ms of it, the passes after it 2.5, the fog 0.6, the contact shadows with the depth ahead of them 0.4 to 0.8 and
+  the bounce light 0.5 to 1.1 until it has settled. A lamp costs 0.06 ms where it reaches the whole view, half of it for
+  the test of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing.
 - Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The walls of
   `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The painted
   shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp lights
@@ -1175,13 +1176,13 @@ programs, while another scene shows.
   `mesh_sunlit` have 16 states. A scene has up to 77 states, most of the heavy ones. The constant `ENV_KEY_LIGHT` alone
   makes 242 states of `mesh_lit` out of 168. A test of the key light's colour in the uniform block could take its place.
   Its cost on the GPU is not measured.
-- CPU time of the vibrant look on the workstation of the RTX 4060 Ti: the build of a plan takes 3.9 ms in the fair and
-  3.4 ms in Redstonia, against 2.7 and 1.8 ms with the look off. The render thread records 2.8 to 2.9 ms there. Beacon
-  Town at Low, whose GPU time is 3 ms, thus has 110 frames a second. On the M2 Pro at 1512 by 850 with all options at
-  high a frame of Beacon Town takes 11.9 ms, with the look off 6.1. The main pass takes 4.6 ms of it and its vertices
-  1.7, the sun's shadow maps 1.5, the fog 1.3, the rays of the reflections 1.0, the contact shadows and the copy of the
-  frame for the window 0.3 each. Some of these run at the same time. Not measured: Windows, another GPU and a preset
-  that the player picks by itself.
+- CPU time of the vibrant look on the workstation of the RTX 4060 Ti: the build of a plan takes 3.1 ms in the destroyed
+  fair and 3.5 ms in Redstonia, against 2.7 and 1.8 ms with the look off. The render thread records 1.3 and 2.3 ms
+  there. With the crowd of the attack in view they take 5.7 and 4.8 ms. Beacon Town at Low, whose GPU time is 3 ms, thus
+  has 112 frames a second. On the M2 Pro at 1512 by 850 with all options at high a frame of Beacon Town takes 11.9 ms,
+  with the look off 6.1. The main pass takes 4.6 ms of it and its vertices 1.7, the sun's shadow maps 1.5, the fog 1.3,
+  the rays of the reflections 1.0, the contact shadows and the copy of the frame for the window 0.3 each. Some of these
+  run at the same time. Not measured: Windows, another GPU and a preset that the player picks by itself.
 - The vibrant look's surfaces were seen in stills that a tool of its own drew from whole plans on Metal
   (`$MCSM_DATA/evidence/vibrant/materials2/` and `materials3/`, the square, the alley and the treasure room). Not
   checked: the blocky shadows of the lamps in the player, the pulled forms, Vulkan, motion, the GPU time and all of S1.
@@ -1216,12 +1217,11 @@ programs, while another scene shows.
   show sunlight in its air, since the baked visibility of the key light is only on surfaces. Only the scenes of Ep201
   with a key light were looked at.
   Lights that no lamp explains, such as fill lights of a cutscene, also glow in the air.
-- The weather of the vibrant look was looked at in frames of 89 scenes on Vulkan and in motion in
-  `adv_skylandTownDestroyed`. Not checked: the GPU time, Metal and eight scenes without a route of their own, such as
-  `adv_farlandsMazeExterior` and `adv_theNetherTrainTile`. The list of drawing states (`mods/vibrant/look/states.json`)
-  does not have its draws yet. Rain falls under a roof too, thus a scene that starts in a room has none, such as
-  `adv_creepyMansionGraveyard`. A particle behind a pane of glass or behind water is drawn over it, as these write no
-  depth. The depth of field does not know the particles.
+- The weather of the vibrant look was looked at in frames of 96 scenes on Vulkan and in motion in
+  `adv_skylandTownDestroyed`. Not seen with it: `adv_theNetherTrainTile`, which no script of its own opens. A debug
+  entry with the name of a scene's script opens every other scene (`start` of a route). Rain falls under a roof too,
+  thus a scene that starts in a room has none, such as `adv_creepyMansionGraveyard`. A particle behind a pane of glass
+  or behind water is drawn over it, as these write no depth. The depth of field does not know the particles.
 - The fog of the vibrant look: blended custom surfaces, such as beams of light and the armor of creepers, take no fog at
   their own depth, as the cook writes their programs. It needs a second set of library forms. Season One's blended draws
   take the air of the surface behind them. The fog stops growing at the end of its grid, 150 metres from the camera.
