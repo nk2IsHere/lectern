@@ -445,10 +445,11 @@ extension _ChoreGather on ChoreEngine {
           if (n != null) {
             final masks =
                 _wantJoints &&
-                sk != null &&
-                !gm.drop &&
-                b.additiveMix < 1 - 1e-6 &&
-                ops != null;
+                    sk != null &&
+                    !gm.drop &&
+                    b.additiveMix < 1 - 1e-6
+                ? ops
+                : null;
             final nAgents = n.agents;
             for (var nk = 0; nk < nAgents.length; nk++) {
               final nai = nAgents[nk];
@@ -457,7 +458,7 @@ extension _ChoreGather on ChoreEngine {
                 sk,
                 frame: ChoreEngine._composeOrNull(frame, target),
               ).parts();
-              if (masks) ops.writeCovered(parts.joints);
+              if (masks != null) masks.writeCovered(parts.joints);
               // The nested mixer's entry masks lower additive layers at its
               // resource controller's contribution (the mask scale w): a
               // fading nested chore lets the look-at under it through as it
@@ -487,19 +488,19 @@ extension _ChoreGather on ChoreEngine {
             // cover get an additive identity entry carrying the mask (mask ·
             // controller contribution) [ORACLE ep107 BadlandsTownConstruct
             // struggle_yankHeartSecondTime_3].
-            if (masks) {
+            if (masks != null) {
               final weights = gm.weights;
-              ops.writeCover(
+              masks.writeCover(
                 layer.joints,
-                weights == null ? -1 : ops.assets.mask(weights),
+                weights == null ? -1 : masks.assets.mask(weights),
                 b.additiveMix,
                 w,
                 rc.priority,
                 _clockOf(b),
               );
               if (_axisGathers > 0) {
-                final at = ops.lastRecord;
-                ops
+                final at = masks.lastRecord;
+                masks
                   ..addPatch(rc, null, at + 3, _patchAdditive, 0)
                   ..addPatch(rc, null, at + 4, _patchWeight, 1);
               }

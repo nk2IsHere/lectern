@@ -80,12 +80,11 @@ final class KeyReads {
   /// Whether every key reads on [a] as it did. A true answer moves the
   /// reads' tick to [a]'s marks.
   bool holds(SceneAgent a) {
-    final m = a.keyMarks;
-    final since = m != null && identical(m, _marks);
+    final m = a.keyMarks, since = identical(m, _marks) ? m : null;
     final tick = _tick;
     final names = _names, keys = _keys, values = _values;
     for (var i = 0; i < names.length; i++) {
-      if (since && m.markOf(keys[i]) <= tick) continue;
+      if (since != null && since.markOf(keys[i]) <= tick) continue;
       if (!sameRead(values[i], a.keys(names[i]))) return false;
     }
     held(a);
@@ -94,12 +93,11 @@ final class KeyReads {
 
   /// Adds to [out] each key whose value on [a] differs from its read.
   void changedOn(SceneAgent a, List<String> out) {
-    final m = a.keyMarks;
-    final since = m != null && identical(m, _marks);
+    final m = a.keyMarks, since = identical(m, _marks) ? m : null;
     final tick = _tick;
     final names = _names, keys = _keys, values = _values;
     for (var i = 0; i < names.length; i++) {
-      if (since && m.markOf(keys[i]) <= tick) continue;
+      if (since != null && since.markOf(keys[i]) <= tick) continue;
       if (!sameRead(values[i], a.keys(names[i]))) out.add(names[i]);
     }
   }

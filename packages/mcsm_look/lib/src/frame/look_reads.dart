@@ -53,12 +53,12 @@ final class LookKeyReads implements LookReads {
     final r = _records[agent];
     if (r == null || r.epoch != _slice.agentEpoch) return LookReadsChange.other;
     final m = _marks();
-    final since = m != null && identical(m, r.marks);
+    final since = identical(m, r.marks) ? m : null;
     final names = r.names, keys = r.keys, snaps = r.snaps, kinds = r.kinds;
     final moved = _moved..clear();
     final movedInstances = _movedInstances..clear();
     for (var i = 0; i < names.length; i++) {
-      if (since && m.markOf(keys[i]) <= r.tick) continue;
+      if (since != null && since.markOf(keys[i]) <= r.tick) continue;
       final now = _raw(agent, names[i]);
       if (sameRead(snaps[i], now)) continue;
       switch (kinds[i]) {
