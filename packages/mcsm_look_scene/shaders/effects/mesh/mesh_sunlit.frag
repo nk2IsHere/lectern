@@ -29,7 +29,7 @@ in vec4 v_tt_view;
 uniform texture2D tt_occlusion;
 uniform sampler s4;
 #define tt_occlusion_S s4
-uniform texture2D sun_near;
+uniform texture2DArray sun_near;
 uniform texture2D sun_far;
 uniform texture2D sun_glass;
 uniform texture2D key_shadow;

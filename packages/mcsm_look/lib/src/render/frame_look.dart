@@ -172,7 +172,8 @@ enum FrameInput {
 
   /// The depth of what the sun meets first in a map around the camera and in
   /// one over the set, for a scene that the look lights anew
-  /// ([LookLight.sunMaps]).
+  /// ([LookLight.sunMaps]). The near one is an array with a layer for what
+  /// stands still and one for what moves.
   sunNear,
   sunFar,
 

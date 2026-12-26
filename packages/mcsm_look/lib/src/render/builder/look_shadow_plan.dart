@@ -99,8 +99,8 @@ class _ShadowAgent {
   /// main pass either).
   bool inView = true;
 
-  /// Whether it stands where it stood last frame, in the same pose
-  /// ([_AgentWalk.rests]).
+  /// Whether it has stood in the same place and pose for a while
+  /// ([_AgentWalk.unrest]).
   bool rests = false;
 
   /// Its matrix, and the scale of the spheres of its sets in the scene, which
@@ -111,7 +111,7 @@ class _ShadowAgent {
   /// Takes the place of [w]'s agent.
   void take(_AgentWalk w) {
     final m = world = w.agent.world, s = w.look.renderScaleValue;
-    rests = w.rests;
+    rests = w.unrest == 0;
     var most = s.x.abs();
     if (s.y.abs() > most) most = s.y.abs();
     if (s.z.abs() > most) most = s.z.abs();
@@ -136,7 +136,9 @@ class _ShadowAgent {
 /// tiles (the maps then apply wherever they reach, as
 /// `MCSM_SHADOW_TILES=off`).
 extension _TtShadowPlan on LookPasses {
-  static const _tile = 1024;
+  /// The texels across the map of a caster. The light of a look gives a texel of
+  /// a character one value, which half of the exe's size holds as well.
+  int get _tile => _sunlit == null ? 1024 : 512;
   static const _maxCasters = 64, _maxLights = 12, _maxGobos = 8;
   static const _cameraRow = _maxCasters, _goboRow = _cameraRow + 1;
   static const _lightRow = _goboRow + 2 * _maxGobos;
@@ -325,7 +327,7 @@ extension _TtShadowPlan on LookPasses {
           (s.shadowAt + 2) * 4,
           20 / w,
           20 / h,
-          1024,
+          _tile.toDouble(),
           goboMask + 256.0 * mask,
         );
         if (colorMoved || shadowMoved || lightMoved || screenMoved) {

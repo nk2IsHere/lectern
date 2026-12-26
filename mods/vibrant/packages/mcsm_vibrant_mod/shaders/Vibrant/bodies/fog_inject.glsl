@@ -6,7 +6,8 @@
 #if SUN_MAPS
 uniform texture3D history; // t0
 uniform sampler s0;
-uniform texture2D sunNear;
+// A layer for what stands still and one for what moves
+uniform texture2DArray sunNear;
 uniform texture2D sunFar;
 
 // The rows of LookLight.sunMaps
@@ -130,7 +131,8 @@ float sunVisible(vec3 p) {
   vec3 s = vec3(dot(at, maps.near[0]), dot(at, maps.near[1]), dot(at, maps.near[2]));
   float last = maps.size.x - 1.0;
   if (min(s.x, s.y) >= 0.0 && max(s.x, s.y) <= last) {
-    return texelFetch(sunNear, ivec2(s.xy), 0).x + 0.0003 < s.z ? 0.0 : 1.0;
+    float first = min(texelFetch(sunNear, ivec3(s.xy, 0), 0).x, texelFetch(sunNear, ivec3(s.xy, 1), 0).x);
+    return first + 0.0003 < s.z ? 0.0 : 1.0;
   }
   s = vec3(dot(at, maps.far[0]), dot(at, maps.far[1]), dot(at, maps.far[2]));
   if (min(s.x, s.y) < 0.0 || max(s.x, s.y) > last) return 1.0;

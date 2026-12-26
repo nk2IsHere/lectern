@@ -65,8 +65,17 @@ final class _SunCasters {
 
 /// One map of a light with its draws, kept from frame to frame.
 final class _SunMap {
-  final toNdc = Matrix4.zero();
-  final eye = Vector3.zero();
+  /// With [place] the map lies where that one does.
+  _SunMap([this.turn = 0, _SunMap? place])
+    : toNdc = place?.toNdc ?? Matrix4.zero(),
+      eye = place?.eye ?? Vector3.zero();
+
+  /// The frame of every [_sunRests] in which a kept map is drawn again, another
+  /// one for each map. It tells the one of [_sunSpread] too.
+  final int turn;
+
+  final Matrix4 toNdc;
+  final Vector3 eye;
   final draws = KeptList<DrawPlan>();
   final onces = KeptList<_DrawOnce>();
 
@@ -104,16 +113,19 @@ final class _SunMap {
     }
   }
 
-  /// Ends the frame's list. [holds] is true when nothing but the sets can have
-  /// changed the map. Returns true when the map must be drawn.
-  bool end({required bool holds}) {
+  /// Ends the list of the frame [frame]. [holds] is true when nothing but the
+  /// sets can have changed the map. Returns true when the map must be drawn.
+  bool end(int frame, {required bool holds}) {
     final n = casters.length;
     if (n != sets.length) {
       sets.length = n;
       _same = false;
     }
-    age = holds && _same && age < _sunRests ? age + 1 : 0;
-    return age < _sunAgain || LookPasses.wholePlans;
+    age = holds && _same ? age + 1 : 0;
+    return age < _sunAgain ||
+        age == _sunAgain + turn % _sunSpread ||
+        frame % _sunRests == turn ||
+        LookPasses.wholePlans;
   }
 
   /// Returns true when [a] and [b] draw the same triangles of the same thing.

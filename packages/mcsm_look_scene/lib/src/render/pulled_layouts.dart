@@ -87,6 +87,7 @@ final ttPulledLayout = PulledLayout(
     'glow_over',
     'linear_depth',
     'sun_near',
+    'sun_moves',
     'sun_far',
     'sun_glass',
     'key_shadow',

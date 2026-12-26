@@ -227,18 +227,18 @@ extension _TtShadowKeep on LookPasses {
   }
 
   /// The atlas's colour and depth target names for a grid of [cols] ×
-  /// [rows] tiles, named by the grid whatever the view's size: a scene
-  /// drawn after this one in the frame (S1's views, its render textures'
-  /// views) reuses it only at the same grid.
+  /// [rows] tiles, named by the grid and the tile whatever the view's size: a
+  /// scene drawn after this one in the frame (S1's views, its render textures'
+  /// views) reuses it only at the same ones.
   (String, String) _atlasNames(int cols, int rows) =>
-      _shadowScratch.atlasNames[cols * 1024 + rows] ??= _atlasNamesOf(
+      _shadowScratch.atlasNames[(_tile + cols) * 1024 + rows] ??= _atlasNamesOf(
         cols,
         rows,
       );
 
   // alloc-cold: once per grid.
   (String, String) _atlasNamesOf(int cols, int rows) {
-    final n = 'shadow_atlas_${cols}x$rows';
+    final n = 'shadow_atlas_${cols}x${rows}_$_tile';
     return (n, '${n}_depth');
   }
 
@@ -340,7 +340,7 @@ extension _TtShadowKeep on LookPasses {
     FrameRole info, [
     int? size,
   ]) {
-    const tile = _TtShadowPlan._tile;
+    final tile = _tile;
     final r = set.draw.vertexResources;
     return DrawPlan(
       label: 'caster ${set.draw.label}',

@@ -609,8 +609,11 @@ they never need. Every other set draws with the form 0.
   in S2. Sets that the table gives the shipped light, such as the sky, cast nothing. Neither does a set with an emission
   of 2 or more, such as lava, whose shadow would be a dark rim beside the brightest thing of the scene.
   The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
-  starts to move, when the camera leaves its step of 16 units, and twice a second besides. A tool that draws one plan
-  alone sets `LookPasses.wholePlans`.
+  starts to move, when the camera leaves its step of 16 units, and once in 128 frames besides. The near map has two
+  layers of the same place. One holds what stands still around the camera and stays within a step of 2 units. The other
+  (`sun_moves`) holds the characters and what moves, new in every frame. A thing that moved counts as standing still
+  again after 30 frames at rest, as a large one that moves slowly has the same pose in single frames. The maps of the
+  lamps follow the same rules. A tool that draws one plan alone sets `LookPasses.wholePlans`.
 - **Shade.** The sky gives light by direction. The baked map tells how much of the sky a place sees and keeps a share of
   its own colour in the shade, which stands for bounce light. A place in the new sun leaves the map's own sun out.
 - **Leaves.** The depth of a place behind the first thing that the sun meets gives the light that falls through a crown.
@@ -633,7 +636,8 @@ they never need. Every other set draws with the form 0.
   a part of the baked light of the lamps too. A lamp behind the camera counts less for the budget, and one beside a
   character near the camera counts more. A lamp within 2.5 units of a light that the scene places does not light
   characters as far as `light.rig` leaves them the light of their rig. `relight.blocks_tint` gives all lamps of a scene
-  another colour, as the mine of Episode 1 has orange torches.
+  another colour, as the mine of Episode 1 has orange torches. Of the lamps on things that move only the first has a
+  shadow, as all its maps are new in every frame. In the attack on Redstonia four of them fly by at once.
 - **Levels of light.** The light of lamps on walls and on the ground has one value for a square of `light.lamp_cells`
   to a block (`litWideCells` in `bodies/lit_texels.glsl`), and its sum steps by `light.lamp_step` stops (`litLevel`), in
   S1 together with the baked light of lamps. The step has a short slope, as a flame that flickers would make texels jump
@@ -833,7 +837,9 @@ The passes at 3840 by 2160 are these.
 | `view_occlusion_depth` | half the view in a window of 1500 lines or more, else none | R32_FLOAT | One sample of the linear depth |
 | `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | half the view in such a window, else all of it | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
-| `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the sun's near map |
+| `sun_near`, `sun_moves` | 2048 by 2048, two layers, in a relit scene | R32_FLOAT with a D32 depth | What stands still around the camera, only when that or the step of the map changes, and what moves |
+| `sun_far` | 2048 by 2048 in a relit scene | R32_FLOAT with a D32 depth | What stands still in the set, only when that or the step of the map changes |
+| `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the place of the sun's near map, only when one of them or that place changes |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
 | `look.fogReach`, `look.fogReachWide` | one texel a column of the grid | R32_FLOAT, twice | The farthest depth that the view shows in a column, then the farthest of nine columns |

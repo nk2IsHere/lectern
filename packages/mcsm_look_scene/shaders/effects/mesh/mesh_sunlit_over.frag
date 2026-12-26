@@ -23,7 +23,7 @@ in vec4 v_tt_view;
 #include "bodies/four_lights_textures.glsl"
 #include "bodies/lit_types.glsl"
 #include "bodies/sunlit_textures.glsl"
-uniform texture2D sun_near;
+uniform texture2DArray sun_near;
 uniform texture2D sun_far;
 
 #include "bodies/four_lights.glsl"

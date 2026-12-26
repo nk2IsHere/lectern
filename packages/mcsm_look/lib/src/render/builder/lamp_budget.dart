@@ -26,6 +26,10 @@ mixin LampShare {
   /// Whether its light has no shadow in any case.
   bool get open => false;
 
+  /// Whether it is on a thing that moves. The maps around it are then new in
+  /// every frame, which costs as much as those of the whole scene once.
+  bool moves = false;
+
   /// Sets the score of a light of [reach] and [strength] in the view whose
   /// distance from the camera has the square [distance2].
   void rate(double reach, double strength, double distance2) {
@@ -105,9 +109,9 @@ final class LampPeople {
 
 /// Gives the [most] lights of [all] with the highest scores their goal and the
 /// first [shadows] of them a shadow. A light keeps the shadow that it has while
-/// it is among twice that number.
+/// it is among twice that number. Of those that move only the first has one.
 void chooseLamps(List<LampShare> all, int most, int shadows) {
-  var given = 0;
+  var given = 0, moving = 0;
   for (var n = 0; n < most; n++) {
     LampShare? best;
     for (var i = 0; i < all.length; i++) {
@@ -123,8 +127,10 @@ void chooseLamps(List<LampShare> all, int most, int shadows) {
     best.shadows =
         !best.open &&
         given < shadows &&
+        (!best.moves || moving == 0) &&
         (n < shadows || best.shadows && n < shadows * 2);
     if (best.shadows) given++;
+    if (best.shadows && best.moves) moving++;
   }
   for (var i = 0; i < all.length; i++) {
     if (all[i].goal == 0) all[i].shadows = false;

@@ -9,23 +9,43 @@ part of 'look_passes.dart';
 const _sunMaps = ['sun_near', 'sun_far'];
 const _sunDepths = ['sun_near_depth', 'sun_far_depth'];
 
+/// The pass of the second layer of the near map, which holds what moves. The
+/// first one holds what stands still and stays from frame to frame.
+const _sunMoves = 'sun_moves';
+const _nearLayers = 2;
+
 /// The maps as textures. Their size is the same at every render scale, thus
 /// their names have no tag.
-const _sunTextures = [TargetTexture('sun_near'), TargetTexture('sun_far')];
+const _sunTextures = [
+  TargetTexture('sun_near', layers: _nearLayers),
+  TargetTexture('sun_far'),
+];
 
 /// The texels across a map and half of its reach across the light in units
 /// of length. A block's texel covers 2.6 texels of the near map.
 const _sunTexels = 2048;
 const _sunReach = [24.0, 160.0];
 
-/// The far map keeps its place while the camera moves inside of a step of this
-/// many units.
-const _sunStep = 16.0;
+/// A map keeps its place while the camera moves inside of a step of this many
+/// units.
+const _sunSteps = [2.0, 16.0];
 
-/// A kept map is drawn in this many frames after a change and again after so
-/// many others. A plan that never reached the GPU thus leaves no old map for
-/// long.
-const _sunAgain = 3, _sunRests = 30;
+/// The sizes of the maps and of the depth beside each.
+const _sunSpecs = [
+  TargetSpec(_sunTexels, _sunTexels, 'R32_FLOAT', layers: _nearLayers),
+  TargetSpec(_sunTexels, _sunTexels, 'R32_FLOAT'),
+];
+const _sunDepthSpec = TargetSpec(
+  _sunTexels,
+  _sunTexels,
+  'D32_FLOAT_S8X24_UINT',
+);
+
+/// A kept map is drawn in this many frames after a change, once more in one of
+/// the [_sunSpread] frames after those and then once in [_sunRests]. A plan that
+/// never reached the GPU thus leaves no old map for long. A cut changes all maps
+/// at once, thus their later draws are in different frames.
+const _sunAgain = 2, _sunSpread = 8, _sunRests = 128;
 
 /// Half of the reach along the light. What stands farther towards the sun,
 /// such as painted mountains, casts nothing.
@@ -50,7 +70,11 @@ final class _Sunlit {
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
 
-  final maps = [for (final _ in _sunMaps) _SunMap()];
+  final maps = [_SunMap(_sunRests - 2), _SunMap(_sunRests - 1)];
+
+  /// The second layer of the near map and the panes in its place.
+  late final moves = _SunMap(_sunRests - 3, maps[0]);
+  late final panes = _SunMap(_sunRests - 4, maps[0]);
   final casters = _SunCasters();
   final lamps = _Lamps();
   final key = _KeyShadow();
@@ -62,8 +86,9 @@ final class _Sunlit {
 /// The look's surfaces with the light and the sky that they gave the shown
 /// scene last.
 final class _SunlitState {
-  /// The far map that the target holds.
-  static _SunMap? drawn;
+  /// The light whose maps the targets hold and the frame that had them last.
+  static _Sunlit? drawn;
+  static int drawnFrame = -2;
 
   SurfaceLook? surfaces;
   String? scene;
@@ -313,27 +338,42 @@ extension _TtSunlit on LookPasses {
     final casters = lit.casters..gather(agents);
     // alloc: the display steps are made each frame
     final passes = <PassPlan>[];
+    // A frame without these passes may have given their targets away.
+    final now = _slots.frame;
+    final held =
+        identical(_SunlitState.drawn, lit) &&
+        now == _SunlitState.drawnFrame + 1;
+    _SunlitState.drawn = lit;
+    _SunlitState.drawnFrame = now;
+    if (!held) lit.lamps.drawn.fillRange(0, _mostLampShadows, null);
+    var nearHeld = held;
     for (var k = 0; k < _sunMaps.length; k++) {
+      final map = lit.maps[k];
       final moved = _fitLight(
         lit.toward,
-        lit.maps[k],
+        map,
         _sunReach[k],
-        k == 1 ? _sunStep : 0,
+        _sunSteps[k],
         b,
         (6 + 3 * k) * 4,
         camera,
       );
       targets
-        ..[_sunMaps[k]] = _spec(_sunTexels, _sunTexels, 'R32_FLOAT')
-        ..[_sunDepths[k]] = _spec(
-          _sunTexels,
-          _sunTexels,
-          'D32_FLOAT_S8X24_UINT',
-        );
-      if (k == 1 && _holdsSun(lit.maps[k], casters, moved)) continue;
-      passes.add(_sunPass(lit, k, k == 1 ? lit.maps[k].casters : casters.sets));
+        ..[_sunMaps[k]] = _sunSpecs[k]
+        ..[_sunDepths[k]] = _sunDepthSpec;
+      final holds = held && !moved;
+      if (k == 0) nearHeld = holds;
+      _listSun(map, casters, k, still: true);
+      if (map.end(now, holds: holds)) {
+        passes.add(_sunPass(_sunMaps[k], map, k, 0));
+      }
     }
-    _glassMapInto(passes, lit, agents, targets);
+    final moves = lit.moves;
+    _listSun(moves, casters, 0, still: false);
+    if (moves.end(now, holds: nearHeld && moves.casters.isEmpty)) {
+      passes.add(_sunPass(_sunMoves, moves, 0, 1));
+    }
+    _glassMapInto(passes, lit.panes, agents, targets, holds: nearHeld);
     if (_keyPass(lit, frame, camera, targets) case final key?) passes.add(key);
     _takeLamps(lit, frame, camera);
     _lampPassesInto(passes, lit, targets);
@@ -342,19 +382,21 @@ extension _TtSunlit on LookPasses {
     return passes;
   }
 
-  /// Lists the sets of the far map [map] and returns true when the target still
-  /// holds it. [moved] is true when the map has another place. It holds what
-  /// stands still. What moves far away casts nothing, as the map would be new in
-  /// every frame.
-  bool _holdsSun(_SunMap map, _SunCasters from, bool moved) {
-    final sets = from.sets;
+  /// Lists the sets of [from] for the map [map], which has the place of the map
+  /// [k]. It holds the ones that stand [still] or the others. What rests outside
+  /// of its square casts nothing into it. A pose can lie far from the sphere of
+  /// its set, thus what moves is always listed. What moves far away casts
+  /// nothing, as the far map would be new in every frame.
+  void _listSun(_SunMap map, _SunCasters from, int k, {required bool still}) {
     map.begin();
+    final m = map.toNdc.storage, sets = from.sets, s = from.spheres;
     for (var i = 0; i < sets.length; i++) {
-      if (from.rests[i] == _SunCasters.still) map.take(sets[i]);
+      final at = 4 * i, rests = from.rests[i];
+      if ((rests == _SunCasters.still) != still) continue;
+      if (rests == 0 || _SunCasters.isIn(m, s, at, s[at + 3] / _sunReach[k])) {
+        map.take(sets[i]);
+      }
     }
-    final holds = !moved && identical(_SunlitState.drawn, map);
-    _SunlitState.drawn = map;
-    return !map.end(holds: holds);
   }
 
   /// Places [map] of the light in the direction [s] before the camera on whole
@@ -431,17 +473,17 @@ extension _TtSunlit on LookPasses {
     return x != m[12] || y != m[13] || z != m[14] || r != m[0];
   }
 
-  RenderPassPlan _sunPass(_Sunlit lit, int k, KeptList<_ShadowSet> casters) {
-    final name = _sunMaps[k], map = lit.maps[k];
-    _drawCasters(map, casters, _TtShadowPlan._maxCasters + k, _sunTexels);
-    if (map.colors == null) _sunTargets(map, k);
+  /// The pass [name] that draws [map] into the layer [layer] of the map [k].
+  RenderPassPlan _sunPass(String name, _SunMap map, int k, int layer) {
+    _drawCasters(map, map.casters, _TtShadowPlan._maxCasters + k, _sunTexels);
+    if (map.colors == null) _sunTargets(map, k, layer);
     return _pass(name, map.colors!, map.depth, map.draws, onces: map.onces);
   }
 
   // alloc-cold: once per light and map.
-  void _sunTargets(_SunMap map, int k) => map
+  void _sunTargets(_SunMap map, int k, int layer) => map
     ..colors = [
-      Attachment(_sunMaps[k], clear: const [1, 1, 1, 1]),
+      Attachment(_sunMaps[k], layer: layer, clear: const [1, 1, 1, 1]),
     ]
     ..depth = Attachment(_sunDepths[k], clearDepth: 1, clearStencil: 0);
 

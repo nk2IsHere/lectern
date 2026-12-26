@@ -35,6 +35,15 @@ void main() {
     expect((a.shadows, b.shadows), (false, true));
   });
 
+  test('of the lamps that move only the first has a shadow', () {
+    final all = [
+      for (final s in [5.0, 4.0, 3.0, 2.0]) _Lamp(s)..moves = s > 2.5,
+    ];
+    chooseLamps(all, 4, 4);
+    expect([for (final l in all) l.goal], [1, 1, 1, 1]);
+    expect([for (final l in all) l.shadows], [true, false, false, true]);
+  });
+
   test('a lamp fades at the border and shows at once in a new view', () {
     final l = _Lamp(1)..goal = 1;
     expect(fadeLamp(l, 0.1, snap: false), isTrue);

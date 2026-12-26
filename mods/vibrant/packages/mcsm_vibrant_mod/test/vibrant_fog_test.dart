@@ -73,7 +73,7 @@ class _Frames {
         ..light.list = null
         ..light.sunMaps = _maps
         ..light.lamps = _lights
-        ..[FrameInput.sunNear] = const TargetTexture('near')
+        ..[FrameInput.sunNear] = const TargetTexture('near', layers: 2)
         ..[FrameInput.sunFar] = const TargetTexture('far')
         ..[FrameInput.lampShadows] = const TargetTexture('lamps', layers: 96);
     }

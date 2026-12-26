@@ -35,8 +35,6 @@ final class _OverState {
   final mirrors = Expando<Map<String, TextureRef>>('mirrors');
   final draws = <DrawPlan>[];
 
-  final paneDraws = KeptList<DrawPlan>();
-  final paneOnces = KeptList<_DrawOnce>();
   final sets = Expando<Map<String, TextureRef>>('over textures');
   final samplers = Expando<Map<int, SamplerState>>('over samplers');
   final twins = Expando<DrawPlan>('mirror twin');
@@ -317,10 +315,11 @@ extension _TtOver on LookPasses {
   /// for the near map of [lit].
   void _glassMapInto(
     List<PassPlan> passes,
-    _Sunlit lit,
+    _SunMap map,
     List<_ShadowAgent> agents,
-    Map<String, TargetSpec> targets,
-  ) {
+    Map<String, TargetSpec> targets, {
+    required bool holds,
+  }) {
     targets
       ..[_sunGlass] = _spec(_sunTexels, _sunTexels, 'R16G16B16A16_FLOAT')
       ..[_sunGlassDepth] = _spec(
@@ -328,26 +327,25 @@ extension _TtOver on LookPasses {
         _sunTexels,
         'D32_FLOAT_S8X24_UINT',
       );
-    final map = lit.maps[0];
-    final draws = _over.paneDraws..clear(), onces = _over.paneOnces..clear();
+    map.begin();
+    var rests = holds;
     for (var ai = 0; ai < agents.length; ai++) {
       final panes = agents[ai].panes;
       for (var i = 0; i < panes.length; i++) {
-        final m = _casterDraw(
-          panes[i],
-          _TtShadowPlan._maxCasters,
-          0,
-          0,
-          map.toNdc,
-          map.eye,
-          size: _sunTexels,
-        );
-        draws.add(m.draw!);
-        onces.add(m.once = _onceKept(m.draw!, m.once));
+        map.take(panes[i]);
+        if (!agents[ai].rests) rests = false;
       }
     }
+    if (!map.end(_slots.frame, holds: rests)) return;
+    _drawCasters(map, map.casters, _TtShadowPlan._maxCasters, _sunTexels);
     passes.add(
-      _pass(_sunGlass, _glassMapColours, _glassMapDepth, draws, onces: onces),
+      _pass(
+        _sunGlass,
+        _glassMapColours,
+        _glassMapDepth,
+        map.draws,
+        onces: map.onces,
+      ),
     );
   }
 

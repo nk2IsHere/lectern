@@ -86,14 +86,17 @@ final class _AgentMemo {
   _AgentSets? agentSets;
   int poseVersion = -1;
 
+  /// [_AgentWalk.unrest] of the last frame.
+  int unrest = 0;
+
   /// The view's camera stamp and the agent's exclusion of the last view test
   /// with its answer.
   int viewStamp = -1;
   bool excluded = false, lastInView = false;
 
   /// Notes the [sets], the view's [stamp], the [pose] version, the
-  /// exclusion [out] and the view test's answer [inView] that this frame
-  /// found [a] under.
+  /// exclusion [out], the view test's answer [inView] and the [unrest] that this
+  /// frame found [a] under.
   void found(
     SceneAgent a,
     _AgentSets sets,
@@ -101,7 +104,9 @@ final class _AgentMemo {
     int pose, {
     required bool out,
     required bool inView,
+    required int unrest,
   }) {
+    this.unrest = unrest;
     agent = a;
     agentSets = sets;
     poseVersion = pose;

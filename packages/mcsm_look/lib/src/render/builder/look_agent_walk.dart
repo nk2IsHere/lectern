@@ -22,6 +22,12 @@ final class _AgentWalk {
   /// no frame drew yet counts as such.
   bool rests = false;
 
+  /// The frames for which an agent that moved still counts as a moving one. A
+  /// large thing that moves slowly has the same pose in single frames, and a
+  /// map that holds it only then would be drawn anew each time.
+  int unrest = 0;
+  static const _settles = 30;
+
   /// Each object's lighting as solved, and whether the lightings are those
   /// that the memo's kept sets hold.
   // alloc: once per walk record
@@ -131,6 +137,13 @@ extension _TtAgentWalk on LookPasses {
     final given = _boundRows(bounds);
     if (!still && !placed || given) _placeBounds(a, sets, bounds);
     if (!still && !placed && posed) memo.world.setAll(0, a.world);
+    final rests =
+        memo == null ||
+        still ||
+        (a.bones == null
+            ? _TtAgentDraws._sameWorld(memo.world, a.world)
+            : placed && poseHeld);
+    final before = memo?.unrest ?? 0;
     w
       ..agent = a
       ..excluded = excluded
@@ -142,12 +155,12 @@ extension _TtAgentWalk on LookPasses {
       ..moved = moved
       ..placed = placed
       ..poseHeld = poseHeld
-      ..rests =
-          memo == null ||
-          still ||
-          (a.bones == null
-              ? _TtAgentDraws._sameWorld(memo.world, a.world)
-              : placed && poseHeld)
+      ..rests = rests
+      ..unrest = !rests
+          ? _AgentWalk._settles
+          : before > 0
+          ? before - 1
+          : 0
       ..pose = pose
       ..bounds = bounds;
   }

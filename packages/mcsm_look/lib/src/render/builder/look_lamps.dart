@@ -148,7 +148,7 @@ final class _Lamps {
   /// for, and the faces.
   final slots = List<_Lamp?>.filled(_mostLampShadows, null);
   final drawn = List<_Lamp?>.filled(_mostLampShadows, null);
-  final faces = [for (var k = 0; k < _lampLayers; k++) _SunMap()];
+  final faces = [for (var k = 0; k < _lampLayers; k++) _SunMap(k)];
 
   final cut = CameraCut();
   final people = LampPeople();
@@ -273,7 +273,7 @@ extension _TtLamps on LookPasses {
         final w = walks[i], look = w.look;
         final lamps = _lampsOf(w.agent, look, w.kept, surfaces);
         for (var k = 0; k < lamps.length; k++) {
-          final lamp = lamps[k];
+          final lamp = lamps[k]..moves = w.unrest > 0;
           // A beam grows by the scale of its agent.
           final grows = lamp.follows && !identical(lamp.hueOf, look);
           if (!lamp.placed || !w.rests || grows) {
@@ -492,7 +492,7 @@ extension _TtLamps on LookPasses {
     _Sunlit lit,
     Map<String, TargetSpec> targets,
   ) {
-    final l = lit.lamps;
+    final l = lit.lamps, now = _slots.frame;
     final most = _shadowsOf(_sunlitState.surfaces!);
     targets
       ..[_lampShadows] = const TargetSpec(
@@ -527,7 +527,7 @@ extension _TtLamps on LookPasses {
           if (fresh) _fitFace(lamp, f, map, l.wide);
           // The map of what moves is new in every frame.
           final holds = !fresh && (m == 0 || map.casters.isEmpty);
-          if (map.end(holds: holds)) passes.add(_facePass(k, map));
+          if (map.end(now, holds: holds)) passes.add(_facePass(k, map));
         }
       }
     }

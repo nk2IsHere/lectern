@@ -141,9 +141,25 @@ extension _TtAgentDraws on LookPasses {
           meshBounds,
         );
         _memos.set(a, 0, m);
-        m.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
+        m.found(
+          a,
+          kept,
+          _viewStamp,
+          pose,
+          out: excluded,
+          inView: inView,
+          unrest: w.unrest,
+        );
       } else {
-        memo?.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
+        memo?.found(
+          a,
+          kept,
+          _viewStamp,
+          pose,
+          out: excluded,
+          inView: inView,
+          unrest: w.unrest,
+        );
       }
       return;
     }
@@ -169,7 +185,15 @@ extension _TtAgentDraws on LookPasses {
     // hold the objects' [Lit] rows bit for bit.
     final sameLit =
         memo != null && (litHeld || _litRowsHeld(bounds, memo.stamp));
-    memo?.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
+    memo?.found(
+      a,
+      kept,
+      _viewStamp,
+      pose,
+      out: excluded,
+      inView: inView,
+      unrest: w.unrest,
+    );
     // Equal lighting from other objects makes them the kept ones.
     if (sameLit && !litHeld) _holdLit(bounds, solved, memo.stamp, copy: false);
     // Each of still, posed and moved holds only with a memo.
@@ -545,7 +569,15 @@ extension _TtAgentDraws on LookPasses {
     _memos.set(a, 0, made);
     // Held lighting stays in place. Other lighting is copied.
     _holdLit(bounds, solved, made.stamp, copy: !litHeld);
-    made.found(a, kept, _viewStamp, pose, out: excluded, inView: inView);
+    made.found(
+      a,
+      kept,
+      _viewStamp,
+      pose,
+      out: excluded,
+      inView: inView,
+      unrest: w.unrest,
+    );
   }
 }
 

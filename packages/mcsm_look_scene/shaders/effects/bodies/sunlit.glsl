@@ -101,6 +101,12 @@ SunlitValues sunlitValues() {
   return v;
 }
 
+// The depth of the near map at the texel [at]. It has a layer for what stands
+// still and one for what moves.
+float sunlitNear(ivec2 at) {
+  return min(texelFetch(sun_near, ivec3(at, 0), 0).x, texelFetch(sun_near, ivec3(at, 1), 0).x);
+}
+
 // How far the place [p] off the side [n] is behind the first thing that the
 // sun meets, as a share of the depth of the maps and 0 in the sun. It is from
 // the near map where that holds the place.
@@ -109,7 +115,7 @@ float sunlitBehind(vec3 p, vec3 n) {
   vec4 at = vec4(p + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
   vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
   if (all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)))) {
-    return max(place.z - texelFetch(sun_near, ivec2(place.xy), 0).x, 0.0);
+    return max(place.z - sunlitNear(ivec2(place.xy)), 0.0);
   }
   at.xyz = p + n * max(0.03, 1.5 * sunlit.maps.z);
   place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
@@ -259,12 +265,10 @@ float sunlitSkin(float soft) {
 // The parts of a character's texel at the depth [z] of a map that are in the
 // light. In y things farther away than a character is large count alone, such
 // as a tree. [at] is the place in texels of the map, whose compares blend
-// between the texels.
-vec2 sunlitClear(texture2D map, vec2 at, float z) {
-  ivec2 to = ivec2(floor(at - 0.5));
+// between the texels. [first] has the depths of the four texels around it, those
+// of the first row first.
+vec2 sunlitClear(vec4 first, vec2 at, float z) {
   vec2 part = fract(at - 0.5);
-  vec4 first = vec4(texelFetch(map, to, 0).x, texelFetch(map, to + ivec2(1, 0), 0).x,
-                    texelFetch(map, to + ivec2(0, 1), 0).x, texelFetch(map, to + ivec2(1, 1), 0).x);
   vec4 weight = vec4((1.0 - part.x) * (1.0 - part.y), part.x * (1.0 - part.y), (1.0 - part.x) * part.y, part.x * part.y);
   return vec2(dot(step(z - 0.0002, first), weight), dot(step(z - 1.0 / sunlit.leaves.y, first), weight));
 }
@@ -280,13 +284,19 @@ float sunlitSoft(LitGrid g, vec3 p, vec3 n) {
     vec4 at = vec4(q + n * max(0.03, 1.5 * sunlit.maps.y), 1.0);
     vec3 place = vec3(dot(at, sunlit.near[0]), dot(at, sunlit.near[1]), dot(at, sunlit.near[2]));
     if (all(greaterThan(place.xy, vec2(2.0))) && all(lessThan(place.xy, vec2(across - 2.0)))) {
-      open += sunlitClear(sun_near, place.xy, place.z);
+      ivec2 to = ivec2(floor(place.xy - 0.5));
+      open += sunlitClear(vec4(sunlitNear(to), sunlitNear(to + ivec2(1, 0)), sunlitNear(to + ivec2(0, 1)), sunlitNear(to + ivec2(1, 1))),
+                          place.xy, place.z);
       continue;
     }
     at.xyz = q + n * max(0.03, 1.5 * sunlit.maps.z);
     place = vec3(dot(at, sunlit.far[0]), dot(at, sunlit.far[1]), dot(at, sunlit.far[2]));
     bool outside = any(lessThan(place.xy, vec2(2.0))) || any(greaterThan(place.xy, vec2(across - 2.0)));
-    open += outside ? vec2(1.0) : sunlitClear(sun_far, place.xy, place.z);
+    ivec2 to = ivec2(floor(place.xy - 0.5));
+    open += outside ? vec2(1.0)
+                    : sunlitClear(vec4(texelFetch(sun_far, to, 0).x, texelFetch(sun_far, to + ivec2(1, 0), 0).x,
+                                       texelFetch(sun_far, to + ivec2(0, 1), 0).x, texelFetch(sun_far, to + ivec2(1, 1), 0).x),
+                                  place.xy, place.z);
   }
   open /= float(LIT_PARTS);
   return open.y * sunlitSkin(open.x);
