@@ -1,3 +1,5 @@
+#include "bodies/half.glsl"
+
 // The values of a pixel that lit_light.glsl lights.
 struct LitMaterial {
   // The side of the block, the normal of the highlights and the one of the
@@ -37,11 +39,11 @@ struct LitMaterial {
 struct LitGrid {
   vec2 at;
   vec2 texel;
-  vec3 u;
-  vec3 v;
+  half3 u;
+  half3 v;
   // The way in texels to the next pixel of each direction and the longer one
-  vec2 dx;
-  vec2 dy;
+  half2 dx;
+  half2 dy;
   float footprint;
   // The result of litTurned for this pixel
   float turned;
@@ -77,13 +79,14 @@ LitGrid litGridAt(vec2 uv, vec2 size, vec3 p) {
   LitGrid g;
   g.texel = 1.0 / size;
   g.at = litUpper(uv) * size;
-  g.dx = dFdx(g.at);
-  g.dy = dFdy(g.at);
-  g.turned = litTurned(g.at, size, g.dx, g.dy);
+  vec2 dx = dFdx(g.at), dy = dFdy(g.at);
+  g.turned = litTurned(g.at, size, dx, dy);
+  g.dx = half2(dx);
+  g.dy = half2(dy);
   vec3 px = dFdx(p), py = dFdy(p);
-  g.u = (px * g.dy.y - py * g.dx.y) * g.turned;
-  g.v = (py * g.dx.x - px * g.dy.x) * g.turned;
-  g.footprint = max(length(g.dx), length(g.dy));
+  g.u = half3((px * dy.y - py * dx.y) * g.turned);
+  g.v = half3((py * dx.x - px * dy.x) * g.turned);
+  g.footprint = max(length(dx), length(dy));
   return g;
 }
 
@@ -112,12 +115,12 @@ const vec2 LIT_AROUND[9] = vec2[9](vec2(0.0), vec2(1.25, 0.0), vec2(-1.25, 0.0),
 // middle on which it is. A place of an even slope is in the middle and keeps its
 // own. In [hue] is the mean of the places on its side, as the colours of the map
 // have the noise of their compression.
-vec3 litHardLight(vec3 light[9], out vec3 hue) {
-  const vec3 grey = vec3(0.3, 0.59, 0.11);
-  vec3 dark = light[0], bright = light[0];
-  float here = dot(light[0], grey), least = here, most = here;
+half3 litHardLight(half3 light[9], out half3 hue) {
+  const half3 grey = half3(0.3, 0.59, 0.11);
+  half3 dark = light[0], bright = light[0];
+  half1 here = dot(light[0], grey), least = here, most = here;
   for (int i = 1; i < 9; i++) {
-    float l = dot(light[i], grey);
+    half1 l = dot(light[i], grey);
     if (l < least) {
       least = l;
       dark = light[i];
@@ -127,12 +130,13 @@ vec3 litHardLight(vec3 light[9], out vec3 hue) {
       bright = light[i];
     }
   }
-  float range = most - least, edge = smoothstep(0.15, 0.4, range / max(most, 0.0001));
-  float side = smoothstep(0.4, 0.6, (here - least) / max(range, 0.0001));
-  hue = vec3(0.0);
+  float range = most - least;
+  half1 edge = half1(smoothstep(0.15, 0.4, range / max(most, 0.0001)));
+  half1 side = half1(smoothstep(0.4, 0.6, (here - least) / max(range, 0.0001)));
+  hue = half3(0.0);
   for (int i = 0; i < 9; i++) {
     float l = (dot(light[i], grey) - least) / max(range, 0.0001);
-    hue += light[i] * mix(1.0, 1.0 - abs(step(0.5, l) - side), edge);
+    hue += half3(light[i] * mix(1.0, 1.0 - abs(step(0.5, l) - side), edge));
   }
   return mix(light[0], mix(dark, bright, side), edge);
 }

@@ -39,14 +39,14 @@ uint lampsAt(float away) {
 }
 
 struct LampSum {
-  vec3 light;
-  vec3 specular;
+  half3 light;
+  half3 specular;
   // The share of the baked light of lamps that these ones stand for
-  float cover;
+  half1 cover;
   // The share of them that a character hides
-  float hidden;
+  half1 hidden;
   // The brightness on a side without relief, for the level of the light
-  float flatLight;
+  half1 flatLight;
 };
 
 // The share of the light of the lamp [i] that a place [d] away from it on the
@@ -113,16 +113,16 @@ vec2 lampSeen(int i, vec3 d, vec3 dx, vec3 dy, vec3 side, bool character) {
 // alone where they are 0. A character has the sides of its texel there and the
 // levels of its own shadows. The light itself is that of the place [lit], the
 // middle of a larger cell. [away] is the depth of the pixel in the view.
-LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, vec3 soft, vec3 normal, vec3 toEye, vec3 f0, float roughness, bool character) {
+LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, half3 soft, half3 normal, vec3 toEye, half3 f0, float roughness, bool character) {
   // The rig of a character has the light of the lamps that the scene has a
   // light for, as far as that is not turned down.
   float beside = character ? 1.0 - min(sunlit.rig.x, 1.0) : 1.0;
-  LampSum sum = LampSum(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0);
+  LampSum sum = LampSum(half3(0.0), half3(0.0), half1(0.0), half1(0.0), half1(0.0));
   // A glowing block is larger than a point, whose highlight would be a star. One
   // on a rough side is less than a hundredth of the light there.
   float gleam = 0.12 * (1.0 - smoothstep(0.6, 0.8, roughness));
   uint bits = lampsAt(away);
-  float bare = 1.0, clear = 1.0;
+  half1 bare = half1(1.0), clear = half1(1.0);
   while (bits != 0u) {
     int i = findLSB(bits);
     bits &= bits - 1u;
@@ -150,15 +150,15 @@ LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, v
     float front = dot(l, side), strength = near * near * (0.4 + 3.0 * near * near * near) * cone * smoothstep(0.0, 0.05, front);
     if ((kind & 2u) != 0u) strength *= beside;
     if (strength <= 0.0) {
-      bare *= 1.0 - 0.4 * cover;
+      bare = half1(bare * (1.0 - 0.4 * cover));
       continue;
     }
     vec2 seen = lampSeen(i, p - glowing.at[i].xyz, dx, dy, side, character);
     float open = seen.x;
-    clear *= 1.0 - seen.y * cover;
+    clear = half1(clear * (1.0 - seen.y * cover));
     // A place in a lamp's shadow keeps more of the baked light, unless a
     // character throws it. The maps have the shadows of what stands still.
-    bare *= 1.0 - cover * mix(0.4, 1.0, max(open, seen.y));
+    bare = half1(bare * (1.0 - cover * mix(0.4, 1.0, max(open, seen.y))));
     // A wall keeps a lamp from a character. The own hair and arms take a part of
     // its light, which leaves a face readable.
     if (character) open = max(open + 0.88 * seen.y, 0.0) * sunlitSkin(1.0 - seen.y);
@@ -168,11 +168,11 @@ LampSum sunlitLamps(float away, vec3 p, vec3 lit, vec3 dx, vec3 dy, vec3 side, v
     light /= 1.0 + 0.35 * max(light.r, max(light.g, light.b));
     // A lamp on a wall lights the wall around it too, as its flame is no
     // point and the room sends light back.
-    sum.light += light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4);
-    sum.flatLight += dot(light, vec3(0.3, 0.59, 0.11)) * mix(clamp(front, 0.0, 1.0), 1.0, 0.4);
-    if (gleam > 0.0) sum.specular += gleam * light * sunlitHighlight(f0, roughness, normal, toEye, l);
+    sum.light += half3(light * mix(clamp(dot(l, soft), 0.0, 1.0), 1.0, 0.4));
+    sum.flatLight += half1(dot(light, vec3(0.3, 0.59, 0.11)) * mix(clamp(front, 0.0, 1.0), 1.0, 0.4));
+    if (gleam > 0.0) sum.specular += half3(gleam * light * sunlitHighlight(f0, roughness, normal, toEye, l));
   }
-  sum.cover = 1.0 - bare;
-  sum.hidden = 1.0 - clear;
+  sum.cover = half1(1.0 - bare);
+  sum.hidden = half1(1.0 - clear);
   return sum;
 }

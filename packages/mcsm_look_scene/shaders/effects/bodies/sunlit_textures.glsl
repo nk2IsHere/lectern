@@ -93,15 +93,15 @@ void diffusePair(vec2 a, vec2 b, out vec4 first, out vec4 second) {
     step = 1.0 / vec2(textureSize(sampler2DArray(table, light_map_S), 0).xy); \
     for (int i = 0; i < 9; i++) { \
       vec4 c = textureLod(sampler2DArray(table, light_map_S), vec3(at + LIT_AROUND[i] * step, layer), 0.0); \
-      light[i] = c.rgb * c.a; \
+      light[i] = half3(c.rgb * c.a); \
     } \
     break;
 
-void lightAround(vec2 at, out vec3 light[9]) {
+void lightAround(vec2 at, out half3 light[9]) {
   uint word = pulledMaterials.data[vPulledMaterial.z + 0u][1];
   float layer = float(word & 65535u);
   vec2 step;
-  for (int i = 0; i < 9; i++) light[i] = vec3(0.0);
+  for (int i = 0; i < 9; i++) light[i] = half3(0.0);
   switch (word >> 16) {
     SUNLIT_LIGHT(0u, pulledTable0)
     SUNLIT_LIGHT(1u, pulledTable1)

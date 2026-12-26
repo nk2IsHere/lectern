@@ -247,11 +247,11 @@ void main() {
   vec2 size = vec2(textureSize(Sampler_sMaterialInput1, 0).xy);
   grid.texel = 1.0 / size;
   grid.at = colourAt * size;
-  grid.dx = dFdx(grid.at);
-  grid.dy = dFdy(grid.at);
+  grid.dx = half2(dFdx(grid.at));
+  grid.dy = half2(dFdy(grid.at));
   grid.footprint = 1.0;
   grid.turned = 0.0;
-  grid.u = grid.v = vec3(0.0);
+  grid.u = grid.v = half3(0.0);
   LitMaterial m;
   m.side = side;
   m.normal = texelNormal;

@@ -4,6 +4,8 @@
 // surface. It needs the block Probes, whose voxelOrigin and voxelCounts place
 // the cells. A surface reads the look's own numbers in the place of the rows
 // that turn the rays of the probes.
+#include "bodies/half.glsl"
+
 const int SIDES_ROW = 2048;
 
 // rgb the hue of the sky's light at the brightness 1 and w the share by which a
@@ -41,11 +43,10 @@ int sideOf(ivec3 c, int k) {
 // surface sees.
 vec4 sideLight(vec3 p, vec3 n, out float sky) {
   vec3 at = (p - cb4.voxelOrigin.xyz) / cb4.voxelOrigin.w - n * 0.3;
-  vec4 all = vec4(0.0);
-  float asked = 0.0;
-  sky = 0.0;
+  half4 all = half4(0.0);
+  half1 asked = half1(0.0), seen = half1(0.0);
   for (int axis = 0; axis < 3; axis++) {
-    float facing = n[axis] * n[axis];
+    half1 facing = half1(n[axis] * n[axis]);
     if (facing < 0.02) continue;
     asked += facing;
     int k = axis * 2 + (n[axis] < 0.0 ? 1 : 0);
@@ -54,8 +55,8 @@ vec4 sideLight(vec3 p, vec3 n, out float sky) {
     ivec3 c = ivec3(floor(at));
     c[u] = int(floor(to.x));
     c[v] = int(floor(to.y));
-    vec4 scene = vec4(0.0);
-    float open = 0.0;
+    half4 scene = half4(0.0);
+    half1 open = half1(0.0);
     // The reads of one kind come together, as they would else wait for each
     // other. A cell without the side adds nothing.
     int found[4];
@@ -68,19 +69,19 @@ vec4 sideLight(vec3 p, vec3 n, out float sky) {
     for (int i = 0; i < 4; i++) {
       int side = max(found[i], 0);
       ivec2 texel = ivec2(side % SIDES_ROW, side / SIDES_ROW);
-      vec4 light = texelFetch(giSides, texel, 0);
+      half4 light = half4(texelFetch(giSides, texel, 0));
       vec2 near = mix(1.0 - part, part, vec2(i & 1, i >> 1));
-      float w = found[i] < 0 || light.w < 0.5 ? 0.0 : near.x * near.y;
+      half1 w = half1(found[i] < 0 || light.w < 0.5 ? 0.0 : near.x * near.y);
 #if LIGHTMAP
-      light.rgb = max(light.rgb - texelFetch(giSidesLamps, texel, 0).rgb, vec3(0.0));
+      light.rgb = half3(max(light.rgb - texelFetch(giSidesLamps, texel, 0).rgb, vec3(0.0)));
 #endif
-      scene += vec4(light.rgb, 1.0) * w;
-      open += (light.w - 1.0) * w;
+      scene += half4(light.rgb, half1(1.0)) * w;
+      open += (light.w - half1(1.0)) * w;
     }
     if (scene.w <= 0.01) continue;
-    all += vec4(scene.rgb / scene.w, 1.0) * facing;
-    sky += open / scene.w * facing;
+    all += half4(scene.rgb / scene.w, half1(1.0)) * facing;
+    seen += open / scene.w * facing;
   }
-  sky /= max(all.w, 0.01);
-  return all.w > 0.0 ? vec4(all.rgb / all.w, min(all.w / asked, 1.0)) : vec4(0.0);
+  sky = seen / max(all.w, 0.01);
+  return all.w > 0.0 ? vec4(all.rgb / all.w, min(float(all.w / asked), 1.0)) : vec4(0.0);
 }

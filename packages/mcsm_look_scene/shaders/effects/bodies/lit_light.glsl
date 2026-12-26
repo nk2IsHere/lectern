@@ -201,7 +201,7 @@ vec4 litKeyShadow(LitGrid g, LitCells cells, vec3 position, vec3 side, vec3 toX,
     vec3 place = litPlace(g, cells, position, 0);
     // The parts of the texel each take one compare.
     LitGrid still = g;
-    still.u = still.v = vec3(0.0);
+    still.u = still.v = half3(0.0);
     float far = 0.0;
     for (int i = 0; i < LIT_PARTS; i++) {
       far += litHardShadow(still, cells, litTexelAt(g, place, litPart(i) / cells.per) + LightEnv.sLightEnvKeyDirection, vec3(0.0), true).w;
@@ -406,10 +406,10 @@ void litCin(LitMaterial m, vec4 colour, vec4 shape, vec4 direction, vec3 toEye, 
 vec3 litLightmap(LitGrid g, vec3 normal) {
   vec2 way = litWay(g, litToMiddle(g)), uv = lightUv.xy + dFdx(lightUv.xy) * way.x + dFdy(lightUv.xy) * way.y;
   vec2 step = 1.0 / vec2(textureSize(Sampler_sLightMap0, 0).xy);
-  vec3 light[9], hue;
+  half3 light[9], hue;
   for (int i = 0; i < 9; i++) {
     vec4 c = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv + LIT_AROUND[i] * step, 0.0), 0.0);
-    light[i] = c.rgb * (c.a * 6.0);
+    light[i] = half3(c.rgb * (c.a * 6.0));
   }
   vec3 base = litHardLight(light, hue);
   vec4 sh = textureLod(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 1.0), 0.0) * 2.0 - 1.0;

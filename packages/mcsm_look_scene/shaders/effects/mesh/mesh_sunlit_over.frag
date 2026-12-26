@@ -142,7 +142,7 @@ void main() {
   vec4 around = aroundHere(side, lit);
   vec3 cell = flatness > 0.5 ? vec3(from.x, p.y, from.z) : p;
   float open = dot(l, side) > 0.0 ? sunlitMap(cell, side) : 0.0;
-  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, side, texelNormal, toEye, vec3(0.02), v.roughness, false);
+  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, half3(side), half3(texelNormal), toEye, half3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   light = sunlitShoulder(light);
   float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
@@ -246,7 +246,7 @@ void main() {
   vec3 albedo = toLight(d.rgb * materialRow(M_DIFFUSE_COLOR).rgb);
   vec4 around = aroundHere(side, lit);
   float open = dot(l, side) > 0.0 ? sunlitShadow(g, per, p, side) : 0.0;
-  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, side, normal, toEye, vec3(f0), 0.1, false);
+  LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, half3(side), half3(normal), toEye, half3(f0), 0.1, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   // A side mirrors in one flat direction with one ray for each texel, as a
@@ -294,7 +294,7 @@ void main() {
   // is never smooth enough for more, other than metal, glass and gems. A row of
   // windows at a flat angle would show torn pieces of the scene between their
   // frames.
-  float metal = step(0.3, v.metalness), faces = dot(side, toEye);
+  float metal = step(0.3, float(v.metalness)), faces = dot(side, toEye);
   vec2 until = mix(vec2(0.3, 0.4), vec2(0.55, 0.75), metal);
   float drawn = (1.0 - smoothstep(until.x, until.y, roughness)) * max(metal, smoothstep(0.1, 0.35, faces)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
   if (drawn <= 0.0 || faces <= 0.0) discard;

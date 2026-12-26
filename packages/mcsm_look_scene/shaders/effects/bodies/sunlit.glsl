@@ -72,32 +72,32 @@ vec3 toScreen(vec3 light) {
 // members of MaterialParams that the shipped programs leave out
 // (mcsm_look's look_sunlit.dart, whose layout a test keeps equal).
 struct SunlitValues {
-  float brightRoughness;
-  float darkRoughness;
-  float metalness;
-  float subsurface;
-  float emissive;
-  float from;
-  float relief;
+  half1 brightRoughness;
+  half1 darkRoughness;
+  half1 metalness;
+  half1 subsurface;
+  half1 emissive;
+  half1 from;
+  half1 relief;
   bool character;
   // The share of the light of glowing blocks
-  float lamplight;
-  vec2 range;
+  half1 lamplight;
+  half2 range;
 };
 
 SunlitValues sunlitValues() {
   uint a = uint(materialRow(M_FOG_PARAMS).z), b = uint(materialRow(M_FOG_PARAMS).w), c = uint(materialRow(M_DIFFUSE_COLOR).w);
   SunlitValues v;
-  v.brightRoughness = float(a & 255u) / 255.0;
-  v.darkRoughness = float((a >> 8u) & 255u) / 255.0;
-  v.metalness = float((a >> 16u) & 127u) / 127.0;
-  v.subsurface = float(b & 127u) / 127.0;
-  v.emissive = float((b >> 7u) & 255u) / 255.0 * 8.0;
-  v.from = float((b >> 15u) & 31u) / 31.0;
-  v.relief = float(c & 31u) / 31.0 * 3.0;
+  v.brightRoughness = half1(float(a & 255u) / 255.0);
+  v.darkRoughness = half1(float((a >> 8u) & 255u) / 255.0);
+  v.metalness = half1(float((a >> 16u) & 127u) / 127.0);
+  v.subsurface = half1(float(b & 127u) / 127.0);
+  v.emissive = half1(float((b >> 7u) & 255u) / 255.0 * 8.0);
+  v.from = half1(float((b >> 15u) & 31u) / 31.0);
+  v.relief = half1(float(c & 31u) / 31.0 * 3.0);
   v.character = (c & 32u) != 0u;
-  v.lamplight = float((c >> 6u) & 15u) / 15.0;
-  v.range = vec2(materialRow(M_AUX).w, materialRow(M_SPEC_COLOR).w);
+  v.lamplight = half1(float((c >> 6u) & 15u) / 15.0);
+  v.range = half2(materialRow(M_AUX).w, materialRow(M_SPEC_COLOR).w);
   return v;
 }
 
