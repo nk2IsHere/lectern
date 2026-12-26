@@ -15,7 +15,9 @@ final class _ViewOcclusionState {
   /// The names of the targets, of their attachments and of the textures of the
   /// tag [tag].
   String? tag;
-  List<Attachment> raw = const [], colour = const [], half = const [];
+  List<Attachment> raw = const [], colour = const [];
+  List<List<Attachment>> half = const [];
+  List<Map<String, TextureRef>> halfSources = const [];
   Map<String, TextureRef> depth = const {}, source = const {};
   Map<String, TextureRef> halved = const {};
   int width = 0, height = 0, scale = 0;
@@ -62,16 +64,17 @@ extension _TtViewOcclusion on LookPasses {
     final all = _context.passes, at = all.length;
     final halves = scale > 1;
     if (halves) {
-      _context
-        ..target(o.half[0].target, o.halfSize!)
-        ..screenOf(
-          ViewOcclusion.half,
+      _context.target(o.half[0][0].target, o.halfSize!);
+      for (var k = 0; k < ViewOcclusion.halves.length; k++) {
+        _context.screenOf(
+          ViewOcclusion.halves[k],
           'post/screen.vert',
           ViewOcclusion.halving,
-          colors: o.half,
-          textures: o.depth,
+          colors: o.half[k],
+          textures: o.halfSources[k],
           samplers: const {},
         );
+      }
     }
     _context
       ..target(o.raw[0].target, o.size!)
@@ -109,11 +112,18 @@ extension _TtViewOcclusion on LookPasses {
     ..colour = [
       Attachment(_n(_viewOpen), clear: const [1, 1, 1, 1]),
     ]
-    ..half = [
-      Attachment(_n(ViewOcclusion.half), clear: const [1, 1, 1, 1]),
-    ]
+    ..half = ViewOcclusion.coloursOf(_n(ViewOcclusion.half))
+    ..halfSources = ViewOcclusion.sourcesOf(
+      _n(ViewOcclusion.half),
+      _tex('linear_depth'),
+    )
     ..depth = {'depth': _tex('linear_depth')}
-    ..halved = {'depth': _tex(ViewOcclusion.half)}
+    ..halved = {
+      'depth': TargetTexture(
+        _n(ViewOcclusion.half),
+        mips: ViewOcclusion.halves.length,
+      ),
+    }
     ..source = {'source': _tex(ViewOcclusion.raw)};
 
   // alloc-cold: a change of the view's size.

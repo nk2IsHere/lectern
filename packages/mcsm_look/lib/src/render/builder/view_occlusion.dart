@@ -17,6 +17,9 @@ abstract final class ViewOcclusion {
 
   /// The depth of a view whose passes have half of its size.
   static const half = 'view_occlusion_depth', halving = 'post/half_depth.frag';
+
+  /// The passes of the levels of [half].
+  static const halves = [half, '$half 1', '$half 2', '$half 3'];
   static const program = 'post/view_occlusion.frag';
   static const blur = 'post/view_occlusion_blur.frag';
 
@@ -39,16 +42,40 @@ abstract final class ViewOcclusion {
   // alloc-cold: a change of the view's size.
   /// The target of a view of [width] by [height] pixels with [scale] of them to a
   /// side of one of the occlusion.
-  static TargetSpec specOf(int width, int height, int scale) =>
-      _specOf(width, height, scale, 'R8G8B8A8_UNORM');
-
-  /// The target [half] of such a view.
-  static TargetSpec halfOf(int width, int height, int scale) =>
-      _specOf(width, height, scale, 'R32_FLOAT');
+  static TargetSpec specOf(int width, int height, int scale) => TargetSpec(
+    _sideOf(width, scale),
+    _sideOf(height, scale),
+    'R8G8B8A8_UNORM',
+  );
 
   // alloc-cold: a change of the view's size.
-  static TargetSpec _specOf(int width, int height, int scale, String format) =>
-      TargetSpec(_sideOf(width, scale), _sideOf(height, scale), format);
+  /// The target [half] of such a view.
+  static TargetSpec halfOf(int width, int height, int scale) => TargetSpec(
+    _sideOf(width, scale),
+    _sideOf(height, scale),
+    'R32_FLOAT',
+    mips: halves.length,
+  );
+
+  // alloc-cold: once per target tag.
+  /// The attachments of the levels of the target [name].
+  static List<List<Attachment>> coloursOf(String name) => [
+    for (var k = 0; k < halves.length; k++)
+      [
+        Attachment(name, mip: k, clear: const [1, 1, 1, 1]),
+      ],
+  ];
+
+  // alloc-cold: once per target tag.
+  /// The texture that each of those passes reads, for the first one [depth].
+  static List<Map<String, TextureRef>> sourcesOf(
+    String name,
+    TextureRef depth,
+  ) => [
+    {'depth': depth},
+    for (var k = 1; k < halves.length; k++)
+      {'depth': TargetTexture(name, mip: k - 1)},
+  ];
 
   /// The pixels of the passes along a side of [side] pixels.
   static int _sideOf(int side, int scale) => (side + scale - 1) ~/ scale;
@@ -72,7 +99,8 @@ abstract final class ViewOcclusion {
     ..[5] = scale.toDouble()
     ..[6] = _most * _sideOf(height, scale)
     ..[7] = _steps
-    ..[8] = unit;
+    ..[8] = unit
+    ..[9] = scale > 1 ? halves.length - 1 : 0;
 }
 
 final _role = FrameRole('ViewOcclusion');
@@ -82,8 +110,14 @@ final _blocks = <String, Uint8List>{};
 final _rawColours = [PostDraws.cleared(ViewOcclusion.raw)];
 final _colours = [PostDraws.cleared(TargetNames.hbao)];
 final _depth = {'depth': PostDraws.tex(TargetNames.linearDepth)};
-final _half = {'depth': PostDraws.tex(ViewOcclusion.half)};
-final _halfColours = [PostDraws.cleared(ViewOcclusion.half)];
+final _half = {
+  'depth': TargetTexture(ViewOcclusion.half, mips: ViewOcclusion.halves.length),
+};
+final _halfColours = ViewOcclusion.coloursOf(ViewOcclusion.half);
+final _halfSources = ViewOcclusion.sourcesOf(
+  ViewOcclusion.half,
+  PostDraws.tex(TargetNames.linearDepth),
+);
 final _source = {'source': PostDraws.tex(ViewOcclusion.raw)};
 TargetSpec? _spec, _halfSpec;
 int _width = 0, _height = 0, _scale = 0;
@@ -116,15 +150,16 @@ void addViewOcclusion(BuildFrame f) {
   _blocks['ViewOcclusion'] = c.role(_role, bytes);
   final halves = scale > 1;
   if (halves) {
-    c
-      ..target(ViewOcclusion.half, _halfSpec!)
-      ..screenOf(
-        ViewOcclusion.half,
+    c.target(ViewOcclusion.half, _halfSpec!);
+    for (var k = 0; k < ViewOcclusion.halves.length; k++) {
+      c.screenOf(
+        ViewOcclusion.halves[k],
         'post/screen.vert',
         ViewOcclusion.halving,
-        colors: _halfColours,
-        textures: _depth,
+        colors: _halfColours[k],
+        textures: _halfSources[k],
       );
+    }
   }
   c
     ..target(ViewOcclusion.raw, _spec!)

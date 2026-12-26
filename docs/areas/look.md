@@ -834,7 +834,7 @@ The passes at 3840 by 2160 are these.
 | `look.giTrace<n>` | 128 rays and 2 texels per lamp by 256 probes | R16G16B16A16_FLOAT | The rays of the probes, as above |
 | `look.giBlend<n>`, `look.giCopy<n>` | 8 by 8 and 16 by 16 texels per probe, up to 8,192 probes | R16G16B16A16_FLOAT, twice | The rays blended into the probes |
 | `key_shadow` | 2048 by 2048 in a relit scene with a character near the camera | R32_FLOAT with a D32 depth | The characters and what moves |
-| `view_occlusion_depth` | half the view in a window of 1500 lines or more, else none | R32_FLOAT | One sample of the linear depth |
+| `view_occlusion_depth` | half the view with 4 mips in a window of 1500 lines or more, else none | R32_FLOAT | One sample of the linear depth, then of the mip before. The far steps of the next pass read the mips, which halves its time in close shots |
 | `view_occlusion_raw`, `view_occlusion` (`hbao` with a light list) | half the view in such a window, else all of it | R8G8B8A8_UNORM, twice | 21 reads of the depth, then a mean of 16 |
 | `look.glassShadow` | 4096 by 1024 in a scene with see-through glass | R16G16B16A16_UNORM with a D16 depth | The glass once per cascade |
 | `sun_near`, `sun_moves` | 2048 by 2048, two layers, in a relit scene | R32_FLOAT with a D32 depth | What stands still around the camera, only when that or the step of the map changes, and what moves |

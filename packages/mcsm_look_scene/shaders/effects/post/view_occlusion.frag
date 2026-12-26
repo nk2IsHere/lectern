@@ -16,7 +16,7 @@ uniform ViewOcclusion {
   // x the reach in units of length, y the pixels of the view to a side of a
   // pixel here, z the largest reach in pixels and w the steps to each side
   vec4 reach;
-  // x the units of length of a depth of 1
+  // x the units of length of a depth of 1, y the last level of the depth
   vec4 unit;
 }
 info;
@@ -26,10 +26,12 @@ layout(location = 0) out vec4 color;
 
 const float PI = 3.14159265;
 
-vec3 placeAt(ivec2 at) {
-  at = clamp(at, ivec2(0), ivec2(info.view.zw) - 1);
-  float z = texelFetch(depth, at, 0).r * info.unit.x;
-  vec2 screen = (vec2(at) + 0.5) / info.view.zw * 2.0 - 1.0;
+// The place in the view at a pixel, or at the pixel near it that the level
+// [level] of the depth keeps.
+vec3 placeAt(ivec2 at, int level) {
+  at = min(clamp(at, ivec2(0), ivec2(info.view.zw) - 1) >> level, textureSize(depth, level) - 1);
+  float z = texelFetch(depth, at, level).r * info.unit.x;
+  vec2 screen = (vec2(at << level) + 0.5) / info.view.zw * 2.0 - 1.0;
   return vec3(screen.x * info.view.x, -screen.y * info.view.y, 1.0) * z;
 }
 
@@ -46,7 +48,7 @@ vec3 slope(vec3 p, vec3 before, vec3 after) {
 
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
-  vec3 p = placeAt(at);
+  vec3 p = placeAt(at, 0);
   color = vec4(1.0, depthCode(p.z), 1.0);
   float pixels = info.reach.x / (p.z * info.view.y) * 0.5 * info.view.w;
   float wide = pixels * info.reach.y;
@@ -54,8 +56,8 @@ void main() {
   // A place right before the camera has a smaller reach.
   float reach = info.reach.x * min(1.0, info.reach.z / pixels);
   pixels = min(pixels, info.reach.z);
-  vec3 right = slope(p, placeAt(at - ivec2(1, 0)), placeAt(at + ivec2(1, 0)));
-  vec3 up = slope(p, placeAt(at + ivec2(0, 1)), placeAt(at - ivec2(0, 1)));
+  vec3 right = slope(p, placeAt(at - ivec2(1, 0), 0), placeAt(at + ivec2(1, 0), 0));
+  vec3 up = slope(p, placeAt(at + ivec2(0, 1), 0), placeAt(at - ivec2(0, 1), 0));
   vec3 n = normalize(cross(up, right)), v = -normalize(p);
   if (dot(n, v) < 0.0) n = -n;
   int turn = (at.x & 3) * 4 + (at.y & 3);
@@ -77,9 +79,14 @@ void main() {
     vec2 top = max(vec2(-1.0), most);
     for (int i = 0; i < steps; i++) {
       float t = (float(i) + 0.3 + 0.7 * jitter) / float(steps);
-      vec2 to = way * max(1.0 + float(i), t * t * pixels);
+      float away = max(1.0 + float(i), t * t * pixels);
+      vec2 to = way * away;
+      // The lines of two pixels beside each other go far apart. A step has a
+      // level whose texels are an eighth of its way at most, thus the reads of
+      // neighbours lie close together in the memory.
+      int level = clamp(findMSB(int(away)) - 3, 0, int(info.unit.y));
       for (int side = 0; side < 2; side++) {
-        vec3 d = placeAt(at + ivec2(round(side == 0 ? -to : to))) - p;
+        vec3 d = placeAt(at + ivec2(round(side == 0 ? -to : to)), level) - p;
         float far = length(d);
         float weight = clamp(3.0 - 3.0 * far / reach, 0.0, 1.0);
         float c = dot(d, v) / max(far, 0.0001) - 0.04;

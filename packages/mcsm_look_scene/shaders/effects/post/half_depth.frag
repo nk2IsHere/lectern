@@ -4,7 +4,8 @@
 // The linear depth of every second pixel in both directions, from which
 // post/view_occlusion.frag takes its lines through the view. They reach over a
 // large part of the view. Their texels lie four times as close together in the
-// memory here, which halves the time of that pass.
+// memory here, which halves the time of that pass. The levels after the first
+// one are made from the one before.
 precision highp float;
 
 uniform texture2D depth;
