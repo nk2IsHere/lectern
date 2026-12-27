@@ -18,3 +18,4 @@ The exe puts it at the same world position to 0.1 mm (136.1998, 1.9039, −310.9
 
 **Patch idea.**
 Keep in-world prompts on screen: clamp the projected icon into the safe area, or fall back to the screen-space prompt when it would be off screen.
+The mod Original Game Fixes corrects it.

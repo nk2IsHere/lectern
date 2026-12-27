@@ -160,4 +160,120 @@ void main() {
       );
     });
   });
+
+  group('on the screen', () {
+    // A camera at the origin that looks along z. Its right is at -x.
+    setUp(() {
+      h.run('''
+        agents, props, hidden = {}, {}, {}
+        function EnginePostUpdate() end
+        function VectorDistance(a, b)
+          return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+        end
+        function AgentExists(a) return agents[a] ~= nil end
+        function AgentIsHidden(a) return hidden[a] == true end
+        function AgentGetCamera() return "camera" end
+        function AgentGetProperty(a, k) return props[a] and props[a][k] end
+        function AgentGetWorldPos(a)
+          local p = agents[a]
+          return Vector(p.x, p.y, p.z)
+        end
+        function AgentSetWorldPos(a, p) agents[a] = Vector(p.x, p.y, p.z) end
+        function AgentWorldToLocal(_, p) return Vector(p.x, p.y, p.z) end
+        AgentLocalToWorld = AgentWorldToLocal
+        function CameraGetScreenPosFromWorldPos(_, p)
+          return Vector(0.5 - p.x / p.z, 0.5 - p.y / p.z * 16 / 9, p.z)
+        end
+        function AgentGetScreenPos(a)
+          return CameraGetScreenPosFromWorldPos("camera", agents[a])
+        end
+        AgentGetLogicalScreenPos = AgentGetScreenPos
+        function show(a)
+          local p = AgentGetScreenPos(a)
+          rec(string.format("%.3f %.3f", p.x, p.y))
+        end
+      ''');
+    });
+
+    test('a prompt in the scene stays inside the frame while it is asked', () {
+      h.run('''
+        for _, n in ipairs{"QTE_UI_ShowPrompt", "QTE_UI_ShowTimedButton",
+            "QTE_UI_ShowSuccess", "QTE_UI_ShowFailure",
+            "QTE_UI_DoTimedButtonSuccess"} do
+          _G[n] = function() end
+        end
+        function put(x, y, z)
+          agents.ui_actionInWorld_b = Vector(x, y, z)
+          agents.ui_actionInWorld_b_icon = Vector(x, y, z)
+          EnginePostUpdate()
+          show("ui_actionInWorld_b_icon")
+        end
+      ''');
+      fix('s1/scripts/QuickTimeEvent_UI.lua');
+      const at = 'put(-1, 0, 5) put(-2.4, 0, 5) put(-9, 5, 5)';
+      // Without a prompt of a quick time event the agents stay in place.
+      expect(run(at), ['0.700 0.500', '0.980 0.500', '2.300 -1.278']);
+      // Half the prompt is 0.07 of the width and 0.124 of the height there.
+      expect(
+        run(
+          'QTE_UI_ShowPrompt({ mProps = { ["QTE - UI Enable In-World"] '
+          '= true } }, "b") $at',
+        ),
+        ['0.700 0.500', '0.910 0.500', '0.910 0.144'],
+      );
+      // The answered prompt stays until its chore lets go of it.
+      expect(
+        run(
+          'QTE_UI_ShowSuccess({}, "b") put(-9, 5, 5) put(-90, 5, 100) '
+          'put(-9, 5, 5)',
+        ),
+        ['0.910 0.144', '1.400 0.411', '2.300 -1.278'],
+      );
+    });
+
+    for (final (season, texts) in [('two', true), ('one', false)]) {
+      test('the verbs of Season $season stay inside the frame', () {
+        h.run('''
+          kExtentsMin, kExtentsMax = "min", "max"
+          if $texts then
+            function TextGetWorldExtents() return Vector(0, -0.2), Vector(1.35, 0.2) end
+          end
+          local function verb(name, x, y)
+            agents[name] = Vector()
+            props[name] = { ["Text Offset"] = Vector(0.75, 0, 0), ["Text String"] = name,
+              min = Vector(-0.6, -0.4, 0), max = Vector(0.4, 0.4, 0) }
+            return { name = name, x = x, y = y }
+          end
+          local verbs = { verb("ui_reticle_icon1", -0.5, 0.4), verb("ui_reticle_icon2", -0.5, -0.4),
+            verb("ui_reticle_icon3", -9, 9) }
+          hidden.ui_reticle_icon3 = true
+          function AgentLocalToWorld(a, p)
+            local at = agents[a]
+            return Vector(at.x + p.x, at.y + p.y, at.z + p.z)
+          end
+          function AgentSetWorldPosFromLogicalScreenPos(a, p)
+            agents[a] = Vector((0.5 - p.x) * 20, (0.5 - p.y) * 20 * 9 / 16, 20)
+            for _, v in ipairs(verbs) do
+              agents[v.name] = Vector(agents[a].x + v.x, agents[a].y + v.y, 20)
+            end
+          end
+          function open(x, y)
+            AgentSetWorldPosFromLogicalScreenPos("ui_reticle_expandParent", Vector(x, y))
+            EnginePostUpdate()
+            show("ui_reticle_expandParent")
+          end
+        ''');
+        fix('verbs.lua');
+        const at =
+            'open(0.5, 0.5) open(0.9, 0.5) open(1.46, 0.54) '
+            'open(0.02, 0.98)';
+        expect(
+          run(at),
+          texts
+              ? ['0.500 0.500', '0.900 0.500', '0.928 0.540', '0.020 0.919']
+              : ['0.500 0.500', '0.900 0.500', '0.935 0.540', '0.020 0.919'],
+        );
+      });
+    }
+  });
 }
