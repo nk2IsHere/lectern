@@ -219,7 +219,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - A replay writes nothing. A restart along the run's own recording, such as the look editor's jump back by a cut, then
   goes on in the live store (`UserStore.goOn`): the later saves of its slot are deleted and its event log ends at the
   moment that the replay reached, as the game's Rewind takes a slot back to a checkpoint. A file's recording and a debug
-  save stay without saves after their replay.
+  save stay without saves after their replay. `tool/route_save.dart` of `mcsm_game` puts the saves of a recorded run into
+  a store by the same step.
 - A scene jump branches the playthrough into another slot (`UserStore.branch`), which gets the slot's values and its
   event log and no save. The log in the store's file has the id of the last event before each script's start
   (`scripts`, `SaveSlot.markScript`). The branch leaves out what follows the last start of the scene's script, since a
