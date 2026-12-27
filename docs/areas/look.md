@@ -837,7 +837,8 @@ the cuts by the same rule.
 
 **Cases.** An entry with `while` in the place of a camera holds for all shots of its scene while an agent with one of
 those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus darkens Redstonia when the Wither Storm
-comes. The look tests it at each cut, so that no shot changes its light. A shot with an entry of its own wins. The
+comes. With `within: [x0, z0, x1, z1]` a case holds while the camera stands on that ground, as in a scene with a room
+and a yard. The look tests both at each cut, so that no shot changes its light. A shot with an entry of its own wins. The
 editor shows a case as the shot on the screen. A case with `like` has the mood and the values of another scene. The
 previews of the next episode show several places in one scene, each a group of agents, and
 `adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}` gives each its own light.

@@ -166,7 +166,7 @@ class VibrantPasses extends FrameLookPasses {
   /// The scene whose shots [_shots] are, and the shot on the screen.
   String? _shotsOf, _shot;
   var _shots = const <String, ShotStart>{};
-  var _cases = const <String, List<RegExp>>{};
+  var _cases = const <String, LookCase>{};
 
   @override
   void beforeFrame(String scene, CameraState camera, FrameSource source) {
@@ -197,7 +197,9 @@ class VibrantPasses extends FrameLookPasses {
     var shot = _shots.isEmpty || start == null
         ? null
         : LookShots.find(_shots, start.camera, [...start.at, ...start.toward]);
-    if (_cases.isNotEmpty) shot ??= LookShots.caseOf(_cases, source.agents);
+    if (_cases.isNotEmpty) {
+      shot ??= LookShots.caseOf(_cases, source.agents, start?.at);
+    }
     LookShots.shown = shot;
     if (shot == _shot) return;
     _shot = shot;

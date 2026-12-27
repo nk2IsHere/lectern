@@ -76,9 +76,22 @@ adv_a/3: {camera: cam, at: [40, 0, 0], toward: [0, 0, 1], fog: {density: 8}}
       world: Float32List(16),
       visible: visible,
     );
-    expect(LookShots.caseOf(cases, [agent('stormA')]), 'adv_a/storm');
-    expect(LookShots.caseOf(cases, [agent('a_stormA')]), isNull);
-    expect(LookShots.caseOf(cases, [agent('stormA', visible: false)]), isNull);
+    String? of(SceneAgent a) => LookShots.caseOf(cases, [a], null);
+    expect(of(agent('stormA')), 'adv_a/storm');
+    expect(of(agent('a_stormA')), isNull);
+    expect(of(agent('stormA', visible: false)), isNull);
+  });
+
+  test('a case holds while the camera stands on its ground', () {
+    String text(String file) =>
+        'adv_a: {mood: m}\n'
+        'adv_a/yard: {within: [-10, 0, 10, 20], fog: {density: 1}}\n';
+    final cases = LookLayers.casesOf(text, 'adv_a');
+    String? at(double x, double z) => LookShots.caseOf(cases, [], [x, 5, z]);
+    expect(at(0, 10), 'adv_a/yard');
+    expect(at(0, 21), isNull);
+    expect(at(-11, 10), isNull);
+    expect(LookShots.caseOf(cases, [], null), isNull);
   });
 
   test('a case that shows another place has the values of that place', () {

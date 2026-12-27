@@ -1,7 +1,8 @@
 // The shots of a scene that have values of their own. A cutscene moves one
 // camera from place to place, so that a shot has no name in the game. It is
 // known by the place to which the camera cuts. A case of a scene holds for all
-// shots while one of some things is in it.
+// shots while one of some things is in it, or while the camera stands on some
+// ground.
 import 'dart:math' as math;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -42,6 +43,52 @@ class ShotStart {
   static double _short(double v) => (v * 100).roundToDouble() / 100;
 }
 
+/// When a case of a scene holds. With both, both must be true.
+class LookCase {
+  const LookCase(this.names, this.within);
+
+  /// The patterns of the names of agents, of which one must be visible, or
+  /// null for a case without them.
+  final List<RegExp>? names;
+
+  /// The ground on which the camera must stand, its least and its greatest x
+  /// and z, or null for a case without it.
+  final ({double x0, double z0, double x1, double z1})? within;
+
+  /// Reads the case from the entry [own], or null for an entry of another kind.
+  static LookCase? of(Object? own) {
+    if (own is! Map) return null;
+    final names = switch (own['while']) {
+      final List<Object?> v => [
+        for (final n in v)
+          RegExp('^${'$n'.split('*').map(RegExp.escape).join('.*')}\$'),
+      ],
+      _ => null,
+    };
+    final within = switch (own['within']) {
+      [final num x0, final num z0, final num x1, final num z1] => (
+        x0: x0.toDouble(),
+        z0: z0.toDouble(),
+        x1: x1.toDouble(),
+        z1: z1.toDouble(),
+      ),
+      _ => null,
+    };
+    return names == null && within == null ? null : LookCase(names, within);
+  }
+
+  /// Whether the case holds with [agents] and the camera at [at], `x y z`.
+  bool holds(Iterable<SceneAgent> agents, List<double>? at) {
+    if (within case final w?) {
+      if (at == null || at[0] < w.x0 || at[0] > w.x1) return false;
+      if (at[2] < w.z0 || at[2] > w.z1) return false;
+    }
+    final names = this.names;
+    return names == null ||
+        agents.any((a) => a.visible && names.any((n) => n.hasMatch(a.name)));
+  }
+}
+
 /// The names of shots. The shot 2 of `adv_theEnd` is `adv_theEnd/2`, which
 /// stands among the scenes in the files.
 abstract final class LookShots {
@@ -56,26 +103,16 @@ abstract final class LookShots {
   /// own values.
   static String? shown;
 
-  /// The patterns of the names of agents in the entry [own] of a case, or null
-  /// for an entry without them.
-  static List<RegExp>? whileOf(Object? own) => switch (own) {
-    {'while': final List<Object?> names} => [
-      for (final n in names)
-        RegExp('^${'$n'.split('*').map(RegExp.escape).join('.*')}\$'),
-    ],
-    _ => null,
-  };
-
   // alloc-cold: once per cut of a scene with cases
-  /// Returns the first of [cases] with a visible one among [agents], or null.
+  /// Returns the first of [cases] that holds with [agents] and the camera at
+  /// [at], or null.
   static String? caseOf(
-    Map<String, List<RegExp>> cases,
+    Map<String, LookCase> cases,
     Iterable<SceneAgent> agents,
+    List<double>? at,
   ) {
-    for (final MapEntry(:key, value: names) in cases.entries) {
-      for (final a in agents) {
-        if (a.visible && names.any((n) => n.hasMatch(a.name))) return key;
-      }
+    for (final MapEntry(:key, :value) in cases.entries) {
+      if (value.holds(agents, at)) return key;
     }
     return null;
   }
