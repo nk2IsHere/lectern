@@ -19,3 +19,4 @@ In Minecraft2.exe at the prompt, with that history set (Render Constant Alpha 1,
 
 **Patch idea.**
 Hide the backing with the text in `ui_reticle_textHide`, or key the backing hidden at the hide chore's start.
+The mod Original Game Fixes corrects it.

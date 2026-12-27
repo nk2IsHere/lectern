@@ -1,2 +1,3 @@
 local PrismUI, Mod = ...
 Mod.Require("verbs.lua")
+Mod.Require("reticle_s1.lua")

@@ -19,3 +19,5 @@ The torch preview at CaveWonders' table on the torch recipe is as wide in the ex
 
 **Patch idea.**
 Scale each preview to a common height in Crafting.lua (Render Global Scale on `ui_crafting_objConfirm` by the mesh's bounding box), and the egg's slot mesh by its size against the others.
+The mod Original Game Fixes corrects the sizes: a small item is at least 0.6 of a slot long, and the item beside the button has one length.
+The pose of the preview stays.

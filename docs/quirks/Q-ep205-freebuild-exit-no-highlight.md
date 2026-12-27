@@ -16,3 +16,4 @@ The exe's frames with the pointer moved onto the button (the harness's `pointer`
 
 **Patch idea.**
 A mod could add the button to the inventory scene's buttons so the rollover chores play.
+The mod Original Game Fixes corrects it: the button grows under the pointer, in every free build of Season Two.
