@@ -27,8 +27,10 @@ part 'slice_types.dart';
 
 /// A converted slice on disk (`mcsm slice` output), with cached loads.
 class SliceIndex {
-  /// A missing or malformed manifest is a [FormatException] naming it.
-  SliceIndex(this.root) : fixes = PlayerMods.fixesOn(root) {
+  /// A missing or malformed manifest is a [FormatException] naming it. Only a
+  /// test gives [fixes].
+  SliceIndex(this.root, {bool? fixes})
+    : fixes = fixes ?? PlayerMods.fixesOn(root) {
     final f = sliceGameFile(root, 'manifest.json');
     if (f == null) {
       throw FormatException('$root/manifest.json: missing slice manifest');
@@ -455,7 +457,7 @@ class SliceIndex {
       key,
       _chores,
       () => _find('json/chore', '$file.json'),
-      _choreLoader(_changes[key]),
+      _choreLoader(_changes[key], fixes: fixes),
       priority,
     );
   }
@@ -468,9 +470,10 @@ class SliceIndex {
 
   // alloc-cold: once per chore that is prefetched.
   static ChoreData? Function(GameFile f) _choreLoader(
-    List<ChoreChange>? changes,
-  ) =>
-      (f) => ChoreData.load(f, changes: changes);
+    List<ChoreChange>? changes, {
+    required bool fixes,
+  }) =>
+      (f) => ChoreData.load(f, changes: changes, fixes: fixes);
   static Clip? _loadClip(GameFile f) => Clip.load(f);
 
   /// [SliceIndex.propClip]'s parse, named as it names the clip (built in a
@@ -642,17 +645,27 @@ class SliceIndex {
     }
     final f = _find('json/chore', '$file.json');
     if (f == null) return null;
-    final chore = ChoreData.load(f, changes: _changes[key]);
+    final chore = ChoreData.load(f, changes: _changes[key], fixes: fixes);
     _noteLeftOut(chore);
     return chore;
   });
 
-  /// The changes of the player's mods to the chores, by [choreKey].
-  // alloc: once per slice
+  /// The changes of the player's mods to the chores and clips, by the file in
+  /// lower case.
   late final Map<String, List<ChoreChange>> _changes = choreChangesOf(
     root,
     _logOnce,
   );
+
+  // alloc-cold: a clip's load.
+  /// Applies the changes of the player's mods to [clip], just parsed, whose
+  /// key ends in its file.
+  Clip? _changedClip(String key, Clip? clip) {
+    if (clip == null || _changes.isEmpty) return clip;
+    final changes = _changes[key.substring(key.indexOf('/') + 1)];
+    if (changes != null) applyClipChanges(clip, changes).forEach(_logOnce);
+    return clip;
+  }
 
   /// Takes a line for each change of a mod that did not fit its chore and
   /// for each file of changes with a mistake.
@@ -692,7 +705,8 @@ class SliceIndex {
     _askClip(key);
     final had = _clips[key];
     if (had != null || _clips.containsKey(key)) return had;
-    return _clips[key] = _reviveClip(key) ?? _parseClip(stem, anm, key);
+    return _clips[key] =
+        _reviveClip(key) ?? _changedClip(key, _parseClip(stem, anm, key));
   }
 
   // alloc-cold: a clip's first ask, or one asked again after it went.
@@ -769,7 +783,8 @@ class SliceIndex {
     _askClip(key);
     final had = _clips[key];
     if (had != null || _clips.containsKey(key)) return had;
-    return _clips[key] = _reviveClip(key) ?? _parsePropClip(anm, key);
+    return _clips[key] =
+        _reviveClip(key) ?? _changedClip(key, _parsePropClip(anm, key));
   }
 
   // alloc-cold: a prop clip's first ask, or one asked again after it went.

@@ -7,6 +7,7 @@ import '../clip/skeleton_pose.dart';
 import '../mix/path_blocking.dart';
 import '../slice/json_scan.dart';
 import 'chore_changes.dart';
+import 'chore_fixes.dart';
 import 'clip_seams.dart';
 import 'curve.dart';
 import 'symbol.dart';
@@ -133,6 +134,11 @@ class Control {
       ]),
     );
   }
+
+  // alloc-cold: a chore's load.
+  /// This control with other [keys].
+  Control withKeys(List<Key<Object?>> keys) =>
+      Control(name, type, Curve(keys), crc: crc, flags: flags);
 
   final String name, type;
 
@@ -604,11 +610,13 @@ class ChoreData {
 
   // alloc-cold: a chore's load.
   /// Closes the seams of this chore and of the chores that its resources
-  /// embed. Returns this chore.
-  ChoreData _held() {
+  /// embed, and applies the rules of [fixChore] before with [fixes]. Returns
+  /// this chore.
+  ChoreData _held({bool fixes = false}) {
+    if (fixes) fixChore(this);
     holdClipSeams(resources, [for (final a in agents) a.resources]);
     for (final r in resources) {
-      r.embeddedChore?._held();
+      r.embeddedChore?._held(fixes: fixes);
     }
     return this;
   }
@@ -780,11 +788,13 @@ class ChoreData {
   factory ChoreData.empty(String name) => ChoreData._(name, 0, 0, [], []);
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
-  /// naming it. [changes] are those of the mods for this chore. Without
-  /// [seams] the keys stay as the file has them ([holdClipSeams]).
+  /// naming it. [changes] are those of the mods for this chore. With [fixes]
+  /// the rules of Original Game Fixes apply ([fixChore]).
+  /// Without [seams] the keys stay as the file has them ([holdClipSeams]).
   static ChoreData load(
     GameFile f, {
     List<ChoreChange>? changes,
+    bool fixes = false,
     bool seams = true,
   }) {
     final OwnedBytes bytes;
@@ -797,7 +807,7 @@ class ChoreData {
     try {
       final chore = _choreOfScan(JsonScan(bytes.bytes));
       if (changes != null) chore.leftOut = applyChoreChanges(chore, changes);
-      return seams ? chore._held() : chore;
+      return seams ? chore._held(fixes: fixes) : chore;
     } on FormatException catch (e) {
       throw FormatException('$f: ${e.message}');
     } on Object catch (e) {

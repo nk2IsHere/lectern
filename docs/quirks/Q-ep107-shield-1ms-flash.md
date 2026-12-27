@@ -16,3 +16,4 @@ Wine harness: the exe shows the shield at 20.943 s and hides it at 20.900 s and 
 
 **Patch idea.**
 Drop visibility keys shorter than a frame.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

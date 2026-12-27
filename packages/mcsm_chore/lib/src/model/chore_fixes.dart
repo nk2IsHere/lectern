@@ -1,0 +1,351 @@
+// The rules of the mod Original Game Fixes for the keys of a chore. Each one
+// corrects a slip that many chores of both seasons have, by the data of the
+// chore alone. A slip that no rule describes has a record in the mod's
+// chores.yml.
+import 'dart:math' as math;
+
+import 'curve.dart';
+import 'model.dart';
+
+/// The longest time, in seconds, between a cut and the keys that belong to it.
+const cutReach = 0.1;
+
+/// The longest time, in seconds, in which an agent without a place keeps the
+/// one before it.
+const gapReach = 0.3;
+
+/// The longest time, in seconds, for which an agent that shows or hides was
+/// not meant to.
+const flashReach = 0.01;
+
+/// The time in which keys of an agent count as one change, and the time of a
+/// fade that counts as a switch.
+const _together = 2e-3, _switch = 1e-3;
+
+/// Changes that no player sees as a jump, in the game's units and in degrees.
+const _still = 0.1, _stillTurn = 15.0;
+
+/// A key that starts something new in the track [name] of a resource, with the
+/// key before it when the two make a fade.
+typedef _Edge = ({int resource, String name, int key, bool pair, double time});
+
+// alloc-cold: a chore's load with the mod.
+/// Applies the rules to [chore], without the chores that it embeds. The chores
+/// of the menus stay as they are.
+void fixChore(ChoreData chore) {
+  if (chore.name.startsWith('ui_')) return;
+  holdPlacesToCuts(chore);
+  holdPlacesOverGaps(chore);
+  dropFlashes(chore);
+}
+
+// alloc-cold: a chore's load with the mod.
+/// Sets each change of an agent's place in [chore] that is up to [cutReach]
+/// beside a camera cut on the cut. The shot would show the agent in the place
+/// of the other shot for a few frames
+/// (docs/quirks/Q-ep108-otto-blocking-late-keys.md). Returns the number of
+/// changes.
+int holdPlacesToCuts(ChoreData chore) {
+  final cuts = _cutsOf(chore);
+  if (cuts.isEmpty) return 0;
+  final owners = _ownersOf(chore);
+  var moved = 0;
+  for (final a in chore.agents) {
+    if (_apart.hasMatch(a.name)) continue;
+    final edges = <_Edge>[
+      for (final i in a.resources)
+        if (owners[i] == 1) ..._edgesOf(chore.resources[i], i),
+    ]..sort((x, y) => x.time.compareTo(y.time));
+    for (var from = 0, to = 0; from < edges.length; from = to) {
+      while (to < edges.length &&
+          edges[to].time - edges[from].time <= _together) {
+        to++;
+      }
+      final group = edges.sublist(from, to);
+      if (!_places(group, chore)) continue;
+      final at = group
+          .firstWhere((e) => e.name == _place, orElse: () => group.first)
+          .time;
+      final by = _nearest(cuts, at) - at;
+      if (by.abs() > cutReach || by.abs() < keyGapEpsilon * 2) continue;
+      // An arrow that starts to fly after a cut is hidden until then.
+      if (!_shownAt(chore, a, at + by / 2)) continue;
+      if (_shift(chore, group, by)) moved++;
+    }
+  }
+  return moved;
+}
+
+// alloc-cold: a chore's load with the mod.
+/// Lets the last thing that places an agent in [chore] count until the next
+/// one does, when nothing of the chore places the agent for up to [gapReach]
+/// between them. The agent would stand at its place before the chore or at
+/// that of a chore below (docs/quirks/Q-anim-blocking-gap-pops.md). Returns the
+/// number of gaps.
+int holdPlacesOverGaps(ChoreData chore) {
+  final owners = _ownersOf(chore);
+  var held = 0;
+  for (final a in chore.agents) {
+    if (_apart.hasMatch(a.name) && !a.name.startsWith('cam_')) continue;
+    final spans = <_Span>[
+      for (final i in a.resources)
+        if (owners[i] == 1) ..._spansOf(chore.resources[i], i),
+    ]..sort((x, y) => x.from.compareTo(y.from));
+    if (spans.length < 2) continue;
+    var last = spans.first;
+    for (final s in spans.skip(1)) {
+      final gap = s.from - last.to;
+      if (gap > 0 && gap <= gapReach && last.key > 0) {
+        if (_shift(chore, [
+          (
+            resource: last.resource,
+            name: _weight,
+            key: last.key,
+            pair: last.pair,
+            time: last.to,
+          ),
+        ], gap)) {
+          held++;
+        }
+      }
+      if (s.to >= last.to) last = s;
+    }
+  }
+  return held;
+}
+
+// alloc-cold: a chore's load with the mod.
+/// Takes out each time of up to [flashReach] for which an agent of [chore]
+/// shows or hides between two times of the other kind. A frame that meets it
+/// flashes (docs/quirks/Q-ep107-shield-1ms-flash.md). Returns their number.
+int dropFlashes(ChoreData chore) {
+  // An emitter that shows again starts anew.
+  final emitters = {
+    for (final a in chore.agents)
+      if (a.name.toLowerCase().startsWith('fx_')) ...a.resources,
+  };
+  var dropped = 0;
+  for (final (i, r) in chore.resources.indexed) {
+    if (r.kind != ResourceKind.agentProperties || emitters.contains(i)) {
+      continue;
+    }
+    for (final MapEntry(key: name, value: c) in [...r.controls.entries]) {
+      if (c.type != 'bool' || !_shows.hasMatch(c.name)) continue;
+      final keys = <Key<Object?>>[...c.values.keys];
+      var found = 0;
+      for (var i = 1; i + 1 < keys.length; i++) {
+        if (keys[i].value == keys[i - 1].value ||
+            keys[i].value == keys[i + 1].value ||
+            keys[i + 1].time - keys[i].time > flashReach) {
+          continue;
+        }
+        keys[i] = Key(keys[i].time, keys[i - 1].value, keys[i].tangent);
+        found++;
+      }
+      if (found == 0) continue;
+      r.controls[name] = c.withKeys(keys);
+      dropped += found;
+    }
+  }
+  return dropped;
+}
+
+/// The time from [from] to [to] in which a resource places its agent. The
+/// weight's key [key] ends it, with the key before it when [pair] is set.
+typedef _Span = ({int resource, double from, double to, int key, bool pair});
+
+/// The times in which [r] places its agent. A clip does so with a target
+/// place.
+Iterable<_Span> _spansOf(ResourceData r, int index) sync* {
+  final own = r.kind == ResourceKind.blocking;
+  final clip = r.kind == ResourceKind.animation || r.kind == ResourceKind.chore;
+  if (!r.enabled || !own && !(clip && r.targetedBlocking != null)) return;
+  if (own && (r.controls[_place]?.values.isEmpty ?? true)) return;
+  final c = r.controls[_weight]?.floats;
+  const always = double.infinity;
+  if (c == null || c.isEmpty) {
+    yield (resource: index, from: -always, to: always, key: 0, pair: false);
+    return;
+  }
+  double? from = c.valueAt(0) > _none ? -always : null;
+  for (var k = 0; k + 1 < c.length; k++) {
+    final on = c.valueAt(k) > _none, next = c.valueAt(k + 1) > _none;
+    final fade = c.timeAt(k + 1) - c.timeAt(k) <= _switch;
+    if (!on && next) from = c.timeAt(k + (fade || c.tangentAt(k) == 1 ? 1 : 0));
+    if (on && !next) {
+      yield (
+        resource: index,
+        from: from ?? c.timeAt(k),
+        to: c.timeAt(k + 1),
+        key: k + 1,
+        pair: c.tangentAt(k) != 1,
+      );
+      from = null;
+    }
+  }
+  if (from != null) {
+    yield (resource: index, from: from, to: always, key: 0, pair: false);
+  }
+}
+
+const _none = 1e-5;
+
+/// The number of agents that have each resource of [chore].
+Map<int, int> _ownersOf(ChoreData chore) {
+  final out = <int, int>{};
+  for (final a in chore.agents) {
+    for (final i in a.resources) {
+      out[i] = (out[i] ?? 0) + 1;
+    }
+  }
+  return out;
+}
+
+/// Whether [a] shows at the time [t] by the keys of [chore].
+bool _shownAt(ChoreData chore, AgentData a, double t) {
+  for (final i in a.resources) {
+    final c = chore.resources[i].controls['Runtime: Visible']?.values;
+    if (c != null && !c.isEmpty && c.step(t) == false) return false;
+  }
+  return true;
+}
+
+/// The tracks that show and hide an agent or one of its meshes.
+final _shows = RegExp(r'^(Runtime: Visible|Mesh .* - Visible)$');
+
+const _place = 'absoluteNode', _weight = 'contribution';
+
+/// The agents whose places no player sees jump.
+final _apart = RegExp(r'^(cam_|light|obj_lookat)', caseSensitive: false);
+
+/// The times at which the shown camera of [chore] changes or jumps.
+List<double> _cutsOf(ChoreData chore) {
+  final out = <double>[];
+  Curve<Object?>? active;
+  for (final r in chore.resources) {
+    if (r.controls['Active Camera']?.values case final c? when !c.isEmpty) {
+      active = c;
+      for (var i = 0; i + 1 < c.length; i++) {
+        if (c.valueAt(i) != c.valueAt(i + 1)) out.add(c.timeAt(i + 1));
+      }
+    }
+  }
+  for (final a in chore.agents) {
+    final name = a.name.toLowerCase();
+    if (!name.startsWith('cam_')) continue;
+    for (final i in a.resources) {
+      final r = chore.resources[i];
+      final c = r.controls[_place]?.values;
+      if (r.kind != ResourceKind.blocking || c == null) continue;
+      for (var k = 0; k + 1 < c.length; k++) {
+        if (!_jumps(c, k)) continue;
+        final shown = switch (active?.step(c.timeAt(k + 1))) {
+          final String s => s.toLowerCase().split(':').last,
+          _ => 'cam_cutscenechore',
+        };
+        if (shown == name) out.add(c.timeAt(k + 1));
+      }
+    }
+  }
+  return out..sort();
+}
+
+/// Whether a player sees the change from key [k] of the places [c] to the next
+/// one as a jump.
+bool _jumps(Curve<Object?> c, int k) {
+  if (c.tangentAt(k) != 1 && c.timeAt(k + 1) - c.timeAt(k) > _switch) {
+    return false;
+  }
+  if ((c.valueAt(k), c.valueAt(k + 1)) case (final Trs a, final Trs b)) {
+    var far = 0.0, same = 0.0;
+    for (var i = 0; i < 3; i++) {
+      final d = b.translation[i] - a.translation[i];
+      far += d * d;
+    }
+    for (var i = 0; i < 4; i++) {
+      same += a.rotation[i] * b.rotation[i];
+    }
+    final turn = 360 / math.pi * math.acos(same.abs().clamp(0, 1));
+    return far > _still * _still || turn > _stillTurn;
+  }
+  return false;
+}
+
+/// The jumps of the places of [r], when it is an agent's own, and the times at
+/// which it starts or stops to count at once.
+Iterable<_Edge> _edgesOf(ResourceData r, int index) sync* {
+  final own = r.kind == ResourceKind.blocking;
+  final clip = r.kind == ResourceKind.animation || r.kind == ResourceKind.chore;
+  if (!r.enabled || !own && !clip) return;
+  if (own) {
+    if (r.controls[_place]?.values case final c?) {
+      for (var k = 0; k + 1 < c.length; k++) {
+        if (!_jumps(c, k)) continue;
+        final t = c.timeAt(k + 1);
+        yield (
+          resource: index,
+          name: _place,
+          key: k + 1,
+          pair: t - c.timeAt(k) <= _switch,
+          time: t,
+        );
+      }
+    }
+  }
+  if (r.controls[_weight]?.floats case final c?) {
+    for (var k = 0; k + 1 < c.length; k++) {
+      if ((c.valueAt(k) > 0.5) == (c.valueAt(k + 1) > 0.5)) continue;
+      final t = c.timeAt(k + 1);
+      final fade = t - c.timeAt(k) <= _switch;
+      if (!fade && c.tangentAt(k) != 1) continue;
+      yield (resource: index, name: _weight, key: k + 1, pair: fade, time: t);
+    }
+  }
+}
+
+/// Whether [group] gives the agent another place, either by a jump of its own
+/// places or by a change from one thing that places it to another.
+bool _places(List<_Edge> group, ChoreData chore) {
+  var on = false, off = false;
+  for (final e in group) {
+    if (e.name == _place) return true;
+    final r = chore.resources[e.resource];
+    if (r.kind != ResourceKind.blocking && r.targetedBlocking == null) continue;
+    final starts = r.controls[_weight]!.floats!.valueAt(e.key) > 0.5;
+    starts ? on = true : off = true;
+  }
+  return on && off;
+}
+
+double _nearest(List<double> times, double t) {
+  var best = times.first;
+  for (final c in times) {
+    if ((c - t).abs() < (best - t).abs()) best = c;
+  }
+  return best;
+}
+
+/// Moves the keys of [group] by [by] seconds. Returns false and changes
+/// nothing when a key would pass another one.
+bool _shift(ChoreData chore, List<_Edge> group, double by) {
+  final tracks = <(int, String), List<Key<Object?>>>{};
+  for (final e in group) {
+    final keys = tracks[(e.resource, e.name)] ??= [
+      ...chore.resources[e.resource].controls[e.name]!.values.keys,
+    ];
+    for (var k = e.pair ? e.key - 1 : e.key; k <= e.key; k++) {
+      final had = keys[k];
+      keys[k] = Key(had.time + by, had.value, had.tangent);
+    }
+  }
+  for (final keys in tracks.values) {
+    for (var i = 1; i < keys.length; i++) {
+      if (keys[i - 1].time > keys[i].time) return false;
+    }
+  }
+  for (final MapEntry(key: (resource, name), value: keys) in tracks.entries) {
+    final controls = chore.resources[resource].controls;
+    controls[name] = controls[name]!.withKeys(keys);
+  }
+  return true;
+}

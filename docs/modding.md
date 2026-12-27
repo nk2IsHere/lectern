@@ -534,11 +534,12 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 
 | Key | Value |
 |---|---|
-| `chore` | The file of the chore. Required |
-| `clip` | The file of the clip or of the chore inside it that has the track |
-| `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. One of `clip` and `agent` is required |
+| `chore` | The file of the chore |
+| `clip` | The file of the clip or of the chore inside it that has the track. Without `chore` the change is one of the clip itself, in every chore that plays it |
+| `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. A chore needs one of `clip` and `agent` |
 | `track` | The name of the track, see below. Required |
-| `keys` | The changes of the keys, see below. Required |
+| `name` | Another name for a track of a clip, only without `chore` |
+| `keys` | The changes of the keys, see below. Required without `name` |
 | `for` | The only season, episode or half of an episode that has this change, such as `ep106_male` for the episode with the male Jesse. Some chores have other times for the other Jesse |
 | `reason` | A text for the readers of the file |
 
@@ -548,7 +549,8 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 | `Time` | The place in the clip, from 0 at its start to 1 at its end |
 | `absoluteNode` | The agent's place in the scene |
 | `target` | The place in the scene from which a clip moves its agent |
-| `Runtime: Visible` and other names of the game | A property of the agent |
+| `"Runtime: Visible"` | Whether the agent shows. A name with a colon needs the quotes |
+| Other names of the game | A property of the agent |
 
 | Key in `keys` | Value |
 |---|---|
@@ -560,7 +562,8 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 
 A value is a number, `true` or `false`, a text or a place. A place has the position as `place` with three numbers and the
 rotation as `turn` with the four numbers of a quaternion, x, y, z and w. One of the two can be left out and then stays as
-it is. A change without `was` makes a new key and needs `now` and `tangent`.
+it is. A change without `was` makes a new key and needs `now` and `tangent`. New keys alone also give an agent the track
+`absoluteNode` or `"Runtime: Visible"` in a chore that has none for it.
 
 - All keys of a change apply or none. A change whose chore, track or key has another form than the file says is left out
   with a line in the log. The scene then plays as the game has it.

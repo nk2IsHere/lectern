@@ -104,13 +104,7 @@ void _hold(ResourceData r, _Edge end, double until) {
       off,
     ],
   ]);
-  r.controls['contribution'] = Control(
-    had.name,
-    had.type,
-    Curve<Object?>(keys),
-    crc: had.crc,
-    flags: had.flags,
-  );
+  r.controls['contribution'] = had.withKeys(keys);
 }
 
 const _stepped = 1, _linear = 2, _smooth = 3;

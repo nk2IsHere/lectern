@@ -16,3 +16,4 @@ Wine oracle: at 5.367 and 5.383 s Harper (0.048, 0.029, 21.684) and Jesse (0.166
 
 **Patch idea.**
 Move the two blocking keys onto the cut (5.357 s).
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

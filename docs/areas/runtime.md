@@ -95,7 +95,17 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   A change that does not fit is left out with a line in the session's log. A run without the player's mods has none, and
   nothing after a chore's load looks at them.
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
-  character or a prop in a wrong spot. Each record belongs to a page of [quirks](../quirks/README.md).
+  character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
+  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Four rules in the engine
+  ask for it, for slips that many chores have:
+  - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
+    cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
+  - `holdPlacesOverGaps` lets the last thing that places an agent count until the next one does, over gaps of up to
+    0.3 s. Most gaps last 0.1 ms, and a frame of the port that meets one shows the agent at its place before the chore.
+  - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
+    of S2.
+  - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
+    `world_movers.dart`).
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

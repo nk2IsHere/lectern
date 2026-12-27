@@ -14,25 +14,27 @@ final class ModChoresError implements Exception {
 /// as the game has it.
 typedef ChorePlace = ({List<double>? place, List<double>? turn});
 
-/// Changes to the keys of one track in a chore of the game, a record of a
-/// mod's `chores.yml` (docs/modding.md, "Chores").
+/// Changes to one track in a chore or a clip of the game, a record of a mod's
+/// `chores.yml` (docs/modding.md, "Chores").
 final class ChoreChange {
   const ChoreChange({
     required this.mod,
-    required this.chore,
+    required this.file,
     required this.track,
     required this.keys,
     this.only,
     this.resource,
-    this.agent,
+    this.agentName,
+    this.rename,
     this.reason = '',
   });
 
   /// The id of the mod.
   final String mod;
 
-  /// The file of the chore in lower case.
-  final String chore;
+  /// The file of the chore, or of the clip that the record changes in every
+  /// chore, in lower case.
+  final String file;
 
   /// The season, the episode or the layer of one Jesse that the record is
   /// for, in lower case. Null means every slice with the chore.
@@ -42,11 +44,15 @@ final class ChoreChange {
   /// the tracks that the chore gives [agent] itself.
   final String? resource;
 
-  /// The agent in lower case, or null for every agent of [resource].
-  final String? agent;
+  /// The agent as the file spells it, or null for every agent of [resource].
+  final String? agentName;
+  String? get agent => agentName?.toLowerCase();
 
   /// The name of the track in lower case, such as `contribution`.
   final String track;
+
+  /// The new name of a clip's track, or null to keep it.
+  final String? rename;
   final List<ChoreKeyChange> keys;
   final String reason;
 
@@ -109,14 +115,17 @@ List<ChoreChange> readModChores(String text, {required String mod}) {
 }
 
 const _fields = {
-  'chore', 'for', 'clip', 'agent', 'track', 'keys', 'reason', //
+  'chore', 'for', 'clip', 'agent', 'track', 'name', 'keys', 'reason', //
 };
 const _keyFields = {'at', 'was', 'to', 'now', 'tangent'};
 
 ChoreChange _change(Object? r, int number, String mod) {
   Never fail(String what) => throw ModChoresError(
     'Its ${PlayerMods.choresFile} has a mistake in change $number'
-    '${r is Map && r['chore'] != null ? ' (${r['chore']})' : ''}: $what',
+    '${r is Map ? switch (r['chore'] ?? r['clip']) {
+            null => '',
+            final f => ' ($f)',
+          } : ''}: $what',
   );
   if (r is! Map) fail('it is not a record.');
   for (final k in r.keys) {
@@ -127,19 +136,31 @@ ChoreChange _change(Object? r, int number, String mod) {
     final String s when s.isNotEmpty => s.toLowerCase(),
     _ => fail('its "$key" is not a text.'),
   };
-  final keys = r['keys'];
-  if (keys is! List || keys.isEmpty) fail('it has no "keys".');
+  final chore = text('chore'), clip = text('clip');
+  final rename = text('name') == null ? null : r['name'] as String;
+  if (chore == null && clip == null) fail('it has no "chore" and no "clip".');
+  if (chore == null && r['agent'] != null) {
+    fail('a change of a clip in every chore has no "agent".');
+  }
+  if (chore != null && rename != null) {
+    fail('only a track of a clip without a "chore" gets another "name".');
+  }
+  final keys = r['keys'] ?? (rename == null ? null : const <Object?>[]);
+  if (keys is! List || keys.isEmpty && rename == null) {
+    fail('it has no "keys".');
+  }
   final change = ChoreChange(
     mod: mod,
-    chore: text('chore') ?? fail('it has no "chore".'),
+    file: chore ?? clip!,
     only: text('for'),
-    resource: text('clip'),
-    agent: text('agent'),
+    resource: chore == null ? null : clip,
+    rename: rename,
+    agentName: text('agent') == null ? null : r['agent'] as String,
     track: text('track') ?? fail('it has no "track".'),
     reason: '${r['reason'] ?? ''}',
     keys: List.unmodifiable([for (final k in keys) _key(k, fail)]),
   );
-  if (change.resource == null && change.agent == null) {
+  if (chore != null && change.resource == null && change.agent == null) {
     fail('it has no "clip" and no "agent".');
   }
   return change;

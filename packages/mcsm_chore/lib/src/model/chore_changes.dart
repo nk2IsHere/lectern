@@ -1,17 +1,19 @@
 // The changes of the mods to the keys of a chore (docs/modding.md, "Chores").
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../clip/clip.dart';
 import 'curve.dart';
 import 'model.dart';
+import 'symbol.dart';
 
 /// The largest differences between the key of a record and the key of the
 /// chore, in seconds and in the value's units.
 const _sameTime = 5e-5, _sameValue = 2e-3;
 
 // alloc-cold: once per slice.
-/// Returns the changes of the player's mods for the chores of [slice] by the
-/// chore's file in lower case, those of the highest mod first. A file with a
-/// mistake counts as absent and goes to [log].
+/// Returns the changes of the player's mods for the chores and clips of
+/// [slice] by the file in lower case, those of the highest mod first. A
+/// `chores.yml` with a mistake counts as absent and goes to [log].
 Map<String, List<ChoreChange>> choreChangesOf(
   String slice,
   void Function(String line) log,
@@ -28,7 +30,7 @@ Map<String, List<ChoreChange>> choreChangesOf(
     try {
       for (final c in readModChores(f.readAsStringSync(), mod: m.id)) {
         if (c.only != null && !names.contains(c.only)) continue;
-        (out[c.chore] ??= []).add(c);
+        (out[c.file] ??= []).add(c);
       }
     } on Exception catch (e) {
       log('mod ${m.id}: $e');
@@ -45,18 +47,145 @@ List<String> applyChoreChanges(ChoreData chore, List<ChoreChange> changes) {
   final out = <String>[];
   for (final c in changes) {
     final fits = <void Function()>[];
-    final why = _find(chore, c, fits);
+    var why = _find(chore, c, fits);
+    if (fits.isEmpty && why == null) {
+      why = _add(chore.masterCut.$1, c, fits);
+    }
     for (final apply in fits) {
       apply();
     }
     if (fits.isEmpty) {
       out.add(
-        'mod ${c.mod}: a change of ${c.chore} is left out, '
-        '${why ?? 'the chore has no ${_owner(c)}'}',
+        'mod ${c.mod}: a change of ${c.file} is left out, '
+        '${why ?? 'the chore has no ${_owner(c)} with the track ${c.track}'}',
       );
     }
   }
   return out;
+}
+
+// alloc-cold: once per clip that a mod changes.
+/// Applies [changes] to the tracks of [clip] as [applyChoreChanges] does.
+List<String> applyClipChanges(Clip clip, List<ChoreChange> changes) {
+  final out = <String>[];
+  for (final c in changes) {
+    final crc = symbolOf(c.track);
+    final at = clip.properties.entries
+        .where((e) => e.value.crc == crc)
+        .firstOrNull;
+    final mover = clip.movers.indexWhere((m) => m.crc == crc);
+    final had = at?.value ?? (mover < 0 ? null : clip.movers[mover]);
+    final (keys, why) = had == null
+        ? (null, 'the clip has no track ${c.track}')
+        : _changed(had, c);
+    if (had == null || keys == null) {
+      out.add('mod ${c.mod}: a change of ${c.file} is left out, $why');
+      continue;
+    }
+    final name = c.rename ?? had.name;
+    final now = Control(
+      name,
+      had.type,
+      Curve(keys),
+      crc: c.rename == null ? had.crc : symbolOf(name),
+      flags: had.flags,
+    );
+    if (at == null) {
+      clip.movers[mover] = now;
+    } else {
+      clip.properties.remove(at.key);
+      clip.properties[c.rename == null ? at.key : name] = now;
+    }
+  }
+  return out;
+}
+
+// alloc-cold: once per chore that a mod changes.
+/// Adds to [fits] a new track of the agent of [c], which has none in [chore],
+/// when all keys of [c] are new. Returns the reason that it cannot be made, or
+/// null for a change that does not ask for one.
+String? _add(ChoreData chore, ChoreChange c, List<void Function()> fits) {
+  final agent = c.agent;
+  if (agent == null || c.resource != null) return null;
+  if (c.keys.any((k) => k.was != null)) return null;
+  final now = c.keys.first.now!;
+  final (type, kind, flags, name) = switch ((c.track, now)) {
+    ('absolutenode', ChorePlace _) => (
+      'Transform',
+      ResourceKind.blocking,
+      0x4080100,
+      'absoluteNode',
+    ),
+    ('runtime: visible', bool _) => (
+      'bool',
+      ResourceKind.agentProperties,
+      0x5100000,
+      'Runtime: Visible',
+    ),
+    _ => (null, null, 0, ''),
+  };
+  if (type == null || kind == null) {
+    return 'a chore gets no new track ${c.track}';
+  }
+  final keys = [
+    for (final k in c.keys)
+      if (_newValue(type, k.now!) case final v?)
+        Key<Object?>(k.at, v, k.tangent!),
+  ]..sort((a, b) => a.time.compareTo(b.time));
+  if (keys.length != c.keys.length) return 'its keys are of two kinds';
+  fits.add(() {
+    final own = kind == ResourceKind.blocking;
+    chore.resources.add(
+      ResourceData(
+        nameCrc: symbolOf('$agent $name'),
+        name: null,
+        file: null,
+        handleCrc: '0000000000000000',
+        typeCrc: null,
+        kind: kind,
+        resLength: 2,
+        priority: 100000,
+        flags: own ? 0x10 : 8,
+        enabled: true,
+        embedded: false,
+        embeddedChore: null,
+        groupInclude: const {},
+        properties: const {},
+        controls: {
+          if (own)
+            'contribution': Control(
+              'contribution',
+              'float',
+              Curve<Object?>(const [Key(0, 1.0, 1)]),
+              crc: symbolOf('contribution'),
+              flags: 0x2100000,
+            ),
+          name: Control(
+            name,
+            type,
+            Curve(keys),
+            crc: symbolOf(name),
+            flags: flags,
+          ),
+        },
+      ),
+    );
+    final index = chore.resources.length - 1;
+    final at = chore.agents.indexWhere((a) => a.name.toLowerCase() == agent);
+    if (at < 0) {
+      chore.agents.add(AgentData(c.agentName!, [index], null));
+      return;
+    }
+    final a = chore.agents[at];
+    chore.agents[at] = AgentData(
+      a.name,
+      [...a.resources, index],
+      a.attachment,
+      flags: a.flags,
+      enabledRule: a.enabledRule,
+    );
+  });
+  return null;
 }
 
 String _owner(ChoreChange c) => [
@@ -91,7 +220,7 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     }
     final had = target ? r.targetedBlocking : found?.value;
     if (had == null) {
-      why ??= 'the ${_owner(c)} has no ${c.track}';
+      if (c.resource != null) why ??= 'the ${_owner(c)} has no ${c.track}';
       continue;
     }
     final (keys, wrong) = _changed(had, c);
@@ -100,13 +229,7 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
       continue;
     }
     fits.add(() {
-      final now = Control(
-        had.name,
-        had.type,
-        Curve<Object?>(keys),
-        crc: had.crc,
-        flags: had.flags,
-      );
+      final now = had.withKeys(keys);
       target ? r.targetedBlocking = now : r.controls[found!.key] = now;
     });
   }

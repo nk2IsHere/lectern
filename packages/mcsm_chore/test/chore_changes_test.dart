@@ -86,7 +86,7 @@ void main() {
       left(fits, who: 'clip: Walk.anm, agent: Axel'),
       contains('has no walk.anm for axel'),
     );
-    expect(left(fits, who: 'agent: Jesse'), contains('has no jesse'));
+    expect(left(fits, who: 'agent: Jesse'), contains('has no jesse with'));
   });
 
   test('the agent of a record finds the clip that it has a part in', () {
@@ -100,5 +100,42 @@ void main() {
       isEmpty,
     );
     expect(_keys(c)[1].$1, 2.5);
+  });
+
+  test('new keys alone make a track for an agent without one', () {
+    final c = _chore();
+    List<String> own(String who, String track, String keys) =>
+        applyChoreChanges(
+          c,
+          readModChores(
+            '- {chore: c.chore, agent: $who, track: "$track", keys: [$keys]}',
+            mod: 'fixes',
+          ),
+        );
+    const place =
+        '{at: 1, now: {place: [1, 2, 3], turn: [0, 0, 0, 1]}, '
+        'tangent: stepped}';
+    expect(own('Jesse', 'absoluteNode', place), isEmpty);
+    expect(own('Jesse', 'contribution', '{at: 0, was: 1, now: 0}'), isEmpty);
+    expect(
+      own(
+        'obj_Sword',
+        'Runtime: Visible',
+        '{at: 0, now: false, tangent: stepped}',
+      ),
+      isEmpty,
+    );
+    final [_, blocking, visible] = c.resources;
+    expect(blocking.kind, ResourceKind.blocking);
+    expect(blocking.controls['contribution']!.floats!.valueAt(0), 0);
+    expect(visible.controls['Runtime: Visible']!.values.valueAt(0), false);
+    expect(
+      [for (final a in c.agents) (a.name, a.resources.length)],
+      [('Jesse', 2), ('Petra', 1), ('obj_Sword', 1)],
+    );
+    expect(
+      own('Petra', 'Fog', '{at: 0, now: 1, tangent: stepped}').single,
+      contains('no new track fog'),
+    );
   });
 }

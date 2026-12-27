@@ -155,7 +155,7 @@ List<String> checkModAgainstGame(PlayerMod mod, String dir, String game) {
       final known = _choreNames(game, overlays);
       final gone = {
         for (final c in readModChores(f.readAsStringSync(), mod: mod.id))
-          if (!known.contains(c.chore)) c.chore,
+          if (c.file.endsWith('.chore') && !known.contains(c.file)) c.file,
       };
       if (gone.isNotEmpty) {
         warnings.add('The game has no chore ${gone.take(3).join(', ')}.');

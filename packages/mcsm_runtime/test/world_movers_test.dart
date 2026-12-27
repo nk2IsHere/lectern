@@ -113,4 +113,32 @@ void main() {
       );
     }
   });
+
+  test('an agent that a chore fades in far away stands there at once with '
+      'Original Game Fixes', () {
+    double after(double way, {required bool fixes}) {
+      final world = AgentWorld(SliceIndex(fx.path, fixes: fixes));
+      final at = JointValue(Quaternion(0, 0, 0, 1), Vector3(way, 0, 5));
+      final state = AgentState(
+        const {},
+        const {},
+        at,
+        0.25,
+        null,
+        null,
+        const {},
+        null,
+        0,
+        null,
+        0,
+        null,
+      );
+      world.update({'sword': state}, noProps, dt: 1 / 30);
+      return world.local('sword').translation.x;
+    }
+
+    expect(after(20, fixes: false), 5);
+    expect(after(20, fixes: true), 20);
+    expect(after(2, fixes: true), 0.5);
+  });
 }

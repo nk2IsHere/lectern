@@ -60,7 +60,7 @@ extension _WorldMovers on AgentWorld {
     // Step 3: the absolute mix (+0x70) and its additive part, persisted.
     if (s?.mover case final m?) {
       final w = s!.moverWeight;
-      if (w >= 0.99999) {
+      if (w >= 0.99999 || w > 0 && _glides(xt, m.translation)) {
         xq.setFrom(m.rotation);
         xt.setFrom(m.translation);
       } else {
@@ -96,6 +96,16 @@ extension _WorldMovers on AgentWorld {
       m.written.translation.setFrom(ot);
     }
     _setMover(r, m);
+  }
+
+  /// Whether the way from [from] to [to] is so long that an agent which a
+  /// chore fades in there would glide through the shot. With the mod Original
+  /// Game Fixes it stands there at once
+  /// (docs/quirks/Q-ep107-townsperson-mover-glide.md).
+  bool _glides(Vector3 from, Vector3 to) {
+    if (!slice.fixes) return false;
+    final x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
+    return x * x + y * y + z * z > 9;
   }
 
   // alloc-cold: once per agent record

@@ -17,3 +17,4 @@ Wine harness in 1/41 s steps, with Townsperson15 put at (2.0085, −7.2276) and 
 
 **Patch idea.**
 Snap persistent movers to their first value when a chore restarts under a cut.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

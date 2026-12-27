@@ -21,7 +21,7 @@ void main() {
       mod: 'm',
     ).single;
     expect(
-      (c.mod, c.chore, c.only, c.agent, c.resource, c.track, c.reason),
+      (c.mod, c.file, c.only, c.agent, c.resource, c.track, c.reason),
       (
         'm', 'a.chore', 'ep106_male', 'jesse', 'walk.anm', 'contribution', //
         'Why.',
@@ -34,6 +34,14 @@ void main() {
     expect((b.now! as ChorePlace).turn, [0, 0, 0, 1]);
     expect((added.was, added.now, added.tangent), (null, true, 1));
     expect(readModChores('', mod: 'm'), isEmpty);
+    final clip = readModChores(
+      '- {clip: Bow.anm, track: Mesh a, name: Mesh b}',
+      mod: 'm',
+    ).single;
+    expect(
+      (clip.file, clip.resource, clip.rename),
+      ('bow.anm', null, 'Mesh b'),
+    );
   });
 
   test('each mistake gives its reason', () {
@@ -41,6 +49,12 @@ void main() {
     expect(wrong('- a: ['), contains('in line'));
     expect(wrong('$start  key: 1\n'), contains('unknown "key"'));
     expect(wrong(start), contains('change 1 (A.chore): it has no "keys"'));
+    expect(wrong('- {track: t, keys: [{at: 1}]}'), contains('no "chore"'));
+    expect(wrong('$start  name: b\n'), contains('gets another "name"'));
+    expect(
+      wrong('- {clip: a, agent: b, track: t, name: c}'),
+      contains('has no "agent"'),
+    );
     expect(
       wrong('- chore: a\n  track: t\n  keys: [{at: 1, was: 1, to: 2}]'),
       contains('no "clip" and no "agent"'),

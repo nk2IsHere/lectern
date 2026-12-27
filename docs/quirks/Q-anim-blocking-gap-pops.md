@@ -23,3 +23,4 @@ Gaps of 4 to 6 ms stay as they are, and the authored keys could be fixed.
 The port closes the seams under 1 ms (`model/clip_seams.dart`): a clip counts until the next clip of the agent with the same group filter has its whole weight.
 The exe's frames have a measured length and seldom meet a seam. The port's frames of 1/60 s meet most of them, since authors set clips on whole frames, so the closed seam is what a player of the exe sees.
 1,860 chores of S1 and 1,244 of S2 have such seams.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.
