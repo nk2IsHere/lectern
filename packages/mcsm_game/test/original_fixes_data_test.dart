@@ -1,0 +1,144 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:test/test.dart';
+
+/// The draws of the main pass of [scene] with their plan, [time] seconds after
+/// its [script] starts with [command]. The builder has made the frame before
+/// too. [pose] is Lua that runs ahead of both.
+(List<DrawPlan>, FramePlan) _main(
+  String scene,
+  String script,
+  String command,
+  double time, {
+  String pose = '',
+}) {
+  final g = GameSession(
+    _slice,
+    timeSeed: fixedTimeSeed,
+    dt: 1 / 60,
+    log: (_) {},
+  )..controls.focused = true;
+  g.bootDebugEntry(g.bootEpisodeSet, script, command);
+  final source = RuntimeFrameSource(
+    g.runtime,
+    cameraView: () {
+      final cam = g.scenes.scene(scene)!.camera!;
+      final clip = cameraClipPlanes(g, cam);
+      return CameraView(
+        cam.name,
+        cameraFov(g, cam),
+        near: clip.near,
+        far: clip.far,
+      );
+    },
+    scene: scene,
+    step: 1 / 60,
+  );
+  final builder = FrameBuilder(LookPasses(_slice)..shown = scene);
+  while (g.runtime.time < time) {
+    g.tick(1 / 60);
+  }
+  g.runMain(pose);
+  builder.build(source);
+  g.tick(1 / 60);
+  g.runMain(pose);
+  final plan = builder.build(source)!;
+  final main = plan.passes.whereType<RenderPassPlan>().firstWhere(
+    (p) => p.name == 'main',
+  );
+  return (main.allDraws.toList(), plan);
+}
+
+/// The draws of the agents whose names start with [name].
+List<DrawPlan> _of(List<DrawPlan> draws, String name) => [
+  for (final d in draws)
+    if (d.label.startsWith(name)) d,
+];
+
+/// Turns Original Game Fixes on until the test ends.
+void _correct() {
+  final mods = Directory.systemTemp.createTempSync('mods');
+  addTearDown(() => mods.deleteSync(recursive: true));
+  PlayerMods.root = mods.path;
+}
+
+final _slice = convertedSlice('ep105_male', season: 's1');
+
+void main() {
+  tearDown(() => PlayerMods.root = null);
+  final skip = SliceOverlays.playable(_slice) ? false : 'no slice';
+
+  group('the clouds of the free fall', () {
+    const soft = 'mesh/mesh_cloud_soft';
+    (List<DrawPlan>, FramePlan) clouds() {
+      final (draws, plan) = _main(
+        'adv_newWorld.scene',
+        'NewWorld',
+        'LogicSet( kAct, 3 );',
+        28,
+      );
+      return (_of(draws, 'obj_cloudsNewWorld'), plan);
+    }
+
+    test('stay as the game draws them without the corrections', () {
+      final (draws, _) = clouds();
+      expect(draws, isNotEmpty);
+      expect(draws.any((d) => d.pixel!.startsWith(soft)), isFalse);
+    });
+
+    test('have their shape and their place with the corrections', () {
+      _correct();
+      final (draws, plan) = clouds();
+      expect(draws, isNotEmpty);
+      for (final d in draws) {
+        expect(d.pixel, startsWith(soft), reason: d.label);
+        expect(
+          d.pixelResources.textures['cloud_shape'],
+          isA<ConstantTexture>(),
+        );
+        // A draw that is kept from the first frame has this frame's block too.
+        final block = plan.block(d.pixelResources.blocks['CloudSlab']!);
+        expect(block.lengthInBytes, 4 * 4 * 6);
+        expect(block.any((b) => b != 0), isTrue, reason: d.label);
+      }
+    });
+  }, skip: skip);
+
+  group('the shaft of sunlight in the fortress', () {
+    // The camera stands beside the shaft and looks at it.
+    List<DrawPlan> shafts() => _of(
+      _main(
+        'adv_jungleFortress.scene',
+        'JungleFortress',
+        '',
+        1,
+        pose: '''
+local camera = AgentGetName(SceneGetCamera(SceneGetBottomScene()))
+local shaft = AgentGetWorldPos('obj_sunbeamJungleFortressA')
+AgentSetWorldPos(camera, shaft + Vector(0, -2, 7))
+AgentSetWorldRot(camera, Vector(-16, 180, 0))''',
+      ).$1,
+      'obj_sunbeamJungleFortressA',
+    );
+
+    test('adds all its faces without the corrections', () {
+      final draw = shafts().single;
+      expect((draw.state.stencil, draw.stencilRef), (null, 0));
+    });
+
+    test('lights a pixel once with the corrections', () {
+      _correct();
+      final draw = shafts().single, stencil = draw.state.stencil!;
+      expect((stencil.func, stencil.passOp), ('notEqual', 'replace'));
+      expect(draw.stencilRef, greaterThan(0));
+    });
+  }, skip: skip);
+}

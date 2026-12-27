@@ -106,6 +106,7 @@ part 'look_shadow_keep.dart';
 part 'look_shadow_masks.dart';
 part 'look_shadow_plan.dart';
 part 'look_steady.dart';
+part 'look_shaft.dart';
 part 'look_sky.dart';
 part 'look_sun_casters.dart';
 part 'look_sunlit.dart';
@@ -989,12 +990,4 @@ class LookPasses extends PassSet {
     }
     return b.buffer.asUint8List();
   }
-
-  /// Writes [s] through the world [w] into [out] and returns [out].
-  static Vector3 _transformInto(Float32List w, Vector3 s, Vector3 out) =>
-      out..setValues(
-        w[0] * s.x + w[4] * s.y + w[8] * s.z + w[12],
-        w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
-        w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
-      );
 }

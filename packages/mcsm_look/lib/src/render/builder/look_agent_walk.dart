@@ -198,7 +198,7 @@ extension _TtAgentWalk on LookPasses {
     for (var i = 0; i < sets.length; i++) {
       final (_, tt, _, o, _) = sets[i];
       final s = tt.sphereCenter;
-      final v = LookPasses._transformInto(a.world, s, _setCenter);
+      final v = _transformInto(a.world, s, _setCenter);
       final e = bounds.idOf(o);
       c.setValues(t.center(e, 0), t.center(e, 1), t.center(e, 2));
       final r = mergeSphere(c, t.radius(e), v, tt.sphereRadius);
@@ -277,3 +277,11 @@ extension _TtAgentWalk on LookPasses {
     w.litHeld = litHeld;
   }
 }
+
+/// Writes [s] through the world [w] into [out] and returns [out].
+Vector3 _transformInto(Float32List w, Vector3 s, Vector3 out) => out
+  ..setValues(
+    w[0] * s.x + w[4] * s.y + w[8] * s.z + w[12],
+    w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
+    w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
+  );

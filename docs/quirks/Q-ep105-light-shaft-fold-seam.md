@@ -15,4 +15,5 @@ Where the ribbon folds toward the camera it shows a thin bright seam.
 Exe harness camera shot from the reported camera: the exe draws the same seam.
 
 **Patch idea.**
-Soften the fold (fade sets by view angle) or rebuild the shaft mesh without the fold.
+Done in Original Game Fixes: the seam is the place where two faces of the ribbon lie over each other and both add their
+light. A shaft lights each pixel once there ([look](../areas/look.md) "Corrections of the original games").

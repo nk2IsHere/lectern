@@ -363,6 +363,11 @@ whether it applies. It is false without the player's mods, and the plans are the
   of the shipped look. These are medians of the preview on the M2 Pro at 1920 by 1080 beside other work. Not measured:
   the player and another GPU.
 
+- **Shafts of sunlight** (`builder/look_shaft.dart`). An additive or blended set whose texture starts with
+  `tile_sunBeam` is a folded ribbon of faces. The light is twice as bright where two faces lie over each other, in a thin
+  seam or in a wide band. With the corrections a stencil test with a number for each shaft lets it light a pixel once.
+  Two shafts still add up. The program is the shipped one.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

@@ -404,7 +404,8 @@ extension _TtAgentDraws on LookPasses {
         // made.
         _skinnedInfoOf(camera);
       }
-      final drawState = _stateOf(
+      final shaft = frame.slice.fixes && _TtShafts._isShaft(diffuse, kind);
+      final shippedState = _stateOf(
         prim.doubleSided,
         look.renderDepthTest,
         kind == DrawBlend.opaque ||
@@ -414,6 +415,7 @@ extension _TtAgentDraws on LookPasses {
         kind,
         colorWrite,
       );
+      final drawState = shaft ? _shaftState(shippedState) : shippedState;
       final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
       final textures = lit
           ? _sunlitTextures(shipped)
@@ -464,6 +466,7 @@ extension _TtAgentDraws on LookPasses {
           sunlit: lit || over != null ? _sunlit : null,
           over: over != null,
           sky: part != SkyPart.none ? SkyPaint.role.block : null,
+          stencil: shaft ? _shaftNumber(a.name, mesh) : 0,
           cloud: cloud == null
               ? null
               : _cloudSetOf(
@@ -741,6 +744,7 @@ extension _TtSetDraws on LookPasses {
     bool over = false,
     Uint8List? sky,
     _CloudSet? cloud,
+    int stencil = 0,
   }) {
     final draw = DrawPlan(
       label: '$agent/$mesh',
@@ -748,6 +752,7 @@ extension _TtSetDraws on LookPasses {
       pixel: ps,
       geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
       state: drawState,
+      stencilRef: stencil,
       viewport: _viewport,
       vertexResources: StageResources(
         blocks: skinnedInfo == null
