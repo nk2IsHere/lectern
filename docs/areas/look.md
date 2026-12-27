@@ -322,7 +322,9 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
   Time On's panes, the temple hub's night cross-fades and the End mansion's split screen use it.
   The shadow passes of such a view have the view's name behind their own (`shadow_maps rtt …`, `occlusion rtt …`). The
   runner keeps the buffers of a pulled pass by its name, and two passes of a frame with one name write over each other's
-  counts (`test/view_pass_names_data_test.dart` in `mcsm_game`).
+  counts (`test/render_texture_views_data_test.dart` in `mcsm_game`).
+  A set that shows such a view keeps its shipped program and blend under a look, as the panes of the amulet let the
+  coloured stone behind them through.
 - Stage duplicates (`look_duplicates.dart`): of two rigid agents in one place that show the same blocks through other
   meshes, the later in the scene's agent list draws eight 24-bit depth steps further back (its FrameInfo's depth row
   moved) and the earlier one's coplanar faces win as in the exe ([shadows](../formats/telltale/visual/shadows.md)
@@ -611,8 +613,11 @@ they never need. Every other set draws with the form 0.
   one 48 units wide around the camera and one 320 units wide (`sun_near`, `sun_far`). The shadows take whole texels, as
   in S2. Sets that the table gives the shipped light, such as the sky, cast nothing. Neither does a set with an emission
   of 2 or more, such as lava, whose shadow would be a dark rim beside the brightest thing of the scene.
-  The far map holds only what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
-  starts to move, when the camera leaves its step of 16 units, and once in 128 frames besides. The near map has two
+  The far map holds what stands still and stays from frame to frame. It is drawn again when a set comes, goes or
+  starts to move, when the camera leaves its step of 16 units, and once in 128 frames besides. Large parts of a place
+  that move are in it too (`_SunCasters.slides`), as the woods of a chase scroll past the camera and their shadows would
+  end where the near map ends. So are characters of that size (`_SunCasters.giant`), such as the storm. The map is new in
+  every frame with either. The near map has two
   layers of the same place. One holds what stands still around the camera and stays within a step of 2 units. The other
   (`sun_moves`) holds the characters and what moves, new in every frame, as far as their shadow falls into the view or
   into the air close beside it (`shadowInView`). The scene's own maps for the shade of the characters (`shadow_maps`)
@@ -635,7 +640,8 @@ they never need. Every other set draws with the form 0.
   rim. Each cell of the view has a word with the lamps that reach it (`builder/lamp_cells.dart`), 16 by 9 across the
   screen and 12 steps deep. A frame has 16 lamps at medium and 32 at high. Of them 6 and 8 have a shadow, a cube of maps
   in `lamp_shadows`. The camera's way through a room changes which ones they are, thus a shadow comes and goes within
-  0.4 s in the middle of a shot (`LampShare.dark`, also for S2's block lights, whose share is in bits 16 to 23 of the
+  0.4 s in the middle of a shot, and a new lamp waits until one that fades leaves it a place, as the last one of the
+  full list would go out at once (`LampShare.dark`, also for S2's block lights, whose share is in bits 16 to 23 of the
   word of the shadow's layer). Lamps of one kind over each other are one. A face has a layer for what stands still, kept
   from frame to frame, and one for the characters and what moves. A side takes one hard compare per texel. A character
   takes the eight places of its texels. A thing right before a lamp casts none far away. A character in the light takes
@@ -668,7 +674,9 @@ they never need. Every other set draws with the form 0.
   the mean colour of these places, as the compression of the map makes blotches in it. `mesh_lit` reads the lightmaps of
   S2 by the same rule. A side without area in the base texture reads it at each pixel (`litTurned`, as in `mesh_lit`).
 - **What stays dark.** Lights below zero take light from the baked map, as in the original game. The new sun does not
-  light a window whose map is black. A place that is nearly black in the baked map, or whose own lights are, takes
+  light a window whose map is black. `relight.unlit` is the least light of the map as a share of the open shade. The map
+  of the arrival in the Nether holds the shadow of the whole portal, which stands on the wall behind the broken one. A
+  place that is nearly black in the baked map, or whose own lights are, takes
   little light from the lamps. The artists darkened things close to the camera to frame a shot. `lamplight` in
   `materials.yml` is the share of the lamps' light on a texture, which keeps a sign from looking lit from inside.
 - **The scene's own lamps.** `light.lamps` is their factor and `light.lamps_tint` the factors of their red, green and blue
@@ -733,6 +741,10 @@ they never need. Every other set draws with the form 0.
 - **Smoke and dust** (`dust` in `materials.yml`) take the hue and the brightness of the relit scene. Fire, sparks and
   explosions keep their own. The game also draws flames with the smoke's texture, thus smoke with bright particles in a
   darker scene keeps its light too (`_glows` in `builder/look_particle_plan.dart`).
+- **Flames of torches.** In the original game the flame stands on the torch's head or in it, and both glow in one white.
+  The look shows the colours of the head, beside which such a flame seems to burn behind the torch. `nearer` and
+  `lower` in `materials.yml` bring it that many units towards the camera and down (`bringNearer`), thus it burns before
+  the head.
 - **Glowing windows and beams** get brighter themselves by `bloom.core` (`Vibrant/compose_glow.frag`), as the glow of
   the original game lies on them too. A stage beam or a projector's cone needs a high value, 14 in the hall of the
   town fair. The dark texels of a glowing block get less of it, and what lies behind a beam gets all of it. The
@@ -826,7 +838,9 @@ the cuts by the same rule.
 **Cases.** An entry with `while` in the place of a camera holds for all shots of its scene while an agent with one of
 those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus darkens Redstonia when the Wither Storm
 comes. The look tests it at each cut, so that no shot changes its light. A shot with an entry of its own wins. The
-editor shows a case as the shot on the screen.
+editor shows a case as the shot on the screen. A case with `like` has the mood and the values of another scene. The
+previews of the next episode show several places in one scene, each a group of agents, and
+`adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}` gives each its own light.
 
 **Programs of the surfaces.** A GPU works on more pixels at once the fewer registers a program takes. `materialRow`
 reads a row of the material where a stage needs it (`bodies/four_lights_params.glsl`), as a copy of all rows at the
@@ -924,7 +938,8 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   `builder/sky_disc.dart` finds the disc by its agent: `obj_skydomeSoluna`, or `obj_sun…` and `obj_moon…` in S1. With
   `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. The shadow maps look along the
   moved light too (`turnedRotation`). In a relit scene
-  whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out.
+  whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out with its
+  depth, which would keep the dome out of its place. A `disc` of 0 is a sky without one, as after sunset.
 - **One source.** The haze of things far away (`vibrant_sky.dart`, `bodies/air.glsl`) ends in the colour that the sky has behind
   them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the
   sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
@@ -969,6 +984,13 @@ values of `fog` make beams of it.
 - **Place.** `start` keeps the air clear close to the camera, which leaves the faces in a close shot without a veil. The
   share `sky` takes over between two and four times `distance`. The dome of the Far Lands is near, thus the air covers
   its sky with a distance of 100 and leaves nearly all of it clear with 70.
+- **Up to the horizon.** The grid ends at `distance`. With `far` the air goes on behind it (`airBehind` in
+  `bodies/air.glsl`), as a factor of its density, with less of it by the height and the light from all sides, as nothing there has shadows or lamps
+  in the grid. A line of sight along the ground has the most of it and one upwards little, thus mountains, painted
+  backgrounds and the lowest part of the sky go into the fog and the sky above stays clear. With `far` at 0 the
+  furthest things have the least air, as `sky` then takes the fog from all that is far away. Moods of a dimension with
+  a sky of one colour, such as the End and the Nether, have it. Under an open sky `sky.haze` does this in the colours
+  of the sky.
 - **Glass.** A beam behind a pane takes its colour, deeper than on a surface (`airTint`). S2 reads the glass beside the
   cascades and S1 the one beside the sun's near map, which reaches 24 units around the camera. Farther panes in S1 leave
   the light white.
@@ -1154,7 +1176,9 @@ programs, while another scene shows.
   Nether station, 10.2 in Beacon Town and 11.5 in Redstonia, with the look off 5.0, 5.4 and 5.7. The main pass takes 3.6
   to 5.9 ms of it, the passes after it 2.5, the fog 0.6, the contact shadows with the depth ahead of them 0.4 to 0.8 and
   the bounce light 0.5 to 1.1 until it has settled. A lamp costs 0.06 ms where it reaches the whole view, half of it for
-  the test of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing.
+  the test of its distance, and its shadow next to nothing. Lighter math in that loop gained nothing. The nearest panes,
+  the giants in the far map and the fog up to the horizon take 0.05 to 0.4 ms at the preset High, most of it in the
+  attack on Redstonia.
 - Known faults of the look: lava is more orange than the original's in `adv_magnusInterior`. The walls of
   `adv_sorenCourtyard` lack about four levels of violet, whatever the material, the lamps and the grading. The painted
   shadows of the wilderness run out over a block or more in places. In `adv_terminalControlCenter` a lava lamp lights
@@ -1168,6 +1192,10 @@ programs, while another scene shows.
   Boom Town, Metal, a camera under water, `adv_keyArt101` and the previews of the next episode.
   Glass colours the sunlight within the sun's near map alone, 24 units around the camera. The smoke has the light of the
   scene as a whole, not that of the lamps beside it.
+- The panes behind others, the water of dark scenes and the room of the metals were seen in stills of the preview on
+  Metal at 1920 by 1080, in the town fair, the temple hub by day and by night, Redstonia, Soren's hall and the Order's
+  treasure room, and in the player with Vulkan at the first five of these places. Not checked: caves with water beside
+  lamps, blocks of lapis and the panes of Season Two that lie behind others.
 - The shadows of characters and the contact of the look were seen in stills of the preview on Metal at 1920 by 1080, in the
   treehouse, the town fair and its hall, the temple hub, Beacon Town and its alley. Not checked: the player, their GPU
   time at 3840 by 2160 on the RTX 4060 Ti, the order hall, the rival town's treasure room, a scene of display values

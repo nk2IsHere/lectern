@@ -4,7 +4,7 @@ grade: {share: 0.3, contrast: 1.12, saturation: 1.35}
 exposure: {compensation: 0.1}
 light: {sun: 0.25, sun_tint: [1.25, 0.8, 0.6], ambient: [1.95, 1.05, 0.85], through: 0.8, blocks: 0.5, faces_blocks: 0.5, rig: 1.0}
 shadow: {skin: 0.6}
-fog: {colour: [2.6, 0.336, 0.184], density: 0.004, scene_share: 0, height_falloff: 0.02, sun: 0, sun_tint: [1, 0.42, 0.25], ambient: 0.25, whiten: 0, anisotropy: 0.4, clear: 0.3, shafts: 0, even: 0.6, cells: 0.5, hides: 0.12, start: 8, lamps: 2.5, distance: 70, sky: 0}
+fog: {colour: [2.6, 0.336, 0.184], density: 0.004, scene_share: 0, height_falloff: 0.02, sun: 0, sun_tint: [1, 0.42, 0.25], ambient: 0.25, whiten: 0, anisotropy: 0.4, clear: 0.3, shafts: 0, even: 0.6, cells: 0.5, hides: 0.12, start: 8, lamps: 2.5, distance: 70, sky: 0, far: 0.6}
 sky:
   # The glowing openings of these places are a part of the original sky.
   share: 0

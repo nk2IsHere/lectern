@@ -595,6 +595,7 @@ List<double> _doubles(Object? v) =>
 class ChoreData {
   ChoreData._(this.name, this.flags, this.length, this.resources, this.agents)
     : fileLength = length {
+    // alloc: once per load of a chore
     holdClipSeams(resources, [for (final a in agents) a.resources]);
     for (final r in resources) {
       r.embeddedChore?.owner = this;

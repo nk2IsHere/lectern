@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -49,6 +50,28 @@ Float32List _puff(List<double> at, double half, List<double> rgba) {
 }
 
 void main() {
+  test('a flame nearer to the camera keeps its place in the view', () {
+    const eye = (1.0, 2.0, -3.0);
+    final own = _puff([4, 3, 9], 0.5, [1, 1, 0, 1]);
+    final near = Float32List.fromList(own);
+    bringNearer(near, 0.25, eye.$1, eye.$2, eye.$3);
+    for (var i = 0; i < own.length; i += 18) {
+      List<double> from(Float32List v) => [
+        v[i] - eye.$1,
+        v[i + 1] - eye.$2,
+        v[i + 2] - eye.$3,
+      ];
+      double long(List<double> d) =>
+          math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+      final a = from(own), b = from(near), la = long(a), lb = long(b);
+      expect(la - lb, closeTo(0.25, 1e-5));
+      for (var k = 0; k < 3; k++) {
+        expect(b[k] / lb, closeTo(a[k] / la, 1e-6));
+      }
+      expect(near.sublist(i + 3, i + 18), own.sublist(i + 3, i + 18));
+    }
+  });
+
   test('a material that does not glow gives no light', () {
     final glow = LampGlow(_material())..read(_agent(const {}));
     expect(glow.level, 0);

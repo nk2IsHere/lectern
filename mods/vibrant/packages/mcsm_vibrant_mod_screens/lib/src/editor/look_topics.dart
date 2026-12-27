@@ -142,6 +142,7 @@ const lookTopics = [
       'relight.shade',
       'relight.ground',
       'relight.most',
+      'relight.unlit',
       'relight.rich',
       'relight.own_hue',
       'shadow.style',
@@ -182,6 +183,7 @@ const lookTopics = [
         {'sky.haze': 0.12},
         baked: {'sky.haze': 0.12, 'relight.mist': 0.2},
       ),
+      QuickField('fog.far'),
       QuickField('fog.start'),
       QuickField('fog.height_falloff'),
       // Air without light of its own has no colour.
@@ -195,6 +197,7 @@ const lookTopics = [
       'fog.ambient',
       'fog.hides',
       'fog.distance',
+      'fog.far',
       'fog.smoke',
     ],
     more: [

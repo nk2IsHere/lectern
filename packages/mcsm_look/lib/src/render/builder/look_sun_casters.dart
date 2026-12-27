@@ -11,9 +11,15 @@ final class _SunCasters {
   /// [still] for a set whose agent rests, [idle] for one of a character that
   /// rests and 0 for one that moves. A character rests for a few frames only,
   /// thus its sets are never among those that a map keeps. [away] is for one of
-  /// either kind whose shadow from the sun does not fall into the view.
+  /// either kind whose shadow from the sun does not fall into the view. [slides]
+  /// is for a part of the place that moves, such as the trees of a set that
+  /// scrolls past, and [giant] for a part of a character of that size, such as
+  /// the storm. Their shadows reach beyond the near map.
   var rests = Uint8List(256);
-  static const still = 1, idle = 2, away = 3;
+  static const still = 1, idle = 2, away = 3, slides = 4, giant = 5;
+
+  /// The least radius of such a part in units.
+  static const _partFrom = 3.0;
 
   /// The matrix of the agent being listed. The matrices of the agents are
   /// lists of several classes, of which each read would box its value.
@@ -35,10 +41,13 @@ final class _SunCasters {
         final n = sets.length, at = 4 * n;
         if (n == rests.length) _grow();
         sets.add(set);
+        final large = set.tt.sphereRadius * reach >= _partFrom;
         rests[n] = a.rests && !set.person
             ? still
             : !shows
             ? away
+            : large
+            ? (set.person ? giant : slides)
             : a.rests
             ? idle
             : 0;
@@ -105,8 +114,9 @@ final class _SunMap {
     _same = true;
   }
 
-  /// Adds [set] to the frame's list.
-  void take(_ShadowSet set) {
+  /// Adds [set] to the frame's list. One that [moves] makes the map new.
+  void take(_ShadowSet set, {bool moves = false}) {
+    if (moves) _same = false;
     final n = casters.length, draw = set.draw;
     casters.add(set);
     if (n == sets.length) {

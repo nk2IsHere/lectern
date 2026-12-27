@@ -401,6 +401,13 @@ const lookFields = <LookField>[
     digits: 0,
   ),
   NumberField(
+    'fog.far',
+    'Up to the Horizon',
+    'How dense this air is behind that depth, over mountains and the sky at the horizon.',
+    most: 4,
+    standard: 0,
+  ),
+  NumberField(
     'fog.sky',
     'Before the Sky',
     'The share of the air in front of the sky and the clouds.',
@@ -486,6 +493,13 @@ const lookFields = <LookField>[
     use: _baked,
     most: 10,
     curve: 2,
+  ),
+  NumberField(
+    'relight.unlit',
+    'Baked Light at Least',
+    'The least light of black places, such as the shadow of a thing that is gone.',
+    use: _baked,
+    most: 0.99,
   ),
   NumberField(
     'relight.rich',

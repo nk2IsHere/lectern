@@ -114,7 +114,9 @@ extension _TtTextPlan on LookPasses {
     // begins with the camera transform, our camera rows; the vertices
     // are in the world already (an identity object), in the meshes'
     // 72-byte layout; the colour scaled by the exposure, premultiplied.
-    // A kept text's vertices go by the role of their part.
+    // A kept text's vertices go by the role of their part. In the light of a
+    // look the haze ends at a text in the place, such as a title over the sky.
+    final ends = _sunlit != null && !screen;
     DrawPlan draw(
       String label,
       Uint8List vertices,
@@ -133,6 +135,7 @@ extension _TtTextPlan on LookPasses {
         color,
         shadow: shadow,
         premultiplied: true,
+        deep: depthTest && ends,
         scale: exposure,
       ),
       texture: texture,
@@ -141,7 +144,7 @@ extension _TtTextPlan on LookPasses {
         cull: cull,
         frontCounterClockwise: true,
         depthTest: depthTest,
-        depthWrite: false,
+        depthWrite: depthTest && ends,
         blends: const [
           Blend(
             enabled: true,
@@ -158,7 +161,7 @@ extension _TtTextPlan on LookPasses {
     // Last frame's draws while every input but the model holds. Their
     // vertices are made again when the model moved.
     if (memo != null &&
-        memo.drawsHold(frameInfo, exposure, alphaMul, width, height)) {
+        memo.drawsHold(frameInfo, exposure, alphaMul, width, height, ends)) {
       memo.giveVertices(this, model);
       out.addAll(memo.draws);
       return;
@@ -169,6 +172,7 @@ extension _TtTextPlan on LookPasses {
       alphaMul,
       width,
       height,
+      ends,
     );
     Float32List cached(Object? key, Float32List Function() make) =>
         made == null ? make() : made[key] ??= make();
@@ -405,6 +409,7 @@ final class _TextMemo {
   Uint8List? _frameInfo;
   double _exposure = 0, _alpha = 0;
   int _width = 0, _height = 0;
+  bool _ends = false;
   bool _drawsMade = false;
 
   /// True when [draws] hold this frame, with the layout and the quads shown
@@ -415,6 +420,7 @@ final class _TextMemo {
     double alpha,
     int width,
     int height,
+    bool ends,
   ) =>
       _drawsMade &&
       _shapeHeld &&
@@ -422,7 +428,8 @@ final class _TextMemo {
       exposure == _exposure &&
       alpha == _alpha &&
       width == _width &&
-      height == _height;
+      height == _height &&
+      ends == _ends;
 
   /// The parts of the draws, each one's vertices by a role, by their keys
   /// and in the order made.
@@ -477,6 +484,7 @@ final class _TextMemo {
     double alpha,
     int width,
     int height,
+    bool ends,
   ) {
     _drawsMade = true;
     giveParts();
@@ -485,6 +493,7 @@ final class _TextMemo {
     _alpha = alpha;
     _width = width;
     _height = height;
+    _ends = ends;
     return draws..clear();
   }
 

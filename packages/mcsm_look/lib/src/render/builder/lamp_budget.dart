@@ -8,6 +8,9 @@ import '../frame_source.dart' show SceneAgent;
 /// The seconds in which a lamp comes and goes at the border of the budget.
 const _fade = 0.4;
 
+/// The goal of a light without a place in the list while the others are chosen.
+const _waits = -1.0;
+
 /// What the budget keeps of a glowing block's light from frame to frame.
 mixin LampShare {
   /// The share of its strength, 0 to 1, and the one it goes to.
@@ -110,8 +113,15 @@ final class LampPeople {
 /// Gives the [most] lights of [all] with the highest scores their goal and the
 /// first [shadows] of them a shadow. A light keeps the shadow that it has while
 /// it is among twice that number. Of those that move only the first has one.
-void chooseLamps(List<LampShare> all, int most, int shadows) {
-  var given = 0, moving = 0;
+/// With a list of [room] lights a new one waits until those that fade leave it a
+/// place, as the last one of a full list would go out at once.
+void chooseLamps(List<LampShare> all, int most, int shadows, {int? room}) {
+  var given = 0, moving = 0, places = room ?? all.length;
+  if (room != null) {
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].level > 0 && all[i].score > 0) places--;
+    }
+  }
   for (var n = 0; n < most; n++) {
     LampShare? best;
     for (var i = 0; i < all.length; i++) {
@@ -123,6 +133,10 @@ void chooseLamps(List<LampShare> all, int most, int shadows) {
       }
     }
     if (best == null) break;
+    if (best.level <= 0 && --places < 0) {
+      best.goal = _waits;
+      continue;
+    }
     best.goal = 1;
     best.shadows =
         !best.open &&
@@ -133,7 +147,11 @@ void chooseLamps(List<LampShare> all, int most, int shadows) {
     if (best.shadows && best.moves) moving++;
   }
   for (var i = 0; i < all.length; i++) {
-    if (all[i].goal == 0) all[i].shadows = false;
+    final l = all[i];
+    if (l.goal > 0) continue;
+    l
+      ..goal = 0
+      ..shadows = false;
   }
 }
 

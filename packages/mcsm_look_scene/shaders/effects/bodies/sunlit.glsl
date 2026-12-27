@@ -29,7 +29,9 @@ uniform Sunlit {
   // light that blocks send back into the shade
   vec4 maps;
   // x the metres of leaves that take most of the sunlight that falls through
-  // them and y the units of length across the depth of the maps. For
+  // them. The whole part of y is the units of length across the depth of the
+  // maps and the fraction the least light of a place in the baked map as a
+  // share of the open shade. For
   // characters z is the share of a light that their own shadow takes and w the
   // steps of that shadow
   vec4 leaves;

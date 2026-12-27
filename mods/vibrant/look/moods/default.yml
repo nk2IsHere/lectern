@@ -204,7 +204,8 @@ sky:
   halo: 0.0
   halo_colour: [1.0, 0.85, 0.6]
   halo_size: 1.0
-  # The factors of the disc's own colours and the brightness of the stars, 1 for the original game's.
+  # The factors of the disc's own colours, 0 for a sky without a disc, and the brightness of the stars, 1 for the
+  # original game's.
   disc: [1.0, 1.0, 1.0]
   stars: 1.0
   # 1 for clouds of solid blocks, 0 for the original ones, with the colour of their sides in the light, which are the

@@ -57,6 +57,12 @@ extension _TtSky on LookPasses {
       if (_skyLeft) return null;
     }
     sky.aim(_skyTo[0], _skyTo[1], _skyTo[2], shown: shown, placed: placed);
+    if (sky.hidesDisc != _discGone) {
+      // The scene's own disc comes or goes.
+      _discGone = sky.hidesDisc;
+      _agentMemos.clear();
+      _constants.clear();
+    }
     final bytes = _slots.roleCopy(SkyPaint.role, sky.bytes);
     giveRole(_frameBlocks, SkyPaint.role, bytes);
     return sky;

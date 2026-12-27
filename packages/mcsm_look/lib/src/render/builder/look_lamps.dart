@@ -338,6 +338,7 @@ extension _TtLamps on LookPasses {
       all,
       math.min(surfaces.blockLights, _mostLamps),
       _shadowsOf(surfaces),
+      room: snap ? null : _mostLamps,
     );
     _putLamps(l, camera, factor, snap);
   }

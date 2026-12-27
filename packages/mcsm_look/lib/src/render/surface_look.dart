@@ -35,6 +35,8 @@ final class SurfaceValues {
     this.sky = SkyPart.none,
     this.lamplight = 1,
     this.dust = false,
+    this.nearer = 0,
+    this.lower = 0,
   });
 
   /// True for a material that the look lists. A blended material draws with
@@ -48,6 +50,11 @@ final class SurfaceValues {
   /// as smoke. They take the hue and the brightness of the light in a scene that
   /// the look lights anew ([BakedSceneLight]).
   final bool dust;
+
+  /// The units by which the particles of this texture stand nearer to the camera
+  /// and lower than in their own place. The flame of a torch then burns before
+  /// its head, whose colours a look shows.
+  final double nearer, lower;
 
   /// The part of the sky that the material draws while the look has a sky of
   /// its own ([SurfaceLook.skyOf]).
@@ -541,6 +548,7 @@ final class BakedSceneLight {
     this.relief = 1,
     this.through = 1,
     this.leafDepth = 2.5,
+    this.unlit = 0,
     this.skinShade = 0.35,
     this.skinLevels = 2,
     this.skinTint = 0,
@@ -616,6 +624,11 @@ final class BakedSceneLight {
   /// The units of length of leaves that take most of the sunlight that falls
   /// through them.
   final double leafDepth;
+
+  /// The least light of a place in the baked map as a share of the scene's open
+  /// shade, up to 0.99, in the colour of the horizon. A map can hold the shadow of
+  /// a thing that is gone in the story, which is black without it.
+  final double unlit;
 
   /// The share of a light that a character's own shadow takes, the steps of
   /// that shadow and 0 for a smooth one, and the share by which the hues of

@@ -30,6 +30,7 @@
 # lamplight    the share of the light of lamps that the block takes in a scene with a baked light, 1 without it. A sign
 #              beside a torch would look lit from inside with all of it.
 # hidden       true for a see-through surface that the look leaves out
+# nearer       the units by which particles stand nearer to the camera, and lower those by which they stand lower
 # area         the part of the texture that emits, as its left, top, right and bottom from 0 to 1
 # glows        false for a texture that never blooms, also where the game's own data makes it glow
 # water        the look of the game's water surfaces, whose colour and speed stay:
@@ -61,6 +62,8 @@ meshes:
   # The beams from the eyes of the Wither Storm. The game gives them a tenth of a full colour, which the strength makes
   # good, and lets them fade in and out.
   - {match: ['obj_coneWitherstorm*'], lamp: {colour: [0.46, 0.17, 1.0], strength: 40, reach: 16, beam: true}}
+  # The beams of the amulet, each in the colour that the game gives it.
+  - {match: ['fx_beamMedallion*'], lamp: {colour: [1.0, 1.0, 1.0], strength: 3, reach: 5, beam: true}}
 fallback: {metalness: 0, roughness: [0.75, 0.9], relief: 0.3}
 materials:
   # The sky, painted backgrounds and the textures of the screens. The skies of the End and of the Nether have no part
@@ -185,6 +188,10 @@ materials:
     roughness: 0.07
     relief: 0
     water: {depth: 6, waves: 1, scale: 1, refraction: 0.25, glitter: 5, roughness: 0.2, texture: 0, deep: 0.22}
+
+  # The flame of a torch stands on its head or in it in the original game, where both glow in one white. The colours of
+  # the head make it look like a flame behind the torch, thus it burns before the head.
+  - {match: ['fx_mcFlameTorch*'], light: shipped, nearer: 0.15, lower: 0.07}
 
   # Smoke, dust and splinters. Fire, sparks, spells and explosions have a light of their own and are not here.
   - match: ['fx_mcSmoke*', 'fx_smokeCloudWD*', 'fx_mcDust*', 'fx_mcBlockBreak*', 'fx_mcSnow*', 'fx_mcRain*',

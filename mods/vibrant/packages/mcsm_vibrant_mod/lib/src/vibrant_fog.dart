@@ -59,7 +59,7 @@ class VibrantFog {
   /// The factor of the light from all sides in the last frame.
   double _lit = 1;
 
-  final _block = Float32List(36 * 4);
+  final _block = Float32List(37 * 4);
   late final _bytes = _block.buffer.asUint8List();
   late final _bits = _block.buffer.asUint32List();
   final _last = Float64List(12);
@@ -320,7 +320,8 @@ class VibrantFog {
       ..[139] = v.cells
       ..[131] = v.lampShafts
       ..[135] = v.smoke
-      ..[143] = v.hides;
+      ..[143] = v.hides
+      ..[144] = v.far;
     // The level axis across the light, any one below a light from straight
     // above.
     final x = l.keyDirection[2], z = -l.keyDirection[0];

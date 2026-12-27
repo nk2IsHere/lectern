@@ -122,7 +122,7 @@ void main() {
       }
       for (final b in record.blocks) {
         expect(b.rows, switch (b.name) {
-          'Fog' => 36,
+          'Fog' => 37,
           'LookSky' => 9,
           _ => 768,
         }, reason: '$id ${b.name}');

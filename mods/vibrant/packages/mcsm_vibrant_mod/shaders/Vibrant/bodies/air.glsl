@@ -57,6 +57,21 @@ vec4 hazeAt(vec2 at, float z) {
 #endif
 
 #if FOG
+// The metres of air of the full density between the end of the grid and a thing
+// at the view depth [z] in the direction [ray], which goes one metre deep. The
+// air thins with the height, thus the horizon has the most of it.
+float airBehind(vec3 ray, float z) {
+  float d = cb0.depth.y, k = cb0.air.y;
+  if (z <= d) return 0.0;
+  float along = length(ray), up = k * ray.y;
+  float from = cb0.camera.y - cb0.air.z + ray.y * d, to = from + ray.y * (z - d);
+  // Below the height of the full density the air is even.
+  float even = max(from, to) <= 0.0 ? z - d : min(from, to) < 0.0 ? min(from, to) / -abs(ray.y) : 0.0;
+  float a = exp(-k * max(from, 0.0)), b = exp(-k * max(to, 0.0));
+  float thin = abs(up) < 1e-5 ? (z - d - even) * a : abs(a - b) / abs(up);
+  return along * (even + thin);
+}
+
 // The light of the air in front of a thing at the view depth [z] and in w the
 // share of the thing that shows.
 vec4 airAt(vec2 at, float z) {
@@ -73,8 +88,21 @@ vec4 airAt(vec2 at, float z) {
   float sky = mix(cb0.scatter.w, 1.0, cb0.beamDirection.w);
   share *= mix(1.0, sky, smoothstep(cb0.depth.y * 2.0, cb0.depth.y * 4.0, z));
   vec3 light = fog.rgb * share;
+  float shows = mix(1.0, fog.a, share);
+  if (cb0.distant.x > 0.0) {
+    // What the grid holds stays before all things under the horizon and right
+    // above it. The air behind it has the light from all sides alone.
+    at = at * vec2(2.0, -2.0) + vec2(-1.0, 1.0);
+    vec3 ray = cb0.forward.xyz + at.x * cb0.right.xyz + at.y * cb0.up.xyz;
+    float level = exp(-6.0 * max(ray.y / length(ray), 0.0)) * min(cb0.distant.x, 1.0);
+    light = mix(light, fog.rgb, level);
+    shows = mix(shows, fog.a, level);
+    float veil = 1.0 - exp(-cb0.air.x * cb0.distant.x * airBehind(ray, z));
+    light += cb0.ambient.rgb * (veil * shows);
+    shows *= 1.0 - veil;
+  }
   light = mix(light, dot(light, vec3(0.3, 0.59, 0.11)) * cb0.tint.rgb, cb0.tint.w);
-  return vec4(light, mix(1.0, fog.a, share));
+  return vec4(light, shows);
 }
 #endif
 

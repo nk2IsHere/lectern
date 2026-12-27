@@ -222,6 +222,10 @@ void main() {
       baked = half3(toLight(max(map * map + taker, vec3(0.0))));
       warmth = mapHue;
     }
+    // A shadow in the map of something that is gone in the story has a least
+    // light in the colour of the room.
+    vec3 room = sunlit.horizon.rgb;
+    baked = half3(max(baked, room * (mapped ? fract(sunlit.leaves.y) * sunlit.shade.x / max(dot(room, LUMINANCE), 0.0001) : 0.0)));
     float lum = dot(baked, LUMINANCE);
     baked = half3(max(mix(vec3(lum), baked, sunlit.rig.z), vec3(0.0)));
     open = clamp(lum / max(sunlit.shade.x, 0.001), 0.0, 1.0);
@@ -271,8 +275,11 @@ void main() {
       lampLit = half1(lampLit * mix(1.0, 0.6, has));
     }
 #endif
-    // All the light of lamps at a place has one level.
-    float stepped = litLevel(sunlit.sun.w, blocks.flatLight * kept + dot(lampLight, LUMINANCE) * lampLit, g.footprint);
+    // All the light of lamps at a place has one level. The factor of the map
+    // flickers with the flames of the scene, thus the levels are those of the map
+    // alone. Their borders would run over the wall with it.
+    float flicker = mapped ? pow(clamp(materialRow(M_LM).x, 0.1, 10.0), 4.4) : 1.0;
+    float stepped = litLevel(sunlit.sun.w, blocks.flatLight * kept + dot(lampLight, LUMINANCE) * lampLit / flicker, g.footprint);
     blocks.light = half3(blocks.light * stepped);
     lampLight = half3(lampLight * stepped);
     around = half3(mix(around * (1.0 - thrown * sunlit.thrown.y), lampLight * (1.0 - thrown), lampLit));

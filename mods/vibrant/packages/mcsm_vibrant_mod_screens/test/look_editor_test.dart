@@ -372,6 +372,7 @@ void main() {
     await show(tester);
     final base = values('adv_beaconTown').fog;
     await tester.ensureVisible(find.byKey(const ValueKey('Beam Strength')));
+    await tester.pump();
     await tester.drag(slider('Beam Strength'), const Offset(30, 0));
     await tester.pump(LookEdits.delay);
     final more = values('adv_beaconTown').fog;

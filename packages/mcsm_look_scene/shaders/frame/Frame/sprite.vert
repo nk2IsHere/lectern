@@ -28,7 +28,7 @@ uniform FrameSprite {
   vec4 uvMatrix1;
   // x the colour scale (S1's exposure, 1 for S2), y 1 for a shadow (the
   // vertex colour with the texture's alpha), z 1 for premultiplied output
-  // (GameApp.exe's layers), w 1 for alpha written as 0 (GameApp.exe's
+  // (GameApp.exe's layers) and 2 for one of them that writes its depth, w 1 for alpha written as 0 (GameApp.exe's
   // additive particles).
   vec4 params;
 }

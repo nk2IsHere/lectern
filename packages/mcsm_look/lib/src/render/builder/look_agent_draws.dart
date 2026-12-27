@@ -257,10 +257,14 @@ extension _TtAgentDraws on LookPasses {
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
       final shippedKind = ttDrawBlend(tt, mode, look);
       final diffuse = _diffuseOf(a, look, tt);
-      final over = _overOf(diffuse, shippedKind, tt);
+      // A set that shows the view of a camera keeps its shipped form. A look
+      // would light that view a second time and put a pane in front of what
+      // is behind it.
+      final rtt = _renderTextureOf(a.name, look, tt);
+      final over = rtt == null ? _overOf(diffuse, shippedKind, tt) : null;
       final kind = over != null
           ? DrawBlend.blend
-          : _isSolid(diffuse, shippedKind, tt, look)
+          : rtt == null && _isSolid(diffuse, shippedKind, tt, look)
           ? DrawBlend.opaque
           : shippedKind;
       // Out of the view only an opaque set that casts reaches a map, and a pane
@@ -271,10 +275,13 @@ extension _TtAgentDraws on LookPasses {
           kind == DrawBlend.opaque &&
               (tt.flags & 0x100 != 0 || _sunlit != null);
       if (!inView && !casts) continue;
+      final part = _skyPartOf(diffuse, kind, mesh);
+      // Its depth alone would keep the dome out of its place.
+      if (part == SkyPart.disc && _discGone) continue;
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
-      final part = _skyPartOf(diffuse, kind, mesh);
-      final lit = kind == DrawBlend.opaque && _drawsSunlit(diffuse);
+      final lit =
+          kind == DrawBlend.opaque && rtt == null && _drawsSunlit(diffuse);
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final emissiveKey = look.emissiveIntensity(
@@ -360,8 +367,7 @@ extension _TtAgentDraws on LookPasses {
       }
       // A shown instance with a Render Camera samples its camera's picture
       // this frame (look_render_textures.dart).
-      final rtt = inView ? _renderTextureOf(a.name, look, tt) : null;
-      if (rtt != null) {
+      if (inView && rtt != null) {
         rtts.add(rtt);
         _wantRenderTexture(rtt);
       }

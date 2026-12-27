@@ -72,6 +72,9 @@ class VibrantValues {
   List<double> relitBlocksTint = const [1, 1, 1];
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
 
+  /// The least light of a place in the baked map as a share of the open shade.
+  double relitUnlit = 0;
+
   /// The direction towards the light of the characters' shadows, or null for
   /// the light that shows them, and the share of a lamp that they take.
   List<double>? relitKey;
@@ -219,6 +222,8 @@ class VibrantValues {
         relitMost = number().clamp(0, 10);
       case 'relight.leaves':
         relitLeaves = number().clamp(0.01, 100);
+      case 'relight.unlit':
+        relitUnlit = number().clamp(0, 0.99);
       case 'relight.faces_tint':
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':

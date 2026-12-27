@@ -35,6 +35,29 @@ void main() {
     expect((a.shadows, b.shadows), (false, true));
   });
 
+  test('a new lamp waits for the place of one that fades', () {
+    final a = _Lamp(1)..level = 1, b = _Lamp(4)..level = 1, c = _Lamp(5);
+    void choose() {
+      for (final l in [a, b, c]) {
+        l.goal = 0;
+      }
+      chooseLamps([a, b, c], 2, 0, room: 2);
+      for (final l in [a, b, c]) {
+        fadeLamp(l, 0.2, snap: false);
+      }
+    }
+
+    for (final l in [a, b, c]) {
+      l.seen = true;
+    }
+    choose();
+    expect([a.level, b.level, c.level], [0.5, 1, 0]);
+    choose();
+    expect([a.level, b.level, c.level], [0, 1, 0]);
+    choose();
+    expect([a.level, b.level, c.level], [0, 1, 0.5]);
+  });
+
   test('of the lamps that move only the first has a shadow', () {
     final all = [
       for (final s in [5.0, 4.0, 3.0, 2.0]) _Lamp(s)..moves = s > 2.5,

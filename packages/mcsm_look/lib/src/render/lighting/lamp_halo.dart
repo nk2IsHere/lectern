@@ -1,5 +1,6 @@
 // The light of a halo of puffs around a thing that glows, for the lamps of a
 // relit scene (builder/look_glow_lamps.dart).
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Half of the width of a puff that counts as one.
@@ -40,4 +41,30 @@ bool sumPuffs(Float32List vertices, int count, Float64List sum) {
     sum[k] /= w;
   }
   return true;
+}
+
+/// Moves each vertex of the particle quads [vertices] by [nearer] units towards
+/// the camera at [ex], [ey] and [ez] in the quads' own frame, after a way of
+/// [lower] units down. Without that a quad keeps its place and its size in the
+/// view and is in front of what it stood in.
+void bringNearer(
+  Float32List vertices,
+  double nearer,
+  double ex,
+  double ey,
+  double ez, {
+  double lower = 0,
+}) {
+  final v = vertices;
+  for (var i = 0; i + _vertex <= v.length; i += _vertex) {
+    final x = v[i] - ex, y = v[i + 1] - lower - ey, z = v[i + 2] - ez;
+    // alloc: the argument of dart:math's functions is a num
+    final long = math.sqrt(x * x + y * y + z * z);
+    if (long <= 2 * nearer) continue;
+    final by = 1 - nearer / long;
+    v
+      ..[i] = ex + x * by
+      ..[i + 1] = ey + y * by
+      ..[i + 2] = ez + z * by;
+  }
 }

@@ -12,6 +12,7 @@ SkyPaint _sky({
   bool clouds = true,
   String scene = '',
   double sceneLight = 0,
+  List<double> disc = const [1, 1, 1],
 }) => SkyPaint(
   scene: scene,
   sceneLight: sceneLight,
@@ -22,6 +23,7 @@ SkyPaint _sky({
   haze: haze,
   haloStrength: halo,
   clouds: clouds,
+  disc: disc,
 );
 
 void main() {
@@ -70,6 +72,18 @@ void main() {
     sky.aim(0, 0.6, 0.8, shown: false);
     expect(sky.values[17], closeTo(0.6, 1e-6));
     expect(sky.values[19], 0);
+  });
+
+  test("the scene's own disc goes where the dome draws one or none", () {
+    final square = SkyPaint.members.indexOf('cloudShade') * 4 + 3;
+    final own = _sky()..aim(0, 1, 0, shown: true);
+    expect((own.hidesDisc, own.values[square]), (false, 0));
+    own.aim(0, 1, 0, shown: true, placed: true);
+    expect((own.hidesDisc, own.values[square] > 0), (true, true));
+    final evening = _sky(disc: [0, 0, 0], halo: 1)
+      ..aim(0, 1, 0, shown: true, placed: true);
+    expect((evening.hidesDisc, evening.values[square]), (true, 0));
+    expect(evening.values[19], 0);
   });
 
   test('a sky without a share keeps the shipped clouds, disc and stars', () {

@@ -68,6 +68,8 @@ final class _OverState {
   double dustExposure = 0, dustBright = 1;
   final glowing = Expando<bool>('glowing smoke');
   final dusts = HashMap<String, bool>();
+  // alloc: as above
+  final moved = HashMap<String, SurfaceValues?>();
 
   /// The seconds that the scene has run, for the waves.
   double time = 0;
@@ -184,6 +186,18 @@ extension _TtOver on LookPasses {
               ?.valuesOfTexture(texture.split('.').first)
               ?.dust ??
           false);
+
+  /// The surface of the particles of the atlas [texture] when the look moves
+  /// them ([SurfaceValues.nearer]), else null.
+  SurfaceValues? _movedParticles(String? texture) {
+    if (texture == null || _sunlit == null) return null;
+    final had = _over.moved[texture];
+    if (had != null || _over.moved.containsKey(texture)) return had;
+    // alloc: once per atlas
+    final stem = texture.split('.').first;
+    final v = _sunlitState.surfaces?.valuesOfTexture(stem);
+    return _over.moved[texture] = v != null && v.nearer > 0 ? v : null;
+  }
 
   /// Whether the puffs of [b] have a light of their own, as those that are nearly
   /// white in a dark scene. The game makes fire of smoke that way. In a bright

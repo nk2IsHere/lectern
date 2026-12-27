@@ -467,6 +467,9 @@ class LookPasses extends PassSet {
   final _domeParams = <Float32List>[];
   bool _skyLeft = false;
 
+  /// Whether the last sky left out the scene's own disc.
+  bool _discGone = false;
+
   /// What the builder could not draw as the game asks, each message once.
   @override
   final Set<String> warnings = <String>{};

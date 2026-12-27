@@ -179,6 +179,7 @@ extension _TtSunlit on LookPasses {
       ..sky = sky;
     _domeParams.clear();
     _skyLeft = false;
+    _discGone = false;
   }
 
   /// Whether the look lights an opaque set with the base texture [diffuse] in
@@ -329,7 +330,7 @@ extension _TtSunlit on LookPasses {
       b,
       52,
       l.leafDepth,
-      2 * _sunDepth,
+      2 * _sunDepth + (l.unlit < 0.99 ? l.unlit : 0.99),
       l.skinShade,
       l.skinLevels,
     );
@@ -388,17 +389,23 @@ extension _TtSunlit on LookPasses {
   /// [k]. It holds the ones that stand [still] or the others. What rests outside
   /// of its square casts nothing into it. A pose can lie far from the sphere of
   /// its set, thus what moves is always listed as long as its shadow falls into
-  /// the view. What moves far away casts nothing, as the far map would be new in
-  /// every frame.
+  /// the view. Of what moves far away only the large parts of a place and of a
+  /// giant cast a shadow, as the far map is new in every frame with them.
   void _listSun(_SunMap map, _SunCasters from, int k, {required bool still}) {
     map.begin();
     final m = map.toNdc.storage, sets = from.sets, s = from.spheres;
     for (var i = 0; i < sets.length; i++) {
       final at = 4 * i, rests = from.rests[i];
-      if ((rests == _SunCasters.still) != still) continue;
       if (rests == _SunCasters.away) continue;
-      if (rests == 0 || _SunCasters.isIn(m, s, at, s[at + 3] / _sunReach[k])) {
-        map.take(sets[i]);
+      final giant = rests == _SunCasters.giant;
+      final slides = giant || rests == _SunCasters.slides;
+      final far = still && k > 0 && slides;
+      if (!far && (rests == _SunCasters.still) != still) continue;
+      if (rests == 0 ||
+          giant ||
+          slides && !far ||
+          _SunCasters.isIn(m, s, at, s[at + 3] / _sunReach[k])) {
+        map.take(sets[i], moves: slides);
       }
     }
   }

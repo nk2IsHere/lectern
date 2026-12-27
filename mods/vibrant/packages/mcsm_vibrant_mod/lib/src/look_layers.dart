@@ -93,18 +93,27 @@ class LookLayers {
     final cutEdits = shot == null
         ? null
         : _entry(editedScenes, shot, editsFile);
-    // A recap has the values of the place that it shows.
-    final place = own?['like'];
-    final like = place == null ? null : _entry(scenes, '$place', scenesFile);
-    if (place != null && like == null) {
-      throw FormatException('$scenesFile: $scene is like $place, no scene.');
+    // A recap has the values of the place that it shows, as has a case that
+    // shows another place than its scene.
+    (Map<Object?, Object?>?, Map<Object?, Object?>?) placeOf(
+      Object? place,
+      String of,
+    ) {
+      if (place == null) return (null, null);
+      final like = _entry(scenes, '$place', scenesFile);
+      if (like == null) {
+        throw FormatException('$scenesFile: $of is like $place, no scene.');
+      }
+      return (like, _entry(editedScenes, '$place', editsFile));
     }
-    final likeEdits = place == null
-        ? null
-        : _entry(editedScenes, '$place', editsFile);
+
+    final place = own?['like'], cutPlace = cut?['like'];
+    final (like, likeEdits) = placeOf(place, scene);
+    final (cutLike, cutLikeEdits) = placeOf(cutPlace, '$shot');
     final (named, namedTime) = _moodOf([own, like]);
     final (found, wanted) = _moodOf([
-      cutEdits, cut, ownEdits, own, likeEdits, like, //
+      cutEdits, cut, cutLikeEdits, cutLike, //
+      ownEdits, own, likeEdits, like,
     ]);
     final mood = found ?? (displayValues ? bakedMood : null);
     final moodFile = mood == null
@@ -124,7 +133,7 @@ class LookLayers {
         : time == null
         ? 0.0
         : LookTime.between(foundTime!.phase, time.phase).clamp(0.0, 1.0);
-    final shotMood = _moodOf([cutEdits, cut]) != (null, null);
+    final shotMood = _moodOf([cutEdits, cut, cutLike]) != (null, null);
     Map<Object?, Object?> fitted(
       Map<Object?, Object?>? own,
       List<LookLayer> below,
@@ -248,6 +257,19 @@ class LookLayers {
           edited: true,
         ),
         if (shot != null) ...[
+          if (cutPlace != null) ...[
+            LookLayer(
+              LookLayerKind.shot,
+              _sections(cutLike),
+              '$scenesFile: $cutPlace',
+            ),
+            LookLayer(
+              LookLayerKind.shot,
+              _sections(cutLikeEdits),
+              '$editsFile: $cutPlace',
+              edited: true,
+            ),
+          ],
           LookLayer(LookLayerKind.shot, _sections(cut), '$scenesFile: $shot'),
           LookLayer(
             LookLayerKind.shot,

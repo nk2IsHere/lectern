@@ -75,6 +75,7 @@ extension _TtParticlePlan on LookPasses {
                 ? sprite
                 : dust,
             b.texture == null ? LookPasses._white : LookPasses._file(b.texture),
+            camera,
           ),
         );
       }
@@ -93,6 +94,7 @@ extension _TtParticlePlan on LookPasses {
     Uint8List frameInfo,
     Uint8List sprite,
     TextureRef texture,
+    MirroredCamera camera,
   ) {
     final keep =
         view.keeps[b.key] ??
@@ -106,6 +108,12 @@ extension _TtParticlePlan on LookPasses {
     final bytes = _frameBlocks[vertices] = b.owned
         ? b.vertices
         : keep.vertices.copy(b.vertices);
+    if (_movedParticles(b.texture) case final v?) {
+      final e = camera.position;
+      // alloc: a view of the vertices of a flame
+      final quads = Float32List.sublistView(bytes);
+      bringNearer(quads, v.nearer, e.x, e.y, e.z, lower: v.lower);
+    }
     _slots.markRewritten(bytes);
     final had = keep.draw;
     if (had != null &&

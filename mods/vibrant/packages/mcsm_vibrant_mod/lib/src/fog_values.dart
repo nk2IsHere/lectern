@@ -7,6 +7,11 @@ class FogValues {
   double density = 0, sceneShare = 0, heightFalloff = 0, distance = 100;
   double sky = 1, ambient = 0;
 
+  /// The density of the air behind [distance] as a factor of the one before it,
+  /// up to 4. That air goes on to the horizon with the light from all sides.
+  /// Without it the furthest things have the least air.
+  double far = 0;
+
   /// The share by which [ambient] follows the light that the scene gives its
   /// sky, up to 1.
   double flash = 0;
@@ -64,6 +69,8 @@ class FogValues {
         distance = math.max(value, 2);
       case 'sky':
         sky = value;
+      case 'far':
+        far = value.clamp(0, 4);
       case 'ambient':
         ambient = value;
       case 'flash':

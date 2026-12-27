@@ -65,6 +65,8 @@ uniform Fog {
   // xyz one of the two level axes across the key light, w the share by which
   // the air hides what is behind it
   vec4 across;
+  // x the density of the air behind the grid as a factor of the one in it
+  vec4 distant;
 } cb0;
 
 // The density of a froxel that nobody sees (fog_reach.comp)

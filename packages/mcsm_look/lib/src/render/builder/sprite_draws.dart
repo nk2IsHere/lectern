@@ -14,12 +14,14 @@ abstract final class SpriteProgram {
 /// The sprite program's `FrameSprite` block: [color] (for a text its alpha
 /// the alpha multiply), an identity texture matrix, and its params: [scale]
 /// on the colour, [shadow] (the vertex colour with the texel's alpha),
-/// [premultiplied] output, [alphaZero] (alpha written as 0).
+/// [premultiplied] output, [alphaZero] (alpha written as 0). One that is [deep]
+/// writes its depth and leaves out what is nearly clear.
 Uint8List frameSpriteBlock(
   List<double> color, {
   bool shadow = false,
   bool premultiplied = false,
   bool alphaZero = false,
+  bool deep = false,
   double scale = 1,
 }) =>
     // alloc: a sprite's block once per colour and kind (callers keep it)
@@ -29,7 +31,11 @@ Uint8List frameSpriteBlock(
       0, 0, 0, 0,
       scale,
       shadow ? 1 : 0,
-      premultiplied ? 1 : 0,
+      deep
+          ? 2
+          : premultiplied
+          ? 1
+          : 0,
       alphaZero ? 1 : 0,
     ]).buffer.asUint8List();
 

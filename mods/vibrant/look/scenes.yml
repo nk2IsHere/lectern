@@ -1025,7 +1025,7 @@ adv_ellieCourtyard:
     halo: 1.0
     cloud_sun: [1.504, 0.6778, 0.2648]
     cloud_shade: [0.4751, 0.2509, 0.4161]
-    haze: 0.16
+    haze: 0.5
   relight:
     toward: [-0.654, 0.242, 0.717]
     sun: [3.2, 1.1, 0.22]
@@ -1038,14 +1038,6 @@ adv_ellieCourtyard:
     own_hue: 0
     faces: 0.35
     faces_tint: 0
-  weather:
-    dust: 0.595
-    dust_colour: [0.55, 0.27, 0.12]
-    dust_size: 0.036
-    dust_fall: 0.05
-    wind_speed: 3.5
-    wind_direction: 80
-    gusts: 0.6
 # The storm above Redstonia. Its dust hides the sun and keeps the red of the desert.
 adv_ellieCourtyard/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
@@ -1088,7 +1080,7 @@ adv_ellieInterior:
   light: {blocks: 0.504, faces_blocks: 0.25}
   fog: {density: 0.0022, sun: 7, anisotropy: 0.3, shafts: 3, even: 0.1, cells: 0.25, clear: 0.5, hides: 0, start: 3}
   relight:
-    sun: [7.189, 3.198, 0.839]
+    sun: [3.6, 1.6, 0.42]
     toward: [-0.825, 0.5, 0.264]
     warmth: 0.22
     rich: 0.6
@@ -1414,17 +1406,6 @@ adv_forestTile:
     mist: 1.0
     faces: 0.3
     faces_tint: 0
-  weather:
-    embers: 0.35
-    embers_colour: [3, 0.8, 0.12]
-    embers_size: 0.038
-    dust: 0.5
-    dust_colour: [0.1, 0.085, 0.08]
-    dust_size: 0.04
-    dust_fall: 0.35
-    wind_speed: 4
-    wind_direction: 70
-    gusts: 0.5
 adv_forestTreehouse:
   mood: plains
   time: morning
@@ -1615,66 +1596,13 @@ adv_magnusCourtyard:
     gusts: 0.5
 # Lava cave of obsidian and the arena under the green sky. Cocky danger, a show.
 adv_magnusInterior:
-  mood: lamp_room
-  bloom: {core: 0.3, white: 0.35}
-  grade: {share: 0.5, contrast: 1.293, saturation: 1.456}
-  exposure: {compensation: -0.05}
-  light: {blocks: 0.202, faces_blocks: 0.3}
-  fog: {density: 0.0016, lamps: 1.0, lamp_shafts: 0.3, start: 6}
-  relight:
-    sun: [2.481, 2.36, 0.4251]
-    toward: [-0.45, 0.72, 0.53]
-    reach: 1.0
-    warmth: 0.2
-    rich: 0.3
-    own_hue: 0
-    blocks_tint: [1.0, 0.85, 0.6]
-    zenith: [0.0078, 0.0871, 0.0425]
-    horizon: [0.0046, 0.0521, 0.0343]
-    ground: [0.1479, 0.0389, 0.0012]
-    faces: 0.1
-    faces_tint: 0
-  weather:
-    embers: 0.18
-    embers_colour: [3, 0.6, 0.06]
-    embers_size: 0.04
-    embers_rise: 0.8
-    dust: 0.2
-    dust_colour: [0.09, 0.03, 0.02]
-    dust_size: 0.035
-    dust_fall: 0.15
-    wind_speed: 0.6
-    gusts: 0.4
+  like: adv_magnusCourtyard
+  relight: {toward: [0.462, 0.45, 0.843]}
 # The storm breaks into the arena.
 adv_magnusInterior/storm:
   while: [WitherstormStage*, skM0_witherstormStage*, obj_witherstormStageD*, '*coneWitherstorm*']
-  bloom: {core: 6, glow: 1, white: 1}
-  grade: {share: 0.2, contrast: 1.18, saturation: 1.25}
-  exposure: {compensation: -0.35}
-  light: {faces_blocks: 0.1, blocks: 0.012}
-  fog:
-    density: 0.006
-    smoke: 0.9
-    start: 4
-    ambient: 0.3
-    hides: 0.6
-    lamps: 1.2
-    lamp_shafts: 0.6
-    sky: 0.5
-    distance: 200
-    colour: [0.6, 0.9, 0.7]
-  relight:
-    lamps: 1.0
-    blocks_tint: [0.9, 1.0, 0.55]
-    sun: [0.12, 0.2, 0.13]
-    zenith: [0.014, 0.04, 0.026]
-    horizon: [0.011, 0.032, 0.023]
-    ground: [0.008, 0.014, 0.009]
-    warmth: 0.6
-    rich: 1.1
-    own_hue: 0.5
-    reach: 0.8
-    faces: 0.03
+  like: adv_townFairDestroyed
+  relight: {toward: [0.462, 0.45, 0.843]}
 # A fall through the clouds from night into day, then an untouched meadow by a lake. Fear of death, then the wide
 # first look.
 adv_newWorld:
@@ -1700,7 +1628,23 @@ adv_newWorld:
     faces: 0.15
     faces_tint: 0
 adv_nextTimeOnMC101: {like: adv_ellieCourtyard}
+# Each place of the preview has the look of its own scene.
+adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}
+adv_nextTimeOnMC101/ellie: {while: [group_ellieRoom], like: adv_ellieInterior}
+adv_nextTimeOnMC101/magnus: {while: [group_magnusInterior], like: adv_magnusInterior}
+adv_nextTimeOnMC101/soren: {while: [group_sorenMaze], like: adv_sorenCourtyard}
+adv_nextTimeOnMC101/storm:
+  while: [group_witherSky]
+  like: adv_townFairDestroyed
+  sky: {zenith: [0.035, 0.009, 0.06], horizon: [0.22, 0.055, 0.3]}
+  fog: {density: 0.005, colour: [1.1, 0.5, 1.3], smoke: 0.6, start: 12}
+adv_nextTimeOnMC102:
+  # The amulet before the storm, whose arms stand black against the violet sky.
+  like: adv_theEnd103
+  fog: {density: 0.002, far: 0}
+  sky: {zenith: [0.075, 0.018, 0.26], horizon: [0.03, 0.008, 0.11], haze: 0}
 adv_nextTimeOnMC103: {like: adv_forestCave}
+adv_nextTimeOnMC103/valley: {while: [group_sorenValley], like: adv_sorenValley104}
 adv_nextTimeOnMC201: {mood: late_hall}
 adv_nextTimeOnMC202: {mood: cave}
 adv_nextTimeOnMC203: {mood: open_hall}
@@ -1824,12 +1768,8 @@ adv_previouslyOnSorenPortalRoom: {like: adv_sorenPortalRoom}
 adv_previouslyOnSorenValley: {like: adv_sorenValley}
 adv_previouslyOnSorenValleyDestroyed: {like: adv_sorenValleyDestroyed}
 adv_previouslyOnTempleHubDusk: {like: adv_templeHubDusk}
-adv_previouslyOnTheEnd103:
-  like: adv_theEnd
-  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
-adv_previouslyOnTheEndMansion:
-  like: adv_theEnd
-  weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
+adv_previouslyOnTheEnd103: {like: adv_theEnd103}
+adv_previouslyOnTheEndMansion: {like: adv_theEndMansion}
 adv_previouslyOnTownFairDestroyed: {like: adv_townFairDestroyed}
 adv_previouslyOnTownFairHall: {like: adv_townFairHall}
 adv_previouslyOnUnderneathXaraTown: {like: adv_underneathXaraTown}
@@ -2141,7 +2081,7 @@ adv_skylandTown:
   sky:
     share: 1.0
     zenith: [0.0, 0.1718, 0.5612]
-    horizon: [0.0652, 0.844, 0.962]
+    horizon: [0.11, 0.62, 0.9]
     blend: 0.4
     warm_share: 0
     halo: 1.0
@@ -2762,6 +2702,8 @@ adv_templeHub:
   fog: {sun: 1, density: 0.0025}
   sky:
     share: 1.0
+    # The sun has set. Its glow is left at the horizon.
+    disc: [0, 0, 0]
     zenith: [0.002, 0.0197, 0.1023]
     horizon: [0.0624, 0.1096, 0.2866]
     blend: 0.35
@@ -2771,7 +2713,7 @@ adv_templeHub:
     stars: 1.5
     cloud_sun: [0.1626, 0.1272, 0.2806]
     cloud_shade: [0.017, 0.0347, 0.1114]
-    haze: 0.12
+    haze: 0.5
   relight:
     toward: [0.759, 0.139, -0.636]
     sun: [0.9162, 0.5533, 0.7348]
@@ -2782,7 +2724,7 @@ adv_templeHub:
     warmth: 0.15
     rich: 0.3
     own_hue: 0
-    mist: 1.0
+    mist: 0.35
     mist_share: 0.4
     faces: 0.1
     faces_tint: 0
@@ -2814,6 +2756,8 @@ adv_templeHubDusk:
   fog: {lamps: 2.5, lamp_shafts: 0.4}
   sky:
     share: 1.0
+    # The sun has set. Its glow is left at the horizon.
+    disc: [0, 0, 0]
     zenith: [0.0053, 0.0289, 0.1941]
     horizon: [0.127, 0.127, 0.3984]
     warm: [1.044, 0.2769, 0.1117]
@@ -2850,8 +2794,26 @@ adv_templeHubInterior:
   grade: {share: 0.35, contrast: 1.314, saturation: 1.456}
   exposure: {compensation: -0.15}
   light: {blocks: 1.792, faces_blocks: 0.15}
-  fog: {density: 0.0007, lamps: 0.8, lamp_shafts: 0, start: 5}
+  fog:
+    density: 0.003
+    sun: 9
+    sun_tint: [1.0, 0.8, 0.55]
+    anisotropy: 0.15
+    shafts: 4
+    even: 0
+    cells: 0.25
+    clear: 0.15
+    hides: 0.05
+    ambient: 0
+    lamps: 0.8
+    lamp_shafts: 0
+    start: 4
+    height_falloff: 0
   relight:
+    # The evening sun falls through the cracks of the roof. A stronger one takes
+    # the relief from the light stone.
+    sun: [2.8, 1.4, 0.55]
+    toward: [0.45, 0.62, 0.64]
     warmth: 0.03
     rich: 0
     own_hue: 0
@@ -2876,6 +2838,7 @@ adv_templeHubNight:
   grade: {share: 0.4, contrast: 1.293, saturation: 1.05}
   exposure: {compensation: -0.25}
   light: {blocks: 1.792, faces_blocks: 0.15}
+  fog: {density: 0.016, ambient: 0.95, hides: 0.55, height_falloff: 0.06, start: 6, far: 1}
   water: {tint: [0.35, 0.95, 0.7]}
   sky:
     share: 1.0
@@ -2884,6 +2847,7 @@ adv_templeHubNight:
     stars: 2.5
     cloud_sun: [0.0416, 0.1124, 0.1006]
     cloud_shade: [0.0075, 0.0287, 0.0264]
+    haze: 0.36
   relight:
     water: 0.6
     sun: [1.079, 1.805, 1.503]
@@ -2973,9 +2937,10 @@ adv_theEnd:
 # The End itself. The scene also holds the library, the temple and the rooms of the heroes.
 adv_theEnd/end:
   while: [obj_skydomeTheEnd]
+  mood: the_end
   weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 adv_theEnd103:
-  like: adv_theEnd
+  mood: the_end
   weather: {dust: 0.18, dust_colour: [0.42, 0.1, 0.8], dust_size: 0.03, dust_fall: -0.12, wind_speed: 0.3, gusts: 0.4}
 # Obsidian shaft in the End with a garden of wool below a false day. Cheerful on top and wrong below.
 adv_theEndMansion:
@@ -3021,7 +2986,7 @@ adv_theNetherArrival:
   light: {blocks: 0.469, faces_blocks: 0.7}
   fog: {density: 0.00027, ambient: 0.01342, hides: 0.00805, start: 2, lamps: 1.379}
   sky: {share: 1, haze: 0.143}
-  relight: {mist: 0.287, lamps: 0.276, faces: 0.35, faces_tint: 0.1}
+  relight: {unlit: 0.06, mist: 0.287, lamps: 0.276, faces: 0.35, faces_tint: 0.1}
   weather:
     embers: 0.3
     embers_colour: [3, 0.6, 0.06]
@@ -3054,7 +3019,7 @@ adv_theNetherStation101: {like: adv_theNetherStation}
 adv_theNetherTrainTile:
   mood: nether_wastes
   light: {blocks: 0.357, faces_blocks: 0.7}
-  fog: {density: 0.00172, ambient: 0.08612, hides: 0.05167, start: 2, lamps: 1.049}
+  fog: {density: 0.00172, ambient: 0.08612, hides: 0.05167, start: 2, lamps: 1.049, far: 2}
   sky: {share: 1, haze: 0.3}
   relight: {mist: 0.6, lamps: 0.21, faces: 0.35, faces_tint: 0.1}
   weather:
@@ -3295,6 +3260,7 @@ adv_townFairDestroyed:
     stars: 0
     warm_share: 0
   relight:
+    toward: [0.338, 0.925, 0.175]
     sun: [0.6204, 0.439, 1.588]
     zenith: [0.0184, 0.0144, 0.066]
     horizon: [0.0255, 0.0175, 0.08]
@@ -3326,7 +3292,7 @@ adv_townFairHall:
   bloom: {core: 14, glow: 5}
   grade: {saturation: 1.05}
   light: {rig: 1, faces_blocks: 0.08}
-  shadow: {cast: 1}
+  shadow: {cast: 0.3}
   relight: {faces_tint: 0, key: [0.1, 0.8, 0.6], rich: 0.95}
 adv_townFairHall101: {like: adv_townFairHall}
 # Secret cellar lab under the hall, night. Sneaking with a grin, then unease.

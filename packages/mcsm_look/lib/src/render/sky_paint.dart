@@ -36,7 +36,8 @@ final class SkyPaint {
     this.scene = '',
     this.sceneLight = 0,
   }) : _halo = haloStrength,
-       _haze = haze {
+       _haze = haze,
+       _discless = disc.every((v) => v <= 0) {
     void row(int at, List<double> colour, double w) => values
       ..setRange(at * 4, at * 4 + 3, colour)
       ..[at * 4 + 3] = w;
@@ -205,6 +206,13 @@ final class SkyPaint {
   final bool clouds;
   final double _halo, _haze;
 
+  /// Whether the mood has no disc, such as an evening after the sun has set, and
+  /// whether the scene's own disc is left out of the frame. The dome then draws
+  /// one in its new place, or none.
+  final bool _discless;
+  bool get hidesDisc => _placed || _discless;
+  bool _placed = false;
+
   /// Whether the dome draws with the look's sky, and whether things far away
   /// take its colour.
   bool get draws => values[7] > 0 || _halo > 0;
@@ -234,12 +242,13 @@ final class SkyPaint {
         values[at + i] = _own[at + i] * _factor[i];
       }
     }
+    _placed = placed;
     values
       ..[16] = x
       ..[17] = y
       ..[18] = z
-      ..[19] = shown ? _halo : 0
-      ..[35] = placed ? _half : 0;
+      ..[19] = shown && !_discless ? _halo : 0
+      ..[35] = placed && !_discless ? _half : 0;
   }
 
   /// Whether a material draws [part] in the look's sky.

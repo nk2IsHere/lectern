@@ -190,6 +190,8 @@ class MaterialTable extends SurfaceLook {
     'mixed',
     'sky',
     'dust',
+    'nearer',
+    'lower',
   };
 
   // alloc-cold: once per entry of the file.
@@ -264,6 +266,8 @@ class MaterialTable extends SurfaceLook {
       hidden: v['hidden'] == true,
       mixed: v['mixed'] == true,
       dust: v['dust'] == true,
+      nearer: number('nearer'),
+      lower: number('lower'),
       sky: switch (v['sky']) {
         null => SkyPart.none,
         final part => SkyPart.values.firstWhere(
@@ -453,6 +457,7 @@ BakedSceneLight? bakedSceneLight(VibrantValues v, {BounceLight? around}) =>
         relief: v.relief,
         through: v.through,
         leafDepth: v.relitLeaves,
+        unlit: v.relitUnlit,
         skinShade: v.skinShade,
         skinLevels: v.skinLevels,
         skinTint: v.relitTint,

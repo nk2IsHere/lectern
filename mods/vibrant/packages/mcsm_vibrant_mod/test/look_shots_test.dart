@@ -81,6 +81,24 @@ adv_a/3: {camera: cam, at: [40, 0, 0], toward: [0, 0, 1], fog: {density: 8}}
     expect(LookShots.caseOf(cases, [agent('stormA', visible: false)]), isNull);
   });
 
+  test('a case that shows another place has the values of that place', () {
+    String read(String file) => switch (file) {
+      'scenes.yml' =>
+        'adv_a: {mood: m, fog: {density: 1, sun: 5}}\n'
+            'adv_a/b: {while: [group_b], like: adv_b, fog: {start: 3}}\n'
+            'adv_b: {mood: n, fog: {density: 2}}\n',
+      'moods/m.yml' => 'fog: {sun: 4}',
+      'moods/n.yml' => 'fog: {sun: 7}',
+      _ => '',
+    };
+    final own = LookLayers.read(read, 'adv_a', displayValues: true);
+    final at = LookLayers.read(read, 'adv_a/b', displayValues: true);
+    Object? value(LookLayers l, String name) => l.values()['fog.$name']?.$1;
+    expect((own.mood, value(own, 'density'), value(own, 'sun')), ('m', 1, 5));
+    expect((at.mood, value(at, 'density'), value(at, 'sun')), ('n', 2, 7));
+    expect(value(at, 'start'), 3);
+  });
+
   test('a camera that goes on stays in its shot', () {
     final w = ShotWatch();
     bool at(String scene, double x) => w.next(scene, 'cam', x, 0, 0, 0, 0, 1);
