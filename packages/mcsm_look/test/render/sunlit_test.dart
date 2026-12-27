@@ -169,6 +169,11 @@ void main() {
       expect(block[SunlitMembers.first], (1 << 23) - 1);
       expect(block[SunlitMembers.second], (1 << 23) - 1);
       expect(block[SunlitMembers.third], (1 << 16) - 1);
+      OverMembers.writeWater(
+        const WaterValues(texture: 0, deep: 0, streams: true),
+        block,
+      );
+      expect(block[SunlitMembers.third], 1 << 16);
       for (final part in [
         'float(a & 255u) / 255.0 * 32.0',
         '(a >> 8u) & 255u) / 255.0 * 4.0',
@@ -178,6 +183,7 @@ void main() {
         '(b >> 15u) & 255u) / 255.0;',
         'float(c & 255u) / 255.0;',
         '(c >> 8u) & 255u) / 255.0;',
+        '(c & 65536u) != 0u;',
       ]) {
         expect(over, contains(part));
       }

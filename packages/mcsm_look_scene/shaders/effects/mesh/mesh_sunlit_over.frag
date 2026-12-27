@@ -44,6 +44,10 @@ vec2 surfaceUv() {
   vec4 ur = materialRow(M_UV_ROT);
   return vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) * materialRow(M_UV_XFORM).xy +
          materialRow(M_UV_XFORM).zw;
+// The mean colour of the game's still water over the brightness of its darkest
+// texel. Most frames of that texture have no smaller mips with a mean.
+const vec3 WATER_MEAN = vec3(0.129, 0.186, 0.672) / 0.235;
+
 }
 
 // The light of the scene around the place without the sun, and in w how much of
@@ -116,13 +120,18 @@ void main() {
 #if KIND == 0
   if (dot(side, toEye) < 0.0) side = -side;
   OverWater v = overWater();
-  float time = seen.eye.w, flatness = step(0.95, abs(side.y));
+  // The blocks of a pond can lean a little. Those of a stream or of a fountain
+  // fall where they do.
+  float time = seen.eye.w, flatness = step(v.streams ? 0.999 : 0.95, abs(side.y));
   bool below = side.y < -0.7;
   vec3 toX = dFdx(p), toY = dFdy(p);
   float pixel = max(length(toX), length(toY)), texels = sqrt(length(toX) * length(toY));
   vec2 own2 = ripples(p.xz * v.scale, time, pixel * v.scale) * 0.2;
   vec3 tilt = -vec3(own2.x, 0.0, own2.y) * flatness * v.waves;
   vec3 normal = normalize(side + tilt);
+  // The lean of a pond shows in its outline alone. Each block would else mirror
+  // the scene in its own direction, which draws the seams of the blocks.
+  if (flatness > 0.5) side = vec3(0.0, sign(side.y), 0.0);
   vec2 spark = glitter(p.xz, time, texels) * flatness;
   vec3 texelNormal = normalize(side + tilt * 0.3 + vec3(spark.x, 0.0, spark.y));
 
@@ -145,7 +154,9 @@ void main() {
   LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, half3(side), half3(texelNormal), toEye, half3(0.02), v.roughness, false);
   vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
   light = sunlitShoulder(light);
-  float dim = 1.0 - smoothstep(0.05, 0.3, dot(light, LUMINANCE));
+  // 1 for a dark scene, by its sky. The light at the place does not count. The
+  // water on both sides of a shadow or of a lamp's light is of one kind.
+  float dim = 1.0 - smoothstep(0.03, 0.15, max(dot(sunlit.zenith.rgb, LUMINANCE), dot(sunlit.horizon.rgb, LUMINANCE)));
 
   // A set may tint its water, such as that of a swamp.
   vec3 hue = seen.water.rgb * materialRow(M_DIFFUSE_COLOR).rgb;
@@ -154,8 +165,9 @@ void main() {
   float depthOf = max(v.depth * seen.planes.z * mix(1.0, 0.2, dim), 0.01);
   // Falling water shows its texture, which tells it from a pane of glass.
   // Its streaks differ little from the blue around them.
-  float drawn = max(v.texel, 1.0 - flatness);
-  vec3 plain = diffuseLevel(uv, 8.0).rgb;
+  float drawn = v.streams ? 1.0 : max(v.texel, 1.0 - flatness);
+  float darkest = materialRow(M_AUX).w;
+  vec3 plain = v.streams || darkest <= 0.0 ? diffuseLevel(uv, 8.0).rgb : WATER_MEAN * darkest;
   float texel = smoothstep(0.95, 1.25, dot(d.rgb, vec3(1.0)) / max(dot(plain, vec3(1.0)), 0.01));
   // The way of the light through the water to the ground.
   float ground = groundAt(at), thick = max(ground - depth, 0.0) * stretch;
@@ -181,9 +193,11 @@ void main() {
   vec3 glare = sun * min(1.0, 2.0 / max(dot(sun, LUMINANCE), 0.01));
   // The water has its own colour in a yellow light too.
   light = body * mix(vec3(dot(light, LUMINANCE)), light, 0.4);
-  // Where nearly no light of the look comes, such as under the moon, water keeps
-  // the light that the scene has for it, in a deep blue of its own.
-  vec3 own = shippedLight(lit4.rgb) * d.rgb * materialRow(M_DIFFUSE_COLOR).rgb;
+  // In a dark scene, such as one under the moon, water keeps the light that the
+  // scene has for it, in a deep blue of its own.
+  // The texels of its texture are not those of the look's waves, thus still water
+  // leaves them out.
+  vec3 own = shippedLight(lit4.rgb) * mix(d.rgb, plain, flatness) * materialRow(M_DIFFUSE_COLOR).rgb;
   vec3 night = toLight(min(own, vec3(1.0)));
   night = mix(night, vec3(0.04, 0.2, 1.0) * hue * dot(night, LUMINANCE) * 5.0, 0.6);
   // A fall is full of air, which its texture shows.
@@ -194,8 +208,8 @@ void main() {
   // texels on their crests lean to the eye and show the sky.
   float crest = dot(normal.xz, vec2(0.6, 0.8)) * 14.0;
   float turned = dot(spark, normalize(toEye.xz + 1e-4));
-  float moves = 1.0 + 0.45 * crest / (0.5 + abs(crest)) + 5.0 * smoothstep(0.2, 0.23, turned) * smoothstep(0.35, 0.7, crest);
-  scattered = max(scattered, night * (1.6 * dim * max(hidden, film) * mix(1.0, moves, flatness)));
+  float moves = 1.0 + 0.45 * crest / (0.5 + abs(crest)) + 0.6 * turned + 5.0 * smoothstep(0.2, 0.23, turned) * smoothstep(0.35, 0.7, crest);
+  scattered += night * (1.6 * dim * max(hidden, film) * mix(1.0, moves, flatness));
 
   float mirror = below ? 0.0 : sunlitReflectance(vec3(0.02), v.roughness, clamp(dot(flatter, toEye), 0.0, 1.0)).x;
   vec3 to = reflect(-toEye, flatter);
@@ -208,7 +222,7 @@ void main() {
 
   vec3 behind = behindAt(bent, 0.0);
   float web = seen.water.w;
-  if (web > 0.0 && flatness > 0.5 && !below) {
+  if (web > 0.0 && flatness > 0.5 && !below && !v.streams) {
     // The place of the ground that the bent ray shows, by the middle of its
     // texel.
     vec2 ndc = (bent - 0.5) * vec2(2.0, -2.0);
@@ -222,6 +236,10 @@ void main() {
     float line = causticsAt(comes, time, pixel * bentGround * stretch / away);
     behind *= max(1.0 + shines * (1.1 * line - 0.3), 0.0);
     behind += glare * (0.08 * shines * line);
+    // The waves bundle the light of the sun alone. A ground beside a lamp has
+    // less of it.
+    float sunny = dot(sun, LUMINANCE) * max(dot(up, l), 0.0);
+    shines *= sunny / max(sunny + dot(around.rgb + blocks.light, LUMINANCE), 0.0001);
   }
   vec3 passes = shows * (1.0 - film) * (1.0 - mirror);
   float edge = materialRow(M_MISC).w > 0.5 ? clamp(vc.a * materialRow(M_LM).z, 0.0, 1.0) : 1.0;

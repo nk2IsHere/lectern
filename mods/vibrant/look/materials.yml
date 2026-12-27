@@ -40,6 +40,9 @@
 #              roughness   the size of a spark's lobe, higher values make more texels flash
 #              texture     the strength of the old texture on the water, 0 for clear water
 #              deep        the brightness of deep water beside shallow water
+#              streams     true for the flowing water of brooks, falls and fountains, which shows the streaks of its
+#                          texture and bundles no light on the ground. The scenes of Season One with a light of the look
+#                          read it.
 # glass        the look of panes, which have no metalness and no subsurface:
 #              reflectance  the share of the light that a pane reflects straight on, up to 0.25
 #              refraction   the most pixels of a frame 1080 high by which a see-through pane shifts what is behind it,
@@ -174,6 +177,10 @@ materials:
   - {match: ['tile_iceSnowyVillageA'], roughness: 0.15, relief: 0, glass: {reflectance: 0.07, refraction: 4, shadow: 0.5}}
   - {match: ['obj_blockSlime*', 'obj_slime'], roughness: 0.3, relief: 0, glass: {reflectance: 0.05, refraction: 3, shadow: 0.6}}
   - {match: ['tile_ice*', 'obj_frozen*'], roughness: [0.2, 0.7], relief: 0.25}
+  - match: ['fx_waterFlow*', 'tile_waterFlow*']
+    roughness: 0.07
+    relief: 0
+    water: {depth: 6, waves: 1, scale: 1, refraction: 0.25, glitter: 5, roughness: 0.2, texture: 0, deep: 0.22, streams: true}
   - match: ['fx_water*', 'tile_water*', 'obj_water', 'obj_ocean*']
     roughness: 0.07
     relief: 0

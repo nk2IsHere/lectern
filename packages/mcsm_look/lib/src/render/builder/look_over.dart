@@ -505,8 +505,11 @@ abstract final class OverMembers {
                 _bits(v.glitter / 16, 7) << 8 |
                 _bits(v.roughness, 8) << 15)
             .toDouble()
-    ..[SunlitMembers.third] = (_bits(v.texture, 8) | _bits(v.deep, 8) << 8)
-        .toDouble();
+    ..[SunlitMembers.third] =
+        (_bits(v.texture, 8) |
+                _bits(v.deep, 8) << 8 |
+                (v.streams ? 1 << 16 : 0))
+            .toDouble();
 
   /// Writes the reflectance of the pane [v] into [params]. A relit pane does
   /// not shift the scene behind it.

@@ -129,6 +129,8 @@ struct OverWater {
   float roughness;
   float texel;
   float deep;
+  // Flowing water, whose texture shows its streaks
+  bool streams;
 };
 
 OverWater overWater() {
@@ -142,5 +144,6 @@ OverWater overWater() {
   v.roughness = float((b >> 15u) & 255u) / 255.0;
   v.texel = float(c & 255u) / 255.0;
   v.deep = float((c >> 8u) & 255u) / 255.0;
+  v.streams = (c & 65536u) != 0u;
   return v;
 }

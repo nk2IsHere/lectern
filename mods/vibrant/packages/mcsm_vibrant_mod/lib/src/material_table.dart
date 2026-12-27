@@ -368,6 +368,7 @@ class MaterialTable extends SurfaceLook {
       'texture',
       'deep',
       'glitter',
+      'streams',
     });
     return WaterValues(
       depth: of('depth', own.depth),
@@ -378,6 +379,7 @@ class MaterialTable extends SurfaceLook {
       texture: of('texture', own.texture),
       deep: of('deep', own.deep),
       glitter: of('glitter', own.glitter),
+      streams: w['streams'] == true,
     );
   }
 }

@@ -704,8 +704,17 @@ they never need. Every other set draws with the form 0.
     `refraction` in `materials.yml` holds for S2 alone. A pane whose `glass` has a `shadow` draws into the target
     `sun_glass` beside the sun's near map and colours the light behind it. A pane shows the light that it has in the
     original game where that is stronger than the look's, as glass can glow or stand for a window of a bright day.
-  - Where the look gives water nearly no light, as under the moon, it keeps the original's in a deep blue. It hides its
-    ground in a fifth of the depth there, its waves shade it and single texels on their crests show the sky.
+  - In a dark scene water keeps the light that the original has for it, in a deep blue. It hides its ground in a fifth of
+    the depth there, its waves shade it and single texels on their crests show the sky. The brightness of the scene's
+    sky decides it (`dim` in `mesh_sunlit_over.frag`) and not the light at the place. The water on both sides of a
+    shadow is of one kind for this reason.
+  - Still water shows no texel of the original's texture. The meshes scale and turn that texture in other ways, and most
+    of its moving frames have no mips. The look's own texels follow the grid of the blocks. A pond whose blocks lean by
+    up to 18 degrees takes one normal straight up, as each block would else mirror the scene in its own direction.
+  - `streams` in the water's values of `materials.yml` marks flowing water, such as a brook or a fountain. It shows the
+    streaks of its texture on every side and has no web of light on the ground, and each side that leans is a thin
+    sheet. The web of light on the ground of still water has the sun's share of the light at the place, thus a lamp
+    beside it makes it weaker.
   - A smooth opaque set, such as a metal, a gem or a window, draws a second time over itself with one ray per texel. It
     takes the place of the plain sky in the first draw. A set without a light map, such as a sword in a hand, shows no
     sky there and has no such draw. Without metal the roughness must be below 0.4, which leaves out all stone, and a

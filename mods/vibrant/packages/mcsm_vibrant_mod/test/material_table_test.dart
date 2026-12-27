@@ -84,6 +84,19 @@ materials:
     expect(shipped.ofTexture('obj_skydomeSunset').glows, isFalse);
   });
 
+  test('flowing water shows its streaks and still water does not', () {
+    for (final (name, streams) in [
+      ('fx_waterFlow', true),
+      ('tile_waterFlowA', true),
+      ('fx_waterStill01', false),
+      ('tile_waterA', false),
+    ]) {
+      final values = shipped.ofTexture(name).water!;
+      expect(values.streams, streams, reason: name);
+      expect(values.depth, 6, reason: name);
+    }
+  });
+
   test('the water surfaces of the game have the look of water', () {
     for (final water in [
       'fx_waterStill_greyscale',

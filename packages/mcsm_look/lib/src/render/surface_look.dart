@@ -185,6 +185,7 @@ final class WaterValues {
     this.texture = 0,
     this.deep = 0.22,
     this.glitter = 5,
+    this.streams = false,
   });
 
   /// The way through the water, in units of length, that hides about two
@@ -206,6 +207,10 @@ final class WaterValues {
   /// The brightness of deep water as a factor of the light that shallow water
   /// scatters.
   final double deep;
+
+  /// Whether the water flows, as that of a brook or of a fountain. It shows its
+  /// texture and leans only where it falls. Season One's relit scenes read it.
+  final bool streams;
 }
 
 /// The bits of the standard block that hold [SurfaceValues], as
