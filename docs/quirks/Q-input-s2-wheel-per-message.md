@@ -17,3 +17,5 @@ The port posts one code per mouse-wheel notch, and for a trackpad one per 40 poi
 
 **Patch idea.**
 A coarser trackpad step (or one code per stroke) for lists that step one item per code.
+The mod Original Game Fixes corrects it for a trackpad: the first item of a stroke comes after 40 points as before, each further one after 160.
+A mouse wheel keeps one item for each notch.

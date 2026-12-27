@@ -74,6 +74,28 @@ void main() {
     expect(w.update(-1), [0x322]);
   });
 
+  test('a stroke on a trackpad moves a list by few items with the fixes', () {
+    final w = TrackpadWheel(further: TrackpadWheel.calm);
+    int stroke(double travel) {
+      w.reset();
+      var n = 0;
+      for (var i = 0; i < travel; i += 20) {
+        n += w.update(-20).length;
+      }
+      return n;
+    }
+
+    expect(
+      [
+        for (final t in [20.0, 60.0, 240.0, 680.0]) stroke(t),
+      ],
+      [0, 1, 2, 5],
+    );
+    // The way back begins with a short step again.
+    expect(w.update(60), [0x321]);
+    expect(w.update(60), isEmpty);
+  });
+
   test('the frame dt follows the exe: 0 above 5 s, at most 0.1', () {
     expect(frameDt(0.016), 0.016);
     expect(frameDt(0.5), 0.1);

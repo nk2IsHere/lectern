@@ -620,7 +620,7 @@ class _PlayerAppState extends State<PlayerApp>
   (int, int)? _device;
 
   final _buttons = ButtonTracker();
-  final _trackpad = TrackpadWheel();
+  late final _trackpad = TrackpadWheel.of(widget.session.view.slice.root);
 
   /// The game's cursor from the pointer's travel across the warps.
   final _travel = PointerTravel();
