@@ -257,7 +257,7 @@ extension _TtAgentDraws on LookPasses {
     for (final (sub, (mesh, tt, mode, o, prim)) in sets.indexed) {
       final shippedKind = ttDrawBlend(tt, mode, look);
       final diffuse = _diffuseOf(a, look, tt);
-      final over = _overOf(diffuse, shippedKind);
+      final over = _overOf(diffuse, shippedKind, tt);
       final kind = over != null
           ? DrawBlend.blend
           : _isSolid(diffuse, shippedKind, tt, look)

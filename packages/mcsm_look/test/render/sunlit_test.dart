@@ -193,10 +193,16 @@ void main() {
         block,
       );
       expect(block[SunlitMembers.dark], 0.125);
+      expect(block[SunlitMembers.bright], 0);
+      // The front of a gem is a pane without values of its own.
+      OverMembers.writeGlass(null, block);
+      expect(block[SunlitMembers.dark], inInclusiveRange(0.05, 0.25));
+      expect(block[SunlitMembers.bright], isNegative);
       final pane = File(
         '$effectsDir/mesh/mesh_sunlit_over.frag',
       ).readAsStringSync();
       expect(pane, contains('f0 = materialRow(M_AUX).w'));
+      expect(pane, contains('gem = materialRow(M_SPEC_COLOR).w < 0.0'));
       // The copy of the opaque scene is wrong at another place than that of the
       // pixel when a second pane is between them.
       expect(

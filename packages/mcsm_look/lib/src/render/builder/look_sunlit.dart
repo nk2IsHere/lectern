@@ -276,7 +276,7 @@ extension _TtSunlit on LookPasses {
       character: name.startsWith('sk'),
     );
     if (over == _Over.water) OverMembers.writeWater(v.water!, base);
-    if (over == _Over.glass) OverMembers.writeGlass(v.glass!, base);
+    if (over == _Over.glass) OverMembers.writeGlass(v.glass, base);
   }
 
   /// The passes of the sun's maps, which hold every opaque set of [agents],

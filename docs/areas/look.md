@@ -749,8 +749,12 @@ they never need. Every other set draws with the form 0.
   character on itself has the levels and the share of `shadow.skin_levels` and `shadow.skin`, as in S2, that of a tree or
   a house is whole. `relight.faces` is the share of the sun on them and
   `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
-- **Metals** show the brightest light around them as white light, and the map of a room that the artists gave them.
-  Gold in a hall would else be brown.
+- **Metals** show the brightest light around them as white light. Gold in a hall would else be brown. The original gives
+  its blocks of metal and gems a small texture of a room (`env_environmentMap*`), whose few texels cover a block with
+  torn patches. The look mirrors a room of its own in its place (`sunlitRoom` in `bodies/sunlit.glsl`), with a dark
+  floor and a bright line at the height of the eye, in one direction for a texel. It is as strong as that texture or as
+  the light at the place. The scene on the screen takes its place where a ray meets it, also on a door without a light
+  map. The see-through front of a block of diamond or emerald is a pane with the same room.
 - **Values.** The table's values are whole numbers in members of MaterialParams that the shipped programs leave out
   (`SunlitMembers`). The colour goes back to display values, as the blended sets and the grading of S1 need them.
 

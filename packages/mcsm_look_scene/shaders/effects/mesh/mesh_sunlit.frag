@@ -350,11 +350,10 @@ void main() {
   vec3 glow = vec3(0.0);
   if (materialRow(M_LM).w > 0.0) glow = toLight(emissiveTexel(GetUV0()).rgb * d.rgb * materialRow(M_LM).w);
   if (FORM == 0 && materialRow(M_AUX).x > 0.5 && v.metalness > 0.0) {
-    // The shine that the artists gave a metal by a map of a room. It lights the
-    // gold in halls whose baked map is black there.
-    vec3 r = reflect(-toEye, side);
-    vec3 shine = auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * (auxTexel(uv).a * materialRow(M_SPEC).z);
-    glow += toLight(shine) * (1.5 * v.metalness);
+    // The room around a metal lights the gold in halls whose baked map is black
+    // there. Each texel mirrors it in one direction.
+    vec3 from = normalize(p + g.u * toMiddle.x + g.v * toMiddle.y - (p + TtFrame(v_viewvector)));
+    glow += sunlitRoomShare(albedo, v.metalness) * sunlitRoom(reflect(from, normal), around, lamps);
   }
   light += glow;
   // What the scene lights and glows by itself keeps its brightness.

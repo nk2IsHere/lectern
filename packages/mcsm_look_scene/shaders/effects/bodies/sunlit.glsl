@@ -241,6 +241,24 @@ vec3 sunlitSheen(vec3 f0, float roughness, float nv) {
   return min(sunlitReflectance(f0, roughness, nv), max(f0, vec3(0.2)));
 }
 
+// The light of the room that a polished metal or a gem mirrors in the direction
+// [to]. The shipped look has a small texture of a room for such a set, whose
+// texels cover a side with large and torn patches. This room has the strength of
+// that texture, or that of the light at the place where it is stronger, a dark
+// floor and a bright line at the height of the eye.
+float sunlitRoom(vec3 to, vec3 around, vec3 lamps) {
+  const vec3 grey = vec3(0.3, 0.59, 0.11);
+  float level = max(1.8 * max(dot(around, grey), dot(lamps, grey)), toLight(vec3(1.15 * materialRow(M_SPEC).z)).x);
+  float line = (to.y - 0.12) / 0.16;
+  return level * (mix(0.5, 1.0, smoothstep(-0.4, 0.6, to.y)) + 0.8 * exp(-line * line));
+}
+
+// The share of that light which the block sends on. A bright metal mirrors
+// itself too, which deepens its colour. Gold would else be olive in a dim room.
+vec3 sunlitRoomShare(vec3 albedo, float metalness) {
+  return albedo * albedo * (1.5 * metalness / max(max(albedo.r, max(albedo.g, albedo.b)), 0.001));
+}
+
 // Bends light near the white of the screen towards it. The strongest channel
 // alone would clip and turn sunlit wood yellow.
 vec3 sunlitShoulder(vec3 light) {

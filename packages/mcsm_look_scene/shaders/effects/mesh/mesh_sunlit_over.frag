@@ -274,7 +274,8 @@ void main() {
   LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, half3(side), half3(normal), toEye, half3(f0), 0.1, false);
   // The clear texels let the light of the sun and of a lamp through. All of it on
   // them would make a pane beside a lamp a bright sheet.
-  float solid = mix(0.12, 1.0, smoothstep(0.4, 0.9, a));
+  bool gem = materialRow(M_SPEC_COLOR).w < 0.0;
+  float solid = gem ? 1.0 : mix(0.12, 1.0, smoothstep(0.4, 0.9, a));
   vec3 light = around.rgb + (sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light) * solid;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   // A side mirrors in one flat direction with one ray for each texel, as a
@@ -295,11 +296,13 @@ void main() {
   // a bright day.
   vec3 paint = d.rgb * materialRow(M_DIFFUSE_COLOR).rgb, shipped = shippedLight(lit4.rgb) * paint;
   shipped += emissiveTexel(GetUV0()).rgb * paint * materialRow(M_LM).w;
-  if (materialRow(M_AUX).x > 0.5) {
+  if (materialRow(M_AUX).x > 0.5 && !gem) {
     vec3 r = reflect(-toEye, side);
     shipped += auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * auxTexel(uv).a * materialRow(M_SPEC).z;
   }
   vec3 shades = max(sunlitShoulder(albedo * light), toLight(min(shipped, vec3(1.5))));
+  // The front of a gem shines like its solid sides (mesh_sunlit.frag).
+  if (gem) shades += sunlitRoomShare(albedo, 0.4) * sunlitRoom(to, around.rgb * step(0.5, materialRow(M_MODE).x), lit);
   // The pane takes the light from what is behind by its own colour.
   vec3 hue = d.rgb / max(max(d.r, max(d.g, d.b)), 0.001);
   vec3 passes = (1.0 - a) * (1.0 - mirror) * mix(vec3(1.0), hue, 0.35 * smoothstep(0.02, 0.3, a));
@@ -328,6 +331,9 @@ void main() {
   // frames.
   float metal = step(0.3, float(v.metalness)), faces = dot(side, toEye);
   vec2 until = mix(vec2(0.3, 0.4), vec2(0.55, 0.75), metal);
+  // A metal with a room of its own mirrors that in the first draw.
+  bool room = materialRow(M_AUX).x > 0.5 && v.metalness > 0.0;
+  if (room) share = sunlitRoomShare(albedo, v.metalness);
   float drawn = (1.0 - smoothstep(until.x, until.y, roughness)) * max(metal, smoothstep(0.1, 0.35, faces)) * smoothstep(0.02, 0.06, max(share.r, max(share.g, share.b)));
   if (drawn <= 0.0 || faces <= 0.0) discard;
   // One ray for each texel, from its middle, as far as the texel is larger
@@ -341,6 +347,12 @@ void main() {
   // The light that the first draw shows in the place of the scene.
   vec3 plain = sunlitSky(to) * around.w;
   plain = mix(plain, vec3(1.8 * dot(max(plain, around.rgb), LUMINANCE)), 0.8 * v.metalness);
+  if (room) {
+    float mapped = step(0.5, materialRow(M_MODE).x);
+    plain = vec3(sunlitRoom(to, around.rgb * mapped, lit * mix(1.0, sunlit.shade.z, mapped)));
+    // A dark hall takes no more than half of the shine, as gold would be brown.
+    mirrored.rgb = max(mirrored.rgb, 0.5 * plain);
+  }
   vec3 was = max(textureLod(sampler2D(over_behind, over_behind_S), at, 0.0).rgb, vec3(0.0));
   // The scene's own mist lies before the reflection too.
   float clear = 1.0 - mistHere(depth).w;

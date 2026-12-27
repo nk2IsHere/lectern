@@ -9,7 +9,7 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
-/// The glass that a look draws over the opaque sets of real
+/// The glass and the metals that a look draws over the opaque sets of real
 /// scenes.
 void main() {
   tearDown(FrameLooks.clear);
@@ -60,6 +60,7 @@ void main() {
   ];
 
   final ep101 = convertedSlice('ep101_male', season: 's1');
+  final ep102 = convertedSlice('ep102_male', season: 's1');
   String? skipOf(String s) =>
       SliceOverlays.playable(s) ? null : 'no slice at $s';
   const over = 'mesh/mesh_sunlit_over';
@@ -84,4 +85,13 @@ void main() {
     final names = [for (final p in frame.passes) p.name];
     expect(names.indexOf('over_panes'), lessThan(names.indexOf('main_over')));
   }, skip: skipOf(ep101));
+
+  test('a gold door without a light map mirrors the scene', () {
+    final frame = plan(ep102, 'SorenCourtyard', 3);
+    final mirrors = [
+      for (final d in drawsOf(frame, 'main_over'))
+        if (d.pixel == '$over.KIND_2.frag') d.label,
+    ];
+    expect(mirrors, contains(startsWith('obj_doorSorenCourtyard')));
+  }, skip: skipOf(ep102));
 }

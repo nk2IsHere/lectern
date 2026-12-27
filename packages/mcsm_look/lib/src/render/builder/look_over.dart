@@ -24,6 +24,9 @@ const _overPanes = 'over_panes', _overPanesDepth = 'over_panes_depth';
 const _sunGlass = 'sun_glass', _sunGlassDepth = 'sun_glass_depth';
 const _sunGlassTexture = TargetTexture(_sunGlass);
 
+/// The metalness from which a see-through set is the front of a gem.
+const _gemFrom = 0.25;
+
 /// The opacity from which a set without alpha counts as solid.
 const _solidFrom = 0.8;
 
@@ -142,14 +145,17 @@ extension _TtOver on LookPasses {
   /// What the look draws for a set with the base texture [diffuse] and the
   /// shipped blend [kind], or null for a set that it leaves in its shipped form.
   /// The table must name the water or the glass. Opaque water counts too, as
-  /// most of it in these scenes is.
-  _Over? _overOf(TextureRef diffuse, DrawBlend kind) {
+  /// most of it in these scenes is. The see-through front of a gem, which has a
+  /// texture of a room in the material [tt], is a pane too.
+  _Over? _overOf(TextureRef diffuse, DrawBlend kind, TtMaterial tt) {
     if (_sunlit == null || diffuse is! FileTexture) return null;
     if (kind != DrawBlend.opaque && kind != DrawBlend.blend) return null;
     final v = _sunlitState.surfaces!.valuesOfTexture(diffuse.stem);
     if (v == null || !v.listed || v.shipped || v.hidden) return null;
     if (v.water != null) return _Over.water;
-    return v.glass != null && kind == DrawBlend.blend ? _Over.glass : null;
+    if (kind != DrawBlend.blend) return null;
+    final gem = tt.environment != null && v.metalness >= _gemFrom;
+    return v.glass != null || gem ? _Over.glass : null;
   }
 
   /// Whether a set of blocks that the game draws through the blended path is as
@@ -238,9 +244,10 @@ extension _TtOver on LookPasses {
   /// Whether the smooth texels of an opaque set with the base texture
   /// [diffuse] and the constants [params] mirror the scene. The mirror image
   /// takes the place of the plain sky, which a set without a light map, such as
-  /// a sword in a hand, does not show.
+  /// a sword in a hand, does not show. A metal door has a room of its own there.
   bool _mirrorsOver(TextureRef diffuse, Float32List params) {
-    if (params[SunlitMembers._mode] <= 0.5) return false;
+    final room = params[SunlitMembers._aux] > 0.5;
+    if (params[SunlitMembers._mode] <= 0.5 && !room) return false;
     final surfaces = _sunlitState.surfaces;
     if (surfaces == null || surfaces.reflections <= 0) return false;
     if (diffuse is! FileTexture || diffuse.stem.startsWith('sk')) return false;
@@ -580,7 +587,10 @@ abstract final class OverMembers {
             .toDouble();
 
   /// Writes the reflectance of the pane [v] into [params]. A relit pane does
-  /// not shift the scene behind it.
-  static void writeGlass(GlassValues v, Float32List params) =>
-      params[SunlitMembers.dark] = v.reflectance;
+  /// not shift the scene behind it. Without [v] the set is the front of a gem,
+  /// which a brightest texel below zero marks.
+  static void writeGlass(GlassValues? v, Float32List params) => params
+    ..[SunlitMembers.dark] = v?.reflectance ?? _gemReflectance
+    ..[SunlitMembers.bright] = v == null ? -1 : 0;
+  static const _gemReflectance = 0.12;
 }
