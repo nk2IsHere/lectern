@@ -218,16 +218,18 @@ UiSettingsTab _controls(SettingsHost m) {
   ]);
 }
 
-/// The rows of the game's volume prefs of [m], as Settings, Audio and the
-/// Game Setup's Conversion tab show them.
-List<UiSetting> menuVolumeRows(SettingsHost m) => volumeRows(
-  value: (v) => _num(m.pref(v.pref), 1),
-  onChanged: (v, x) => m.setPref(v.pref, x),
-  text: m.text,
-);
+/// The rows of the game's volume prefs of [m], as the Game Setup's Conversion
+/// tab shows them and, with [all], Settings, Audio.
+List<UiSetting> menuVolumeRows(SettingsHost m, {bool all = false}) =>
+    volumeRows(
+      value: (v) => _num(m.pref(v.pref), 1),
+      onChanged: (v, x) => m.setPref(v.pref, x),
+      text: m.text,
+      all: all,
+    );
 
 UiSettingsTab _audio(SettingsHost m) => UiSettingsTab('audio', 'Audio', [
-  ...menuVolumeRows(m),
+  ...menuVolumeRows(m, all: true),
   if (m.options.onAudio case final on?)
     ...audioOutputRows(
       choice: m.options.audio,
