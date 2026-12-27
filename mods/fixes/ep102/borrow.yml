@@ -3,7 +3,6 @@
 - from: ep101
   bank: "101"
   events:
-    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
     - event:/101/101 SFX/10_env_wildernessTile/SFX_Whoosh_Wing_Leathery_04
     - event:/101/101 SFX/10_env_wildernessTile/bodyfall_leather_med_multi
     - event:/101/101 SFX/10_env_wildernessTile/fS_source_multi_wood_Jesse

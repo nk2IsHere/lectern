@@ -10,8 +10,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The native mixer plays a sound that a mod borrows from another episode.
 void main() {
-  final slice = convertedSlice('ep105_male');
-  const event = 'event:/101/101 SFX/02_env_forestStage/sfx_JesseBow_Shoot';
+  final slice = convertedSlice('ep103_male');
+  const event = 'event:/102/102 SFX/04_env_magnusInterior/slimeCannon_Fire';
   late Directory player;
   setUp(() => player = Directory.systemTemp.createTempSync('borrowed_banks'));
   tearDown(() {
@@ -32,9 +32,13 @@ void main() {
     return top;
   }
 
-  test("Jesse's bow is heard in Ep105 with the mod alone", () {
-    expect(loudest(), 0);
-    PlayerMods.root = player.path;
-    expect(loudest(), greaterThan(0.1));
-  }, skip: SliceOverlays.playable(slice) ? false : 'no slice');
+  test(
+    "the slime cannon is heard in the recap of Ep103 with the mod alone",
+    () {
+      expect(loudest(), 0);
+      PlayerMods.root = player.path;
+      expect(loudest(), greaterThan(0.1));
+    },
+    skip: SliceOverlays.playable(slice) ? false : 'no slice',
+  );
 }

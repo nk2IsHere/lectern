@@ -3,7 +3,6 @@
 - from: ep101
   bank: "101"
   events:
-    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
     - event:/101/101 SFX/09_env_townFairDestroyed/fol_bodyfall_dirt_03
     - event:/101/101 SFX/09_env_townFairDestroyed/fs_group_running_concrete_1
     - event:/101/101 SFX/09_env_townFairDestroyed/guy_falls_1
@@ -52,14 +51,9 @@
     - event:/102/102 Common/Com SFX/bodygrab_2
     - event:/102/102 Common/Com SFX/bodygrab_3
     - event:/102/102 Common/Com SFX/sfx_Body_fall_hard_stone
-    - event:/102/102 Common/Com SFX/sfx_Bow_Draw
-    - event:/102/102 Common/Com SFX/sfx_jesseBow_Shoot
     - event:/102/102 Common/Com SFX/sfx_shove_push_hit_body
     - event:/102/102 Common/Com SFX/sfx_sword_stone_whoosh_01
     - event:/102/102 Common/Com SFX/sfx_whoosh_sloMo_IvorFight
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Harsh_01
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Quick_01
-    - event:/102/102 SFX/02_env_theNetherTransition/sfx_arrow_Fire_Skeleton
     - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Brick_multi
     - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Ground_multi
     - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Large_multi

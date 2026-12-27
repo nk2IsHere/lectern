@@ -139,7 +139,7 @@ until a sink of that name is back.
 
 `SliceAudio` loads the events that a mod's `borrow.yml` takes from banks of other episodes ([guide](../modding.md)
 "Borrow"), after the slice's banks and with these events alone. They feed the buses of the season's own mixer. The mod
-Original Game Fixes borrows 367 sounds that scenes ask for in vain, most of them in the recaps
+Original Game Fixes borrows 249 sounds that the scenes of an episode ask for in vain, most of them in the recaps
 ([quirk](../quirks/Q-audio-events-outside-episode-banks.md)). The isolates of the output get the mods with a `SliceSeed`.
 
 `SliceAudio.load(slice, extraBanks: [...])` loads bank folders of any overlay after the slice's banks, each under its

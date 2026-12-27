@@ -7,7 +7,6 @@
     - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_frightened_COMP_2
     - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_push_Fem_3
     - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_push_MaleFem_1
-    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
     - event:/101/101 SFX/06_env_townFairHallBackstage/CommandBlock_Pulse_lp
     - event:/101/101 SFX/06_env_townFairHallBackstage/SFX_secretDoor_lp_alt
     - event:/101/101 SFX/06_env_townFairHallBackstage/SFX_secretDoor_start_1
@@ -36,17 +35,12 @@
 - from: ep102
   bank: "102"
   events:
-    - event:/102/102 Common/Com SFX/sfx_Bow_Draw
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Harsh_01
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Quick_01
-    - event:/102/102 SFX/02_env_theNetherTransition/sfx_arrow_Fire_Skeleton
     - event:/102/102 SFX/13_env_sorenInterior/sfx_stinger_stone_door_slam
     - event:/102/102 SFX/13_env_sorenInterior/sfx_stone_doors_slide_drag_scrape
 - from: ep103
   bank: "103"
   events:
     - event:/103/103 Common/Com SFX/sfx_wither_chomp
-    - event:/103/103 SFX/03_env_sorenGrinder/creeper_idle_multi
     - event:/103/103 SFX/12_env_sorenValley/SFX_fish_rod_hook
     - event:/103/103 SFX/12_env_sorenValley/SFX_fish_rod_release
     - event:/103/103 SFX/12_env_sorenValley/SFX_formidabomb_explo

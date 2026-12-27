@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show JsonScan, jsonFromBytes;
@@ -76,7 +77,7 @@ class EventBank {
     );
     if (at >= 0) {
       scan.elements(at, (s, e) {
-        if (only != null && !only.contains(_pathAt(scan, s))) return;
+        if (only != null && !only.contains(_pathAt(text, scan, s))) return;
         bank._add(
           (scan.decode(s, e)! as Map).cast<String, Object?>(),
           Uint8List.sublistView(text, s, e),
@@ -86,14 +87,22 @@ class EventBank {
     return bank;
   }
 
-  /// The path of the event record that starts at [at] of [scan].
-  static String? _pathAt(JsonScan scan, int at) {
+  /// The path of the event record that starts at [at] of [text]. It is the
+  /// record's second key, after the GUID.
+  static String? _pathAt(Uint8List text, JsonScan scan, int at) {
+    final head = latin1.decode(
+      Uint8List.sublistView(text, at, math.min(at + 512, text.length)),
+    );
+    final near = _path.matchAsPrefix(head)?.group(1);
+    if (near != null && !near.contains(r'\')) return near;
     String? path;
     scan.members(at, (key, s, e) {
       if (key == 'path') path = scan.decode(s, e) as String?;
     });
     return path;
   }
+
+  static final _path = RegExp(r'\{\s*"guid":\s*"[^"]*",\s*"path":\s*"([^"]*)"');
 
   /// Adds event record [j], whose JSON text is [text] when it has one.
   void _add(Json j, Uint8List? text) {

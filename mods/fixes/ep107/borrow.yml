@@ -1,21 +1,5 @@
 # Sounds that the scenes of this episode ask for and that only the banks of other episodes have
 # (Q-audio-events-outside-episode-banks).
-- from: ep101
-  bank: "101"
-  events:
-    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
-- from: ep102
-  bank: "102"
-  events:
-    - event:/102/102 Common/Com SFX/sfx_Bow_Draw
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Harsh_01
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Quick_01
-    - event:/102/102 SFX/02_env_theNetherTransition/sfx_arrow_Fire_Skeleton
-- from: ep104
-  bank: "104"
-  events:
-    - event:/101/101 SFX/02_env_forestStage/sfx_Bow_Draw
-    - event:/101/101 SFX/02_env_forestStage/sfx_JesseBow_Shoot
 - from: ep105
   bank: "105"
   events:

@@ -9,20 +9,6 @@
     - event:/101/101 SFX/01_env_theEnd/fol_bookPageFlip04
     - event:/101/101 SFX/01_env_theEnd/fol_bookPageFlip05
     - event:/101/101 SFX/01_env_theEnd/fol_bookPageFlip06
-    - event:/101/101 SFX/01_env_theEnd/fol_bookPageFlip_lp01
-    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
-- from: ep102
-  bank: "102"
-  events:
-    - event:/102/102 Common/Com SFX/sfx_Bow_Draw
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Harsh_01
-    - event:/102/102 SFX/02_env_theNetherTransition/Ghast Swtnrs/sfx_FIR_Whoosh_Quick_01
-    - event:/102/102 SFX/02_env_theNetherTransition/sfx_arrow_Fire_Skeleton
-- from: ep104
-  bank: "104"
-  events:
-    - event:/101/101 SFX/02_env_forestStage/sfx_Bow_Draw
-    - event:/101/101 SFX/02_env_forestStage/sfx_JesseBow_Shoot
 - from: ep105
   bank: "105"
   events:
@@ -37,7 +23,6 @@
 - from: ep107
   bank: "107"
   events:
-    - event:/107/107 Common/Com SFX/Sword_Whooshes/sfx_sword_whoosh_heavy_multi
     - event:/107/107 Common/Com SFX/fol_Cloth_Movement_04
     - event:/107/107 SFX/10_badlandsTownConstruct/sfx_PAMA_flatLine_finale
     - event:/107/107 SFX/12_portalHallway_finale/fol_heart_set_down
