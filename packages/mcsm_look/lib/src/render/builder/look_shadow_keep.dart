@@ -81,6 +81,14 @@ final class _ShadowScratch {
   }
 }
 
+/// Whether [name] is a pass that S1's pulled layout draws for a view beside the
+/// shown scene's, a UI scene or a render texture.
+bool _rowPassOfView(String name) =>
+    name.startsWith('main ') ||
+    name.startsWith('rtt ') ||
+    name.startsWith('shadow_maps ') ||
+    name.startsWith('occlusion ');
+
 /// A view's shadow blocks, written in place each frame and bound by role
 /// (the plan codec sends a role's bytes again when they change), and its
 /// occlusion pass's attachments while their targets hold.
@@ -90,7 +98,15 @@ final class _ShadowView {
     // alloc: once per view
     : cellTarget = 'occlusion_cells $view',
       // alloc: once per view
-      cellRole = FrameRole('S1 OcclusionCells $view');
+      cellRole = FrameRole('S1 OcclusionCells $view'),
+      // alloc: once per view
+      mapsPass = view == 'main' ? 'shadow_maps' : 'shadow_maps $view',
+      // alloc: once per view
+      occlusionPass = view == 'main' ? 'occlusion' : 'occlusion $view';
+
+  /// The names of the view's passes. The runner keeps the buffers of a pulled
+  /// pass by its name, so two views of a frame must not share one.
+  final String mapsPass, occlusionPass;
   final Float32List rows;
   late final Uint8List rowsBytes = rows.buffer.asUint8List();
 

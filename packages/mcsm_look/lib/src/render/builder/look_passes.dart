@@ -177,9 +177,7 @@ class LookPasses extends PassSet {
     // A skinned draw's form skinned once a frame (skin_once.dart), from its
     // record at its place in [onces] when given.
     final once = _onceDraws..clear();
-    if (!_rowPasses.contains(name) &&
-        !name.startsWith('main ') &&
-        !name.startsWith('rtt ')) {
+    if (!_rowPasses.contains(name) && !_rowPassOfView(name)) {
       for (var i = 0; i < draws.length; i++) {
         final d = draws[i];
         once.add(_skinnedOnce(d, onces?[i] ?? _onceOf(d)));
@@ -198,8 +196,8 @@ class LookPasses extends PassSet {
   }
 
   /// The passes S1's pulled layout draws as rows (mcsm_look_scene's
-  /// `ttPulledLayout.passes`; a UI scene's own main pass and a render
-  /// texture's view by their prefixes). The depth of field's linear depth
+  /// `ttPulledLayout.passes`; a UI scene's own main pass, a render texture's
+  /// view and the shadow passes of these views by their prefixes). The depth of field's linear depth
   /// pulls too, but its draws are made each frame: it is in few shots.
   static final _rowPasses = {
     'main',
@@ -719,7 +717,8 @@ class LookPasses extends PassSet {
     final sun = _sunPasses(shadowAgents, frame, camera, targets);
     // The occlusion pass draws the opaque depth prepass into `depth`, which
     // the main pass draws over (look_prepass_main.dart).
-    final prepass = shadows.any((p) => p.name == 'occlusion');
+    final occlusion = _shadowScratch.views[label]?.occlusionPass;
+    final prepass = shadows.any((p) => p.name == occlusion);
     final opaque = prepass && !SliceIndex.artRender
         ? _overPrepass(draws, shadowAgents)
         : null;

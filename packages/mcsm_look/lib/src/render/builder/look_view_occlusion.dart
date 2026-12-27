@@ -167,7 +167,7 @@ extension _TtViewOcclusion on LookPasses {
       ..clear()
       ..add(
         _pass(
-          'occlusion',
+          view.occlusionPass,
           _occlusionColors(view, camera.far),
           view.depth!,
           draws,

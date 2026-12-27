@@ -320,6 +320,9 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
   targets Render Size wide and the shared shadow atlas. A view is drawn while a shown draw samples it; the exe draws
   every one every frame, which gives the same picture. A Render Camera a chore clears leaves it the camera it had. Next
   Time On's panes, the temple hub's night cross-fades and the End mansion's split screen use it.
+  The shadow passes of such a view have the view's name behind their own (`shadow_maps rtt …`, `occlusion rtt …`). The
+  runner keeps the buffers of a pulled pass by its name, and two passes of a frame with one name write over each other's
+  counts (`test/view_pass_names_data_test.dart` in `mcsm_game`).
 - Stage duplicates (`look_duplicates.dart`): of two rigid agents in one place that show the same blocks through other
   meshes, the later in the scene's agent list draws eight 24-bit depth steps further back (its FrameInfo's depth row
   moved) and the earlier one's coplanar faces win as in the exe ([shadows](../formats/telltale/visual/shadows.md)

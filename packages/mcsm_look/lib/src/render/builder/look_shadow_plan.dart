@@ -582,7 +582,7 @@ extension _TtShadowPlan on LookPasses {
         atlasDepth,
       );
       passes.add(
-        _pass('shadow_maps', colors, depth, casterDraws, onces: casterOnces),
+        _pass(view.mapsPass, colors, depth, casterDraws, onces: casterOnces),
       );
     }
     // The smooth filter's reach along an edge grows with the view's height
@@ -591,7 +591,7 @@ extension _TtShadowPlan on LookPasses {
     final reach = exeTaps == 1 ? 0.0 : math.max(1.0, h / 720);
     passes.add(
       _pass(
-        'occlusion',
+        view.occlusionPass,
         _occlusionColors(view, camera.far),
         view.depth!,
         occlusion,

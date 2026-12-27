@@ -78,7 +78,8 @@ final ttPulledLayout = PulledLayout(
   // main pass (`main <scene>`), each render texture's view (`rtt
   // <agent>|<stem>`) and the depth of field's linear depth, each culled
   // with its own camera. The shadow maps draw a camera per tile, which one
-  // view's cull cannot take, so their clusters are all drawn.
+  // view's cull cannot take, so their clusters are all drawn. A view beside
+  // the shown scene's has its name behind that of its shadow passes.
   passes: const {
     'main',
     'occlusion',
@@ -93,8 +94,9 @@ final ttPulledLayout = PulledLayout(
     'key_shadow',
     'main_over',
   },
-  passPrefixes: const ['main ', 'rtt ', 'lamps '],
+  passPrefixes: const ['main ', 'rtt ', 'lamps ', 'shadow_maps ', 'occlusion '],
   unculled: const {'shadow_maps'},
+  unculledPrefixes: const ['shadow_maps '],
   cameraBlock: 'FrameInfo',
   objectBlock: 'S1Object',
   instanceBlock: 'S1Instance',
