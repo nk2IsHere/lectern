@@ -3,7 +3,7 @@
 // the cross being S2's picture too. Each verb draws as S2's verb at the
 // place of S1's verb button, which the player's cursor must reach to pick
 // it [LOCAL S1 Reticle.lua, Reticle_OnMouseLDown]: S2's pill and its icon
-// of the verb's preset, the text in S2's font beside the icon.
+// of the verb's preset or text, the text in S2's font beside the icon.
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
@@ -42,6 +42,26 @@ const _icons = {
   'Kick': 'ui_icon_kick',
   'Punch': 'ui_icon_punch',
 };
+
+/// Returns the S2 icon of the S1 verb [verb], its preset or the text of a verb
+/// without one, such as `Look at` or `Examine Cauldron`.
+@visibleForTesting
+String verbIcon(Object? verb) {
+  if (_icons[verb] case final icon?) return icon;
+  if (verb is! String) return 'ui_icon_hand';
+  // alloc: once per text of a verb
+  return _textIcons[verb] ??= _textIcon(verb.toLowerCase());
+}
+
+final _textIcons = <String, String>{};
+
+// alloc-cold: once per text of a verb
+String _textIcon(String text) {
+  for (final MapEntry(:key, :value) in _icons.entries) {
+    if (text.startsWith(key.toLowerCase())) return value;
+  }
+  return 'ui_icon_hand';
+}
 
 /// The meshes of S1's reticle that keep S1's shape and size: the cross and
 /// the line from it to the verbs, and the action cursor with its ring and
@@ -358,7 +378,7 @@ class _ReticlePainter extends CustomPainter {
       ..['uvV'] = v['uvV']
       ..['mesh'] = _verbMesh
       ..['texture'] = _verbPill
-      ..[_iconKey] = _icons[preset] ?? 'ui_icon_hand';
+      ..[_iconKey] = verbIcon(preset);
     if (v['xx'] is double) {
       // The view's y grows downwards: an upright agent's y axis has a
       // negative yy.

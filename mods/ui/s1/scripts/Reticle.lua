@@ -13,8 +13,9 @@ PrismUI.Open(kScreen)
 PrismUI.Set(kScreen, "scene", "season", "s1")
 PrismUI.Bind(kScreen, "ui_reticle", "", "mirror", "ui_reticle.scene")
 
--- The preset of each verb button, under the item "verbs", for the screen to draw S2's icon of the verb. The wrapper
--- calls the shipped function and returns its table as it came; it makes no Lua object.
+-- The preset of each verb button, under the item "verbs", for the screen to draw S2's icon of the verb. A choice of a
+-- dialog can have a text and no preset, as the Look at of Soren's courtyard, and then gives its text. The wrapper calls
+-- the shipped function and returns its table as it came; it makes no Lua object.
 local kVerbs = "verbs"
 local kButtons = {
   South = "ui_reticle_icon1",
@@ -31,7 +32,9 @@ if GetAvailableVerbs then
       while key ~= nil do
         local button = type(verb) == "table" and kButtons[verb.Direction]
         if button then
-          PrismUI.Set(kScreen, kVerbs, button, verb.Preset)
+          local preset = verb.Preset
+          if preset == nil or preset == "" then preset = verb.Text end
+          PrismUI.Set(kScreen, kVerbs, button, preset)
         end
         key, verb = next(verbs, key)
       end

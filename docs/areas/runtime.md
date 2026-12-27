@@ -403,7 +403,8 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 - S1's reticle (`reticle_verbs.dart`) draws its cross and the line to its verbs with S1's own meshes at S1's sizes, and
   each verb as S2's verb at the place of S1's verb button, which the cursor must reach to pick it. That is S2's pill
   and the S2 icon of the verb's preset (the eye for Look At and Examine, the speech bubble for Talk To, the hand for
-  the rest, as S2's ReticleVerb.lua gives them), S2's mesh mirrored along x and upright, as S2 turns the verbs on the
+  the rest, as S2's ReticleVerb.lua gives them; a dialog's choice without a preset takes the icon that its text
+  begins with, such as Look at), S2's mesh mirrored along x and upright, as S2 turns the verbs on the
   left half round about y. The text has S2's three looks (white on a black shadow before the first select, black on a
   white shadow while selected, grey on a black shadow after a deselect; S1's select chore turns its text yellow and its
   deselect chore white) with S2's drop shadow of Text Shadow Height 6, in S2's font at S2's Text Offset from the icon
