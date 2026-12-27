@@ -18,8 +18,9 @@ Specs live in `docs/superpowers/specs/`.
   Native libraries sit behind interfaces with a portable path; audio stays streamable; episode data stays split per episode.
 - **The port is faithful by default (2026-10-23, 2026-11-02).** Shipped-game behaviour stays as the exe has it, proven with exe evidence.
   Each such finding gets a public quirk note in `docs/quirks/` (what the original does, evidence, a patch idea); the owner's own wishes live in a private wishlist.
-  Patches are built later as optional mods.
-- **Offline (2026-10-27, 2026-11-02).** `PlatformIsConnectedToInternet` is false: the offline popup shows at episode ends, with no DNS check.
+  The mod Original Game Fixes puts such faults right. It comes with Lectern and is on by default (2026-12-27, the owner).
+  With it off, and in every comparison with the exe, the game is the shipped one.
+- **Offline (2026-10-27, 2026-11-02).** `PlatformIsConnectedToInternet` is false: there is no DNS check, and the UI mod leaves the offline popup at episode ends out (2026-12-27, the owner).
   S2's online features (Crowd Play/TellNet, streamed Extras videos, accounts) are left out and their menu entries hidden.
   Our own stats and cross-play servers are a possible later mod.
 - **S1's episode art (2026-12-01, the owner).** S1's episodes show pictures that `apps/mcsm_player/tool/episode_art/` renders in layers from S1's episode menu scene, `ui_diorama`, and grades in S2's key art look: dark surroundings in the scene's hue, bright sharp characters, a vignette, a smooth line of 1.5 pixels at 1080 lines (2 pixels on the 640 by 360 cards) outside the characters and their mobs in a light colour of each scene's hue, props in front drawn over the characters and the line, no parallax. The pictures are ours and are in git in the UI mod, `mods/ui/s1/textures/`.

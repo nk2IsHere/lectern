@@ -51,8 +51,9 @@ banks"). D1 runs from the gated tree, as the player reads a mod pointer's path a
 directory.
 
 The landing gate runs D1 on the Linux workstation and compares it with a Vulkan reference made there by the Linux
-release build on its RTX, `d1-vk/22dcd21a` of 22dcd21a. Its frames are Vulkan's and differ from the Metal reference's,
-while its events, audio and fingerprint are the same bytes. A change of the workstation's graphics driver can move its
+release build on its RTX, `d1-vk/94b2ee65` of 94b2ee652. Its frames are Vulkan's and differ from the Metal reference's,
+while its events and audio are the same bytes. Its fingerprint has the clips' ends of that commit, from 8.40 to 9.27 s,
+which the Metal reference lacks. A change of the workstation's graphics driver can move its
 pixels: the reference of `main` is then made again and checked against the old one.
 
 D1 was accepted against public footage: 19 of 22 frames register at s = 1.000 ± 0.005 with the chore-aligned offset

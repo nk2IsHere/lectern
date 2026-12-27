@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — mods first (mods that players add, the choice flowchart, smooth transitions, Vibrant Visuals, mods not compiled in), then the rest of performance (a stable 120 fps on the RTX, audio pools; the Mac parked); the editor far off
+description: Open goals for mcsm in the owner's order — mods first (mods that players add, fixes of the original games, the choice flowchart, smooth transitions, Vibrant Visuals, mods not compiled in), then the rest of performance (a stable 120 fps on the RTX, audio pools; the Mac parked); the editor far off
 type: project
 ---
 
@@ -22,6 +22,15 @@ Done goals leave this page: their results are in the area docs and their choices
 - A mod changes Lectern itself: the drawn camera and the look, keys and the game's speed, the main menu's pages and our own screens, saves and episode starts (owner, 2026-12-22). Lua comes first, as a `player.lua` with a Player API ([design](../superpowers/specs/2026-12-22-player-scripts-design.md)).
 - Status: built and on main, not released, with a [guide](../modding.md) and an example mod.
 - Beside it an experiment with Dart modules loaded into the released app gives the numbers for "Mods not compiled into the player".
+
+### Fixes of the original games (a mod)
+
+- The mod Original Game Fixes comes with Lectern, is on by default and has one switch (owner, 2026-12-27: "we fix it", of
+  the Nether train that stands across its elevator in the shipped game too). It takes up every fault of the
+  [quirks](../quirks/README.md) and of the owner's wishlist that a player sees or hears: jumps and snaps, lines and sounds
+  that are cut or missing, controls and labels, drawing. With it off, and in every comparison with the exe, the game is the shipped one.
+- Story, new lines and new gameplay are not in it. The owner decides on each of those.
+- Status: started.
 
 ### A choice flowchart per episode (a mod)
 
