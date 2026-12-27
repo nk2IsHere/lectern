@@ -14,4 +14,7 @@ A leaf block is drawn as separate cut-out planes, so at a block's corner the top
 The exe's frames of the credits shot at 24.60, 24.67 and 24.73 s show the same separated faces at the same places as the port's at the same chore times, plane for plane.
 
 **Patch idea.**
-Close the corners with an extra edge strip in the leaf meshes.
+Done in Original Game Fixes with a weaker sway of the leaf blocks ([look](../areas/look.md) "Corrections of the original
+games"). The faces share their corners in the mesh. The vertex function pushes each one along its own normal, by 0.16
+metres at the strength 4 of most trees, which parts them. A push whose direction comes from the place would keep the
+full sway. It needs a second form of the vertex function from the cook.

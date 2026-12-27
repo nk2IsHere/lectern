@@ -34,6 +34,7 @@ import 'enlighten_maps.dart';
 import 'gbuffer_effect.dart';
 import 'glass_shadow.dart';
 import 'hbao_passes.dart';
+import 'leaf_sway.dart';
 import 'library_effect.dart';
 import 'linear_depth_effect.dart';
 import 'lit_effect.dart';

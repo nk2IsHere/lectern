@@ -368,6 +368,13 @@ whether it applies. It is false without the player's mods, and the plans are the
   seam or in a wide band. With the corrections a stencil test with a number for each shaft lets it light a pixel once.
   Two shafts still add up. The program is the shipped one.
 
+- **Leaf blocks of S2** (`builder/leaf_sway.dart`). The vertex function of the plants pushes each face along its own
+  normal, by 0.04 metres for each unit of the strength in the material. The faces of a leaf block part at the corners,
+  by 0.16 metres at the strength 4 of most trees. With the corrections a material whose base texture starts with
+  `tile_leaves` has a strength of 0.8 at most, near the camera and far from it, which is half a texel. All passes read
+  the values from the same rows of the library entry, so the shadows and the depth follow. Grass and flowers keep their
+  sway.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

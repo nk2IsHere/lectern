@@ -14,4 +14,6 @@ A thin band of alpha-tested leaf texels shows between the leaf block's underside
 Exe harness camera shot from the reported camera: the exe frame shows the same band.
 
 **Patch idea.**
-Push the leaf blocks' lower faces up a little, or test leaves against the trunk.
+Not in Original Game Fixes, as it needs another mesh. A crown has two shells, a solid one and the cut-out leaves 0.25
+metres outside of it. The band is the underside of the outer shell, which crosses the trunk 0.25 metres below the solid
+one. That underside would have to end around the trunk, with the sides of the shell drawn up there.

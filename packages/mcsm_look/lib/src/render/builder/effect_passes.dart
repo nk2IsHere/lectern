@@ -5,6 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
+import '../../frame/look_frame.dart' show LookSource;
 import '../buffers/camera_buffer.dart';
 import '../buffers/hbao_buffers.dart';
 import '../buffers/light_env_buffers.dart';
@@ -87,6 +88,12 @@ class BuildFrame {
   final FrameSource source;
   final FrameContext context;
   final CameraBufferView view;
+
+  /// Whether the mod Original Game Fixes applies.
+  late final fixes = switch (source) {
+    final LookSource s => s.lookSlice.fixes,
+    _ => false,
+  };
 
   /// BufferCamera at the render size, as the 3D passes bind it.
   final Uint8List camera;

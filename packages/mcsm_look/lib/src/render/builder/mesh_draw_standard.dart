@@ -345,7 +345,7 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
 
   k._values++;
   try {
-    return libraryBlock(
+    final block = libraryBlock(
       look,
       index.entries[entry]!,
       water ? waterRows : rows,
@@ -358,6 +358,8 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
         _ => null,
       },
     );
+    if (f.fixes) calmLeaves(look, index.entries[entry]!, block);
+    return block;
   } finally {
     k._values--;
   }
