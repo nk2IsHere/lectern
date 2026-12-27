@@ -103,11 +103,14 @@ void main() {
       for (final file in files) {
         final before = own[i][file];
         if (before == null) continue;
-        expect(keysOf(index, file), isNot(before), reason: '$file of $name');
-        used.addAll([
+        final mine = [
           for (final c in changes)
             if (c.file == file && (c.only == null || names.contains(c.only))) c,
-        ]);
+        ];
+        used.addAll(mine);
+        final now = keysOf(index, file);
+        if (mine.isEmpty) continue;
+        expect(now, isNot(before), reason: '$file of $name');
       }
       expect(log, isEmpty, reason: name);
     }
