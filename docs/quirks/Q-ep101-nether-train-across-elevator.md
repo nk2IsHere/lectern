@@ -19,3 +19,4 @@ The carts' keys before 1.55 s are at x −0.017 along z, at the distances that t
 
 **Patch idea.**
 Give the resource's target placement the elevator's rotation, (0, −0.7071, 0, 0.7071). The carts then stay on the line of the track.
+The mod Original Game Fixes corrects it.

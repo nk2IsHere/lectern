@@ -1,0 +1,14 @@
+# The corrections, in the form of docs/modding.md, "Chores". Each one belongs to a page of docs/quirks.
+
+# Q-ep101-nether-train-across-elevator
+- chore: env_theNetherTrainTile_cs_trackSwitch_1.chore
+  clip: obj_trackPistonElevatorTheNetherTrainTile_lowersCarts.chore
+  track: target
+  reason: The place has the elevator's position without its turn, and the carts hang across the elevator.
+  keys:
+    - at: 1.55242
+      was: {place: [-0.017, 12.322, 200.163], turn: [0, 0, 0, 0]}
+      now: {turn: [0, -0.7071068, 0, 0.7071068]}
+    - at: 6.16855
+      was: {place: [-0.017, 6.518, 200.163], turn: [0, 0, 0, 0]}
+      now: {turn: [0, -0.7071068, 0, 0.7071068]}
