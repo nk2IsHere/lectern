@@ -50,6 +50,8 @@ dependencies:
   ffi: ^2.2.0
   telltale:
     path: ../../packages/telltale
+  mcsm_chore:
+    path: ../../packages/mcsm_chore
   mcsm_convert:
     path: ../../packages/mcsm_convert
   mcsm_flow:

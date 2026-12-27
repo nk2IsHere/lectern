@@ -12,6 +12,7 @@ final class SliceSeed {
     this._hidden,
     this._only,
     this._modRoot,
+    this._shippedMods,
     this._block,
     this._files,
     this._folders, {
@@ -26,6 +27,9 @@ final class SliceSeed {
 
   /// The sender's [PlayerMods.root].
   final String? _modRoot;
+
+  /// The sender's [PlayerMods.shipped].
+  final bool _shippedMods;
   final bool _viewed;
 
   /// The address of the native copy of the slice's held paths, 0 when the
@@ -59,6 +63,7 @@ final class SliceSeed {
       [for (final l in o._layers) l.hidden?.toList()],
       [for (final l in o._layers) l.only?.toList()],
       PlayerMods.root,
+      PlayerMods.shipped,
       set?._block ?? 0,
       set?.files.length ?? 0,
       set?.folders.length ?? 0,
@@ -70,6 +75,7 @@ final class SliceSeed {
   /// Makes this isolate read [slice] through the sent overlays, unless it
   /// read the same ones already, and returns [slice].
   String adopt() {
+    PlayerMods.shipped = _shippedMods;
     PlayerMods.root = _modRoot;
     if (SliceOverlays._cache[slice] case final had? when !_same(had._layers)) {
       SliceOverlays._cache.remove(slice);

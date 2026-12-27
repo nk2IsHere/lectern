@@ -1,0 +1,9 @@
+# fixes: a mod for the Mods page that comes with Lectern and is on by default. Its chores.yml corrects mistakes of the
+# original games, a record for each with its reason and the values that the game has. The port itself plays the game as
+# it was shipped, thus a correction belongs here and not into the engine (docs/quirks). It holds no game data.
+title: Original Game Fixes
+author: Lectern
+version: "1.0"
+description: Corrects small mistakes of the original games, such as a character who jumps or a train that hangs in the air.
+api: 1
+dependencies: [s1, s2]

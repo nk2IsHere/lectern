@@ -6,6 +6,7 @@ import '../clip/quat.dart';
 import '../clip/skeleton_pose.dart';
 import '../mix/path_blocking.dart';
 import '../slice/json_scan.dart';
+import 'chore_changes.dart';
 import 'clip_seams.dart';
 import 'curve.dart';
 import 'symbol.dart';
@@ -449,8 +450,9 @@ class ResourceData {
   /// frame T that wraps this resource's non-additive clip movers (T ∘ clip;
   /// see formats/telltale/chore-values.md, "Clip movers and targeted
   /// blocking"). Kept apart from [controls], where it would collide with a
-  /// kind-4 `absoluteNode` by name.
-  final Control? targetedBlocking;
+  /// kind-4 `absoluteNode` by name. Only a mod's change at the load sets it
+  /// anew.
+  Control? targetedBlocking;
 
   /// `Chore Resource- Targeted Blocking Agent Names` (a0cdef2c704c1f56): a
   /// stepped u64 track; T applies only where it equals the agent's parent
@@ -595,12 +597,24 @@ List<double> _doubles(Object? v) =>
 class ChoreData {
   ChoreData._(this.name, this.flags, this.length, this.resources, this.agents)
     : fileLength = length {
-    // alloc: once per load of a chore
-    holdClipSeams(resources, [for (final a in agents) a.resources]);
     for (final r in resources) {
       r.embeddedChore?.owner = this;
     }
   }
+
+  // alloc-cold: a chore's load.
+  /// Closes the seams of this chore and of the chores that its resources
+  /// embed. Returns this chore.
+  ChoreData _held() {
+    holdClipSeams(resources, [for (final a in agents) a.resources]);
+    for (final r in resources) {
+      r.embeddedChore?._held();
+    }
+    return this;
+  }
+
+  /// The changes of mods that did not fit this chore's data, a line each.
+  List<String> leftOut = const [];
 
   /// The chore whose resource embeds this one (null for a file's root).
   ChoreData? owner;
@@ -766,8 +780,13 @@ class ChoreData {
   factory ChoreData.empty(String name) => ChoreData._(name, 0, 0, [], []);
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
-  /// naming it.
-  static ChoreData load(GameFile f) {
+  /// naming it. [changes] are those of the mods for this chore. Without
+  /// [seams] the keys stay as the file has them ([holdClipSeams]).
+  static ChoreData load(
+    GameFile f, {
+    List<ChoreChange>? changes,
+    bool seams = true,
+  }) {
     final OwnedBytes bytes;
     try {
       // Freed once parsed: the chore keeps none of the file's bytes.
@@ -776,7 +795,9 @@ class ChoreData {
       throw FormatException('$f: missing chore JSON');
     }
     try {
-      return _choreOfScan(JsonScan(bytes.bytes));
+      final chore = _choreOfScan(JsonScan(bytes.bytes));
+      if (changes != null) chore.leftOut = applyChoreChanges(chore, changes);
+      return seams ? chore._held() : chore;
     } on FormatException catch (e) {
       throw FormatException('$f: ${e.message}');
     } on Object catch (e) {
@@ -787,7 +808,11 @@ class ChoreData {
   }
 
   /// From a whole JSON file (`{$file, root}`) or a bare Chore object.
-  factory ChoreData.fromJson(Map<String, Object?> json) {
+  factory ChoreData.fromJson(Map<String, Object?> json) =>
+      ChoreData._parse(json)._held();
+
+  /// A chore as [ChoreData.fromJson] reads it, with its seams open.
+  factory ChoreData._parse(Map<String, Object?> json) {
     final root = (json['root'] ?? json) as Map<String, Object?>;
     if (root[r'$type'] != 'Chore') throw const FormatException('not a Chore');
     final extra = (root[r'$extra'] as Map<String, Object?>?) ?? const {};

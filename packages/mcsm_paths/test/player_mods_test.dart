@@ -16,6 +16,7 @@ void main() {
   );
 
   setUp(() {
+    PlayerMods.shipped = false;
     tmp = Directory.systemTemp.createTempSync('player_mods');
     root = slashed(tmp.path);
     mods = '$root/mods';
@@ -338,5 +339,38 @@ void main() {
     write('mods/one/init.lua', 'x = 2');
     PlayerMods.forget();
     expect(PlayerMods.hashOf(PlayerMods.all().single), isNot(after));
+  });
+
+  test('a mod that comes with Lectern is on, below the others, and has a '
+      'switch', () {
+    final repo = SliceOverlays.repo;
+    addTearDown(() => SliceOverlays.repo = repo);
+    SliceOverlays.repo = root;
+    PlayerMods.shipped = true;
+    mod('mine');
+    // The folder of the player's mods is `mods/` here too, thus another one.
+    renameFolder('$root/mods', '$root/player');
+    PlayerMods.root = '$root/player';
+    write('mods/fixes/metadata.yml', 'title: F\napi: 1\ndependencies: [s1]\n');
+    write('mods/ui/metadata.yml', 'dependencies: [s1]\n');
+    PlayerMods.setOn('mine', true);
+    List<(String, bool, bool)> all() => [
+      for (final m in PlayerMods.all()) (m.id, m.on, m.shipped),
+    ];
+    expect(all(), [('mine', true, false), ('fixes', true, true)]);
+    expect([for (final m in PlayerMods.active(ep)) m.id], ['fixes', 'mine']);
+    PlayerMods.move('mine', 5);
+    PlayerMods.turnAllOff();
+    expect(all(), [('mine', false, false), ('fixes', true, true)]);
+    PlayerMods.setOn('fixes', false);
+    expect(all().last, ('fixes', false, true));
+    expect(PlayerMods.active(ep), isEmpty);
+    // The mod's folder is part of the release and nothing is written there.
+    expect(PlayerMods.all().last.data, '$root/player/.data/fixes.json');
+    // It is there before the player adds a first mod, and gone without mods.
+    PlayerMods.root = '$root/none';
+    expect(all(), [('fixes', true, true)]);
+    PlayerMods.root = null;
+    expect(all(), isEmpty);
   });
 }

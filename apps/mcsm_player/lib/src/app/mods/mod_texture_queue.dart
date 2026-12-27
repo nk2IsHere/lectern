@@ -34,7 +34,7 @@ final class ModTextureQueue {
 
   /// Looks for mods with textures to prepare and prepares them.
   void look() {
-    if (_closed || PlayerMods.all().isEmpty) return;
+    if (_closed || PlayerMods.all().every((m) => m.shipped)) return;
     _failed.clear();
     _again = true;
     _work ??= _run().whenComplete(() => _work = null);

@@ -479,6 +479,11 @@ in `$MCSM_DATA/mods/<id>/` (`playerModsDir`). `PlayerMods` (`mcsm_paths`) reads 
 test and gate, which then see no player's mod. Only the player sets it ([player](player.md) "The Mods page") and passes
 it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed` carries it to the workers.
 
+A mod of the same form can come with Lectern. It is a folder in the repository's `mods/` whose `metadata.yml` has the
+`api` number, such as `mods/fixes`, and the release holds it with the others there. `PlayerMods.all` gives these mods
+(`PlayerMod.shipped`) after those of the player, on until the player turns them off. They need no pointer in the game
+folder and hold no Lua. Without a `root` they do not apply either, and thus no tool, test and gate has them.
+
 | file in the mods folder | content |
 |---|---|
 | `<id>/` | A mod's files, which Lectern does not change. |
@@ -493,6 +498,9 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
   has no problem and depends on an overlay of the stack. The mod's Lua and its screens are read through
   `PlayerMod.file` and `PlayerMod.list`, which look in the mod's folder of each overlay (`ep201/`, `s2/`) before the
   mod's own folder. A mistake in `metadata.yml` or `options.yml` gives the mod a `problem` and stops nothing.
+- `chores.yml` of a mod changes keys of the game's chores ([guide](../modding.md) "Chores", `readModChores`). The slice
+  index applies the changes once as it parses a chore, on the workers too ([runtime](runtime.md) "Chores and
+  properties").
 - `PlayerMods.hashOf` hashes a mod's files for the headers of snapshots and recordings. A picture counts with its name
   and size alone, as a texture pack may have several GB.
 - `ModInstaller` (`mcsm_setup`) unpacks a zip or copies a folder into the staging folder, checks it and renames it into
@@ -501,12 +509,15 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
   files, a picture over 512 MB or 4096 pixels, a text over 32 MB, a Lua file that is no text or does not compile, a
   module file without its shipped script, a screen that does not parse, an `api` above the player's and the id of one of
   our own overlays. The sizes are counted while the files are unpacked. Files that start with a dot and `__MACOSX` are
-  left out. A texture's name that no installed season has is a warning.
+  left out. A mistake in `chores.yml` refuses the mod. A texture's name and a chore that no installed season has are
+  warnings.
 - `mcsm mods check <folder or zip> [--game=<game folder>]` runs the same checks for a mod's author, prints the warnings
   and the reason of a refusal and exits with 1 for a refused mod. It installs nothing.
+- `mcsm mods chore <episode> <chore> [agent] [--game=<game folder>]` prints the tracks of a chore as the game has them,
+  with their keys in the words of `chores.yml`. A part of a name lists the chores with it.
 - The gates, the corpus and the tools of `packages/mcsm_game/tool` run without a player's mods.
   `MCSM_PLAYER_MODS=<mods folder>` runs a tool with the mods that are on there, such as `route_bench` or `snap_check`
-  over a recording made with them.
+  over a recording made with them. An empty folder gives a run with the mods that come with Lectern alone.
 
 ### The game tools
 

@@ -11,6 +11,7 @@ import 'package:vector_math/vector_math.dart';
 
 import '../clip/clip.dart';
 import '../mix/mixer.dart';
+import '../model/chore_changes.dart';
 import '../model/model.dart';
 import '../model/symbol.dart';
 import 'json_scan.dart';
@@ -27,7 +28,7 @@ part 'slice_types.dart';
 /// A converted slice on disk (`mcsm slice` output), with cached loads.
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it.
-  SliceIndex(this.root) {
+  SliceIndex(this.root) : fixes = PlayerMods.fixesOn(root) {
     final f = sliceGameFile(root, 'manifest.json');
     if (f == null) {
       throw FormatException('$root/manifest.json: missing slice manifest');
@@ -128,6 +129,11 @@ class SliceIndex {
   }
 
   final String root;
+
+  /// Whether the mod Original Game Fixes applies to the slice, read as the
+  /// index is made and the same for its whole life. The session and each view
+  /// of the game make an index of their own as a session opens.
+  final bool fixes;
 
   /// The manifest's `setFiles`: lower-cased file → the resource set it is
   /// held for (the main menu's files an episode's own boot doesn't have).
@@ -449,7 +455,7 @@ class SliceIndex {
       key,
       _chores,
       () => _find('json/chore', '$file.json'),
-      _loadChore,
+      _choreLoader(_changes[key]),
       priority,
     );
   }
@@ -460,7 +466,11 @@ class SliceIndex {
   static T? Function() _job<T>(T? Function(GameFile f) load, GameFile f) =>
       () => load(f);
 
-  static ChoreData? _loadChore(GameFile f) => ChoreData.load(f);
+  // alloc-cold: once per chore that is prefetched.
+  static ChoreData? Function(GameFile f) _choreLoader(
+    List<ChoreChange>? changes,
+  ) =>
+      (f) => ChoreData.load(f, changes: changes);
   static Clip? _loadClip(GameFile f) => Clip.load(f);
 
   /// [SliceIndex.propClip]'s parse, named as it names the clip (built in a
@@ -626,10 +636,35 @@ class SliceIndex {
 
   // alloc-cold: a chore's first ask, or one asked again after it went.
   ChoreData? _parseChore(String file, String key) => _timed('chore', key, () {
-    if (_runHere<ChoreData>('chore $key') case (:final value)) return value;
+    if (_runHere<ChoreData>('chore $key') case (:final value)) {
+      if (value != null) _noteLeftOut(value);
+      return value;
+    }
     final f = _find('json/chore', '$file.json');
-    return f == null ? null : ChoreData.load(f);
+    if (f == null) return null;
+    final chore = ChoreData.load(f, changes: _changes[key]);
+    _noteLeftOut(chore);
+    return chore;
   });
+
+  /// The changes of the player's mods to the chores, by [choreKey].
+  // alloc: once per slice
+  late final Map<String, List<ChoreChange>> _changes = choreChangesOf(
+    root,
+    _logOnce,
+  );
+
+  /// Takes a line for each change of a mod that did not fit its chore and
+  /// for each file of changes with a mistake.
+  void Function(String line)? onLeftOut;
+  final _logged = <String>{};
+
+  void _logOnce(String line) {
+    if (_logged.add(line)) onLeftOut?.call(line);
+  }
+
+  // alloc-cold: a chore's load.
+  void _noteLeftOut(ChoreData chore) => chore.leftOut.forEach(_logOnce);
 
   /// The chore file whose master cut is named [name], else null. A master
   /// cut is an embedded chore (`Chore::GetMasterCut`): the exe plays it for

@@ -51,10 +51,10 @@ abstract final class ModsMark {
     clear();
   }
 
-  /// Sets the mark before a session of [slice] opens, when a mod applies to
-  /// it.
+  /// Sets the mark before a session of [slice] opens, when a mod that the
+  /// player added applies to it.
   static void set(String slice) {
-    if (PlayerMods.active(slice).isEmpty) return;
+    if (PlayerMods.active(slice).every((m) => m.shipped)) return;
     try {
       _file?.writeAsStringSync('');
     } on FileSystemException {

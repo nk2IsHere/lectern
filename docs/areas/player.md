@@ -806,7 +806,8 @@ go on to the main menu; the popup lets the player stop between episodes (the own
 
 Save Files has a tab per season and lists each slot's saves (`SaveLoad_GetSaves` and each save's metadata) under a
 heading per playthrough, newest first, with the save's preview in the panel; a press loads it. The panel lists the
-player's mods that ran as the game made the save, from the store's `mods/`. A season's list leaves
+player's mods that ran as the game made the save, from the store's `mods/`, without those that come with Lectern. A
+season's list leaves
 out the saves of an episode of the other season: S2's store, made from the store that both seasons once shared, holds
 S1's saves of the shared slots. A preview is a 480 by 270 PNG of the 3D picture without the UI in the store's
 `previews/`, taken after each `SaveGameToBundle` from the first painted picture that is not dark within 10 s
@@ -970,7 +971,9 @@ last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRang
 
 The tab Mods ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) has Add a Mod, Get Help and a row for
 each mod of the player's mods folder ([pipeline](pipeline.md) "The player's mods") in the player's order. The mod at the
-top wins where two mods change the same thing. A mod's row has a switch, a yellow word for a mod that has a problem and
+top wins where two mods change the same thing. Under the heading Comes with Lectern follow our own mods, such as
+Original Game Fixes, which are on from the start. They have the same switch and page, and Move Up, Move Down and Remove
+are grey there. A mod's row has a switch, a yellow word for a mod that has a problem and
 a chevron. Enter, a pad's A or a click on the row opens the mod's page, left, right and a click on the box switch the
 mod (`UiSettingCheck.onOpen`). The panel shows the author, the version, the description, the seasons and the state, On,
 Off, Needs a newer Lectern, Not for the installed seasons or Stopped with the reason. The mod's page has the rows of its
@@ -997,10 +1000,11 @@ it opens, as Settings opens, and as a mod is added or switched on, so a new seas
 an episode starts or the mod changes, and the next one goes on from the finished textures. The textures prepared before
 stay in use until then. The panel gives the reason of a failed run and the first picture that was left out.
 
-A session with a mod that applies to its slice sets the mark `.session` in the mods folder before the sim starts.
-Closing the session or a quit of the program deletes it. A mark at the start of Lectern means that Lectern ended during
-such a session, and the main menu asks once whether to turn every mod off (`ModsMark`). A mod whose files do not read is
-off with its reason and Lectern starts without it. `--mods=off` starts Lectern without any mod and leaves the mark.
+A session with a mod that the player added sets the mark `.session` in the mods folder before the sim starts, when the
+mod applies to its slice. Closing the session or a quit of the program deletes it. A mark at the start of Lectern means
+that Lectern ended during such a session, and the main menu asks once whether to turn the player's mods off
+(`ModsMark`). A mod whose files do not read is off with its reason and Lectern starts without it. `--mods=off` starts
+Lectern without any mod and leaves the mark.
 
 #### Player scripts
 

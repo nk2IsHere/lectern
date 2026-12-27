@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 
+import 'mods_chore_command.dart';
 import 'mods_textures_commands.dart';
 
 /// `mods`: the tools for the authors of mods that players add.
@@ -12,6 +13,7 @@ class ModsCommand extends Command<int> {
     addSubcommand(_Check(out));
     addSubcommand(ModsPrepareCommand(out));
     addSubcommand(ModsTexturesCommand(out));
+    addSubcommand(ModsChoreCommand(out));
   }
   @override
   final name = 'mods';

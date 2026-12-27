@@ -257,11 +257,15 @@ String _about(ModsView v, PlayerMod m) => [
   ].join('\n'),
 ].where((t) => t.isNotEmpty).join('\n\n');
 
-/// The tab Mods, with Add a Mod, Get Help and a row for each mod in the
-/// player's order.
+/// The tab Mods, with Add a Mod, Get Help and a row for each mod, those of the
+/// player in the player's order and then those that come with Lectern.
 UiSettingsTab modsTab(ModsView v) {
   final off = PlayerMods.root == null;
-  final mods = PlayerMods.all();
+  final mods = [..._yours()];
+  final ours = [
+    for (final m in PlayerMods.all())
+      if (m.shipped) m,
+  ];
   final fixed = v.fixed;
   return UiSettingsTab(modsTabId, 'Mods', [
     UiSettingButton(
@@ -295,8 +299,15 @@ UiSettingsTab modsTab(ModsView v) {
     ),
     UiSettingHeading('yourMods', mods.isEmpty ? 'No mods yet' : 'Your Mods'),
     for (final m in mods) _modRow(v, m),
+    if (ours.isNotEmpty) ...[
+      const UiSettingHeading('ourMods', 'Comes with Lectern'),
+      for (final m in ours) _modRow(v, m),
+    ],
   ]);
 }
+
+/// The mods that the player added.
+Iterable<PlayerMod> _yours() => PlayerMods.all().where((m) => !m.shipped);
 
 UiSetting _modRow(ModsView v, PlayerMod m) {
   final s = modState(v, m);
@@ -398,11 +409,14 @@ String _number(Object value) => value is! num
     : value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 List<UiSetting> _actions(ModsView v, PlayerMod m) {
-  final ids = [for (final x in PlayerMods.all()) x.id];
+  final ids = [for (final x in _yours()) x.id];
   final at = ids.indexOf(m.id), fixed = v.fixed;
-  final place =
-      'When two mods change the same thing, the mod nearer to the top of the '
-      'list wins. This mod is number ${at + 1} of ${ids.length}.';
+  final place = [
+    'When two mods change the same thing, the mod nearer to the top of the '
+        'list wins.',
+    if (!m.shipped) 'This mod is number ${at + 1} of ${ids.length}.',
+  ].join(' ');
+  final under = m.shipped ? 'Your own mods always come first.' : null;
   return [
     UiSettingButton(
       'moveUp',
@@ -410,7 +424,7 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       action: 'Move',
       onPressed: () => v.move(m, -1),
       description: place,
-      disabled: fixed ?? (at <= 0 ? 'This mod is at the top.' : null),
+      disabled: fixed ?? under ?? (at <= 0 ? 'This mod is at the top.' : null),
     ),
     UiSettingButton(
       'moveDown',
@@ -419,7 +433,9 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       onPressed: () => v.move(m, 1),
       description: place,
       disabled:
-          fixed ?? (at >= ids.length - 1 ? 'This mod is at the bottom.' : null),
+          fixed ??
+          under ??
+          (at >= ids.length - 1 ? 'This mod is at the bottom.' : null),
     ),
     UiSettingButton(
       'openFolder',
@@ -445,7 +461,11 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       action: 'Remove',
       onPressed: () => v.remove(m),
       description: 'Deletes this mod and its options. Lectern asks first.',
-      disabled: fixed,
+      disabled:
+          fixed ??
+          (m.shipped
+              ? 'This mod comes with Lectern. You can turn it off.'
+              : null),
     ),
   ];
 }

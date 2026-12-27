@@ -54,6 +54,7 @@ void main() {
     write('game/ep101/textures/lamp.ktx2', '');
     write('mods/old/metadata.yml', _meta);
     write('mods/mods.json', '{"mods": [{"id": "old", "on": true}]}');
+    PlayerMods.shipped = false;
     PlayerMods.root = mods;
     installer = ModInstaller(
       root: mods,

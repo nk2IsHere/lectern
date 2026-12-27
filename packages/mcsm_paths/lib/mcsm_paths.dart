@@ -34,6 +34,7 @@ export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/game_seasons.dart';
 export 'src/list_slashed.dart';
+export 'src/mod_chores.dart';
 export 'src/mod_option.dart';
 export 'src/mod_textures.dart';
 export 'src/name_patterns.dart';

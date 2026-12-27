@@ -26,6 +26,7 @@ void main() {
     File('${tmp.path}/mods/pack/metadata.yml')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('title: Pack\napi: 1\ndependencies: [s2]\n');
+    PlayerMods.shipped = false;
     PlayerMods.root = '${tmp.path}/mods';
     mod = PlayerMods.all().single;
   });

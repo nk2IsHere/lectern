@@ -45,6 +45,7 @@ void main() {
     }
 
     await tester.runAsync(() async {
+      PlayerMods.shipped = false;
       PlayerMods.root = '$dir/mods';
       expect(await shown(), 4);
       expect(identical(PlayAssets.of(roots), PlayAssets.of(roots)), isTrue);

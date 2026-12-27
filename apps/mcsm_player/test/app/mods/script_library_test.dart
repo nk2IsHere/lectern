@@ -129,6 +129,7 @@ void main() {
         '$root/store/bundles/$b.bundle.json',
       ).setLastModifiedSync(DateTime(2026));
     }
+    PlayerMods.shipped = false;
     PlayerMods.root = '$root/mods';
     lines = [];
     started = [];

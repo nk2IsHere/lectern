@@ -20,6 +20,7 @@ void main() {
     File('${root.path}/hello/metadata.yml')
       ..parent.createSync()
       ..writeAsStringSync('api: 1\ntitle: Hello\ndependencies: [s9]\n');
+    PlayerMods.shipped = false;
     PlayerMods.root = root.path;
   });
 

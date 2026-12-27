@@ -187,4 +187,30 @@ void main() {
     final sky2 = page(v, 'red_sky').tabs.single;
     expect(row<UiSettingButton>(sky2, 'copyError').enabled, isTrue);
   });
+
+  test('a mod that comes with Lectern has a switch and stays', () {
+    final v = _Main();
+    f.three();
+    PlayerMods.shipped = true;
+    PlayerMods.forget();
+    final rows = modsTab(v).rows;
+    final at = rows.indexWhere((r) => r.id == 'ourMods');
+    expect(rows[at].label, 'Comes with Lectern');
+    expect(
+      [for (final r in rows.skip(at + 1)) r.label],
+      ['Original Game Fixes'],
+    );
+    final fixes = rows.last as UiSettingCheck;
+    expect((fixes.value, fixes.switchable), (true, true));
+    fixes.onChanged(false);
+    final t = page(v, 'fixes').tabs.single;
+    expect(row<UiSettingButton>(t, 'removeMod').disabled, contains('comes'));
+    expect(row<UiSettingButton>(t, 'moveUp').disabled, isNotNull);
+    expect(row<UiSettingButton>(t, 'openFolder').disabled, isNull);
+    final yours = page(v, 'play_clock').tabs.single;
+    expect(
+      row<UiSettingButton>(yours, 'moveDown').description,
+      endsWith('is number 1 of 3.'),
+    );
+  });
 }

@@ -47,6 +47,7 @@ void main() {
     write('game/s9/metadata.yml', 'order: 1\n');
     write('game/ep901/metadata.yml', 'dependencies: [s9]\n');
     slice = '$root/game/ep901';
+    PlayerMods.shipped = false;
     PlayerMods.root = '$root/mods';
     lines = [];
     scripts = PlayerScripts(log: lines.add);

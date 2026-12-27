@@ -11,7 +11,8 @@ import 'replace_file.dart';
 import 'slashed.dart';
 import 'slice_files.dart';
 
-/// A mod that the player added, the folder `<PlayerMods.root>/<id>/`.
+/// A mod that the player added, the folder `<PlayerMods.root>/<id>/`, or one
+/// that comes with Lectern ([shipped]).
 final class PlayerMod {
   const PlayerMod({
     required this.id,
@@ -25,6 +26,7 @@ final class PlayerMod {
     this.dependencies = const [],
     this.player = const [],
     this.on = false,
+    this.shipped = false,
     this.options = const {},
     this.declared = const [],
     this.problem,
@@ -51,6 +53,10 @@ final class PlayerMod {
   /// The mod's switch in `mods.json`.
   final bool on;
 
+  /// True for a mod that comes with Lectern. It is on until the player turns
+  /// it off, applies below the mods that the player added and has no Lua.
+  final bool shipped;
+
   /// The value of every option by its id, a bool, a String or a double.
   final Map<String, Object> options;
   final List<ModOption> declared;
@@ -59,10 +65,14 @@ final class PlayerMod {
   final String? problem;
 
   /// The folder of the mod's prepared textures, which the overlays read.
-  String get prepared => '${folderOf(dir)}/${PlayerMods.preparedFolder}/$id';
+  String get prepared => '$_home/${PlayerMods.preparedFolder}/$id';
 
   /// The file with the values that the mod's player script keeps.
-  String get data => '${folderOf(dir)}/${PlayerMods.dataFolder}/$id.json';
+  String get data => '$_home/${PlayerMods.dataFolder}/$id.json';
+
+  /// The folder for what Lectern writes about the mod.
+  String get _home =>
+      shipped ? PlayerMods.root ?? folderOf(dir) : folderOf(dir);
 
   // alloc-cold: once per file that a player script reads.
   /// Returns the file [rel] of the mod's own folder, or null. The case of
@@ -146,6 +156,10 @@ abstract final class PlayerMods {
     forget();
   }
 
+  /// Whether the mods that come with Lectern count beside those of [root]. A
+  /// test of the player's own mods turns them off.
+  static bool shipped = true;
+
   /// The folder under [root] with each mod's prepared textures,
   /// `<id>/textures/` and `<id>/<season or episode>/textures/`.
   static const preparedFolder = '.prepared';
@@ -167,6 +181,9 @@ abstract final class PlayerMods {
   static const errorsFile = 'errors.json';
   static const optionsFile = 'options.yml';
 
+  /// The file with a mod's changes to the game's chores.
+  static const choresFile = 'chores.yml';
+
   static List<PlayerMod>? _all;
   static final _hashes = <String, String>{};
 
@@ -180,7 +197,8 @@ abstract final class PlayerMods {
 
   // alloc-cold: once per change of the mods.
   /// Every mod in the player's order. The first applies last and wins. A
-  /// folder that `mods.json` does not list is off and comes last.
+  /// folder that `mods.json` does not list is off and comes last. The mods
+  /// that come with Lectern follow after all others.
   static List<PlayerMod> all() => _all ??= _readAll();
 
   // alloc-cold: once per slice.
@@ -190,6 +208,17 @@ abstract final class PlayerMods {
     if (_root == null) return const [];
     return activeOver(SliceOverlays.of(slice).stackNames);
   }
+
+  /// The mod Original Game Fixes, which corrects mistakes of the games
+  /// themselves and comes with Lectern.
+  static const fixesMod = 'fixes';
+
+  // alloc-cold: once per slice.
+  /// Whether Original Game Fixes applies to [slice]. Code that corrects a
+  /// mistake of the game asks for it. The player can turn the mod off, and it
+  /// is always off in a run without the player's mods.
+  static bool fixesOn(String slice) =>
+      active(slice).any((m) => m.shipped && m.id == fixesMod);
 
   // alloc-cold: once per slice.
   /// The mods that apply to a stack of the overlays [names], the lowest
@@ -255,14 +284,17 @@ abstract final class PlayerMods {
   static List<PlayerMod> _readAll() {
     final r = _root;
     if (r == null) return const [];
+    final ours = shipped ? _shippedDirs() : const <String, String>{};
     final dirs = <String, String>{};
     try {
       for (final e in listSlashed(Directory(r))) {
         final name = baseNameOf(e.path);
-        if (e is Directory && !name.startsWith('.')) dirs[name] = e.path;
+        if (e is Directory && !name.startsWith('.') && ours[name] == null) {
+          dirs[name] = e.path;
+        }
       }
     } on FileSystemException {
-      return const [];
+      // The player added no mod yet.
     }
     final states = _states();
     return [
@@ -270,19 +302,45 @@ abstract final class PlayerMods {
         if (dirs.remove(key) case final dir?) _readSafe(dir, value),
       for (final name in dirs.keys.toList()..sort())
         _readSafe(dirs[name]!, const {}),
+      for (final MapEntry(:key, :value) in ours.entries)
+        _readSafe(value, {'on': true, ...?states[key]}, shipped: true),
     ];
   }
 
+  /// The mods that come with Lectern by id, the folders in `mods/` of the
+  /// release or of the repository whose metadata gives the number of the mod
+  /// API. The other folders there are parts of Lectern itself.
+  static Map<String, String> _shippedDirs() {
+    final repo = SliceOverlays.repo;
+    final d = Directory('$repo/mods');
+    if (repo == null || !d.existsSync()) return const {};
+    return {
+      for (final e in listSlashed(d)..sort((a, b) => a.path.compareTo(b.path)))
+        if (e is Directory && isShipped(e.path)) baseNameOf(e.path): e.path,
+    };
+  }
+
+  // alloc-cold: once per folder in `mods/`.
+  /// Whether the folder [dir] in the repository's `mods/` is a mod for the
+  /// Mods page and no part of Lectern itself.
+  static bool isShipped(String dir) =>
+      SliceOverlays.metadataOf(dir)?['api'] != null;
+
   /// Reads a mod as [read] does. A failure that [read] does not expect gives
   /// a mod with a problem.
-  static PlayerMod _readSafe(String dir, Map<String, Object?> state) {
+  static PlayerMod _readSafe(
+    String dir,
+    Map<String, Object?> state, {
+    bool shipped = false,
+  }) {
     try {
-      return read(dir, state: state);
+      return read(dir, state: state, shipped: shipped);
     } on Object catch (e) {
       return PlayerMod(
         id: baseNameOf(dir),
         dir: dir,
         on: state['on'] == true,
+        shipped: shipped,
         problem: 'Lectern could not read its files. $e',
       );
     }
@@ -290,12 +348,16 @@ abstract final class PlayerMods {
 
   /// Reads the mod in the folder [dir] with its record [state] of
   /// `mods.json`. A mistake in its files gives [PlayerMod.problem].
-  static PlayerMod read(String dir, {Map<String, Object?> state = const {}}) {
+  static PlayerMod read(
+    String dir, {
+    Map<String, Object?> state = const {},
+    bool shipped = false,
+  }) {
     dir = slashed(dir);
     final id = baseNameOf(dir);
     final on = state['on'] == true;
     PlayerMod broken(String problem) =>
-        PlayerMod(id: id, dir: dir, on: on, problem: problem);
+        PlayerMod(id: id, dir: dir, on: on, shipped: shipped, problem: problem);
     if (!idForm.hasMatch(id)) {
       return broken(
         'The name of its folder may hold only lower-case letters, digits '
@@ -370,6 +432,7 @@ abstract final class PlayerMods {
       dependencies: List.unmodifiable(dependencies),
       player: List.unmodifiable(player),
       on: on,
+      shipped: shipped,
       options: Map.unmodifiable({
         for (final o in declared)
           o.id:
@@ -435,10 +498,10 @@ abstract final class PlayerMods {
     _change((s) => s.remove(id));
   }
 
-  /// Turns every mod off.
+  /// Turns every mod off that the player added.
   static void turnAllOff() => _change((s) {
-    for (final m in s.values) {
-      m['on'] = false;
+    for (final m in all()) {
+      if (!m.shipped) s[m.id]?['on'] = false;
     }
   });
 

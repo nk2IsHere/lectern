@@ -29,6 +29,12 @@ void checkModContent(String path, Uint8List bytes, ModScreenCheck? screen) {
       _checkPicture(path, bytes, _pngSize(bytes));
     case '.ktx2':
       _checkPicture(path, bytes, _ktx2Size(bytes));
+    case '.yml' when baseNameOf(path) == PlayerMods.choresFile:
+      try {
+        readModChores(_utf8(path, bytes), mod: '');
+      } on ModChoresError catch (e) {
+        throw ModRefused(e.message);
+      }
   }
 }
 
@@ -144,6 +150,17 @@ List<String> checkModAgainstGame(PlayerMod mod, String dir, String game) {
         );
       }
     }
+    if (File('$dir/$at${PlayerMods.choresFile}') case final f
+        when f.existsSync()) {
+      final known = _choreNames(game, overlays);
+      final gone = {
+        for (final c in readModChores(f.readAsStringSync(), mod: mod.id))
+          if (!known.contains(c.chore)) c.chore,
+      };
+      if (gone.isNotEmpty) {
+        warnings.add('The game has no chore ${gone.take(3).join(', ')}.');
+      }
+    }
     final textures = [
       for (final e in _names(_folder('$dir/$at', 'textures')).entries)
         if (e.value is File) e.key,
@@ -211,9 +228,27 @@ Iterable<String> _stack(String game, String name) {
   return out;
 }
 
+/// The lower-cased names of the chores in [overlays] of [game], in the
+/// overlays beneath them and in the episodes on them.
+Set<String> _choreNames(String game, List<String> overlays) => {
+  for (final d in _around(game, overlays))
+    for (final e in overlayEntries(d, 'json/chore'))
+      if (baseNameOf(e.rel) case final n when n.endsWith('.json'))
+        n.substring(0, n.length - 5).toLowerCase(),
+};
+
 /// The lower-cased names without extension of the textures in [overlays] of
 /// [game], in the overlays beneath them and in the episodes on them.
-Set<String> _textureNames(String game, List<String> overlays) {
+Set<String> _textureNames(String game, List<String> overlays) => {
+  for (final d in _around(game, overlays))
+    for (final e in overlayEntries(d, 'textures'))
+      if (baseNameOf(e.rel) case final n when n.contains('.'))
+        n.substring(0, n.lastIndexOf('.')).toLowerCase(),
+};
+
+/// The folders of [overlays] of [game], of the overlays beneath them and of
+/// the episodes on them.
+Set<String> _around(String game, List<String> overlays) {
   final dirs = {for (final o in overlays) ..._stack(game, o)};
   for (final e in listSlashed(Directory(game))) {
     if (e is! Directory || dirs.contains(e.path)) continue;
@@ -223,10 +258,5 @@ Set<String> _textureNames(String game, List<String> overlays) {
       dirs.add(e.path);
     }
   }
-  return {
-    for (final d in dirs)
-      for (final e in overlayEntries(d, 'textures'))
-        if (baseNameOf(e.rel) case final n when n.contains('.'))
-          n.substring(0, n.lastIndexOf('.')).toLowerCase(),
-  };
+  return dirs;
 }

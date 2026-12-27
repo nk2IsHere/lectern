@@ -6,6 +6,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// need them.
 final class ModsFixture {
   ModsFixture() : tmp = Directory.systemTemp.createTempSync('mods_page') {
+    PlayerMods.shipped = false;
     PlayerMods.root = root;
   }
 

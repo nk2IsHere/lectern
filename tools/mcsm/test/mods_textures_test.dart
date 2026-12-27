@@ -196,6 +196,7 @@ void main() {
       ..metadata('s2')
       ..png('textures/obj_door.png', 32, 16);
     await s.prepare();
+    PlayerMods.shipped = false;
     PlayerMods.root = s.root;
     PlayerMods.setOn('pack', true);
     final slice = '${s.game}/s2';

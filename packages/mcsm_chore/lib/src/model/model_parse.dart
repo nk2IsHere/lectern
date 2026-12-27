@@ -2,7 +2,7 @@
 part of 'model.dart';
 
 // alloc-cold: a chore's load.
-/// [ChoreData.fromJson] of the file in [scan], whose resources and agents
+/// [ChoreData._parse] of the file in [scan], whose resources and agents
 /// are decoded one at a time: the parse holds one resource's JSON, not the
 /// file's.
 ChoreData _choreOfScan(JsonScan scan) {
@@ -223,7 +223,7 @@ ResourceData _resource(Map<String, Object?> r) {
     embeddedChore:
         embeddedRoot is Map<String, Object?> &&
             embeddedRoot[r'$type'] == 'Chore'
-        ? ChoreData.fromJson(embeddedRoot)
+        ? ChoreData._parse(embeddedRoot)
         : null,
     groupInclude: groups.isEmpty
         ? const {}

@@ -66,7 +66,8 @@ class FrameExtractor {
       if (game.store case final store? when store.writable) {
         _savePreviews.add(UserStore.previewPath(store.dir, bundle));
         store.noteMods(bundle, [
-          for (final m in PlayerMods.active(game.slice.root)) m.name,
+          for (final m in PlayerMods.active(game.slice.root))
+            if (!m.shipped) m.name,
         ]);
       }
     };

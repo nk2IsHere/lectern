@@ -78,6 +78,7 @@ the speed and larger subtitles. Copy one of them as a start.
 | `pictures/<name>.png` | Images for the screens |
 | `textures/<name>.png` | Replaces the game's texture of that name |
 | `options.yml` | The mod's rows on the Mods page |
+| `chores.yml` | Changes to the game's scenes, see [Chores](#chores) |
 | `s1/`, `s2/`, `ep101/` … | The same files for one season or one episode, used before the mod's own |
 
 The folder's name is the mod's id. It has lower-case letters, digits and `_`. Other `.lua`, `.json`, `.txt` and `.md`
@@ -505,6 +506,68 @@ a pack, or the walls and the ground change their brightness.
 `mcsm mods textures <episode> <folder>` writes the textures of an episode as PNG files with their names. They belong to
 the game's owners. Share only textures of your own in a pack.
 
+## Chores
+
+The game plays its scenes from files that it calls chores. A chore has clips for its characters, its props and its
+camera, and tracks with keys. A track says for example how much a clip counts at each time, or where a character stands.
+`chores.yml` changes such keys. Use it to put something right in a scene, such as a character who jumps to another place
+for a moment.
+
+[mods/fixes](../mods/fixes), the mod Original Game Fixes that comes with Lectern, is such a file. This record of it turns
+the Nether train of Season One's first episode into the line of its elevator:
+
+```yaml
+- chore: env_theNetherTrainTile_cs_trackSwitch_1.chore
+  clip: obj_trackPistonElevatorTheNetherTrainTile_lowersCarts.chore
+  track: target
+  reason: The place has the elevator's position without its turn, and the carts hang across the elevator.
+  keys:
+    - at: 1.55242
+      was: {place: [-0.017, 12.322, 200.163], turn: [0, 0, 0, 0]}
+      now: {turn: [0, -0.7071068, 0, 0.7071068]}
+```
+
+`mcsm mods chore <episode> <chore> <character>` prints the tracks of a character in a chore with their keys, in the words
+of `chores.yml`. The log of a run lists each chore as the game plays it.
+
+`chores.yml` is a list of changes. Each one changes one track:
+
+| Key | Value |
+|---|---|
+| `chore` | The file of the chore. Required |
+| `clip` | The file of the clip or of the chore inside it that has the track |
+| `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. One of `clip` and `agent` is required |
+| `track` | The name of the track, see below. Required |
+| `keys` | The changes of the keys, see below. Required |
+| `for` | The only season, episode or half of an episode that has this change, such as `ep106_male` for the episode with the male Jesse. Some chores have other times for the other Jesse |
+| `reason` | A text for the readers of the file |
+
+| Track | Meaning |
+|---|---|
+| `contribution` | How much the clip or the agent's own places count, from 0 to 1 |
+| `Time` | The place in the clip, from 0 at its start to 1 at its end |
+| `absoluteNode` | The agent's place in the scene |
+| `target` | The place in the scene from which a clip moves its agent |
+| `Runtime: Visible` and other names of the game | A property of the agent |
+
+| Key in `keys` | Value |
+|---|---|
+| `at` | The time of the key in seconds, to 0.00005 seconds. Required |
+| `was` | The value that the key has in the game. Required, except for a new key |
+| `now` | The new value |
+| `to` | The new time |
+| `tangent` | The way to the next key: `stepped` holds the value, `linear`, `smooth` and `flat` go over to the next one |
+
+A value is a number, `true` or `false`, a text or a place. A place has the position as `place` with three numbers and the
+rotation as `turn` with the four numbers of a quaternion, x, y, z and w. One of the two can be left out and then stays as
+it is. A change without `was` makes a new key and needs `now` and `tangent`.
+
+- All keys of a change apply or none. A change whose chore, track or key has another form than the file says is left out
+  with a line in the log. The scene then plays as the game has it.
+- A key cannot pass the key before or after it.
+- When two mods change the same key, the change of the higher one in the order applies.
+- A mod that is turned off changes nothing in the next session.
+
 ## Limits
 
 - A mod has 1,000,000 steps in each tick of the game. A step is a call of a Lua function or a turn of a loop. A mod
@@ -512,7 +575,7 @@ the game's owners. Share only textures of your own in a pack.
 - `player.lua` has 20,000 steps in each frame of play and 1,000,000 at its start, in the main menu and as an episode
   opens or ends. It is then stopped until the mods change or Lectern starts again.
 - A string can have 16 MB.
-- Meshes, sounds, animations, shaders and new episodes are not possible in API 1.
+- Meshes, sounds, new animations, shaders and new episodes are not possible in API 1.
 - Lectern cannot undo what a mod writes into a save. Start the names of your own values with the mod's id.
 
 ## Finding mistakes

@@ -14,6 +14,7 @@ export 'src/mix/location_info.dart';
 export 'src/mix/lookat.dart';
 export 'src/mix/mixer.dart';
 export 'src/mix/path_blocking.dart';
+export 'src/model/chore_changes.dart';
 export 'src/model/curve.dart';
 export 'src/model/model.dart';
 export 'src/model/problems.dart';

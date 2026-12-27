@@ -90,6 +90,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - A clip that ends within a millisecond of the start of the agent's next clip counts until that one has its whole weight
   (`model/clip_seams.dart`), as a step of 1/60 s would meet the seam between them
   ([quirk](../quirks/Q-anim-blocking-gap-pops.md)).
+- The mods of the player can change keys of a chore ([guide](../modding.md) "Chores"). `applyChoreChanges`
+  (`model/chore_changes.dart`) applies them to the parsed chore and to the chores that it embeds, before the seams close.
+  A change that does not fit is left out with a line in the session's log. A run without the player's mods has none, and
+  nothing after a chore's load looks at them.
+- The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
+  character or a prop in a wrong spot. Each record belongs to a page of [quirks](../quirks/README.md).
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

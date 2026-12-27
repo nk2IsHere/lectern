@@ -18,6 +18,7 @@ extension _GameSessionWiring on GameSession {
     runtime.props.snapWritesValue = _holdsEmbeddedValue;
     // Attachment targets are the live scenes' agents (AgentDuplicate's too).
     runtime.world.agentExists = (a) => scenes.findAgent(a) != null;
+    slice.onLeftOut = log;
     // Names resolve to the live agents ([SliceIndex.liveAgent]): the world's
     // Location Info scan re-reads every agent only when they change.
     runtime.liveVersion = () => scenes.liveVersion;

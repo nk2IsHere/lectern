@@ -31,6 +31,7 @@ void main() {
     folder = plainGame(game, addTearDown);
     File('${folder.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
     root = Directory.systemTemp.createTempSync('mod_events');
+    PlayerMods.shipped = false;
     PlayerMods.root = root.path;
     lines = [];
   });
