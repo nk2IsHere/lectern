@@ -12,20 +12,19 @@ import 'package:test/test.dart';
 
 /// The draws of the main pass of [scene] with their plan, [time] seconds after
 /// its [script] starts with [command]. The builder has made the frame before
-/// too. [pose] is Lua that runs ahead of both.
+/// too. [pose] is Lua that runs ahead of both and [slice] another episode's
+/// slice.
 (List<DrawPlan>, FramePlan) _main(
   String scene,
   String script,
   String command,
   double time, {
   String pose = '',
+  String? slice,
 }) {
-  final g = GameSession(
-    _slice,
-    timeSeed: fixedTimeSeed,
-    dt: 1 / 60,
-    log: (_) {},
-  )..controls.focused = true;
+  final from = slice ?? _slice;
+  final g = GameSession(from, timeSeed: fixedTimeSeed, dt: 1 / 60, log: (_) {})
+    ..controls.focused = true;
   g.bootDebugEntry(g.bootEpisodeSet, script, command);
   final source = RuntimeFrameSource(
     g.runtime,
@@ -42,7 +41,7 @@ import 'package:test/test.dart';
     scene: scene,
     step: 1 / 60,
   );
-  final builder = FrameBuilder(LookPasses(_slice)..shown = scene);
+  final builder = FrameBuilder(LookPasses(from)..shown = scene);
   while (g.runtime.time < time) {
     g.tick(1 / 60);
   }
@@ -141,4 +140,34 @@ AgentSetWorldRot(camera, Vector(-16, 180, 0))''',
       expect(draw.stencilRef, greaterThan(0));
     });
   }, skip: skip);
+
+  final badlands = convertedSlice('ep107_male', season: 's1');
+  group('the outline of a zombie', () {
+    // The metres of the hull behind its mesh, the least and the most.
+    List<double> push() {
+      final (draws, plan) = _main(
+        'adv_badlandsTownExcavated.scene',
+        'BadlandsTownExcavated',
+        '',
+        1,
+        pose: "AgentSetProperty('ZombieJesse', 'Render Toon Outline', true)",
+        slice: badlands,
+      );
+      final hull = _of(
+        draws,
+        'ZombieJesse/',
+      ).firstWhere((d) => d.vertex.startsWith('mesh/outline_hull'));
+      final block = plan.block(hull.pixelResources.blocks['MaterialParams']!);
+      return block.buffer.asFloat32List(block.offsetInBytes + 8, 2);
+    }
+
+    test('is as far behind as in the game without the corrections', () {
+      expect(push(), [0, 0]);
+    });
+
+    test('stays close to the zombie with the corrections', () {
+      _correct();
+      expect(push(), [closeTo(0.04, 1e-6), closeTo(0.3, 1e-6)]);
+    });
+  }, skip: SliceOverlays.playable(badlands) ? false : 'no slice');
 }

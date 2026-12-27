@@ -46,6 +46,12 @@ void Vertex(inout VertexInputs vertex) {
   float p22 = zf / (zn - zf);
   float z = min(1.0, zf * (d - zn) / ((zf - zn) * d) + abs(p22 * nv.z) * 0.001);
   float d2 = zn * zf / (zf - z * (zf - zn));
+  // The push above grows with the square of the distance. Some metres away the
+  // ground hides the hull. Close by it is nothing for a side seen edge-on, whose
+  // hull then shows through a face right behind it, such as an eyelid's.
+  if (material_params.outline_on.z > 0.0) {
+    d2 = min(d + clamp(d2 - d, material_params.outline_on.z, material_params.outline_on.w), zf);
+  }
   vertex.world_position = vertex.camera_position + right * (ndc.x * d2 / p00) +
                           up * (ndc.y * d2 / p11) + fwd * d2;
 }

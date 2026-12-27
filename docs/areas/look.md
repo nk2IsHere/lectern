@@ -375,6 +375,12 @@ whether it applies. It is false without the player's mods, and the plans are the
   the values from the same rows of the library entry, so the shadows and the depth follow. Grass and flowers keep their
   sway.
 
+- **Outline hulls** (`builder/look_outline_plan.dart`, `mesh/outline_hull.vert`). The hull of an outline is behind its
+  mesh by a share of the depth of the screen, a way that grows with the square of the distance. Under a steep camera the
+  ground is nearer than that and hides the band at the lower edges of a figure. With the corrections the way is between
+  0.04 and 0.3 metres. The least one keeps the hull of a thin part, such as an eyelid, out of the face behind it. The
+  most is the depth of a limb and hides the hulls between the parts of a body.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

@@ -15,4 +15,6 @@ The cyan selection colour speckles through in a dotted line along the lid edges 
 Wine harness through the reveal flow, `cs_gotSand_1` at 6.1095 s with `cam_cutsceneChore` and `lightrig_rig` set to the port's: the exe shows the same dotted cyan lines.
 
 **Patch idea.**
-A larger hull depth push for nearly flat sets (eyelids, mouths), or no hull on the eyelid sets.
+Original Game Fixes keeps the hull at least 0.04 metres behind its mesh, with the correction of
+[Q-render-outline-one-sided](Q-render-outline-one-sided.md). A side that the camera sees edge-on has no push in the
+game. Not seen in the running game yet: our preview of this moment has no cyan dots with or without the correction.

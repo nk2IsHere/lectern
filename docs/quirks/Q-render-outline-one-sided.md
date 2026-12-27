@@ -15,4 +15,7 @@ VS 4002 pushes each hull vertex along its normalised projected toon normal, so f
 Wine harness on the same three choices, seeked to 16.8248 s: the exe draws the same one-sided band.
 
 **Patch idea.**
-Push by the unnormalised projected normal (a band of even width around the silhouette), or a screen-space outline.
+Done in Original Game Fixes ([look](../areas/look.md) "Corrections of the original games"). VS 4002 also pushes the hull
+back, by up to 0.001 in the depth of the screen. That way grows with the square of the distance and is some metres here,
+so the ground right behind the figure hides the band at its lower edges. The hull stays within 0.3 metres of its mesh
+there.

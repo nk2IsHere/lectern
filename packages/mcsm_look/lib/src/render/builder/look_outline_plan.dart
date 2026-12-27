@@ -14,6 +14,11 @@ const _outlineParams = [
 /// Write` and `Render Toon Outline` hold and the set has bit 21; single-sided
 /// hulls cull front faces, double-sided ones (0x10) nothing; a blended set's
 /// hull draws with the translucent sets, under its set.
+/// The least and the most metres by which a hull is behind its mesh with the
+/// corrections of the original games. The most is about the depth of a limb,
+/// which hides the hulls between the parts of a body.
+const _hullLeast = 0.04, _hullMost = 0.3;
+
 extension _TtOutlinePlan on LookPasses {
   /// The hull draw of [tt] (the hull's material) and its block: [vertex]
   /// gives its vertex stage for a block; [set] is its set's draw when the
@@ -50,7 +55,12 @@ extension _TtOutlinePlan on LookPasses {
       null => fallback,
     };
     final values = {
-      'outline_on': Vector4(1, tt.alphaTest ? 1 : 0, 0, 0),
+      'outline_on': Vector4(
+        1,
+        tt.alphaTest ? 1 : 0,
+        frame.slice.fixes ? _hullLeast : 0,
+        frame.slice.fixes ? _hullMost : 0,
+      ),
       'sil_color': b.silColor,
       'sil_invert': b.invertColor,
       'sil_params': Vector4(b.params.x, b.params.y, b.params.z * 0.05, 0),
