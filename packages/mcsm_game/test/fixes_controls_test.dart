@@ -209,7 +209,7 @@ void main() {
           show("ui_actionInWorld_b_icon")
         end
       ''');
-      fix('s1/scripts/QuickTimeEvent_UI.lua');
+      fix('prompts.lua');
       const at = 'put(-1, 0, 5) put(-2.4, 0, 5) put(-9, 5, 5)';
       // Without a prompt of a quick time event the agents stay in place.
       expect(run(at), ['0.700 0.500', '0.980 0.500', '2.300 -1.278']);
@@ -273,6 +273,137 @@ void main() {
               ? ['0.500 0.500', '0.900 0.500', '0.928 0.540', '0.020 0.919']
               : ['0.500 0.500', '0.900 0.500', '0.935 0.540', '0.020 0.919'],
         );
+      });
+    }
+  });
+
+  group('after a change of the input device', () {
+    setUp(() {
+      h.run('''
+        modes, cursor = {}, true
+        Callback_OnSetInputMode = { Add = function(_, f) modes[#modes + 1] = f end }
+        function Input_UseCursor() return cursor end
+        function device(useCursor)
+          cursor = useCursor
+          for _, f in ipairs(modes) do f(useCursor) end
+        end
+        -- A controller is a table with its chore, its place in it and whether it plays.
+        playing = {}
+        function play(chore, at)
+          local c = { chore = chore, at = at or 0 }
+          playing[#playing + 1] = c
+          return c
+        end
+        function ControllerKill(c)
+          for i, p in ipairs(playing) do
+            if p == c then table.remove(playing, i) end
+          end
+        end
+        function ControllerPause() end
+        function ControllerGetTime(c) return c.at end
+        function ControllerGetLength() return 1 end
+        function ControllerSetTime(c, t) c.at = t end
+        ControllerSetTimePercent = ControllerSetTime
+        function show()
+          for _, c in ipairs(playing) do rec(c.chore, c.at) end
+        end
+      ''');
+    });
+
+    test('the prompt of a quick time event is that of the new device', () {
+      h.run('''
+        qte = { mProps = { ["QTE - Showing Next Prompt"] = true } }
+        function QTE_UI_ShowPrompt(q, action)
+          q.actionUIController = play((cursor and "Key " or "Button ") .. action)
+        end
+        function QTE_UI_ShowTimedButton() end
+        function QTE_UI_ShowSuccess() end
+        QTE_UI_ShowPrompt(qte, "a")
+      ''');
+      fix('device.lua');
+      expect(
+        run('''
+          playing = {}
+          QTE_UI_ShowPrompt(qte, "a")
+          qte.actionUIController.at = 0.25
+          device(true) show()
+          device(false) show()
+          device(true) show()
+        '''),
+        ['Key a 0.25', 'Button a 0.25', 'Key a 0.25'],
+      );
+      // An answered prompt keeps its look.
+      expect(run('QTE_UI_ShowSuccess(qte, "a") device(false) show()'), [
+        'Key a 0.25',
+      ]);
+      expect(
+        run('''
+          playing = {}
+          qte.timedButtonUIControllers = { controllerDown = play("Ring", 0.5), controllerLeft = "" }
+          QTE_UI_ShowTimedButton(qte, "a", 1, 2)
+          device(true)
+          rec(qte.timedButtonUIControllers.controllerDown == "", #playing)
+        '''),
+        ['true 0'],
+      );
+    });
+
+    for (final (season, function, prefix, key) in [
+      ('one', 'Struggle_Enter', 'ui_struggle_', 'ui_action_promptKeyboardQ'),
+      (
+        'two',
+        'StruggleQTE_Enter',
+        'ui_quicktimeEvent_struggle',
+        'ui_quicktimeEvent_promptKeyboardQ',
+      ),
+    ]) {
+      test('a struggle of Season $season has the button and the meter of the '
+          'new device', () {
+        final two = season == 'two';
+        final button = two ? '${prefix}Mash' : '${prefix}buttonMash';
+        final meter = '$prefix${two ? 'M' : 'm'}ashProgressFill';
+        h.run('''
+          function $function() end
+          button, meter = "$button", "$meter"
+          props = {}
+          function AgentExists(a) return a == button or a == meter end
+          function AgentIsHidden() return false end
+          function AgentGetProperties() return props end
+          function AgentGetProperty() return "X" end
+          function PropertyRemove(p, k) p[k] = nil end
+          function AgentGetControllers()
+            local all = {}
+            for i, c in ipairs(playing) do all[i] = c end
+            return all
+          end
+          function ControllerGetChore(c) return c.chore end
+          function ResourceGetName(c) return c .. ".chore" end
+          function ChorePlay(chore) return play(chore) end
+          -- The game keeps the controller that it made as the struggle began.
+          game = play(meter .. "Keyboard", 0.2)
+          props["D3D Mesh"] = "$key.d3dmesh"
+          function step(at)
+            ControllerSetTimePercent(game, at)
+            rec(tostring(props["D3D Mesh"]))
+            for _, c in ipairs(playing) do rec(c.chore:sub(#meter + 1), c.at) end
+          end
+        ''');
+        fix('struggle.lua');
+        final pad = two
+            ? 'ui_quicktimeEvent_promptFacebuttonLeft.d3dmesh'
+            : 'nil';
+        expect(
+          run('''
+            $function("struggle")
+            step(0.25) device(false) step(0.5) device(true) step(0.75)
+          '''),
+          [
+            '$key.d3dmesh', 'Keyboard 0.25', //
+            pad, ' 0.5',
+            '$key.d3dmesh', 'Keyboard 0.75',
+          ],
+        );
+        expect(run('device(false) ControllerKill(game) rec(#playing)'), ['0']);
       });
     }
   });
