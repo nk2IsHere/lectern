@@ -12,13 +12,14 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-195 entries.
+196 entries.
 
 ## ep101
 
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ep101-montage-held-frame-pop](Q-ep101-montage-held-frame-pop.md) | faithful | Ep101 adv_forestTreehouse montage, cs_punchIt_2 → cs_resourceMontage_1 | Jesse sits under the forest floor for one held, undrawn frame between montage chores |
+| [Q-ep101-nether-train-across-elevator](Q-ep101-nether-train-across-elevator.md) | faithful | Ep101 adv_theNetherTrainTile, env_theNetherTrainTile_cs_trackSwitch_1 at 1.55–8.33 s | The minecart train stands across the piston elevator that lowers it |
 
 ## ep102
 
