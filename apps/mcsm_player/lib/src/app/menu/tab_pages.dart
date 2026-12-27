@@ -60,9 +60,7 @@ UiSettingsPage choicesPage(GameMenuState m) {
     for (final (i, c) in d.choices.indexed) {
       if (c.slot != slot) {
         slot = c.slot;
-        rows.add(
-          UiSettingHeading('$season:$slot', 'Playthrough ${slotNumber(slot)}'),
-        );
+        rows.add(UiSettingHeading('$season:$slot', playthroughName(slot)));
       }
       rows.add(
         UiSettingInfo(
@@ -101,9 +99,7 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
       slot = k.slot;
       episode = 0;
       if (slots.length > 1) {
-        rows.add(
-          UiSettingHeading('m$season:$slot', 'Playthrough ${slotNumber(slot)}'),
-        );
+        rows.add(UiSettingHeading('m$season:$slot', playthroughName(slot)));
       }
     }
     final e = m.widget.catalog[season]

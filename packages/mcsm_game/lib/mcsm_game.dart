@@ -52,6 +52,7 @@ export 'src/lua/script_thread.dart';
 export 'src/lua/slice_host.dart';
 export 'src/persist/event_log.dart';
 export 'src/persist/recording.dart';
+export 'src/persist/slot_log.dart';
 export 'src/persist/snapshot.dart';
 export 'src/persist/snapshot_file.dart';
 export 'src/persist/snapshot_replay.dart';

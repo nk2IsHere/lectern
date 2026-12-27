@@ -773,12 +773,14 @@ offers Continue for each playthrough with a save of the episode, New Game in eac
 playthrough, the new playthrough's Jesse and, for a later episode, the earlier episodes' choices: Mine (the
 playthrough's event log), Random, Set A or Set B. The run's start carries its `slot`. A Debug tab, shown while the
 developer option is on, lists the buttons of the episode's shipped debug menu (`debug_scenes.dart`) and starts one in a
-new playthrough as the launcher does.
+new playthrough as the launcher does. The scene jumps of the look editor play in a slot of their own, `saveslot0.bundle`,
+which the lists show last as Test Run ([look](look.md) "The way through the game").
 
 S2's first episode imports the S1 choices of one of S1's playthroughs, S1's current one unless chosen, or Start Now's
 premade save: its start's `choices` is `import:<n>:<S1 store>`, which the save file creator's Import of a local save
 copies as "Local Save" ([new game](../formats/s2/new-game.md)). An episode that ends by starting the next one (the
-game's Episode Select, `sliceEnded` with `Minecraft<nnn>`) opens that episode as a new game in the same slot. S1's last
+game's Episode Select, `sliceEnded` with `Minecraft<nnn>`) opens that episode as a new game in the slot of the session
+that ended, also when a game point, a scene jump or a checkpoint started that session (`menuRunIn`). S1's last
 episode, when its run returns to the main menu with that episode finished, leads into S2's first in a new S2 playthrough
 that imports the slot's choices (`playthrough.dart`). Any other end returns to the menu.
 
@@ -1346,7 +1348,7 @@ posted events, pad state and the host's changes and a header with the seed and t
 writes each line into the file within about a second and keeps only the lines that wait for the write; F5, F12 and a
 restart with this run's route read the file. A duster result whose words equal the last ones of its light and system
 is written without them. The frame gaps of the end report are counts per tenth of a millisecond. A replay
-reopens the header's store snapshot read-only; on another computer it looks for the same `saves/snapshots/<stamp>` under
+reopens the header's store snapshot read-only and saves again only when the run itself goes on after it; on another computer it looks for the same `saves/snapshots/<stamp>` under
 that computer's data folder (`localStorePath`). Without it the game boots on an empty store and the run's snapshots,
 which refer to the store's bundles, are not read ("no store bundle").
 
@@ -1763,8 +1765,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
   shipped frames.
 - The Skip tab's game points (`$MCSM_DATA/evidence/devjump/`): checked in a widget test of the tab's order and in
   unattended Ep201 runs on the Mac, where Start on Beacon Town - Freewalk started the episode again in BeaconTown's
-  free walk. Not checked: S1's episodes, a game point started in a run of the main menu, which plays in a new
-  playthrough while the run's end still goes on in the slot that the menu started, a pad and Windows and Linux.
+  free walk. Not checked: S1's episodes, a game point started in a run of the main menu, a pad and Windows and Linux.
+- The save slot after a jump: checked headless on copies of a store with a recorded run of Ep101 (the replay that goes
+  on, the branch before and after the choice of a companion, each with the boot of Ep102 from it) and in unit tests. Not
+  checked: the jumps in a running player with the popup at the end of the episode, and the Test Run rows of the menu.
 - The developer page's tabs and actions in a running player, the page and the entry by the mouse and a pad, a rebound
   debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Action
   Selection read by an episode that the menu started.

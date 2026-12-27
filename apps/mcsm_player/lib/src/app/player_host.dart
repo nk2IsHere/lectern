@@ -539,19 +539,11 @@ class _PlayerHostState extends State<PlayerHost> {
         : null;
     // A replay of a run that the main menu started goes on as the menu
     // does at its end.
-    if (routeHeader(a.route)?['start']
-        case {'mainMenu': true} && final Map<String, Object?> st) {
+    final st = routeHeader(a.route)?['start'];
+    if (st case {'mainMenu': true} && final Map<String, Object?> st) {
       _catalog = readCatalog();
       _fromMenu = true;
-      final entry = [
-        for (final l in _catalog.values) ...l,
-      ].where((e) => e.plays(a.slice)).firstOrNull;
-      if (entry != null) {
-        _menuRun = (
-          entry: entry.withJesse(jesseOf(_catalog, a.slice)),
-          start: st,
-        );
-      }
+      _menuRun = menuRunOf(_catalog, a.slice, st);
     }
     _open(a.startAt, script: golden);
   }
@@ -582,6 +574,8 @@ class _PlayerHostState extends State<PlayerHost> {
       noRoute: none,
       start: start,
       startAt: startAt,
+      // Saves go on after a recording of the run itself, not after a file's.
+      goesOn: liveAfter && route?.path == null,
     );
     if (startAt != null) {
       final target = FastForwardTarget.parse(startAt);
@@ -977,15 +971,20 @@ class _PlayerHostState extends State<PlayerHost> {
               log: _log,
               debug: debug,
               golden: _golden,
-              onRestart: (target, route) => _open(
-                target,
-                route: route.replay,
-                script: route.script,
-                none: route.replay == null && route.script == null,
-                start: menuRunStart(route.start, fromMenu: _fromMenu),
-                fallback: menuRunStart(route.fallback, fromMenu: _fromMenu),
-                liveAfter: true,
-              ),
+              onRestart: (target, route) {
+                final run = _fromMenu ? _menuRun : null;
+                final start = menuRunStart(route.start, run);
+                _menuRun = menuRunIn(_menuRun, start, route.replay);
+                _open(
+                  target,
+                  route: route.replay,
+                  script: route.script,
+                  none: route.replay == null && route.script == null,
+                  start: start,
+                  fallback: menuRunStart(route.fallback, run),
+                  liveAfter: true,
+                );
+              },
               onLauncher: _backToLauncher,
               playthrough: _menuRun?.start['slot'] as String?,
               onFinished: _finished,

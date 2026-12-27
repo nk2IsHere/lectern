@@ -114,20 +114,27 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
   }
 
   @override
-  void startAt(DebugMenuEntry point) {
+  Future<void> startAt(DebugMenuEntry point) async {
+    // The point has choices that the person did not make. It plays in the test
+    // run's slot, which takes the playthrough's choices up to that scene.
+    final start = gamePointStart(
+      point,
+      slice: _session.view.slice.root,
+      testRun: true,
+    );
+    try {
+      await _session.sim.branch(start['slot']! as String, point.script!);
+    } catch (e) {
+      _app.widget.log?.call('look editor: no choices for the test run: $e');
+    }
+    if (!_app.mounted) return;
     // The scene plays from its start. A game held at its first frame would
     // show nothing.
     _app._setPaused(false);
     _app.widget.onRestart?.call(null, (
       replay: null,
       script: null,
-      start: gamePointStart(
-        point,
-        slice: _session.view.slice.root,
-        saves: _session.saves,
-        newPlaythrough: _session.menuRun,
-        readOnly: true,
-      ),
+      start: start,
       fallback: null,
     ));
   }

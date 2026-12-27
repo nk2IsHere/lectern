@@ -28,6 +28,7 @@ import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos;
 import 'pref_volumes.dart';
+import 'run_store.dart';
 import 'snapshot_shadow.dart';
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
@@ -47,6 +48,8 @@ typedef SimStart = ({
   // A `t:` fast-forward target that follows the open: the route's latest
   // snapshot before it is restored instead of booting.
   double? restoreAt,
+  // The person plays on where the route ends, and the run saves again.
+  bool goesOn,
 });
 
 /// A run's time() seed (os.time is it plus the game clock's whole seconds):
@@ -158,48 +161,15 @@ class SimHost {
     // os.time: the run's time() seed plus the game clock's whole seconds,
     // so a recording replays the same random numbers.
     final seed = runTimeSeed(a, replay);
-    // How the run starts. A replayed route's start reopens its store
-    // snapshot read-only; a live start plays on the user store (--saves) and
-    // records a snapshot of it for its replays; a route from before starts
-    // were recorded keeps the store in memory.
-    var runStart = start?.start ?? replay?.start;
-    final replayed = runStart?['store'] != null;
-    final UserStore? store;
-    if (replayed) {
-      final path = runStart!['store']! as String;
-      // A run copied from another machine without its store snapshot boots
-      // on an empty store, and its snapshots, which name the store's
-      // bundles, cannot be read (InputReplay's localStorePath looks under
-      // this machine's saves/snapshots).
-      if (!Directory(path).existsSync()) {
-        log(
-          'route: its store $path is not on this machine; copy it into '
-          '${mcsmPath('saves/snapshots')} for its saves and snapshots',
-        );
-      }
-      store = UserStore(path, writable: false);
-    } else if (replay != null && start?.start == null) {
-      store = null;
-    } else {
-      final live = seasonStore(a.saves, a.slice);
-      // A jump of the developer tools plays without writing a save.
-      final keeps = runStart?['readOnly'] != true;
-      store = live == null ? null : UserStore(live, writable: keeps);
-      runStart = {
-        // The chosen start's fields (a save, a debug button's script and
-        // command), recorded for replays.
-        ...?runStart,
-        'kind': ?runStart?['kind'] ?? a.start,
-        if (runStart?['choices'] == null && a.choices != null)
-          'choices': a.choices,
-        if (runStart?['jesse'] == null && a.jesse != null) 'jesse': a.jesse,
-        if (live != null)
-          'store': snapshotStore(
-            live,
-            root: '${Directory(live).absolute.parent.path}/snapshots',
-          ),
-      };
-    }
+    final run = openRunStore(
+      a,
+      log: log,
+      replay: replay,
+      start: start?.start,
+      goesOn: start?.goesOn ?? false,
+    );
+    final store = run.store;
+    var runStart = run.start;
     GameSession make() {
       late final GameSession game;
       return game = GameSession(
@@ -517,7 +487,10 @@ class SimHost {
     if (flags['autopilot'] case final v?) autopilotLive = v;
     if (flags['debugMenu'] case final v?) game.debugMenuAllowed = v;
     // A restart along this run's recording plays live from its target.
-    if (flags['routeEnd'] == true) route = null;
+    if (flags['routeEnd'] == true) {
+      route = null;
+      game.store?.goOn(game);
+    }
   }
 
   /// [route] still has frames: each [tick] plays the next one (its dt, host
@@ -866,6 +839,16 @@ class SimHost {
 
   /// The store's game saves (bundle, its script and checkpoint).
   List<(String, String)> gameSaves() => gameSaveRows(game);
+
+  /// Makes the save slot [slot] of the live store a branch of this run's
+  /// playthrough that starts again at [script] ([UserStore.branch]).
+  void branch(String slot, String script) {
+    final live = seasonStore(args.saves, args.slice);
+    if (live == null) return;
+    UserStore(live).branch(game, slot, script);
+    // This run ends. A late save would write over a branch of its own slot.
+    game.store?.stop();
+  }
 
   /// This run's recording so far (JSON lines), if it records.
   String? routeLines() => recorder?.toJsonLines();

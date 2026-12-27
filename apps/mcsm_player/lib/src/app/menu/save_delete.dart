@@ -8,6 +8,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
 import 'menu_service.dart' show MenuSave;
+import 'playthrough.dart' show testRunSlot;
 
 /// The texts of the popups of the deletions and of a new game.
 const deleteTextNodes = [
@@ -19,7 +20,8 @@ const deleteTextNodes = [
 ];
 
 /// The name of the playthrough [slot] in the menu.
-String playthroughName(String slot) => 'Playthrough ${slotNumber(slot)}';
+String playthroughName(String slot) =>
+    slot == testRunSlot ? 'Test Run' : 'Playthrough ${slotNumber(slot)}';
 
 /// The game's question before a deletion of [name], its
 /// `popup_delete_message` with [name] in place of `{SAVE FILE NAME}`.

@@ -495,6 +495,7 @@ class Session {
     bool noRoute = false,
     Map<String, Object?>? start,
     String? startAt,
+    bool goesOn = false,
   }) async {
     await ScreenCopy.load();
     // The backend Flutter GPU renders on (prismarine's engine says: metal,
@@ -529,6 +530,7 @@ class Session {
       // A `t:` fast-forward that follows starts from a snapshot when one
       // fits.
       restoreAt: startAt == null ? null : FastForwardTarget.parse(startAt).time,
+      goesOn: goesOn,
     );
     // The game simulation: on its own isolate (real time; its tick overlaps
     // the paint) or in this one (capture, --sim=inline).

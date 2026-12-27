@@ -777,7 +777,11 @@ keyboard, since a laptop can lack Page Up and Page Down.
   that starts in the first 0.8 s waits for them to pass, so key after key plays no line (`AudioBridge.leave`, `arrive`).
 - `,` starts the run again along its own recording up to the cut before the shot on the screen. That takes the start of
   an episode and the run's length at the speed of the fast-forward.
-- A run after a start by these keys reads the saves and writes none (`readOnly` in the run's start).
+- A jump back by `,` stays in the playthrough. The replay writes nothing, then the save slot goes back to that moment
+  and the run saves in it again ([runtime](runtime.md) "Saves and choices across episodes").
+- A scene started by these keys plays in the slot of the test run, `saveslot0.bundle`, and not in the playthrough's. The
+  menu lists it as Test Run. Each such start uses it again. The slot begins with the choices of the run before it up to
+  the last start of that scene, and its saves go. The next episode after the end of a test run plays in its slot too.
 
 **Times.** A mood is a place, and the `time` of its file is the time of day for which its values were made. A scene, a
 shot or an edit can name another `time` beside the mood, `morning` (6:30), `day` (12:00), `evening` (18:30), `night`

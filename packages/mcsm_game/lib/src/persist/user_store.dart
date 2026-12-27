@@ -12,17 +12,31 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import '../api/saveload.dart';
 import '../lua/objects.dart' show hex64, symbolOfLua;
 import '../session/session.dart';
+import 'event_log.dart';
+import 'slot_log.dart';
 
 /// A user store directory: `store.json` (the created resources, bundle
 /// locations and sub-bundles), `bundles/<bundle>.json`,
 /// `props/<name>.json` and `estores/<name>.json` (event stores: the save
 /// slot's event log).
 class UserStore {
-  UserStore(this.dir, {this.writable = true});
-  final String dir;
+  UserStore(this._dir, {bool writable = true, this.live})
+    : _writable = writable;
+
+  String get dir => _dir;
+  String _dir;
 
   /// False for a replay's snapshot: it loads, and `Save` writes nothing.
-  final bool writable;
+  bool get writable => _writable;
+  bool _writable;
+
+  /// The store that a run saves in once its replay has ended ([goOn]), for a
+  /// replay that opens a snapshot of that store. Null for a replay that does
+  /// not save.
+  final String? live;
+
+  /// Whether [dir] can hold entries that this run did not load.
+  bool _joined = false;
 
   /// Fills [s]'s store from disk; a missing directory is an empty store.
   void load(GameSession s) {
@@ -92,22 +106,35 @@ class UserStore {
   /// [index], the index. False for anything else.
   bool save(GameSession s, String name, {bool index = true}) {
     if (!writable) return false;
-    final lower = name.toLowerCase();
+    final file = _fileOf(s, name.toLowerCase());
+    if (file == null) return false;
+    _write(file.$1, file.$2);
+    if (index) _writeIndex(s);
+    return true;
+  }
+
+  // alloc-cold: a Save, as above
+  /// The file of the resource [lower] with its content, or null for anything
+  /// that the store does not keep.
+  (String, Map<String, Object?>)? _fileOf(GameSession s, String lower) {
     if (s.resources.bundles[lower] case final entries?) {
-      _write(bundlePath(dir, lower), {
-        'name': lower,
-        'entries': {
-          for (final e in entries.entries)
-            e.key: propSetJson(e.value, embedded: (m) => s.embeddedSets[m]),
+      return (
+        bundlePath(dir, lower),
+        {
+          'name': lower,
+          'entries': {
+            for (final e in entries.entries)
+              e.key: propSetJson(e.value, embedded: (m) => s.embeddedSets[m]),
+          },
+          if (s.resources.saveGames[lower] case final save?)
+            'save': _saveJson(save),
         },
-        if (s.resources.saveGames[lower] case final save?)
-          'save': _saveJson(save),
-      });
+      );
     } else if (lower.endsWith('.prop')) {
       final set = lower == 'prefs.prop'
           ? s.prefs
           : s.runtime.props.resource(lower);
-      if (set == null) return false;
+      if (set == null) return null;
       final json = propSetJson(
         set,
         parents: false,
@@ -120,26 +147,135 @@ class UserStore {
           (p) => ((p as Map)['key'] as Map)[r'$sym'] == god,
         );
       }
-      _write('$dir/props/${_file(lower)}.json', {'name': lower, 'set': json});
+      return ('$dir/props/${_file(lower)}.json', {'name': lower, 'set': json});
     } else if (lower.endsWith('.estore')) {
       // An event store (EventLog_Save): its events, ids and last id.
+      s.slotLog();
       final store = s.events.store(lower);
-      if (store == null) return false;
-      _write('$dir/estores/${_file(lower)}.json', store.toJson());
-    } else {
-      return false;
+      if (store == null) return null;
+      return ('$dir/estores/${_file(lower)}.json', store.toJson());
     }
-    if (!index) return true;
+    return null;
+  }
+
+  // alloc-cold: a Save, as above
+  void _writeIndex(GameSession s) {
+    final own = slotNames(s.saveSlot);
+    bool other(Object? name) => !own.hasMatch('$name');
+    final disk = _joined ? _read('$dir/store.json') : null;
     _write('$dir/store.json', {
-      'created': s.resources.createdResources.toList()..sort(),
-      'locations': s.resources.resourceLocations,
+      'created': {
+        ...?(disk?['created'] as List?)?.where(other).cast<String>(),
+        ...s.resources.createdResources,
+      }.toList()..sort(),
+      'locations': {
+        for (final e in ((disk?['locations'] as Map?) ?? const {}).entries)
+          if (other(e.key)) e.key as String: e.value,
+        ...s.resources.resourceLocations,
+      },
       'children': {
+        for (final e in ((disk?['children'] as Map?) ?? const {}).entries)
+          if (other(e.key)) e.key as String: e.value,
         for (final e in s.resources.bundleChildren.entries)
           e.key: e.value.toList()..sort(),
       },
     });
-    return true;
   }
+
+  // alloc-cold: once at the end of a replay that the person plays on from
+  /// Makes [live] the store that the run saves in, at the place that its
+  /// replay has reached. The run's save slot there goes back to that place,
+  /// as the game's Rewind takes a slot back to a checkpoint. The saves that
+  /// the run made later are deleted and the event log ends
+  /// [SRC SaveLoad.lua SaveLoad_Revert]. The other slots stay.
+  void goOn(GameSession s) {
+    final to = live;
+    if (to == null || writable) return;
+    _dir = to;
+    _writable = _joined = true;
+    final own = slotNames(s.saveSlot);
+    final held = {
+      for (final name in s.resources.bundles.keys)
+        if (own.hasMatch(name)) name,
+    };
+    // Before its first save a slot has no files.
+    final saved = held.any((n) => n.startsWith('_'));
+    final log = s.slotLog();
+    if (saved && log != null) held.add(log.name.toLowerCase());
+    if (!saved) held.clear();
+    if (log != null) _keepMarks(log);
+    remove(_namesOf(own).difference(held));
+    for (final name in held) {
+      final file = _fileOf(s, name);
+      if (file != null) _write(file.$1, file.$2, same: true);
+    }
+    if (saved) _writeIndex(s);
+  }
+
+  /// Takes the marks of the slot's log on disk into [log]. A replay that
+  /// started at a snapshot did not pass the scripts before it.
+  void _keepMarks(EventStore log) {
+    final disk = _read('$dir/estores/${_file(log.name.toLowerCase())}.json');
+    for (final e in ((disk?['scripts'] as Map?) ?? const {}).entries) {
+      log.scripts.putIfAbsent('${e.key}', () => (e.value as num).toInt());
+    }
+  }
+
+  /// Ends the saving of a run that another one replaces.
+  void stop() => _writable = false;
+
+  // alloc-cold: once at a jump to a scene
+  /// Makes the save slot [to] a branch of [s]'s playthrough that starts again
+  /// at [script]. It takes the values of the slot and its event log up to that
+  /// script's last start, and no save. The slot loses what it held before.
+  void branch(GameSession s, String to, String script) {
+    if (!writable) return;
+    final from = s.saveSlot;
+    final log = s.slotLog()?.copy(slotLogName(to))
+      ?..cutAt(s.scriptMark(script));
+    final values = s.resources.bundles[from.toLowerCase()];
+    final slot = '${slotStem(to)}.bundle';
+    remove(_namesOf(slotNames(to)));
+    if (values == null) return;
+    final latest = hex64(symbolOfLua('Latest Save'));
+    final entries = {
+      for (final e in values.entries)
+        e.key: propSetJson(e.value, embedded: (m) => s.embeddedSets[m]),
+    };
+    for (final set in entries.values) {
+      (set['props'] as List).removeWhere(
+        (p) => ((p as Map)['key'] as Map)[r'$sym'] == latest,
+      );
+    }
+    _write(bundlePath(dir, slot), {'name': slot, 'entries': entries});
+    if (log != null) {
+      _write('$dir/estores/${_file(log.name)}.json', log.toJson());
+    }
+    final disk = _read('$dir/store.json');
+    _write('$dir/store.json', {
+      'created': {
+        ...?(disk?['created'] as List?)?.cast<String>(),
+        ?log?.name,
+      }.toList()..sort(),
+      'locations': {
+        ...?(disk?['locations'] as Map?),
+        slot: '<user>',
+        if (log != null) log.name: '<user>',
+      },
+      'children': (disk?['children'] as Map?) ?? const {},
+    });
+  }
+
+  /// The names of the bundles and event logs on disk that [own] matches.
+  Set<String> _namesOf(RegExp own) => {
+    for (final sub in const ['bundles', 'estores'])
+      if (Directory('$dir/$sub') case final d when d.existsSync())
+        for (final f in d.listSync().whereType<File>())
+          if (f.uri.pathSegments.last.replaceFirst(_json, '') case final name
+              when own.hasMatch(name))
+            name,
+  };
+  static final _json = RegExp(r'\.json$');
 
   // alloc-cold: a deletion of saves from the menu, not a steady frame
   /// Removes the files of the resources [names] in lower case, each a bundle
@@ -227,11 +363,13 @@ class UserStore {
     return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
   }
 
-  /// Atomic: a temporary file renamed over the old one.
-  static void _write(String path, Object json) {
+  /// Atomic: a temporary file renamed over the old one. With [same] a file
+  /// that has the same text already stays, with the time of its preview.
+  static void _write(String path, Object json, {bool same = false}) {
     final f = File(path)..parent.createSync(recursive: true);
-    final tmp = File('$path.tmp')
-      ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(json));
+    final text = const JsonEncoder.withIndent(' ').convert(json);
+    if (same && f.existsSync() && f.readAsStringSync() == text) return;
+    final tmp = File('$path.tmp')..writeAsStringSync(text);
     replaceFile(tmp.path, f.path);
   }
 

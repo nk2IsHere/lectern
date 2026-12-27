@@ -59,6 +59,7 @@ abstract class SimClient {
     List<String> notes,
   });
   Future<String?> saveHere(String runDir);
+  Future<void> branch(String slot, String script);
   Future<List<String>> captureReport(String outDir);
   Future<int> engineProblems();
   Future<String> eventsJson();
@@ -124,6 +125,10 @@ class InlineSim implements SimClient {
 
   @override
   Future<String?> saveHere(String runDir) async => host.saveHere(runDir);
+
+  @override
+  Future<void> branch(String slot, String script) async =>
+      host.branch(slot, script);
 
   @override
   Future<List<String>> captureReport(String outDir) async =>

@@ -216,6 +216,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - A run's start may give its save slot (`slot`, such as `saveslot2.bundle`, `GameSession.bootSlot`): the boot sets the
   prefs' `Saved Game Bundle` to it and the game's saves and event log of that run go to that slot, one playthrough
   each. Without it a store keeps the slot its prefs hold, else slot 1.
+- A replay writes nothing. A restart along the run's own recording, such as the look editor's jump back by a cut, then
+  goes on in the live store (`UserStore.goOn`): the later saves of its slot are deleted and its event log ends at the
+  moment that the replay reached, as the game's Rewind takes a slot back to a checkpoint. A file's recording and a debug
+  save stay without saves after their replay.
+- A scene jump branches the playthrough into another slot (`UserStore.branch`), which gets the slot's values and its
+  event log and no save. The log in the store's file has the id of the last event before each script's start
+  (`scripts`, `SaveSlot.markScript`). The branch leaves out what follows the last start of the scene's script, since a
+  choice that is made there again would else stand beside the one from before. The game does not read these ids.
 - Saves store agents' runtime Location Info and Continue restores it as the exe does and a save written before a fix
   can carry the old state: check the owner's saves when a fix changes saved state.
 

@@ -259,6 +259,10 @@ class IsolateSim implements SimClient {
   Future<String?> saveHere(String runDir) => _call('saveHere', runDir);
 
   @override
+  Future<void> branch(String slot, String script) =>
+      _call('branch', (slot, script));
+
+  @override
   Future<List<String>> captureReport(String outDir) => _call('report', outDir);
 
   @override
@@ -392,6 +396,10 @@ class IsolateSim implements SimClient {
             value = host.dump(dir, screenshot: png, notes: notes);
           case 'saveHere':
             value = host.saveHere(arg! as String);
+          case 'branch':
+            final (slot, script) = arg! as (String, String);
+            host.branch(slot, script);
+            value = null;
           case 'report':
             value = host.captureReport(arg! as String);
           case 'problems':

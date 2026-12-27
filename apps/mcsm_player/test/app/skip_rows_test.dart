@@ -161,5 +161,9 @@ void main() {
       'kind': 'debug',
       'script': 'BeaconTown.lua',
     });
+    expect(
+      gamePointStart(_points[1], slice: '/game/ep201_male', testRun: true),
+      {'kind': 'debug', 'script': 'BeaconTown.lua', 'slot': 'saveslot0.bundle'},
+    );
   });
 }

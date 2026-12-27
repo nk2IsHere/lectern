@@ -746,6 +746,7 @@ extension GameSessionBoot on GameSession {
   /// `ScriptManager_Init(1,1)` then `RunScriptFile(script)` on the main
   /// state. A LoadScript issued in here waits for the next update.
   void _reset(String script, bool loaded) {
+    markScript(script, loaded: loaded);
     _init(system: true, engine: true, loaded: loaded);
     lua.runFile(script.contains('.') ? script : '$script.lua');
   }

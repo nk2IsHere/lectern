@@ -103,6 +103,28 @@ class EventStore {
   int lastEventId = 0;
   final events = <LoggedEvent>[];
 
+  /// The id of the last event before each script's start, by the script's
+  /// mark (`SaveSlot.scriptMark`), and 0 for a script that began before the
+  /// first event. The game does not read them.
+  // alloc: once per store
+  final scripts = <String, int>{};
+
+  // alloc-cold: at a script's start and at a jump
+  /// The event that [script]'s mark gives, or null when it has no mark or the
+  /// game has taken that event out of the log.
+  int? markOf(String script) {
+    final id = scripts[script];
+    return id == 0 || events.any((e) => e.id == id) ? id : null;
+  }
+
+  // alloc-cold: at a jump
+  /// Deletes the events that follow the start of [script]. A log in which it
+  /// did not begin stays as it is.
+  void cutAt(String script) {
+    final id = markOf(script);
+    if (id != null) events.removeWhere((e) => e.id > id);
+  }
+
   /// `DeleteAllEventsAfterEvent`: the first event (store order) whose [key]
   /// holds [value] gives the id; events from that id ([inclusive]) or the
   /// next one are deleted, to 0xffffffff.
@@ -125,6 +147,7 @@ class EventStore {
     'name': name,
     'lastEventId': lastEventId,
     'pageSize': pageSize,
+    if (scripts.isNotEmpty) 'scripts': scripts,
     'events': [for (final e in events) e.toJson()],
   };
 
@@ -140,12 +163,17 @@ class EventStore {
     return s;
   }
 
+  // alloc-cold: a store read from a file
   static EventStore _fromJson(Map j) =>
       EventStore(
           j['name'] as String,
           pageSize: (j['pageSize'] as num?)?.toInt() ?? 32768,
         )
         ..lastEventId = (j['lastEventId'] as num?)?.toInt() ?? 0
+        ..scripts.addAll({
+          for (final e in ((j['scripts'] as Map?) ?? const {}).entries)
+            '${e.key}': (e.value as num).toInt(),
+        })
         ..events.addAll([
           for (final e in (j['events'] as List).cast<Map>())
             LoggedEvent.fromJson(e),
@@ -153,6 +181,7 @@ class EventStore {
 
   EventStore copy(String name) => EventStore(name, pageSize: pageSize)
     ..lastEventId = lastEventId
+    ..scripts.addAll(scripts)
     ..events.addAll(events);
 }
 
@@ -190,6 +219,11 @@ class EventLogger {
   final String? sliceRoot;
 
   final logs = <String, NamedEventLog>{};
+
+  /// The marks of the scripts that began before the slot's log had an event
+  /// (`SaveSlot.markScript`).
+  // alloc: once per session
+  final begun = <String>{};
   final _stores = <String, EventStore?>{};
   _Pending? _open;
 
@@ -221,6 +255,10 @@ class EventLogger {
     if (_stores.containsKey(lower)) return _stores[lower];
     return _stores[lower] = _sliceStore(lower);
   }
+
+  /// The store named [file] when this logger holds it. It does not look in the
+  /// slice.
+  EventStore? held(String file) => _stores[file.toLowerCase()];
 
   /// The shipped store [lower] read from the slice, or null.
   EventStore? _sliceStore(String lower) {

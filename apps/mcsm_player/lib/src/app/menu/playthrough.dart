@@ -4,6 +4,8 @@
 // [SRC Menu_SaveFileCreator.lua, SaveFileImporter.lua of S2].
 import 'dart:io';
 
+import 'package:mcsm_game/mcsm_game.dart' show InputReplay;
+
 import '../launch/season_store.dart';
 import '../setup/setup_look.dart' show setupMenuDir;
 import 'game_catalog.dart';
@@ -58,6 +60,39 @@ Future<MenuStart?> nextSeasonStart(
     },
   );
 }
+
+/// The save slot of the test run, in which the look editor starts scenes. It
+/// is the same slot for each start. The numbers of the playthroughs begin at 1.
+const testRunSlot = 'saveslot0.bundle';
+
+/// The menu's run of the episode [slice] in [catalog] with the recorded start
+/// [start], or null for an episode that the catalog lacks.
+MenuStart? menuRunOf(
+  Map<int, List<CatalogEntry>> catalog,
+  String slice,
+  Map<String, Object?> start,
+) {
+  final entry = [
+    for (final l in catalog.values) ...l,
+  ].where((e) => e.plays(slice)).firstOrNull;
+  if (entry == null) return null;
+  return (entry: entry.withJesse(jesseOf(catalog, slice)), start: start);
+}
+
+/// The menu's run [run] after a new session of it that [start] begins, or null
+/// for a session along the recording [replay]. The run goes on in the session's
+/// save slot, so the next episode starts there with its choices.
+MenuStart? menuRunIn(
+  MenuStart? run,
+  Map<String, Object?>? start, [
+  InputReplay? replay,
+]) => switch ((start ?? replay?.start)?['slot']) {
+  final String slot when run != null => (
+    entry: run.entry,
+    start: {...run.start, 'slot': slot},
+  ),
+  _ => run,
+};
 
 /// The first save slot `saveslot<n>.bundle` of [store] that holds no saves.
 String nextFreeSlot(String? store) {

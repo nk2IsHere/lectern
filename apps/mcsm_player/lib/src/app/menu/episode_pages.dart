@@ -3,6 +3,8 @@
 // season's scenes sliced on their own after its episodes. The More Options
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
+import 'dart:math' as math;
+
 import 'package:mcsm_paths/mcsm_paths.dart'
     show OverlayFit, OverlayProblem, gameDeclarations;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -17,6 +19,7 @@ import 'jesse_choice.dart';
 import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
+import 'playthrough.dart' show testRunSlot;
 import 'save_delete.dart';
 
 /// The textures of the episode menu beside the kit's, S2's display art of
@@ -198,7 +201,10 @@ String currentSlot(GameMenuState m, int season) {
 int slotNumber(String slot) =>
     int.tryParse(RegExp(r'\d+').firstMatch(slot)?[0] ?? '') ?? 1;
 
-int bySlot(String a, String b) => slotNumber(a) - slotNumber(b);
+/// Orders the slots by their number. The test run comes last.
+int bySlot(String a, String b) => _slotOrder(a) - _slotOrder(b);
+
+int _slotOrder(String slot) => slot == testRunSlot ? 1 << 30 : slotNumber(slot);
 
 /// The number of the season whose playthroughs a new game of [season]'s
 /// first episode continues, as the season's `follows` gives it, or null.
@@ -474,8 +480,8 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
     for (final s in all) s.slot,
     ...?m.seasons[e.season]?.jesse.keys,
   }.toList()..sort(bySlot);
-  final fresh =
-      'saveslot${slots.isEmpty ? 1 : slotNumber(slots.last) + 1}.bundle';
+  final top = slots.fold(0, (n, s) => math.max(n, slotNumber(s)));
+  final fresh = 'saveslot${top + 1}.bundle';
   final label = stripMarkup(episodeTitles(m, e).$1);
   final base = episodeInfo(m, e);
   // An episode this player does not play shows why in its panel, and its
@@ -491,7 +497,6 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
           body: problemNote(problem, e.name, label),
         );
   final locked = problem != null;
-  String playthrough(String slot) => 'Playthrough ${slotNumber(slot)}';
   final followed = followedSeason(e.season);
   final imports = followed != null && e.number == 1 ? importSlots(m) : null;
   return (
@@ -505,7 +510,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
               case final last when !identical(last, _none))
             UiMenuButton(
               'continue:$slot',
-              '${m.text('label_continue', 'Continue')} · ${playthrough(slot)}',
+              '${m.text('label_continue', 'Continue')} · ${playthroughName(slot)}',
               () => m.start(e, {
                 'kind': 'continue',
                 'save': last.bundle,
@@ -519,7 +524,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
         for (final slot in slots)
           UiMenuButton(
             'new:$slot',
-            'New Game · ${playthrough(slot)}',
+            'New Game · ${playthroughName(slot)}',
             () => confirmNewGame(
               m,
               label,
@@ -558,7 +563,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
           UiMenuButton(
             'import',
             '${seasonTitle(followed ?? 0)} Choices: ${switch (m.importSlot) {
-              final s? => playthrough(s),
+              final s? => playthroughName(s),
               null => 'Start Now',
             }}',
             () {

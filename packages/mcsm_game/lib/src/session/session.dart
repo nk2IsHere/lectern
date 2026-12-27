@@ -67,6 +67,7 @@ import '../lua/script_manager.dart';
 import '../lua/slice_host.dart';
 import '../persist/event_log.dart';
 import '../persist/recording.dart' show HostChange;
+import '../persist/slot_log.dart';
 import '../persist/user_store.dart';
 import '../scenes/dialogs.dart';
 import '../scenes/episode_opening.dart';

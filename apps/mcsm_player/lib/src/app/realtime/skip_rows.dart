@@ -8,7 +8,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/season_store.dart' show seasonStoreOf;
 import '../menu/debug_scenes.dart' show debugMenuOrder, readDebugMenu;
-import '../menu/playthrough.dart' show nextFreeSlot;
+import '../menu/playthrough.dart' show nextFreeSlot, testRunSlot;
 
 final _points = <String, List<DebugMenuEntry>>{};
 final _reading = <String>{};
@@ -43,19 +43,20 @@ List<DebugMenuEntry>? gamePointsOf(
 /// The run's start at the game point [d], as the launcher starts a debug
 /// menu button. With [newPlaythrough] the run plays in the first free save
 /// slot of the store that [saves] gives for [slice], as the main menu's
-/// Debug tab does. With [readOnly] the run writes no save.
+/// Debug tab does. With [testRun] it plays in the slot of the test run.
 Map<String, Object?> gamePointStart(
   DebugMenuEntry d, {
   required String slice,
   String? saves,
   bool newPlaythrough = false,
-  bool readOnly = false,
+  bool testRun = false,
 }) => {
   'kind': 'debug',
   'script': d.script,
   'command': ?d.command,
-  if (readOnly) 'readOnly': true,
-  if (newPlaythrough)
+  if (testRun)
+    'slot': testRunSlot
+  else if (newPlaythrough)
     'slot': nextFreeSlot(seasonStoreOf(saves, sliceSeasonName(slice))),
 };
 
