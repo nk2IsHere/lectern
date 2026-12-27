@@ -477,6 +477,8 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   (`SnapshotShadowFeed`).
 - A snapshot holds the recording build's state and a fix whose effect starts earlier is verified with
   `--snapshots=off`.
+- The marks at which an episode's scripts began in the slot's event log are in the snapshot's header. A replay that
+  starts at a snapshot thus knows the scripts before it.
 - God mode's Lua functions are the session's own: a snapshot holds only S1's and a restored session loads the chunk
   again for S2's without taking object ids.
 - A session with extensions sets the header's extensions flag (8), lists each extension by id and version after the

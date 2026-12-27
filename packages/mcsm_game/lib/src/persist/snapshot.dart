@@ -39,6 +39,7 @@ import '../walk/triggers.dart';
 import '../walk/walk_animator.dart';
 import '../walk/walk_boxes.dart';
 import 'event_log.dart';
+import 'event_log_snap.dart';
 
 /// Event-log lines only a real-time run writes (the preloader's `hitch`,
 /// the player's `held` and `host`, `warning`): left out of event-log
@@ -62,6 +63,9 @@ const _oldUiFlag = 4;
 /// The header flag of a snapshot taken with extensions. The header lists
 /// them. Their sections follow the known objects of a session without them.
 const _extensionsFlag = 8;
+
+/// The header flag of a snapshot with marks of scripts ([EventLogger.marks]).
+const _marksFlag = 16;
 
 /// The format version of a snapshot body.
 const gameSnapshotVersion = 16;
@@ -232,10 +236,16 @@ extension GameSessionSnapshots on GameSession {
       ..env[DlgManager] = dlg
       ..env[LuaSnapEnv] = _luaWriterEnv(this);
     final current = _luaState(lua);
+    final marks = snapEvents?.marks ?? const {};
     w
       ..uint(gameSnapshotVersion)
-      ..int_(current.flags | (extensions.isEmpty ? 0 : _extensionsFlag));
+      ..int_(
+        current.flags |
+            (extensions.isEmpty ? 0 : _extensionsFlag) |
+            (marks.isEmpty ? 0 : _marksFlag),
+      );
     if (!extensions.isEmpty) extensions.writeHeader(w);
+    if (marks.isNotEmpty) w.map(marks, w.str, (m) => w.map(m, w.str, w.int_));
     w.int_(_bootSignature(current.boot));
     final known = _known(this, extras);
     for (final o in known) {
@@ -317,6 +327,9 @@ extension GameSessionSnapshots on GameSession {
         'game folder has',
       );
     }
+    final marks = flags & _marksFlag != 0
+        ? r.map(r.str, () => r.map(r.str, r.int_))
+        : null;
     lua = _luaFor(this, flags);
     if (_bootSignature(_luaState(lua).boot) != r.int_()) {
       throw SnapError('this build makes the Lua state differently');
@@ -352,6 +365,7 @@ extension GameSessionSnapshots on GameSession {
       r.fillKnown(o);
     }
     r.finish();
+    if (marks != null) events.marks = marks;
     snapReadWeak(r);
     r.finish();
     // The agents' joint values go into the pose store once every object is
@@ -791,79 +805,9 @@ void _registerGame(SnapRegistry reg) {
       'game.PadState',
       writeNew: (w, o) => w.ints(o.toJson()),
       make: (r) => PadState.fromJson(r.ints()),
-    )
-    ..codec<NamedEventLog>(
-      'game.NamedEventLog',
-      writeNew: (w, o) {
-        w
-          ..str(o.name)
-          ..ref(o.store)
-          ..iter(o.tags, w.int_);
-      },
-      make: (r) =>
-          NamedEventLog(r.str(), r.ref<EventStore>(), r.ints().toSet()),
-    )
-    ..codec<EventStore>(
-      'game.EventStore',
-      writeNew: (w, o) => w.str(o.name),
-      make: (r) => EventStore(r.str()),
-      write: (w, o) {
-        w
-          ..int_(o.pageSize)
-          ..int_(o.lastEventId)
-          ..list(o.events, w.ref);
-      },
-      read: (r, o) {
-        o
-          ..pageSize = r.int_()
-          ..lastEventId = r.int_();
-        r.listInto(o.events, r.ref<LoggedEvent>);
-      },
-    )
-    ..codec<LoggedEvent>(
-      'game.LoggedEvent',
-      writeNew: (w, o) {
-        // An event read from a store file: its origin and index (the
-        // reader's session reads the same files).
-        final origin = eventOrigin(o);
-        w.boolean(origin != null);
-        if (origin != null) {
-          w
-            ..str(origin.$1)
-            ..uint(origin.$2);
-          return;
-        }
-        w.int_(o.id);
-        w.list(o.data, (d) {
-          w.int_(d.$1);
-          w.list(d.$2, (v) {
-            w.uint(v.kind);
-            v.kind == 2 ? w.f64(v.value as double) : w.int_(v.value as int);
-          });
-        });
-      },
-      make: (r) => r.boolean()
-          ? (r.env[GameSession]! as GameSession).events.snapEventAt(
-              r.str(),
-              r.uint(),
-            )
-          : LoggedEvent(
-              r.int_(),
-              r.list(
-                () => (
-                  r.int_(),
-                  r.list(() {
-                    final kind = r.uint();
-                    return switch (kind) {
-                      0 => LoggedValue.symbol(r.int_()),
-                      1 => LoggedValue.integer(r.int_()),
-                      _ => LoggedValue.number(r.f64()),
-                    };
-                  }),
-                ),
-              ),
-            ),
-    )
+    );
+  registerEventLogSnap(reg);
+  reg
     ..codec<SaveGame>(
       'game.SaveGame',
       // A save as the store loaded it: the reader's own copy.

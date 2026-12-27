@@ -113,6 +113,9 @@ void main() {
         isEmpty,
         reason: 'restored at $t',
       );
+      // The place at which the first script began goes with the snapshot.
+      expect(b.events.marks, a.events.marks);
+      expect(b.events.marks, isNotEmpty);
       checked++;
     }
     expect(checked, 2);

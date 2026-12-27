@@ -193,4 +193,20 @@ void main() {
     expect([for (final e in log.events) e.id], [1]);
     expect(EventStore.fromJson(log.toJson()).scripts, log.scripts);
   });
+
+  test('the marks of a snapshot give each store its own again', () {
+    EventLogger logger() => EventLogger()
+      ..ensureStore('_saveslot1_id.estore')
+      ..ensureStore(_log)
+      ..removeStore('gone.estore');
+    final from = logger(), to = logger();
+    expect(from.marks, isEmpty);
+    from.held(_log)!.scripts.addAll({'x/first': 0, 'x/second': 9});
+    from.begun.add('x/third');
+    to.marks = from.marks;
+    expect(to.held(_log)!.scripts, {'x/first': 0, 'x/second': 9});
+    expect(to.held('_saveslot1_id.estore')!.scripts, isEmpty);
+    expect(to.begun, {'x/third'});
+    expect(to.marks, from.marks);
+  });
 }

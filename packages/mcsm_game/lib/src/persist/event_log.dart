@@ -241,6 +241,23 @@ class EventLogger {
     _open = null;
   }
 
+  // alloc-cold: a snapshot
+  /// The marks of the scripts by their store's name, and under an empty name
+  /// the ones in [begun]. A snapshot holds them in its header.
+  Map<String, Map<String, int>> get marks => {
+    if (begun.isNotEmpty) '': {for (final key in begun) key: 0},
+    for (final MapEntry(:key, :value) in _stores.entries)
+      if (value != null && value.scripts.isNotEmpty) key: value.scripts,
+  };
+
+  // alloc-cold: a snapshot's read
+  set marks(Map<String, Map<String, int>> of) {
+    begun.addAll(of['']?.keys ?? const []);
+    for (final MapEntry(:key, :value) in of.entries) {
+      _stores[key]?.scripts.addAll(value);
+    }
+  }
+
   /// Every log event as it is stored (a Dart observer for run logs; no exe
   /// counterpart): the log, the stored event.
   void Function(NamedEventLog log, LoggedEvent e)? onStored;
