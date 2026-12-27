@@ -243,7 +243,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
-| [Q-anim-blocking-gap-pops](Q-anim-blocking-gap-pops.md) | faithful | Ep105 adv_skylandTown cs_skyCity_13 (Lukas), adv_skylandThroneRoomNight use_tree_1 (Milo); Ep201 adv_orderHallTreasureRoomNight201 cs_armorIntro_4 (Radar) | One-frame pops where a character's movers hand over within a few milliseconds |
+| [Q-anim-blocking-gap-pops](Q-anim-blocking-gap-pops.md) | faithful | Ep103 adv_sorenGrinder move_passageway_1 (Jesse); Ep105 adv_skylandTown cs_skyCity_13 (Lukas), adv_skylandThroneRoomNight use_tree_1 (Milo); Ep201 adv_orderHallTreasureRoomNight201 cs_armorIntro_4 (Radar) | One-frame pops where a character's movers hand over within a few milliseconds |
 | [Q-anim-exchange-pose-snap](Q-anim-exchange-pose-snap.md) | faithful | Ep105 adv_jungleFortressNight, use_Olivia_1 → use_Olivia_4 and the end of use_Axel_2 | Consecutive exchanges snap from one end pose to the next start pose with no blend |
 | [Q-anim-hidden-agent-attachments-drawn](Q-anim-hidden-agent-attachments-drawn.md) | faithful | Ep107 adv_badlandsTownConstruct, env_badlandsTownConstruct_amb_baitChippedFriend_1 at 20.5 s (any hidden agent with attachments) | Hiding an agent leaves its attached props drawn (a floating sword) |
 
