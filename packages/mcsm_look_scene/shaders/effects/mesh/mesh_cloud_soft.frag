@@ -149,6 +149,9 @@ void main() {
 #endif
   frag_color = mix(vec4(colour * soft.x, soft.y) * opacity, box, solid);
   if (frag_color.a < 0.004) discard;
-  // The branch never runs. It keeps every input in the stage's interface.
-  if (gl_FragCoord.x < -1.0) frag_color.r += v_tt_light.x + v_tt_view.x + lightTexel(vec2(0.0)).x + auxTexel(vec2(0.0)).x;
+  // The branch never runs. It keeps every input in the stage's interface, and
+  // the block ViewInfo read where the colour of the shipped surface is not used.
+  if (gl_FragCoord.x < -1.0) {
+    frag_color.r += v_tt_light.x + v_tt_view.x + lightTexel(vec2(0.0)).x + auxTexel(vec2(0.0)).x + view_info.camera_forward.w;
+  }
 }
