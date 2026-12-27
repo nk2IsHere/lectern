@@ -6,9 +6,10 @@
 // deep blue over far ground, 1 a pane of glass that mirrors the scene and
 // colours what is behind it and 2 the reflection of the drawn scene in a set
 // that is smooth, which takes the place of the plain sky in that set
-// (mesh_sunlit.frag). The colour is in display values and multiplied by the
-// alpha.
-// static KIND 0 1 2
+// (mesh_sunlit.frag). 3 is the panes of glass behind the nearest one of a
+// pixel, which 1 leaves out. The colour is in display values and multiplied by
+// the alpha.
+// static KIND 0 1 2 3
 #include "bodies/scene/pulled_materials.glsl"
 layout(location = 14) flat in uvec4 vPulledMaterial;
 precision highp float;
@@ -33,21 +34,25 @@ uniform texture2D sun_far;
 #include "bodies/sunlit_lamps.glsl"
 #endif
 #include "bodies/sunlit_over.glsl"
+#if KIND == 1 || KIND == 3
+// The depth of the nearest pane with its slope, from shadow/caster.frag
+uniform texture2D over_panes;
+#endif
 #define CAUSTIC_WEB vec4(1.0, seen.web.x / 16.0, seen.planes.w / 4.0, 0.0)
 #include "bodies/look_caustics.glsl"
 #include "bodies/water_waves.glsl"
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
+// The mean colour of the game's still water over the brightness of its darkest
+// texel. Most frames of that texture have no smaller mips with a mean.
+const vec3 WATER_MEAN = vec3(0.129, 0.186, 0.672) / 0.235;
+
 vec2 surfaceUv() {
   highp vec2 uv0 = GetUV0();
   vec4 ur = materialRow(M_UV_ROT);
   return vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) * materialRow(M_UV_XFORM).xy +
          materialRow(M_UV_XFORM).zw;
-// The mean colour of the game's still water over the brightness of its darkest
-// texel. Most frames of that texture have no smaller mips with a mean.
-const vec3 WATER_MEAN = vec3(0.129, 0.186, 0.672) / 0.235;
-
 }
 
 // The light of the scene around the place without the sun, and in w how much of
@@ -124,14 +129,14 @@ void main() {
   // fall where they do.
   float time = seen.eye.w, flatness = step(v.streams ? 0.999 : 0.95, abs(side.y));
   bool below = side.y < -0.7;
+  // The lean of a pond shows in its outline alone. Each block would else mirror
+  // the scene in its own direction, which draws the seams of the blocks.
+  if (flatness > 0.5) side = vec3(0.0, sign(side.y), 0.0);
   vec3 toX = dFdx(p), toY = dFdy(p);
   float pixel = max(length(toX), length(toY)), texels = sqrt(length(toX) * length(toY));
   vec2 own2 = ripples(p.xz * v.scale, time, pixel * v.scale) * 0.2;
   vec3 tilt = -vec3(own2.x, 0.0, own2.y) * flatness * v.waves;
   vec3 normal = normalize(side + tilt);
-  // The lean of a pond shows in its outline alone. Each block would else mirror
-  // the scene in its own direction, which draws the seams of the blocks.
-  if (flatness > 0.5) side = vec3(0.0, sign(side.y), 0.0);
   vec2 spark = glitter(p.xz, time, texels) * flatness;
   vec3 texelNormal = normalize(side + tilt * 0.3 + vec3(spark.x, 0.0, spark.y));
 
@@ -231,27 +236,29 @@ void main() {
     up *= dot(up, toEye) < 0.0 ? -1.0 : 1.0;
     vec3 texelAt = mix((floor(bed * 16.0) + 0.5) / 16.0, bed, step(0.7, abs(up)));
     float shines = sunlitMap(texelAt, up) * mix(0.15, 1.0, step(0.7, up.y)) * step(0.05, dot(up, l));
+    // The waves bundle the light of the sun alone. A ground beside a lamp has
+    // less of it.
+    float sunny = dot(sun, LUMINANCE) * max(dot(up, l), 0.0);
+    shines *= sunny / max(sunny + dot(around.rgb + blocks.light, LUMINANCE), 0.0001);
     shines *= web * smoothstep(0.0, 0.2, through) * exp(-through / (1.5 * depthOf));
     vec2 comes = texelAt.xz + l.xz / max(l.y, 0.2) * (p.y - texelAt.y);
     float line = causticsAt(comes, time, pixel * bentGround * stretch / away);
     behind *= max(1.0 + shines * (1.1 * line - 0.3), 0.0);
     behind += glare * (0.08 * shines * line);
-    // The waves bundle the light of the sun alone. A ground beside a lamp has
-    // less of it.
-    float sunny = dot(sun, LUMINANCE) * max(dot(up, l), 0.0);
-    shines *= sunny / max(sunny + dot(around.rgb + blocks.light, LUMINANCE), 0.0001);
   }
   vec3 passes = shows * (1.0 - film) * (1.0 - mirror);
   float edge = materialRow(M_MISC).w > 0.5 ? clamp(vc.a * materialRow(M_LM).z, 0.0, 1.0) : 1.0;
   writeOver(scattered * (1.0 - mirror) + reflected * mirror + flash, behind, passes, at, depth, lit4.a, edge);
 
-#elif KIND == 1
+#elif KIND == 1 || KIND == 3
   bool front = dot(side, toEye) > 0.0;
   if (!front) side = -side;
   float a = materialRow(M_MISC).w > 0.5 ? d.a * vc.a * materialRow(M_LM).z : 1.0;
   if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) discard;
   float f0 = materialRow(M_AUX).w;
   LitGrid g = litGridAt(uv, diffuseSize(), -TtFrame(v_viewvector));
+  bool hidden = gl_FragCoord.z > texelFetch(over_panes, ivec2(gl_FragCoord.xy), 0).x + 0.000001;
+  if (hidden != (KIND == 3)) discard;
   vec2 per = sunlitCells(g);
   vec3 cell = mix(sunlitCell(g, per, p), p, smoothstep(0.7, 1.4, g.footprint));
   // The lean of the pane. Each block has its own and a soft wave in it.
@@ -265,14 +272,21 @@ void main() {
   vec4 around = aroundHere(side, lit);
   float open = dot(l, side) > 0.0 ? sunlitShadow(g, per, p, side) : 0.0;
   LampSum blocks = sunlitLamps(dot(-v_viewvector, view_info.camera_forward.xyz), cell, cell, vec3(0.0), vec3(0.0), side, half3(side), half3(normal), toEye, half3(f0), 0.1, false);
-  vec3 light = around.rgb + sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light;
+  // The clear texels let the light of the sun and of a lamp through. All of it on
+  // them would make a pane beside a lamp a bright sheet.
+  float solid = mix(0.12, 1.0, smoothstep(0.4, 0.9, a));
+  vec3 light = around.rgb + (sun * (open * clamp(dot(l, side), 0.0, 1.0)) + blocks.light) * solid;
   float mirror = front ? sunlitReflectance(vec3(f0), 0.08, clamp(dot(normal, toEye), 0.0, 1.0)).x : 0.0;
   // A side mirrors in one flat direction with one ray for each texel, as a
   // smooth set does.
   vec2 middle = (floor(g.at) + 0.5 - g.at) * (1.0 - max(smoothstep(0.5, 1.0, g.footprint), skimsAt(side, toEye)));
   vec3 from = p + g.u * middle.x + g.v * middle.y;
   vec3 to = reflect(normalize(from - seen.eye.xyz), side);
+#if KIND == 3
+  vec4 mirrored = vec4(0.0);
+#else
   vec4 mirrored = mirror > 0.01 ? mirrorOver(from + side * 0.02, to, side, 0.01, 0.75) : vec4(0.0);
+#endif
   vec3 reflected = mix(sunlitSky(to) * around.w, mirrored.rgb, mirrored.w);
   vec3 flash = min(sunlitHighlight(vec3(f0), 0.12, normal, toEye, l) * sun * open + blocks.specular, vec3(2.0));
   // The light that the pane has of its own in the shipped look, from the
@@ -285,7 +299,7 @@ void main() {
     vec3 r = reflect(-toEye, side);
     shipped += auxTexel(r.xy * vec2(0.5, -0.5) + 0.5).rgb * auxTexel(uv).a * materialRow(M_SPEC).z;
   }
-  vec3 shades = max(albedo * light, toLight(min(shipped, vec3(1.5))));
+  vec3 shades = max(sunlitShoulder(albedo * light), toLight(min(shipped, vec3(1.5))));
   // The pane takes the light from what is behind by its own colour.
   vec3 hue = d.rgb / max(max(d.r, max(d.g, d.b)), 0.001);
   vec3 passes = (1.0 - a) * (1.0 - mirror) * mix(vec3(1.0), hue, 0.35 * smoothstep(0.02, 0.3, a));

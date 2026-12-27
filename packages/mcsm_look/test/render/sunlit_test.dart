@@ -200,7 +200,7 @@ void main() {
       // The copy of the opaque scene is wrong at another place than that of the
       // pixel when a second pane is between them.
       expect(
-        pane.split('#elif KIND == 1')[1].split('#else')[0],
+        pane.split('#elif KIND == 1 ')[1].split('sunlitValues()')[0],
         isNot(contains('bent')),
       );
     });

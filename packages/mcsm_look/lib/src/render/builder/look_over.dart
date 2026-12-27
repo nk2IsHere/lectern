@@ -7,12 +7,18 @@ part of 'look_passes.dart';
 // a pass with them, the other blended sets and the particles.
 
 /// What a set draws over the opaque scene, in the order of the program's KIND.
-enum _Over { water, glass, mirror }
+/// [behind] is the glass behind the nearest pane of a pixel.
+enum _Over { water, glass, mirror, behind }
 
 /// The copies of the frame's colour, with smaller mips for rough reflections,
 /// and of its depth.
 const _overBehind = 'over_behind', _overGround = 'over_ground';
 const _overMips = 5;
+
+/// The depth of the nearest pane of each pixel. The panes of a mesh draw in the
+/// order of its file, which puts the inner panes of a booth over its front. Each
+/// set of glass thus draws twice, the panes behind the nearest one and then that.
+const _overPanes = 'over_panes', _overPanesDepth = 'over_panes_depth';
 
 /// The light behind the glass in the sun's near map.
 const _sunGlass = 'sun_glass', _sunGlassDepth = 'sun_glass_depth';
@@ -39,6 +45,13 @@ final class _OverState {
   final samplers = Expando<Map<int, SamplerState>>('over samplers');
   final twins = Expando<DrawPlan>('mirror twin');
   final depths = Expando<DrawPlan>('over depth');
+
+  /// The panes of the frame for the pass of their depth, that draw of a set of
+  /// glass and the one of its panes behind others.
+  final panes = <DrawPlan>[];
+  final paneDepths = Expando<DrawPlan>('pane depth');
+  final behinds = Expando<DrawPlan>('panes behind');
+  final glassSets = Expando<Map<String, TextureRef>>('glass textures');
 
   /// The blended draws that stand for the surface of the frame, water and sets
   /// of blocks that the game draws a little see-through. The haze and the air of
@@ -90,6 +103,26 @@ const _depthState = DrawState(
   depthFunc: 'lessEqual',
   blends: [Blend(writeMask: 0)],
 );
+
+/// The state in which the panes of a set with the cull mode [cull] write their
+/// depth.
+DrawState _paneState(String cull) => cull == 'none' ? _panesDouble : _panes;
+const _panes = DrawState(
+  cull: 'back',
+  frontCounterClockwise: true,
+  depthFunc: 'lessEqual',
+  blends: [Blend()],
+);
+const _panesDouble = DrawState(
+  cull: 'none',
+  frontCounterClockwise: true,
+  depthFunc: 'lessEqual',
+  blends: [Blend()],
+);
+const _paneColours = [
+  Attachment(_overPanes, clear: [1, 1, 1, 1]),
+];
+const _paneDepth = Attachment(_overPanesDepth, clearDepth: 1, clearStencil: 0);
 const _glassMapColours = [
   Attachment(_sunGlass, clear: [1, 1, 1, 1]),
 ];
@@ -269,6 +302,14 @@ extension _TtOver on LookPasses {
         _overGround: const TargetTexture(_overGround),
       };
 
+  // alloc-cold: once per set and light.
+  /// The same with the depth of the nearest panes.
+  Map<String, TextureRef> _glassTextures(Map<String, TextureRef> shipped) =>
+      _over.glassSets[shipped] ??= {
+        ..._overTextures(shipped),
+        _overPanes: const TargetTexture(_overPanes),
+      };
+
   // alloc-cold: once per set.
   Map<int, SamplerState> _overSamplers(Map<int, SamplerState> own) =>
       _over.samplers[own] ??= {...own, 5: linearClamp};
@@ -292,14 +333,29 @@ extension _TtOver on LookPasses {
     constants: d.constants,
   );
 
-  // alloc-cold: the first frame of a solid set.
-  /// The draw of the depth of [d].
-  DrawPlan _depthTwin(DrawPlan d) => DrawPlan(
+  // alloc-cold: a set draw's first frame with glass.
+  /// The draw of the panes of [d] that are behind others.
+  DrawPlan _behindTwin(DrawPlan d) => DrawPlan(
+    label: '${d.label} behind',
+    vertex: d.vertex,
+    pixel: LookPrograms.over(_Over.behind.index),
+    geometry: d.geometry,
+    state: d.state,
+    viewport: d.viewport,
+    vertexResources: d.vertexResources,
+    pixelResources: d.pixelResources,
+    stencilRef: d.stencilRef,
+    constants: d.constants,
+  );
+
+  // alloc-cold: the first frame of a solid set or of a set of glass.
+  /// The draw of the depth of [d] in the state [state].
+  DrawPlan _depthTwin(DrawPlan d, [DrawState state = _depthState]) => DrawPlan(
     label: '${d.label} depth',
     vertex: d.vertex,
     pixel: LookPrograms.caster,
     geometry: d.geometry,
-    state: _depthState,
+    state: state,
     viewport: d.viewport,
     vertexResources: d.vertexResources,
     pixelResources: StageResources(
@@ -367,9 +423,15 @@ extension _TtOver on LookPasses {
       if (textures != null) draws.add(o.twins[d] ??= _mirrorTwin(d, textures));
     }
     var any = draws.isNotEmpty;
+    final glass = LookPrograms.over(_Over.glass.index);
+    final panes = o.panes..clear();
     for (var i = 0; i < blended.length; i++) {
       final d = blended[i].$2;
       any = any || LookPrograms.isOver(d.pixel) || (o.solid[d] ?? false);
+      if (d.pixel == glass) {
+        panes.add(o.paneDepths[d] ??= _depthTwin(d, _paneState(d.state.cull)));
+        draws.add(o.behinds[d] ??= _behindTwin(d));
+      }
       draws.add(d);
     }
     if (!any) return null;
@@ -408,6 +470,12 @@ extension _TtOver on LookPasses {
     // alloc: the display steps are made each frame
     final passes = all.sublist(at);
     all.length = at;
+    if (panes.isNotEmpty) {
+      _context
+        ..target(_overPanes, _spec(width, height, 'R32_FLOAT'))
+        ..target(_overPanesDepth, _spec(width, height, 'D32_FLOAT_S8X24_UINT'));
+      passes.add(_pass(_overPanes, _paneColours, _paneDepth, panes));
+    }
     return passes..add(_pass(_overPass, o.colour, o.depth, draws));
   }
 

@@ -402,6 +402,8 @@ extension _TtAgentDraws on LookPasses {
       final shipped = _texturesOf(tt, rtt?.texture ?? diffuse);
       final textures = lit
           ? _sunlitTextures(shipped)
+          : over == _Over.glass
+          ? _glassTextures(shipped)
           : over != null
           ? _overTextures(shipped)
           : shipped;

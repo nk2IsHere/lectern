@@ -715,6 +715,11 @@ they never need. Every other set draws with the form 0.
     streaks of its texture on every side and has no web of light on the ground, and each side that leans is a thin
     sheet. The web of light on the ground of still water has the sun's share of the light at the place, thus a lamp
     beside it makes it weaker.
+  - The panes of a mesh draw in the order of its file, which puts the inner panes of a booth over its front. The pass
+    `over_panes` holds the depth of the nearest pane of each pixel. Each set of glass draws twice, first the panes
+    behind the nearest one (KIND 3, without a ray) and then the nearest. The panes behind that have the order of the
+    file among themselves. The clear texels of a pane take 12 % of the light of the sun and the lamps, as they would
+    else make a bright sheet of a pane beside a lamp. S2's panes keep the order of their file.
   - A smooth opaque set, such as a metal, a gem or a window, draws a second time over itself with one ray per texel. It
     takes the place of the plain sky in the first draw. A set without a light map, such as a sword in a hand, shows no
     sky there and has no such draw. Without metal the roughness must be below 0.4, which leaves out all stone, and a
@@ -865,6 +870,7 @@ The passes at 3840 by 2160 are these.
 | `sun_far` | 2048 by 2048 in a relit scene | R32_FLOAT with a D32 depth | What stands still in the set, only when that or the step of the map changes |
 | `sun_glass` | 2048 by 2048 in a relit scene | R16G16B16A16_FLOAT with a D32 depth | The panes once in the place of the sun's near map, only when one of them or that place changes |
 | `over_behind`, `over_ground` | 3840 by 2160, the first with 5 mips | R11G11B10_FLOAT, R32_FLOAT | Copies of a relit scene that shows water, glass or a smooth set |
+| `over_panes` | 3840 by 2160 in a relit scene with glass | R32_FLOAT with a D32 depth | The panes once |
 | `main_over` | 3840 by 2160 | R16G16B16A16_FLOAT | Its water, glass, reflections, blended sets and particles, up to 24 steps a pixel for a ray, at high 48 |
 | `look.fogReach`, `look.fogReachWide` | one texel a column of the grid | R32_FLOAT, twice | The farthest depth that the view shows in a column, then the farthest of nine columns |
 | `look.fogInjectA`, `look.fogInjectB` | 160 by 90 by 64, at high 240 by 135 by 96, less for a view under 1920 pixels wide | R16G16B16A16_FLOAT, 3D | The light that each froxel scatters up to two slices behind what its column shows, two samples of the sun's maps, eight with `fog.cells`, and the local lights of its cell. Three times the samples without a history. Each froxel looks at another place in each frame and the history fades over a fifth of a second, against beams whose edges jump with the camera |

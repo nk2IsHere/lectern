@@ -244,7 +244,7 @@ const effectTable = <String, EffectInfo>{
     'mesh/mesh_sunlit_over.frag',
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
-      (name: 'KIND', values: [0, 1, 2], vertex: false, pixel: true),
+      (name: 'KIND', values: [0, 1, 2, 3], vertex: false, pixel: true),
     ],
   ),
   'mesh/mesh_water': EffectInfo(
