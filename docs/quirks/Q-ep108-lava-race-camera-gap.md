@@ -17,3 +17,4 @@ Wine harness: the exe draws the same in-between shot at master 12.25–12.265.
 
 **Patch idea.**
 Close the gap: start resource 21 at 12.2484, or hold resource 23's camera to 12.26832.
+The mod Original Game Fixes corrects it.

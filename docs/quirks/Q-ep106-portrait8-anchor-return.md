@@ -17,3 +17,4 @@ Transient movers: docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 Write the walk's end into the anchor at the chore's end (e.g. a persistent blocking key at the end).
+The mod Original Game Fixes corrects it.

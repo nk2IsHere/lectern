@@ -17,3 +17,4 @@ Wine oracle, the chore forced from the "Graveyard" debug start with the dialog s
 
 **Patch idea.**
 End the walk clips at the cut (4.8587 s).
+The mod Original Game Fixes corrects it.

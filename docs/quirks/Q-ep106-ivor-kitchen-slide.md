@@ -16,3 +16,4 @@ Wine oracle, the chore forced from "Interior - Clues Outro": (3.948, −18.305) 
 
 **Patch idea.**
 Key T at the second block's start (6.7928) with the 6.9745 value.
+The mod Original Game Fixes corrects it.

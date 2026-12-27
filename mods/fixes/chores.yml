@@ -12,3 +12,290 @@
     - at: 6.16855
       was: {place: [-0.017, 6.518, 200.163], turn: [0, 0, 0, 0]}
       now: {turn: [0, -0.7071068, 0, 0.7071068]}
+
+# Q-ep102-reuben-idle-mover-pull
+- chore: env_ellieCourtyard_witherstorm_cs_Enter_1.chore
+  clip: skM5_reubenStandA_turnL90JumpDownOneBlock.anm
+  agent: Reuben
+  track: contribution
+  reason: The clip counts in full only after the one before it faded out, and his idle pulls him 5 m aside meanwhile.
+  keys:
+    - {at: 15.72689, was: 1, to: 15.53063}
+
+# Q-ep106-dinner-master-cut-late-keys
+- chore: env_creepyMansionInterior_dinner_cs_Enter_13.chore
+  agent: Jesse
+  track: absoluteNode
+  reason: His place for the new shot comes 0.29 s after the camera's cut.
+  keys:
+    - {at: 14.05864, was: {place: [-29.483, 0.003, -14.197]}, to: 13.7709}
+- chore: env_creepyMansionInterior_dinner_cs_Enter_13.chore
+  agent: Petra
+  track: absoluteNode
+  reason: Her place for the new shot comes 0.29 s after the camera's cut.
+  keys:
+    - {at: 14.05864, was: {place: [-28.968, 0.003, -15.811]}, to: 13.7709}
+
+# Q-ep106-ivor-kitchen-slide
+- chore: env_creepyMansionInterior_cluesOutro_cs_transitionToTheKitchen_7.chore
+  for: ep106_male
+  clip: skM1_minecraftGMStandA_turn90RtoWalk.anm
+  agent: Ivor
+  track: target
+  reason: The turn starts under the place of an earlier walk, and he slides 2.6 m towards it.
+  keys:
+    - {at: 6.97449, was: {place: [3.912, -0.001, -18.340]}, to: 6.8646}
+- chore: env_creepyMansionInterior_cluesOutro_cs_transitionToTheKitchen_7.chore
+  for: ep106_female
+  clip: skM1_minecraftGMStandA_turn90RtoWalk.anm
+  agent: Ivor
+  track: target
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 7.22801, was: {place: [3.912, -0.001, -18.340]}, to: 7.08348}
+
+# Q-ep106-white-pumpkin-turn-snap
+- chore: env_creepyMansionInterior_branches_cs_whitePumpkinRevealed_1.chore
+  for: ep106_male
+  clip: skM1_jesseLookThroughPeephole_toStandA.anm
+  agent: Jesse
+  track: contribution
+  reason: The clip holds Jesse at the peephole while his turn plays under it, and he turns by 153 degrees as it ends.
+  keys:
+    - {at: 6.90787, was: 1, to: 6.0983}
+    - {at: 6.90794, was: 0, to: 6.26061}
+- chore: env_creepyMansionInterior_branches_cs_whitePumpkinRevealed_1.chore
+  for: ep106_female
+  clip: skM1_jesseLookThroughPeephole_toStandA.anm
+  agent: Jesse
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 7.08955, was: 1, to: 6.14184}
+    - {at: 7.08963, was: 0, to: 6.33184}
+
+# Q-ep106-diamondminecart-anchor-gap
+- chore: env_creepyMansionInterior_branches_cs_branchCDan_1.chore
+  agent: DiamondMinecart
+  track: contribution
+  reason: His place takes over 0.2 s after his walk ended, and he stands at his chair meanwhile.
+  keys:
+    - {at: 18.98169, was: 1, to: 18.7841}
+- chore: env_creepyMansionInterior_branches_cs_branchCDan_1.chore
+  agent: DiamondMinecart
+  track: absoluteNode
+  reason: The place for the change above.
+  keys:
+    - {at: 18.98169, was: {place: [31.513, 0.063, -9.338]}, to: 18.784}
+
+# Q-ep106-graveyard-walk-clip-overlap
+- chore: env_creepyMansionGraveyard_cs_Enter_19.chore
+  for: ep106_male
+  clip: skM1_minecraftGMWalk_toStandA.anm
+  agent: Jesse
+  track: contribution
+  reason: His walk lasts 0.35 s longer than its shot and keeps him from his place in the next one.
+  keys:
+    - {at: 5.20993, was: 1, to: 4.8586}
+    - {at: 5.21003, was: 0, to: 4.8587}
+- chore: env_creepyMansionGraveyard_cs_Enter_19.chore
+  for: ep106_female
+  clip: skM1_minecraftGMWalk_toStandA.anm
+  agent: Jesse
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 5.38193, was: 1, to: 5.0306}
+    - {at: 5.38203, was: 0, to: 5.0307}
+
+# Q-ep106-portrait1-anchor-jump
+- chore: env_creepyMansionInterior_cluesFreewalk_use_portrait_1.chore
+  for: ep106_male
+  agent: Jesse
+  track: contribution
+  reason: The chore gives Jesse no place after his walk until its next shot, and he jumps back to the walk's start.
+  keys:
+    - {at: 4.64158, was: 1, to: 1.65517}
+- chore: env_creepyMansionInterior_cluesFreewalk_use_portrait_1.chore
+  for: ep106_male
+  agent: Jesse
+  track: absoluteNode
+  reason: The place at the end of the walk, and the chore's own place again from its cut on.
+  keys:
+    - at: 1.65517
+      now: {place: [-32.70377, 0.00958, 11.15878], turn: [0, -0.0610877, 0, 0.9981325]}
+      tangent: stepped
+    - at: 4.64167
+      now: {place: [-32.71918, 0.00958, 11.28418], turn: [0, -0.0610877, 0, 0.9981325]}
+      tangent: stepped
+- chore: env_creepyMansionInterior_cluesFreewalk_use_portrait_1.chore
+  for: ep106_female
+  agent: Jesse
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 5.32783, was: 1, to: 1.89988}
+- chore: env_creepyMansionInterior_cluesFreewalk_use_portrait_1.chore
+  for: ep106_female
+  agent: Jesse
+  track: absoluteNode
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - at: 1.89988
+      now: {place: [-32.70377, 0.00958, 11.15878], turn: [0, -0.0610877, 0, 0.9981325]}
+      tangent: stepped
+    - at: 5.32793
+      now: {place: [-32.71918, 0.00958, 11.28418], turn: [0, -0.0610877, 0, 0.9981325]}
+      tangent: stepped
+
+# Q-ep201-blocking-gap-origin
+- chore: env_seaTempleInterior_center_use_runes_1.chore
+  for: ep201_male
+  agent: Nurm
+  track: contribution
+  reason: Nurm has no place for 0.27 s before he walks, and he stands far outside the shot.
+  keys:
+    - {at: 29.57188, was: 0, to: 29.83809}
+- chore: env_seaTempleInterior_center_use_runes_1.chore
+  for: ep201_female
+  agent: Nurm
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 28.79288, was: 0, to: 29.0591}
+
+# Q-ep105-inn-lukas-jump
+- chore: env_skylandTown_cs_theInn_6.chore
+  clip: skM1_minecraftGMWalk_toStandA.anm
+  agent: Lukas
+  track: contribution
+  reason: His walk starts a tenth of a second after the cut and 0.6 m ahead of where he stands. It starts on the cut.
+  keys:
+    - {at: 2.20857, was: 0, to: 2.14417}
+    - {at: 2.24749, was: 1, to: 2.14427}
+- chore: env_skylandTown_cs_theInn_6.chore
+  clip: skM1_minecraftGMWalk_toStandA.anm
+  agent: Lukas
+  track: Time
+  reason: The clip for the change above.
+  keys:
+    - {at: 2.20857, was: 0, to: 2.14427}
+- chore: env_skylandTown_cs_theInn_6.chore
+  agent: Lukas
+  track: contribution
+  reason: The place for the change above.
+  keys:
+    - {at: 2.24749, was: 0, to: 2.14427}
+
+# Q-ep106-portrait8-anchor-return
+- chore: env_creepyMansionInterior_cluesFreewalk_use_portrait_8.chore
+  agent: Jesse
+  track: absoluteNode
+  reason: Jesse walks away from the portrait and is back at it as the chore ends. The place is the end of the walk.
+  keys:
+    - at: 0
+      now: {place: [-32.446, 0.00958, 9.064], turn: [0, 0.9981325, 0, 0.0610877]}
+      tangent: stepped
+
+# Q-ep107-hallway-camera-overrun
+- chore: env_portalHallway_cs_somethingsUp_7.chore
+  for: ep107_male
+  agent: cam_cutsceneChore
+  track: absoluteNode
+  reason: The camera moves on to a key after the chore's end, and the next chore starts where it was before.
+  keys:
+    - at: 20.227
+      was: {place: [0.619, 1.552, -25.848]}
+      now: {place: [1.99156, 1.55678, -25.97639], turn: [-0.01126, -0.67955, -0.02103, 0.73324]}
+- chore: env_portalHallway_cs_somethingsUp_7.chore
+  for: ep107_female
+  agent: cam_cutsceneChore
+  track: absoluteNode
+  reason: As for the male Jesse, at the time of this copy.
+  keys:
+    - at: 21.5
+      was: {place: [0.619, 1.552, -25.848]}
+      now: {place: [1.99156, 1.55678, -25.97639], turn: [-0.01126, -0.67955, -0.02103, 0.73324]}
+
+# Q-ep107-outskirts-blocking-hop
+- chore: env_badlandsOutskirts_cs_withoutPetra_32.chore
+  agent: Lukas
+  track: contribution
+  reason: Lukas gets another place without a cut. His turn takes him there instead.
+  keys:
+    - {at: -1.84, was: 1, now: 0}
+- chore: env_badlandsOutskirts_cs_withoutPetra_32.chore
+  clip: skM1_minecraftGMStandA_turn180LtoWalk.anm
+  agent: Jesse
+  track: contribution
+  reason: Jesse is turned by 36 degrees in the first frame. The turn starts in a quarter of a second.
+  keys:
+    - {at: -0.13005, was: 0, to: 0}
+    - {at: -0.12995, was: 1, to: 0.25}
+
+# Q-ep107-zombie-pop-behind-fence
+- chore: env_badlandsTown_pamaIntro_amb_rollAway_1.chore
+  clip: skM1_zombieWalk_toWalkDownstairs.anm
+  agent: Zombie04
+  track: contribution
+  reason: The zombie shows 0.6 s before it gets its place in the shot. It walks from the moment at which it shows.
+  keys:
+    - {at: 2.38282, was: 0, to: 1.7468}
+    - {at: 2.38292, was: 1, to: 1.7469}
+- chore: env_badlandsTown_pamaIntro_amb_rollAway_1.chore
+  clip: skM1_zombieWalk_toWalkDownstairs.anm
+  agent: Zombie04
+  track: Time
+  reason: The clip for the change above.
+  keys:
+    - {at: 2.38282, was: 0, to: 1.7469}
+
+# Q-ep108-lava-race-camera-gap
+- chore: env_arenaLavaRace_action_amb_grabOnForLife_1.chore
+  for: ep108_male
+  clip: env_arenaLavaRace_action_amb_grabOnForLife_1.chore
+  agent: cam_cutsceneChore
+  track: contribution
+  reason: The next copy of the scene starts 20 ms late, and the shot after it shows for a frame or two.
+  keys:
+    - {at: 12.26822, was: 0, to: 12.2482}
+    - {at: 12.26832, was: 1, to: 12.2483}
+
+# Q-ep105-skeleton-bow-draw-keys
+# The clips of a skeleton's bow show the meshes by names that no bow has.
+- clip: obj_bowA_Skeleton_skM1_skeletonStandA_toHoldBow.anm
+  track: Mesh obj_bowA_Skeleton_default - Visible
+  name: Mesh obj_bowA_default - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonStandA_toHoldBow.anm
+  track: Mesh obj_bowA_Skeleton_halfPulled - Visible
+  name: Mesh obj_bowA_halfPulled - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonStandA_toHoldBow.anm
+  track: Mesh obj_bowA_Skeleton_pulled - Visible
+  name: Mesh obj_bowA_pulled - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_shootArrow.anm
+  track: Mesh obj_bowA_Skeleton_default - Visible
+  name: Mesh obj_bowA_default - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_shootArrow.anm
+  track: Mesh obj_bowA_Skeleton_halfPulled - Visible
+  name: Mesh obj_bowA_halfPulled - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_shootArrow.anm
+  track: Mesh obj_bowA_Skeleton_pulled - Visible
+  name: Mesh obj_bowA_pulled - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_toStandA.anm
+  track: Mesh obj_bowA_Skeleton_default - Visible
+  name: Mesh obj_bowA_default - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_toStandA.anm
+  track: Mesh obj_bowA_Skeleton_halfPulled - Visible
+  name: Mesh obj_bowA_halfPulled - Visible
+  reason: The skeleton draws its bow.
+- clip: obj_bowA_Skeleton_skM1_skeletonHoldBow_toStandA.anm
+  track: Mesh obj_bowA_Skeleton_pulled - Visible
+  name: Mesh obj_bowA_pulled - Visible
+  reason: The skeleton draws its bow.

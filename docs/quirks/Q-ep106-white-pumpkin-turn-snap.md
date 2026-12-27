@@ -17,3 +17,4 @@ docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 End the peephole clip's block at the turn's start (6.0983).
+The mod Original Game Fixes corrects it.

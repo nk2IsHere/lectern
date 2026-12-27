@@ -2,16 +2,23 @@
 library;
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show registerUiMod;
+import 'package:prismarine_snap/prismarine_snap.dart' show SnapError;
 import 'package:test/test.dart';
 
 /// The mod Original Game Fixes (mods/fixes) on the converted game.
 void main() {
+  registerUiMod();
   const slices = [
     'ep101_male', 'ep101_female', 'ep102_male', 'ep102_female', //
-    'ep106_male', 'ep106_female', 'ep201_male', 'ep201_female',
+    'ep105_male', 'ep105_female', 'ep106_male', 'ep106_female',
+    'ep107_male', 'ep107_female', 'ep108_male', 'ep108_female',
+    'ep201_male', 'ep201_female',
   ];
   String slice(String name) =>
       convertedSlice(name, season: name.startsWith('ep1') ? 's1' : 's2');
@@ -46,14 +53,33 @@ void main() {
     ],
   ];
 
+  /// The keys of the chore or the prop clip [file] in [index], or null when
+  /// the slice lacks it.
+  List<String>? keysOf(SliceIndex index, String file) {
+    if (file.endsWith('.chore')) {
+      return switch (index.chore(file)) {
+        final c? => keys(c),
+        null => null,
+      };
+    }
+    return switch (index.propClip(file)) {
+      final Clip c => [
+        for (final t in [...c.properties.values, ...c.movers])
+          for (final k in t.values.keys) '${t.crc} ${k.time} ${k.value}',
+      ],
+      null => null,
+    };
+  }
+
   test('without the mods of the player the game plays its own data', () {
     for (final name in slices) {
       final index = SliceIndex(slice(name));
-      for (final file in {for (final c in changes) c.chore}) {
+      expect(index.fixes, isFalse);
+      for (final file in {for (final c in changes) c.file}) {
         final f = sliceGameFile(slice(name), 'json/chore/$file.json');
         if (f == null) continue;
         expect(
-          keys(index.chore(file)!),
+          keysOf(index, file),
           keys(ChoreData.load(f)),
           reason: '$file of $name',
         );
@@ -62,28 +88,32 @@ void main() {
   }, skip: skip(slices));
 
   test('each record fits its chore and changes it', () {
+    final files = {for (final c in changes) c.file};
+    final own = [
+      for (final name in slices)
+        if (SliceIndex(slice(name)) case final index)
+          {for (final f in files) f: keysOf(index, f)},
+    ];
     PlayerMods.root = player.path;
     final used = <ChoreChange>{};
-    for (final name in slices) {
+    for (final (i, name) in slices.indexed) {
       final log = <String>[];
       final index = SliceIndex(slice(name))..onLeftOut = log.add;
       final names = SliceOverlays.of(slice(name)).stackNames;
-      for (final file in {for (final c in changes) c.chore}) {
-        final f = sliceGameFile(slice(name), 'json/chore/$file.json');
-        if (f == null) continue;
-        final mine = [
+      for (final file in files) {
+        final before = own[i][file];
+        if (before == null) continue;
+        expect(keysOf(index, file), isNot(before), reason: '$file of $name');
+        used.addAll([
           for (final c in changes)
-            if (c.chore == file && (c.only == null || names.contains(c.only)))
-              c,
-        ];
-        expect(keys(index.chore(file)!), isNot(keys(ChoreData.load(f))));
-        used.addAll(mine);
+            if (c.file == file && (c.only == null || names.contains(c.only))) c,
+        ]);
       }
       expect(log, isEmpty, reason: name);
     }
     expect(used, hasLength(changes.length));
     for (final c in changes) {
-      expect(c.reason, isNotEmpty, reason: c.chore);
+      expect(c.reason, isNotEmpty, reason: c.file);
     }
   }, skip: skip(slices));
 
@@ -106,4 +136,64 @@ void main() {
     PlayerMods.setOn('fixes', false);
     expect(turn(), [0, 0, 0, 0]);
   }, skip: skip(['ep101_male']));
+
+  test('snapshots and recordings of a session know the mod', () {
+    PlayerMods.root = player.path;
+    const chore = 'env_seaTempleInterior_center_use_runes_1.chore';
+    GameSession session() => GameSession(
+      slice('ep201_male'),
+      timeSeed: fixedTimeSeed,
+      dt: 1 / 30,
+      log: (_) {},
+    )..controls.focused = true;
+    List<double> nurm(GameSession g) => [
+      ...g.runtime.world.worldOf('Nurm').storage.skip(12).take(3),
+    ];
+    final g = session();
+    g.bootDebugEntry(
+      g.bootEpisodeSet,
+      'SeaTempleInteriorCenter.lua',
+      "LogicSet('bEnteredSeaTempleInteriorCenter', true)",
+    );
+    while (g.runtime.time < 3) {
+      g.tick();
+    }
+    g.lua.sm.doString('''
+      ChorePlay("adv_seaTempleInteriorCenter_lowestLevelEveryonePosition03.chore", -1000)
+      ControllerSetTime(ChorePlay("$chore", 9900), 29.3)
+    ''');
+    final reg = gameSnapRegistry();
+    double time() => g.runtime.engine.playing
+        .firstWhere((c) => c.data.name == chore)
+        .controller
+        .time;
+    Uint8List? taken;
+    final after = <List<double>>[];
+    do {
+      g.tick();
+      if (taken != null) after.add(nurm(g));
+      if (time() > 29.6) taken ??= g.writeSnapshot(reg);
+    } while (time() < 29.8);
+    // The shipped data puts him at (9, 10, -161) in this time.
+    for (final [x, y, z] in after) {
+      expect(
+        [x, y, z],
+        [closeTo(-3.24, 0.02), closeTo(17.99, 0.01), closeTo(-323, 0.3)],
+      );
+    }
+    expect(
+      (g.extensions.routeHeader['mods']! as List).cast<Map>().single['id'],
+      'fixes',
+    );
+    final r = session()..readSnapshot(reg, taken!);
+    for (final place in after) {
+      r.tick();
+      expect(nurm(r), place);
+    }
+    PlayerMods.setOn('fixes', false);
+    expect(
+      () => session().readSnapshot(reg, taken!),
+      throwsA(isA<SnapError>()),
+    );
+  }, skip: skip(['ep201_male']));
 }

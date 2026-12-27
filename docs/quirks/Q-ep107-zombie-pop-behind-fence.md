@@ -16,3 +16,4 @@ Wine harness after the same dodge inputs, then `cs_failHelpIvor`: Zombie04 at (1
 
 **Patch idea.**
 Place Zombie04 at its walk start before showing it, or fade it in.
+The mod Original Game Fixes corrects it.

@@ -17,3 +17,4 @@ Exe harness: the bow's mesh visibility through the clip; the rule for keys namin
 
 **Patch idea.**
 Remap the clips' `obj_bowA_Skeleton_*` mesh names (or unknown `Mesh … - Visible` keys) to the bow's real meshes, so the draw shows.
+The mod Original Game Fixes corrects it.

@@ -15,3 +15,4 @@ Exe harness: the exe's Lukas makes the same jump at the same chore time.
 
 **Patch idea.**
 Smooth the chore's keys (or blend the blocking) over the jump.
+The mod Original Game Fixes corrects it.

@@ -16,3 +16,4 @@ Wine harness, a frame per 1/30 s: the exe's camera reads 1.7398 at chore 7's end
 
 **Patch idea.**
 End chore 7's camera at its 17.983 s key, or start chore 12 where 7 ends.
+The mod Original Game Fixes corrects it.

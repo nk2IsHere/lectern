@@ -18,3 +18,4 @@ Transient movers: docs/formats/telltale/chore-values.md "Transient movers".
 
 **Patch idea.**
 Key Jesse's blocking from the clip's end (or make the walk clip persistent) in the use chores.
+The mod Original Game Fixes corrects it.

@@ -16,3 +16,4 @@ Wine harness on the same choices, Lukas's position and Jesse's rotation per fram
 
 **Patch idea.**
 Blend Lukas and Jesse into chore 32's places over a few frames, or move chore 2's end pose to match.
+The mod Original Game Fixes corrects it.

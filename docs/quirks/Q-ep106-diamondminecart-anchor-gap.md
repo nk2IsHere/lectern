@@ -16,3 +16,4 @@ Wine oracle, the chore forced from "Interior - Branches": (31.513, −9.338) at 
 
 **Patch idea.**
 Start the blocking at the clip's end (18.7841).
+The mod Original Game Fixes corrects it.

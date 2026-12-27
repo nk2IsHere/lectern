@@ -16,3 +16,4 @@ Wine oracle, the chore forced from the "Mansion Int - Dinner" debug start: Jesse
 
 **Patch idea.**
 Move the two blocking keys back to the cut (13.7709) in the master cut.
+The mod Original Game Fixes corrects it.
