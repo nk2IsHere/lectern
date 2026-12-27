@@ -96,16 +96,23 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   nothing after a chore's load looks at them.
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
   character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
-  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Four rules in the engine
+  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Seven rules in the engine
   ask for it, for slips that many chores have:
   - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
     cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
   - `holdPlacesOverGaps` lets the last thing that places an agent count until the next one does, over gaps of up to
     0.3 s. Most gaps last 0.1 ms, and a frame of the port that meets one shows the agent at its place before the chore.
+  - `holdLensesToCuts` does the same for the switches of a camera's lens, blur and focus, 400 in 294 chores of S1 and
+    306 in 183 of S2.
+  - `endAtOnce` lets a clip, a cut or a place whose weight falls to 0 within 1 ms count in full until then. It also makes
+    a step of a clip's clock that starts the next cycle within 1 ms. A frame between two such keys shows the view from
+    the origin or a pose from the middle of the cycle. 2,532 chores of S2 have such keys.
   - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`).
+  - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
+    Ep205 and the colossi their eyes and faces.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

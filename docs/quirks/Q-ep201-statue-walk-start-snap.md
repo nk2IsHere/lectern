@@ -19,3 +19,4 @@ On the reporter's route the jump is (6.234, 125.215) → (6.441, 124.415) at 101
 
 **Patch idea.**
 Start the ambient node at the statue chore's end, or key the ambient chore's first blocking at the walk's place at 10.5 s.
+The mod Original Game Fixes corrects it.

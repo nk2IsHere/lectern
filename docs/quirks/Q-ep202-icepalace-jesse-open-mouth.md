@@ -15,3 +15,4 @@ Minecraft2.exe's frames at 6.70 and 6.90 s into `cs_icePalace_1` show the same o
 
 **Patch idea.**
 Close the mouth with a face key of the default expression at the shot's start.
+The mod Original Game Fixes leaves it. A smile at the first sight of the palace is a matter of taste.

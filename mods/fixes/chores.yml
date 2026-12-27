@@ -148,22 +148,6 @@
       now: {place: [-32.71918, 0.00958, 11.28418], turn: [0, -0.0610877, 0, 0.9981325]}
       tangent: stepped
 
-# Q-ep201-blocking-gap-origin
-- chore: env_seaTempleInterior_center_use_runes_1.chore
-  for: ep201_male
-  agent: Nurm
-  track: contribution
-  reason: Nurm has no place for 0.27 s before he walks, and he stands far outside the shot.
-  keys:
-    - {at: 29.57188, was: 0, to: 29.83809}
-- chore: env_seaTempleInterior_center_use_runes_1.chore
-  for: ep201_female
-  agent: Nurm
-  track: contribution
-  reason: As for the male Jesse, at the times of this copy.
-  keys:
-    - {at: 28.79288, was: 0, to: 29.0591}
-
 # Q-ep105-inn-lukas-jump
 - chore: env_skylandTown_cs_theInn_6.chore
   clip: skM1_minecraftGMWalk_toStandA.anm
@@ -299,3 +283,240 @@
   track: Mesh obj_bowA_Skeleton_pulled - Visible
   name: Mesh obj_bowA_pulled - Visible
   reason: The skeleton draws its bow.
+
+# Q-ep201-gauntlet-swap-onto-hand
+# The gauntlet is on the hand in time for the female Jesse.
+- chore: env_caveWonders_amb_takeTheGlove_1.chore
+  for: ep201_male
+  agent: obj_gauntletPrismarine
+  track: "Runtime: Visible"
+  reason: The gauntlet hangs in the air while Jesse pulls his hand back. It goes on the hand when it touches it.
+  keys:
+    - {at: 8.61116, was: false, to: 8.502}
+- chore: env_caveWonders_amb_takeTheGlove_1.chore
+  for: ep201_male
+  agent: Jesse
+  track: 296ef1b260cd9f41
+  reason: The gauntlet on the hand for the change above.
+  keys:
+    - {at: 8.61116, was: true, to: 8.502}
+
+# Q-ep201-great-hall-helmet-vanish
+- chore: env_seaTempleInterior_cs_enterGreatHall_1.chore
+  agent: obj_helmetDiving_Nurm
+  track: "Runtime: Visible"
+  reason: Nurm's helmet goes away in the shot while he lowers it. It stays until the cut.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+    - {at: 1.26177, now: true, tangent: stepped}
+    - {at: 3.91038, now: false, tangent: stepped}
+
+# Q-ep201-statue-walk-start-snap
+- chore: env_rivalTown_use_llamaStatue_1.chore
+  for: ep201_male
+  agent: logic_script
+  track: 604cef7c5207494d
+  reason: The next chore starts half a second early and puts Petra and Lluna 0.8 m further on their way.
+  keys:
+    - {at: 10.49968, was: amb_petraWalkFromStatue, to: 10.97}
+- chore: env_rivalTown_use_llamaStatue_1.chore
+  for: ep201_female
+  agent: logic_script
+  track: 604cef7c5207494d
+  reason: As for the male Jesse, at the time of this copy.
+  keys:
+    - {at: 10.74068, was: amb_petraWalkFromStatue, to: 11.21}
+
+# Q-ep201-grab-llama-jump
+- chore: bg_caveWonders_amb_grabLlama_embedded.chore
+  agent: Lluna
+  track: absoluteNode
+  reason: Lluna goes 14 cm aside in one frame as Jesse holds her. She stands there from the start.
+  keys:
+    - at: 0.01134
+      was: {place: [-12.541, 2.996, 97.103]}
+      now: {place: [-12.588, 2.996, 97.235]}
+
+# Q-ep201-rival-town-peek-labels-stay
+# The chores hide labels that the town does not have. These are the ones that show.
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceSneak
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.36098, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceFight
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.36098, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceTextLegend
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.36098, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceTextLegend01
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.36098, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceSneak
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.55681, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceFight
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.55681, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceTextLegend
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.55681, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_16.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceTextLegend01
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.55681, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceSneak
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.07996, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceFight
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.07996, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceTextLegend
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.07996, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_male
+  agent: ui_peek_megaChoiceTextLegend01
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.07996, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceSneak
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.50412, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceFight
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.50412, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceTextLegend
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.50412, now: false, tangent: stepped}
+- chore: env_rivalTown_cs_petraChoice_17.chore
+  for: ep201_female
+  agent: ui_peek_megaChoiceTextLegend01
+  track: "Runtime: Visible"
+  lasting: true
+  reason: The label of the choice hangs in the town after the choice.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.50412, now: false, tangent: stepped}
+
+# Q-ep202-brick-near-origin-jackandvos
+- chore: env_beaconTownRebuilt_cs_jackAndVos_8.chore
+  agent: obj_blockPrismarineBricksA02
+  track: absoluteNode
+  reason: The brick gets its place on the wall 0.15 s after Vos lets it go. It is at the scene's origin meanwhile.
+  keys:
+    - {at: 22.57325, was: {place: [-104.479, 1.081, 4.486]}, to: 22.42479}
+
+# Q-ep202-recap-arrow-pop
+- chore: bg_seaTempleInterior_escape_cs_Enter_1.chore
+  agent: obj_arrowPrismarineSoldier06
+  track: "Runtime: Visible"
+  reason: The arrow shows beside the soldier before it is in his hand.
+  keys:
+    - {at: 25.90674, now: false, tangent: stepped}
+    - {at: 26.15674, now: true, tangent: stepped}
+
+# Q-ep202-recap-green-glow-snap
+- chore: bg_caveWonders_amb_fallingSand_1.chore
+  agent: light_ENV_P_GreenGlow03
+  track: ab68844d698ef91e
+  reason: The green light goes on in the middle of the recap's shot. It is on from the start of the shot.
+  keys:
+    - {at: 2.55776, was: false, to: 2.3, now: true}
+- chore: bg_caveWonders_amb_fallingSand_1.chore
+  agent: light_ENV_P_GreenGlow04
+  track: ab68844d698ef91e
+  reason: The green light goes on in the middle of the recap's shot. It is on from the start of the shot.
+  keys:
+    - {at: 2.55776, was: false, to: 2.3, now: true}
+- chore: bg_caveWonders_amb_fallingSand_1.chore
+  agent: light_ENV_P_GreenGlow05
+  track: ab68844d698ef91e
+  reason: The green light goes on in the middle of the recap's shot. It is on from the start of the shot.
+  keys:
+    - {at: 2.55776, was: false, to: 2.3, now: true}

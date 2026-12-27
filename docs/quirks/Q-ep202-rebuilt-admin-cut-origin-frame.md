@@ -19,3 +19,4 @@ The port on a new game's route (`data/evidence/ep202p/c_rebuilt`, 551.83 s) draw
 
 **Patch idea.**
 Hold the camera's last covered value while a Mover's main coverage is under a hundredth at a chore's cut hand-over.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

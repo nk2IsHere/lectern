@@ -64,7 +64,8 @@ extension RuntimeBaseLayers on Runtime {
           mover: !engine.rules.idlesMoveNothing,
         );
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
-        if (slice.chore(f) == null) {
+        final chore = slice.chore(f);
+        if (chore == null) {
           log.add(time, 'warning', {
             'what': '$agent: $key $f not in the slice',
           });
@@ -82,6 +83,21 @@ extension RuntimeBaseLayers on Runtime {
           scene: scene,
         );
         if (engine.playing.last.agents.isEmpty) {
+          if (slice.fixes &&
+              chore.agents.any((a) => (remap ?? const {})[a.name] != agent)) {
+            // Original Game Fixes: the chore's agent is a stand-in for the one
+            // whose layer it is
+            // (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md).
+            h.kill();
+            return startBaseLayer(
+              agent,
+              key,
+              value,
+              priority: priority,
+              remap: {...?remap, for (final a in chore.agents) a.name: agent},
+              scene: scene,
+            );
+          }
           log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
         }
         return h;

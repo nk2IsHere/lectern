@@ -19,3 +19,4 @@ The port shows and keeps them the same way (the owner's frame at 563.6 s, five s
 
 **Patch idea.**
 Hide the four label agents when the peek closes.
+The mod Original Game Fixes corrects it.

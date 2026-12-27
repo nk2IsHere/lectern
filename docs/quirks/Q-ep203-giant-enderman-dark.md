@@ -16,3 +16,4 @@ The exe's frames of the same moment, driven there on Ep202's drive with the ghas
 
 **Patch idea.**
 A brightness lift for this shot (the scene's exposure or the horizon light) as a mod.
+The mod Original Game Fixes leaves it. The dark is the mood of the shot.
