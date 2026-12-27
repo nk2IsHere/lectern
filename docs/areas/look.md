@@ -352,13 +352,16 @@ whether it applies. It is false without the player's mods, and the plans are the
   rectangle, from its own height a wedge. With the corrections a blended set whose texture starts with `tile_clouds`
   draws as mist in that box. `CloudShape` makes an image of the layer from above when its mesh is first drawn, with the
   density, the thickness and the height of each place. A cloud thins out to its edge and has lumps. The pixel stage
-  steps along the view through that image, from the side of the box to its other end. It takes 5 steps straight down
-  and up to 16 along the layer. The block `CloudSlab` holds the way from the frame to the mesh and is written in each
-  frame, as the layers drift. The light is the scene's own on a side towards the camera. A cloud fades out within 45 metres of the camera, which falls through some.
-  A layer of small blocks, such as that of the temple hub, keeps its shipped form from below, and a layer with wide
-  slabs is soft from all sides. Layers that lack their upper sides, such as `obj_cloudsMoving`, keep it too. Under a
-  look with its own sky the clouds have the colours of that sky and stay solid from below. The main pass of the
-  free fall at its densest place takes 4.8 ms instead of 3.3 on the M2 Pro at 1920 by 1080.
+  steps along the view through that image, from the side of the box to its other end. The mist over the height of a step
+  is computed exactly, so a view straight down takes one step and one along the layer up to eight. The block
+  `CloudSlab` holds the way from the frame to the mesh and is written in each frame, as the layers drift. The light is
+  the scene's own on a side towards the camera. Within 45 metres of the camera a cloud fades out.
+  A layer of small blocks, such as that of the temple hub, keeps its shipped form from below. A layer with wide slabs is
+  soft from all sides. Layers without upper sides, such as `obj_cloudsMoving`, and additive ones stay as they are. Under
+  a look with its own sky the clouds have the colours of that sky and stay solid from below.
+  The five layers over each other in the free fall at 57 s add 0.5 ms under Vibrant Visuals and 1.5 ms to the main pass
+  of the shipped look. These are medians of the preview on the M2 Pro at 1920 by 1080 beside other work. Not measured:
+  the player and another GPU.
 
 ### The extended range
 

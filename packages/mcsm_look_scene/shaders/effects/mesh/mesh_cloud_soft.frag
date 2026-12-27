@@ -58,53 +58,60 @@ uniform texture2D cloud_shape;
 uniform sampler s5;
 #define cloud_shape_S s5
 
-// The steps of the longest way and the fewest of a short one, such as straight
-// down through a cloud.
-const float STEPS = 16.0;
-const float LEAST = 5.0;
+// The way along the layer of one step in units of the usual thickness and the
+// most steps. The height within a step is exact, thus a view straight down
+// through a cloud takes one.
+const float STRIDE = 1.5;
+const float MOST = 8.0;
 // The metres in front of the camera in which a cloud fades in.
 const float NEAR = 3.0;
 const float NEAR_END = 45.0;
 
-// The density of the layer at [at] units over its solid side at the place [xz]
-// of the mesh in x, the height in shares of the thickness there in y and the
-// density without the shape of the top in z.
-vec3 mist(vec2 xz, float y) {
-  vec4 shape = textureLod(sampler2D(cloud_shape, cloud_shape_S), xz * cloudSlab.map.xy + cloudSlab.map.zw, 0.0);
-  float base = cloudSlab.slab.x + shape.b * cloudSlab.slab.y;
-  float tall = max(shape.g * cloudSlab.slab.z, 0.01);
-  float high = (y - base) * cloudSlab.box.x / tall;
-  // The top is lower where the cloud is thin.
-  float top = 0.35 + 0.65 * shape.r;
-  float open = smoothstep(-0.02, 0.02, high) * (1.0 - smoothstep(0.45 * top, top, high));
-  return vec3(shape.r * open, high, shape.r);
+vec4 shapeAt(vec2 xz) {
+  return textureLod(sampler2D(cloud_shape, cloud_shape_S), xz * cloudSlab.map.xy + cloudSlab.map.zw, 0.0);
+}
+
+// The mist below the height [high] of a column whose top is at [top], both in
+// shares of its thickness. The mist is full up to the middle and thins out from
+// there.
+float column(float high, float top) {
+  float full = 0.45 * top, thin = clamp(high, full, top) - full;
+  return clamp(high, 0.0, full) + thin - thin * thin / (1.1 * top);
 }
 
 // The mist that the view meets in the box, its light times its alpha in x and its
 // alpha in y. [away] is the way from the camera to the side of the box at [place].
 vec2 softCloud(vec3 place, vec3 ray, float away) {
-  vec3 from = vec3(dot(cloudSlab.toMesh[0], vec4(place, 1.0)), dot(cloudSlab.toMesh[1], vec4(place, 1.0)),
-                   dot(cloudSlab.toMesh[2], vec4(place, 1.0)));
+  vec4 at = vec4(place, 1.0);
+  vec3 from = vec3(dot(cloudSlab.toMesh[0], at), dot(cloudSlab.toMesh[1], at), dot(cloudSlab.toMesh[2], at));
   vec3 along = vec3(dot(cloudSlab.toMesh[0].xyz, ray), dot(cloudSlab.toMesh[1].xyz, ray),
                     dot(cloudSlab.toMesh[2].xyz, ray)) * cloudSlab.box.w;
   float rise = along.y * cloudSlab.box.x;
-  vec4 shape = textureLod(sampler2D(cloud_shape, cloud_shape_S), from.xz * cloudSlab.map.xy + cloudSlab.map.zw, 0.0);
-  float high = (from.y - cloudSlab.slab.x - shape.b * cloudSlab.slab.y) * cloudSlab.box.x;
+  float high = (from.y - cloudSlab.slab.x - shapeAt(from.xz).b * cloudSlab.slab.y) * cloudSlab.box.x;
   float reach = rise < 0.0 ? high / max(-rise, 0.0001) : (cloudSlab.slab.z - high) / max(rise, 0.0001);
   reach = clamp(reach, 0.0, cloudSlab.box.z);
-  float steps = ceil(clamp(4.0 * STEPS * reach / cloudSlab.box.z, LEAST, STEPS));
-  float size = reach / steps, clear = 1.0, light = 0.0, seen = 0.0;
+  float steps = ceil(clamp(12.0 / STRIDE * reach * length(along.xz) / cloudSlab.box.z, 1.0, MOST));
+  float size = reach / steps, clear = 1.0, light = 0.0;
+  bool inside = false;
   for (float i = 0.5; i < steps && clear > 0.02; i++) {
     float way = i * size;
-    vec3 at = from + along * way;
-    vec3 m = mist(at.xz, at.y);
+    vec3 middle = from + along * way;
+    vec4 shape = shapeAt(middle.xz);
     // The next cloud on the way is drawn by its own sides.
-    if (seen > 0.0 && m.z <= 0.0) break;
-    float near = smoothstep(NEAR, NEAR_END, away + way * cloudSlab.box.w);
-    float share = clear * (1.0 - exp(-m.x * near * cloudSlab.slab.w * size));
-    light += share * mix(0.88, 1.02, clamp(m.y, 0.0, 1.0));
-    clear -= share;
-    seen += m.z;
+    if (inside && shape.r <= 0.0) break;
+    inside = inside || shape.r > 0.0;
+    float tall = max(shape.g * cloudSlab.slab.z, 0.01);
+    float share = (middle.y - cloudSlab.slab.x - shape.b * cloudSlab.slab.y) * cloudSlab.box.x / tall;
+    // The heights at both ends of the step. A level step has some height too, as
+    // the difference below is divided by it.
+    float span = max(abs(0.5 * size * rise) / tall, 0.01);
+    // The top is lower where the cloud is thin.
+    float top = 0.35 + 0.65 * shape.r;
+    float dense = shape.r * (column(share + span, top) - column(share - span, top)) / (2.0 * span);
+    dense *= smoothstep(NEAR, NEAR_END, away + way * cloudSlab.box.w);
+    float stopped = clear * (1.0 - exp(-dense * cloudSlab.slab.w * size));
+    light += stopped * mix(0.88, 1.02, clamp(share, 0.0, 1.0));
+    clear -= stopped;
   }
   return vec2(light, 1.0 - clear);
 }
