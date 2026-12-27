@@ -514,6 +514,8 @@ const snapDiffIgnore = [
   'ResourceBinding.mask', 'ResourceBinding.maskSkeleton',
   'ResourceBinding.maskMade',
   'ResourceBinding.clip', 'ResourceBinding.clipStem', 'ResourceBinding.clipAt',
+  // The keys that a nested chore holds, from the chore's data alone.
+  'ResourceBinding.nestedKeys',
   // The world's walks' frame values, tear-offs and the Movers' kept states,
   // and the runtime's callbacks of the world's scan and its last stamp,
   // which a restore makes again.
