@@ -501,6 +501,10 @@ folder. Without a `root` they do not apply either, and thus no tool, test and ga
 - `chores.yml` of a mod changes keys of the game's chores ([guide](../modding.md) "Chores", `readModChores`). The slice
   index applies the changes once as it parses a chore, on the workers too ([runtime](runtime.md) "Chores and
   properties").
+- `borrow.yml` of a mod gives an episode files and sounds of another one ([guide](../modding.md) "Borrow",
+  `readModBorrows`, `SliceOverlays.borrows`). Its files make layers below the whole stack that read these paths alone,
+  from the other episode's half for the same Jesse, then its base, then the season. Its events come from the other
+  episode's banks, which `SliceAudio` loads after the slice's own with these events alone.
 - `PlayerMods.hashOf` hashes a mod's files for the headers of snapshots and recordings. A picture counts with its name
   and size alone, as a texture pack may have several GB.
 - `ModInstaller` (`mcsm_setup`) unpacks a zip or copies a folder into the staging folder, checks it and renames it into
@@ -509,7 +513,7 @@ folder. Without a `root` they do not apply either, and thus no tool, test and ga
   files, a picture over 512 MB or 4096 pixels, a text over 32 MB, a Lua file that is no text or does not compile, a
   module file without its shipped script, a screen that does not parse, an `api` above the player's and the id of one of
   our own overlays. The sizes are counted while the files are unpacked. Files that start with a dot and `__MACOSX` are
-  left out. A mistake in `chores.yml` refuses the mod. A texture's name and a chore that no installed season has are
+  left out. A mistake in `chores.yml` or `borrow.yml` refuses the mod. A texture's name and a chore that no installed season has are
   warnings.
 - `mcsm mods check <folder or zip> [--game=<game folder>]` runs the same checks for a mod's author, prints the warnings
   and the reason of a refusal and exits with 1 for a refused mod. It installs nothing.

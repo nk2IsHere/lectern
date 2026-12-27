@@ -48,10 +48,12 @@ class EventBank {
   /// Loads `<dir>/events.json`, and the bank's format version from
   /// `<dir>/bank.json` when there is one. The bank's [name] is its
   /// folder's by default. Each event is decoded on its own, and its record
-  /// stays the file's text ([jsonByPath]).
+  /// stays the file's text ([jsonByPath]). With [only] the bank has the events
+  /// of these paths alone.
   factory EventBank.load(
     String dir, {
     String? name,
+    Set<String>? only,
     void Function(String)? problem,
   }) {
     final events =
@@ -74,6 +76,7 @@ class EventBank {
     );
     if (at >= 0) {
       scan.elements(at, (s, e) {
+        if (only != null && !only.contains(_pathAt(scan, s))) return;
         bank._add(
           (scan.decode(s, e)! as Map).cast<String, Object?>(),
           Uint8List.sublistView(text, s, e),
@@ -81,6 +84,15 @@ class EventBank {
       });
     }
     return bank;
+  }
+
+  /// The path of the event record that starts at [at] of [scan].
+  static String? _pathAt(JsonScan scan, int at) {
+    String? path;
+    scan.members(at, (key, s, e) {
+      if (key == 'path') path = scan.decode(s, e) as String?;
+    });
+    return path;
   }
 
   /// Adds event record [j], whose JSON text is [text] when it has one.

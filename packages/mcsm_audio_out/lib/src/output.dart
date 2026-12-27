@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceSeed;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 import 'packed_audio.dart';
@@ -81,6 +82,7 @@ class AudioOutput implements AudioSink {
     void Function(String)? note,
   }) async {
     mapSliceAudio(slice);
+    mapBankAudio(SliceAudio.borrowedBanks(slice).keys);
     mapBankAudio(extraBanks);
     if (native) {
       final (blob, problems) = await _nativeModel(slice, extraBanks);
@@ -159,13 +161,16 @@ class AudioOutput implements AudioSink {
   static Future<(TransferableTypedData, Set<String>)> _nativeModel(
     String slice,
     List<String> extraBanks,
-  ) => Isolate.run(() {
-    final audio = SliceAudio.load(slice, extraBanks: extraBanks);
-    return (
-      TransferableTypedData.fromList([audio.blob()]),
-      audio.mixer().problems,
-    );
-  });
+  ) {
+    final seed = SliceSeed.of(slice);
+    return Isolate.run(() {
+      final audio = SliceAudio.load(seed.adopt(), extraBanks: extraBanks);
+      return (
+        TransferableTypedData.fromList([audio.blob()]),
+        audio.mixer().problems,
+      );
+    });
+  }
 
   final PcmPushStream? _push;
   final RenderIsolate? _renderer;

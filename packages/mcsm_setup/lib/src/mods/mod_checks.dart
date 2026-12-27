@@ -35,6 +35,12 @@ void checkModContent(String path, Uint8List bytes, ModScreenCheck? screen) {
       } on ModChoresError catch (e) {
         throw ModRefused(e.message);
       }
+    case '.yml' when baseNameOf(path) == PlayerMods.borrowFile:
+      try {
+        readModBorrows(_utf8(path, bytes));
+      } on ModBorrowsError catch (e) {
+        throw ModRefused(e.message);
+      }
   }
 }
 

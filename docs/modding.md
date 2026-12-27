@@ -79,6 +79,7 @@ the speed and larger subtitles. Copy one of them as a start.
 | `textures/<name>.png` | Replaces the game's texture of that name |
 | `options.yml` | The mod's rows on the Mods page |
 | `chores.yml` | Changes to the game's scenes, see [Chores](#chores) |
+| `borrow.yml` | Sounds and lines of another episode, see [Borrow](#borrow) |
 | `s1/`, `s2/`, `ep101/` … | The same files for one season or one episode, used before the mod's own |
 
 The folder's name is the mod's id. It has lower-case letters, digits and `_`. Other `.lua`, `.json`, `.txt` and `.md`
@@ -535,7 +536,7 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 | Key | Value |
 |---|---|
 | `chore` | The file of the chore |
-| `clip` | The file of the clip or of the chore inside it that has the track. Without `chore` the change is one of the clip itself, in every chore that plays it |
+| `clip` | The file of the clip or of the chore inside it that has the track, a voice line such as `367698203.lang` or the 16 digits of a sound. Without `chore` the change is one of the clip itself, in every chore that plays it |
 | `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. A chore needs one of `clip` and `agent` |
 | `track` | The name of the track, see below. Required |
 | `name` | Another name for a track of a clip, only without `chore` |
@@ -549,6 +550,7 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 | `Time` | The place in the clip, from 0 at its start to 1 at its end |
 | `absoluteNode` | The agent's place in the scene |
 | `target` | The place in the scene from which a clip moves its agent |
+| `LangRes Volume` | The volume of a voice line. Its `contribution` also moves the lips and shows the subtitle |
 | `"Runtime: Visible"` | Whether the agent shows. A name with a colon needs the quotes |
 | Other names of the game | A property of the agent |
 
@@ -570,6 +572,35 @@ it is. A change without `was` makes a new key and needs `now` and `tangent`. New
 - A key cannot pass the key before or after it.
 - When two mods change the same key, the change of the higher one in the order applies.
 - A mod that is turned off changes nothing in the next session.
+
+## Borrow
+
+An episode has the sounds and the voice lines of its own scenes. Some scenes ask for a sound that only another episode
+has, and the game plays nothing there. `borrow.yml` gives an episode such things. Put it into the mod's folder of the
+episode that needs them, such as `ep106/borrow.yml`:
+
+```yaml
+- from: ep103
+  bank: 103 Music
+  events:
+    - event:/Music/mus_darkSky5section
+- from: ep105
+  files:
+    - json/landb/env_newworld_return_english.landb.json
+    - audio/voice/367456773.mp3
+```
+
+| Key | Value |
+|---|---|
+| `from` | The other episode of the same season. Its half for the player's Jesse comes first. Required |
+| `bank` | A folder in `audio/banks` of that episode |
+| `events` | The sounds of the bank that the episode gets. The log of a run lists a missing one as `no event` with its name. Required with `bank` |
+| `files` | Files of that episode in the game folder. The episode's own file of the same name stays |
+| `lines` | The numbers of voice lines that take their text from the language files in `files`. The episode does not get these files then |
+| `reason` | A text for the readers of the file |
+
+The files of all the mod's folders that fit an episode count together. When the game folder lacks the other episode, the
+record has no effect.
 
 ## Limits
 
