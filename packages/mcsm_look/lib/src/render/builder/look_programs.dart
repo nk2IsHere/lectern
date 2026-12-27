@@ -80,6 +80,14 @@ abstract final class LookPrograms {
   static bool isOver(String? pixel) =>
       pixel?.startsWith('mesh/mesh_sunlit_over') ?? false;
   static const sky = 'mesh/mesh_sky_display.frag';
+  static final _softCloud = EffectForms(effectTable['mesh/mesh_cloud_soft']!);
+  static final _softCloudForms = [
+    for (final look in [0, 1]) _softCloud.program([0, look]).pixel,
+  ];
+
+  /// The pixel stage of a soft cloud, in the sky of a look when [look].
+  static String softCloud({required bool look}) =>
+      _softCloudForms[look ? 1 : 0];
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
 

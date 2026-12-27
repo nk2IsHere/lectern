@@ -342,6 +342,24 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
 - Chore texture values (kinds 0x10–0x1f) swap and hide texture instances and drive texture matrices; each texture
   samples with its own address modes.
 
+### Corrections of the original games
+
+The mod Original Game Fixes corrects faults that the shipped frames have (`docs/quirks/`). `SliceIndex.fixes` says
+whether it applies. It is false without the player's mods, and the plans are then the shipped ones byte for byte.
+
+- **Soft clouds** (`builder/look_clouds.dart`, `materials/cloud_shape.dart`, `mesh/mesh_cloud_soft.frag`). S1's cloud
+  meshes are layers of boxes whose vertex alpha ends at 0 on their upper side. Seen from above such a box is a flat
+  rectangle, from its own height a wedge. With the corrections a blended set whose texture starts with `tile_clouds`
+  draws as mist in that box. `CloudShape` makes an image of the layer from above when its mesh is first drawn, with the
+  density, the thickness and the height of each place. A cloud thins out to its edge and has lumps. The pixel stage
+  steps along the view through that image, from the side of the box to its other end. It takes 5 steps straight down
+  and up to 16 along the layer. The block `CloudSlab` holds the way from the frame to the mesh and is written in each
+  frame, as the layers drift. The light is the scene's own on a side towards the camera. A cloud fades out within 45 metres of the camera, which falls through some.
+  A layer of small blocks, such as that of the temple hub, keeps its shipped form from below, and a layer with wide
+  slabs is soft from all sides. Layers that lack their upper sides, such as `obj_cloudsMoving`, keep it too. Under a
+  look with its own sky the clouds have the colours of that sky and stay solid from below. The main pass of the
+  free fall at its densest place takes 4.8 ms instead of 3.3 on the M2 Pro at 1920 by 1080.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

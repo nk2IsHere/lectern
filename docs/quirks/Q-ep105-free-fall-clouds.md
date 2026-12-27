@@ -19,4 +19,5 @@ The exe waits for Isa's line before the choice takes effect; a choice made at on
 Harness script: `private/oracle/harness/scripts/newworld-freefall.txt`.
 
 **Patch idea.**
-Clouds without the cut-off strips and edge-on wedges across the whole free fall: volumetric or softer, depth-faded clouds, or slabs faded by view angle.
+Done in Original Game Fixes: the clouds draw as soft mist with a thickness, from every side of the fall
+([look](../areas/look.md) "Corrections of the original games").

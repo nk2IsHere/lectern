@@ -23,6 +23,7 @@ import '../../lighting/light.dart';
 import '../../lighting/lighting.dart';
 import '../../lighting/specular.dart';
 import '../../materials/agent_look.dart';
+import '../../materials/cloud_shape.dart';
 import '../../materials/draw_constants.dart';
 import '../../materials/materials.dart';
 import '../../materials/outline.dart';
@@ -82,6 +83,7 @@ part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
 part 'look_agent_walk.dart';
 part 'look_caster_boxes.dart';
+part 'look_clouds.dart';
 part 'look_dof_plan.dart';
 part 'look_duplicates.dart';
 part 'look_glb.dart';
@@ -704,6 +706,7 @@ class LookPasses extends PassSet {
       );
     }
     _casterBoxes();
+    if (frame.slice.fixes) _placeClouds(translucent);
     // The 3D scene's texts among the blended draws (by their render layer).
     translucent.addAll(_textDraws(source, camera, frameInfo, exposure));
     final particles = _particleDraws(source, camera, frameInfo, exposure);
@@ -995,6 +998,3 @@ class LookPasses extends PassSet {
         w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
       );
 }
-
-/// The alpha list's order: the lower sort key first.
-bool _alphaLess((double, DrawPlan) a, (double, DrawPlan) b) => a.$1 < b.$1;

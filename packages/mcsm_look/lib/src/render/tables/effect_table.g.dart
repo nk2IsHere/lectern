@@ -124,6 +124,14 @@ const effectTable = <String, EffectInfo>{
       (name: 'BLUE', id: 5),
     ],
   ),
+  'mesh/mesh_cloud_soft': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/mesh_cloud_soft.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'LOOK_SKY', values: [0, 1], vertex: false, pixel: true),
+    ],
+  ),
   'mesh/mesh_clustered': EffectInfo(
     'mesh/mesh_clustered.vert',
     'mesh/mesh_clustered.frag',

@@ -15,4 +15,4 @@ The platform's edge cuts them off.
 Exe harness camera shot from the reported camera: the exe shows the same layered purple slabs.
 
 **Patch idea.**
-Softer, sorted cloud slabs (per-block sorting or a fade at the slab edges); see also [Q-ep105-free-fall-clouds](Q-ep105-free-fall-clouds.md) and [Q-ep106-graveyard-cloud-cut](Q-ep106-graveyard-cloud-cut.md).
+Done in Original Game Fixes with the soft clouds of [Q-ep105-free-fall-clouds](Q-ep105-free-fall-clouds.md).

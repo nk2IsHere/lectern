@@ -1,5 +1,8 @@
 part of 'look_passes.dart';
 
+/// The alpha list's order: the lower sort key first.
+bool _alphaLess((double, DrawPlan) a, (double, DrawPlan) b) => a.$1 < b.$1;
+
 /// An agent's mesh draws: its sets (the meshes shown, their materials as
 /// the look draws them), their objects' bounds and lighting, the main
 /// pass's draws, its shadow caster and its glow sets.
@@ -278,6 +281,10 @@ extension _TtAgentDraws on LookPasses {
       final part = _skyPartOf(diffuse, kind, mesh);
       // Its depth alone would keep the dome out of its place.
       if (part == SkyPart.disc && _discGone) continue;
+      final cloud =
+          rtt == null && (part == SkyPart.none || part == SkyPart.clouds)
+          ? _cloudLayerOf(mesh, diffuse, kind, frame.slice.fixes)
+          : null;
       final skinned = prim.palette != null;
       final (vs, shippedPs) = LookPasses._programs(kind, skinned);
       final lit =
@@ -333,7 +340,9 @@ extension _TtAgentDraws on LookPasses {
           surfaces: _sunlitState.surfaces,
         );
       }
-      final ps = part != SkyPart.none
+      final ps = cloud != null
+          ? LookPrograms.softCloud(look: part == SkyPart.clouds)
+          : part != SkyPart.none
           ? LookPrograms.sky
           : lit
           ? _sunlit!.programOf(base)
@@ -412,12 +421,16 @@ extension _TtAgentDraws on LookPasses {
           ? _glassTextures(shipped)
           : over != null
           ? _overTextures(shipped)
+          : cloud != null
+          ? _cloudTexturesOf(shipped, cloud)
           : shipped;
       final own = _samplers[tt] ??= _setSamplers(tt);
       final samplers = lit
           ? _sunlitSamplers(own)
           : over != null
           ? _overSamplers(own)
+          : cloud != null
+          ? _cloudSamplersOf(own)
           : own;
       final DrawPlan draw;
       final keptDraw = st.draw;
@@ -451,6 +464,14 @@ extension _TtAgentDraws on LookPasses {
           sunlit: lit || over != null ? _sunlit : null,
           over: over != null,
           sky: part != SkyPart.none ? SkyPaint.role.block : null,
+          cloud: cloud == null
+              ? null
+              : _cloudSetOf(
+                  a.name,
+                  mesh,
+                  cloud,
+                  palette == null ? null : vertexKey,
+                ),
         );
         st
           ..vs = vs
@@ -719,41 +740,47 @@ extension _TtSetDraws on LookPasses {
     _Sunlit? sunlit,
     bool over = false,
     Uint8List? sky,
-  }) => DrawPlan(
-    label: '$agent/$mesh',
-    vertex: vs,
-    pixel: ps,
-    geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
-    state: drawState,
-    viewport: _viewport,
-    vertexResources: StageResources(
-      blocks: skinnedInfo == null
-          ? {
-              'S1Object': object!,
-              'MaterialParams': st.paramsRole.block,
-              'FrameInfo': vertexKey,
-            }
-          : {
-              'FrameInfo': skinnedInfo,
-              'MaterialParams': st.paramsRole.block,
-              'JointInfo': vertexKey,
-            },
-    ),
-    pixelResources: StageResources(
-      blocks: {
-        'ViewInfo': viewInfo,
-        'MaterialParams': st.paramsRole.block,
-        'Sunlit': ?sunlit?.role.block,
-        'Lamps': ?sunlit?.lamps.role.block,
-        if (!over && sunlit?.light.around != null)
-          'Probes': BounceLight.role.block,
-        if (over) 'SunlitView': _OverState.role.block,
-        'LookSky': ?sky,
-      },
-      textures: textures,
-      samplers: samplers,
-    ),
-  );
+    _CloudSet? cloud,
+  }) {
+    final draw = DrawPlan(
+      label: '$agent/$mesh',
+      vertex: vs,
+      pixel: ps,
+      geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
+      state: drawState,
+      viewport: _viewport,
+      vertexResources: StageResources(
+        blocks: skinnedInfo == null
+            ? {
+                'S1Object': object!,
+                'MaterialParams': st.paramsRole.block,
+                'FrameInfo': vertexKey,
+              }
+            : {
+                'FrameInfo': skinnedInfo,
+                'MaterialParams': st.paramsRole.block,
+                'JointInfo': vertexKey,
+              },
+      ),
+      pixelResources: StageResources(
+        blocks: {
+          'ViewInfo': viewInfo,
+          'MaterialParams': st.paramsRole.block,
+          'Sunlit': ?sunlit?.role.block,
+          'Lamps': ?sunlit?.lamps.role.block,
+          if (!over && sunlit?.light.around != null)
+            'Probes': BounceLight.role.block,
+          if (over) 'SunlitView': _OverState.role.block,
+          'LookSky': ?sky,
+          'CloudSlab': ?cloud?.role.block,
+        },
+        textures: textures,
+        samplers: samplers,
+      ),
+    );
+    if (cloud != null) _clouds.sets[draw] = cloud;
+    return draw;
+  }
 }
 
 extension _TtPreDepth on LookPasses {

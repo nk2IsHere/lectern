@@ -16,6 +16,7 @@ export 'src/lighting/lighting.dart';
 export 'src/lighting/probes.dart';
 export 'src/lighting/specular.dart';
 export 'src/materials/agent_look.dart';
+export 'src/materials/cloud_shape.dart';
 export 'src/materials/draw_constants.dart';
 export 'src/materials/materials.dart';
 export 'src/materials/outline.dart';

@@ -39,31 +39,54 @@ final class GlbSource {
   // alloc-cold: once per primitive that a look asks for.
   /// The corners of the triangles of primitive [number] in mesh then
   /// primitive order, three numbers each, or null without plain positions.
-  Float32List? cornersOf(int number) {
+  Float32List? cornersOf(int number) => _cornerValues(number, 'POSITION', 3);
+
+  // alloc-cold: as [cornersOf].
+  /// The colours of the corners that [cornersOf] gives, four numbers from 0 to 1
+  /// each, or null for a primitive without them.
+  Float32List? cornerColours(int number) => _cornerValues(number, 'COLOR_0', 4);
+
+  // alloc-cold: as [cornersOf].
+  /// The joints of the corners that [cornersOf] gives, four numbers each, or
+  /// null for a primitive without a skin.
+  Float32List? cornerJoints(int number) => _cornerValues(number, 'JOINTS_0', 4);
+
+  // alloc-cold: as [cornersOf].
+  Float32List? _cornerValues(int number, String attribute, int size) {
     final primitives = [
       for (final m in (json['meshes'] as List? ?? const []).cast<Map>())
         ...(m['primitives'] as List).cast<Map>(),
     ];
     if (number >= primitives.length) return null;
     final p = primitives[number];
-    final positions = _data((p['attributes'] as Map)['POSITION'] as int?);
+    final values = _data((p['attributes'] as Map)[attribute] as int?);
     final indices = _data(p['indices'] as int?);
-    if (positions == null || indices == null) return null;
-    final (points, start, stride, _, kind) = positions;
+    if (values == null || indices == null) return null;
+    final (points, start, stride, _, kind) = values;
     final (list, first, _, count, indexKind) = indices;
-    if (kind != 5126) return null;
-    final out = Float32List(count * 3);
+    final width = switch (kind) {
+      5126 => 4,
+      5123 => 2,
+      5121 => 1,
+      _ => 0,
+    };
+    if (width == 0 || attribute == 'POSITION' && width != 4) return null;
+    final unit = attribute == 'COLOR_0';
+    final out = Float32List(count * size);
     for (var i = 0; i < count; i++) {
       final v = switch (indexKind) {
         5123 => list.getUint16(first + 2 * i, Endian.little),
         5125 => list.getUint32(first + 4 * i, Endian.little),
         _ => list.getUint8(first + i),
       };
-      for (var k = 0; k < 3; k++) {
-        out[3 * i + k] = points.getFloat32(
-          start + v * (stride == 0 ? 12 : stride) + 4 * k,
-          Endian.little,
-        );
+      final row = start + v * (stride == 0 ? width * size : stride);
+      for (var k = 0; k < size; k++) {
+        out[size * i + k] = switch (kind) {
+          5126 => points.getFloat32(row + 4 * k, Endian.little),
+          5123 =>
+            points.getUint16(row + 2 * k, Endian.little) / (unit ? 65535 : 1),
+          _ => points.getUint8(row + k) / (unit ? 255 : 1),
+        };
       }
     }
     return out;

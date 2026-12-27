@@ -15,4 +15,5 @@ Same family as [Q-ep105-throne-room-cloud-slabs](Q-ep105-throne-room-cloud-slabs
 Wine oracle with the three cloud idle chores set to the port's times (`obj_cloudsMovingBig_idleMove` 598.96 s, `fx_cloudsMoving_idle` 74.32 s): the exe draws the same cut at the same moment.
 
 **Patch idea.**
-Softer cloud slabs without cut ends, together with the other cloud quirks.
+Done in Original Game Fixes with the soft clouds of [Q-ep105-free-fall-clouds](Q-ep105-free-fall-clouds.md).
+The clouds of this scene are wide slabs, which are soft from below too.
