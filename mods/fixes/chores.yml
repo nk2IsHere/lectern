@@ -299,3 +299,107 @@
   track: Mesh obj_bowA_Skeleton_pulled - Visible
   name: Mesh obj_bowA_pulled - Visible
   reason: The skeleton draws its bow.
+
+# Q-ep108-hadrian-pa-double-voice. The announcers speak through the speakers of the arena, and in the shots of their box
+# with their own voice and a quiet echo of the speakers. A clip with 16 digits is the speakers' copy of the line.
+- chore: env_arenaWalls_cs_gladsRushIn_17.chore
+  clip: 367698203.lang
+  track: LangRes Volume
+  reason: The shot is in the arena, and Hadrian's own voice plays over the speakers' for its first half.
+  keys:
+    - {at: 0, was: 1, now: 0}
+    - {at: 1.84159, was: 1, now: 0}
+- chore: env_arenaWalls_cs_gladsRushIn_17.chore
+  clip: 2434899e155917dc
+  track: contribution
+  reason: The speakers' copy of the same line, at its full volume from the start.
+  keys:
+    - {at: 0.16031, was: 0.426667, now: 1}
+    - {at: 1.74513, was: 0.426667, now: 1}
+- chore: env_arenaWalls_cs_gladsRushIn_17.chore
+  clip: 367698204.lang
+  track: LangRes Volume
+  reason: Mevia's own voice comes in over the speakers' in the middle of her line.
+  keys:
+    - {at: 6.21063, was: 0.297439, now: 0}
+    - {at: 6.25507, was: 0.594883, now: 0}
+    - {at: 6.29568, was: 0.866667, now: 0}
+- chore: env_arenaWalls_cs_gladsRushIn_17.chore
+  clip: e225c297bef0a433
+  track: contribution
+  reason: The speakers' copy of the same line, at its full volume to the end.
+  keys:
+    - {at: 6.11798, was: 0.3, now: 1}
+    - {at: 8.83348, was: 0.3, now: 1}
+- chore: env_arenaWalls_cs_emIsWithYou_2.chore
+  clip: 367698322.lang
+  track: LangRes Volume
+  reason: Otto's own voice plays over the speakers' for the whole line, both at full volume.
+  keys:
+    - {at: 0, now: 0, tangent: stepped}
+- chore: env_arenaWalls_cs_emIsWithYou_3.chore
+  clip: 367698100.lang
+  track: LangRes Volume
+  reason: Hadrian's gasp has his own voice over the speakers', those of the other two have the speakers' alone.
+  keys:
+    - {at: 1.92822, was: 1, now: 0}
+- chore: env_arenaWalls_cs_emIsWithYou_3.chore
+  clip: 677d01ba3fadd57c
+  track: contribution
+  reason: The speakers' copy of the same gasp, as loud as those of the other two.
+  keys:
+    - {at: 10.11624, was: 0.6, now: 1}
+    - {at: 11.78204, was: 0.6, now: 1}
+- chore: env_arenaWalls_cs_justDirt_8.chore
+  clip: 367698081.lang
+  track: LangRes Volume
+  reason: Hadrian's own voice stays after the cut to the arena, where the speakers take over.
+  keys:
+    - {at: 9.48399, was: 1.08889, now: 0}
+
+# Q-ep201-temple-door-sounds-cut. The last slam of the door and its stones go silent as the scene cuts to the inside of
+# the temple. They keep their volume and play out over the cut.
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_male
+  clip: 70d13a998edc1102
+  track: contribution
+  reason: The door slams 0.15 s before its volume falls to 0.
+  keys:
+    - {at: 17.77270, was: 0, now: 0.933333}
+    - {at: 17.77300, was: 0, now: 0.933333}
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_male
+  clip: c98ba07d4c254481
+  track: contribution
+  reason: The stones under the slam are heard for 6 ms.
+  keys:
+    - {at: 17.59756, was: 0, now: 1}
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_male
+  clip: d6bc864f8d5493f1
+  track: contribution
+  reason: The stone before the slam stops in the middle.
+  keys:
+    - {at: 17.61269, was: 0, now: 1.13333}
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_female
+  clip: 70d13a998edc1102
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 18.34970, was: 0, now: 0.933333}
+    - {at: 18.35000, was: 0, now: 0.933333}
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_female
+  clip: c98ba07d4c254481
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 18.28354, was: 0, now: 1}
+- chore: env_seaTempleExterior_cs_EXIT_1.chore
+  for: ep201_female
+  clip: d6bc864f8d5493f1
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 18.18969, was: 0, now: 1.13333}

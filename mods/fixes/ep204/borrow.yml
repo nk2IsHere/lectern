@@ -1,0 +1,37 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep201
+  bank: "201 Music"
+  events:
+    - event:/Music/201/MUS_HowBright_132_Interior_A
+- from: ep202
+  bank: "202"
+  events:
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_lots_of_snowball_hits
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_1
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_2
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_3
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_4
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_5
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_ground_1
+    - event:/202/240_wonderlandRideB/sfx/Snowballs/SFX_snowball_hit_ground_2
+    - event:/202/240_wonderlandRideB/sfx/iron snow golem/Iron_snow_golem_fs_multi_1
+    - event:/202/240_wonderlandRideB/sfx/mega golem/FS_mega_snow_golem
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_mega_snow_golem_attack_multi
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_mega_snow_golem_bellow_1
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_mega_snow_golem_laugh_3
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_mega_snow_golem_laugh_5
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_mega_snow_golem_pain_hit_multi
+    - event:/202/240_wonderlandRideB/sfx/mega golem/SFX_snowball_throw
+    - event:/Common/202 Common/Mobs/Ice Creature Death Poof/SFX__ice_death_poof_multi
+    - event:/Common/202 Common/Mobs/Stray/sfx_stray_bodyfall_multi
+    - event:/Common/202 Common/Mobs/Stray/sfx_stray_death_multi
+    - event:/Common/202 Common/Mobs/Stray/sfx_stray_hurt_multi
+- from: ep203
+  bank: "203"
+  events:
+    - event:/203/310_env_prisonMaze_return/SFX/3 faced Ghast/SFX_3_faced_ghast_scream_edit_multi
+    - event:/203/310_env_prisonMaze_return/SFX/3 faced Ghast/SFX_small_ghast_hurt
+    - event:/203/310_env_prisonMaze_return/SFX/Fireballs/SFX_fireball_imp_big_ghast_multi
+    - event:/203/310_env_prisonMaze_return/SFX/Fireballs/SFX_fireball_imp_ghast_multi
+    - event:/203/310_env_prisonMaze_return/SFX/Fireballs/SFX_sword_hit_fireball_multi

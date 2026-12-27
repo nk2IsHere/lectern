@@ -15,5 +15,9 @@ The two recordings are time-aligned (envelope lag 0.02 s).
 **Evidence.**
 Wine oracle: the PA copy starts one frame before the dry voice and rises to 0.4267; the dry voice goes to 0 at 1.9 s and the PA copy to 1.0, as the port's bridge commands.
 
+In the scene's other lines a shot of the announcers' box has the dry voice with a quiet PA copy (0.1 to 0.35) and a shot of the arena the PA copy alone. The camera of these lines is in the arena [LOCAL].
+Mevia's answer in the same chore gets the dry voice at 6.2 s, Otto's line in `cs_emIsWithYou_2` and Hadrian's gasp in `cs_emIsWithYou_3` have both, and in `cs_justDirt_8` the dry voice goes on after the cut to the arena.
+
 **Patch idea.**
-Play only the PA copy for the announcers (or only the dry line).
+Play only the PA copy in the shots of the arena.
+The mod Original Game Fixes corrects it, for all five lines.

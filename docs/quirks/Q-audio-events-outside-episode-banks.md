@@ -22,3 +22,4 @@ The banks' event GUIDs and the strings banks were searched for the rest (`mcsm l
 
 **Patch idea.**
 Load the other episodes' music banks, so the stingers Cell Xara's cutscene was scored with play.
+The mod Original Game Fixes gives the episodes 367 such sounds that another episode has, most of them in the recaps. Those that no bank of the season has stay silent.

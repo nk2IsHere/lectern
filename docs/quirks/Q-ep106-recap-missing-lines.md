@@ -14,5 +14,9 @@ The exe shows no subtitle and plays no voice for them.
 **Evidence.**
 Exe harness through the Ep106 recap: neither line is shown or heard.
 
+Ep107's recap has the same two.
+Ivor's line (367415619) is a second copy of 367636481, which plays half a second later. Jesse's "That's... not what I was expecting." (367456773) has no other copy [LOCAL].
+
 **Patch idea.**
-Mount or copy the two lines (voice and text) for the Ep106 recap.
+Mount or copy Jesse's line (voice and text) for the two recaps.
+The mod Original Game Fixes corrects it.

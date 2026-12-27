@@ -1,0 +1,28 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep101
+  bank: "101"
+  events:
+    - event:/101/101 SFX/04_env_wildernessMine/sfx_craft_cobblestone_place
+    - event:/101/101 SFX/10_env_wildernessTile/SFX_Whoosh_Wing_Leathery_04
+    - event:/101/101 SFX/10_env_wildernessTile/bodyfall_leather_med_multi
+    - event:/101/101 SFX/10_env_wildernessTile/fS_source_multi_wood_Jesse
+    - event:/101/101 SFX/10_env_wildernessTile/fS_source_multi_wood_Lukas
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_03
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_06
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_09
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_Power_Block_lp
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_TempleInt_Torch_lp
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_TempleInt_Torch_lp2
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_TempleInt_Torch_lp3
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_TempleInt_Torch_lp4
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_redstoneTorch_lp
+- from: ep101
+  bank: "101 Music"
+  events:
+    - event:/Music/101/mus_wither_Track1
+- from: ep101
+  bank: "101 Streaming"
+  events:
+    - event:/101/101 SFX/14_env_templeHubNight/Waterfall_lp
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_Enchanted_Book

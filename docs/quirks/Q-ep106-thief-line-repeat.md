@@ -18,3 +18,4 @@ Shipped dialog data; the port plays it as written.
 
 **Patch idea.**
 Skip 367478572 (or give Jesse a different reaction line) when the `stampyStacy_18` or `_19` exchange has been played (their choices' execution counts).
+The mod Original Game Fixes ends the exchange after Stacy's line when Jesse knows of the thief.
