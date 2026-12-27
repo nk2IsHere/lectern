@@ -122,6 +122,13 @@ String? _add(ChoreData chore, ChoreChange c, List<void Function()> fits) {
       0x5100000,
       'Runtime: Visible',
     ),
+    // An emitter keeps its volume after the chore, as in the game's own ones.
+    ('sound event emitter - volume', double _) => (
+      'float',
+      ResourceKind.agentProperties,
+      0x5080000,
+      'Sound Event Emitter - Volume',
+    ),
     _ => (null, null, 0, ''),
   };
   if (type == null || kind == null) {
@@ -212,8 +219,12 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     final target = c.track == ChoreChange.target;
     MapEntry<String, Control>? found;
     if (!target) {
+      // A track whose name the slice does not know has its symbol alone.
+      final crc = symbolOf(c.track);
       for (final e in r.controls.entries) {
-        if (e.value.name.toLowerCase() == c.track) found = e;
+        if (e.value.crc == crc || e.value.name.toLowerCase() == c.track) {
+          found = e;
+        }
       }
     }
     final had = target ? r.targetedBlocking : found?.value;
@@ -309,6 +320,7 @@ bool _own(ResourceData r) =>
 Object? _newValue(String type, Object now) => switch ((type, now)) {
   ('Transform', final ChorePlace p) => Trs(p.turn!, p.place!),
   ('float', double()) || ('bool', bool()) => now,
+  (final t, final String s) when t.startsWith('SoundEventName') => s,
   _ => null,
 };
 

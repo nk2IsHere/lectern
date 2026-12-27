@@ -102,6 +102,77 @@ void main() {
     expect(_keys(c)[1].$1, 2.5);
   });
 
+  test('a voice line, a sound and an event name of an emitter', () {
+    final c = ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          resource(
+            resName: symbolOf('367698203.lang'),
+            typeCrc: TypeCrc.languageRes,
+            values: [kv('float', 'LangRes Volume', const [])],
+          ),
+          resource(
+            resName: '2434899e155917dc',
+            typeCrc: TypeCrc.soundEvent,
+            values: [
+              kv('float', 'contribution', [sample(1.0, 0.5)]),
+            ],
+          ),
+          resource(
+            agentResource: true,
+            flags: 8,
+            values: [
+              kv(
+                'SoundEventName<0>',
+                symbolOf('Sound Event Emitter - Event Name'),
+                [sample(0.0, 'aaaa000000000001', 1)],
+              ),
+            ],
+          ),
+        ],
+        [
+          ('Hadrian', [0, 1]),
+          ('audio_emitter', [2]),
+        ],
+      ),
+    );
+    List<String> put(String who, String track, String keys) =>
+        applyChoreChanges(
+          c,
+          readModChores(
+            '- {chore: c.chore, $who, track: $track, keys: [$keys]}',
+            mod: 'fixes',
+          ),
+        );
+    List<Object?> values(int i) => [
+      for (final k in c.resources[i].controls.values.single.values.keys)
+        k.value,
+    ];
+    const zero = '{at: 0, now: 0, tangent: stepped}';
+    expect(put('clip: 367698203.lang', 'LangRes Volume', zero), isEmpty);
+    expect(values(0), [0.0]);
+    expect(
+      put(
+        'clip: 2434899e155917dc',
+        'contribution',
+        '{at: 1, was: 0.5, now: 1}',
+      ),
+      isEmpty,
+    );
+    expect(values(1), [1.0]);
+    expect(
+      put(
+        'agent: audio_emitter',
+        'Sound Event Emitter - Event Name',
+        '{at: 2, now: bbbb000000000002, tangent: stepped}',
+      ),
+      isEmpty,
+    );
+    expect(values(2), ['aaaa000000000001', 'bbbb000000000002']);
+  });
+
   test('new keys alone make a track for an agent without one', () {
     final c = _chore();
     List<String> own(String who, String track, String keys) =>
@@ -133,6 +204,9 @@ void main() {
       [for (final a in c.agents) (a.name, a.resources.length)],
       [('Jesse', 2), ('Petra', 1), ('obj_Sword', 1)],
     );
+    const quiet = 'Sound Event Emitter - Volume';
+    expect(own('sfx', quiet, '{at: 0, now: 0, tangent: stepped}'), isEmpty);
+    expect(c.resources.last.controls[quiet]!.floats!.valueAt(0), 0);
     expect(
       own('Petra', 'Fog', '{at: 0, now: 1, tangent: stepped}').single,
       contains('no new track fog'),

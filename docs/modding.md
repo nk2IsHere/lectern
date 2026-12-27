@@ -565,7 +565,8 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 A value is a number, `true` or `false`, a text or a place. A place has the position as `place` with three numbers and the
 rotation as `turn` with the four numbers of a quaternion, x, y, z and w. One of the two can be left out and then stays as
 it is. A change without `was` makes a new key and needs `now` and `tangent`. New keys alone also give an agent the track
-`absoluteNode` or `"Runtime: Visible"` in a chore that has none for it.
+`absoluteNode`, `"Runtime: Visible"` or `Sound Event Emitter - Volume` in a chore that has none for it. A sound in the
+track `Sound Event Emitter - Event Name` is a text of 16 digits.
 
 - All keys of a change apply or none. A change whose chore, track or key has another form than the file says is left out
   with a line in the log. The scene then plays as the game has it.

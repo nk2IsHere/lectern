@@ -403,3 +403,33 @@
   reason: As for the male Jesse, at the times of this copy.
   keys:
     - {at: 18.18969, was: 0, now: 1.13333}
+
+# Q-ep201-climb-effort-same-grunt. The male Jesse has one recording of this effort. The other sounds of the same kind
+# have about its loudness.
+- chore: env_caveWonders_choredMovement_keepClimbing_1.chore
+  for: ep201_male
+  agent: audio_eventEmitter_jesseNV
+  track: Sound Event Emitter - Event Name
+  reason: Four climbs in seven seconds have the same grunt. The second and the fourth get one of several takes
+    (NV_Jesse_Effort_Struggle_multi), the third the next stronger one (NV_Jesse_Effort_Medium).
+  keys:
+    - {at: 2.8, now: 3c176b3b54e3a8e4, tangent: stepped}
+    - {at: 4.35, now: 36cb4249cd432d9e, tangent: stepped}
+    - {at: 6.4, now: 3c176b3b54e3a8e4, tangent: stepped}
+
+# Q-ep201-statue-walk-line-dry
+- chore: env_seaTempleInterior_amb_statueWalk_1.chore
+  agent: audio_mixEvent_LANGSalt2
+  track: Sound Event Emitter - Play
+  reason: The room's echo on Jack's voice is off for most of the walk, while Jesse's voice has it.
+  keys:
+    - {at: 2.19408, was: false, now: true}
+
+# Q-ep201-cave-ambience-twice
+- chore: env_caveWonders_cs_waitALlama_1.chore
+  agent: audio_eventEmitter_cave_amb_2
+  track: Sound Event Emitter - Volume
+  reason: The sound of the cave from the scene before goes on under a second one of the same kind.
+  keys:
+    - {at: 1.047, now: 0.5, tangent: linear}
+    - {at: 2.047, now: 0, tangent: stepped}

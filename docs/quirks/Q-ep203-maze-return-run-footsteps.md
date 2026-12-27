@@ -17,3 +17,4 @@ The port's footsteps of that scene render through FMOD 1.09.04 and through the p
 
 **Patch idea.**
 Jesse's Footsteps2 volume 0.5 like the others'.
+The mod Original Game Fixes corrects it, in the return alone.
