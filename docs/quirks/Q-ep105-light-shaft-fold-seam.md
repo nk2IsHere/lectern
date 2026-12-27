@@ -1,7 +1,7 @@
 ---
 id: Q-ep105-light-shaft-fold-seam
 title: Light shafts show a bright seam where their folded ribbon turns toward the camera
-where: Ep105 adv_jungleFortress, overlapping light shafts
+where: Ep105 adv_jungleFortress, env_jungleFortress_cs_freewalkTimeOut_1 at 1 s
 kind: faithful
 added: 2026-10-29
 evidence: [ORACLE ep105 adv_jungleFortress light shafts]

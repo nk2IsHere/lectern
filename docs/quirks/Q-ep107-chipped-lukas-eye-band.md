@@ -15,4 +15,6 @@ His eye darts (`lukas_eyes_default`) still slide the eye texture, so a darker re
 Wine harness with the same texture, consecutive frames: the exe shows the same moving band.
 
 **Patch idea.**
-Stop the eye darts while chipped, or use a chipped eye texture without the pupil band.
+Not in Original Game Fixes, as it is the look of the chipped eyes. `skM1_lukasChipped` paints the iris bright red and the
+white of the eye dark red. The dark bands beside the iris are the white, and they move with the glance as in every
+character's eyes. [LOCAL textures]

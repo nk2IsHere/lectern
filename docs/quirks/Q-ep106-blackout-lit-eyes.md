@@ -16,4 +16,6 @@ Seen in `cs_torqueDawgDies_7` at 3.12 s, `env_creepyMansionInterior_dinner_cs_di
 Wine oracle at the same chore times, after the debug start's fade-in: green eye (7, 35, 15) and white eye 174 against the port's (7, 38, 16) and 176 in `cs_torqueDawgDies_7`; iris (8, 44, 18) and socket (40, 18, 19) against the port's (9, 48, 19) and (40, 20, 20) in `clues2_cs_Enter_2`.
 
 **Patch idea.**
-Hide or darken the eyes in blackout shots (for example key the eye meshes' light with the rig), or give them a deliberate glow.
+Not in Original Game Fixes, as the artists meant it. In a blackout the game gives each character a texture of its own,
+such as `skM1_jesseBlackout`, which is black all over but for the eyes in their colours. All sets of the character have
+the same light. [LOCAL textures]
