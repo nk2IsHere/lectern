@@ -372,8 +372,16 @@ void main() {
     // The mod's folder is part of the release and nothing is written there.
     expect(PlayerMods.all().last.data, '$root/player/.data/fixes.json');
     // It is there before the player adds a first mod, and gone without mods.
+    write(
+      'mods/extras/metadata.yml',
+      'title: E\napi: 1\non: false\ndependencies: [s1]\n',
+    );
     PlayerMods.root = '$root/none';
-    expect(all(), [('fixes', true, true)]);
+    expect(all(), [('extras', false, true), ('fixes', true, true)]);
+    PlayerMods.setOn('fixes', false);
+    expect(all(), [('extras', false, true), ('fixes', false, true)]);
+    PlayerMods.setOn('extras', true);
+    expect(all(), [('extras', true, true), ('fixes', false, true)]);
     PlayerMods.root = null;
     expect(all(), isEmpty);
   });

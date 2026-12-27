@@ -53,8 +53,9 @@ final class PlayerMod {
   /// The mod's switch in `mods.json`.
   final bool on;
 
-  /// True for a mod that comes with Lectern. It is on until the player turns
-  /// it off and applies below the mods that the player added.
+  /// True for a mod that comes with Lectern. It is on from the start unless its
+  /// `metadata.yml` has `on: false` and applies below the mods that the player
+  /// added.
   final bool shipped;
 
   /// The value of every option by its id, a bool, a String or a double.
@@ -308,7 +309,10 @@ abstract final class PlayerMods {
       for (final name in dirs.keys.toList()..sort())
         _readSafe(dirs[name]!, const {}),
       for (final MapEntry(:key, :value) in ours.entries)
-        _readSafe(value, {'on': true, ...?states[key]}, shipped: true),
+        _readSafe(value, {
+          'on': SliceOverlays.metadataOf(value)?['on'] != false,
+          ...?states[key],
+        }, shipped: true),
     ];
   }
 

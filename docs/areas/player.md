@@ -971,9 +971,9 @@ last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRang
 
 The tab Mods ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) has Add a Mod, Get Help and a row for
 each mod of the player's mods folder ([pipeline](pipeline.md) "The player's mods") in the player's order. The mod at the
-top wins where two mods change the same thing. Under the heading Comes with Lectern follow our own mods, such as
-Original Game Fixes, which are on from the start. They have the same switch and page, and Move Up, Move Down and Remove
-are grey there. A mod's row has a switch, a yellow word for a mod that has a problem and
+top wins where two mods change the same thing. Under the heading Comes with Lectern follow our own mods, Original
+Game Fixes, which is on from the start, and Story Mode Extras, which is off. They have the same switch and page, and
+Move Up, Move Down and Remove are grey there. A mod's row has a switch, a yellow word for a mod that has a problem and
 a chevron. Enter, a pad's A or a click on the row opens the mod's page, left, right and a click on the box switch the
 mod (`UiSettingCheck.onOpen`). The panel shows the author, the version, the description, the seasons and the state, On,
 Off, Needs a newer Lectern, Not for the installed seasons or Stopped with the reason. The mod's page has the rows of its
