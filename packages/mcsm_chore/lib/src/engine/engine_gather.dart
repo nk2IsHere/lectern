@@ -254,6 +254,12 @@ extension _ChoreGather on ChoreEngine {
     final bindings = ai.bindings;
     for (var oi = 0; oi < order.length; oi++) {
       final b = bindings[order[oi]];
+      if (_wantValues && b.nested != null) {
+        if (!b.updated || b.contribution < 1e-5) {
+          _holdNested(ai, b, layer, agentDrops);
+          continue;
+        }
+      }
       // A resource whose chore has not updated it yet (played after this
       // frame's chore update, e.g. a WalkAnimator idle a key callback
       // starts) adds nothing: its controller's defaults (contribution 1,

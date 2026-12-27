@@ -367,6 +367,62 @@ extension ChoreEngineFinish on ChoreEngine {
     return out;
   }
 
+  /// Holds the transient keys of the chore that [b] nests while [b] gives
+  /// nothing. The keys are registered at the play of the root chore and stay
+  /// until it goes. The bottle of Ep101's `cs_fancyPotion_7`
+  /// takes its Location Info again at the end of the chore, from a key that
+  /// an earlier cut of the master cut registered [ORACLE ep101 Backstage
+  /// cs_fancyPotion_7].
+  void _holdNested(
+    ChoreAgentInst ai,
+    ResourceBinding b,
+    _Layer layer,
+    bool agentDrops,
+  ) {
+    final sets = b.nestedKeys ??= _newNestedKeys(ai, b, agentDrops);
+    for (var i = 0; i < sets.length; i++) {
+      layer.addHeld(sets[i]);
+    }
+  }
+
+  // alloc-cold: once per nested chore of an instance
+  List<Set<String>> _newNestedKeys(
+    ChoreAgentInst ai,
+    ResourceBinding b,
+    bool agentDrops,
+  ) {
+    final r = b.resource, out = <Set<String>>[];
+    if (r.groupInclude.isNotEmpty &&
+        !groupFilterIncludesNonSkeleton &&
+        ai.agent.flags & 2 == 0) {
+      return out;
+    }
+    final dropLocation = agentDrops || r.flags & 1 != 0;
+    for (final n in b.nested!.agents) {
+      final keys = {
+        for (final k in _transientKeys(n))
+          if (!dropLocation || !_isLocationKey(k)) k,
+      };
+      if (keys.isNotEmpty) out.add(keys);
+      for (final nb in n.bindings) {
+        if (nb.nested == null) continue;
+        for (final keys in _newNestedKeys(n, nb, n.agent.flags & 1 != 0)) {
+          final kept = {
+            for (final k in keys)
+              if (!dropLocation || !_isLocationKey(k)) k,
+          };
+          if (kept.isNotEmpty) out.add(kept);
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Whether [key] is the Location Info key by its name or its Symbol, which
+  /// stands for a name that the data does not resolve.
+  bool _isLocationKey(String key) =>
+      key.startsWith(_locationKey) || key == ChoreEngine._locationInfo;
+
   /// The kind-5 transient (0x100000) keys AddAnimation registers
   /// for [ai] when its chore plays, by name.
   Set<String> transientKeysOf(ChoreAgentInst ai) => _transientKeys(ai);

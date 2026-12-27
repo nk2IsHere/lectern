@@ -54,6 +54,9 @@ class ResourceBinding {
   Object? mask, maskSkeleton;
   bool maskMade = false;
 
+  /// The transient keys of the chore that it nests. Kept by the engine.
+  List<Set<String>>? nestedKeys;
+
   /// Its animation's clip for the skeleton [clipStem], found at the engine's
   /// clip epoch [clipAt]. Kept by the engine.
   Clip? clip;

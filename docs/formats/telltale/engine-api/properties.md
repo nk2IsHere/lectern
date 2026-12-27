@@ -96,6 +96,11 @@ The frame steps and flushes named here (flush #1 to #6, frame step 9 and 10) are
 - Ep105 New World Return: `env_newWorld_return_cs_chickenCrossing_10` has an empty transient "Scene: Location Info" on `obj_crownBenedict`, while its nested clip's persistent keys attach the crown to Isa (8.0 s) and detach it with an identity local transform (18.0 s).
   When the chore ends, the Location Info callback re-applies R's detached identity value and the crown goes to the scene origin, out of the shot, though "Runtime: Visible" is back to R's true.
   [ORACLE ep105 env_newWorld_return_cs_chickenCrossing_10]
+- The keys of a nested chore or of a cut of a master cut count from the play of the root chore to its end, also while the cut's own contribution is 0.
+  Ep101 `env_townFairHallBackstage_cs_fancyPotion_7` registers a transient "Scene: Location Info" on `obj_bottleIvorBad` in its cut "Grab Bad Potion" (6.43 to 7.28 s of 11.23 s).
+  The bottle is at (−19.574, 1.002, 0.282) up to the last frame of the chore, where the cut "restage" places it, and at (−19.217, 1.002, 0.044) from the next frame on, the `mInitialLocalTransform` of the persistent key at 7.33 s in R.
+  A `ControllerKill` at 10 s gives the same place. [ORACLE ep101 Backstage cs_fancyPotion_7]
+  43 chores of S1 and 10 of S2 have such a key in a cut and not in the chore that plays. [LOCAL]
 - AddAnimation skips the transient keys the agent's props don't define (0x95ffc0): they get no E key, no base write and no removal callback. [EXE 0x95ffc0]
 
 ### A transient Location Info value first captures the agent's placement into R [EXE 0x960164–0x96026f, 0x4d6b80, 0x6d8ce0, 0x4d6b00]
