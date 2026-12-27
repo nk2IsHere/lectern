@@ -196,6 +196,11 @@ void main() {
     expect(cards.indexOf('ep201_male'), cards.indexOf('ep108_male') + 1);
     expect(cards, isNot(contains('adv_forestTreehouse')));
     expect(cards.last, 'ep205_male');
+    // The row opens at the episode that the saves of the data folder have as
+    // the last one played.
+    while (carousel.index > 0) {
+      await key0(LogicalKeyboardKey.arrowLeft);
+    }
     // The arrow buttons at the row's ends: the left one takes no click at
     // the first card, the right one moves the selection a card.
     final arrows = find.byType(UiStripArrow);
