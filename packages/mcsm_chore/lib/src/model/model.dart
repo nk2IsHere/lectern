@@ -6,6 +6,7 @@ import '../clip/quat.dart';
 import '../clip/skeleton_pose.dart';
 import '../mix/path_blocking.dart';
 import '../slice/json_scan.dart';
+import 'clip_seams.dart';
 import 'curve.dart';
 import 'symbol.dart';
 
@@ -594,6 +595,7 @@ List<double> _doubles(Object? v) =>
 class ChoreData {
   ChoreData._(this.name, this.flags, this.length, this.resources, this.agents)
     : fileLength = length {
+    holdClipSeams(resources, [for (final a in agents) a.resources]);
     for (final r in resources) {
       r.embeddedChore?.owner = this;
     }

@@ -87,6 +87,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 
 - Chores instance per chore agent; nested chores per (agent, resource) with remap or `default`; master cuts play;
   voice lines run at priority 10000.
+- A clip that ends within a millisecond of the start of the agent's next clip counts until that one has its whole weight
+  (`model/clip_seams.dart`), as a step of 1/60 s would meet the seam between them
+  ([quirk](../quirks/Q-anim-blocking-gap-pops.md)).
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
