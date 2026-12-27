@@ -644,7 +644,8 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   Refresh button and S1's Ep101 shows the offline popup where GameApp.exe shows the stats over the 3D cube
   ([presentation](../formats/telltale/presentation.md)). The port's stand-ins for the network state
   (`MenuUtils_PlatformIsConnectedToInternet` and Menu_Stats' online checks) take another branch; a fix moves logic and
-  the corpus.
+  the corpus. The UI mod leaves both offline pages out (`scripts/Menu_EndEpisode.lua` of each season): S1 goes on to its
+  credits, S2 keeps the Continue button beside them and goes on when they end. A game without the mod shows them.
 - `PathAgentFacePos` as a level FacePoint ([walking](../formats/telltale/engine-api/walking.md) "Pathing"), not checked against the exe at Ep101 Backstage after `use_axel_1` (the oracle was not run there): the port keeps a pitch of about 2° after the roll goes, which falls under 1° as Jesse turns, by the traced rule.
 - The main menu's key art (`ui_keyArt`, a 3D scene with characters, lights and bokeh in both seasons) stays with the
   renderer when an episode's own main menu opens it.

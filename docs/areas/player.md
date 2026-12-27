@@ -1414,7 +1414,7 @@ The pause menu's Developer button opens the developer page. The page (`realtime/
 The F1 panel holds pause, step, speed, skip, restart at, god mode (no combat damage or stamina loss; it turns the
 autopilot on), the autopilot, Render Quality, S2's graphics options, the frame graph and the tracer and the game state
 (scenes, chores, agents, Lua threads, dialogs, choices, facts). The live autopilot also clicks through an episode's end
-(S1's offline stats popup, S2's end stats once the closing credits end), which takes a run of the main menu on into the
+(S2's Continue once the closing credits end, and S1's offline stats popup without the UI mod), which takes a run of the main menu on into the
 next episode. The other tools write into the run's folder ([dumps](../formats/port/dumps.md)):
 
 - F12: `screenshot.png`, `state.json`, `route.jsonl`, a README with the reproduce command and the window's last eight
