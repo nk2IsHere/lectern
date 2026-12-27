@@ -17,3 +17,4 @@ Exe harness at `use_maya_2` 4.19 s: camera forward (−0.367, 0.929), right (−
 
 **Patch idea.**
 Measure the stick against the path's on-screen direction, or widen the tolerance, so a held direction keeps Jesse moving through the turns.
+The mod Original Game Fixes corrects it.

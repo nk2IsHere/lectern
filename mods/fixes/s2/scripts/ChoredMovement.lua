@@ -1,2 +1,3 @@
 local PrismUI, Mod = ...
 Mod.Require("climb.lua")
+Mod.Require("path.lua")

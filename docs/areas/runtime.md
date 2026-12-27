@@ -106,6 +106,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`).
+- The Lua of Original Game Fixes for the controls has its tests in `fixes_controls_test.dart`:
+  - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
+  - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
