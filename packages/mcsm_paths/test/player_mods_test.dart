@@ -365,6 +365,10 @@ void main() {
     PlayerMods.setOn('fixes', false);
     expect(all().last, ('fixes', false, true));
     expect(PlayerMods.active(ep), isEmpty);
+    expect(PlayerMods.all().last.hasLua(ep), isFalse);
+    write('mods/fixes/s1/scripts/Menu.lua', '');
+    PlayerMods.forget();
+    expect(PlayerMods.all().last.hasLua(ep), isTrue);
     // The mod's folder is part of the release and nothing is written there.
     expect(PlayerMods.all().last.data, '$root/player/.data/fixes.json');
     // It is there before the player adds a first mod, and gone without mods.

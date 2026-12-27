@@ -482,7 +482,7 @@ it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed
 A mod of the same form can come with Lectern. It is a folder in the repository's `mods/` whose `metadata.yml` has the
 `api` number, such as `mods/fixes`, and the release holds it with the others there. `PlayerMods.all` gives these mods
 (`PlayerMod.shipped`) after those of the player, on until the player turns them off. They need no pointer in the game
-folder and hold no Lua. Without a `root` they do not apply either, and thus no tool, test and gate has them.
+folder. Without a `root` they do not apply either, and thus no tool, test and gate has them.
 
 | file in the mods folder | content |
 |---|---|

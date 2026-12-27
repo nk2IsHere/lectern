@@ -74,10 +74,10 @@ class _ModNoticeState extends State<ModNotice>
   void initState() {
     super.initState();
     _seen = List.filled(widget.uis.length, -1);
-    // A mod that comes with Lectern has no Lua that can fail.
+    // Nothing can fail in a mod of ours that has data alone.
     _mods = {
       for (final m in PlayerMods.active(widget.slice))
-        if (!m.shipped) m.id: m,
+        if (!m.shipped || m.hasLua(widget.slice)) m.id: m,
     };
     _ticker = createTicker(_tick);
     if (_mods.isNotEmpty) _ticker.start();

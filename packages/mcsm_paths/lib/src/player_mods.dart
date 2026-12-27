@@ -54,7 +54,7 @@ final class PlayerMod {
   final bool on;
 
   /// True for a mod that comes with Lectern. It is on until the player turns
-  /// it off, applies below the mods that the player added and has no Lua.
+  /// it off and applies below the mods that the player added.
   final bool shipped;
 
   /// The value of every option by its id, a bool, a String or a double.
@@ -118,6 +118,11 @@ final class PlayerMod {
     }
     return [for (final k in out.keys.toList()..sort()) out[k]!];
   }
+
+  // alloc-cold: once per session.
+  /// Whether the mod has Lua that runs in the game of [slice].
+  bool hasLua(String slice) =>
+      file(slice, 'init.lua') != null || list(slice, 'scripts').isNotEmpty;
 
   List<String> _folders(String slice) => [
     for (final n in SliceOverlays.of(slice).stackNames)
