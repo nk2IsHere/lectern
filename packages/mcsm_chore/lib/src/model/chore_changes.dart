@@ -208,9 +208,7 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
   for (final (i, r) in chore.resources.indexed) {
     if (r.embeddedChore case final e?) why = _find(e, c, fits) ?? why;
     if (mine != null && !mine.contains(i)) continue;
-    if (c.resource == null ? !_own(r) : r.name?.toLowerCase() != c.resource) {
-      continue;
-    }
+    if (c.resource == null ? !_own(r) : !_named(r, c.resource!)) continue;
     final target = c.track == ChoreChange.target;
     MapEntry<String, Control>? found;
     if (!target) {
@@ -234,6 +232,13 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     });
   }
   return why;
+}
+
+/// Whether [r] is the one that a record calls [name], a file, a voice line such
+/// as `367698203.lang` or the 16 digits of a sound event.
+bool _named(ResourceData r, String name) {
+  if (r.name case final own?) return own.toLowerCase() == name;
+  return r.nameCrc == name || r.nameCrc == symbolOf(name);
 }
 
 /// Whether [r] holds an agent's own tracks and plays no file.

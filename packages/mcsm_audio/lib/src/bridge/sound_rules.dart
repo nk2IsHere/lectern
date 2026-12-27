@@ -43,18 +43,23 @@ SetVolume channelVolume(int id, double volume) =>
 /// sets `Stop Trigger` to 1 when the event has it and [trigger] is true, else
 /// it stops with fade-out. [immediate] stops it at once and never through
 /// `Stop Trigger`, as Minecraft2.exe does (formats/s2/sound-frame.md "Stops
-/// and start positions").
-StopEvent stopChannel(int id, {bool immediate = false, bool trigger = true}) =>
-    StopEvent(
-      id,
-      fade: !immediate,
-      viaParameter: immediate || !trigger ? null : stopTrigger,
-      keepTail: channelTail,
-    );
+/// and start positions"). [tail] is the seconds left under which it rings out,
+/// more than the exe's with the mod Original Game Fixes alone.
+StopEvent stopChannel(
+  int id, {
+  bool immediate = false,
+  bool trigger = true,
+  double tail = channelTail,
+}) => StopEvent(
+  id,
+  fade: !immediate,
+  viaParameter: immediate || !trigger ? null : stopTrigger,
+  keepTail: tail,
+);
 
 /// [c] is a channel stop of [stopChannel].
 bool isChannelStop(StopEvent c) =>
-    c.keepTail == channelTail &&
+    c.keepTail != null &&
     (c.viaParameter == null || (c.fade && c.viaParameter == stopTrigger));
 
 /// The bridge's stop of a channel of [d]. An event that loops and whose
@@ -62,8 +67,17 @@ bool isChannelStop(StopEvent c) =>
 /// parameter. [INF] from S1's `mus_PreviouslyOn` (Ep102 to Ep108), which
 /// loops without reading the `Stop Trigger` it declares while the exe ends
 /// it. The oracle check is pending (areas/audio.md, open items).
-StopEvent stopChannelOf(int id, EventDef d, {bool immediate = false}) =>
-    stopChannel(id, immediate: immediate, trigger: stopsByTrigger(d));
+StopEvent stopChannelOf(
+  int id,
+  EventDef d, {
+  bool immediate = false,
+  double tail = channelTail,
+}) => stopChannel(
+  id,
+  immediate: immediate,
+  trigger: stopsByTrigger(d),
+  tail: tail,
+);
 
 final _stopsByTrigger = Expando<bool>();
 

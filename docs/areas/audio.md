@@ -51,6 +51,11 @@ auto-distance parameters, rolloffs, extent and panning follow 1.06 ([fmod-runtim
 without a Dialog Event plays its voice through the low-level path on `bus:/Voice`. Music drifts between scenes on
 `SoundStartMusicDriftForSceneChange` and picture and sound switch together at scene changes.
 
+With the mod Original Game Fixes the sounds of a chore do not break off as the chore ends (`bridge_rests.dart`). A sound
+with less than 2 s left plays out, an event with a release of its own takes it, a longer sound fades in 0.4 s and music
+in 1.5 s. A voice line that the mod gave its whole recording plays out up to 0.8 s, and the next line of its speaker ends
+it. Mix events, snapshots, `Stop Trigger` in S1 and all other stops stay the exe's.
+
 ### The event player and mixer (FMOD's side)
 
 Events resolve to timelines, parameter sheets, instruments and samples. Automation, modulators, transitions, scatterers,
@@ -131,6 +136,11 @@ PipeWire's pulse server also serves, or ALSA's default device when no PulseAudio
 until a sink of that name is back.
 
 ### Extra banks
+
+`SliceAudio` loads the events that a mod's `borrow.yml` takes from banks of other episodes ([guide](../modding.md)
+"Borrow"), after the slice's banks and with these events alone. They feed the buses of the season's own mixer. The mod
+Original Game Fixes borrows 367 sounds that scenes ask for in vain, most of them in the recaps
+([quirk](../quirks/Q-audio-events-outside-episode-banks.md)). The isolates of the output get the mods with a `SliceSeed`.
 
 `SliceAudio.load(slice, extraBanks: [...])` loads bank folders of any overlay after the slice's banks, each under its
 overlay and its own name, such as `s2 Common`, which keeps its waveforms' keys apart from those of the slice's bank of

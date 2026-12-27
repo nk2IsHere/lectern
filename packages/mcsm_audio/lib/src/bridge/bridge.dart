@@ -13,6 +13,7 @@ import 'sound_rules.dart';
 part 'bridge_ahead.dart';
 part 'bridge_chores.dart';
 part 'bridge_frame.dart';
+part 'bridge_rests.dart';
 part 'bridge_sources.dart';
 part 'bridge_space.dart';
 part 'bridge_types.dart';
@@ -313,6 +314,7 @@ class AudioBridge {
     _last = r.f64OrNull();
     _dt = r.f64();
     _watched.clear();
+    _rests.clear();
     for (var i = r.uint(); i > 0; i--) {
       final b = r.ref<ResourceBinding>();
       final w = _Watch(b);
@@ -570,7 +572,7 @@ class AudioBridge {
 
   // --- chore sounds (§2–4) ---------------------------------------------------
 
-  void _stop(_Channel? ch, double now) {
+  void _stop(_Channel? ch, double now, {double tail = channelTail}) {
     if (ch == null || ch.silent) return;
     sink.command(
       ch.snapshot
@@ -579,10 +581,15 @@ class AudioBridge {
               ch.id,
               ch.def,
               immediate: rt.engine.rules.immediateStops,
+              tail: tail,
             ),
       at: now,
     );
   }
+
+  /// The last lines that play on after their chore, by the agent that speaks.
+  /// A snapshot leaves them out.
+  final _rests = <String, _Channel>{};
 
   static List<String> _symbolSet(Object? v) => [
     for (final e in (v as List? ?? const []))

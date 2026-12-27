@@ -10,6 +10,7 @@ import 'chore_changes.dart';
 import 'chore_fixes.dart';
 import 'clip_seams.dart';
 import 'curve.dart';
+import 'line_fixes.dart' show lineOverlap;
 import 'symbol.dart';
 
 part 'model_parse.dart';
@@ -409,7 +410,40 @@ class ResourceData {
     this.propertyParents = const [],
     this.poses = const [],
     this.paths = const [],
+    this.playsOut = false,
   });
+
+  // alloc-cold: a chore's load with the mod Original Game Fixes.
+  /// This sound with another [length], [blocks] and [controls]. Its rest plays
+  /// out when its chore ends ([playsOut]).
+  ResourceData timed({
+    required double length,
+    required List<(double, double)> blocks,
+    required Map<String, Control> controls,
+  }) => ResourceData(
+    nameCrc: nameCrc,
+    name: name,
+    file: file,
+    handleCrc: handleCrc,
+    typeCrc: typeCrc,
+    kind: kind,
+    resLength: length,
+    priority: priority,
+    flags: flags,
+    enabled: enabled,
+    embedded: embedded,
+    embeddedChore: embeddedChore,
+    groupInclude: groupInclude,
+    controls: controls,
+    properties: properties,
+    blocks: blocks,
+    targetedBlocking: targetedBlocking,
+    targetingNames: targetingNames,
+    propertyParents: propertyParents,
+    poses: poses,
+    paths: paths,
+    playsOut: true,
+  );
 
   final String nameCrc;
   final String? name, file, typeCrc;
@@ -468,6 +502,10 @@ class ResourceData {
   /// `mBlocks` as (mStartTime, mEndTime) in chore time: when a sound resource
   /// triggers.
   final List<(double, double)> blocks;
+
+  /// Whether the end of the chore leaves the last part of the sound playing,
+  /// up to [lineOverlap] seconds. No sound of the game has it.
+  final bool playsOut;
 
   /// Each control value's `GetMaxTime`: a keyframed value's last sample time,
   /// 0 without samples (also a CompressedPathBlockingValue's base samples); a

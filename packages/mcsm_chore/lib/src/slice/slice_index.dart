@@ -12,10 +12,12 @@ import 'package:vector_math/vector_math.dart';
 import '../clip/clip.dart';
 import '../mix/mixer.dart';
 import '../model/chore_changes.dart';
+import '../model/line_fixes.dart';
 import '../model/model.dart';
 import '../model/symbol.dart';
 import 'json_scan.dart';
 import 'mapped_file.dart';
+import 'voice_seconds.dart';
 
 part 'slice_by_entry.dart';
 part 'slice_cache.dart';
@@ -640,13 +642,13 @@ class SliceIndex {
   // alloc-cold: a chore's first ask, or one asked again after it went.
   ChoreData? _parseChore(String file, String key) => _timed('chore', key, () {
     if (_runHere<ChoreData>('chore $key') case (:final value)) {
-      if (value != null) _noteLeftOut(value);
+      if (value != null) _landed(value);
       return value;
     }
     final f = _find('json/chore', '$file.json');
     if (f == null) return null;
     final chore = ChoreData.load(f, changes: _changes[key], fixes: fixes);
-    _noteLeftOut(chore);
+    _landed(chore);
     return chore;
   });
 
@@ -677,7 +679,11 @@ class SliceIndex {
   }
 
   // alloc-cold: a chore's load.
-  void _noteLeftOut(ChoreData chore) => chore.leftOut.forEach(_logOnce);
+  /// Finishes [chore], just parsed here or on a worker.
+  void _landed(ChoreData chore) {
+    chore.leftOut.forEach(_logOnce);
+    if (fixes) giveLinesTheirRecordings(chore, _spokenSeconds);
+  }
 
   /// The chore file whose master cut is named [name], else null. A master
   /// cut is an embedded chore (`Chore::GetMasterCut`): the exe plays it for
