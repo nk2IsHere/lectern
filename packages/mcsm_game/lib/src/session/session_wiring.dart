@@ -341,18 +341,26 @@ extension GameSessionCuts on GameSession {
   /// switches of all other chores, such as flowing water, belong to no cut.
   double _lateSwitch(double within) {
     var most = 0.0;
-    void visit(ChoreInst i) {
+    // The chore's clock goes from its time now to [end] meanwhile.
+    void visit(ChoreInst i, double end) {
       final now = i.controller.time, times = i.data.switches;
+      if (end <= now) return;
       for (var k = times.length - 1; k >= 0 && times[k] > now + 1e-4; k--) {
-        final after = times[k] - now;
-        if (after > within) continue;
+        if (times[k] > end) continue;
+        final after = within * (times[k] - now) / (end - now);
         if (after > most) most = after;
         break;
       }
       for (final a in i.agents) {
         for (final b in a.bindings) {
-          final n = b.nested;
-          if (n != null && b.contribution > 0) visit(n);
+          final n = b.nested, clock = b.timeCurve;
+          if (n == null || b.contribution <= 0) continue;
+          visit(
+            n,
+            b.timeSynced || clock == null
+                ? end
+                : clock.evalFloat(end) * n.controller.length,
+          );
         }
       }
     }
@@ -360,7 +368,8 @@ extension GameSessionCuts on GameSession {
     final scene = scenes.bottomScene?.name.toLowerCase();
     if (scene == null) return 0;
     for (final i in runtime.engine.playing) {
-      if (GameSession._bindsAgent(i, scene, 0)) visit(i);
+      if (!GameSession._bindsAgent(i, scene, 0)) continue;
+      visit(i, i.controller.time + within);
     }
     return most;
   }
