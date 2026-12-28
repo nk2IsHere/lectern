@@ -72,6 +72,62 @@ void main() {
     );
   }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 
+  test('a copy of a playthrough goes on from a save that the game wrote '
+      'over', () async {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    GameSession session() =>
+        GameSession(_slice, timeSeed: fixedTimeSeed, store: UserStore(dir.path))
+          ..controls.focused = true;
+    final a = session()..bootEpisode('Minecraft101');
+    void play(GameSession s, double to) {
+      while (s.runtime.time < to) {
+        s.tick(1 / 30);
+      }
+    }
+
+    // The game's own checkpoint, whose dialog the save only names.
+    void saveAgain(GameSession s) => s.lua.sm.doString(
+      'ThreadStart(function() SaveLoad_Checkpoint("again.dlog", "1") end)',
+    );
+    play(a, 5);
+    saveAgain(a);
+    play(a, 8);
+    const slot = 'saveslot1.bundle';
+    for (var i = 0; i < 100 && slotSaves(dir.path, slot).length < 2; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    final saves = slotSaves(dir.path, slot);
+    expect(saves.keys, unorderedEquals([1, 2]));
+    expect(saves[1]!.bundle, isNull);
+    expect(saves[2]!.bundle, '_saveslot1_autosave.bundle');
+
+    String text(String name) =>
+        File(UserStore.bundlePath(dir.path, name)).readAsStringSync();
+    final before = text(slot);
+    final save = copyPlaythrough(
+      dir.path,
+      from: slot,
+      to: 'saveslot2.bundle',
+      save: 1,
+    );
+    expect(save, '_saveslot2_autosave.bundle');
+    expect(text(slot), before);
+    expect(slotSaves(dir.path, 'saveslot2.bundle').keys, [1]);
+    final b = session();
+    b.bootSlot = 'saveslot2.bundle';
+    expect(b.bootContinue('Minecraft101', save: save), isTrue);
+    play(b, b.runtime.time + 0.5);
+    expect(q(b, 'Game_GetLoaded()'), 'true');
+    expect(q(b, 'SaveLoad_GetSlotValue("Latest Serial")'), '1');
+    expect(b.saveSlot, 'saveslot2.bundle');
+    // It saves in its own slot.
+    saveAgain(b);
+    play(b, b.runtime.time + 3);
+    expect(q(b, 'SaveLoad_GetSlotValue("Latest Serial")'), '2');
+    expect(text(slot), before);
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
+
   test('continue with an empty store starts a new game', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
     addTearDown(() => dir.deleteSync(recursive: true));
