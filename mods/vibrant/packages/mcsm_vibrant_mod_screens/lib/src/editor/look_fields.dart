@@ -603,8 +603,9 @@ const lookFields = <LookField>[
   NumberField(
     'relight.warmth',
     'Warm Lamps',
-    'How much of the baked light counts as lamps by its warm hue.',
+    'The strength of the baked light that is warm like that of lamps.',
     use: _baked,
+    most: 5,
     standard: 0.5,
   ),
   NumberField(
