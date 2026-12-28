@@ -173,6 +173,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     ten of them. A race has about 30 prompts. Each one that fails costs a heart, the crevice and the two gladiators as
     well. The last one calls the game's `Death`, and the race goes on from its checkpoint with ten hearts. A fall into
     the lava is a death of the game and takes all of them. Their test is `extras_hearts_test.dart`.
+  - `s1/scripts/WitherstormInterior.lua` makes an agent of `struggle.prop` and starts the game's own struggle with it for
+    two shots of Reuben's sacrifice. It follows the time of the scene's chore, lowers the most that the meter can show in
+    the last 0.8 s and ends the struggle as Reuben falls. The test of the prompts is `extras_prompts_test.dart`.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
