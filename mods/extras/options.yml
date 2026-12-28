@@ -43,3 +43,13 @@
   description: With the mouse, a click on the red spot of the big ghast in the prison maze counts like the key.
   kind: toggle
   default: false
+- id: race_hearts
+  label: Lava Race Hearts
+  description: Jesse has ten hearts in the lava race. Each missed prompt costs one, and without hearts the race is lost.
+  kind: toggle
+  default: false
+- id: respawn_hearts
+  label: Hearts After the Respawn
+  description: Jesse's hearts stay in view in the battle of the walls after the respawn.
+  kind: toggle
+  default: false

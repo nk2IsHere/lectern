@@ -167,6 +167,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of the statue is the same as without the option, and the later scenes put it on their own pads.
   - `weak_spot.lua` puts a target on the red spot of Ep203's big ghast and lists it before the key in the prompt, for the
     mouse alone. Each prompt of a list counts.
+  - `hearts.lua` shows the hearts of the fights in scenes where the game has none. It writes them into the transient
+    properties of Jesse, which count above the game's own and are in no save. `s1/scripts/ArenaWalls.lua` keeps them in
+    view between the respawn and the next fight of the walls battle. `s1/scripts/ArenaLavaRace.lua` gives the lava race
+    ten of them. A race has about 30 prompts. Each one that fails costs a heart, the crevice and the two gladiators as
+    well. The last one calls the game's `Death`, and the race goes on from its checkpoint with ten hearts. A fall into
+    the lava is a death of the game and takes all of them. Their test is `extras_hearts_test.dart`.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
