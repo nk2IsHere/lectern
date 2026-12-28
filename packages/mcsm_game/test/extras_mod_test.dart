@@ -365,7 +365,7 @@ void main() {
     ]);
   });
 
-  test('Jesse looks into the camera, smirks and winks until the cut', () {
+  test('Jesse looks into the camera until the cut and is as before then', () {
     h.run('''
       local vector = {}
       function Vector(x) return setmetatable({ x = x }, vector) end
@@ -374,23 +374,35 @@ void main() {
       function vector.__mul(a, k) return Vector(a.x * k) end
       scene, time, held = "env_beaconTownTwisted_return_cs_finalChoice_28.chore", 8.8, nil
       places = { obj_lookAtJesseEyes = Vector(0), cam_cutsceneChore = Vector(4) }
-      clips, parent = {}, "obj_lookAtJesse"
+      clips, own, parent = {}, {}, "obj_lookAtJesse"
       function AgentExists(n) return places[n] ~= nil end
       function AgentCreate(n, _, at) places[n] = at end
       function AgentDestroy(n) places[n] = nil end
       function AgentAttach(_, to) parent = to end
+      function AgentAttachToNode() end
       function AgentGetScene() return "scene" end
       function AgentGetWorldPos(n) return places[n] end
       function AgentSetWorldPos(n, at) places[n] = at end
       function AgentSetPos() end
+      function AgentSetRot() end
+      function AgentHide() end
+      function AgentIsHidden() return false end
+      function AgentSetProperty() end
+      function AgentGetProperties() return {} end
+      function AgentGetTransientProperties() return own end
+      function PropertyGet() return 0 end
+      function PropertyCreate(p, k, _, v) p[k] = v end
+      function PropertyRemove(p, k) p[k] = nil end
+      function ShaderOverrideTexture() end
+      function Color(...) return { ... } end
       function PlayAnimation(_, file)
         -- The wink is a clip of another episode.
-        if file:find("blink") and not wink then return end
+        if file:find("blinkRight") and not wink then return end
         clips[file] = 0
         return file
       end
       function ControllerSetContribution(c, part) clips[c] = part end
-      function ControllerSetTimePercent() end
+      function ControllerSetTimePercent(c, part) assert(part >= 0 and part <= 1) end
       function ControllerKill(c) clips[c] = nil end
       function ResourceGetName(v) return v end
       function DlgExchangeGetChore() return scene end
@@ -423,39 +435,35 @@ void main() {
         end
         for _, f in ipairs(after) do f() end
       end
-      local function part(name)
-        for file, value in pairs(clips) do if file:find(name) then return ("%.1f"):format(value) end end
-        return "-"
-      end
-      -- The eyes, the head, the smirk and the wink.
+      -- The parent of the eyes' target, the clips that count, the squares and the mouths that are set.
       function see(count)
         for _ = 1, count do frame() end
-        local eyes = places.obj_extraLook
-        rec(parent, eyes and ("%.1f"):format(eyes.x) or "-", part("lookRight"), part("Sarcastic"), part("blink"))
+        local playing, squares, mouths = 0, 0, 0
+        for _, part in pairs(clips) do if part > 0 then playing = playing + 1 end end
+        for name in pairs(places) do if name:find("Smile") then squares = squares + 1 end end
+        for _ in pairs(own) do mouths = mouths + 1 end
+        rec(parent, playing, squares, mouths)
       end
     ''');
     extra('s2/scripts/BeaconTownTwisted.lua');
-    const before = 'obj_lookAtJesse - - - -';
+    const before = 'obj_lookAtJesse 0 0 0';
     expect(run('begin() see(3)'), [before]);
     const on = 'threads, options.camera_look, held = {}, true, nil ';
+    // The parts come one by one: the breath and the head as it sinks, all
+    // but the wink after 1.5 seconds, and the wink after 1.8.
     expect(
-      run(
-        '$on wink, time = true, 8.65 begin() see(1) see(2) see(1) see(2) see(5) '
-        'see(2) see(12)',
-      ),
+      run('$on wink, time = true, 8.65 begin() see(3) see(6) see(8) see(3)'),
       [
-        before,
-        'obj_extraLook 4.0 0.0 0.0 0.0',
-        'obj_extraLook 4.0 0.3 0.0 0.0',
-        'obj_extraLook 4.0 0.8 0.8 0.0',
-        'obj_extraLook 4.0 0.8 1.0 0.2',
-        'obj_extraLook 4.0 0.8 1.0 1.0',
-        before,
+        'obj_extraLook 2 2 4',
+        'obj_extraLook 5 2 4',
+        'obj_extraLook 8 2 4',
+        'obj_extraLook 9 2 4',
       ],
     );
+    expect(run('see(20)'), [before]);
     // A game folder without Ep202 has no wink.
-    expect(run('$on wink, time = nil, 8.65 begin() see(10) see(20)'), [
-      'obj_extraLook 4.0 0.8 1.0 -',
+    expect(run('$on wink, time = nil, 8.65 begin() see(20) see(20)'), [
+      'obj_extraLook 8 2 4',
       before,
     ]);
   });

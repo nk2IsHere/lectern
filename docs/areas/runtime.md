@@ -183,9 +183,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     degrees beside the camera and the drawn pupils are 20 mm to its side, one for each degree. The eyes of Season Two
     follow `obj_lookAtJesseEyes` alone (`jesse_lookAt_eyes.chore`), and nothing turns the head there. The mood puts that
     agent onto its parent in each frame, and the look is solved before the scripts have their turn. The script gives it
-    a parent of our own and moves that one. The head, the smirk with a raised brow and the wink are clips of the game
-    above the priority of the scene. `ep205/borrow.yml` brings the wink from Ep202. The scene stops for 1.35 s before
-    the cut. The test in `extras_scenes_data_test.dart` measures the drawn joints.
+    a parent of our own and moves that one.
+  - The face in that look has no clip for the whole of it, as such a clip moves all parts at once. Each part has a clip
+    of the game that moves it alone, with keys of its own in the script: the turn, the tilt and the dip of the head, the
+    breath, each brow, the lids, a blink and the wink, which `ep205/borrow.yml` brings from Ep202. The clips are above
+    the priority of the scene, 9900. The mouths are meshes that take turns, and the closed ones are straight lines. The
+    corners of the smile are two small cubes with the colour of that line, which rise from its ends. They have Jesse's
+    lamps (`Render CinLight Rig`, `Render EnvLight Group`). The test in `extras_scenes_data_test.dart` measures the
+    drawn joints, and no two parts begin together.
   - `s2/scripts/WonderlandSpire.lua` makes the gauntlet glow while Jesse mines in Ep202's spire. The glow is the
     material's `Emissive Intensity`, as in Ep201, with a light of our own beside it. The struggle there moves Jesse to
     another block in each frame, and its scene goes back when the meter sinks. A pulse stands for 0.65 s of that scene,
