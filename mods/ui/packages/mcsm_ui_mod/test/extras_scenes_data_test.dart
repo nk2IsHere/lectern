@@ -410,4 +410,33 @@ void main() {
     expect(after.chores, without.chores);
     expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
   }, skip: skip(ride));
+
+  final underneath = convertedSlice('ep204_male', season: 's2');
+  test('Pickaxes for the Stone are gone after the struggle and leave the scene '
+      'its time', () {
+    _Run stone(String? option, double until) => _play(
+      underneath,
+      'UnderneathXaraTown',
+      command: 'LogicSet(kAct, 3)',
+      dialog: 'env_underneathXaraTown_return.dlog',
+      node: 'cs_destroyStuff',
+      option: option,
+      until: until,
+      pilot: true,
+      ask:
+          'return tostring(AgentExists("obj_extraPickaxeJesse")) .. " " .. '
+          'tostring(AgentExists("obj_extraPickaxePetra"))',
+    );
+    final without = stone(null, 20);
+    final before = stone('stone_pickaxe', 14);
+    final during = stone('stone_pickaxe', 16);
+    final after = stone('stone_pickaxe', 20);
+    expect(
+      [without.answer, before.answer, during.answer, after.answer],
+      ['false false', 'false false', 'true true', 'false false'],
+    );
+    expect(after.count('env_underneathXaraTown_return_cs_portal_1'), 1);
+    expect(after.chores, without.chores);
+    expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
+  }, skip: skip(underneath));
 }

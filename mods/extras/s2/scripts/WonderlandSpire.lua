@@ -46,14 +46,6 @@ local function stop()
   if AgentExists(light) then AgentDestroy(light) end
 end
 
--- The second of the struggle, or nil outside of it.
-local function struggle()
-  for _, controller in ipairs(AgentGetControllers(cage) or {}) do
-    local name = ResourceGetName(ControllerGetChore(controller))
-    if name and name:lower() == breaking:lower() then return ControllerGetTime(controller) end
-  end
-end
-
 local function beats(now)
   -- The meter can sink, and the blocks come back.
   place = math.min(place, now)
@@ -70,7 +62,7 @@ Mod.EveryTick(guard(function()
     on = false
     return
   end
-  local now = Mod.Option("gauntlet_power") and struggle()
+  local now = Mod.Option("gauntlet_power") and scenes.second(cage, breaking)
   -- A game that starts at the struggle has no glow yet.
   if now and not on then start() end
   if not on then return end
