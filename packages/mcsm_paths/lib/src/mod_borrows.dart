@@ -19,6 +19,7 @@ final class Borrow {
     this.lines = const {},
     this.bank,
     this.events = const {},
+    this.textures = const {},
   });
 
   /// The other episode, such as `ep105`, in lower case.
@@ -31,7 +32,11 @@ final class Borrow {
   /// files in [files]. The episode does not read these files otherwise.
   final Set<int> lines;
 
-  /// The bank of sounds, or null for a record of [files].
+  /// The names of textures that take the place of the episode's own, in lower
+  /// case and without the extension.
+  final Set<String> textures;
+
+  /// The bank of sounds, or null for a record without one.
   final String? bank;
 
   /// The events that the episode uses from [bank].
@@ -57,7 +62,9 @@ List<Borrow> readModBorrows(String text) {
   return List.unmodifiable([for (final (i, r) in y.indexed) _borrow(r, i + 1)]);
 }
 
-const _keys = {'from', 'files', 'lines', 'bank', 'events', 'reason'};
+const _keys = {
+  'from', 'files', 'lines', 'bank', 'events', 'textures', 'reason', //
+};
 
 Borrow _borrow(Object? r, int number) {
   Never fail(String what) => throw ModBorrowsError(
@@ -79,6 +86,7 @@ Borrow _borrow(Object? r, int number) {
     _ => fail('its "$key" is not a list of texts.'),
   };
   final files = texts('files'), events = texts('events');
+  final textures = texts('textures');
   final lines = switch (r['lines']) {
     null => const <int>{},
     final List l when l.isNotEmpty && l.every((e) => e is int) => {
@@ -98,8 +106,16 @@ Borrow _borrow(Object? r, int number) {
       fail('"$f" is no path in the game folder.');
     }
   }
-  if (files.isEmpty == (bank == null)) {
-    fail('it has the "files" or the "bank" that the episode uses.');
+  for (final t in textures) {
+    if (t.contains(RegExp(r'[/\\]|\.'))) {
+      fail('"$t" is not the name of a texture without its extension.');
+    }
+  }
+  if ([files.isEmpty, bank == null, textures.isEmpty].where((e) => !e).length !=
+      1) {
+    fail(
+      'it has the "files", the "bank" or the "textures" that the episode uses.',
+    );
   }
   if ((bank == null) != events.isEmpty) {
     fail('a "bank" goes with the "events" that the episode uses.');
@@ -110,5 +126,6 @@ Borrow _borrow(Object? r, int number) {
     lines: lines,
     bank: bank == null ? null : '$bank',
     events: events,
+    textures: {for (final t in textures) t.toLowerCase()},
   );
 }

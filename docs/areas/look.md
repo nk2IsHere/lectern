@@ -308,6 +308,10 @@ the lookups, the texts, the particles, the read-ahead and the preload schedule.
   A picture is scaled to the size of the texture that it replaces, since the widgets cut it by pixels. A pack changes the
   UI's textures without more detail in them. The UI reads S2's season for its kit, so a pack for an episode alone does
   not change it. The main menu's kit reads a pack when the menu loads.
+- The textures that a mod's `borrow.yml` takes from another episode go the same way, beneath the packs
+  (`SliceOverlays.lentTextures`). They read from that episode's overlays in the game folder and take no space on the
+  disk. One with the same bytes as the episode's own is left out. Original Game Fixes gives Ep103 242 of them, 5.4 MB
+  more than its own copies, and finding them takes about 50 ms as the session opens.
 - Our own art of the UI mod, such as S1's episode art and the pads' glyphs, is a PNG and no texture of the game. A pack
   does not replace it.
 

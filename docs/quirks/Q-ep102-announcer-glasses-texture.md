@@ -16,8 +16,9 @@ The port keeps the PC DXT1 texture.
 Both texture copies read from the archives.
 
 **Patch idea.**
-Not in Original Game Fixes. The texture `skM1_announcer` with the red and blue lenses is in the converted data of Ep104
-alone, and Ep102 reads its own and the season's. The correction needs a layer under Ep102 that has this one texture of
-Ep104, as the texture packs have layers for some files only (`SliceOverlays`), and it holds for a player who has both
-episodes. 772 textures of S1 have two copies of one size in the converted data, a compressed one and one that is not, thus
-such a layer could give each of them its better copy [LOCAL].
+Take the uncompressed copy of a later episode.
+
+The mod Original Game Fixes does so for 286 textures that Season One holds twice, among them `skM1_announcer` (`mods/fixes/s1/borrow.yml`).
+Both copies of a pair were decoded and compared. A texture is in the list when at least 1 % of its texels differ by more than 16 of 255 while the mean colours of its blocks of 4 by 4 texels are nearly the same. DXT1 keeps those means, and another picture does not. Pairs that are other pictures are left out, such as Petra's face as she is sick and Jesse's armor of Ender [LOCAL].
+Ep101 to Ep103 get 192 to 242 of them, Ep104 to Ep108 at most 22.
+A player without the later episodes keeps the texture of the episode.
