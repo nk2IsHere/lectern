@@ -224,7 +224,7 @@ class RenderPrefs {
     this.extendedRange = false,
     this.particleGain = 1,
     this.shadowEdges = shadowEdgesSmooth,
-    this.smoothFar = false,
+    this.smoothFar = auto,
     this.given = const {},
   });
 
@@ -303,9 +303,10 @@ class RenderPrefs {
   /// filter takes 4 taps rotated by a noise texture.
   static const shadowEdgesSmooth = 0, shadowEdgesExe = 1;
 
-  /// [smoothFarKey], the player's own setting: whether the textures of the
-  /// world take the mean of their texels in the distance ([farSampler]).
-  final bool smoothFar;
+  /// [smoothFarKey], the player's own setting: 1 when the textures of the
+  /// world take the mean of their texels in the distance ([farSampler]), 0
+  /// when not. At [auto] a look has them ([PassSet.smoothFar]).
+  final int smoothFar;
 
   /// [smoothFar]'s pref.
   static const smoothFarKey = 'Render - Distant Textures';
@@ -448,7 +449,7 @@ class RenderPrefs {
       extendedRange: i(extendedRangeKey, 0) != 0,
       particleGain: f(particleGainKey, 1),
       shadowEdges: i(shadowEdgesKey, shadowEdgesSmooth),
-      smoothFar: i(smoothFarKey, 0) != 0,
+      smoothFar: i(smoothFarKey, auto),
       given: given,
     );
   }

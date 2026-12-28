@@ -530,6 +530,15 @@ class EffectPasses extends PassSet {
   }
   final ShaderIndex index;
 
+  // alloc-cold: a change of the player's options.
+  @override
+  set prefs(RenderPrefs prefs) {
+    final had = smoothFar;
+    super.prefs = prefs;
+    // The kept draws hold their samplers.
+    if (smoothFar != had) forgetMeshDraws(memory);
+  }
+
   /// The settings a frame of [source] draws with ([RenderPrefs.overGame]),
   /// remade only when the game's prefs or the run's choices change.
   RenderPrefs prefsFor(FrameSource source) {
@@ -548,11 +557,7 @@ class EffectPasses extends PassSet {
     _prefsGame = game;
     _prefsVersion = game.version;
     _prefsRun = prefs;
-    final had = _prefsMade;
-    final made = _prefsMade = prefs.overGame(game);
-    // The kept draws hold their samplers.
-    if (had != null && had.smoothFar != made.smoothFar) forgetMeshDraws(memory);
-    return made;
+    return _prefsMade = prefs.overGame(game);
   }
 
   GamePrefs? _prefsGame;

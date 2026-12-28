@@ -437,7 +437,7 @@ extension _TtAgentDraws on LookPasses {
           : cloud != null
           ? _cloudTexturesOf(shipped, cloud)
           : shipped;
-      final own = prefs.smoothFar
+      final own = smoothFar
           ? _farSamplers[tt] ??= _setSamplers(tt)
           : _samplers[tt] ??= _setSamplers(tt);
       final samplers = lit
@@ -739,7 +739,7 @@ extension _TtSetDraws on LookPasses {
       ],
     );
     final file = tt.diffuseFile;
-    return prefs.smoothFar && file != null
+    return smoothFar && file != null
         ? farSampler(file.substring(file.lastIndexOf('/') + 1), shipped)
         : shipped;
   }

@@ -369,7 +369,8 @@ const _ownDescriptions = {
   'Render - Distant Textures':
       'Floors, leaves and vines in the distance. Detailed keeps their pattern, '
       'where Original turns it into a blur with a visible edge. Close by, both '
-      'look the same. The default is Original.',
+      'look the same. Default is Detailed with Vibrant Visuals and Original '
+      'without.',
 };
 
 UiSettingsTab _graphics(SettingsHost m) {

@@ -47,7 +47,8 @@ const graphicsOptions = [
   // The player's own setting (RenderPrefs.smoothFar): the world's textures
   // in the distance by the nearest texel or by the mean of several.
   GraphicsOption('Render - Distant Textures', 'Distant Textures', [
-    (null, 'Original'),
+    (null, 'Default'),
+    (0, 'Original'),
     (1, 'Detailed'),
   ]),
   GraphicsOption('Render - DOF Quality', 'Depth of Field', [

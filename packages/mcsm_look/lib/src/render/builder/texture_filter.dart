@@ -9,7 +9,7 @@ bool _ofWorld(String stem) => !stem.startsWith('sk') && !stem.startsWith('ui_');
 
 // alloc-cold: once per texture and setting.
 /// The sampler [shipped] of the texture [stem] with smooth texels in the
-/// distance ([RenderPrefs.smoothFar]). A surface far away or at a flat angle
+/// distance ([PassSet.smoothFar]). A surface far away or at a flat angle
 /// has several texels in a pixel, and the nearest one is another with each
 /// move of the camera, which flickers. Close by, the texels keep their edges.
 SamplerState farSampler(String stem, SamplerState shipped) =>

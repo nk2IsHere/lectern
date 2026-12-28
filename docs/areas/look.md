@@ -397,7 +397,8 @@ whether it applies. It is false without the player's mods, and the plans are the
   blurs the shapes too. The mask of the glowing eyes keeps its first level.
 
 - **Detailed distant textures** (`farSampler` in `builder/texture_filter.dart`), a setting of the player's and not a
-  correction, "Render - Distant Textures" at 1. Both games read the nearest texel of the nearest mip level, which they
+  correction, "Render - Distant Textures" at 1 or 0. By default a look has them and the shipped look does not
+  (`PassSet.smoothFar`). Both games read the nearest texel of the nearest mip level, which they
   pick by the longer side of a pixel. A floor at a flat angle thus loses its pattern in the distance, with a line where
   the level changes, and hanging vines become solid. The setting reads up to 16 places along the longer side and takes
   their mean. The texels close by stay hard. Skins and the interface stay as they are. Against frames with nine times

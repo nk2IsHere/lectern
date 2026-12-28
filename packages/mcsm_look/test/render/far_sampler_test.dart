@@ -1,6 +1,7 @@
+import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look/src/render/builder/mesh_resources.dart';
 import 'package:mcsm_look/src/render/builder/texture_filter.dart';
-import 'package:mcsm_look/src/render/constant_block.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -21,11 +22,37 @@ void main() {
     expect(farSampler('tile_dirt', filtered), same(filtered));
   });
 
-  test('is off unless the player turns it on', () {
-    expect(const RenderPrefs().smoothFar, isFalse);
-    RenderPrefs of(Map<String, Object?> m) => RenderPrefs.fromPrefs(m);
-    expect(of({RenderPrefs.smoothFarKey: 1}).smoothFar, isTrue);
-    expect(of({RenderPrefs.smoothFarKey: 1}).atHeight(2160).smoothFar, isTrue);
+  test('is on with a look, and as the player sets it', () {
+    PassSet of(Map<String, Object?> prefs, {bool look = false}) => _Passes()
+      ..prefs = RenderPrefs.fromPrefs(prefs)
+      ..look = look ? LookSlot(_Look()) : null;
+    const key = RenderPrefs.smoothFarKey;
     expect(of({}).smoothFar, isFalse);
+    expect(of({}, look: true).smoothFar, isTrue);
+    expect(of({key: 1}).smoothFar, isTrue);
+    expect(of({key: 0}, look: true).smoothFar, isFalse);
+    final scaled = const RenderPrefs(smoothFar: 1).atHeight(2160);
+    expect(scaled.smoothFar, 1);
   });
+}
+
+class _Look extends FrameLook {
+  @override
+  String get id => 'test';
+
+  @override
+  FrameLookPasses open() => _LookPasses();
+}
+
+class _LookPasses extends FrameLookPasses {
+  @override
+  void compose(LookInputs f, RenderPassPlan into) {}
+}
+
+class _Passes extends PassSet {
+  @override
+  FramePlan? build(FrameSource source) => null;
+
+  @override
+  Iterable<String> get warnings => const [];
 }

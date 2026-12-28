@@ -33,6 +33,11 @@ abstract class PassSet {
   /// shipped look.
   LookSlot? look;
 
+  /// Whether the world's textures are smooth in the distance, by the player's
+  /// setting or by default with a look.
+  bool get smoothFar =>
+      prefs.smoothFar == RenderPrefs.auto ? look != null : prefs.smoothFar != 0;
+
   /// What the last built frame could not build as the exe does.
   Iterable<String> get warnings;
 
