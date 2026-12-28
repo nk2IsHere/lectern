@@ -48,7 +48,7 @@ import 'shadow_effect.dart';
 import 'sky_disc.dart' show isMovedDisc, movedDiscWorld;
 import 'sky_effect.dart';
 import 'slice_assets.dart';
-import 'tile_filter.dart';
+import 'texture_filter.dart';
 import 'water_effect.dart';
 
 part 'mesh_draw_blend.dart';
@@ -878,9 +878,7 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
   );
   return (
     FileTexture(stem, srgb: info?.srgb ?? false),
-    f.fixes && !sampler.minLinear && isBlockTile(stem)
-        ? blockTileSampler(sampler.address)
-        : sampler,
+    f.fixes ? correctedSampler(stem, sampler) : sampler,
   );
 }
 

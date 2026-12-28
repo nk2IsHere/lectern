@@ -713,7 +713,7 @@ extension _TtSetDraws on LookPasses {
   // alloc-cold: once per material.
   /// A set's samplers: its diffuse map's address modes, the lightmap's
   /// clamp and the point samplers of its other maps. With [fixes] the texture
-  /// of a block has its own (tile_filter.dart).
+  /// of a block has its own (texture_filter.dart).
   Map<int, SamplerState> _setSamplers(TtMaterial tt, {required bool fixes}) {
     final address = [
       tt.diffuseClampU ? 'clamp' : 'wrap',

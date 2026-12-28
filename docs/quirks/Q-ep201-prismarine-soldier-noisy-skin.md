@@ -15,4 +15,6 @@ The soldiers' head mesh samples only that texture (with its glow mask for the ey
 Minecraft2.exe draws the soldier's head as the same mosaic of hard-edged light and dark texels (`soldier3/f000241.png`), as the port does in the owner's frame (run 20261118-135501, dump 6, 873.0 s); side by side in `data/evidence/look5/sbs/statue_exe_port.png`.
 
 **Patch idea.**
-Filter the soldiers' skin linearly or blur its texels' shades a little, as an optional look patch.
+Done in Original Game Fixes ([look](../areas/look.md) "Corrections of the original games"). The skin starts at its second
+mip level, which has one shade for each square of two texels. The eyes of a statue are a little lighter, as the game's
+second level has them. Not seen in the running game: a soldier that is awake.

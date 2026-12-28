@@ -387,13 +387,18 @@ whether it applies. It is false without the player's mods, and the plans are the
   The row `detail_move` holds the thin side for the vertex stage. In S1 the rule holds for the eight meshes
   `obj_glassWindowSingle*`. The other windows are boxes of a full block.
 
-- **Textures of blocks** (`builder/tile_filter.dart`). Both games read a texture by the nearest texel of the nearest mip
+- **Textures of blocks** (`builder/texture_filter.dart`). Both games read a texture by the nearest texel of the nearest mip
   level. The ground then has a line where the level changes, near which the texels end at once, and shimmers beyond it.
   With the corrections a texture whose name starts with `tile_` takes the mean of the texels and of the levels where they
   are smaller than a pixel, along the slope of the surface too. Texels larger than a pixel keep their hard edges. In S2
   the rule leaves out textures for which the game asks for a filter. The skins of figures and the other textures stay as
   they are, as their parts lie beside each other in one texture. The main pass takes the same time in the preview on the
   M2 Pro. Not measured: another GPU.
+
+- **A noisy skin** (`_noisySkins` in `builder/texture_filter.dart`). In the skin of S2's prismarine soldiers every texel has
+  a shade of its own, and its shapes are squares of two texels. With the corrections the sampler starts at the second
+  mip level. Each square then has one shade, and the texels are as large as those of the other figures. A linear filter
+  blurs the shapes too. The mask of the glowing eyes keeps its first level.
 
 ### The extended range
 
