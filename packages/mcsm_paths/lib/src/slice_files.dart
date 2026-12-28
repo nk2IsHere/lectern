@@ -63,8 +63,38 @@ final class SliceOverlays {
   /// first winning.
   List<String> get packs => [
     for (final l in _layers)
-      if (l.only != null) l.dir,
+      if (l.onTop && l.only != null) l.dir,
   ];
+
+  // alloc-cold: once per session.
+  /// The textures of other episodes that the player's mods put in the place of
+  /// the slice's own, each with its name in the slice and its file. One with
+  /// the bytes of the slice's own is left out.
+  Iterable<(String, GameFile)> get lentTextures sync* {
+    final seen = <String>{};
+    for (final l in _layers) {
+      if (l.place != _Place.over) continue;
+      for (final rel in l.only!) {
+        final file = overlayGameFile(l.dir, rel);
+        if (file == null || !seen.add(rel)) continue;
+        for (final own in _layers) {
+          if (own.place != _Place.own && !own.dependency) continue;
+          final had = overlayGameFile(own.dir, rel);
+          if (had == null || !_reads(own, rel, folder: false)) continue;
+          final same =
+              had == file ||
+              had.crc != null &&
+                  had.crc == file.crc &&
+                  had.length == file.length;
+          if (!same) {
+            final name = baseNameOf(own.packed?.spelling(rel) ?? had.path);
+            yield (name.substring(0, name.lastIndexOf('.')), file);
+          }
+          break;
+        }
+      }
+    }
+  }
 
   /// The folders of the overlays the slice depends on, nearest first.
   List<String> get beneath => [
@@ -77,7 +107,7 @@ final class SliceOverlays {
   Set<String> get stackNames => {
     if (_viewed || File('$own/$metadataFile').existsSync())
       for (final l in _layers)
-        if (!l.onTop && l.place != _Place.lent) _nameOf(l.dir),
+        if (l.place == _Place.own || l.dependency) _nameOf(l.dir),
   };
 
   // alloc-cold: once per slice.
@@ -225,6 +255,14 @@ final class SliceOverlays {
               _Layer('${m.$3}/$n', _Place.onTop),
           _Layer(m.$3, _Place.onTop, hidden: lower),
         ],
+        for (final b in PlayerMods.borrowsOver(names))
+          if (b.textures.isNotEmpty)
+            for (final dir in _lenders(s, names, b.from))
+              _Layer(
+                dir,
+                _Place.over,
+                only: {for (final t in b.textures) 'textures/$t.ktx2'},
+              ),
         ...layers,
         for (final m in PlayerMods.activeOver(names).reversed)
           if (ModRestores.restoredFor(m, _nameOf(s)) case final files
@@ -401,7 +439,7 @@ final class SliceOverlays {
   /// Whether an entry found at [rel] in [l] is the slice's: its own and
   /// what lies on top always, a dependency's as far as the slice holds it.
   bool _reads(_Layer l, String rel, {required bool folder}) {
-    if (l.place == _Place.lent) {
+    if (l.place == _Place.lent || l.place == _Place.over) {
       final key = rel.toLowerCase();
       return folder
           ? l.only!.any((f) => f.startsWith('$key/'))
@@ -430,8 +468,9 @@ final class SliceOverlays {
 /// base that the slice's layer was split from, which reads whole as the
 /// slice's own, a dependency, which reads as far as the slice holds it, or
 /// a folder beneath all others, of another episode or of the files that a mod
-/// restored, which reads the files that the mod uses.
-enum _Place { onTop, own, base, beneath, lent }
+/// restored, which reads the files that the mod uses. One of another episode is
+/// over the slice for the textures that a mod puts in the place of its own.
+enum _Place { onTop, own, base, beneath, lent, over }
 
 /// One overlay of a slice's stack.
 final class _Layer {
@@ -444,7 +483,8 @@ final class _Layer {
   final Set<String>? hidden;
 
   /// The lower-cased first parts of the only paths that this layer reads, or
-  /// null when it reads every path. A lent layer has the whole paths.
+  /// null when it reads every path. A layer of another episode has the whole
+  /// paths.
   final Set<String>? only;
   bool get onTop => place == _Place.onTop;
   PackedLayer? get packed => PackedLayer.at(dir);
@@ -784,7 +824,7 @@ List<({String rel, GameFile? file})> sliceEntries(
   final seen = <String>{};
   final out = <({String rel, GameFile? file})>[];
   for (final l in o._layers) {
-    if (!mods && (l.onTop || l.place == _Place.lent)) continue;
+    if (!mods && l.place != _Place.own && !l.dependency) continue;
     final Iterable<(String, GameFile?)> found;
     if (l.packed case final pk?) {
       found = pk.list(rel, recursive: recursive);

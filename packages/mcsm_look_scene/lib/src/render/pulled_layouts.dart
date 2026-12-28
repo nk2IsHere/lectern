@@ -128,5 +128,19 @@ Pulled ttPulledFrom(
   root,
   Assets(root.label, ShaderIndex.empty(root.at('shaders'))),
   ttPulledLayout,
-  replaced: replaced,
+  replaced: replaced.map((stem, f) => MapEntry(stem, _asStored(f))),
+);
+
+/// S1 samples every texture as stored, thus a replaced one also loads ahead of
+/// its first draw in the form without the sRGB view, as the cooked ones do.
+TextureForm _asStored(TextureForm f) => (
+  width: f.width,
+  height: f.height,
+  vkFormat:
+      const {50: 44, 43: 37}[f.vkFormat] ??
+      switch (f.vkFormat) {
+        132 || 134 || 136 || 138 || 146 => f.vkFormat - 1,
+        final other => other,
+      },
+  levels: f.levels,
 );

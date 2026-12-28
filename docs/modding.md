@@ -592,8 +592,9 @@ track already.
 ## Borrow
 
 An episode has the sounds and the voice lines of its own scenes. Some scenes ask for a sound that only another episode
-has, and the game plays nothing there. `borrow.yml` gives an episode such things. Put it into the mod's folder of the
-episode that needs them, such as `ep106/borrow.yml`:
+has, and the game plays nothing there. `borrow.yml` gives an episode such things. It can also give an episode the
+textures of another one in place of its own, such as a sharper copy of the same block. Put it into the mod's folder of
+the episode that needs them, such as `ep106/borrow.yml`:
 
 ```yaml
 - from: ep103
@@ -604,6 +605,8 @@ episode that needs them, such as `ep106/borrow.yml`:
   files:
     - json/landb/env_newworld_return_english.landb.json
     - audio/voice/367456773.mp3
+- from: ep104
+  textures: [skM1_announcer, tile_stoneGlowA]
 ```
 
 | Key | Value |
@@ -612,6 +615,7 @@ episode that needs them, such as `ep106/borrow.yml`:
 | `bank` | A folder in `audio/banks` of that episode |
 | `events` | The sounds of the bank that the episode gets. The log of a run lists a missing one as `no event` with its name. Required with `bank` |
 | `files` | Files of that episode in the game folder. The episode's own file of the same name stays |
+| `textures` | Names of textures that take the place of the episode's own. A texture pack of the player comes before them. One that the episode does not have is left out |
 | `lines` | The numbers of voice lines that take their text from the language files in `files`. The episode does not get these files then |
 | `reason` | A text for the readers of the file |
 

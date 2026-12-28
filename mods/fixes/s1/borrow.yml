@@ -1,0 +1,80 @@
+# Textures that Season One holds twice. The first episodes have them compressed, which leaves four colours to each 4 by 4
+# texels and shows as patches on a block of 16 by 16. A later episode has the same picture without compression, such as
+# the announcer's red and blue glasses (Q-ep102-announcer-glasses-texture). An episode takes the better copy for its own.
+# Only pairs with the same picture, sampler and levels are here. An episode that has the better copy keeps it.
+- from: ep104
+  textures:
+    [env_townFairMasks, obj_armorStandA, obj_arrowA, obj_ballSlime, obj_bannerCyan, obj_bannerDJBoothA,
+     obj_bannerIvor, obj_bannerOrderStoneA, obj_bannerOrderStoneB, obj_bannerTheEndMansionInteriorA,
+     obj_bannerTheEndMansionInteriorB, obj_bannerTheEndMansionInteriorC, obj_bannerTheEndMansionInteriorE,
+     obj_bannerTheEndMansionInteriorF, obj_bannerTheEndMansionInteriorG, obj_bannerTheEndMansionInteriorH,
+     obj_bannerTheEndMansionInteriorI, obj_bannerTownFairBrewer, obj_bannerTownFairEggA,
+     obj_bannerTownFairPotatoBakedA, obj_bannerTownFairPotionA, obj_bannerTownFairSoupA, obj_bannerTownFairSoupB,
+     obj_blockCommandA, obj_blockCommandA_glow, obj_blockEmerald, obj_bombF, obj_bombF_glow, obj_bookcaseA,
+     obj_bookcaseTileA, obj_bookEnchantingA, obj_bottleEmptyB, obj_bottleGreyA, obj_bottleIvorA,
+     obj_bottleIvorAGlow, obj_bottleIvorBadA, obj_bottleLiquidA, obj_bottleSplashHarm, obj_bottleSplashInvisibility,
+     obj_bottleSplashSlowness, obj_bottleSwiftnessA, obj_brushDead, obj_carrot, obj_cartMineA, obj_chestA,
+     obj_crystalEnderA, obj_diamond, obj_dispenser, obj_dispenserRedstone, obj_dispenserSideB, obj_doorWoodA,
+     obj_doorWoodTownFairA, obj_doorWoodTownFairD, obj_doorWoodTownFairE, obj_doorWoodTownFairF,
+     obj_doorWoodTownFairI, obj_doorWoodTownFairJ, obj_endPortalBlockEye, obj_endPortalBlockSide,
+     obj_endPortalBlockTop, obj_eyeSpiderA, obj_firework, obj_flowerHoustoniaA, obj_flowerRedA, obj_flowerRoseA,
+     obj_flowerSunflowerA, obj_flowerYellowA, obj_furnaceSide, obj_grassGreenTallA, obj_ingotIron,
+     obj_lampRedstoneBlueOn, obj_lampRedstoneCyanOn, obj_lampRedstoneGreenOn, obj_lampRedstoneOff,
+     obj_lampRedstoneOn, obj_lampRedstoneRedOn, obj_lampRedstoneWhiteOn, obj_leverA, obj_mapPortable,
+     obj_medallionOrder, obj_medallionOrderGlowBlue, obj_medallionOrderGlowCyan, obj_medallionOrderGlowGreen,
+     obj_medallionOrderGlowRed, obj_medallionOrderGlowWhite, obj_melonSides, obj_mushroomRedA, obj_oreRedstone,
+     obj_paintingCreeperA, obj_paintingCreeperB, obj_paintingsLandscapeA, obj_paintingsLandscapeB,
+     obj_paintingsTownFairH, obj_pistonA, obj_plantFlowerAllium, obj_plantFlowerDandelion, obj_plantFlowerHoustonia,
+     obj_plantFlowerRose, obj_plantFlowerTulipOrange, obj_plantPotatoesTownFairA, obj_poleFishing,
+     obj_pumpkinFaceOff, obj_pumpkinSide, obj_pumpkinTop, obj_redstoneDustLineIntersectionOnB_glow,
+     obj_redstoneSwitchA, obj_ropePile, obj_shardPrismarine, obj_stalksWheatC, obj_stoneGlowRedstoneA,
+     obj_stoneGrayRedstoneA, obj_tableCraftingFurnaceFront, obj_tableEnchantingA, obj_tableFurnaceBackSides,
+     obj_tntA, obj_tntSuperA, obj_tntSuperA_glow, obj_torchA_glows, obj_torchGrassOverhangA,
+     obj_torchWildernessMineBridge_glows, obj_trapdoor, obj_trapdoorIron, obj_treeSaplingAcacia,
+     obj_treeSaplingBirch, obj_treeSaplingJungle, obj_treeSaplingOak, obj_windowA, skM0_bat, skM0_creeper,
+     skM0_witherstormStageA, skM0_witherstormStageDbloodB, skM1_announcer, skM1_announcerB, skM1_calvin,
+     skM1_intellectualFemaleB, skM1_intellectualMaleB, skM1_mabel, skM1_nohr, tile_bambooA, tile_barsA,
+     tile_barsIronA, tile_beaconBlockA, tile_brickRedA, tile_cactusSide, tile_cobblestoneA,
+     tile_cobblestoneGrassGreenFullA, tile_cobblestoneMossFullA, tile_cobblestoneMossFullB,
+     tile_cobblestoneMossHalfA, tile_cobblestoneTrackSuperPoweredA, tile_detectorNight, tile_dirtA,
+     tile_dirtFarmlandA, tile_dirtWilderness, tile_floorVariousTownFairHallBackstageA,
+     tile_floorVariousTownFairHallBackstageB, tile_glassWhiteA, tile_glassWhiteB, tile_goldA,
+     tile_goldSorenCourtyardB, tile_granitePolishedA, tile_grassGreenRedstoneTownFair, tile_grassSideA,
+     tile_grassSideB, tile_grassSideMossHalfA, tile_grassSnowSideA, tile_ironOre, tile_ironTrackA, tile_lapisLazuli,
+     tile_lavaA, tile_leavesSpruce, tile_netherRackA, tile_obsidianB, tile_prismarineBricks, tile_prismarineBricksA,
+     tile_prismarineRoughB, tile_quartzRedstone, tile_quartzRedstoneB, tile_redstoneOre, tile_sand, tile_sandA,
+     tile_sandstoneRedNormalRedstoneA, tile_stoneAndesiteSmoothRedstoneA, tile_stoneAndesiteSmoothRedstoneB,
+     tile_stoneBrickMossy, tile_stoneBrickRuinA, tile_stoneBrickRuinC, tile_stoneBrickTrackA, tile_stoneBrickTrackB,
+     tile_stoneBrickTrackC, tile_stoneBrickTrackD, tile_stoneDiorite, tile_stoneGlowA, tile_stoneGlowOnB,
+     tile_stoneGlowOnB_glow, tile_stoneGlowOnC, tile_stoneGlowSorenCourtyard_glow,
+     tile_stoneGlowSorenCourtyardB_glow, tile_stoneGranite, tile_stoneGraniteSmooth, tile_stoneGrayGoldA,
+     tile_stoneGrayRedstoneA, tile_stoneGrayTrackA, tile_stoneGrayTrackB, tile_stoneGrayTrackC, tile_stringA,
+     tile_townFairHallCenter, tile_trackMinecartA, tile_trackMinecartSuperPowered_Glow, tile_treeBarkOakRedstoneA,
+     tile_treeBarkOakRedstoneB, tile_treeBarkOakRedstoneD, tile_treeBarkOakRedstoneE, tile_treeBirchSide,
+     tile_treeBirchTop, tile_treeTopAcaciaA, tile_treeTopOakA, tile_treeTopOakRedstoneA, tile_treeTopOakRedstoneB,
+     tile_treeTopOakRedstoneC, tile_treeTopPalmA, tile_windowTownFairDSplit]
+- from: ep105
+  textures:
+    [obj_appleGolden, obj_bannerBanangA, obj_bannerBuilder, obj_bannerGabrielSoldOut, obj_bannerMagnusA,
+     obj_bannerMagnusB, obj_chestEnder, obj_chestNormalDouble, obj_fireA, obj_paintingsTownFairA,
+     obj_paintingsTownFairB, obj_paintingsTownFairD, obj_paintingsTownFairF, obj_plantFlowerDaisy, obj_rodBlaze,
+     obj_standBrewingA, skM0_spiderCave, tile_detectorDaylight, tile_spongeA]
+- from: ep106
+  textures:
+    [obj_egg, obj_emerald, obj_featherWhite, obj_ingotGold, obj_paintingSquareA, obj_paintingSquareB,
+     obj_porkchopCooked, tile_brickJungleTempleD, tile_brickJungleTemplePuzzleWallA,
+     tile_buildingForegroundTownFairE, tile_buildingForegroundTownFairG, tile_cobblestoneTownFair,
+     tile_dirtBackgroundMountainA, tile_dirtGrassJungleFortressA, tile_dirtGrassJungleFortressB,
+     tile_dirtRockFarlandsMazeExteriorA, tile_dirtRockWildernessA, tile_dirtWildernessMineA,
+     tile_grassSideVillagePyramidBeacon, tile_gravelVillagePyramidBeaconA, tile_lapisLazuliGabrielTower,
+     tile_sandTownFair, tile_seaLanternSorenCourtyardA, tile_stoneDioriteOrderHallTreasureRoom,
+     tile_stoneGraniteTheEndMansionInteriorA, tile_stoneGraniteVillagePyramidBeacon, tile_treeBarkJungleVinesA,
+     tile_wallMagnusCourtyardA, tile_woodVillagePyramidBeacon]
+- from: ep107
+  textures:
+    [fx_enderDragonBeamBW, obj_cookie, obj_jukeboxA, obj_pickaxeIronA, obj_pistonSide, skM0_squid,
+     tile_quartzRedstoneC, tile_redstoneT_Glow, tile_sandEllieCourtyardA]
+- from: ep108
+  textures:
+    [obj_axeStoneA, obj_bucketLavaGlow, obj_discC, obj_pickaxeStoneA, obj_plantFlowerTulipRed,
+     obj_portalNetherEffect, tile_diamondA]

@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'game_file.dart';
 import 'mod_textures.dart';
@@ -27,9 +28,9 @@ GameFile? packTextureFile(String dir, String stem) {
 }
 
 // alloc-cold: once per session.
-/// The textures that the player's texture packs replace in [slice] by their
-/// name without the extension, each with the form of its file
-/// ([ModTextures.forms]).
+/// The textures that the player's texture packs and the textures of other
+/// episodes replace in [slice] by their name without the extension, each with
+/// the form of its file ([ModTextures.forms]).
 Map<String, ({int width, int height, int vkFormat, int levels})>
 replacedTextures(String slice) {
   final out = <String, ({int width, int height, int vkFormat, int levels})>{};
@@ -46,6 +47,18 @@ replacedTextures(String slice) {
         levels: levels,
       );
     }
+  }
+  for (final (stem, file) in SliceOverlays.of(slice).lentTextures) {
+    if (out.containsKey(stem)) continue;
+    // The KTX2 header: vkFormat at 12, the width at 20, the height at 24 and
+    // the count of the levels at 40.
+    final head = ByteData.sublistView(file.range(0, 44));
+    out[stem] = (
+      width: head.getUint32(20, Endian.little),
+      height: head.getUint32(24, Endian.little),
+      vkFormat: head.getUint32(12, Endian.little),
+      levels: head.getUint32(40, Endian.little),
+    );
   }
   return out;
 }
