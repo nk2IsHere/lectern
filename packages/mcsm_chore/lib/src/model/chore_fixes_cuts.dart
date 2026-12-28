@@ -5,32 +5,31 @@ part of 'chore_fixes.dart';
 /// an agent that shows, a clip that starts to count, a light that changes. The
 /// game shows the last frame of the shot before for four frames, which hide
 /// most of them. A shot that shows at once has them from its first frame
-/// (docs/quirks/Q-render-camera-cut-holds.md). A switch that cannot move goes to
-/// [ChoreData.lateSwitches]. Returns the number of those that moved.
+/// (docs/quirks/Q-render-camera-cut-holds.md). The times of all switches that
+/// stay go to [ChoreData.switches]. Returns the number of those that moved.
 int settleAtCuts(ChoreData chore) {
-  final cuts = _cutsOf(chore);
+  final cuts = [..._cutsOf(chore), ..._cutsBetween(chore)];
   // A chore with a camera begins with a cut.
   if (chore.resources.any((r) => r.controls.containsKey('Active Camera'))) {
     cuts.add(0);
   }
-  if (cuts.isEmpty) return 0;
   cuts.sort();
   final agents = <int, String>{
     for (final a in chore.agents)
       for (final i in a.resources) i: a.name.toLowerCase(),
   };
-  final late = <(double, double)>[];
+  final stay = <double>[];
   var moved = 0;
   for (final (i, r) in chore.resources.indexed) {
     if (!r.enabled || _heard.contains(r.kind)) continue;
     final agent = agents[i] ?? '';
     if (_unseen.hasMatch(agent)) continue;
-    final places = r.kind == ResourceKind.blocking;
     // The jumps of a camera are the cuts.
-    if (places && agent.startsWith('cam_')) continue;
+    if (r.kind == ResourceKind.blocking && agent.startsWith('cam_')) continue;
+    final cycles = _cyclesOf(r);
     void settle(Control c, void Function(Control) put) {
       if (_noPicture.hasMatch(c.name)) return;
-      if (_settled(c, cuts, late) case (final keys, final n)?) {
+      if (_settled(c, cuts, cycles, stay) case (final keys, final n)?) {
         put(c.withKeys(keys));
         moved += n;
       }
@@ -43,30 +42,69 @@ int settleAtCuts(ChoreData chore) {
       settle(t, (c) => r.targetedBlocking = c);
     }
   }
-  if (late.isNotEmpty) {
-    late.sort((a, b) => a.$1.compareTo(b.$1));
-    chore.lateSwitches = late;
-  }
+  chore.switches = Float64List.fromList(stay..sort());
   return moved;
 }
 
+/// The times at which a chore inside [chore] that has a camera starts or stops
+/// to count. A master chore cuts from one to the next.
+Iterable<double> _cutsBetween(ChoreData chore) sync* {
+  final inside = <int>{
+    for (final a in chore.agents)
+      if (a.name.toLowerCase().startsWith('cam_')) ...a.resources,
+  };
+  for (final i in inside) {
+    final r = chore.resources[i];
+    if (r.kind != ResourceKind.chore || !r.enabled) continue;
+    for (final e in _edgesOf(r, i)) {
+      yield e.time;
+    }
+  }
+}
+
+/// The times at which the clock of [r] starts its clip's next cycle.
+List<double> _cyclesOf(ResourceData r) {
+  final c = r.controls[_clock]?.floats;
+  return [
+    if (c != null)
+      for (var k = 1; k < c.length; k++)
+        if (_cycles(c.valueAt(k - 1), c.valueAt(k))) c.timeAt(k),
+  ];
+}
+
+/// Whether a clip's clock goes from [from] to its start or its end.
+bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
+
 /// The keys of [c] with the switches up to [cutReach] after each of [cuts] at
-/// the cut, and their number. Null without one. A switch that cannot move goes
-/// to [late] with its cut.
+/// the cut, and their number. Null without one. The times of those that stay go
+/// to [stay]. A place that changes as the clip starts its next cycle, at one of
+/// [cycles], stays, as the clip's own way leads there.
 (List<Key<Object?>>, int)? _settled(
   Control c,
   List<double> cuts,
-  List<(double, double)> late,
+  List<double> cycles,
+  List<double> stay,
 ) {
   final was = c.values;
   if (was.length < 2) return null;
   List<Key<Object?>>? keys;
   var moved = 0;
   for (var k = was.length - 1; k > 0; k--) {
-    if (!_switches(c, k)) continue;
     final t = was.timeAt(k), cut = _cutBefore(cuts, t);
-    if (cut == null) continue;
-    keys ??= [...was.keys];
+    final fades =
+        cut != null &&
+        c.name == _weight &&
+        was.timeAt(k - 1) >= cut - _switch &&
+        !_same(was.valueAt(k - 1), was.valueAt(k)) &&
+        (k + 1 == was.length || _same(was.valueAt(k), was.valueAt(k + 1)));
+    if (!fades && !_switches(c, k)) continue;
+    final goesOn =
+        was.valueAt(k) is Trs &&
+        cycles.any((at) => (at - t).abs() <= _together);
+    if (cut == null || goesOn) {
+      stay.add(t);
+      continue;
+    }
     // The keys after the cut up to this one. They go when each is a switch,
     // keeps its value or ends the way to this one.
     var first = k;
@@ -78,14 +116,16 @@ int settleAtCuts(ChoreData chore) {
     for (var j = first == 0 ? 1 : first; j < k && still; j++) {
       still =
           j == k - 1 && t - was.timeAt(j) <= _switch ||
+          fades ||
           _switches(c, j) ||
           _same(was.valueAt(j), was.valueAt(j - 1));
     }
     if (!still) {
-      late.add((cut, t));
+      stay.add(t);
       k = first;
       continue;
     }
+    keys ??= [...was.keys];
     final last = keys[k];
     keys.replaceRange(first, k + 1, [
       if (first > 0 && was.tangentAt(first - 1) != 1) Key(cut, before!, 1),
@@ -130,9 +170,9 @@ bool _switches(Control c, int k) {
   if (from is Trs && to is Trs) return _jumps(v, k - 1);
   if (_same(from, to)) return false;
   return !(c.name == _clock &&
-      from is num &&
-      to is num &&
-      (from - to).abs() > 1 - _cycle * 2);
+      from is double &&
+      to is double &&
+      _cycles(from, to));
 }
 
 /// Whether two values of a track look the same.

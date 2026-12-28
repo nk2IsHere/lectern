@@ -342,7 +342,7 @@ extension GameSessionFrame on GameSession {
     // The layout of drawn texts resolves pending dialog text (the per-frame
     // caller is [INF]): shown agents of shown UI scenes.
     _resolveTexts();
-    render.ended(same: identical(scenes.bottomScene, before));
+    render.ended(dt, same: identical(scenes.bottomScene, before));
     // The overlays' render update, then the main thread's after the frame's
     // render (formats/s2/overlays.md "The manager").
     screenOverlays

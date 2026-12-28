@@ -3,6 +3,7 @@
 // chore alone. A slip that no rule describes has a record in the mod's
 // chores.yml.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'curve.dart';
 import 'model.dart';

@@ -81,15 +81,21 @@ class RenderGate {
     if (!held && drawn) quick = sameScene;
     final frames = quick && n > quickFrames ? quickFrames : n;
     if (frames > delay) delay = frames;
-    // alloc: a boxed double at a camera cut, a few in a minute
-    final t = quick ? lateSwitch!() : n / 60;
+    // alloc: boxed doubles at a camera cut, a few in a minute
+    final t = quick ? lateSwitch!(cutSeconds - waited) : n / 60;
     if (t > delayTime) delayTime = t;
   }
 
+  /// The game seconds of the hold at a cut to another camera, four frames.
+  static const cutSeconds = 4 / 60;
+
   /// With the mod Original Game Fixes and its option for quick cuts, gives the
-  /// game seconds until the last switch of the playing chores that belongs to
-  /// the cut and comes late, 0 for none.
-  double Function()? lateSwitch;
+  /// game seconds until the last switch within the given seconds of the chores
+  /// that have a camera, 0 for none. The frame is held until then.
+  double Function(double within)? lateSwitch;
+
+  /// The game seconds of the hold so far. 0 without quick cuts.
+  double waited = 0;
 
   /// Whether the scene that shows is the one of the last frame. False without
   /// quick cuts.
@@ -108,11 +114,12 @@ class RenderGate {
   /// its scripts, which need one to find the cut and one for the lights.
   static int quickFrames = 2;
 
-  /// Ends a frame of the game, whose bottom scene is the one of the frame
-  /// before with [same]. A hold in another scene lasts its time in seconds
+  /// Ends a frame of [dt] seconds of the game, whose bottom scene is the one of
+  /// the frame before with [same]. A hold in another scene lasts its time in seconds
   /// too.
-  void ended({required bool same}) {
+  void ended(double dt, {required bool same}) {
     drawn = !held;
+    waited = drawn || lateSwitch == null ? 0 : waited + dt;
     sameScene = lateSwitch != null && same;
     if (quick && !same && delay / 60 > delayTime) delayTime = delay / 60;
     if (drawn || !same) quick = false;

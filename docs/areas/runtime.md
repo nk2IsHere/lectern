@@ -109,6 +109,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     also starts at once. It makes a step of a clip's clock that starts the next cycle within 1 ms too. A frame between
     two such keys shows the view from the origin, an agent between two places or a pose from the middle of the cycle.
     2,532 chores of S2 have such keys.
+  - `settleAtCuts` (`chore_fixes_cuts.dart`) runs with the option Quick Cuts alone. It sets every switch of a clip, a
+    place, a light or a property up to 0.1 s after a cut on the cut, in 320 to 570 cuts of each episode. Sounds, the
+    interface and a clip's next cycle stay. The [player](player.md) "Quick cuts" has the rest of the option.
   - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in

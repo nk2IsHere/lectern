@@ -262,6 +262,39 @@ void main() {
     expect(plain.slice.quickCuts, isFalse);
   }, skip: skip(['ep107_male']));
 
+  test('a quick cut waits for a switch of the chore with the camera', () {
+    PlayerMods.root = player.path;
+    final g = GameSession(
+      slice('ep108_male'),
+      timeSeed: fixedTimeSeed,
+      dt: 1 / 30,
+      log: (_) {},
+    )..controls.focused = true;
+    g.bootDebugEntry(g.bootEpisodeSet, 'arenaSpleef', null);
+    while (g.runtime.time < 2) {
+      g.tick();
+    }
+    for (final i in [...g.runtime.engine.playing]) {
+      i.controller.kill();
+    }
+    const shot = 'env_arenaSpleef_amb_littleLessGreen_1.chore';
+    double waits(double at) {
+      g.lua.sm.doString('''
+        if shot then ControllerKill(shot) end
+        shot = ChorePlay("$shot", 9900)
+        ControllerPause(shot)
+        ControllerSetTime(shot, $at)
+      ''');
+      g.tick();
+      return g.render.lateSwitch!(RenderGate.cutSeconds);
+    }
+
+    // Red03 runs, and the next cycle of his clip starts 34 ms after the cut.
+    expect(waits(5.499), closeTo(0.0338, 0.001));
+    // Inner chores wait here for their time, such as a puff of smoke.
+    expect(waits(4.0675), 0);
+  }, skip: skip(['ep108_male']));
+
   test('the borrowed textures have the size of the ones that they replace', () {
     final lists = readModBorrows(
       File('${mcsmRepo()}/mods/fixes/s1/borrow.yml').readAsStringSync(),
