@@ -194,10 +194,11 @@ void main() {
         [closeTo(-3.24, 0.02), closeTo(17.99, 0.01), closeTo(-323, 0.3)],
       );
     }
-    expect(
-      (g.extensions.routeHeader['mods']! as List).cast<Map>().single['id'],
-      'fixes',
-    );
+    // The mods that are on by default, all at once as a player has them.
+    expect([
+      for (final m in (g.extensions.routeHeader['mods']! as List).cast<Map>())
+        m['id'],
+    ], unorderedEquals(['dialog_log', 'fixes', 'flowchart']));
     // Nothing of the live session is missing in the snapshot.
     final lua = luaSnapCounters(), serial = GameAgent.nextSerial;
     final copy = session()..readSnapshot(reg, g.writeSnapshot(reg));
@@ -232,9 +233,8 @@ void main() {
     Object with_(Map<String, Object?> options) => [
       {'id': 'fixes', 'options': options},
     ];
-    // The option is on from the start.
-    final g = session();
-    expect(g.slice.quickCuts, isTrue);
+    // The option is off from the start.
+    expect(session().slice.quickCuts, isFalse);
     for (final (mods, quick) in [
       (null, false),
       (with_({}), false),
@@ -252,7 +252,9 @@ void main() {
     final off = session()..quickCuts = false;
     off.bootDebugEntry(off.bootEpisodeSet, 'LabMesaUnderground', null);
     off.tick();
-    final r = session()..readSnapshot(reg, off.writeSnapshot(reg));
+    final r = session()
+      ..quickCuts = true
+      ..readSnapshot(reg, off.writeSnapshot(reg));
     expect(r.slice.quickCuts, isFalse);
     // Without the mod a recording with the option gives none.
     PlayerMods.root = null;
@@ -264,12 +266,15 @@ void main() {
 
   test('a quick cut waits for a switch of the chore with the camera', () {
     PlayerMods.root = player.path;
-    final g = GameSession(
-      slice('ep108_male'),
-      timeSeed: fixedTimeSeed,
-      dt: 1 / 30,
-      log: (_) {},
-    )..controls.focused = true;
+    final g =
+        GameSession(
+            slice('ep108_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 30,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
     g.bootDebugEntry(g.bootEpisodeSet, 'arenaSpleef', null);
     while (g.runtime.time < 2) {
       g.tick();
