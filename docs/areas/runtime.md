@@ -861,9 +861,11 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 - The option Quick Cuts of Original Game Fixes leaves the time to answer as it is. Over the full length of all 13
   episodes the game's clock is 1 to 6 ms ahead at most in a fight, an action scene or a prompt. A recording can still
   get lost with it, as the game is 0.1 to 0.2 s ahead of the recording after some minutes. Recorded presses come too
-  late that way in Ep102 (129.5 s) and in Ep201 (1654 s). Not checked: the time that a cut takes in the player. In a
-  headless run of Ep106 the added frames of a cut take 4.9 ms in the median and 23 ms at the 90th percentile. Without
-  the clips that are read in place, which the player reads ahead, it is 4.5 and 12 ms.
+  late that way in Ep102 (129.5 s) and in Ep201 (1654 s). In a headless run of Ep106 the added frames of a cut take
+  4.9 ms in the median and 23 ms at the 90th percentile. Without the clips that are read in place, which the player
+  reads ahead, it is 4.5 and 12 ms. The player at 120 Hz shows no more late frames with the option than without it. That
+  was measured in parts of Ep101, Ep104, Ep106 and Ep201 on an RTX 3090 and in Ep101's first 37 s on an M2 Pro. In 35
+  of 12,572 cuts something still jumps by more than 0.3 m after the cut, in 19 of them within 34 ms.
 - Quick Cuts show no effect on the spider fight of Ep201. In 49 pairs of runs, each with the autopilot's clicks at
   another time, Jesse dies in 41 without the option and in 46 with it. That is within chance (p = 0.2). He dies after
   41.2 s and 41.6 s on average, and a spider's attack runs 1.04 s and 1.06 s before its hit. The option adds one frame
