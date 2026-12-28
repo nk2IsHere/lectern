@@ -103,16 +103,26 @@ extension RuntimeBaseLayers on Runtime {
   }
 
   // alloc-cold: a layer that drives no agent, as an agent appears.
-  /// The [remap] with every agent of [chore] as [agent], or null when it is
-  /// that already. The agent of such a chore stands for the one whose layer it
-  /// is (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md).
+  /// The [remap] with the agent of [chore] that stands for a whole crowd as
+  /// [agent], or null when [chore] has none or it is that already
+  /// (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md). The other
+  /// agents of such a chore are the targets that the eyes look at. Their places
+  /// would take the agent along.
   static Map<String, String>? _ownRemap(
     ChoreData chore,
     String agent,
     Map<String, String>? remap,
-  ) => chore.agents.every((a) => remap?[a.name] == agent)
-      ? null
-      : {...?remap, for (final a in chore.agents) a.name: agent};
+  ) {
+    for (final a in chore.agents) {
+      if (_crowds.contains(a.name) && remap?[a.name] != agent) {
+        return {...?remap, a.name: agent};
+      }
+    }
+    return null;
+  }
+
+  /// The names in the chores of eyes and faces that no scene has.
+  static const _crowds = {'BeaconPerson', 'RivalPerson', 'Colossus'};
 
   /// An animation-valued base layer: a fresh controller, looping (flags
   /// 0x40) with the clip's length, at [priority], added to [agent]'s own

@@ -123,6 +123,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     Ep205 and the colossi their eyes and faces.
   - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail
     of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
+    `world_movers.dart`). A fade out keeps its own way. A clip without a place of its own has the origin as
+    its place. It pulls nobody there from more than 3 m away.
+  - An eye or face layer whose chore drives no agent drives its owner when it is one of the crowds of Ep205 or of the
+    colossi (`runtime_base_layers.dart`). The look-at targets of such a chore stay without an agent, as their places
+    would move the owner.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
   puts him on it as his free walk starts.
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
