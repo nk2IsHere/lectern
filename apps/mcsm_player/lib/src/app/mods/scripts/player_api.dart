@@ -26,6 +26,7 @@ const playerEvents = {
   'pause',
   'resume',
   'saved',
+  'copied',
   'episodeEnd',
   'frame',
   'message',

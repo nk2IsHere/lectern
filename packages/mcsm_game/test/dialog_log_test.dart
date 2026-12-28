@@ -171,6 +171,25 @@ void main() {
     expect((_Mod(kept)..session(one, 5, episode: 'ep101')).rows(), isEmpty);
   });
 
+  test('a copy of a playthrough has the lines up to its save', () {
+    const two = 'saveslot2.bundle';
+    final kept = <String, String>{};
+    final m = _Mod(kept)
+      ..session(one, 0)
+      ..line('Petra', 'One.')
+      ..event('message', ['save', 4])
+      ..line('Petra', 'Two.')
+      ..event('message', ['save', 5])
+      ..event('sessionEnd')
+      ..event('copied', [
+        {'episode': 'ep201', 'from': one, 'to': two, 'save': 4},
+      ])
+      ..session(two, 4);
+    expect(m.rows(), ['Petra One.', 'Beacon Town']);
+    m.event('sessionEnd');
+    expect((_Mod(kept)..session(one, 5)).rows().first, 'Two.');
+  });
+
   test('the playthroughs played last stay', () {
     final kept = <String, String>{};
     for (var i = 1; i <= 10; i++) {

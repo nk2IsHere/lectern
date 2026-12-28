@@ -214,6 +214,7 @@ end)
 | `cut` | The camera's name | The game changes to another camera |
 | `pause`, `resume` | | The pause menu opens or closes |
 | `saved` | | The game wrote a save |
+| `copied` | A table with `episode`, the playthrough `from`, the new one `to` and the number `save` | `Player.Start` with `copy` made a copy. Its session opens next |
 | `episodeEnd` | The next episode, such as `ep202` | The game goes on to the next episode |
 | `choice`, `note` | A table, see [Choices and notes](#choices-and-notes) | The player took an option, or the game shows its note about one |
 | `frame` | The seconds since the last one | Each frame while the game runs |

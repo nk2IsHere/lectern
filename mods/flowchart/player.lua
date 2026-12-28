@@ -78,11 +78,14 @@ local function play(n)
       "Press again to start.")
   end
   armed = nil
-  if save then
-    Player.Start{ episode = shown.episode, playthrough = shown.playthrough, copy = save }
-  else
-    Player.Start{ episode = shown.episode, point = point }
-  end
+  local start = { episode = shown.episode, point = not save and point or nil }
+  if save then start.playthrough, start.copy = shown.playthrough, save end
+  local ok, why = pcall(Player.Start, start)
+  if ok then return end
+  Player.Log("no start: " .. tostring(why))
+  -- The reason follows the name of the call.
+  why = tostring(why):match("Player%.Start: (.*)") or "it cannot start"
+  details("It does not start", why:sub(1, 1):upper() .. why:sub(2) .. ".")
 end
 
 local function number(id)
