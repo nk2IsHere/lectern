@@ -77,8 +77,12 @@ class SessionFlowHost implements FlowHost {
     // A chore the exe can't load (a class it has no description for) goes
     // the null-chore way: Ep107 portalNetwork_16's exchange plays an
     // unnamed chore at 9900 for two frames and none of its two recorded
-    // lines [ORACLE ep107 env_labMesaUnderground cs_portalNetwork].
-    if (file != null && session.slice.exeCannotLoad(file)) {
+    // lines [ORACLE ep107 env_labMesaUnderground cs_portalNetwork]. Original
+    // Game Fixes plays it when the player's files have it.
+    final slice = session.slice;
+    if (file != null &&
+        slice.exeCannotLoad(file) &&
+        (!slice.fixes || slice.chore(file) == null)) {
       if (!node.entries.any((e) => e.type == 1)) return null;
       return _generatedChore(node, choreFailed: true);
     }
