@@ -53,3 +53,8 @@
   description: Jesse can try to hold Reuben as the wither head takes him, which never succeeds.
   kind: toggle
   default: false
+- id: more_buttons
+  label: More Buttons
+  description: The swim out of the sea temple and the run through the cave ask for buttons beside the direction.
+  kind: toggle
+  default: false
