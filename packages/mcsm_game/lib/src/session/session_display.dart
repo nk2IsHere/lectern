@@ -85,7 +85,7 @@ class RenderGate {
     final frames = quick && n > quickFrames ? quickFrames : n;
     if (frames > delay) delay = frames;
     // alloc: boxed doubles at a camera cut, a few in a minute
-    final t = quick ? lateSwitch!(cutSeconds - waited) : n / 60;
+    final t = quick ? lateSwitch!(hides - waited) : n / 60;
     if (t > delayTime) delayTime = t;
   }
 
@@ -93,8 +93,10 @@ class RenderGate {
   /// (CameraCutDetector.lua). The engine holds one when a chore's camera goes.
   static const cutFrames = 4;
 
-  /// [cutFrames] in seconds of the game.
-  static const cutSeconds = cutFrames / 60;
+  /// The game seconds for which the game's own hold hides the new shot. A cut to
+  /// another camera takes five frames with the one of the old camera's end, one
+  /// within a camera takes three. A quick hold never waits longer than this.
+  double get hides => (asked < cutFrames ? 3 : 5) / 60;
 
   /// With the mod Original Game Fixes and its option for quick cuts, gives the
   /// game seconds until the last switch within the given seconds of the chores
@@ -123,13 +125,13 @@ class RenderGate {
   /// Goes on with a quick hold that would end in this frame until the last late
   /// switch. A chore can begin in the frame of the cut after the call for the
   /// hold, such as the one of a group of agents. The hold ends a frame after
-  /// the game's at the latest, as chores that loop begin again and again.
+  /// [hides] at the latest, as chores that loop begin again and again.
   void lengthen() {
     if (!quick || held || drawn) return;
-    final left = cutSeconds + 1 / 60 - waited;
+    final left = hides + 1 / 60 - waited;
     if (left <= 0) return;
     // alloc: boxed doubles at a camera cut, a few in a minute
-    final t = lateSwitch!(cutSeconds - waited);
+    final t = lateSwitch!(hides - waited);
     if (t > delayTime) delayTime = t < left ? t : left;
   }
 

@@ -345,8 +345,10 @@ extension GameSessionCuts on GameSession {
     // The chore's clock goes from [now] to [end] in [time] seconds.
     void visit(ChoreInst i, double now, double end, double time) {
       if (end <= now) return;
+      // The clock of an inner chore can nearly stand still.
+      final next = now + 1e-4 * (end - now) / time;
       final times = i.data.switches;
-      for (var k = times.length - 1; k >= 0 && times[k] > now + 1e-4; k--) {
+      for (var k = times.length - 1; k >= 0 && times[k] > next; k--) {
         if (times[k] > end) continue;
         final after = time * (times[k] - now) / (end - now);
         if (after > most) most = after;
@@ -371,7 +373,7 @@ extension GameSessionCuts on GameSession {
       final now = i.controller.time;
       if (now <= render.waited + 1e-4) {
         // The clock of a chore that begins stands still for a frame.
-        visit(i, now, RenderGate.cutSeconds, RenderGate.cutSeconds - now);
+        visit(i, now, render.hides, render.hides - now);
       } else if (GameSession._bindsAgent(i, scene, 0)) {
         visit(i, now, now + within, within);
       }
