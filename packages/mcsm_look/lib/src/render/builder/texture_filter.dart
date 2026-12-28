@@ -1,7 +1,27 @@
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-// The filter of the textures of the corrections of the original games. Both
-// games read them by the nearest texel of the nearest mip level.
+// The filters of textures that differ from the original games. Both games read
+// them by the nearest texel of the nearest mip level.
+
+/// Whether the texture [stem] belongs to the world. A skin has its parts side
+/// by side, which a mean of texels would mix, and the interface has one size.
+bool _ofWorld(String stem) => !stem.startsWith('sk') && !stem.startsWith('ui_');
+
+// alloc-cold: once per texture and setting.
+/// The sampler [shipped] of the texture [stem] with smooth texels in the
+/// distance ([RenderPrefs.smoothFar]). A surface far away or at a flat angle
+/// has several texels in a pixel, and the nearest one is another with each
+/// move of the camera, which flickers. Close by, the texels keep their edges.
+SamplerState farSampler(String stem, SamplerState shipped) =>
+    shipped.minLinear || !_ofWorld(stem)
+    ? shipped
+    : SamplerState(
+        magLinear: false,
+        address: shipped.address,
+        anisotropy: 16,
+        minLod: shipped.minLod,
+        maxLod: shipped.maxLod,
+      );
 
 /// The skins of figures in which every texel has a shade of its own, with the
 /// first mip level to show. Their shapes are drawn in squares of two texels, thus

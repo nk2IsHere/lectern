@@ -548,7 +548,11 @@ class EffectPasses extends PassSet {
     _prefsGame = game;
     _prefsVersion = game.version;
     _prefsRun = prefs;
-    return _prefsMade = prefs.overGame(game);
+    final had = _prefsMade;
+    final made = _prefsMade = prefs.overGame(game);
+    // The kept draws hold their samplers.
+    if (had != null && had.smoothFar != made.smoothFar) forgetMeshDraws(memory);
+    return made;
   }
 
   GamePrefs? _prefsGame;

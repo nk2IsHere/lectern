@@ -437,7 +437,9 @@ extension _TtAgentDraws on LookPasses {
           : cloud != null
           ? _cloudTexturesOf(shipped, cloud)
           : shipped;
-      final own = _samplers[tt] ??= _setSamplers(tt);
+      final own = prefs.smoothFar
+          ? _farSamplers[tt] ??= _setSamplers(tt)
+          : _samplers[tt] ??= _setSamplers(tt);
       final samplers = lit
           ? _sunlitSamplers(own)
           : over != null
@@ -714,16 +716,7 @@ extension _TtSetDraws on LookPasses {
   /// A set's samplers: its diffuse map's address modes, the lightmap's
   /// clamp and the point samplers of its other maps.
   Map<int, SamplerState> _setSamplers(TtMaterial tt) => {
-    0: SamplerState(
-      minLinear: false,
-      magLinear: false,
-      mipLinear: false,
-      address: [
-        tt.diffuseClampU ? 'clamp' : 'wrap',
-        tt.diffuseClampV ? 'clamp' : 'wrap',
-        'wrap',
-      ],
-    ),
+    0: _diffuseSampler(tt),
     1: const SamplerState(
       mipLinear: false,
       address: ['clamp', 'clamp', 'clamp'],
@@ -732,6 +725,24 @@ extension _TtSetDraws on LookPasses {
     3: _pointSampler(tt.environment ?? tt.normalMap ?? tt.detail),
     4: const SamplerState(),
   };
+
+  // alloc-cold: once per material.
+  SamplerState _diffuseSampler(TtMaterial tt) {
+    final shipped = SamplerState(
+      minLinear: false,
+      magLinear: false,
+      mipLinear: false,
+      address: [
+        tt.diffuseClampU ? 'clamp' : 'wrap',
+        tt.diffuseClampV ? 'clamp' : 'wrap',
+        'wrap',
+      ],
+    );
+    final file = tt.diffuseFile;
+    return prefs.smoothFar && file != null
+        ? farSampler(file.substring(file.lastIndexOf('/') + 1), shipped)
+        : shipped;
+  }
 
   // alloc-cold: a set whose draw changed.
   /// A set's draw over its kept state's roles. [object] is the unskinned

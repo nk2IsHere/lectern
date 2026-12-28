@@ -224,6 +224,7 @@ class RenderPrefs {
     this.extendedRange = false,
     this.particleGain = 1,
     this.shadowEdges = shadowEdgesSmooth,
+    this.smoothFar = false,
     this.given = const {},
   });
 
@@ -302,6 +303,13 @@ class RenderPrefs {
   /// filter takes 4 taps rotated by a noise texture.
   static const shadowEdgesSmooth = 0, shadowEdgesExe = 1;
 
+  /// [smoothFarKey], the player's own setting: whether the textures of the
+  /// world take the mean of their texels in the distance ([farSampler]).
+  final bool smoothFar;
+
+  /// [smoothFar]'s pref.
+  static const smoothFarKey = 'Render - Distant Textures';
+
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
 
@@ -362,6 +370,7 @@ class RenderPrefs {
     extendedRange: extendedRange,
     particleGain: particleGain,
     shadowEdges: shadowEdges,
+    smoothFar: smoothFar,
   );
 
   /// The view height from which the AO left to the size works at half of
@@ -439,6 +448,7 @@ class RenderPrefs {
       extendedRange: i(extendedRangeKey, 0) != 0,
       particleGain: f(particleGainKey, 1),
       shadowEdges: i(shadowEdgesKey, shadowEdgesSmooth),
+      smoothFar: i(smoothFarKey, 0) != 0,
       given: given,
     );
   }

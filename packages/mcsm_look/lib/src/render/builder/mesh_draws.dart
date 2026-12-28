@@ -859,7 +859,8 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
 /// A slice texture with the sampler its sampler state asks for, kept: both
 /// come from the slice's texture file only.
 (TextureRef, SamplerState?) _file(BuildFrame f, String stem, int aniso) =>
-    ((_files[f.builder.assets] ??= {})[aniso] ??= {})[stem] ??= _newFile(
+    ((_files[f.builder.assets] ??= {})[f.prefs.smoothFar ? -aniso : aniso] ??=
+        {})[stem] ??= _newFile(
       f,
       stem,
       aniso,
@@ -876,9 +877,10 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
     anisotropy: aniso,
     nearestUp: SliceIndex.artRender,
   );
+  final own = f.fixes ? correctedSampler(stem, sampler) : sampler;
   return (
     FileTexture(stem, srgb: info?.srgb ?? false),
-    f.fixes ? correctedSampler(stem, sampler) : sampler,
+    f.prefs.smoothFar ? farSampler(stem, own) : own,
   );
 }
 

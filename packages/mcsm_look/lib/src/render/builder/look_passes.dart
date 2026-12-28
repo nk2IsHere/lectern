@@ -73,6 +73,7 @@ import 'role_pool.dart';
 import 'screen_quads.dart';
 import 'sky_disc.dart';
 import 'sprite_draws.dart';
+import 'texture_filter.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 import 'view_occlusion.dart' show ViewOcclusion;
@@ -370,6 +371,7 @@ class LookPasses extends PassSet {
   final _states = <(bool, bool, bool, DrawBlend, bool), DrawState>{};
   final _preDepthStates = <(bool, bool), DrawState>{};
   final _samplers = Expando<Map<int, SamplerState>>();
+  final _farSamplers = Expando<Map<int, SamplerState>>();
   final _textureMapsBy =
       <String, Expando<Map<TextureRef, Map<String, TextureRef>>>>{};
   List<double> get _viewport =>
