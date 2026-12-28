@@ -60,7 +60,8 @@ local function choose(n)
 end
 
 -- Plays on from the last save before a box, in a copy of the playthrough. An older playthrough can lack that save, and the
--- prepared place of the chapter then starts without its choices. Both take a second press, since they leave the game.
+-- prepared place of the chapter then starts without its choices. In the main menu both take a second press. In play
+-- Lectern itself asks before it leaves the game.
 local function play(n)
   local box = chart and chart.info[n]
   local chapter = box and box.chapter <= chart.reached and chart.chapters[box.chapter]
@@ -69,13 +70,14 @@ local function play(n)
   if not save and not point then return details(chapter.title, "This chapter has no place to start from.") end
   if armed ~= n then
     armed = n
+    local more = not Player.Session() and "Press again to start." or nil
     if save then
-      return details("Play again from here?",
-        "A copy of this playthrough starts at the last save before it. This one stays as it is.",
-        "Press again to start.", pictureOf(box))
+      details("Play again from here?",
+        "A copy of this playthrough starts at the last save before it. This one stays as it is.", more, pictureOf(box))
+    else
+      details("Play " .. chapter.title .. "?", "It starts a new playthrough without the choices of this one.", more)
     end
-    return details("Play " .. chapter.title .. "?", "It starts a new playthrough without the choices of this one.",
-      "Press again to start.")
+    if more then return end
   end
   armed = nil
   local start = { episode = shown.episode, point = not save and point or nil }
