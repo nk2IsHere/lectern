@@ -755,7 +755,7 @@ void main() {
     const left = 0x41, right = 0x44;
     expect(
       question('both_ways', 18, pressed: {17: left}).answer,
-      '6.0 150.8 true',
+      '4.9 147.5 true',
     );
     expect(
       question('both_ways', 20, pressed: {17: left, 18: right}).answer,
@@ -763,7 +763,7 @@ void main() {
     );
     expect(
       question('both_ways', 18, pressed: {17: right}).answer,
-      '9.7 149.6 true',
+      '6.0 150.8 true',
     );
 
     // Without a key the scene is as before, to the end of the answer.
@@ -780,5 +780,27 @@ void main() {
     expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
     expect(answered.answer, endsWith('false'));
     expect([...run.errors, ...answered.errors], isEmpty);
+  }, skip: skip(graveyard));
+
+  test('Look Both Ways goes left to what is on the left of the frame', () {
+    // How far the head of an agent is from the middle of the frame, from -1 at
+    // its left edge to 1 at its right one.
+    double across(String agent, int? key) => double.parse(
+      '${_play(graveyard, 'CreepyMansionGraveyard', dialog: 'env_creepyMansionGraveyard_parlor.dlog', node: 'cs_cassieEscapes', option: 'both_ways', until: 18, pressed: {17: ?key}, ask: '''
+        local view = "cam_cutsceneChore"
+        local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+        local to = AgentGetWorldPos("$agent") - at
+        local flat = math.sqrt(front.x * front.x + front.z * front.z)
+        local side = (front.x * to.z - front.z * to.x) / flat
+        local ahead = (front.x * to.x + front.z * to.z) / flat
+        local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
+        return side / ahead / reach * 9 / 16
+      ''').answer}',
+    );
+    // The answers of the parlor: Stacy, and Stampy, who digs.
+    expect(across('StacyPlays', null), inInclusiveRange(-1, -0.2));
+    expect(across('StampyCat', null), inInclusiveRange(0.2, 1));
+    expect(across('StacyPlays', 0x41), closeTo(0, 0.25));
+    expect(across('StampyCat', 0x44), closeTo(0, 0.25));
   }, skip: skip(graveyard));
 }

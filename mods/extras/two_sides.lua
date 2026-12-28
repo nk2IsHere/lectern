@@ -1,8 +1,9 @@
 -- The option Look Both Ways. A question with two answers that are two places in the room lets the player look at each
 -- one first, as the choosers of Season Two do. The question, its buttons and its time stay as they are. The camera of
 -- the scene goes to a side with a key, the stick or the pointer at the edge, and back with the other direction.
--- A script of a place gives the shots: by the chore that plays while the question waits, the `left` and the `right`
--- side in the order of the answers. A shot has the camera's place, its front and the height of its view in degrees.
+-- A script of a place gives the shots by the chore that plays while the question waits. The `left` one shows what is on
+-- the left of the frame while the question waits, and the `right` one what is on the right. A shot has the camera's
+-- place, its front and the height of its view in degrees.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 local scenes = Mod.Require("scenes.lua")
