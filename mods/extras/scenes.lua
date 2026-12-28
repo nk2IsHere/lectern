@@ -15,6 +15,15 @@ function scenes.controller(id, chore)
   if played == chore or played == ChoreGetMasterCut(chore) then return controller end
 end
 
+-- The second of the `chore` that the agent plays, or nil when it plays another one. A struggle plays its scene so.
+function scenes.second(agent, chore)
+  if not AgentExists(agent) then return end
+  for _, controller in ipairs(AgentGetControllers(agent) or {}) do
+    local name = ResourceGetName(ControllerGetChore(controller))
+    if name and name:lower() == chore:lower() then return ControllerGetTime(controller) end
+  end
+end
+
 -- Waits in a thread for the `second` of the scene `chore`. Gives nil when the dialog goes on or stops before it.
 function scenes.reach(id, chore, second)
   local controller = scenes.controller(id, chore)

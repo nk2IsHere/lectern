@@ -103,3 +103,8 @@
   description: Season Two, Episode 2. The gauntlet glows while Jesse mines in the spire.
   kind: toggle
   default: false
+- id: stone_pickaxe
+  label: Pickaxes for the Stone
+  description: Season Two, Episode 4. Jesse and Petra gather the stone in the town with pickaxes.
+  kind: toggle
+  default: false
