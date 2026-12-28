@@ -727,4 +727,61 @@ void main() {
       }
     }
   }, skip: skip(ride));
+
+  final graveyard = convertedSlice('ep106_male', season: 's1');
+  test('Look Both Ways turns the camera to the side of an answer', () {
+    // The camera of the scene, and whether the arrows of the peek are there.
+    _Run question(
+      String? option,
+      double until, {
+      Map<double, int> pressed = const {},
+      Map<double, int> answers = const {},
+    }) => _play(
+      graveyard,
+      'CreepyMansionGraveyard',
+      dialog: 'env_creepyMansionGraveyard_parlor.dlog',
+      node: 'cs_cassieEscapes',
+      option: option,
+      pressed: pressed,
+      answers: answers,
+      until: until,
+      ask:
+          'local at = AgentGetWorldPos("cam_cutsceneChore") return '
+          'string.format("%.1f %.1f ", at.x, at.z) .. '
+          'tostring(AgentExists("ui_peek_arrow3"))',
+    );
+    // The question opens at 15.1 seconds and answers itself 7 seconds later.
+    final plain = '${question(null, 20).answer}';
+    expect(plain, endsWith('false'));
+    final middle = plain.replaceFirst('false', 'true');
+    expect(question('both_ways', 20).answer, middle);
+    const left = 0x41, right = 0x44;
+    expect(
+      question('both_ways', 18, pressed: {17: left}).answer,
+      '6.0 150.8 true',
+    );
+    expect(
+      question('both_ways', 20, pressed: {17: left, 18: right}).answer,
+      middle,
+    );
+    expect(
+      question('both_ways', 18, pressed: {17: right}).answer,
+      '9.7 149.6 true',
+    );
+
+    // Without a key the scene is as before, to the end of the answer.
+    final without = question(null, 24), run = question('both_ways', 24);
+    expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
+    expect(run.answer, without.answer);
+    // An answer taken from a side ends the look.
+    final answered = question(
+      'both_ways',
+      19,
+      pressed: {17: right},
+      answers: {18: 2},
+    );
+    expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
+    expect(answered.answer, endsWith('false'));
+    expect([...run.errors, ...answered.errors], isEmpty);
+  }, skip: skip(graveyard));
 }

@@ -198,6 +198,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s2/scripts/UnderneathXaraTown.lua` gives Jesse and Petra a pickaxe each while they take the pile of stone apart in
     Ep204. The kind is that of the golem fight before. The movement is the one with which Jesse mines in Ep202's spire
     (`skM1_action_building`), and the place in the hand comes from there too.
+  - `two_sides.lua` lets the player look at the two places that a question of Season One is about. A script of the place
+    gives the chore that plays while the question waits and a shot for each side. The script moves the camera of the
+    scene after the chores of each frame, and leaves it alone while nobody looks. The arrows (`ui_peek`) and the keys
+    (`Peek.imap`) are those of the game's peeks, which nothing else uses during a question. The first place is the
+    parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one such chooser of its own in Season One,
+    the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`, `mapEllie` and `mapMagnus`).
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
