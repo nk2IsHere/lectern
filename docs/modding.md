@@ -458,7 +458,7 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 
 | Widget | Arguments |
 |---|---|
-| `Text` | `text`, `style` (`title`, `header`, `label`, `body`), `color`, `scale`, `align`, `width`, `maxLines` |
+| `Text` | `text`, `style` (`title`, `header`, `label`, `body`), `color`, `scale`, `align`, `width`, `maxLines`: a longer text ends in "…" |
 | `Button` | `label` or `child`, `width`, `height`, `color`, `enabled`, `autofocus`, `onPress`, `onSelect` |
 | `Panel` | `look` (`plain`, `stone`, `window`), `color`, `width`, `height`, `padding`, `child` |
 | `ListRow` | `label`, `value`, `width`, `enabled`, `autofocus`, `onPress`, `onStep` with the value -1 or 1, `onSelect` |

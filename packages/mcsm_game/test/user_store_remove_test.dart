@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'support/session_fixture.dart';
+
 void main() {
   test('remove deletes the files of the named resources and their entries '
       'in the index, and keeps the rest', () {
@@ -79,5 +81,25 @@ void main() {
       ..noteMods(save, ['Red Sky'])
       ..remove({save});
     expect(mods(), isEmpty);
+  });
+
+  test('a damaged file and the hidden files of a copy made on a Mac cost no '
+      'other save', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store_damaged');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final bundles = Directory('${dir.path}/bundles')..createSync();
+    void write(String name, List<int> bytes) =>
+        File('${bundles.path}/$name').writeAsBytesSync(bytes);
+    write(
+      'saveslot1.bundle.json',
+      utf8.encode(jsonEncode({'name': 'saveslot1.bundle', 'entries': {}})),
+    );
+    write('saveslot2.bundle.json', utf8.encode('{"name": "savesl'));
+    write('._saveslot1.bundle.json', [0, 5, 22, 7, 0, 2, 0xFF, 0xFE]);
+    write('saveslot3.bundle.json.tmp', utf8.encode('{'));
+    final f = SessionFixture(store: UserStore(dir.path));
+    addTearDown(f.close);
+    expect(f.session.resources.bundles.keys, ['saveslot1.bundle']);
+    expect(f.log.where((l) => l.startsWith('store:')).single, contains('2'));
   });
 }

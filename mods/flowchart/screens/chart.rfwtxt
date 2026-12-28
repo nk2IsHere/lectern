@@ -4,7 +4,7 @@ import lectern;
 // The chart of an episode. chart.lua gives the places of the boxes and wires. The chapters stand below it as a strip of
 // pictures from the playthrough's own saves.
 widget root = Stack(children: [
-  SizedBoxExpand(child: Panel(color: 0xEE0C0C10, padding: [0.0])),
+  SizedBoxExpand(child: Panel(color: 0xFF0C0C10, padding: [0.0])),
   Center(child: Text(text: data.wait.text, style: "header")),
   Positioned(start: 0, top: 104, end: 0, bottom: 338, child: Chart()),
   Positioned(start: 0, top: 0, end: 0, child: Head()),

@@ -13,7 +13,9 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 String? seasonTwo() {
   try {
     final d = '${gameDir()}/s2';
-    return Directory('$d/fonts').existsSync() ? d : null;
+    return File('$d/s2.zip').existsSync() || Directory('$d/fonts').existsSync()
+        ? d
+        : null;
   } on StateError {
     return null;
   }
