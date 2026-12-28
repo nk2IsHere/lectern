@@ -1,0 +1,5 @@
+# The things of other episodes that the extras of this one need.
+- from: ep104
+  files:
+    - textures/tile_dirtFarmlandA.ktx2
+  reason: The farmland of the swamp, for the option Farmland.

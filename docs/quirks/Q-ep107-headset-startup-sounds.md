@@ -17,4 +17,6 @@ Wine harness event stream, and gdb on `System::playSound` (no call in the chore)
 The port posts the same events at the same chore times; its render matches the game's FMOD 1.06 render of the same commands within 0.3 dB per second (boot sounds peaking at −14.4 dB in both).
 
 **Patch idea.**
-A power-up sound per plate as it lights, and a VR boot sound as the view changes.
+The option Headset Sounds of Story Mode Extras plays three sounds of the bank of Ep107 that no scene uses.
+`sfx_headset_piston_hvy_swtnr_01` starts the stand a second before the boot sound, and a light one comes with the lamps in
+each of the two shots that show them go on. All plates light at once, as they are one mesh.

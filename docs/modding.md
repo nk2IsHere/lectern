@@ -622,7 +622,7 @@ the episode that needs them, such as `ep106/borrow.yml`:
 | `reason` | A text for the readers of the file |
 
 The files of all the mod's folders that fit an episode count together. When the game folder lacks the other episode, the
-record has no effect. `ResourceExists` tells a script whether a borrowed mesh is there.
+record has no effect. `ResourceExists` tells a script whether a borrowed mesh or texture is there.
 
 ## Restore
 

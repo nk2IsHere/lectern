@@ -88,3 +88,8 @@
   description: The stand of Harper's headset is heard as it starts and as its lamps go on.
   kind: toggle
   default: false
+- id: farmland
+  label: Farmland
+  description: The wheat that Jesse replants in the snowy village grows on farmland and not on plain dirt.
+  kind: toggle
+  default: false

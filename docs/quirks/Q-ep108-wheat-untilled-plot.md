@@ -14,6 +14,7 @@ Nothing tills it; in Minecraft wheat grows only on farmland.
 
 **Evidence.**
 The slice holds no farmland or tilled-dirt texture or mesh for the scene.
+The season has one, `tile_dirtFarmlandA`, in Ep103, Ep104 and Ep106.
 
 **Patch idea.**
-Show the plot as farmland, or add a hoe or till step before the replanting.
+The option Farmland of Story Mode Extras lays 15 boxes with the farmland of Ep104 into the plot.

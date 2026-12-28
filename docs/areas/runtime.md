@@ -173,6 +173,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `maze_explosion.lua` adds to the hole that the spider creepers blow into the wall of Ep203's maze. Stones and a
     trickle of small bits are copies of a block of cobblestone, as in `chips.lua`. The dust is two emitters of the
     game's props. They take the dim light of the maze, so their colour is strong.
+  - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
+    5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
     of the headset starts and as its lamps go on.
   - `chips.lua` makes small copies of a block that breaks, which fall and are gone in less than a second. A copy has the
