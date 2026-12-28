@@ -43,3 +43,13 @@
   description: With the mouse, a click on the red spot of the big ghast in the prison maze counts like the key.
   kind: toggle
   default: false
+- id: more_hearts
+  label: More Hearts
+  description: Each missed prompt of the lava race costs one of ten hearts, which also stay in view in the walls battle.
+  kind: toggle
+  default: false
+- id: hold_reuben
+  label: Hold On to Reuben
+  description: Jesse can try to hold Reuben as the wither head takes him, which never succeeds.
+  kind: toggle
+  default: false

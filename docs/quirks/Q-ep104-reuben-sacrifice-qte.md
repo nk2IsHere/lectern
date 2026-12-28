@@ -14,4 +14,5 @@ Reuben's sacrifice is a plain cutscene; the player has no input during it.
 The shipped chore and dialog data.
 
 **Patch idea.**
-Add a QTE to this moment that always fails (a struggle the player can't win); details to settle when modding.
+The option Hold On to Reuben of Story Mode Extras adds a struggle to the two shots in which Jesse holds him. It always
+fails, and the scene keeps its time.

@@ -18,4 +18,5 @@ The scripts and the battle dialog's logic nodes. On a played path the hearts sho
 A Continue from the last checkpoint of the battle shows them too.
 
 **Patch idea.**
-Show hearts in the lava race as well. It needs a rule for the events that cost one.
+The option More Hearts of Story Mode Extras keeps them in view until the next fight. It also gives the lava race ten
+hearts and takes one for each missed prompt.
