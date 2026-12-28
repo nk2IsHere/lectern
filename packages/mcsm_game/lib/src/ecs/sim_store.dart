@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -6,12 +7,16 @@ import 'package:prismarine_ecs/prismarine_ecs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
+import '../input/autopilot.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../sim/part_clock.dart';
+import 'pose_easer.dart';
+import 'pose_switches.dart';
 import 'sim.g.dart';
 import 'store_tables.dart';
 
+part 'sim_store_easing.dart';
 part 'sim_store_worlds.dart';
 part 'sim_store_writes.dart';
 
@@ -224,6 +229,17 @@ final class SimStore implements AnchorSink, PoseTarget {
 
   /// Poses that the pose mix changed in place and poses copied here.
   int mixedPoses = 0, copiedPoses = 0;
+
+  /// What eases the poses of a frame, or null when the player has not turned
+  /// it on.
+  late final _easing = game.slice.smooth ? _Easing(game) : null;
+
+  /// The easer of the frames' poses, null when the option is off. Tests and
+  /// tools read it.
+  PoseEaser? get easer => _easing?.easer;
+
+  /// The agent of the entity [id].
+  String? nameOf(int id) => _nameOf[id];
 
   @override
   List<int> get poolAddresses => _poolAddresses;

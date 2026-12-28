@@ -21,6 +21,8 @@ export 'src/api/threads.dart';
 export 'src/api/transforms.dart';
 export 'src/api/verb_gaps.dart' show keepVerbGapsPref;
 export 'src/api/versions.dart';
+export 'src/ecs/pose_easer.dart';
+export 'src/ecs/pose_switches.dart';
 export 'src/ecs/sim.g.dart';
 export 'src/ecs/sim_store.dart';
 export 'src/ecs/sim_store_check.dart';
