@@ -196,6 +196,74 @@ void main() {
     );
   });
 
+  test('the falling blocks wait for the hit and go with their option', () {
+    h.run('''
+      agents, now, pieces = {}, 0, false
+      function Vector(x, y, z) return { x = x, y = y, z = z } end
+      -- An agent that goes keeps its name until the next frame.
+      gone = {}
+      function AgentExists(n) return agents[n] ~= nil and not gone[n] end
+      function AgentCreate(n) if not agents[n] then agents[n] = {} end end
+      function AgentDestroy(n) gone[n] = true end
+      function AgentHide(n, hidden) agents[n].hidden = hidden end
+      function AgentIsHidden(n) if n == "obj_houseBreakableStampyA" then return pieces end return agents[n].hidden end
+      function AgentSetWorldPos(n, at) agents[n].at = at end
+      function AgentSetWorldRot() end
+      function AgentSetProperty() end
+      function AgentGetScene() return "scene" end
+      function ShaderOverrideTexture() end
+      function GetFrameTime() return 0.1 end
+      function ResourceGetName(v) return v end
+      function DlgExchangeGetChore(_, node) return node end
+      function WaitForNextFrame() coroutine.yield() end
+      threads, begins = {}, {}
+      function ThreadStart(f, ...) threads[#threads + 1] = coroutine.create(f) assert(coroutine.resume(threads[#threads], ...)) end
+      Callback_DialogOnExchangeBegin = { Add = function(_, f) begins[#begins + 1] = f end }
+      Callback_OnPostUpdate = { Add = function(_, f) post = f end }
+      function scene(name)
+        for _, f in ipairs(begins) do f("dialog", "env_beaconTownDamaged_fight_" .. name .. ".chore", 1) end
+      end
+      function frame(count)
+        for _ = 1, count or 1 do
+          for n in pairs(gone) do agents[n], gone[n] = nil, nil end
+          for _, thread in ipairs({ table.unpack(threads) }) do
+            if coroutine.status(thread) == "suspended" then assert(coroutine.resume(thread)) end
+          end
+          post()
+        end
+      end
+      -- The blocks that are there, those that show and those on the ground.
+      function see()
+        local count, shown, low = 0, 0, 0
+        for n, a in pairs(agents) do if not gone[n] then
+          count = count + 1
+          if not a.hidden then shown = shown + 1 end
+          if a.at.y <= 2 then low = low + 1 end
+        end end
+        rec(count, shown, low)
+      end
+    ''');
+    extra('s2/scripts/BeaconTownDamaged.lua');
+    expect(run('scene("amb_roofSmash_1") frame(20) see()'), ['0 0 0']);
+    h.run('options.falling_blocks = true');
+    expect(
+      run(
+        'scene("amb_roofSmash_1") frame(20) see() pieces = true frame() see() '
+        'frame(40) see()',
+      ),
+      ['47 0 0', '47 47 0', '47 47 47'],
+    );
+    // The same scene again, which the player skips after the hit.
+    expect(
+      run(
+        'pieces = false scene("amb_roofSmash_1") frame(20) see() '
+        'pieces = true frame(5) see() scene("cs_jesseRegroups_1") frame(3) see()',
+      ),
+      ['47 0 0', '47 47 0', '47 47 47'],
+    );
+    expect(run('options.falling_blocks = false frame(2) see()'), ['0 0 0']);
+  });
+
   group('chips', () {
     setUp(() {
       h.run('''

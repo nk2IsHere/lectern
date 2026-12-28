@@ -204,6 +204,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`Peek.imap`) are those of the game's peeks, which nothing else uses during a question. The first place is the
     parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one such chooser of its own in Season One,
     the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`, `mapEllie` and `mapMagnus`).
+  - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a house away. A script of the
+    place gives each block its start, its place at rest, a delay, a speed and a number of quarter turns, and the whole
+    way follows from these: a flight and two bounces, each on an edge, and a rest on a face. It uses no random numbers
+    and no walk boxes. The blocks are made hidden as the scene of the hit starts, and show in the frame in which a piece
+    vanishes. They stay until the scene is left. The first place is the smash of Stampy's house in Ep202
+    (`s2/scripts/BeaconTownDamaged.lua`), with 47 blocks and as many draws in each pass. Its ways were chosen against the
+    meshes of the place, the cameras and the people.
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand

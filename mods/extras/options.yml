@@ -118,3 +118,8 @@
   description: Season One, Episode 6. A question about two places in the room lets you look at both before you answer.
   kind: toggle
   default: false
+- id: falling_blocks
+  label: Falling Blocks
+  description: Season Two, Episode 2. Blocks break loose from a house that is hit in the fight in the town, and stay on the ground.
+  kind: toggle
+  default: false
