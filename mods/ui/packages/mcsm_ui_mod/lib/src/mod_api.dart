@@ -111,6 +111,11 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     L.push(luaOfJson(episodeFacts(ctx.session)));
     return 1;
   });
+  fn('QuietLine', (L) {
+    final id = L.checkNumber(1).truncate();
+    ctx.session.subtitles.byId[id]?.binding.controller.ownSoundVolume = 0;
+    return 0;
+  });
   fn('Send', (L) {
     final name = L.checkString(1);
     // alloc: a message of the mod

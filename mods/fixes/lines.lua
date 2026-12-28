@@ -1,50 +1,32 @@
--- A choice waits for the lines that are being spoken. The game waits for the line of the subtitle alone. A line that
--- begins over it takes the subtitle, and the choice then cuts both off (Q-dialog-choice-cuts-overlapping-lines,
--- Q-ep106-tipped-arrows-line-cut).
+-- A choice waits for the line that is being spoken. The game does so too, but a line that begins over it takes the
+-- subtitle, and the choice then cuts both off (Q-dialog-choice-cuts-overlapping-lines, Q-ep106-tipped-arrows-line-cut).
+-- That second line stays silent here and gets no subtitle, as the player's answer comes in its place.
 local PrismUI, Mod = ...
+local answer = Mod.Require("answer.lua")
 
--- The most lines that a choice waits for, the one with the subtitle and the next. Some idle talk goes on for a minute,
--- each line over the end of the one before, and the player wants the answer to the choice.
-local most = 2
 -- The game asks for the subtitle on every frame while a choice waits. After a pause the question is for another choice.
 local pause = 0.25
 
-local alive = {} -- the lines that are being spoken, with the number of their dialog
-local waits, first, count -- the lines that a choice waits for, the one with its subtitle and how many they were
-local asked = 0
+local line, asked = nil, 0 -- the line with the subtitle as the game asked, and the time of that
+local waits = false -- whether a choice waits for that line
 
-local current, onCreate, onDestroy = Subtitle_GetCurrentID, Subtitle_OnCreate, Subtitle_OnDestroy
+local current, onCreate = Subtitle_GetCurrentID, Subtitle_OnCreate
 
 _G.Subtitle_OnCreate = function(id, ...)
-  alive[id] = SubtitleGetDlgInstanceID(id)
-  if waits and count < most and alive[id] == waits[first] then
-    waits[id] = alive[id]
-    count = count + 1
+  if waits and not answer.silent and GetTotalTime() - asked < pause and current() == line then
+    local dialog = SubtitleGetDlgInstanceID(line)
+    if dialog and SubtitleGetDlgInstanceID(id) == dialog then
+      Mod.QuietLine(id)
+      return
+    end
   end
   return onCreate(id, ...)
 end
 
-_G.Subtitle_OnDestroy = function(id, ...)
-  alive[id] = nil
-  return onDestroy(id, ...)
-end
-
--- The game holds a choice while this gives the line that it had as the choice was taken.
 _G.Subtitle_GetCurrentID = function()
   local now, id = GetTotalTime(), current()
-  if waits and now - asked < pause then
-    asked = now
-    for line in pairs(waits) do
-      if alive[line] then
-        return first
-      end
-    end
-    waits = nil
-    return id
-  end
-  asked, waits = now, nil
-  if alive[id] then
-    waits, first, count = { [id] = alive[id] }, id, 1
-  end
+  -- The first question is for the line itself. Only a choice that waits asks for it again.
+  waits = id == line and now - asked < pause
+  line, asked = id, now
   return id
 end

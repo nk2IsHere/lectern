@@ -1,0 +1,111 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+import 'support/harness.dart';
+
+/// The Lua of Original Game Fixes for a choice made while somebody speaks,
+/// over a stand-in for the loop in which the game's script waits.
+void main() {
+  late Harness h;
+
+  setUp(() {
+    h = Harness();
+    String file(String name) =>
+        File('${mcsmRepo()}/mods/fixes/$name').readAsStringSync();
+    for (final name in ['answer', 'lines', 'choose']) {
+      h.vm.globals.set('source_$name', file('$name.lua'));
+    }
+    h.run('''
+      local required = {}
+      Mod = {
+        Require = function(name)
+          name = name:gsub("%.lua", "")
+          if required[name] == nil then
+            required[name] = assert(load(_G["source_" .. name], "=" .. name))(nil, Mod) or false
+          end
+          return required[name]
+        end,
+        QuietLine = function(id) rec("quiet", id) end,
+      }
+      local time, subtitle, dialog, blocking, delayed = 0, -1, { [1] = 7, [2] = 7, [3] = 7, [9] = 8 }
+      function GetTotalTime() return time end
+      function SubtitleGetDlgInstanceID(id) return dialog[id] end
+      function Subtitle_GetCurrentID() return subtitle end
+      function Subtitle_OnCreate(id) subtitle = id rec("line", id) end
+      function Subtitle_OnDestroy(id) if subtitle == id then subtitle = -1 end end
+      function Dialog_ActivateChoice(index)
+        blocking, delayed = Subtitle_GetCurrentID(), index == 4 and 1.5 or 0
+      end
+      function Dialog_ActivateDefaultChoice() Dialog_ActivateChoice(4) end
+      -- One frame of the loop in which the game's ActivateChoice waits.
+      function frame()
+        time = time + 1 / 30
+        delayed = delayed and delayed - 1 / 30
+        if blocking and Subtitle_GetCurrentID() ~= blocking and delayed <= 0 then
+          rec("answer")
+          blocking = nil
+        end
+      end
+      function frames(n) for _ = 1, n do frame() end end
+    ''');
+  });
+
+  void fix() => h.run('Mod.Require("lines") Mod.Require("choose")');
+
+  List<String> run(String lua) {
+    h.out.clear();
+    h.run(lua);
+    expect(h.log, isEmpty);
+    return [...h.out];
+  }
+
+  const early = '''
+    Subtitle_OnCreate(1)
+    frames(10)
+    Dialog_ActivateChoice(2)
+    frames(10)
+    Subtitle_OnCreate(2)
+    frames(10)
+    Subtitle_OnDestroy(1)
+    frames(2)
+  ''';
+
+  test('the next line cuts the running one off without the mod', () {
+    // The answer comes while line 1 still runs.
+    expect(run(early), ['line 1', 'line 2', 'answer']);
+  });
+
+  test('the running line ends, the next one stays silent', () {
+    fix();
+    expect(run(early), ['line 1', 'quiet 2', 'answer']);
+    // The answer itself is heard.
+    expect(run('Subtitle_OnCreate(3) frames(3)'), ['line 3']);
+  });
+
+  test('others talk on after the silent answer', () {
+    fix();
+    expect(run(early.replaceAll('Choice(2)', 'Choice(4)')), [
+      'line 1',
+      'line 2',
+    ]);
+    expect(run('frames(30)'), ['answer']);
+  });
+
+  test('a line of another dialog is heard', () {
+    fix();
+    expect(run(early.replaceAll('OnCreate(2)', 'OnCreate(9)')).take(2), [
+      'line 1',
+      'line 9',
+    ]);
+  });
+
+  test('lines without a choice are heard', () {
+    fix();
+    expect(
+      run('Subtitle_OnCreate(1) frames(5) Subtitle_OnCreate(2) frames(5)'),
+      ['line 1', 'line 2'],
+    );
+  });
+}

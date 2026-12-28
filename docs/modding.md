@@ -126,6 +126,7 @@ a mod gets two values: `local PrismUI, Mod = ...`.
 | `Mod.Branches()` | The episode's scenes and choices as a table, or nil |
 | `Mod.Episode()` | A table with the `id` of the episode, such as `ep201`, its `season`, its `number` and its `title` |
 | `Mod.EveryTick(fn)` | Calls `fn` on every tick of the game |
+| `Mod.QuietLine(id)` | Plays a line of a dialog without its voice. `id` is the number that `Subtitle_OnCreate` of the game gets |
 | `Mod.On(event, fn)` | Calls `fn(c)` at each `choice` and each `note` of the game, see [below](#choices-and-notes) |
 | `Mod.Set(key, value)`, `Mod.Get(key)` | A value that stays until the episode closes, 1 MB for all of a mod. nil removes it |
 | `Mod.PauseEntry(label, screen)` | Adds a button to the pause menu that opens the mod's screen |
