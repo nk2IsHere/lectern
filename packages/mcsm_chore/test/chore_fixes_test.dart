@@ -251,8 +251,8 @@ void main() {
     });
 
     /// Jesse's own places end at 2 s, where a later place is keyed, and his
-    /// clip starts at 2.2 s. The camera cuts at [cut].
-    ChoreData late(double cut) => ChoreData.fromJson(
+    /// clip starts at 2.2 s and at the place [clip]. The camera cuts at [cut].
+    ChoreData late(double cut, {double clip = 8}) => ChoreData.fromJson(
       chore(
         'c.chore',
         5,
@@ -281,7 +281,7 @@ void main() {
                 sample(2.2, 1.0, 1),
               ]),
               kv('Transform', 'absoluteNode', [
-                sample(2.2, _at(3), 1),
+                sample(2.2, _at(clip), 1),
               ], flags: 0x7090000),
             ],
           ),
@@ -303,6 +303,15 @@ void main() {
         expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
         expect(own['absoluteNode']!.values.timeAt(1), closeTo(place, 1e-9));
       }
+    });
+
+    test('a place keyed at a cut moves when the next clip starts nearer to the '
+        'one before', () {
+      final c = late(2, clip: 0.5);
+      expect(holdPlacesOverGaps(c), 1);
+      final own = c.resources[0].controls;
+      expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
+      expect(own['absoluteNode']!.values.timeAt(1), closeTo(2.2, 1e-9));
     });
 
     test('the first place of a chore counts from its start', () {

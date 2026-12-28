@@ -135,7 +135,7 @@ int holdPlacesOverGaps(ChoreData chore) {
       final gap = s.from - last.to;
       if (gap > 0 && gap <= gapReach && last.key > 0) {
         if (gap <= _switch && _startAt(chore, s, last.to) ||
-            _holdUntil(chore, last, s.from, cuts)) {
+            _holdUntil(chore, last, s, cuts)) {
           held++;
         }
       }
@@ -222,10 +222,12 @@ int dropFlashes(ChoreData chore) {
   return dropped;
 }
 
-/// Lets [s] in [chore] count until [time] with its last place, or with the one
-/// that it has from one of the [cuts] on. Returns false and changes nothing
+/// Lets [s] in [chore] count until [next] starts with its last place, or with
+/// the one that it has from one of the [cuts] on when [next] is not nearer to
+/// the last. Returns false and changes nothing
 /// when it has other places until then that cannot move.
-bool _holdUntil(ChoreData chore, _Span s, double time, List<double> cuts) {
+bool _holdUntil(ChoreData chore, _Span s, _Span next, List<double> cuts) {
+  final time = next.from;
   final edges = <_Edge>[
     (resource: s.resource, name: _weight, key: s.key, pair: s.pair, time: s.to),
   ];
@@ -244,7 +246,10 @@ bool _holdUntil(ChoreData chore, _Span s, double time, List<double> cuts) {
       if (t < s.to - _switch || t >= time) continue;
       // The first places of a chore are keyed at its start.
       final starts = s.to <= _switch && t <= _switch;
-      if (own && (starts || cuts.any((c) => (c - t).abs() <= _switch))) {
+      if (own && starts) continue;
+      if (own &&
+          cuts.any((c) => (c - t).abs() <= _switch) &&
+          !_nearerBefore(places, k, _firstPlace(chore, next))) {
         continue;
       }
       // The place of a later time is keyed where the weight ends.
@@ -261,6 +266,37 @@ bool _holdUntil(ChoreData chore, _Span s, double time, List<double> cuts) {
     }
   }
   return _shift(chore, edges, time - s.to);
+}
+
+/// The place at which [s] in [chore] starts, null for none.
+Trs? _firstPlace(ChoreData chore, _Span s) {
+  final r = chore.resources[s.resource];
+  final places =
+      (r.kind == ResourceKind.blocking
+              ? r.controls[_place]
+              : r.targetedBlocking)
+          ?.values;
+  if (places == null || places.isEmpty) return null;
+  final k = places.indexAt(s.from + _switch);
+  return places.valueAt(k < 0 ? 0 : k) as Trs?;
+}
+
+/// Whether [next] is nearer to the place before key [k] of [places] than to
+/// that key's own. Someone who stands on through a cut then has his later place
+/// keyed at the cut without a weight. He would slide back from it.
+bool _nearerBefore(Curve<Object?> places, int k, Trs? next) {
+  if (next == null) return false;
+  double way(int k) {
+    final t = (places.valueAt(k)! as Trs).translation;
+    var sum = 0.0;
+    for (var i = 0; i < 3; i++) {
+      final d = t[i] - next.translation[i];
+      sum += d * d;
+    }
+    return sum;
+  }
+
+  return way(k - 1) < way(k);
 }
 
 /// Lets the clip of [s] in [chore] count from [time] on. Returns false and
