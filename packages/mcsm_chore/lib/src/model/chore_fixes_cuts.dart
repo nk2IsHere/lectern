@@ -29,7 +29,8 @@ int settleAtCuts(ChoreData chore) {
     final cycles = _cyclesOf(r);
     void settle(Control c, void Function(Control) put) {
       if (_noPicture.hasMatch(c.name)) return;
-      if (_settled(c, cuts, cycles, stay) case (final keys, final n)?) {
+      final done = _settled(c, cuts, cycles, stay, r.resLength);
+      if (done case (final keys, final n)?) {
         put(c.withKeys(keys));
         moved += n;
       }
@@ -78,12 +79,14 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
 /// The keys of [c] with the switches up to [cutReach] after each of [cuts] at
 /// the cut, and their number. Null without one. The times of those that stay go
 /// to [stay]. A place that changes as the clip starts its next cycle, at one of
-/// [cycles], stays, as the clip's own way leads there.
+/// [cycles], stays, as the clip's own way leads there. The clip of [c] has the
+/// length [length].
 (List<Key<Object?>>, int)? _settled(
   Control c,
   List<double> cuts,
   List<double> cycles,
   List<double> stay,
+  double length,
 ) {
   final was = c.values;
   if (was.length < 2) return null;
@@ -97,7 +100,11 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
         was.timeAt(k - 1) >= cut - _switch &&
         !_same(was.valueAt(k - 1), was.valueAt(k)) &&
         (k + 1 == was.length || _same(was.valueAt(k), was.valueAt(k + 1)));
-    if (!fades && !_switches(c, k)) continue;
+    final leaps =
+        cut != null &&
+        was.timeAt(k - 1) >= cut - _switch &&
+        _leaps(c, k, length);
+    if (!fades && !leaps && !_switches(c, k)) continue;
     final goesOn =
         was.valueAt(k) is Trs &&
         cycles.any((at) => (at - t).abs() <= _together);
@@ -117,6 +124,7 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
       still =
           j == k - 1 && t - was.timeAt(j) <= _switch ||
           fades ||
+          leaps ||
           _switches(c, j) ||
           _same(was.valueAt(j), was.valueAt(j - 1));
     }
@@ -173,6 +181,21 @@ bool _switches(Control c, int k) {
       from is double &&
       to is double &&
       _cycles(from, to));
+}
+
+/// Whether the clock [c] of a clip of [length] seconds goes to its key [k]
+/// within a frame of the game and more than ten times as fast as the clip. A
+/// group of walking zombies slides 3 m to its place that way (Ep106).
+bool _leaps(Control c, int k, double length) {
+  if (c.name != _clock) return false;
+  final v = c.values, time = v.timeAt(k) - v.timeAt(k - 1);
+  if (time > 1 / 60 + _switch) return false;
+  final from = v.valueAt(k - 1), to = v.valueAt(k);
+  return from is double &&
+      to is double &&
+      (to - from).abs() * length > 10 * time &&
+      !_same(from, to) &&
+      !_cycles(from, to);
 }
 
 /// Whether two values of a track look the same.
