@@ -1,0 +1,5 @@
+# The things of other episodes that the extras of this one need.
+- from: ep203
+  files:
+    - meshes/obj_buttonWood201.glb
+  reason: The button of the mushroom prison's cells, for the option Wooden Button.

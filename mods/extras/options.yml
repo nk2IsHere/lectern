@@ -73,3 +73,8 @@
   description: Jesse can try to dodge Big Hank on the wall of the prison maze, which never succeeds.
   kind: toggle
   default: false
+- id: wooden_button
+  label: Wooden Button
+  description: The button that Jesse shoots in Ride B is of wood, as an arrow presses no stone button in Minecraft.
+  kind: toggle
+  default: false

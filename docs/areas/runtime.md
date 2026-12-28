@@ -193,6 +193,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `golem.lua` gives the end of Ep203's maze, where Big Hank corners Jesse, prompts of the game's own quick time event.
     Each answer brings another direction until he strikes. The strike fails the last one, and the number of failures, by
     which the game makes prompts easier, stays as it was.
+  - `s2/scripts/WonderlandRideB.lua` gives the button that starts the shooting gallery of Ep202 the mesh of the wooden
+    one from Ep203, which `ep202/borrow.yml` lets the episode read. A game folder without Ep203 draws no button then.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
