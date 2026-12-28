@@ -281,7 +281,7 @@ void main() {
     });
   });
 
-  test("the stand of the headset sounds while its option is on", () {
+  test('the stand of the headset sounds while its option is on', () {
     h.run('''
       local waiting
       scene = "env_labMesaInterior_use_pressurePlate_3.chore"
