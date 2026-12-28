@@ -531,16 +531,18 @@ the Nether train of Season One's first episode into the line of its elevator:
 `mcsm mods chore <episode> <chore> <character>` prints the tracks of a character in a chore with their keys, in the words
 of `chores.yml`. The log of a run lists each chore as the game plays it.
 
-`chores.yml` is a list of changes. Each one changes one track:
+`chores.yml` is a list of changes. Each one changes one track or one sound:
 
 | Key | Value |
 |---|---|
 | `chore` | The file of the chore |
 | `clip` | The file of the clip or of the chore inside it that has the track, a voice line such as `367698203.lang` or the 16 digits of a sound. Without `chore` the change is one of the clip itself, in every chore that plays it |
 | `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. A chore needs one of `clip` and `agent` |
-| `track` | The name of the track, see below. Required |
+| `track` | The name of the track, see below. Required without `sound` |
 | `name` | Another name for a track of a clip, only without `chore` |
-| `keys` | The changes of the keys, see below. Required without `name` |
+| `keys` | The changes of the keys, see below. Required without `name` and `sound` |
+| `sound` | The 16 digits of a sound that plays in the place of the sound `clip`. The change then has no `track` and no `keys` |
+| `option` | The `id` of a `toggle` in `options.yml`. The change applies while the player has it on, from the next session |
 | `for` | The only season, episode or half of an episode that has this change, such as `ep106_male` for the episode with the male Jesse. Some chores have other times for the other Jesse |
 | `reason` | A text for the readers of the file |
 

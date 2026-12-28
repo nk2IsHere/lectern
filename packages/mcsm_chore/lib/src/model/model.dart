@@ -413,36 +413,38 @@ class ResourceData {
     this.playsOut = false,
   });
 
-  // alloc-cold: a chore's load with the mod Original Game Fixes.
-  /// This sound with another [length], [blocks] and [controls]. Its rest plays
-  /// out when its chore ends ([playsOut]).
-  ResourceData timed({
-    required double length,
-    required List<(double, double)> blocks,
-    required Map<String, Control> controls,
+  // alloc-cold: a chore's load with a mod.
+  /// This sound with another [event], [length], [blocks] or [controls] and
+  /// [playsOut].
+  ResourceData withSound({
+    String? event,
+    double? length,
+    List<(double, double)>? blocks,
+    Map<String, Control>? controls,
+    bool playsOut = false,
   }) => ResourceData(
-    nameCrc: nameCrc,
-    name: name,
+    nameCrc: event ?? nameCrc,
+    name: event == null ? name : null,
     file: file,
     handleCrc: handleCrc,
     typeCrc: typeCrc,
     kind: kind,
-    resLength: length,
+    resLength: length ?? resLength,
     priority: priority,
     flags: flags,
     enabled: enabled,
     embedded: embedded,
     embeddedChore: embeddedChore,
     groupInclude: groupInclude,
-    controls: controls,
+    controls: controls ?? this.controls,
     properties: properties,
-    blocks: blocks,
+    blocks: blocks ?? this.blocks,
     targetedBlocking: targetedBlocking,
     targetingNames: targetingNames,
     propertyParents: propertyParents,
     poses: poses,
     paths: paths,
-    playsOut: true,
+    playsOut: playsOut,
   );
 
   final String nameCrc;

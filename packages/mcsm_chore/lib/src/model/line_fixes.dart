@@ -60,7 +60,8 @@ int giveLinesTheirRecordings(
     }
     if (end - to < _whole) continue;
     final by = end - to, whole = (end - from - length).abs() < 1e-6;
-    chore.resources[i] = r.timed(
+    chore.resources[i] = r.withSound(
+      playsOut: true,
       length: length,
       blocks: [(from, end)],
       controls: {

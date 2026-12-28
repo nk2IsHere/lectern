@@ -173,6 +173,43 @@ void main() {
     expect(values(2), ['aaaa000000000001', 'bbbb000000000002']);
   });
 
+  test('another sound takes the place of one', () {
+    final c = ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          for (final name in ['aaaa000000000001', 'aaaa000000000002'])
+            resource(
+              resName: name,
+              typeCrc: TypeCrc.soundEvent,
+              blocks: [(1, 2)],
+              values: [
+                kv('float', 'contribution', [sample(1.0, 0.5)]),
+              ],
+            ),
+        ],
+        [
+          ('sfx', [0, 1]),
+        ],
+      ),
+    );
+    List<String> put(String clip) => applyChoreChanges(
+      c,
+      readModChores(
+        '- {chore: c.chore, clip: $clip, sound: bbbb000000000003}',
+        mod: 'fixes',
+      ),
+    );
+    expect(put('aaaa000000000001'), isEmpty);
+    expect(
+      [for (final r in c.resources) r.nameCrc],
+      ['bbbb000000000003', 'aaaa000000000002'],
+    );
+    expect(c.resources.first.blocks, [(1.0, 2.0)]);
+    expect(put('aaaa000000000001').single, contains('no sound aaaa'));
+  });
+
   test('new keys alone make a track for an agent without one', () {
     final c = _chore();
     List<String> own(String who, String track, String keys) =>

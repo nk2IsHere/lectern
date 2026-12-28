@@ -30,6 +30,7 @@ Map<String, List<ChoreChange>> choreChangesOf(
     try {
       for (final c in readModChores(f.readAsStringSync(), mod: m.id)) {
         if (c.only != null && !names.contains(c.only)) continue;
+        if (c.option != null && m.options[c.option] != true) continue;
         (out[c.file] ??= []).add(c);
       }
     } on Exception catch (e) {
@@ -47,9 +48,14 @@ List<String> applyChoreChanges(ChoreData chore, List<ChoreChange> changes) {
   final out = <String>[];
   for (final c in changes) {
     final fits = <void Function()>[];
-    var why = _find(chore, c, fits);
-    if (fits.isEmpty && why == null) {
-      why = _add(chore.masterCut.$1, c, fits);
+    final String? why;
+    if (c.sound != null) {
+      _findSounds(chore, c, fits);
+      why = 'the chore has no sound ${_owner(c)}';
+    } else {
+      why =
+          _find(chore, c, fits) ??
+          (fits.isEmpty ? _add(chore.masterCut.$1, c, fits) : null);
     }
     for (final apply in fits) {
       apply();
@@ -243,6 +249,23 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     });
   }
   return why;
+}
+
+// alloc-cold: once per chore that a mod changes.
+/// Adds to [fits] the sounds of [chore] that [c] exchanges for another one.
+void _findSounds(ChoreData chore, ChoreChange c, List<void Function()> fits) {
+  final mine = c.agent == null
+      ? null
+      : {
+          for (final a in chore.agents)
+            if (a.name.toLowerCase() == c.agent) ...a.resources,
+        };
+  for (final (i, r) in chore.resources.indexed) {
+    if (r.embeddedChore case final e?) _findSounds(e, c, fits);
+    if (r.kind != ResourceKind.soundEvent || !_named(r, c.resource!)) continue;
+    if (mine != null && !mine.contains(i)) continue;
+    fits.add(() => chore.resources[i] = r.withSound(event: c.sound));
+  }
 }
 
 /// Whether [r] is the one that a record calls [name], a file, a voice line such
