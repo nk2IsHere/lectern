@@ -75,11 +75,11 @@ final class SliceOverlays {
     for (final l in _layers) {
       if (l.place != _Place.over) continue;
       for (final rel in l.only!) {
-        final file = overlayGameFile(l.dir, rel);
+        final file = _anyCase(l.dir, rel);
         if (file == null || !seen.add(rel)) continue;
         for (final own in _layers) {
           if (own.place != _Place.own && !own.dependency) continue;
-          final had = overlayGameFile(own.dir, rel);
+          final had = _anyCase(own.dir, rel);
           if (had == null || !_reads(own, rel, folder: false)) continue;
           final same =
               had == file ||
@@ -680,6 +680,15 @@ bool sliceBorrows(String slice, String rel) {
     }
   }
   return false;
+}
+
+// alloc-cold: once per file that a mod borrows.
+/// The file [rel] of the overlay folder [dir], whose spelling on disk may
+/// differ from [rel] in case, or null.
+GameFile? _anyCase(String dir, String rel) {
+  if (overlayGameFile(dir, rel) case final f?) return f;
+  final path = _folded(slashed(dir), rel);
+  return path == null ? null : overlayGameFile(dir, path);
 }
 
 final _folderNames = <String, Map<String, String>>{};
