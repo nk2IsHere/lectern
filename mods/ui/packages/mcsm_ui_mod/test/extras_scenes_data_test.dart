@@ -133,6 +133,44 @@ void main() {
       expect(run.count('ui_health_heartRegainFull'), 10);
       expect(run.errors, isEmpty);
     });
+
+    test('the hearts go as Em finishes the lava race', () {
+      final run = _play(
+        arena,
+        'ArenaLavaRace',
+        command: "LogicSet('2 Lava Race - Skip to Action', true)",
+        node: 'cs_emFinishesRace',
+        option: 'more_hearts',
+        until: 5,
+      );
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_hide'), 1);
+      expect(run.errors, isEmpty);
+    });
+  }, skip: skip(arena));
+
+  test('Fake Death shows the screen of a lost game and loads nothing', () {
+    _Run defeat(String? option) => _play(
+      arena,
+      'ArenaWalls',
+      command: "LogicSet('3 ArenaWalls - Skip to Battle', true)",
+      node: 'cs_jesseEliminated',
+      option: option,
+      until: 55,
+      pressed: {39: 0x0D},
+    );
+    final without = defeat(null), run = defeat('fake_death');
+    expect(without.count('ui_death'), 0);
+    expect(run.count('ui_death_show'), 1);
+    expect(run.count('ui_death_hide'), 1);
+    // The scenes after it start once, in their order.
+    List<String> scenes(_Run r) => [
+      for (final c in r.chores)
+        if (c.startsWith('env_arenaWalls_battle')) c,
+    ];
+    expect(scenes(run), scenes(without).take(scenes(run).length));
+    expect(run.count('env_arenaWalls_battle_cs_cavalryRescues_1'), 1);
+    expect([...run.errors, ...without.errors], isEmpty);
   }, skip: skip(arena));
 
   final storm = convertedSlice('ep104_male', season: 's1');

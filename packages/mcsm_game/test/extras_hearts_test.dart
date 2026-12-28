@@ -50,24 +50,23 @@ void main() {
         rec(on, above["Health - Current"] or own["Health - Current"])
       end
       function GetTotalTime() return time end
+      -- An exchange has its chore's name as its node.
+      Callback_DialogOnExchangeBegin = { Add = function(_, f) onExchange = f end }
+      function DlgExchangeGetChore(_, node) return node end
+      function ResourceGetName(r) return r end
+      function play(chore) onExchange("dialog", chore, 7) end
     ''');
   });
 
   group('the lava race', () {
     setUp(() {
       h.run('''
-        Callback_DialogOnStartNodeBegin = { Add = function(_, f) onStart = f end }
         Callback_OnDeath = { Add = function(_, f) onDeath = f end }
-        function DlgGetNodeName(_, node) return node end
-        function DlgGetCurPlaybackController(id) return id end
-        function ResourceGetName(r) return r end
         function Dialog_GetCurrentID() return scene end
-        function Dialog_GetAmbient() return "fight" end
-        function ControllerSetEndPause(c) rec("holds", c) end
         function Death() onDeath() rec("death") end
         function QTE_UI_ShowFailure(_, prompt) rec("fails", prompt) end
         function QTE_UI_DoTimedButtonSuccess(_, prompt, success) rec("timed", prompt, success) end
-        function start(node, dialog) onStart(dialog or "env_arenaLavaRace_action.dlog", node) tick() end
+        function start(part, dialog) play((dialog or "env_arenaLavaRace_action") .. "_" .. part .. "_1.chore") tick() end
         qte = { actionActivateTime = 0 }
         -- A prompt that shows for `length` seconds and fails.
         function miss(length, ...)
@@ -90,10 +89,9 @@ void main() {
 
     test('shows ten hearts from its start to its end', () {
       run('options.more_hearts = true');
-      expect(
-        run('start("cs_atStartingBlocks", "env_arenaLavaRace.dlog") show()'),
-        ['false 10'],
-      );
+      expect(run('start("cs_atStartingBlocks", "env_arenaLavaRace") show()'), [
+        'false 10',
+      ]);
       expect(run('start("cs_beginRace") show() rec(cutscenes)'), [
         'true 10',
         'true',
@@ -148,11 +146,10 @@ void main() {
       h.out.clear();
       h.walk();
       h.walk();
-      expect(h.out, ['holds fight']);
       h.walk(1);
-      expect(h.out, ['holds fight']);
+      expect(h.out, isEmpty);
       h.walk(1);
-      expect(h.out, ['holds fight', 'death']);
+      expect(h.out, ['death']);
     });
 
     test('loses all hearts with a fall into the lava', () {
@@ -163,23 +160,25 @@ void main() {
 
   test('the hearts stay after the respawn in the walls battle', () {
     h.run('''
-      function Checkpoint(node) rec("saves", node) end
+      function requireOnly(name)
+        return name == "fake_death.lua" or requireOf("extras")(name)
+      end
+      Mod.Require = requireOnly
       own["Health - Enabled"], own["Health - Current"] = true, 0
-      -- The dialog hides the hearts right after its checkpoint.
-      function respawn()
-        Checkpoint("cs_respawnPit")
+      -- The dialog hides the hearts right before the scene of the pit.
+      function part(name)
         own["Health - Enabled"], own["Health - Current"] = false, 10
+        play("env_arenaWalls_battle_" .. name .. ".chore")
         tick()
       end
     ''');
     extra('s1/scripts/ArenaWalls.lua');
-    expect(run('respawn() show() rec(next(above), cutscenes)'), [
-      'saves cs_respawnPit',
+    expect(run('part("cs_respawnPit_1") show() rec(next(above), cutscenes)'), [
       'false 10',
       'nil nil',
     ]);
-    run('options.more_hearts = true own["Health - Enabled"] = true');
-    expect(run('respawn() show()'), ['saves cs_respawnPit', 'true 0']);
+    run('options.more_hearts = true own["Health - Enabled"] = true tick()');
+    expect(run('part("cs_respawnPit_1") show()'), ['true 0']);
     h
       ..walk()
       ..walk(1)
@@ -190,16 +189,103 @@ void main() {
       'nil',
     ]);
     // A Continue before that fight, and one in it.
-    run('own["Health - Enabled"] = false');
-    expect(run('Checkpoint("amb_attackOldBuilders") tick() show()'), [
-      'saves amb_attackOldBuilders',
-      'true 10',
-    ]);
+    expect(run('part("amb_attackOldBuilders_1") show()'), ['true 10']);
     expect(run('options.more_hearts = false tick() show()'), ['false 10']);
     run('options.more_hearts = true own["Health - Enabled"] = true tick()');
-    expect(run('Checkpoint("amb_hadrianAvenges") tick() rec(next(above))'), [
-      'saves amb_hadrianAvenges',
-      'nil',
-    ]);
+    expect(
+      run(
+        'play("env_arenaWalls_battle_amb_hadrianAvenges_1.chore") tick() '
+        'rec(next(above))',
+      ),
+      ['nil'],
+    );
+  });
+
+  group('the defeat in the walls battle', () {
+    setUp(() {
+      h.run('''
+        eModeDialogBox, kUIChoreClose = "box", "hide"
+        Callback_OnSetInputMode = { mFuncs = { "game" },
+          Remove = function(self, f) for i, g in ipairs(self.mFuncs) do if g == f then table.remove(self.mFuncs, i) end end end }
+        scene, active, running = { time = 0, chore = "" }, false, true
+        function DlgIsRunning() return running end
+        function DlgGetCurPlaybackController() return scene end
+        function ChoreGetMasterCut(c) return "(cut) " .. c end
+        function ControllerGetChore(c) return "(cut) " .. c.chore end
+        function ControllerGetTime(c) return c.time end
+        function ControllerGetLength() return 10 end
+        function ControllerPause(c) rec(c == scene and "stops" or "black") end
+        function ControllerPlay(c) rec(c == scene and "goes on" or "clear") end
+        function ControllerWait() end
+        function Preload_Scene() end
+        function SceneAdd(s) table.insert(Callback_OnSetInputMode.mFuncs, "screen") active = true rec("shows", s) end
+        function SceneRemove(s) rec("removes", s, #Callback_OnSetInputMode.mFuncs) end
+        function SceneGetSceneAgent(s) return s end
+        function AgentGetProperty(_, k) return k end
+        function ChorePlay(c) return { chore = c } end
+        function InputMapperIsActive() return active end
+        function InputMapperDeactivate() active = false end
+        function Game_PopMode(m) rec("pops", m) end
+        function Death_OnButtonPress() rec("loads") end
+        function begin(part) scene.chore, scene.time = "env_arenaWalls_battle_cs_" .. part .. ".chore", 0 play(scene.chore) end
+      ''');
+      extra('fake_death.lua');
+    });
+
+    /// The frames of [seconds], a tenth of a second each.
+    List<String> wait(double seconds) {
+      h.out.clear();
+      for (var i = 0; i < seconds * 10; i++) {
+        h.run('scene.time = scene.time + 0.1');
+        h.walk(0.1);
+      }
+      expect(h.log, isEmpty);
+      return [...h.out];
+    }
+
+    test('is the game\'s own without the options', () {
+      run('begin("jesseEliminated_2")');
+      expect(wait(12), isEmpty);
+      run('begin("respawnPit_1")');
+      expect(wait(12), isEmpty);
+      expect(run('Death_OnButtonPress()'), ['loads']);
+    });
+
+    test('shows the screen of a lost game, whose click loads nothing', () {
+      run('options.fake_death = true begin("jesseEliminated_2")');
+      expect(wait(9.5), isEmpty);
+      expect(wait(1), ['stops', 'shows ui_death']);
+      expect(wait(3), isEmpty);
+      expect(run('Death_OnButtonPress()'), isEmpty);
+      expect(wait(1), [
+        'black',
+        'pops box',
+        'goes on',
+        'clear',
+        'removes ui_death 1',
+      ]);
+      // The next defeat is a real one.
+      expect(run('Death_OnButtonPress()'), ['loads']);
+    });
+
+    test('goes on alone when nobody clicks', () {
+      run('options.fake_death = true begin("jesseEliminated_2")');
+      expect(wait(15), hasLength(2));
+      expect(wait(3), contains('goes on'));
+    });
+
+    test('has no screen when the dialog stops before', () {
+      run('options.fake_death = true begin("jesseEliminated_2")');
+      expect(wait(5), isEmpty);
+      run('running = false');
+      expect(wait(10), isEmpty);
+    });
+
+    test('leaves Jesse in the pit for longer', () {
+      run('options.longer_defeat = true begin("respawnPit_1")');
+      expect(wait(10.5), ['stops']);
+      expect(wait(1.5), isEmpty);
+      expect(wait(2), ['goes on']);
+    });
   });
 }

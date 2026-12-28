@@ -176,13 +176,21 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     mouse alone. Each prompt of a list counts.
   - `hearts.lua` shows the hearts of the fights in scenes where the game has none. It writes them into the transient
     properties of Jesse, which count above the game's own and are in no save. `s1/scripts/ArenaWalls.lua` keeps them in
-    view between the respawn and the next fight of the walls battle. `s1/scripts/ArenaLavaRace.lua` gives the lava race
-    ten of them. A race has about 30 prompts. Each one that fails costs a heart, the crevice and the two gladiators as
-    well. The last one calls the game's `Death`, and the race goes on from its checkpoint with ten hearts. A fall into
-    the lava is a death of the game and takes all of them. Their test is `extras_hearts_test.dart`.
+    view between the respawn and the next fight of the walls battle, and a record of `chores.yml` between the defeat and
+    the respawn. `s1/scripts/ArenaLavaRace.lua` gives the lava race ten of them. A race has about 30 prompts. Each one
+    that fails costs a heart, the crevice and the two gladiators as well. The last one calls the game's `Death`, and the
+    race goes on from its checkpoint with ten hearts. A fall into the lava is a death of the game and takes all of them.
+    The scripts follow the dialog by the chores of its exchanges, as `DlgGetNodeName` gives no names in the shipped game.
+  - `fake_death.lua` stops the scene of Jesse's defeat in the walls battle right before its end (`scene_end.lua`) and
+    shows the game's own screen of a lost game with `Death_ShowUI`. It does not call `Death`, whose callbacks change the
+    help with later prompts. The click ends the pause of the scene and loads nothing. After 6 s without one the scene goes
+    on alone. The option Longer Defeat stops the scene of the respawn pit in the same way for 2.5 s. An end pause of a
+    controller would not hold the dialog, which goes on as the chore reaches its end. The tests of the hearts and of the
+    defeat are in `extras_hearts_test.dart`.
   - `s1/scripts/WitherstormInterior.lua` makes an agent of `struggle.prop` and starts the game's own struggle with it for
     two shots of Reuben's sacrifice. It follows the time of the scene's chore, lowers the most that the meter can show in
-    the last 0.8 s and ends the struggle as Reuben falls. The test of the prompts is `extras_prompts_test.dart`.
+    the last 0.8 s and ends the struggle as Reuben falls. The prompt stands higher than in other struggles and leaves
+    room for a subtitle of two lines, as those of `path_prompts.lua` do. The test of the prompts is `extras_prompts_test.dart`.
   - `path_prompts.lua` adds three prompts each to the swim out of the sea temple and to the run through the cave, both in
     Ep201. They show over the walk with the game's own drawing, as the mode of a quick time event would take the held
     direction away. Without an answer Jesse stands for a moment at a place where the game lets the player stop. A player

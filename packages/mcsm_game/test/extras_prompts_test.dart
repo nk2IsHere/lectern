@@ -53,8 +53,10 @@ void main() {
     setUp(() {
       h.run('''
         agents = {}
-        function Vector() end
+        function Vector(x, y) return y end
         function Game_GetScene() end
+        function AgentExists(n) return n == "ui_struggle_parent" end
+        function AgentSetPos(n, y) rec(n, y) end
         function AgentFind(n) return agents[n] end
         function AgentCreate(n) agents[n] = { ["Button Mash - Current Percentage"] = 0 } return n end
         function AgentGetProperty(n, k) return agents[n][k] end
@@ -82,7 +84,11 @@ void main() {
       run('options.hold_reuben = true');
       expect(run('play("$first") at(2)'), ['loads ui_struggle']);
       expect(run('play("$second") at(1.7)'), isEmpty);
-      expect(run('at(1.76) at(1.8) at(4.1) at(4.2)'), ['holds', 'lets go']);
+      expect(run('at(1.76) at(1.8) at(4.1) at(4.2)'), [
+        'holds',
+        'ui_struggle_parent -2.5',
+        'lets go',
+      ]);
       expect(run('at(5) play("another.chore") at(2)'), isEmpty);
     });
 
@@ -120,6 +126,9 @@ void main() {
         function Game_IsPaused() return paused end
         function Game_ModeIsOnStack() return false end
         function SceneHide() end
+        function AgentGetPos() return { y = 0 } end
+        function AgentSetPos() end
+        function AgentRestore() end
         for _, k in ipairs{ "KeyE", "KeyQ", "ButtonA", "ButtonB", "ButtonX", "ButtonY" } do
           _G["QTE_" .. k] = function() rec("game", k) end
         end

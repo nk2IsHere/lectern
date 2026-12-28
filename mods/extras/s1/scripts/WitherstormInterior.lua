@@ -11,8 +11,10 @@ local before, scene = sacrifice:format("1"), sacrifice:format("1B")
 local from, slip, fall, most = 1.758, 3.4, 4.189, 0.75
 
 local name, percentage, limit = "struggle_extraReuben", "Button Mash - Current Percentage", "Button Mash - Max Percentage"
--- The dialog that plays the scene, and whether the struggle runs.
-local dialog, holding = nil, false
+-- The parts of the prompt hang on this agent, whose place leaves room for a subtitle of two lines below them.
+local prompt, place = "ui_struggle_parent", Vector(0, -2.5, 0)
+-- The dialog that plays the scene, whether the struggle runs and whether its prompt has its place.
+local dialog, holding, placed = nil, false, false
 
 local function hold()
   local agent = AgentFind(name) or AgentCreate(name, "struggle.prop", Vector(0, 0, 0), Vector(0, 0, 0), Game_GetScene())
@@ -29,13 +31,17 @@ local update = guard(function()
   local controller = DlgGetCurPlaybackController(dialog)
   local time = controller and ControllerGetTime(controller) or fall
   if not holding and time >= from and time < slip and Mod.Option("hold_reuben") then
-    holding = true
+    holding, placed = true, false
     hold()
   elseif holding and time >= slip and time < fall then
     -- The game takes 0 for a meter without a limit.
     local least = math.max(most * (fall - 0.2 - time) / (fall - 0.2 - slip), 0.01)
     AgentSetProperty(name, limit, least)
     AgentSetProperty(name, percentage, math.min(AgentGetProperty(name, percentage), least))
+  end
+  if holding and not placed and AgentExists(prompt) then
+    placed = true
+    AgentSetPos(prompt, place)
   end
   if time >= fall then
     if holding then Struggle_Exit() end
