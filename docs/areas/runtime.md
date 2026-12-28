@@ -113,8 +113,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`). A fade out keeps its own way. A clip without a place of its own has the origin as
     its place. It pulls nobody there from more than 3 m away.
-  - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
-    Ep205 and the colossi their eyes and faces.
+  - An eye or face layer whose chore drives no agent drives its owner when it is one of the crowds of Ep205 or of the
+    colossi (`runtime_base_layers.dart`). The look-at targets of such a chore stay without an agent, as their places
+    would move the owner.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
   puts him on it as his free walk starts.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the

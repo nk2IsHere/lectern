@@ -72,10 +72,16 @@ void main() {
         ]),
       ],
     });
-    for (final fixes in [false, true]) {
+    // What the eyes look at has a place of its own, which moves nobody.
+    fx.chore('target.chore', face('obj_lookAtBeaconPerson'));
+    for (final (fixes, file) in [
+      (false, 'eyes.chore'),
+      (true, 'eyes.chore'),
+      (true, 'target.chore'),
+    ]) {
       final rt = Runtime(SliceIndex(fx.path, fixes: fixes));
       final value = {
-        'mhChore': {'file': 'eyes.chore'},
+        'mhChore': {'file': file},
       };
       rt.startBaseLayer(
         'BeaconPerson9',
@@ -86,7 +92,8 @@ void main() {
         }),
       );
       expect(rt.engine.playing, hasLength(1));
-      expect(driven(rt), fixes ? ['BeaconPerson9'] : isEmpty);
+      final drives = fixes && file == 'eyes.chore';
+      expect(driven(rt), drives ? ['BeaconPerson9'] : isEmpty);
     }
   });
 
