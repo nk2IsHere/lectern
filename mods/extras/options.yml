@@ -13,6 +13,11 @@
   description: Season One, Episode 4. The last fight has one more prompt.
   kind: toggle
   default: false
+- id: both_ways
+  label: Look Both Ways
+  description: Season One, Episode 6. A question about two places in the room lets you look at both before you answer.
+  kind: toggle
+  default: false
 - id: headset_sounds
   label: Headset Sounds
   description: Season One, Episode 7. The stand of Harper's headset is heard as it starts and as its lamps go on.
@@ -63,9 +68,19 @@
   description: Season Two, Episode 2. The button that Jesse shoots in Ride B is of wood, as an arrow presses no stone button in Minecraft.
   kind: toggle
   default: false
+- id: dropper
+  label: Dropper
+  description: Season Two, Episode 2. The hopper in Ride B fills a dropper, which throws the arrow out. A hopper cannot do that in Minecraft.
+  kind: toggle
+  default: false
 - id: cobwebs
   label: Cobweb Sound
   description: Season Two, Episode 2. Cobwebs break with the sound of stone, as they did in Minecraft, and not with that of wool.
+  kind: toggle
+  default: false
+- id: gauntlet_power
+  label: Gauntlet's Power
+  description: Season Two, Episode 2. The gauntlet glows while Jesse mines in the spire.
   kind: toggle
   default: false
 - id: weak_spot
@@ -88,6 +103,11 @@
   description: Season Two, Episode 4. The grid for Fred's head has nine by nine places and not seven by seven.
   kind: toggle
   default: false
+- id: stone_pickaxe
+  label: Pickaxes for the Stone
+  description: Season Two, Episode 4. The stone in the town is gathered with pickaxes and not with bare hands.
+  kind: toggle
+  default: false
 - id: sugar_cane
   label: Sugar Cane Sound
   description: Season Two, Episode 5. A blow at sugar cane sounds like grass and not like a hurt player.
@@ -95,26 +115,6 @@
   default: false
 - id: camera_look
   label: A Look at You
-  description: Season Two, Episode 5. If Jesse stays in Beacon Town, the last talk ends with a short look into the camera.
-  kind: toggle
-  default: false
-- id: gauntlet_power
-  label: Gauntlet's Power
-  description: Season Two, Episode 2. The gauntlet glows while Jesse mines in the spire.
-  kind: toggle
-  default: false
-- id: stone_pickaxe
-  label: Pickaxes for the Stone
-  description: Season Two, Episode 4. Jesse and Petra gather the stone in the town with pickaxes.
-  kind: toggle
-  default: false
-- id: dropper
-  label: Dropper
-  description: Season Two, Episode 2. The hopper in Ride B fills a dropper, which throws the arrow out. A hopper throws nothing out in Minecraft.
-  kind: toggle
-  default: false
-- id: both_ways
-  label: Look Both Ways
-  description: Season One, Episode 6. A question about two places in the room lets you look at both before you answer.
+  description: Season Two, Episode 5. One of the last talks ends with a short look into the camera.
   kind: toggle
   default: false
