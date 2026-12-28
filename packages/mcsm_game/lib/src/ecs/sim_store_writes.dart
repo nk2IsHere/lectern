@@ -73,10 +73,6 @@ extension _Writes on SimStore {
       _markMixed(w, t);
     }
     parts.lap('x.poses');
-    if (_easing != null) {
-      _easePoses(w, t, hw);
-      parts.lap('x.eased');
-    }
     _parents(w, t, hw, every);
     parts.lap('x.parents');
     _writeMoved(w, t, hw, full);

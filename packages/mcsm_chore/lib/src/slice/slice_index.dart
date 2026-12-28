@@ -28,10 +28,9 @@ part 'slice_types.dart';
 /// A converted slice on disk (`mcsm slice` output), with cached loads.
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it. Only a
-  /// test gives [fixes] and [smooth].
-  SliceIndex(this.root, {bool? fixes, bool? smooth})
-    : fixes = fixes ?? PlayerMods.fixesOn(root),
-      smooth = smooth ?? PlayerMods.smoothOn(root) {
+  /// test gives [fixes].
+  SliceIndex(this.root, {bool? fixes})
+    : fixes = fixes ?? PlayerMods.fixesOn(root) {
     final f = sliceGameFile(root, 'manifest.json');
     if (f == null) {
       throw FormatException('$root/manifest.json: missing slice manifest');
@@ -137,9 +136,6 @@ class SliceIndex {
   /// index is made and the same for its whole life. The session and each view
   /// of the game make an index of their own as a session opens.
   final bool fixes;
-
-  /// Whether the mod's option Smooth Transitions is on, read with [fixes].
-  final bool smooth;
 
   /// The manifest's `setFiles`: lower-cased file → the resource set it is
   /// held for (the main menu's files an episode's own boot doesn't have).

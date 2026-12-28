@@ -16,4 +16,4 @@ Wine oracle in 1/60 s steps: Lukas q (0.4961, −0.8683) and Jesse y 0.100 in on
 
 **Patch idea.**
 Blend the idle's last pose into the exchange's first; part of the smooth-transitions mod idea.
-The option Smooth Transitions of the mod Original Game Fixes eases such a change.
+The mod Original Game Fixes leaves it. An easing over 0.2 s was tried and showed wrong poses in the player.
