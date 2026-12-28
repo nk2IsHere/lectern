@@ -1,0 +1,6 @@
+# The things of other episodes that the extras of this one need.
+- from: ep202
+  files:
+    - animations/skM1_jesse201/jesse_face_blinkRight.glb
+    - animations/skM1_jesse201/jesse_face_blinkRight.json
+  reason: The wink of Jesse, for the option A Look at You.

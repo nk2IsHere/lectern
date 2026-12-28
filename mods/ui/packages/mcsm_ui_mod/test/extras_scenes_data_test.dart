@@ -3,11 +3,13 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
 
 /// The chores that started and the errors of the scripts in a run.
 class _Run {
@@ -23,10 +25,12 @@ class _Run {
 
 /// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
 /// node [node], of the dialog [dialog] or of the scene's own, starts after a
-/// second in place of the scene's own start. The answer [reticle] of a thing
-/// that the player clicks on, counted from 1, is taken as it can be. The
+/// second in place of the scene's own start. The buttons in [answers] answer
+/// the questions at their times. The answer [reticle] of a thing that the
+/// player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
-/// a moment. The Lua of [ask] gives the run its answer at the end.
+/// a moment. The Lua of [ask] or the function [probe] gives the run its answer
+/// at the end.
 _Run _play(
   String slice,
   String script, {
@@ -35,11 +39,13 @@ _Run _play(
   String? command,
   String? node,
   String? dialog,
+  Map<double, int> answers = const {},
   int? reticle,
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
   bool pilot = false,
   String? ask,
+  Object? Function(GameSession)? probe,
 }) {
   final mods = Directory.systemTemp.createTempSync('extras');
   addTearDown(() => mods.deleteSync(recursive: true));
@@ -73,6 +79,11 @@ _Run _play(
                       "'$dialog') Dialog_Run('$dialog', "}'
             "'$node', false)",
       ),
+      for (final MapEntry(key: at, value: button) in answers.entries)
+        DriveStep(
+          'GetTotalTime() > $at',
+          'ThreadStart(Dialog_ActivateChoice, $button)',
+        ),
       if (reticle != null)
         DriveStep(
           'GetTotalTime() > 2.5 and (DlgGetChoices(Dialog_GetCurrentID()) or '
@@ -101,6 +112,7 @@ _Run _play(
     g.tick(1 / 30);
   }
   if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
+  if (probe != null) run.answer = probe(g);
   return run;
 }
 
@@ -471,4 +483,57 @@ void main() {
     expect(run.chores, without.chores);
     expect([...without.errors, ...run.errors], isEmpty);
   }, skip: skip(ride));
+
+  final town = convertedSlice('ep205_male', season: 's2');
+  test('A Look at You turns the drawn eyes and head to the camera', () {
+    // The degrees from the front of the drawn head to the camera, those of the
+    // drawn pupil, which moves a millimetre for each, and the mouth.
+    (double, double, Object?) face(GameSession g) {
+      final world = g.runtime.world;
+      final head = world.jointLocal('Jesse', 'head')!..invert();
+      final at = g.lua.sm.doString(
+        'local at = AgentWorldToLocal("Jesse", '
+        'AgentGetWorldPos("cam_cutsceneChore")) return at.x, at.y, at.z',
+      );
+      final camera = head.transform3(
+        Vector3.array([for (final v in at) double.parse('$v')]),
+      );
+      final eye = head.transform3(
+        world.jointLocal('Jesse', 'eye_L')!.getTranslation(),
+      );
+      return (
+        math.atan2(camera.x, camera.z - 0.2) * 180 / math.pi,
+        (eye.x - 0.123) * 1000,
+        g.lua.sm
+            .doString(
+              'return AgentGetProperty("Jesse", "Speaker - Mouth Shape")',
+            )
+            .first,
+      );
+    }
+
+    _Run talk(String? option, double until) => _play(
+      town,
+      'BeaconTownTwisted',
+      dialog: 'env_beaconTownTwisted_return.dlog',
+      node: 'cs_stayInBeaconTown',
+      answers: {40: 3, 75: 3},
+      option: option,
+      until: until,
+      probe: face,
+    );
+    final before = talk(null, 86), during = talk('camera_look', 86.3);
+    final (yaw, pupil, _) = before.answer! as (double, double, Object?);
+    expect(yaw, closeTo(-24, 1));
+    expect(pupil, closeTo(0, 1));
+    final (turned, looks, mouth) = during.answer! as (double, double, Object?);
+    expect(turned, closeTo(-7, 1));
+    expect(looks, closeTo(turned, 1.5));
+    expect(mouth, 'Happy');
+    // The next scene has Jesse as before.
+    final after = talk('camera_look', 88);
+    expect(after.count('env_beaconTownTwisted_return_cs_finalChoice_29'), 1);
+    expect(before.errors, isEmpty);
+    expect([...during.errors, ...after.errors], isEmpty);
+  }, skip: skip(town));
 }

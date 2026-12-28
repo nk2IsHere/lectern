@@ -179,9 +179,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     trickle of small bits are copies of a block of cobblestone, as in `chips.lua`. The dust is two emitters of the
     game's props. They take the dim light of the maze, so their colour is strong.
   - `s2/scripts/BeaconTownTwisted.lua` lets Jesse look into the camera at the end of the last talk in Ep205. The model is
-    "Bye everyone." in the other ending (`env_beaconTownTwisted_return_cs_finalChoice_14`), where the agent that eyes and
-    head follow (`obj_lookAtJesse`) stands a degree off the line to the camera. The script moves that agent after the
-    chores of each frame, as the mood of Jesse moves it too, and stops the scene for 1.2 s before the cut.
+    "Bye everyone." in the other ending (`env_beaconTownTwisted_return_cs_finalChoice_14`), where the head stays 20
+    degrees beside the camera and the drawn pupils are 20 mm to its side, one for each degree. The eyes of Season Two
+    follow `obj_lookAtJesseEyes` alone (`jesse_lookAt_eyes.chore`), and nothing turns the head there. The mood puts that
+    agent onto its parent in each frame, and the look is solved before the scripts have their turn. The script gives it
+    a parent of our own and moves that one. The head, the smirk with a raised brow and the wink are clips of the game
+    above the priority of the scene. `ep205/borrow.yml` brings the wink from Ep202. The scene stops for 1.35 s before
+    the cut. The test in `extras_scenes_data_test.dart` measures the drawn joints.
   - `s2/scripts/WonderlandSpire.lua` makes the gauntlet glow while Jesse mines in Ep202's spire. The glow is the
     material's `Emissive Intensity`, as in Ep201, with a light of our own beside it. The struggle there moves Jesse to
     another block in each frame, and its scene goes back when the meter sinks. A pulse stands for 0.65 s of that scene,

@@ -345,7 +345,7 @@ void main() {
     ]);
   });
 
-  test('Jesse looks into the camera until the scene cuts', () {
+  test('Jesse looks into the camera, smirks and winks until the cut', () {
     h.run('''
       local vector = {}
       function Vector(x) return setmetatable({ x = x }, vector) end
@@ -353,10 +353,25 @@ void main() {
       function vector.__sub(a, b) return Vector(a.x - b.x) end
       function vector.__mul(a, k) return Vector(a.x * k) end
       scene, time, held = "env_beaconTownTwisted_return_cs_finalChoice_28.chore", 8.8, nil
-      places = { obj_lookAtJesse = Vector(0), cam_cutsceneChore = Vector(4) }
+      places = { obj_lookAtJesseEyes = Vector(0), cam_cutsceneChore = Vector(4) }
+      clips, parent = {}, "obj_lookAtJesse"
       function AgentExists(n) return places[n] ~= nil end
+      function AgentCreate(n, _, at) places[n] = at end
+      function AgentDestroy(n) places[n] = nil end
+      function AgentAttach(_, to) parent = to end
+      function AgentGetScene() return "scene" end
       function AgentGetWorldPos(n) return places[n] end
       function AgentSetWorldPos(n, at) places[n] = at end
+      function AgentSetPos() end
+      function PlayAnimation(_, file)
+        -- The wink is a clip of another episode.
+        if file:find("blink") and not wink then return end
+        clips[file] = 0
+        return file
+      end
+      function ControllerSetContribution(c, part) clips[c] = part end
+      function ControllerSetTimePercent() end
+      function ControllerKill(c) clips[c] = nil end
       function ResourceGetName(v) return v end
       function DlgExchangeGetChore() return scene end
       function DlgIsRunning() return time < 9.4 end
@@ -364,7 +379,7 @@ void main() {
       function ControllerGetChore() return scene end
       function ControllerGetTime() return time end
       function ControllerGetLength() return 9.38 end
-      function ControllerPause() held = true end
+      function ControllerPause(c) if c == "controller" then held = true end end
       function ControllerPlay() held = false end
       function GetFrameTime() return 0.1 end
       function WaitForNextFrame() coroutine.yield() end
@@ -375,34 +390,54 @@ void main() {
         threads[#threads + 1] = thread
         assert(coroutine.resume(thread, ...))
       end
-      Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+      Callback_DialogOnExchangeBegin = {
+        Add = function(_, f) begin = begin or f end, Remove = function() end }
       Callback_OnPostUpdate = {
         Add = function(_, f) after[#after + 1] = f end,
         Remove = function(_, f) assert(after[1] == f) after = {} end,
       }
       function frame()
         if not held then time = time + 0.1 end
-        -- The mood of Jesse.
-        places.obj_lookAtJesse = Vector(0)
         for _, thread in ipairs({ table.unpack(threads) }) do
           if coroutine.status(thread) == "suspended" then assert(coroutine.resume(thread)) end
         end
         for _, f in ipairs(after) do f() end
       end
+      local function part(name)
+        for file, value in pairs(clips) do if file:find(name) then return ("%.1f"):format(value) end end
+        return "-"
+      end
+      -- The eyes, the head, the smirk and the wink.
       function see(count)
         for _ = 1, count do frame() end
-        rec(held, ("%.1f"):format(places.obj_lookAtJesse.x))
+        local eyes = places.obj_extraLook
+        rec(parent, eyes and ("%.1f"):format(eyes.x) or "-", part("lookRight"), part("Sarcastic"), part("blink"))
       end
     ''');
     extra('s2/scripts/BeaconTownTwisted.lua');
-    expect(run('begin() see(3)'), ['nil 0.0']);
+    const before = 'obj_lookAtJesse - - - -';
+    expect(run('begin() see(3)'), [before]);
+    const on = 'threads, options.camera_look, held = {}, true, nil ';
     expect(
       run(
-        'options.camera_look, time = true, 8.65 begin() see(1) see(3) see(4) '
-        'see(6) see(12)',
+        '$on wink, time = true, 8.65 begin() see(1) see(2) see(1) see(2) see(5) '
+        'see(2) see(12)',
       ),
-      ['nil 0.0', 'nil 2.7', 'true 4.0', 'true 4.0', 'false 0.0'],
+      [
+        before,
+        'obj_extraLook 4.0 0.0 0.0 0.0',
+        'obj_extraLook 4.0 0.3 0.0 0.0',
+        'obj_extraLook 4.0 0.8 0.8 0.0',
+        'obj_extraLook 4.0 0.8 1.0 0.2',
+        'obj_extraLook 4.0 0.8 1.0 1.0',
+        before,
+      ],
     );
+    // A game folder without Ep202 has no wink.
+    expect(run('$on wink, time = nil, 8.65 begin() see(10) see(20)'), [
+      'obj_extraLook 4.0 0.8 1.0 -',
+      before,
+    ]);
   });
 
   test('the plot of wheat is farmland while its option is on', () {
