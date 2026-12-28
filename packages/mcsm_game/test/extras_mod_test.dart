@@ -220,4 +220,102 @@ void main() {
       ['Diamond Sword', 'nil'],
     );
   });
+
+  group('the free builds', () {
+    setUp(() {
+      h.run('''
+        function Vector(x, y, z) return { x = x, y = y, z = z } end
+        function EngineAddOnAgentSetupCallback(f) setup = f end
+        function PropertyHasGlobal(p, k) return p[k] == true end
+        function PropertyAddKeyCallback(p, k, f) p.keys[k] = f end
+        function PropertyExists(p, k) return p[k] ~= nil end
+        function PropertyGet(p, k) return p[k] end
+        function AgentGetName(a) return a.name end
+        function AgentGetChildren(a) return a.children end
+        function AgentExists(n) return agents[n] ~= nil end
+        function AgentGetProperty(a, k) return a.mProps[k] end
+        function AgentSetProperty(a, k, v) a.mProps[k] = v end
+        function AgentGetPos(a) return Vector(a.pos.x, a.pos.y, a.pos.z) end
+        function AgentSetPos(a, v) a.pos = v end
+        function AgentHide(n, v) hidden[n] = v end
+        function SaveLoad_GetSlotValue(n) return saves[n] end
+        agents, hidden, saves = {}, {}, {}
+        function build(name)
+          local a = { name = name, pos = Vector(0, 1, 0), children = {},
+            mProps = { ["freeBuild.prop"] = true, keys = {}, ["Free Build - Dimensions"] = Vector(7, 7, 7) } }
+          setup(a)
+          return a
+        end
+        function key(a, k, v) a.mProps.keys["Free Build - " .. k](k, v) end
+        function show(a) local d = a.mProps["Free Build - Dimensions"] rec(d.x, d.y, d.z, a.pos.y) end
+        block = { mProps = { ["build_renderable.prop"] = true } }
+      ''');
+      extra('s2/scripts/Build.lua');
+    });
+
+    test('the grid of Fred\'s head is larger, and keeps its size', () {
+      expect(
+        run('''
+          local a = build("freeBuild_fredHead")
+          key(a, "Active", true) show(a)
+          options.bigger_head = true
+          key(a, "Active", true) show(a)
+          -- The size of a build that has blocks holds.
+          a.children = { block } options.bigger_head = false
+          key(a, "Active", true) show(a)
+        '''),
+        ['7 7 7 1', '9 7 9 1', '9 7 9 1'],
+      );
+      // A Continue has the size of the saved build, whatever the option is.
+      expect(
+        run('''
+          local a = build("freeBuild_fredHead")
+          key(a, "Load", true) show(a)
+          saves.freeBuild_fredHead = { ["Free Build - Dimensions"] = Vector(9, 7, 9) }
+          key(a, "Load", false) show(a)
+          key(a, "Load", true) show(a)
+        '''),
+        ['7 7 7 1', '7 7 7 1', '9 7 9 1'],
+      );
+    });
+
+    test('the statue stands on the ground in its own town alone', () {
+      const lua = '''
+        local a = build("obj_freebuild_statue")
+        key(a, "Active", true) show(a)
+        options.statue_on_ground = true
+        key(a, "Active", false) show(a)
+        key(a, "Active", true) key(a, "Load", true) show(a) rec(hidden.obj_pedestalHouseSurfShop)
+        options.statue_on_ground = false
+        key(a, "Active", true) show(a) rec(hidden.obj_pedestalHouseSurfShop)
+      ''';
+      expect(run('agents.obj_pedestalHouseSurfShop = {} $lua'), [
+        '7 7 7 1',
+        '7 7 7 1',
+        '7 7 7 1',
+        'nil',
+        '7 7 7 1',
+        'nil',
+      ]);
+      expect(run('agents["adv_beaconTown.scene"] = {} $lua'), [
+        '7 7 7 1',
+        '7 7 7 1',
+        '7 7 7 0',
+        'true',
+        '7 7 7 1',
+        'false',
+      ]);
+    });
+
+    test('the other builds stay as they are', () {
+      expect(
+        run('''
+          local a = { name = "freeBuild_mushroom", mProps = { ["freeBuild.prop"] = true, keys = {} } }
+          setup(a)
+          rec(next(a.mProps.keys))
+        '''),
+        ['nil'],
+      );
+    });
+  });
 }

@@ -33,3 +33,13 @@
   description: The inventory in Beacon Town also shows the diamond pickaxe and the diamond sword that Jesse carries.
   kind: toggle
   default: false
+- id: bigger_head
+  label: Bigger Fred's Head
+  description: The grid for Fred's head has nine by nine places and not seven by seven.
+  kind: toggle
+  default: false
+- id: statue_on_ground
+  label: Statue on the Ground
+  description: Jesse builds the statue in Beacon Town on the ground and not on a stone pad.
+  kind: toggle
+  default: false

@@ -151,6 +151,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     breaks, and turns it on as the block disappears.
   - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
     the crafting table, the free build and an inventory with more than eight other items.
+  - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the
+    ground without its pad. The blocks lie around the middle of the grid, so a load takes the size from the save. A save
+    of the statue is the same as without the option, and the later scenes put it on their own pads.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
