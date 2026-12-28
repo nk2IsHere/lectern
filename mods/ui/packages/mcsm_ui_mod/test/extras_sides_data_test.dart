@@ -14,7 +14,8 @@ import 'scene_run.dart';
 /// Lua for where [agent] is in the frame. The first number is the place across,
 /// from -1 at the left edge to 1 at the right one. The others are the parts of
 /// the frame above the top of the head, the chin and the knees. These are 2.15,
-/// 1.5 and 0.45 m above the feet in the meshes of the game's people.
+/// 1.5 and 0.45 m above the feet in the meshes of the game's people. The game
+/// draws three quarters of "Field of View" from the bottom to the top.
 String _placeLua(String agent) =>
     '''
   local view = SceneGetCamera(AgentGetScene("Jesse"))
@@ -23,7 +24,7 @@ String _placeLua(String agent) =>
   local flat = math.sqrt(front.x * front.x + front.z * front.z)
   local side = (front.x * to.z - front.z * to.x) / flat
   local ahead = (front.x * to.x + front.z * to.z) / flat
-  local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
+  local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") * 0.75 / 2))
   local all = { side / (ahead * flat) / reach * 9 / 16 }
   for _, height in ipairs{ 2.15, 1.5, 0.45 } do
     local up = to.y + height
@@ -77,7 +78,7 @@ String _wrong(GameSession g) {
   final v = [for (final n in view.split(' ')) double.parse(n)];
   final at = Vector3(v[0], v[1], v[2]), front = Vector3(v[3], v[4], v[5]);
   final right = Vector3(-front.z, 0, front.x)..normalize();
-  final up = right.cross(front), reach = math.tan(v[6] * math.pi / 360);
+  final up = right.cross(front), reach = math.tan(v[6] * 0.75 * math.pi / 360);
   final near = v[7], wrong = <String>[];
   for (final agent in g.scenes.findAgent('Jesse')!.scene.agents) {
     final there = !agent.hidden || _offering.contains(agent.name);
@@ -205,7 +206,8 @@ void main() {
     ).across;
     // The answers of the parlor: Stacy, and Stampy, who digs.
     expect(side('StacyPlays', null), inInclusiveRange(-1, -0.2));
-    expect(side('StampyCat', null), inInclusiveRange(0.2, 1));
+    // Stampy stands a little beside the right edge.
+    expect(side('StampyCat', null), inInclusiveRange(1, 1.5));
     expect(side('StacyPlays', left), closeTo(0, 0.25));
     expect(side('StampyCat', right), closeTo(0, 0.25));
   }, skip: skip(graveyard));

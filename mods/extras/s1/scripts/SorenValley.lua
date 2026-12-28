@@ -11,9 +11,9 @@ local people = { "Ellie", "Magnus" }
 
 Mod.Require("two_sides.lua"){
   ["env_sorenValley_cs_thePerfectWitherstorm_13.chore"] = {
-    left = { at = { -2.25, 1.0, -83.1 }, front = { -0.158, 0.02, -0.987 }, view = 28.4, past = stair,
+    left = { at = { -2.25, 1.0, -83.1 }, front = { -0.158, 0.02, -0.987 }, view = 37.6, past = stair,
       people = people, answer = 1 },
-    right = { at = { -1.06, 1.0, -83.25 }, front = { 0.158, 0.02, -0.987 }, view = 28.4, past = stair,
+    right = { at = { -1.06, 1.0, -83.25 }, front = { 0.158, 0.02, -0.987 }, view = 37.6, past = stair,
       people = people, answer = 2 },
   },
 }
