@@ -62,6 +62,34 @@ void main() {
     );
   });
 
+  test('Original Game Fixes: a chore whose agent no scene has drives the '
+      'owner', () {
+    fx.chore('eyes.chore', face('BeaconPerson'));
+    fx.json('manifest.json', {
+      'agents': [
+        npc('BeaconPerson9', [
+          ['BeaconPerson', 'BeaconPerson'],
+        ]),
+      ],
+    });
+    for (final fixes in [false, true]) {
+      final rt = Runtime(SliceIndex(fx.path, fixes: fixes));
+      final value = {
+        'mhChore': {'file': 'eyes.chore'},
+      };
+      rt.startBaseLayer(
+        'BeaconPerson9',
+        'Walk Animation - Eyes',
+        value,
+        remap: Runtime.walkAnimatorRemap('BeaconPerson9', {
+          'BeaconPerson': 'BeaconPerson',
+        }),
+      );
+      expect(rt.engine.playing, hasLength(1));
+      expect(driven(rt), fixes ? ['BeaconPerson9'] : isEmpty);
+    }
+  });
+
   test('the remap: pairs, then default → owner last; keys case-sensitive', () {
     expect(
       Runtime.walkAnimatorRemap('Jesse', {

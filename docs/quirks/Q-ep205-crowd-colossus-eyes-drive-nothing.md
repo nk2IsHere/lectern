@@ -21,3 +21,4 @@ The scenes' `Idle Agent Remap` values and agent lists were read from the Ep205 s
 
 **Patch idea.**
 Map `BeaconPerson`, `RivalPerson` and `Colossus` to the agent when the scene's pair misses, so the crowd blinks and looks and the colossi's eyes glow.
+The mod Original Game Fixes corrects it.

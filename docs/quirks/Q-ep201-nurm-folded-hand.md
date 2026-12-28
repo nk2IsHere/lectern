@@ -17,3 +17,4 @@ The chore played on its own from the debug start frames a lamp at that time inst
 
 **Patch idea.**
 Move the hand block of Nurm's folded-arms mesh back inside the sleeves, or nudge the camera's keys for this shot.
+The mod Original Game Fixes leaves it. It is the form of the mesh, not a key of the scene.

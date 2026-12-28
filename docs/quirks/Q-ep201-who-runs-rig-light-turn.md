@@ -19,3 +19,4 @@ The amount of darkening was not compared like for like: the debug start dresses 
 
 **Patch idea.**
 Ease a rig's lights to a new zone over a few frames, or hold the zone while a shot lasts.
+The mod Original Game Fixes leaves it. The light composer turns the rigs of every character of the game in such steps.

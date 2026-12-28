@@ -539,8 +539,9 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 | `clip` | The file of the clip or of the chore inside it that has the track. Without `chore` the change is one of the clip itself, in every chore that plays it |
 | `agent` | The character or the prop. Without `clip` the track is one that the chore itself gives the agent. A chore needs one of `clip` and `agent` |
 | `track` | The name of the track, see below. Required |
-| `name` | Another name for a track of a clip, only without `chore` |
+| `name` | Another name for a track of a clip, only without `chore`. A clip whose `absoluteNode` gets another name no longer moves its agent |
 | `keys` | The changes of the keys, see below. Required without `name` |
+| `lasting` | `true` for a new track whose property keeps its last value after the chore. Without it the property gets the value from before the chore back |
 | `for` | The only season, episode or half of an episode that has this change, such as `ep106_male` for the episode with the male Jesse. Some chores have other times for the other Jesse |
 | `reason` | A text for the readers of the file |
 
@@ -563,8 +564,10 @@ of `chores.yml`. The log of a run lists each chore as the game plays it.
 
 A value is a number, `true` or `false`, a text or a place. A place has the position as `place` with three numbers and the
 rotation as `turn` with the four numbers of a quaternion, x, y, z and w. One of the two can be left out and then stays as
-it is. A change without `was` makes a new key and needs `now` and `tangent`. New keys alone also give an agent the track
-`absoluteNode` or `"Runtime: Visible"` in a chore that has none for it.
+it is. A change without `was` makes a new key and needs `now` and `tangent`. New keys alone also make a track: the
+`absoluteNode` or a property of an agent that has none in the chore, or the `target` of a clip without one. A property's
+value is a number, `true` or `false` then. The property `"Scene: Location Info"` takes what the agent hangs on, such as
+`{on: Jesse, node: wrist_R}` for a prop in Jesse's right hand.
 
 - All keys of a change apply or none. A change whose chore, track or key has another form than the file says is left out
   with a line in the log. The scene then plays as the game has it.

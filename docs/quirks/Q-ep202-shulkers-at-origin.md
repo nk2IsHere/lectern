@@ -18,3 +18,4 @@ In Minecraft2.exe, from the debug start, `skM0_shulkerSnow04` and `05` are at (0
 
 **Patch idea.**
 None: the exe draws them there too. A mod could hide them at their chores' ends.
+The mod Original Game Fixes corrects it.

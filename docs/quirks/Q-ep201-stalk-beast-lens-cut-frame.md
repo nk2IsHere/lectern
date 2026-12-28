@@ -18,3 +18,4 @@ The owner's run and its replay draw the same two pictures (`$MCSM_DATA/evidence/
 
 **Patch idea.**
 Hold the frame (`RenderDelay`) from the place's key until the lens key, or move the lens key onto the cut.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

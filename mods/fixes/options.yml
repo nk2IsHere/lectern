@@ -1,0 +1,5 @@
+- id: smooth
+  label: Smooth Transitions
+  description: Characters go over from one pose to the next in a fifth of a second where the game changes it in a single frame. Cuts, fights and quick time events stay as they are. A change counts from the next episode that you open.
+  kind: toggle
+  default: false

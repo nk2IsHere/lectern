@@ -19,3 +19,4 @@ The exe's frames before and after beside the owner's Ep204 dump B3 (session B, 1
 
 **Patch idea.**
 Keep Radar's sit idle while `use_radarExterior_2` plays (key `Style Idle2` SitA there again once the group chore ends), or let the group chore end before the talk can start.
+The mod Original Game Fixes leaves it. The turn is five degrees and shows only when the talk starts in the last seconds of the group's walk.

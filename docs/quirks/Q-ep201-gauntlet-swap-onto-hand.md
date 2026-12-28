@@ -18,3 +18,4 @@ The exe's frames 8521–8524 (hand in the gauntlet, hand pulled back with the ga
 
 **Patch idea.**
 Hide the prop and show the mesh at the nested chore's 1.067 s key, the frame the prop lands on the hand.
+The mod Original Game Fixes corrects it.

@@ -17,3 +17,4 @@ In the playtest the spider's leap hit at its 1.33 s, 0.5 s after the swing's win
 
 **Patch idea.**
 A short crossfade into the knockback chore, and a damage window that lasts as long as the swing's blade crosses the screen.
+The mod Original Game Fixes leaves it. The hit is meant to be abrupt. The fight's own times decide about it.

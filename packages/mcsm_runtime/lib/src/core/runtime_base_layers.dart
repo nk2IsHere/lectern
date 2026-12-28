@@ -64,7 +64,8 @@ extension RuntimeBaseLayers on Runtime {
           mover: !engine.rules.idlesMoveNothing,
         );
       case {'mhChore': {'file': final String f}} when f.isNotEmpty:
-        if (slice.chore(f) == null) {
+        final chore = slice.chore(f);
+        if (chore == null) {
           log.add(time, 'warning', {
             'what': '$agent: $key $f not in the slice',
           });
@@ -82,12 +83,36 @@ extension RuntimeBaseLayers on Runtime {
           scene: scene,
         );
         if (engine.playing.last.agents.isEmpty) {
+          final own = slice.fixes ? _ownRemap(chore, agent, remap) : null;
+          if (own != null) {
+            h.kill();
+            return startBaseLayer(
+              agent,
+              key,
+              value,
+              priority: priority,
+              remap: own,
+              scene: scene,
+            );
+          }
           log.add(time, 'warning', {'what': '$agent: $key $f drives no agent'});
         }
         return h;
     }
     return null;
   }
+
+  // alloc-cold: a layer that drives no agent, as an agent appears.
+  /// The [remap] with every agent of [chore] as [agent], or null when it is
+  /// that already. The agent of such a chore stands for the one whose layer it
+  /// is (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md).
+  static Map<String, String>? _ownRemap(
+    ChoreData chore,
+    String agent,
+    Map<String, String>? remap,
+  ) => chore.agents.every((a) => remap?[a.name] == agent)
+      ? null
+      : {...?remap, for (final a in chore.agents) a.name: agent};
 
   /// An animation-valued base layer: a fresh controller, looping (flags
   /// 0x40) with the clip's length, at [priority], added to [agent]'s own

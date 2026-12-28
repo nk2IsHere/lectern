@@ -17,3 +17,4 @@ The exe's door places every frame of the chore's first 1.6 s (`$MCSM_DATA/eviden
 
 **Patch idea.**
 Start the gate's clip at 0 s, or key its blocking to the clip's first frame.
+The mod Original Game Fixes corrects it.

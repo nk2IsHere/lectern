@@ -139,6 +139,56 @@ void main() {
     expect(holdPlacesToCuts(arrow(true)), 1);
   });
 
+  group('lenses', () {
+    ChoreData camera(Map<String, Object?> values) => ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          _own([(0, 0), (2, 9)]),
+          resource(agentResource: true, flags: 8, values: [values]),
+        ],
+        [
+          ('cam_cutsceneChore', [0, 1]),
+        ],
+      ),
+    );
+    List<double> times(ChoreData c, String name) => [
+      for (final k in c.resources[1].controls[name]!.values.keys) k.time,
+    ];
+
+    test('a lens that changes beside the cut changes on the cut', () {
+      for (final t in [1.93, 1.9996, 2.003, 2.08]) {
+        final c = camera(
+          kv('String', 'Lens', [sample(0.0, 'a', 1), sample(t, 'b', 1)]),
+        );
+        expect(holdLensesToCuts(c), 1, reason: '$t');
+        expect(times(c, 'Lens'), [0, 2]);
+      }
+      final far = camera(
+        kv('String', 'Lens', [sample(0.0, 'a', 1), sample(2.2, 'b', 1)]),
+      );
+      expect(holdLensesToCuts(far), 0);
+    });
+
+    test('a focus that eases stays, a fast switch of it moves as a pair', () {
+      final eased = camera(
+        kv('float', 'Focus', [sample(1.0, 1.0, 2), sample(2.05, 3.0, 2)]),
+      );
+      expect(holdLensesToCuts(eased), 0);
+      final fast = camera(
+        kv('float', 'Focus', [
+          sample(0.0, 1.0, 2),
+          sample(2.0499, 1.0, 2),
+          sample(2.05, 3.0, 2),
+        ]),
+      );
+      expect(holdLensesToCuts(fast), 1);
+      expect(times(fast, 'Focus').last, 2);
+      expect(times(fast, 'Focus')[1], closeTo(1.9999, 1e-6));
+    });
+  });
+
   group('gaps', () {
     /// Jesse has places of his own until [end] and a clip from [start] on.
     ChoreData walk(double end, double start) => ChoreData.fromJson(
@@ -185,6 +235,61 @@ void main() {
       expect(end(c), closeTo(2.2001, 1e-9));
     });
 
+    test('a clip that starts within a millisecond starts at once', () {
+      final c = walk(2, 2);
+      expect(holdPlacesOverGaps(c), 1);
+      expect(end(c), 2);
+      final weight = c.resources[1].controls['contribution']!.floats!;
+      expect(weight.evalFloat(2), 1);
+      expect(weight.evalFloat(1.9998), 0);
+    });
+
+    test('a later place that is keyed at the end does not show', () {
+      final c = ChoreData.fromJson(
+        chore(
+          'c.chore',
+          5,
+          [
+            resource(
+              agentResource: true,
+              flags: 0x10,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0.0, 1.0, 1),
+                  sample(2.0, 0.0, 1),
+                  sample(4.0, 1.0, 1),
+                ]),
+                kv('Transform', 'absoluteNode', [
+                  sample(0.0, _at(0), 1),
+                  sample(2.0, _at(9), 1),
+                ]),
+              ],
+            ),
+            resource(
+              file: 'walk.anm',
+              typeCrc: TypeCrc.animation,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0.0, 0.0, 1),
+                  sample(2.2, 1.0, 1),
+                ]),
+                kv('Transform', 'absoluteNode', [
+                  sample(2.2, _at(3), 1),
+                ], flags: 0x7090000),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+      expect(holdPlacesOverGaps(c), 1);
+      final own = c.resources[0].controls;
+      expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
+      expect(own['absoluteNode']!.values.timeAt(1), closeTo(2.2, 1e-9));
+    });
+
     test('a longer gap and an overlap stay', () {
       for (final start in [2.4, 1.9]) {
         final c = walk(2, start);
@@ -192,6 +297,54 @@ void main() {
         expect(end(c), 2);
       }
     });
+  });
+
+  test('a clip counts in full until it ends and its clock steps back', () {
+    ChoreData clip(List<Map<String, Object?>> values) => ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          resource(
+            file: 'walk.anm',
+            typeCrc: TypeCrc.animation,
+            priority: 1,
+            values: values,
+          ),
+        ],
+        [
+          ('Petra', [0]),
+        ],
+      ),
+    );
+    final c = clip([
+      kv('float', 'contribution', [
+        sample(0.0, 0.0, 2),
+        sample(0.0001, 1.0, 4),
+        sample(1.9999, 1.0, 4),
+        sample(2.0, 0.0, 2),
+      ]),
+      kv('float', 'Time', [
+        sample(0.0, 0.0, 2),
+        sample(0.8, 1.0, 2),
+        sample(0.8001, 0.0, 2),
+        sample(1.6, 1.0, 2),
+      ]),
+    ]);
+    expect(endAtOnce(c), 2);
+    final weight = c.resources[0].controls['contribution']!.floats!;
+    expect(weight.evalFloat(0.00005), inExclusiveRange(0.4, 0.7));
+    expect(weight.evalFloat(1.99995), 1);
+    expect(weight.evalFloat(2), 0);
+    final clock = c.resources[0].controls['Time']!.floats!;
+    expect(clock.evalFloat(0.4), closeTo(0.5, 1e-6));
+    expect(clock.evalFloat(0.80005), 1);
+    expect(clock.evalFloat(0.8001), 0);
+    // A slow end stays a fade.
+    final slow = clip([
+      kv('float', 'contribution', [sample(1.0, 1.0, 2), sample(1.2, 0.0, 2)]),
+    ]);
+    expect(endAtOnce(slow), 0);
   });
 
   test('a mesh that shows for a millisecond does not, an emitter does', () {

@@ -19,3 +19,4 @@ The port's Head replayed from the owner's run: `$MCSM_DATA/evidence/anim9/port/e
 
 **Patch idea.**
 Start the nod's contribution over a few frames when a resource starts inside its clip.
+The mod Original Game Fixes corrects it.

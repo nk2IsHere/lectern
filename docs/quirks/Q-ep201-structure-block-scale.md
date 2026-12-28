@@ -18,3 +18,4 @@ Not compared in a picture: the reporter's frame 71052 is the entrance's last sho
 
 **Patch idea.**
 Key both blocks' scale to the same value across the hand-over (0.875, or the entrance's 0.517 in the next chore).
+The mod Original Game Fixes corrects it.

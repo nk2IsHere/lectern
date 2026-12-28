@@ -35,7 +35,9 @@ typedef _Edge = ({int resource, String name, int key, bool pair, double time});
 void fixChore(ChoreData chore) {
   if (chore.name.startsWith('ui_')) return;
   holdPlacesToCuts(chore);
+  holdLensesToCuts(chore);
   holdPlacesOverGaps(chore);
+  endAtOnce(chore);
   dropFlashes(chore);
 }
 
@@ -77,11 +79,47 @@ int holdPlacesToCuts(ChoreData chore) {
 }
 
 // alloc-cold: a chore's load with the mod.
+/// Sets each switch of a camera's lens, blur or focus in [chore] that is up to
+/// [cutReach] beside a cut on the cut. The shot would start or end with the
+/// lens of the other shot for a frame, which the wait for the new lens holds
+/// (docs/quirks/Q-ep201-stalk-beast-lens-cut-frame.md). Returns the number of
+/// switches.
+int holdLensesToCuts(ChoreData chore) {
+  final cuts = _cutsOf(chore);
+  if (cuts.isEmpty) return 0;
+  var moved = 0;
+  for (final a in chore.agents) {
+    if (!a.name.toLowerCase().startsWith('cam_')) continue;
+    for (final i in a.resources) {
+      final r = chore.resources[i];
+      if (r.kind != ResourceKind.agentProperties) continue;
+      for (final MapEntry(key: name, value: control)
+          in r.controls.entries.toList()) {
+        if (_ofPlace.hasMatch(control.name)) continue;
+        final c = control.values;
+        for (var k = 1; k < c.length; k++) {
+          if (c.valueAt(k) == c.valueAt(k - 1)) continue;
+          final t = c.timeAt(k), pair = t - c.timeAt(k - 1) <= _switch;
+          final eased = c.valueAt(k) is num && c.tangentAt(k - 1) != 1;
+          if (eased && !pair) continue;
+          final by = _nearest(cuts, t) - t;
+          if (by.abs() > cutReach || by.abs() < keyGapEpsilon * 2) continue;
+          final edge = (resource: i, name: name, key: k, pair: pair, time: t);
+          if (_shift(chore, [edge], by)) moved++;
+        }
+      }
+    }
+  }
+  return moved;
+}
+
+// alloc-cold: a chore's load with the mod.
 /// Lets the last thing that places an agent in [chore] count until the next
 /// one does, when nothing of the chore places the agent for up to [gapReach]
 /// between them. The agent would stand at its place before the chore or at
-/// that of a chore below (docs/quirks/Q-anim-blocking-gap-pops.md). Returns the
-/// number of gaps.
+/// that of a chore below (docs/quirks/Q-anim-blocking-gap-pops.md). A clip that
+/// starts within a millisecond starts at once instead, as the first frame of a
+/// chore often falls into such a gap. Returns the number of gaps.
 int holdPlacesOverGaps(ChoreData chore) {
   final owners = _ownersOf(chore);
   var held = 0;
@@ -96,15 +134,8 @@ int holdPlacesOverGaps(ChoreData chore) {
     for (final s in spans.skip(1)) {
       final gap = s.from - last.to;
       if (gap > 0 && gap <= gapReach && last.key > 0) {
-        if (_shift(chore, [
-          (
-            resource: last.resource,
-            name: _weight,
-            key: last.key,
-            pair: last.pair,
-            time: last.to,
-          ),
-        ], gap)) {
+        if (gap <= _switch && _startAt(chore, s, last.to) ||
+            _holdUntil(chore, last, s.from)) {
           held++;
         }
       }
@@ -112,6 +143,44 @@ int holdPlacesOverGaps(ChoreData chore) {
     }
   }
   return held;
+}
+
+// alloc-cold: a chore's load with the mod.
+/// Lets each clip, chore and place of [chore] that ends in less than a
+/// millisecond count in full until its end. The same goes for a clock that
+/// starts a clip's next cycle. A frame between the two keys shows a cut from
+/// the world's origin (docs/quirks/Q-ep202-rebuilt-admin-cut-origin-frame.md)
+/// or a pose from the middle of the cycle
+/// (docs/quirks/Q-ep205-to-the-gate-walk-time-drop.md). Returns the number of
+/// ends.
+int endAtOnce(ChoreData chore) {
+  var ends = 0;
+  for (final r in chore.resources) {
+    if (r.kind != ResourceKind.blocking &&
+        r.kind != ResourceKind.animation &&
+        r.kind != ResourceKind.chore) {
+      continue;
+    }
+    for (final name in const [_weight, _clock]) {
+      final control = r.controls[name];
+      final c = control?.floats;
+      if (control == null || c == null) continue;
+      List<Key<Object?>>? keys;
+      for (var k = 0; k + 1 < c.length; k++) {
+        final fast = c.timeAt(k + 1) - c.timeAt(k) <= _switch;
+        if (!fast || c.tangentAt(k) == 1) continue;
+        final from = c.valueAt(k), to = c.valueAt(k + 1);
+        if (name == _clock ? from - to < _cycle : from <= _none || to > _none) {
+          continue;
+        }
+        keys ??= [...control.values.keys];
+        keys[k] = Key(keys[k].time, keys[k].value, 1);
+        ends++;
+      }
+      if (keys != null) r.controls[name] = control.withKeys(keys);
+    }
+  }
+  return ends;
 }
 
 // alloc-cold: a chore's load with the mod.
@@ -129,7 +198,7 @@ int dropFlashes(ChoreData chore) {
     if (r.kind != ResourceKind.agentProperties || emitters.contains(i)) {
       continue;
     }
-    for (final MapEntry(key: name, value: c) in [...r.controls.entries]) {
+    for (final MapEntry(key: name, value: c) in r.controls.entries.toList()) {
       if (c.type != 'bool' || !_shows.hasMatch(c.name)) continue;
       final keys = <Key<Object?>>[...c.values.keys];
       var found = 0;
@@ -150,9 +219,68 @@ int dropFlashes(ChoreData chore) {
   return dropped;
 }
 
+/// Lets [s] in [chore] count until [time] with its last place. Returns false
+/// and changes nothing when it has other places until then that cannot move.
+bool _holdUntil(ChoreData chore, _Span s, double time) {
+  final edges = <_Edge>[
+    (resource: s.resource, name: _weight, key: s.key, pair: s.pair, time: s.to),
+  ];
+  final r = chore.resources[s.resource];
+  final own = r.kind == ResourceKind.blocking;
+  final places = own ? r.controls[_place]?.values : r.targetedBlocking?.values;
+  if (places != null) {
+    for (var k = 1; k < places.length; k++) {
+      final t = places.timeAt(k);
+      if (t < s.to - _switch || t >= time) continue;
+      // The place of a later time is keyed where the weight ends.
+      if (!own || edges.length > 1) return false;
+      final step = places.tangentAt(k - 1) == 1;
+      if (!step && t - places.timeAt(k - 1) > _switch) return false;
+      edges.add((
+        resource: s.resource,
+        name: _place,
+        key: k,
+        pair: !step,
+        time: t,
+      ));
+    }
+  }
+  return _shift(chore, edges, time - s.to);
+}
+
+/// Lets the clip of [s] in [chore] count from [time] on. Returns false and
+/// changes nothing when it has another target place then or fades in.
+bool _startAt(ChoreData chore, _Span s, double time) {
+  final target = chore.resources[s.resource].targetedBlocking?.values;
+  if (target == null || s.start == 0) return false;
+  if (target.indexAt(time) != target.indexAt(s.from) &&
+      target.indexAt(time) >= 0) {
+    return false;
+  }
+  return _shift(chore, [
+    (
+      resource: s.resource,
+      name: _weight,
+      key: s.start,
+      pair: s.startPair,
+      time: s.from,
+    ),
+  ], time - s.from);
+}
+
 /// The time from [from] to [to] in which a resource places its agent. The
-/// weight's key [key] ends it, with the key before it when [pair] is set.
-typedef _Span = ({int resource, double from, double to, int key, bool pair});
+/// weight's key [key] ends it, with the key before it when [pair] is set. Its
+/// key [start] starts it, with the key before it when [startPair] is set. It
+/// is 0 for a weight that is there from the first key on or fades in.
+typedef _Span = ({
+  int resource,
+  double from,
+  double to,
+  int key,
+  bool pair,
+  int start,
+  bool startPair,
+});
 
 /// The times in which [r] places its agent. A clip does so with a target
 /// place.
@@ -163,32 +291,43 @@ Iterable<_Span> _spansOf(ResourceData r, int index) sync* {
   if (own && (r.controls[_place]?.values.isEmpty ?? true)) return;
   final c = r.controls[_weight]?.floats;
   const always = double.infinity;
+  var start = 0;
+  var startPair = false;
+  _Span span(double from, double to, {int key = 0, bool pair = false}) => (
+    resource: index,
+    from: from,
+    to: to,
+    key: key,
+    pair: pair,
+    start: start,
+    startPair: startPair,
+  );
   if (c == null || c.isEmpty) {
-    yield (resource: index, from: -always, to: always, key: 0, pair: false);
+    yield span(-always, always);
     return;
   }
   double? from = c.valueAt(0) > _none ? -always : null;
   for (var k = 0; k + 1 < c.length; k++) {
     final on = c.valueAt(k) > _none, next = c.valueAt(k + 1) > _none;
     final fade = c.timeAt(k + 1) - c.timeAt(k) <= _switch;
-    if (!on && next) from = c.timeAt(k + (fade || c.tangentAt(k) == 1 ? 1 : 0));
+    final step = c.tangentAt(k) == 1;
+    if (!on && next) {
+      from = c.timeAt(k + (fade || step ? 1 : 0));
+      start = fade || step ? k + 1 : 0;
+      startPair = fade && !step;
+    }
     if (on && !next) {
-      yield (
-        resource: index,
-        from: from ?? c.timeAt(k),
-        to: c.timeAt(k + 1),
-        key: k + 1,
-        pair: c.tangentAt(k) != 1,
-      );
+      yield span(from ?? c.timeAt(k), c.timeAt(k + 1), key: k + 1, pair: !step);
       from = null;
+      start = 0;
     }
   }
-  if (from != null) {
-    yield (resource: index, from: from, to: always, key: 0, pair: false);
-  }
+  if (from != null) yield span(from, always);
 }
 
-const _none = 1e-5;
+/// A weight up to [_none] counts as none. A clock that goes back by [_cycle] of
+/// its clip or more starts a new cycle.
+const _none = 1e-5, _cycle = 0.01;
 
 /// The number of agents that have each resource of [chore].
 Map<int, int> _ownersOf(ChoreData chore) {
@@ -213,7 +352,10 @@ bool _shownAt(ChoreData chore, AgentData a, double t) {
 /// The tracks that show and hide an agent or one of its meshes.
 final _shows = RegExp(r'^(Runtime: Visible|Mesh .* - Visible)$');
 
-const _place = 'absoluteNode', _weight = 'contribution';
+/// The tracks of a camera's properties that belong to no shot.
+final _ofPlace = RegExp(r'^(Runtime|Scene): ');
+
+const _place = 'absoluteNode', _weight = 'contribution', _clock = 'Time';
 
 /// The agents whose places no player sees jump.
 final _apart = RegExp(r'^(cam_|light|obj_lookat)', caseSensitive: false);

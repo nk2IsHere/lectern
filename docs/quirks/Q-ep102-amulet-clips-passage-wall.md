@@ -15,3 +15,4 @@ Exe harness: the exe frame shows the same clip, with Jesse and the camera at the
 
 **Patch idea.**
 Adjust the chore's amulet placement or the camera so the amulet stays out of the wall.
+The mod Original Game Fixes leaves it. The clips would need new poses.

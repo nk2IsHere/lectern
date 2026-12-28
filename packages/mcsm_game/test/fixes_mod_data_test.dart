@@ -18,7 +18,8 @@ void main() {
     'ep101_male', 'ep101_female', 'ep102_male', 'ep102_female', //
     'ep105_male', 'ep105_female', 'ep106_male', 'ep106_female',
     'ep107_male', 'ep107_female', 'ep108_male', 'ep108_female',
-    'ep201_male', 'ep201_female',
+    'ep201_male', 'ep201_female', 'ep202_male', 'ep202_female',
+    'ep203_male', 'ep203_female', 'ep205_male', 'ep205_female',
   ];
   String slice(String name) =>
       convertedSlice(name, season: name.startsWith('ep1') ? 's1' : 's2');
@@ -53,8 +54,8 @@ void main() {
     ],
   ];
 
-  /// The keys of the chore or the prop clip [file] in [index], or null when
-  /// the slice lacks it.
+  /// The keys of the chore or the clip [file] in [index], or null when the
+  /// slice lacks it. The changed clips are those of props and of the shulkers.
   List<String>? keysOf(SliceIndex index, String file) {
     if (file.endsWith('.chore')) {
       return switch (index.chore(file)) {
@@ -62,7 +63,8 @@ void main() {
         null => null,
       };
     }
-    return switch (index.propClip(file)) {
+    return switch (index.propClip(file) ??
+        index.clip('skM0_shulkerSnow', file)) {
       final Clip c => [
         for (final t in [...c.properties.values, ...c.movers])
           for (final k in t.values.keys) '${t.crc} ${k.time} ${k.value}',
@@ -195,5 +197,90 @@ void main() {
       () => session().readSnapshot(reg, taken!),
       throwsA(isA<SnapError>()),
     );
+  }, skip: skip(['ep201_male']));
+
+  test('the ground under Jesse stays open in Rival Town', () {
+    for (final on in [false, true]) {
+      PlayerMods.root = on ? player.path : null;
+      final log = <String>[];
+      final g = GameSession(
+        slice('ep201_male'),
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 30,
+        log: log.add,
+      )..bootDebugEntry('Minecraft201', 'RivalTown.lua', null);
+      while (g.runtime.time < 2) {
+        g.tick();
+      }
+      // He stands there after a look at the town. Lluna walks by.
+      g.lua.sm.doString('RivalTown_MonitorWalkboxes(true)');
+      for (var i = 0; i < 20; i++) {
+        // Nothing of the scene moves the two.
+        for (final c in [...g.runtime.engine.playing]) {
+          c.controller.kill();
+        }
+        g.lua.sm.doString('''
+          AgentSetWorldPos("Lluna", Vector(0.7, 2, 109.9))
+          if $i < 3 then
+            AgentSetWorldPos("Jesse", Vector(0.653, 2, 109.904))
+          end
+        ''');
+        g.tick();
+      }
+      final at = g.runtime.world.worldOf('Jesse').storage;
+      expect(log.where((l) => l.contains('ScriptError')), isEmpty);
+      final stays = closeTo(0.653, 0.01);
+      expect(at[12], on ? stays : isNot(stays));
+      // Where the talk with Petra and Lluna leaves him is no ground.
+      g.lua.sm.doString('''
+        RivalTown_MonitorWalkboxes(false)
+        Game_PushMode(eModeNavigate)
+        AgentSetWorldPos("Jesse", Vector(5.976, 2, 107.157))
+      ''');
+      for (var i = 0; i < 3; i++) {
+        for (final c in [...g.runtime.engine.playing]) {
+          c.controller.kill();
+        }
+        g.tick();
+      }
+      final then = g.runtime.world.worldOf('Jesse').storage;
+      expect(then[12], closeTo(on ? 5.068 : 5.976, 0.01));
+      expect(log.where((l) => l.contains('ScriptError')), isEmpty);
+    }
+  }, skip: skip(['ep201_male']));
+
+  test('a free run with a fight goes on as without the mod', () {
+    // The spiders of Ep201's tunnels chase Jesse, whom the game's Lua moves.
+    List<List<double>> run({required bool on}) {
+      PlayerMods.root = on ? player.path : null;
+      final g =
+          GameSession(
+              slice('ep201_male'),
+              timeSeed: fixedTimeSeed,
+              dt: 1 / 30,
+              log: (_) {},
+            )
+            ..bootDebugEntry(
+              'Minecraft201',
+              'CaveWondersTunnels.lua',
+              "LogicSet('1 - Debug Spider Fight', true)",
+            )
+            ..controls.focused = true;
+      final out = <List<double>>[];
+      for (var second = 1; second <= 40; second++) {
+        while (g.runtime.time < second) {
+          g.tick();
+        }
+        out.add([...g.runtime.world.worldOf('Jesse').storage.skip(12).take(3)]);
+      }
+      return out;
+    }
+
+    final off = run(on: false);
+    expect(
+      (off.last[0] - off.first[0]).abs() + (off.last[2] - off.first[2]).abs(),
+      greaterThan(10),
+    );
+    expect(run(on: true), off);
   }, skip: skip(['ep201_male']));
 }

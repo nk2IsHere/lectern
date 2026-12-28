@@ -19,3 +19,4 @@ On the reporter's route (run 20261117-224834, 1754.4–1759.1 s) the port has hi
 
 **Patch idea.**
 Give the walk's T keys the blocking's rotation (Nurm's facing, about −90°) and his place, as the editor bakes them elsewhere.
+The mod Original Game Fixes leaves it. No shot looks at him. A walk back into the room would need a path of its own.

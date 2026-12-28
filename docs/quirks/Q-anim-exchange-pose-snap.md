@@ -16,3 +16,4 @@ Exe harness at 1/120 s: the exe draws `use_Olivia_1`'s last pose, holds it for t
 
 **Patch idea.**
 A short crossfade between consecutive exchange chores when the poses differ.
+The option Smooth Transitions of the mod Original Game Fixes eases such a change.
