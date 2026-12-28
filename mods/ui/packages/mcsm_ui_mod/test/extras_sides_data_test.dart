@@ -8,9 +8,10 @@ import 'package:test/test.dart';
 
 import 'scene_run.dart';
 
-/// Lua for how far [agent] is from the middle of the frame, from -1 at its left
-/// edge to 1 at its right one, and how far the top of the head is, from -1 at
-/// the lower edge to 1 at the upper one. The heads end 2.1 m above the feet.
+/// Lua for where [agent] is in the frame. The first number is the place across,
+/// from -1 at the left edge to 1 at the right one. The others are the parts of
+/// the frame above the top of the head, the chin and the knees. These are 2.15,
+/// 1.5 and 0.45 m above the feet in the meshes of the game's people.
 String _placeLua(String agent) =>
     '''
   local view = SceneGetCamera(AgentGetScene("Jesse"))
@@ -20,13 +21,22 @@ String _placeLua(String agent) =>
   local side = (front.x * to.z - front.z * to.x) / flat
   local ahead = (front.x * to.x + front.z * to.z) / flat
   local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
-  local up = 2.1 + to.y - ahead * front.y / flat
-  return side / ahead / reach * 9 / 16 .. " " .. up / ahead / reach
+  local all = { side / (ahead * flat) / reach * 9 / 16 }
+  for _, height in ipairs{ 2.15, 1.5, 0.45 } do
+    local up = to.y + height
+    local depth = ahead * flat + up * front.y
+    all[#all + 1] = 0.5 - (up * flat - ahead * front.y) / depth / reach / 2
+  end
+  return table.concat(all, " ")
 ''';
 
-(double, double) _place(Object? answer) {
-  final [across, top] = '$answer'.split(' ');
-  return (double.parse(across), double.parse(top));
+typedef _Place = ({double across, double top, double chin, double knees});
+
+_Place _place(Object? answer) {
+  final [across, top, chin, knees] = [
+    for (final v in '$answer'.split(' ')) double.parse(v),
+  ];
+  return (across: across, top: top, chin: chin, knees: knees);
 }
 
 /// Look Both Ways of Story Mode Extras at each of its questions.
@@ -109,7 +119,7 @@ void main() {
         pressed: {17: ?key},
         ask: _placeLua(agent),
       ).answer,
-    ).$1;
+    ).across;
     // The answers of the parlor: Stacy, and Stampy, who digs.
     expect(side('StacyPlays', null), inInclusiveRange(-1, -0.2));
     expect(side('StampyCat', null), inInclusiveRange(0.2, 1));
@@ -143,7 +153,7 @@ void main() {
   test('Look Both Ways shows each armor as long as the question waits', () {
     // Where the two are, at these times.
     const at = [84.0, 86.0, 89.0, 106.0, 109.0];
-    final seen = <((double, double), (double, double))>[];
+    final seen = <(_Place, _Place)>[], near = <double>[];
     final run = armor(
       'both_ways',
       110,
@@ -158,31 +168,44 @@ void main() {
       },
       each: (g) {
         if (seen.length == at.length || g.clock < at[seen.length]) return;
-        (double, double) place(String agent) =>
+        _Place place(String agent) =>
             _place(g.lua.sm.doString(_placeLua(agent)).first);
         seen.add((place('Ellie'), place('Magnus')));
+        near.add(
+          double.parse(
+            g.lua.sm.doString('''
+              return tostring(AgentGetProperty(
+                SceneGetCamera(AgentGetScene("Jesse")), "Clip Plane - Near"))
+            ''').first,
+          ),
+        );
       },
     );
     expect(run.errors, isEmpty);
+    // The camera is in the stair, which ends 4.4 m before it.
+    expect(near.first, lessThan(0.5));
+    expect(near.skip(1), everyElement(closeTo(4.6, 0.01)));
     // Ellegaard is on the left of the waiting shot and Magnus on the right.
-    expect(seen[0].$1.$1, inInclusiveRange(-1, 0));
-    expect(seen[0].$2.$1, inInclusiveRange(0.2, 1));
-    // Each look holds one of them up to the top of the head, a quarter off the
-    // middle, and no part of the other. A body is 0.3 to each side.
-    for (final (ellegaard, magnus) in [seen[1], seen[3]]) {
-      expect(ellegaard.$1, closeTo(0.25, 0.1));
-      expect(ellegaard.$2, inInclusiveRange(0.7, 0.98));
-      expect(magnus.$1, greaterThan(1.3));
-    }
-    for (final (ellegaard, magnus) in [seen[2], seen[4]]) {
-      expect(magnus.$1, closeTo(-0.25, 0.1));
-      expect(magnus.$2, inInclusiveRange(0.7, 0.98));
-      expect(ellegaard.$1, lessThan(-1.3));
+    expect(seen[0].$1.across, inInclusiveRange(-1, 0));
+    expect(seen[0].$2.across, inInclusiveRange(0.2, 1));
+    // Each look is for the armor of one of them, from the knees to the top of
+    // the head. The buttons begin at 0.77 of the frame.
+    for (final (shown, other) in [
+      (seen[1].$1, seen[1].$2),
+      (seen[3].$1, seen[3].$2),
+      (seen[2].$2, seen[2].$1),
+      (seen[4].$2, seen[4].$1),
+    ]) {
+      expect(shown.across.abs(), lessThan(0.4));
+      expect(shown.top, inInclusiveRange(0.05, 0.15));
+      expect(shown.knees, inInclusiveRange(0.65, 0.76));
+      expect(shown.chin - shown.top, lessThan(0.25));
+      expect(other.across.abs(), greaterThan(0.8));
     }
   }, skip: skip(valley));
 
   test('Look Both Ways leaves the choice of the armor as it is', () {
-    // All that the save keeps, and all of Jesse with the armor, after it is on.
+    // All that the save keeps, all of Jesse with the armor on, and the view.
     const kept = '''
       local all = {}
       for _, agent in ipairs{ "logic_game", "Jesse" } do
@@ -195,6 +218,10 @@ void main() {
         end
       end
       table.sort(all)
+      local view = SceneGetCamera(AgentGetScene("Jesse"))
+      for _, key in ipairs{ "Clip Plane - Near", "Field of View" } do
+        all[#all + 1] = tostring(AgentGetProperty(view, key))
+      end
       return tostring(LogicGet("3 - Chose Magnus")) .. table.concat(all, "|")
     ''';
     for (final (button, magnus) in [(2, false), (3, true)]) {

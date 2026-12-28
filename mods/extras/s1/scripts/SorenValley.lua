@@ -1,11 +1,13 @@
 -- The question of the armor in Ep103. Both who offer theirs stand side by side and look at Jesse, Ellegaard on the left of
--- the waiting shot and Magnus on the right. Each shot is from the front and holds one of the two from the waist to the top
--- of the head. That one is a quarter off the middle, which keeps the other out and the friends beside them in.
+-- the waiting shot and Magnus on the right. Each shot is from the front at the height of the chest and holds one of the
+-- two from the knees to the top of the head, above the buttons. The other stands 1.2 m beside and is at the edge of the
+-- frame. The camera is so far away that it does not distort the figure. That place is inside the stair up to Jesse, and
+-- `near` leaves the stair out.
 local PrismUI, Mod = ...
 
 Mod.Require("two_sides.lua"){
   ["env_sorenValley_cs_thePerfectWitherstorm_13.chore"] = {
-    left = { at = { -1.75, 1.62, -86.43 }, front = { -0.348, 0.009, -0.937 }, view = 32 },
-    right = { at = { -1.32, 1.62, -86.51 }, front = { 0.248, 0.009, -0.969 }, view = 32 },
+    left = { at = { -2.25, 1.0, -83.1 }, front = { -0.158, 0.02, -0.987 }, view = 28.4, near = 4.6 },
+    right = { at = { -1.06, 1.0, -83.25 }, front = { 0.158, 0.02, -0.987 }, view = 28.4, near = 4.6 },
   },
 }
