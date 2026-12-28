@@ -863,9 +863,9 @@ adv_creepyMansionExterior:
     zenith: [0.0005, 0.003, 0.0025]
     horizon: [0.02, 0.13, 0.03]
     blend: 0.13
-    halo: 1.6
-    halo_colour: [0.6, 1.0, 0.15]
-    halo_size: 1.4
+    # Two moons in one mesh, each with a halo of its own.
+    halo: 0
+    disc: [0, 0, 0]
     stars: 0
     cloud_sun: [0.1, 0.28, 0.06]
     cloud_shade: [0.001, 0.005, 0.004]
@@ -1062,8 +1062,9 @@ adv_creepyMansionSwampTile:
     zenith: [0.002, 0.009, 0.022]
     horizon: [0.07, 0.05, 0.12]
     blend: 0.22
-    halo: 0.7
-    halo_colour: [0.4, 1.0, 0.85]
+    # Two moons in one mesh, each with a halo of its own.
+    halo: 0
+    disc: [0, 0, 0]
     stars: 1.2
     cloud_sun: [0.03, 0.07, 0.075]
     cloud_shade: [0.004, 0.012, 0.018]

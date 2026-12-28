@@ -48,8 +48,9 @@ vec4 hazeAt(vec2 at, float z) {
   // The clouds stand 300 to 700 metres away in a sky that does not end there,
   // thus they keep most of their own colour.
   haze *= 1.0 - 0.65 * smoothstep(200.0, 300.0, away) * smoothstep(0.05, 0.25, view.y);
-  // The disc, whose square reaches 2.3 degrees from its middle, stays clear.
-  if (skyBlock.disc.w > 0.0 && away > 100.0) {
+  // The disc, whose square reaches 2.3 degrees from its middle, stays clear. A
+  // house or a hill before one that the dome draws keeps its haze.
+  if (skyBlock.disc.w > 0.0 && away > (skyBlock.cloudShade.w > 0.0 ? 280.0 : 100.0)) {
     haze *= 1.0 - smoothstep(0.9988, 0.9992, dot(view, skyBlock.disc.xyz));
   }
   return vec4(skyOf(view), haze);
