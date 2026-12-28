@@ -23,13 +23,16 @@ void main() {
     player.deleteSync(recursive: true);
   });
 
-  /// Plays the recap and returns for each frame the largest step of a joint of
+  /// Plays the episode to [until] and returns for each frame from [from] on that
+  /// the player sees the largest step of a joint of
   /// [agent] in the pose that the frame shows and in the session's, the greatest
   /// difference between the two and the number of eased poses.
   List<({double shown, double own, double apart})> play(
     String agent, {
     required bool smooth,
-    required void Function(GameSession g, SimStore store) atEnd,
+    double from = 17,
+    double until = 17.6,
+    void Function(GameSession g, SimStore store)? atEnd,
   }) {
     PlayerMods.root = player.path;
     PlayerMods.setOption('fixes', 'smooth', smooth);
@@ -56,14 +59,15 @@ void main() {
       return most;
     }
 
-    while (g.runtime.time < 17.6) {
+    while (g.runtime.time < until) {
       g.tick();
       final f = x.extract();
       reader.apply(f.store);
       if (f.storeFrame != 0) reader.bind(f.storeFrame);
       final pose = g.runtime.world.pose(agent);
       final id = reader.idOf(agent);
-      if (g.runtime.time < 17 || pose is! PoseView || id < 0) continue;
+      if (g.runtime.time < from || !g.render.drawn) continue;
+      if (pose is! PoseView || id < 0) continue;
       final p = reader.tables!.pose, r = reader.reader!;
       p.view(r.chunkOf(id));
       final at = p.jointsOffsetAt(r.rowOf(id));
@@ -80,7 +84,7 @@ void main() {
       shown = s;
       own = o;
     }
-    atEnd(g, x.simStore!);
+    atEnd?.call(g, x.simStore!);
     return out;
   }
 
@@ -120,4 +124,12 @@ void main() {
     },
     skip: SliceOverlays.playable(slice) ? false : 'no slice',
   );
+
+  test('a pose of a frame that nobody saw does not show', () {
+    // Between two exchanges Ivor stands in his idle for one frame, which
+    // RenderDelay holds.
+    final on = play('ivor', smooth: true, from: 195.3, until: 196.4);
+    expect(on, isNotEmpty);
+    expect(on.map((f) => f.apart), everyElement(0));
+  }, skip: SliceOverlays.playable(slice) ? false : 'no slice');
 }
