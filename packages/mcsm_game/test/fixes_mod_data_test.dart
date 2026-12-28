@@ -249,13 +249,11 @@ void main() {
       expect(g.slice.chore(shot), isNotNull);
     }
     final reg = gameSnapRegistry();
-    final off = session()..quickCuts = false;
-    off.bootDebugEntry(off.bootEpisodeSet, 'LabMesaUnderground', null);
-    off.tick();
-    final r = session()
-      ..quickCuts = true
-      ..readSnapshot(reg, off.writeSnapshot(reg));
-    expect(r.slice.quickCuts, isFalse);
+    final on = session()..quickCuts = true;
+    on.bootDebugEntry(on.bootEpisodeSet, 'LabMesaUnderground', null);
+    on.tick();
+    final r = session()..readSnapshot(reg, on.writeSnapshot(reg));
+    expect(r.slice.quickCuts, isTrue);
     // Without the mod a recording with the option gives none.
     PlayerMods.root = null;
     SliceOverlays.forgetAll();
@@ -266,15 +264,13 @@ void main() {
 
   test('a quick cut waits for a switch of the chore with the camera', () {
     PlayerMods.root = player.path;
-    final g =
-        GameSession(
-            slice('ep108_male'),
-            timeSeed: fixedTimeSeed,
-            dt: 1 / 30,
-            log: (_) {},
-          )
-          ..controls.focused = true
-          ..quickCuts = true;
+    final g = GameSession(
+      slice('ep108_male'),
+      timeSeed: fixedTimeSeed,
+      dt: 1 / 30,
+      log: (_) {},
+    )..controls.focused = true;
+    g.quickCuts = true;
     g.bootDebugEntry(g.bootEpisodeSet, 'arenaSpleef', null);
     while (g.runtime.time < 2) {
       g.tick();
