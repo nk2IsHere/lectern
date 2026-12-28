@@ -16,4 +16,8 @@ The port keeps the PC DXT1 texture.
 Both texture copies read from the archives.
 
 **Patch idea.**
-Use the higher-quality later-episode texture copies, together with editing support.
+Not in Original Game Fixes. The texture `skM1_announcer` with the red and blue lenses is in the converted data of Ep104
+alone, and Ep102 reads its own and the season's. The correction needs a layer under Ep102 that has this one texture of
+Ep104, as the texture packs have layers for some files only (`SliceOverlays`), and it holds for a player who has both
+episodes. 772 textures of S1 have two copies of one size in the converted data, a compressed one and one that is not, thus
+such a layer could give each of them its better copy [LOCAL].

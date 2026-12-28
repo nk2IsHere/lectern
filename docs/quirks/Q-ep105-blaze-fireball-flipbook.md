@@ -16,4 +16,6 @@ Several overlap as they fly, so they read as a pile of flat flames, not a ball.
 Exe harness frames of `cs_failSurviveFirstBlazeThree`: the exe draws the same flames.
 
 **Patch idea.**
-A round fireball sprite or mesh with a glow.
+A round fireball sprite or mesh with a glow, which needs a new texture or mesh. The texture of the ghast's ball,
+`fx_mcFireballGhast`, does not help. It has the same 32 frames of the flame in front of a round charge, and the dark
+charge gives black patches around the flame, in the shipped look and in Vibrant Visuals.
