@@ -195,9 +195,10 @@ void main() {
       double end,
       double start, {
       List<(double, double)> places = const [(0, 0)],
+      String name = 'c.chore',
     }) => ChoreData.fromJson(
       chore(
-        'c.chore',
+        name,
         5,
         [
           resource(
@@ -239,6 +240,18 @@ void main() {
       final c = walk(2, 2.2);
       expect(holdPlacesOverGaps(c), 1);
       expect(end(c), closeTo(2.2001, 1e-9));
+    });
+
+    test('a chore whose clock is the place of the player stays', () {
+      for (final (name, to) in [
+        ('env_x_cs_1.chore', 2.2001),
+        ('bg_x_navCam_choreBox_z.chore', 2.0),
+        ('cam_nav_farm_x_depth.chore', 2.0),
+      ]) {
+        final c = walk(2, 2.2, name: name);
+        fixChore(c);
+        expect(end(c), closeTo(to, 1e-9));
+      }
     });
 
     test('a clip that starts within a millisecond starts at once', () {

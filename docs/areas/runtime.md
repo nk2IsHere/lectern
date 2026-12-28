@@ -97,7 +97,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
   character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
   [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. These rules in the engine
-  ask for it, for slips that many chores have:
+  ask for it, for slips that many chores have. They leave the chores alone whose clock a box sets to the player's place,
+  by which the walking cameras follow him:
   - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
     cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
   - `holdPlacesOverGaps` lets the last thing that places an agent count until the next one does, over gaps of up to

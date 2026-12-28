@@ -31,9 +31,9 @@ typedef _Edge = ({int resource, String name, int key, bool pair, double time});
 
 // alloc-cold: a chore's load with the mod.
 /// Applies the rules to [chore], without the chores that it embeds. The chores
-/// of the menus stay as they are.
+/// of the menus stay as they are, and so do those whose clock is no time.
 void fixChore(ChoreData chore) {
-  if (chore.name.startsWith('ui_')) return;
+  if (chore.name.startsWith('ui_') || _byPlace.hasMatch(chore.name)) return;
   holdPlacesToCuts(chore);
   holdLensesToCuts(chore);
   holdPlacesOverGaps(chore);
@@ -407,6 +407,14 @@ final _shows = RegExp(r'^(Runtime: Visible|Mesh .* - Visible)$');
 final _ofPlace = RegExp(r'^(Runtime|Scene): ');
 
 const _place = 'absoluteNode', _weight = 'contribution', _clock = 'Time';
+
+/// The chores that a box sets to the player's place in it, from 0 to 1. The
+/// walking cameras follow him with them. A gap between two keys is a stretch of
+/// the way there and blends two places.
+final _byPlace = RegExp(
+  r'cam_nav|chorebox|_(depth|width)\.chore$',
+  caseSensitive: false,
+);
 
 /// The agents whose places no player sees jump.
 final _apart = RegExp(r'^(cam_|light|obj_lookat)', caseSensitive: false);
