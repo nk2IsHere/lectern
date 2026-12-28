@@ -79,6 +79,8 @@ class RenderGate {
   void hold(int n) {
     // A hold that follows another one goes on as that one does.
     if (!held && drawn) quick = sameScene;
+    // Another number hides more than a cut, such as a step through a door.
+    if (n != 1 && n != cutFrames) quick = false;
     if (quick && n > asked) asked = n;
     final frames = quick && n > quickFrames ? quickFrames : n;
     if (frames > delay) delay = frames;
@@ -87,8 +89,12 @@ class RenderGate {
     if (t > delayTime) delayTime = t;
   }
 
-  /// The game seconds of the hold at a cut to another camera, four frames.
-  static const cutSeconds = 4 / 60;
+  /// The frames that the game's script holds at a cut to another camera
+  /// (CameraCutDetector.lua). The engine holds one when a chore's camera goes.
+  static const cutFrames = 4;
+
+  /// [cutFrames] in seconds of the game.
+  static const cutSeconds = cutFrames / 60;
 
   /// With the mod Original Game Fixes and its option for quick cuts, gives the
   /// game seconds until the last switch within the given seconds of the chores
