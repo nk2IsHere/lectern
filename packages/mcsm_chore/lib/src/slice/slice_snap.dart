@@ -8,6 +8,7 @@ extension SliceIndexSnap on SliceIndex {
   /// it set on loaded chores ([ChoreData.setLength]), the name epoch and
   /// the warm flag.
   void snapWrite(SnapWriter w) {
+    if (fixes) w.boolean(quickCuts);
     final runtimeAgents = _manifestCount == null
         ? const <SliceAgent>[]
         : _all.sublist(_manifestCount!);
@@ -37,6 +38,7 @@ extension SliceIndexSnap on SliceIndex {
   }
 
   void snapRead(SnapReader r) {
+    if (fixes) quickCuts = r.boolean();
     final n = r.uint();
     for (var i = 0; i < n; i++) {
       final name = r.str();

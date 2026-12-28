@@ -141,8 +141,9 @@ class SliceIndex {
   final bool fixes;
 
   /// Whether that mod also lets a new shot show at once and not after the time
-  /// for which the game holds the frame of the shot before.
-  final bool quickCuts;
+  /// for which the game holds the frame of the shot before. A recording and a
+  /// snapshot give the value that they were made with before a chore loads.
+  bool quickCuts;
 
   /// The manifest's `setFiles`: lower-cased file → the resource set it is
   /// held for (the main menu's files an episode's own boot doesn't have).

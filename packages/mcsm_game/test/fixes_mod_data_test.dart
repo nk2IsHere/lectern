@@ -217,6 +217,51 @@ void main() {
     );
   }, skip: skip(['ep201_male']));
 
+  test('a replay and a snapshot take the quick cuts of their run', () {
+    PlayerMods.root = player.path;
+    void quiet(String _) {}
+    GameSession session() => GameSession(
+      slice('ep107_male'),
+      timeSeed: fixedTimeSeed,
+      dt: 1 / 30,
+      log: quiet,
+    );
+    InputReplay route(Object? mods) => InputReplay.lines([
+      jsonEncode({'mcsmRoute': 1, 'seed': 1, 'mods': ?mods}),
+    ]);
+    Object with_(Map<String, Object?> options) => [
+      {'id': 'fixes', 'options': options},
+    ];
+    // The option is on from the start.
+    final g = session();
+    expect(g.slice.quickCuts, isTrue);
+    for (final (mods, quick) in [
+      (null, false),
+      (with_({}), false),
+      (with_({'quick_cuts': false}), false),
+      (with_({'quick_cuts': true}), true),
+    ]) {
+      final g = session();
+      route(mods).bootWindow(g);
+      expect(g.slice.quickCuts, quick, reason: '$mods');
+      expect(g.render.lateSwitch != null, quick);
+      const shot = 'env_labMesaUnderground_cs_portalNetwork_15.chore';
+      expect(g.slice.chore(shot), isNotNull);
+    }
+    final reg = gameSnapRegistry();
+    final off = session()..quickCuts = false;
+    off.bootDebugEntry(off.bootEpisodeSet, 'LabMesaUnderground', null);
+    off.tick();
+    final r = session()..readSnapshot(reg, off.writeSnapshot(reg));
+    expect(r.slice.quickCuts, isFalse);
+    // Without the mod a recording with the option gives none.
+    PlayerMods.root = null;
+    SliceOverlays.forgetAll();
+    final plain = session();
+    route(with_({'quick_cuts': true})).bootWindow(plain);
+    expect(plain.slice.quickCuts, isFalse);
+  }, skip: skip(['ep107_male']));
+
   test('the borrowed textures have the size of the ones that they replace', () {
     final lists = readModBorrows(
       File('${mcsmRepo()}/mods/fixes/s1/borrow.yml').readAsStringSync(),
