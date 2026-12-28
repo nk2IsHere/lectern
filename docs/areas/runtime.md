@@ -176,7 +176,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     that fails costs a heart, the crevice and the two gladiators as well. The last one calls the game's `Death`, and the
     race goes on from its checkpoint with ten hearts. A fall into the lava is a death of the game and takes all of them.
     The scripts follow the dialog by the chores of its exchanges, as `DlgGetNodeName` gives no names in the shipped game.
-  - `fake_death.lua` stops the scene of Jesse's defeat in the walls battle right before its end (`scene_end.lua`) and
+  - `fake_death.lua` stops the scene of Jesse's defeat in the walls battle right before its end (`scenes.lua`) and
     shows the game's own screen of a lost game with `Death_ShowUI`. It does not call `Death`, whose callbacks change the
     help with later prompts. The click ends the pause of the scene and loads nothing. After 6 s without one the scene goes
     on alone. The option Longer Defeat stops the scene of the respawn pit in the same way for 2.5 s. An end pause of a
@@ -190,6 +190,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     Ep201. They show over the walk with the game's own drawing, as the mode of a quick time event would take the held
     direction away. Without an answer Jesse stands for a moment at a place where the game lets the player stop. A player
     who holds the direction alone still arrives before the game's time is over, 2.6 s in the swim and 9 s in the run.
+  - `golem.lua` gives the end of Ep203's maze, where Big Hank corners Jesse, prompts of the game's own quick time event.
+    Each answer brings another direction until he strikes. The strike fails the last one, and the number of failures, by
+    which the game makes prompts easier, stays as it was.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

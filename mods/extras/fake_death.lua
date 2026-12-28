@@ -3,7 +3,7 @@
 -- with the scene and loads nothing. The second leaves Jesse alone in the pit for a moment longer.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
-local atEnd = Mod.Require("scene_end.lua")
+local atEnd = Mod.Require("scenes.lua").atEnd
 
 local scene, input = "ui_death", "Death.imap"
 -- The seconds that the screen waits for a click. They are enough to read it and to reach for the button. Nobody waits

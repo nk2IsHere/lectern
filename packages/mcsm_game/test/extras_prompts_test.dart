@@ -197,4 +197,65 @@ void main() {
       expect(run('at(10.5)'), ['asks a']);
     });
   });
+
+  group('the golem on the wall of the maze', () {
+    const scene = 'env_prisonMaze_cs_lookStairs_2.chore';
+    setUp(() {
+      h.run('''
+        qte, prefs = {}, { ["QTE - Failure Count"] = 1 }
+        function GetPreferences() return prefs end
+        function DlgIsRunning() return playing end
+        function ControllerGetChore() return playing end
+        function ChoreGetMasterCut(c) return c end
+        function AgentExists(n) return n == "quickTimeEvent" end
+        function AgentGetProperty(_, k) return qte[k] end
+        function AgentSetProperty(_, k, v)
+          if k == "QTE - Showing Next Prompt" then
+            if v then rec("asks", qte["QTE Prompt - 1"])
+            elseif qte["QTE - Previously Won Prompt"] == 0 then
+              rec("fails")
+              prefs["QTE - Failure Count"] = prefs["QTE - Failure Count"] + 1
+            end
+          end
+          qte[k] = v
+        end
+        function answer() qte["QTE - Previously Won Prompt"] = 1 end
+      ''');
+      extra('golem.lua');
+    });
+
+    /// The frames until [to] seconds of the scene, a tenth of a second each.
+    List<String> until(double to) {
+      h.out.clear();
+      while (h.vm.globals.get('time')! as double < to) {
+        h
+          ..run('time = time + 0.1')
+          ..walk(0.1);
+      }
+      expect(h.log, isEmpty);
+      return [...h.out];
+    }
+
+    test('is absent without the option', () {
+      run('play("$scene")');
+      expect(until(9), isEmpty);
+    });
+
+    test('catches the last prompt, whatever came before', () {
+      run('options.golem = true play("$scene")');
+      expect(until(2.5), isEmpty);
+      expect(until(3), ['asks left']);
+      run('answer()');
+      expect(until(4), ['asks right']);
+      run('answer()');
+      expect(until(9), ['asks down', 'fails']);
+      // The help with later prompts stays as it was.
+      expect(run('rec(prefs["QTE - Failure Count"])'), ['1']);
+    });
+
+    test('fails once without an answer', () {
+      run('options.golem = true play("$scene")');
+      expect(until(9), ['asks left', 'fails']);
+    });
+  });
 }
