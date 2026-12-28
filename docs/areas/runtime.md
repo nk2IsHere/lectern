@@ -159,13 +159,17 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `peek.lua` plays the looks round a corner at twice their speed.
   - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers,
     which are in no other scene). The bursts of the spider creepers in Ep203's maze do not take such values in the
-    player, for a reason not found.
-  - `chips.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block that breaks, and turns it on as the block
-    disappears. The game has chips of its own in most scenes where Jesse breaks something. The gaps are the wall of
-    Ride C, the window of the tower in Ep203's maze, a painting in Ep203, two bushes in Ep204 and the sand in the parlor
-    of Ep106. For the two walls the script follows the blocks, as a struggle can run backwards. The others have a list of
-    seconds in a `Dialog.lua` for each season. Season 1 draws only the emitters that a scene has from its start, so the
-    sand takes one of the scene and gives it back. The potatoes of Ep104's swamp have no such emitter and no chips.
+    player. Their agents own the bursts, and the scene hides these agents a hundredth of a second after it turns the
+    bursts on, which is the likely reason [INF].
+  - `maze_explosion.lua` lets 40 stones fall from the hole that the spider creepers blow into the wall of Ep203's maze,
+    with the copies of `chips.lua`, and makes two emitters of `fx_dustPuff.prop` in front of it for eight seconds.
+  - `chips.lua` makes small copies of a block that breaks, which fall and are gone in less than a second. A copy has the
+    texture of its block and the light of the place. The game's emitters of chips have neither, and Season 1 draws only
+    those that a scene has from its start. The chips do not use the game's random numbers. The game has chips of its own
+    in most scenes where Jesse breaks something. The gaps are the wall of Ride C, the window of the tower in Ep203's
+    maze, a painting in Ep203, two bushes in Ep204, the potatoes of Ep104's swamp and the sand in the parlor of Ep106.
+    For the two walls the script follows the blocks, as a struggle can run backwards. The others have a list of seconds
+    in a `Dialog.lua` for each season.
   - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
     the crafting table, the free build and an inventory with more than eight other items.
   - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the

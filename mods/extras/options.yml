@@ -78,3 +78,8 @@
   description: The button that Jesse shoots in Ride B is of wood, as an arrow presses no stone button in Minecraft.
   kind: toggle
   default: false
+- id: maze_explosion
+  label: Maze Explosion
+  description: Stones and dust fly from the wall of the prison maze as the spider creepers blow a hole into it.
+  kind: toggle
+  default: false
