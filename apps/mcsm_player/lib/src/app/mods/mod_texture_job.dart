@@ -1,5 +1,5 @@
-// The preparing of a mod's textures by the bundled `mcsm` tool, for the Mods
-// page.
+// The preparing of a mod's files by the bundled `mcsm` tool, for the Mods page:
+// its textures and the files that it restores from the shipped game.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,9 +15,16 @@ import '../setup/tool_path.dart';
 /// of each step. The textures prepared before stay in use until a run is
 /// done.
 final class ModTextureJob extends ChangeNotifier {
-  ModTextureJob({String? tool, String? game}) : _tool = tool, _game = game;
+  ModTextureJob({
+    String? tool,
+    String? game,
+    void Function(String line) log = print,
+  }) : _tool = tool,
+       _game = game,
+       _log = log;
 
   final String? _tool, _game;
+  final void Function(String line) _log;
   Process? _process;
   bool _cancelled = false, _disposed = false;
   Completer<void>? _ended;
@@ -38,23 +45,29 @@ final class ModTextureJob extends ChangeNotifier {
   String? get failure => _failure;
   String? _failure;
 
-  /// The ids of the mods with textures to prepare for the converted game,
-  /// those that are on. It reads the description of every overlay of the
-  /// game, about 0.4 seconds of work, on another isolate.
+  /// The ids of the mods with files to prepare for the converted game, those
+  /// that are on. For a mod with textures it reads the description of every
+  /// overlay of the game, about 0.4 seconds of work, on another isolate.
   static Future<Set<String>> wanted({String? game}) {
     final root = PlayerMods.root, dir = game ?? gameDir();
+    final shipped = PlayerMods.shipped;
     if (root == null) return Future.value(const {});
+    final installs = playerInstalls();
     return Isolate.run(() {
+      PlayerMods.shipped = shipped;
       PlayerMods.root = root;
       return {
         for (final m in PlayerMods.all())
-          if (m.on && ModTextures.wanted(m, dir)) m.id,
+          if (m.on &&
+              (ModTextures.wanted(m, dir) ||
+                  ModRestores.wanted(m, dir, installs)))
+            m.id,
       };
     });
   }
 
-  /// Prepares the textures of [m]. Returns whether they are ready. A second
-  /// call while one runs returns false.
+  /// Prepares the files of [m]. Returns whether they are ready. A second call
+  /// while one runs returns false.
   Future<bool> run(PlayerMod m) async {
     if (_mod != null) return false;
     _mod = m;
@@ -76,6 +89,7 @@ final class ModTextureJob extends ChangeNotifier {
           'prepare',
           m.dir,
           '--game=${_game ?? gameDir()}',
+          if (m.shipped) '--mods=${PlayerMods.root}',
           '--stop-with-stdin',
         ],
         environment: {'MCSM_DATA': mcsmPath('')},
@@ -106,8 +120,15 @@ final class ModTextureJob extends ChangeNotifier {
     }
     if (code != 0 && !_cancelled) {
       _failure = last.firstOrNull ?? 'The mcsm tool ended with code $code.';
+      _log('mcsm_player: mod ${m.id}: not prepared: $_failure');
     }
-    if (code == 0) PlayerMods.forget();
+    if (code == 0) {
+      PlayerMods.forget();
+      // The game goes on without such a file.
+      if (last.where(_missing.hasMatch).firstOrNull case final l?) {
+        _log('mcsm_player: mod ${m.id}: $l');
+      }
+    }
     _mod = null;
     _ended?.complete();
     _notify();
@@ -115,6 +136,7 @@ final class ModTextureJob extends ChangeNotifier {
   }
 
   static final _progress = RegExp(r'^progress: (\d+)/(\d+) ');
+  static final _missing = RegExp('^not restored: ');
 
   /// A run that [dispose] cancelled ends after it.
   void _notify() {

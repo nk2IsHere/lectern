@@ -80,6 +80,7 @@ the speed and larger subtitles. Copy one of them as a start.
 | `options.yml` | The mod's rows on the Mods page |
 | `chores.yml` | Changes to the game's scenes, see [Chores](#chores) |
 | `borrow.yml` | Sounds and lines of another episode, see [Borrow](#borrow) |
+| `restore.yml` | Shots and clips that the converted game lacks, see [Restore](#restore) |
 | `s1/`, `s2/`, `ep101/` … | The same files for one season or one episode, used before the mod's own |
 
 The folder's name is the mod's id. It has lower-case letters, digits and `_`. Other `.lua`, `.json`, `.txt` and `.md`
@@ -612,6 +613,29 @@ episode that needs them, such as `ep106/borrow.yml`:
 
 The files of all the mod's folders that fit an episode count together. When the game folder lacks the other episode, the
 record has no effect.
+
+## Restore
+
+The converted game leaves out a few files of the shipped game that the game itself does not use, such as a shot that it
+cannot load. `restore.yml` gives an episode such files again. It has their names alone, and Lectern reads them from the
+player's own copy of the game. Put it into the mod's folder of the episode, such as `ep107/restore.yml`:
+
+```yaml
+- files:
+    - env_labMesaUnderground_cs_portalNetwork_16.chore
+- skeleton: skM1_harper.skl
+  files:
+    - 367535372.anm
+```
+
+| Key | Value |
+|---|---|
+| `files` | The names of chores (`.chore`) or clips (`.anm`) in the game's archives. Required |
+| `skeleton` | The skeleton that the clips move. Required for clips |
+| `reason` | A text for the readers of the file |
+
+Lectern converts the files once in the main menu. The episode's own file of the same name stays. When the player's copy
+of the game is gone or lacks a file, the log has a line and the episode plays without it.
 
 ## Limits
 

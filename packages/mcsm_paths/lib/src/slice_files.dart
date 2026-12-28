@@ -13,6 +13,7 @@ import 'game_file.dart';
 import 'game_format.dart' show baseRecordFile;
 import 'list_slashed.dart';
 import 'mod_borrows.dart';
+import 'mod_restores.dart';
 import 'packed_layer.dart';
 import 'player_mods.dart';
 import 'slashed.dart';
@@ -30,7 +31,7 @@ part 'slice_seed.dart';
 /// An overlay on top may be in another directory ([pointedFolder]); its
 /// folder of an overlay's name applies on top of that overlay alone. The
 /// prepared textures of the player's mods ([PlayerMods]) go on top of all
-/// others.
+/// others, the files that they restore or borrow beneath all others.
 final class SliceOverlays {
   SliceOverlays._(
     this.own,
@@ -225,6 +226,10 @@ final class SliceOverlays {
           _Layer(m.$3, _Place.onTop, hidden: lower),
         ],
         ...layers,
+        for (final m in PlayerMods.activeOver(names).reversed)
+          if (ModRestores.restoredFor(m, _nameOf(s)) case final files
+              when files.isNotEmpty)
+            _Layer('${m.restored}/${_nameOf(s)}', _Place.lent, only: files),
         for (final b in PlayerMods.borrowsOver(names))
           if (b.files.isNotEmpty && b.lines.isEmpty)
             for (final dir in _lenders(s, names, b.from))
@@ -424,7 +429,8 @@ final class SliceOverlays {
 /// The place of an overlay in a stack: a mod on top, the slice itself, the
 /// base that the slice's layer was split from, which reads whole as the
 /// slice's own, a dependency, which reads as far as the slice holds it, or
-/// one of another episode, which reads the files that a mod borrows.
+/// a folder beneath all others, of another episode or of the files that a mod
+/// restored, which reads the files that the mod uses.
 enum _Place { onTop, own, base, beneath, lent }
 
 /// One overlay of a slice's stack.

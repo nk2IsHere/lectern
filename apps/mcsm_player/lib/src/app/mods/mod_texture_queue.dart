@@ -1,14 +1,13 @@
-// The preparing of the textures of the player's mods while the main menu
-// shows.
+// The preparing of the files of the player's mods while the main menu shows.
 import 'dart:async';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'mod_texture_job.dart';
 
-/// Prepares the textures of the mods that are on, one mod after another in
-/// the player's order. A run that ends early goes on from its finished
-/// textures the next time.
+/// Prepares the textures of the mods that are on and the files that they
+/// restore from the shipped game, one mod after another in the player's order.
+/// A run that ends early goes on from its finished textures the next time.
 final class ModTextureQueue {
   ModTextureQueue(
     this._changed, {
@@ -32,9 +31,9 @@ final class ModTextureQueue {
   Future<void>? _work;
   bool _again = false, _closed = false;
 
-  /// Looks for mods with textures to prepare and prepares them.
+  /// Looks for mods with files to prepare and prepares them.
   void look() {
-    if (_closed || PlayerMods.all().every((m) => m.shipped)) return;
+    if (_closed || PlayerMods.all().every((m) => !m.on)) return;
     _failed.clear();
     _again = true;
     _work ??= _run().whenComplete(() => _work = null);
@@ -67,15 +66,19 @@ final class ModTextureQueue {
   }
 
   /// The count of the textures done and of all while those of [m] are
-  /// prepared, both 0 while they wait. Null when nothing is to do.
-  ({int done, int all})? progressOf(PlayerMod m) => _job.mod?.id == m.id
+  /// prepared, both 0 while they wait. Null when nothing is to do and for a mod
+  /// that comes with Lectern, whose few files are ready within seconds.
+  ({int done, int all})? progressOf(PlayerMod m) => m.shipped
+      ? null
+      : _job.mod?.id == m.id
       ? (done: _job.done, all: _job.all)
       : m.on && _left.contains(m.id)
       ? (done: 0, all: 0)
       : null;
 
-  /// The reason that the textures of [m] could not be prepared, or null.
-  String? failureOf(PlayerMod m) => _failed[m.id];
+  /// The reason that the textures of [m] could not be prepared, or null. The
+  /// log alone has the one of a mod that comes with Lectern.
+  String? failureOf(PlayerMod m) => m.shipped ? null : _failed[m.id];
 
   void close() {
     _closed = true;

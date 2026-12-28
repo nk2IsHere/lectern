@@ -998,7 +998,9 @@ A mod with textures shows Preparing with its percentage while `ModTextureQueue` 
 ([pipeline](pipeline.md) "Texture packs"), one mod after another in the player's order. The menu looks for such mods as
 it opens, as Settings opens, and as a mod is added or switched on, so a new season or episode counts too. The run ends as
 an episode starts or the mod changes, and the next one goes on from the finished textures. The textures prepared before
-stay in use until then. The panel gives the reason of a failed run and the first picture that was left out.
+stay in use until then. The panel gives the reason of a failed run and the first picture that was left out. The same run
+restores the files of a mod's `restore.yml` from the shipped game ([pipeline](pipeline.md) "Restored files"). A mod that
+comes with Lectern shows no state for it, and a file that is missing gives one line in the log.
 
 A session with a mod that the player added sets the mark `.session` in the mods folder before the sim starts, when the
 mod applies to its slice. Closing the session or a quit of the program deletes it. A mark at the start of Lectern means
