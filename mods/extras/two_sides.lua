@@ -1,7 +1,7 @@
 -- The option Look Both Ways. A question with two answers that are two places in the room lets the player look at each
 -- one first, as the choosers of Season Two do. The question, its buttons and its time stay as they are. The camera of
 -- the scene goes to a side with a key, the stick or the pointer at the edge, and back with the other direction.
--- A script of a place gives the shots by the chore that plays while the question waits. The `left` one shows what is on
+-- A script of a place gives the shots by the chore that plays as the question opens. The `left` one shows what is on
 -- the left of the frame while the question waits, and the `right` one what is on the right. A shot has the camera's
 -- place, its front and the height of its view in degrees.
 local PrismUI, Mod = ...
@@ -17,6 +17,12 @@ local way, edge = 0.5, 0.075
 local open
 
 local function eased(part) return part * part * (3 - 2 * part) end
+
+-- A question can wait on after its chore has ended. Its choices are there until the answer.
+local function waits(id)
+  local choices = DlgIsRunning(id) and DlgGetChoices(id)
+  return choices and #choices > 0
+end
 
 -- The turn and the nod of a front in degrees, as a camera's rotation has them.
 local function angles(front)
@@ -106,18 +112,18 @@ end
 
 look = guard(function()
   if not open then return end
-  if not scenes.controller(open.id, open.chore) then return close() end
+  if not waits(open.id) then return close() end
   pointer()
   move()
 end)
 
 return function(places)
-  scenes.starts(places, "both_ways", function(id, chore, shots)
+  scenes.starts(places, "both_ways", function(id, _, shots)
     SceneAdd(interface)
     while not SceneIsActive(interface) do WaitForNextFrame() end
-    if not scenes.controller(id, chore) then return SceneRemove(interface) end
+    if not waits(id) then return SceneRemove(interface) end
     local camera = AgentGetName(SceneGetCamera(AgentGetScene("Jesse")))
-    open = { id = id, chore = chore, shots = shots, camera = camera, side = 0, now = 0, pointer = 2 }
+    open = { id = id, shots = shots, camera = camera, side = 0, now = 0, pointer = 2 }
     InputMapperActivate(keys, true)
     point()
     Callback_OnPostUpdate:Add(look)

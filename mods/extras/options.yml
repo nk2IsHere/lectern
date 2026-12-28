@@ -115,7 +115,7 @@
   default: false
 - id: both_ways
   label: Look Both Ways
-  description: Season One, Episode 6. A question about two places in the room lets you look at both before you answer.
+  description: Season One, Episodes 3 and 6. A question about two places in the room lets you look at both before you answer.
   kind: toggle
   default: false
 - id: falling_blocks
