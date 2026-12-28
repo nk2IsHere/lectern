@@ -145,35 +145,55 @@ void main() {
     );
   });
 
-  test('the dropper of Ride B comes and goes with its option', () {
+  test('the dropper of Ride B stands there but for one shot', () {
     h.run('''
-      agents, props = { obj_hopper = {} }, {}
+      agents, own = { obj_hopper = {}, cam_cutsceneChore = {} }, {}
       function Vector(...) return { ... } end
+      function Color(...) return { ... } end
       function AgentExists(n) return agents[n] ~= nil end
       function AgentGetScene() return "scene" end
-      function AgentCreate(n, prop, at) agents[n] = { prop = prop, height = at[2] } end
-      function AgentDestroy(n) agents[n] = nil end
+      function AgentCreate(n, prop, at) agents[n] = { height = at[2], hidden = false } end
+      function AgentDestroy(n) agents[n], own[n] = nil, nil end
       function AgentSetProperty(n, k, v) agents[n][k] = v end
-      function AgentGetControllers() return {} end
-      function AgentGetTransientProperties() return props end
+      function AgentIsHidden(n) return agents[n].hidden end
+      function AgentHide(n, hidden) agents[n].hidden = hidden end
+      function AgentGetControllers(n) return n == "cam_cutsceneChore" and playing and { playing } or {} end
+      function ControllerGetChore(c) return c[1] end
+      function ControllerGetTime(c) return c[2] end
+      function ResourceGetName(n) return n end
+      function AgentGetTransientProperties(n) own[n] = own[n] or {} return own[n] end
+      function PropertyIsLocal(p, k) return p[k] ~= nil end
       function PropertySet(p, k, v) p[k] = v end
+      function PropertyCreate(p, k, _, v) p[k] = v end
       function PropertyRemove(p, k) p[k] = nil end
       Callback_OnPostUpdate = { Add = function(_, f) post = f end }
-      function show(on)
+      function show(on, scene, second)
         options.dropper = on
+        playing = scene and { "env_wonderLandRideB_use_arrows_" .. scene .. ".chore", second }
         post()
         local low, high = agents.obj_extraDropper, agents.obj_extraHopper
-        rec(low and high and high.height - low.height, high and high["D3D Mesh"], props["D3D Mesh"])
+        rec(low and not low.hidden, high and not high.hidden and high.height - low.height,
+          (own.obj_hopper or {})["D3D Mesh"] or "own", agents.light_extraDropper and
+          own.light_extraDropper["EnvLight - Groups"] == 2 ^ low["Render EnvLight Group"])
       end
     ''');
     extra('s2/scripts/WonderlandRideB.lua');
+    const away = 'nil nil own nil', there = 'true 1.5  true';
+    const aside = 'false false own true';
     expect(run('show(false) show(true) show(true) show(false)'), [
-      'nil nil nil',
-      // The hopper on top, and its own agent without the mesh.
-      '1.5 obj_hopper201.d3dmesh ',
-      '1.5 obj_hopper201.d3dmesh ',
-      'nil nil nil',
+      away,
+      there,
+      there,
+      away,
     ]);
+    // The camera stands beside the place at the end of both answers.
+    expect(
+      run(
+        'show(true, 1, 1.5) show(true, 1, 1.6) show(true, 2, 3.4) '
+        'show(true, 2, 3.5) show(true, 4, 1) show(true, 2, 3.5) show(false)',
+      ),
+      [there, aside, there, aside, there, aside, away],
+    );
   });
 
   group('chips', () {

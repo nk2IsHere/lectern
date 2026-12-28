@@ -30,7 +30,7 @@ class _Run {
 /// player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
 /// a moment. The Lua of [ask] or the function [probe] gives the run its answer
-/// at the end.
+/// at the end, and [each] is called after each frame.
 _Run _play(
   String slice,
   String script, {
@@ -46,6 +46,7 @@ _Run _play(
   bool pilot = false,
   String? ask,
   Object? Function(GameSession)? probe,
+  void Function(GameSession)? each,
 }) {
   final mods = Directory.systemTemp.createTempSync('extras');
   addTearDown(() => mods.deleteSync(recursive: true));
@@ -110,10 +111,42 @@ _Run _play(
     }
     autopilot?.beforeTick();
     g.tick(1 / 30);
+    each?.call(g);
   }
   if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
   if (probe != null) run.answer = probe(g);
   return run;
+}
+
+/// The part of the frame, from 0 to 1, that a box with the corners [low] and
+/// [high] fills for the camera at [at] with the front [front] and the height
+/// [fov] of its view in degrees.
+double _filled(
+  Vector3 low,
+  Vector3 high,
+  Vector3 at,
+  Vector3 front,
+  double fov,
+) {
+  const wide = 32, tall = 18;
+  final right = Vector3(front.z, 0, -front.x)..normalize();
+  final up = front.cross(right);
+  final reach = math.tan(fov * math.pi / 360);
+  var hits = 0;
+  for (var i = 0; i < wide * tall; i++) {
+    final x = ((i % wide + 0.5) / wide * 2 - 1) * reach * 16 / 9;
+    final y = ((i ~/ wide + 0.5) / tall * 2 - 1) * reach;
+    final ray = front + right * x + up * y;
+    var from = 0.05, to = double.infinity;
+    for (var axis = 0; axis < 3; axis++) {
+      final a = (low[axis] - at[axis]) / ray[axis];
+      final b = (high[axis] - at[axis]) / ray[axis];
+      from = math.max(from, math.min(a, b));
+      to = math.min(to, math.max(a, b));
+    }
+    if (from < to) hits++;
+  }
+  return hits / (wide * tall);
 }
 
 /// The episode [slice] in a game folder that has no other one.
@@ -536,4 +569,60 @@ void main() {
     expect(before.errors, isEmpty);
     expect([...during.errors, ...after.errors], isEmpty);
   }, skip: skip(town));
+
+  test('Dropper stays out of the shots that look past the hopper', () {
+    // The most that the two blocks fill of a frame, by the scene.
+    Map<String, double> filled(int answer) {
+      final most = <String, double>{};
+      final run = _play(
+        ride,
+        'WonderlandRideB',
+        node: 'use_hopper',
+        reticle: answer,
+        option: 'dropper',
+        until: 17,
+        each: (g) {
+          if (g.clock < 2.6) return;
+          final v = g.lua.sm.doString('''
+            local view = AgentGetName(SceneGetCamera(AgentGetScene("Jesse")))
+            local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+            local name = "drawn"
+            for _, c in ipairs(AgentGetControllers(view) or {}) do
+              local chore = ResourceGetName(ControllerGetChore(c))
+              if chore and chore:find("use_arrows") then name = chore end
+            end
+            return at.x, at.y, at.z, front.x, front.y, front.z,
+              AgentGetProperty(view, "Field of View"),
+              tostring(AgentIsHidden("obj_extraDropper")), name
+          ''');
+          if (v[7] == 'true') return;
+          final [x, y, z, fx, fy, fz, fov] = [
+            for (final n in v.take(7)) double.parse('$n'),
+          ];
+          final part = _filled(
+            Vector3(-20, 0.94, -1.04),
+            Vector3(-19, 2.94, -0.04),
+            Vector3(x, y, z),
+            Vector3(fx, fy, fz),
+            fov,
+          );
+          most['${v[8]}'] = math.max(most['${v[8]}'] ?? 0, part);
+        },
+      );
+      expect(run.errors, isEmpty);
+      return most;
+    }
+
+    // The first shot of both answers shows the blocks from the front. In the
+    // scene after them they stand seven metres behind Jesse. The other shot of
+    // the answers would have two fifths.
+    for (final answer in [1, 2]) {
+      final most = filled(answer);
+      expect(most.keys, contains(contains('use_arrows_$answer')));
+      for (final MapEntry(:key, :value) in most.entries) {
+        final first = key.contains(RegExp('use_arrows_[12]'));
+        expect(value, lessThan(first ? 0.3 : 0.2), reason: '$answer $key');
+      }
+    }
+  }, skip: skip(ride));
 }

@@ -240,7 +240,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     not know the mesh and the button stays of stone.
     The same script puts a dropper of the episode into the place of the hopper beside that button, with the hopper on
     top. Two new agents have the meshes. The hopper's own agent stays in its place without one, as the player clicks on
-    it. The script moves the arrow after the chores of each frame, from the front of the dropper to the floor.
+    it. The script moves the arrow after the chores of each frame, from the front of the dropper to the floor. The
+    blocks are away while the camera stands beside them, in the second shot of both answers. A new agent has none of the
+    baked light of the scene. The two are in light group 5, which no light of the ride has, with an ambient light of
+    their own. A script cannot write the groups of a light, as they are a set of flags, and the write has no effect. A
+    number in the light's transient set counts in its place.
 - The Flowchart (`mods/flowchart`) and the Dialog Log (`mods/dialog_log`) also come with Lectern and are on until the
   player turns them off. Both run beside the game as player scripts and change nothing in it
   ([design](../superpowers/specs/2026-12-22-story-mods-design.md)):
