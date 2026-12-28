@@ -15,3 +15,4 @@ Exe harness: the exe frame at the same chore time shows the same pose.
 
 **Patch idea.**
 Adjust the chore's sword or Petra placement.
+The mod Original Game Fixes leaves it. The clips would need new poses.

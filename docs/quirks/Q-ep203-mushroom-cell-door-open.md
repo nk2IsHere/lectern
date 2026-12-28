@@ -16,3 +16,4 @@ The exe's frames of `cs_plan_45` every 1/30 s over its first 2 s (`$MCSM_DATA/ev
 
 **Patch idea.**
 None in the engine: the door's state is the scene's data; a patch would key it shut until the shot that opens it.
+The mod Original Game Fixes leaves it. Jesse walks through the doorway. An earlier shot would have to show how the door opens.

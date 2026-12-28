@@ -16,3 +16,4 @@ The attachment rule traced at 0x4ebfa0; the missing agents read from the scenes'
 
 **Patch idea.**
 Point the attachments at the intended agents, so the chips sit on their wearers.
+The mod Original Game Fixes leaves it. The scenes have no such wearers. The chips stand outside of the shots.

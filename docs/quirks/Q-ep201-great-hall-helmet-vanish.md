@@ -17,3 +17,4 @@ On the reporter's route (run 20261118-093908) the event log hides it at 353.886 
 
 **Patch idea.**
 Move the clip's hide key to the camera cut at 3.94 s (354.50 s on the route), or let the helmet leave the frame first.
+The mod Original Game Fixes corrects it.

@@ -18,3 +18,4 @@ The port enables them on the same chore frame (frame 1147 of run 20261119-010750
 
 **Patch idea.**
 Fade the three lights' intensity in over a few tenths of a second when the chore enables them.
+The mod Original Game Fixes corrects it.

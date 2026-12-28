@@ -18,7 +18,8 @@ void main() {
     'ep101_male', 'ep101_female', 'ep102_male', 'ep102_female', //
     'ep105_male', 'ep105_female', 'ep106_male', 'ep106_female',
     'ep107_male', 'ep107_female', 'ep108_male', 'ep108_female',
-    'ep201_male', 'ep201_female',
+    'ep201_male', 'ep201_female', 'ep202_male', 'ep202_female',
+    'ep203_male', 'ep203_female', 'ep205_male', 'ep205_female',
   ];
   String slice(String name) =>
       convertedSlice(name, season: name.startsWith('ep1') ? 's1' : 's2');
@@ -53,8 +54,8 @@ void main() {
     ],
   ];
 
-  /// The keys of the chore or the prop clip [file] in [index], or null when
-  /// the slice lacks it.
+  /// The keys of the chore or the clip [file] in [index], or null when the
+  /// slice lacks it. The changed clips are those of props and of the shulkers.
   List<String>? keysOf(SliceIndex index, String file) {
     if (file.endsWith('.chore')) {
       return switch (index.chore(file)) {
@@ -62,7 +63,8 @@ void main() {
         null => null,
       };
     }
-    return switch (index.propClip(file)) {
+    return switch (index.propClip(file) ??
+        index.clip('skM0_shulkerSnow', file)) {
       final Clip c => [
         for (final t in [...c.properties.values, ...c.movers])
           for (final k in t.values.keys) '${t.crc} ${k.time} ${k.value}',

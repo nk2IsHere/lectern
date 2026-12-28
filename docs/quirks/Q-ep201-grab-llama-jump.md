@@ -17,3 +17,4 @@ Side by side: `$MCSM_DATA/evidence/playfix/sbs/grab_llama_jump_exe_vs_port.png` 
 
 **Patch idea.**
 Key Lluna's agent resource at 1.176 s onto the sub-chore's place, or ease the sub-chore's first key into its second.
+The mod Original Game Fixes corrects it.

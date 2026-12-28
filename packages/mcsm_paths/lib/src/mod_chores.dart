@@ -14,13 +14,17 @@ final class ModChoresError implements Exception {
 /// as the game has it.
 typedef ChorePlace = ({List<double>? place, List<double>? turn});
 
+/// The agent and the node of its skeleton that another agent hangs on, as
+/// `chores.yml` gives them.
+typedef ChoreHold = ({String on, String node});
+
 /// Changes to one track in a chore or a clip of the game, a record of a mod's
 /// `chores.yml` (docs/modding.md, "Chores").
 final class ChoreChange {
   const ChoreChange({
     required this.mod,
     required this.file,
-    required this.track,
+    required this.trackName,
     required this.keys,
     this.only,
     this.resource,
@@ -28,6 +32,7 @@ final class ChoreChange {
     this.rename,
     this.sound,
     this.option,
+    this.lasting = false,
     this.reason = '',
   });
 
@@ -50,8 +55,10 @@ final class ChoreChange {
   final String? agentName;
   String? get agent => agentName?.toLowerCase();
 
-  /// The name of the track in lower case, such as `contribution`.
-  final String track;
+  /// The name of the track as the file spells it. [track] is the same in lower
+  /// case, such as `contribution`.
+  final String trackName;
+  String get track => trackName.toLowerCase();
 
   /// The new name of a clip's track, or null to keep it.
   final String? rename;
@@ -62,6 +69,9 @@ final class ChoreChange {
 
   /// The switch of the mod's options.yml that the change belongs to, or null.
   final String? option;
+
+  /// Whether the property of a new track keeps its last value after the chore.
+  final bool lasting;
   final List<ChoreKeyChange> keys;
   final String reason;
 
@@ -83,7 +93,8 @@ final class ChoreKeyChange {
   final double at;
 
   /// The value that the key has in the game, a double, a bool, a String or a
-  /// [ChorePlace]. Null makes a new key with [now] and [tangent].
+  /// [ChorePlace]. Null makes a new key with [now] and [tangent]. Its [now] can
+  /// be a [ChoreHold] too.
   final Object? was;
 
   /// The key's new time, or null to keep [at].
@@ -124,8 +135,8 @@ List<ChoreChange> readModChores(String text, {required String mod}) {
 }
 
 const _fields = {
-  'chore', 'for', 'clip', 'agent', 'track', 'name', 'keys', 'sound', //
-  'option', 'reason',
+  'chore', 'for', 'clip', 'agent', 'track', 'name', 'lasting', 'keys', //
+  'sound', 'option', 'reason',
 };
 final _digits = RegExp(r'^[0-9a-f]{16}$');
 const _keyFields = {'at', 'was', 'to', 'now', 'tangent'};
@@ -177,7 +188,7 @@ ChoreChange _change(Object? r, int number, String mod) {
       agentName: text('agent') == null ? null : r['agent'] as String,
       sound: sound,
       option: option as String?,
-      track: '',
+      trackName: '',
       reason: '${r['reason'] ?? ''}',
       keys: const [],
     );
@@ -186,6 +197,9 @@ ChoreChange _change(Object? r, int number, String mod) {
   if (keys is! List || keys.isEmpty && rename == null) {
     fail('it has no "keys".');
   }
+  final lasting = r['lasting'] ?? false;
+  if (lasting is! bool) fail('its "lasting" is not true or false.');
+  if (text('track') == null) fail('it has no "track".');
   final change = ChoreChange(
     mod: mod,
     file: chore ?? clip!,
@@ -193,7 +207,8 @@ ChoreChange _change(Object? r, int number, String mod) {
     resource: chore == null ? null : clip,
     rename: rename,
     agentName: text('agent') == null ? null : r['agent'] as String,
-    track: text('track') ?? fail('it has no "track".'),
+    trackName: r['track'] as String,
+    lasting: lasting,
     option: option as String?,
     reason: '${r['reason'] ?? ''}',
     keys: List.unmodifiable([for (final k in keys) _key(k, fail)]),
@@ -219,6 +234,7 @@ ChoreKeyChange _key(Object? k, Never Function(String what) fail) {
   if (was != null && now != null && !_sameForm(was, now)) {
     fail('the "was" and the "now" of the key at $at are of two kinds.');
   }
+  if (was is ChoreHold) fail('the "was" of the key at $at is no value.');
   final tangent = k['tangent'];
   if (tangent != null && !ChoreKeyChange.tangents.containsKey(tangent)) {
     fail(
@@ -262,6 +278,8 @@ Object? _value(Object? v, Never Function(String what) fail) {
       return v;
     case final num n when n.isFinite:
       return n.toDouble();
+    case {'on': final String on, 'node': final String node} when v.length == 2:
+      return (on: on, node: node);
     case Map():
       List<double>? list(String name, int length) => switch (v[name]) {
         null => null,
@@ -272,7 +290,10 @@ Object? _value(Object? v, Never Function(String what) fail) {
       };
       final ChorePlace p = (place: list('place', 3), turn: list('turn', 4));
       if (p.place == null && p.turn == null || v.length > 2) {
-        fail('a place has the keys "place" and "turn".');
+        fail(
+          'a place has the keys "place" and "turn". What an agent hangs on has '
+          'the keys "on" and "node".',
+        );
       }
       return p;
     default:

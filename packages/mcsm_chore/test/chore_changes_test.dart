@@ -245,8 +245,76 @@ void main() {
     expect(own('sfx', quiet, '{at: 0, now: 0, tangent: stepped}'), isEmpty);
     expect(c.resources.last.controls[quiet]!.floats!.valueAt(0), 0);
     expect(
-      own('Petra', 'Fog', '{at: 0, now: 1, tangent: stepped}').single,
-      contains('no new track fog'),
+      own('Petra', 'Time', '{at: 0, now: 1, tangent: stepped}').single,
+      contains('no new track time'),
     );
+  });
+
+  test('a new property passes with the chore or lasts', () {
+    final c = _chore();
+    for (final lasts in [false, true]) {
+      expect(
+        applyChoreChanges(
+          c,
+          readModChores(
+            '- {chore: c.chore, agent: Petra, track: "Glow $lasts", '
+            'lasting: $lasts, keys: [{at: 0, now: 0.2, tangent: stepped}]}',
+            mod: 'fixes',
+          ),
+        ),
+        isEmpty,
+      );
+    }
+    final [passing, lasting] = [
+      for (final r in c.resources.skip(1)) r.controls.values.single,
+    ];
+    expect((passing.name, passing.type), ('Glow false', 'float'));
+    expect(passing.flags & 0x100000, isNot(0));
+    expect(lasting.flags & 0x100000, 0);
+  });
+
+  test('a new key hangs an agent on a node of another one', () {
+    final c = _chore();
+    expect(
+      applyChoreChanges(
+        c,
+        readModChores(
+          '- {chore: c.chore, agent: obj_Sword, track: "Scene: Location Info", '
+          'lasting: true, keys: [{at: 0, now: {on: Jesse, node: wrist_R}, '
+          'tangent: stepped}]}',
+          mod: 'fixes',
+        ),
+      ),
+      isEmpty,
+    );
+    final track = c.resources.last.controls['Scene: Location Info']!;
+    expect(track.flags, 0x5480000);
+    expect(
+      track.values.valueAt(0),
+      allOf(
+        containsPair('mAttachmentAgent', 'Jesse'),
+        containsPair('mAttachmentNode', {
+          r'$sym': '35f49fbb806ff800',
+          'name': 'wrist_R',
+        }),
+      ),
+    );
+  });
+
+  test('new keys of a target aim only the clips without one', () {
+    final c = _chore();
+    List<String> aim(double at) => applyChoreChanges(
+      c,
+      readModChores(
+        '- {chore: c.chore, clip: walk.anm, track: target, keys: [{at: $at, '
+        'now: {place: [1, 2, 3], turn: [0, 0, 0, 1]}, tangent: stepped}]}',
+        mod: 'fixes',
+      ),
+    );
+    expect(aim(1), isEmpty);
+    final target = c.resources[0].targetedBlocking!;
+    expect((target.values.valueAt(0)! as Trs).translation, [1, 2, 3]);
+    expect(aim(2), isEmpty);
+    expect(c.resources[0].targetedBlocking!.values.length, 2);
   });
 }

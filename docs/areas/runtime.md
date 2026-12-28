@@ -102,15 +102,23 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
   - `holdPlacesOverGaps` lets the last thing that places an agent count until the next one does, over gaps of up to
     0.3 s. Most gaps last 0.1 ms, and a frame of the port that meets one shows the agent at its place before the chore.
+  - `holdLensesToCuts` does the same for the switches of a camera's lens, blur and focus, 400 in 294 chores of S1 and
+    306 in 183 of S2.
+  - `endAtOnce` lets a clip, a cut or a place whose weight falls to 0 within 1 ms count in full until then. It also makes
+    a step of a clip's clock that starts the next cycle within 1 ms. A frame between two such keys shows the view from
+    the origin or a pose from the middle of the cycle. 2,532 chores of S2 have such keys.
   - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`).
   - `giveLinesTheirRecordings` (`model/line_fixes.dart`) gives a voice line the time of its recording when the game would
     cut more than 0.5 s of it off and the chore was timed for all of a shorter one. These are 160 lines, most of them of
-    the male Jesse in S1 and of the Admin in Ep202, whose effect rings out 0.6 s later. The lips, the subtitle and the voice go on together. The line fades out up to 0.8 s into the next one of
-    another speaker and ends as the next one of its own speaker begins.
+    the male Jesse in S1 and of the Admin in Ep202, whose effect rings out 0.6 s later. The lips, the subtitle and the
+    voice go on together. The line fades out up to 0.8 s into the next one of another speaker and ends as the next one of
+    its own speaker begins.
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
+  - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
+    Ep205 and the colossi their eyes and faces.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
