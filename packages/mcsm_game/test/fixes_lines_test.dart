@@ -14,7 +14,7 @@ void main() {
     h = Harness();
     String file(String name) =>
         File('${mcsmRepo()}/mods/fixes/$name').readAsStringSync();
-    for (final name in ['answer', 'lines', 'choose']) {
+    for (final name in ['guard', 'answer', 'lines', 'choose']) {
       h.vm.globals.set('source_$name', file('$name.lua'));
     }
     h.run('''
