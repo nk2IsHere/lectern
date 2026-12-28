@@ -137,7 +137,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep108-spleef-entrance-snap](Q-ep108-spleef-entrance-snap.md) | faithful | Ep108 adv_arenaSpleef, "Keep moving!" (env_arenaSpleef_cs_Enter_6 to cs_Enter_3) | An exchange replaces an idle in one frame without a cut; Lukas turns 90° on the spot |
 | [Q-ep108-tims-armor-line-wording](Q-ep108-tims-armor-line-wording.md) | story | Ep108 adv_arenaWalls battle, env_arenaWalls_battle_amb_donTimsArmor_2 at 11.74 s | Jesse's battle lines in Tim's armor are written for a young audience |
 | [Q-ep108-walls-floor-point-sampling](Q-ep108-walls-floor-point-sampling.md) | enhancement | Ep108 adv_arenaWalls, cs_oldBuildersRollOut_18 at about 2.4 s | Point-sampled floor and hay textures shimmer as the camera steps |
-| [Q-ep108-walls-hearts-hidden](Q-ep108-walls-hearts-hidden.md) | enhancement | Ep108 adv_arenaWalls battle, from env_arenaWalls_battle_cs_respawnPit_1 | The health hearts disappear for the rest of the walls battle after the respawn |
+| [Q-ep108-walls-hearts-hidden](Q-ep108-walls-hearts-hidden.md) | enhancement | Ep108 adv_arenaWalls battle, from env_arenaWalls_battle_cs_respawnPit_1 to amb_attackOldBuilders_2 | The walls battle hides the health hearts from the respawn to the next fight, and the lava race has none |
 | [Q-ep108-wheat-untilled-plot](Q-ep108-wheat-untilled-plot.md) | story | Ep108 adv_snowyVillage, env_snowyVillage_cs_punchingWheat_1, use_wheat1_1 and use_wheat3_1 | Jesse replants wheat straight onto untilled dirt |
 
 ## ep201

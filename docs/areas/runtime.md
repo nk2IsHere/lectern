@@ -119,6 +119,20 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
+- The Lua of Original Game Fixes for the controls and the interface has its tests in `fixes_controls_test.dart` and
+  `fixes_screens_test.dart`:
+  - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
+  - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
+  - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does
+    the same for the verbs that the reticle opens at an object. Both run after the callbacks of `EnginePostUpdate`, as
+    these move the camera.
+  - `device.lua` and `struggle.lua` change the prompt of a quick time event and the button and meter of a struggle as the
+    player goes over to another input device.
+  - `s1/scripts/LabMesaUnderground.lua` lets the player point at the last cauldron of Ep107 in place of a key.
+  - `reticle_s1.lua` lights one verb at a time. `reticle_s2.lua` lights a single verb from the start and takes the box of
+    a name away with the name.
+  - `Inventory.lua`, `Crafting.lua` and `Build.lua` in `s2/scripts` show a new item again after a scene cut its time
+    short, give the items of the crafting table sizes that fit and let the free build's Exit button answer the pointer.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

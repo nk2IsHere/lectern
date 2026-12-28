@@ -17,3 +17,4 @@ In Minecraft2.exe, with Jesse put at the spot (5.75, 0, -0.864, facing -94°) an
 
 **Patch idea.**
 Clamp the verbs' anchor into the screen (Reticle.lua's `reticleExpandedParent`), or let the pan camera turn far enough to bring a selected dot inside.
+The mod Original Game Fixes corrects it.

@@ -16,3 +16,4 @@ Inventory.lua's InternalShow: `if not mbInventoryVisible or mbCurrentlyShown or 
 
 **Patch idea.**
 Show the inventory while a reticle verb needs one of its items.
+The mod Original Game Fixes corrects it: an inventory that a choice or a scene hid before its 5 seconds were over shows again after it.

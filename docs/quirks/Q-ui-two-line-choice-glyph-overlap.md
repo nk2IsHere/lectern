@@ -15,3 +15,4 @@ Exe harness: the exe lays it out the same, the port's capture matching within 1â
 
 **Patch idea.**
 Reserve the glyph's space in the choice text's wrap width, or move the glyph clear of a two-line text.
+The port's own choices keep the glyph beside the text (`pad_choices.dart`), thus it does not show there.

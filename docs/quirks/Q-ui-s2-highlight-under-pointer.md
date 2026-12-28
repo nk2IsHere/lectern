@@ -16,3 +16,4 @@ The exe's frame after "No" (`$MCSM_DATA/evidence/ui201/oracle/build`, f780) show
 
 **Patch idea.**
 Pulse the Exit button while its tutorial shows; highlight a lone reticle verb.
+The mod Original Game Fixes corrects it: the Exit button swells while its tutorial shows, and a single verb of Season Two is lit from the start.

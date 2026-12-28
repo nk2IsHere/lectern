@@ -16,3 +16,4 @@ Exe harness: both labels highlighted at once; the logic is in the shipped Reticl
 
 **Patch idea.**
 Clear the previous verb's highlight when a new one is highlighted.
+The mod Original Game Fixes corrects it.

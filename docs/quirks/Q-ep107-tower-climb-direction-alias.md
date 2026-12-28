@@ -19,3 +19,4 @@ DirectControl then `AgentSetPos`es Jesse to `WalkBoxesPosOnWalkBoxes(…, nil)` 
 
 **Patch idea.**
 Navigate.lua passes copies (`Vector(mDiscreteDir.x, mDiscreteDir.y, 0)`), or DirectControl skips its update while ChoredMovement is active.
+The mod Original Game Fixes corrects it.
