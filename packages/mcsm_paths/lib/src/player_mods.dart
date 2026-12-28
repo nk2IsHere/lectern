@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:yaml/yaml.dart';
 
 import 'list_slashed.dart';
+import 'mod_borrows.dart';
 import 'mod_option.dart';
 import 'replace_file.dart';
 import 'slashed.dart';
@@ -53,8 +54,9 @@ final class PlayerMod {
   /// The mod's switch in `mods.json`.
   final bool on;
 
-  /// True for a mod that comes with Lectern. It is on until the player turns
-  /// it off and applies below the mods that the player added.
+  /// True for a mod that comes with Lectern. It is on from the start unless its
+  /// `metadata.yml` has `on: false` and applies below the mods that the player
+  /// added.
   final bool shipped;
 
   /// The value of every option by its id, a bool, a String or a double.
@@ -189,6 +191,9 @@ abstract final class PlayerMods {
   /// The file with a mod's changes to the game's chores.
   static const choresFile = 'chores.yml';
 
+  /// The file with what an episode uses of another one.
+  static const borrowFile = 'borrow.yml';
+
   static List<PlayerMod>? _all;
   static final _hashes = <String, String>{};
 
@@ -242,6 +247,25 @@ abstract final class PlayerMods {
             if (m.on && m.problem == null && m.dependencies.any(names.contains))
               m,
         ];
+
+  // alloc-cold: once per slice.
+  /// What the mods that apply to a stack of the overlays [names] borrow for
+  /// it, that of the highest mod first. The files in the folders of the
+  /// overlays and in the mod's own folder all count, and one with a mistake
+  /// counts as absent.
+  static List<Borrow> borrowsOver(Set<String> names) => [
+    for (final m in activeOver(names).reversed)
+      for (final rel in [for (final n in names) '$n/$borrowFile', borrowFile])
+        if (_find(m.dir, rel) case (final path, false)) ..._borrowsIn(path),
+  ];
+
+  static List<Borrow> _borrowsIn(String path) {
+    try {
+      return readModBorrows(File(path).readAsStringSync());
+    } on Exception {
+      return const [];
+    }
+  }
 
   static final _listings = <String, Map<String, (String, bool)>>{};
 
@@ -315,7 +339,10 @@ abstract final class PlayerMods {
       for (final name in dirs.keys.toList()..sort())
         _readSafe(dirs[name]!, const {}),
       for (final MapEntry(:key, :value) in ours.entries)
-        _readSafe(value, {'on': true, ...?states[key]}, shipped: true),
+        _readSafe(value, {
+          'on': SliceOverlays.metadataOf(value)?['on'] != false,
+          ...?states[key],
+        }, shipped: true),
     ];
   }
 

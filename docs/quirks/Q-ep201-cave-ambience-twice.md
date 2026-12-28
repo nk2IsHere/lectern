@@ -15,3 +15,4 @@ In the exe the second instance starts (setVolume 0.857 where the enter chore sti
 
 **Patch idea.**
 Stop the first emitter when the second starts.
+The mod Original Game Fixes fades the first one out over a second as the second starts.

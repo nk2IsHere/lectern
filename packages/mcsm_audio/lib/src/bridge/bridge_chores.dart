@@ -32,13 +32,13 @@ extension _BridgeChores on AudioBridge {
     // Resources whose chore stopped: their controller stopped (rc callback).
     for (final b in [..._watched.keys]) {
       if (!live.containsKey(b)) {
-        _stopAll(_watched.remove(b)!, now);
+        _leave(_watched.remove(b)!, now);
       }
     }
     for (final MapEntry(key: b, value: inst) in live.entries) {
       final w = _watched.putIfAbsent(b, () => _Watch(b));
       if (!b.controller.active && !gone.contains(inst)) {
-        _stopAll(w, now);
+        _leave(w, now);
         continue;
       }
       // The chore's bound scene time scale: at ≤ 0.01 the block watcher
@@ -102,13 +102,6 @@ extension _BridgeChores on AudioBridge {
     return v;
   }
 
-  void _stopAll(_Watch w, double now) {
-    for (final ch in w.triggered.values) {
-      _stop(ch, now);
-    }
-    w.triggered.clear();
-  }
-
   _Channel? _startChore(ResourceBinding b, double now) {
     final r = b.resource;
     String? path, voice;
@@ -148,7 +141,10 @@ extension _BridgeChores on AudioBridge {
       problem('no event $path');
       return null;
     }
-    final ch = _Channel(_id(), def, snapshot: def.isMixState)..voice = voice;
+    if (voice != null) _endRest(b.agentInst.sceneAgent, now);
+    final ch = _Channel(_id(), def, snapshot: def.isMixState)
+      ..voice = voice
+      ..began = now - b.time;
     if (ch.snapshot) {
       sink.command(StartMixState(ch.id, path), at: now);
     } else if (voice != null && now < _quietTill) {

@@ -97,6 +97,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
   character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
   [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Seven rules in the engine
+  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. These rules in the engine
   ask for it, for slips that many chores have:
   - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
     cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
@@ -111,6 +112,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`).
+  - `giveLinesTheirRecordings` (`model/line_fixes.dart`) gives a voice line the time of its recording when the game would
+    cut more than 0.5 s of it off and the chore was timed for all of a shorter one. These are 160 lines, most of them of
+    the male Jesse in S1 and of the Admin in Ep202, whose effect rings out 0.6 s later. The lips, the subtitle and the
+    voice go on together. The line fades out up to 0.8 s into the next one of another speaker and ends as the next one of
+    its own speaker begins.
+  - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
@@ -129,6 +136,23 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - Nothing is eased within two frames of a camera cut, while the player fights or answers a prompt and for a second
     after it. A frame that `RenderDelay` holds does not count, thus the pose after a hold goes on from the last one that
     showed.
+  - The player of S2 goes onto the walk boxes as his free walk starts (`walk/locomotion.dart`). The game moves him there
+    with his first step.
+  The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open.
+- The Lua of Original Game Fixes for the controls and the interface has its tests in `fixes_controls_test.dart` and
+  `fixes_screens_test.dart`:
+  - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
+  - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
+  - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does
+    the same for the verbs that the reticle opens at an object. Both run after the callbacks of `EnginePostUpdate`, as
+    these move the camera.
+  - `device.lua` and `struggle.lua` change the prompt of a quick time event and the button and meter of a struggle as the
+    player goes over to another input device.
+  - `s1/scripts/LabMesaUnderground.lua` lets the player point at the last cauldron of Ep107 in place of a key.
+  - `reticle_s1.lua` lights one verb at a time. `reticle_s2.lua` lights a single verb from the start and takes the box of
+    a name away with the name.
+  - `Inventory.lua`, `Crafting.lua` and `Build.lua` in `s2/scripts` show a new item again after a scene cut its time
+    short, give the items of the crafting table sizes that fit and let the free build's Exit button answer the pointer.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

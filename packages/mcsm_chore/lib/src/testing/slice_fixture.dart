@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'chore_json.dart';
 import 'glb.dart';
@@ -80,6 +81,12 @@ class SliceFixture {
 
   void chore(String name, Map<String, Object?> root) =>
       json('json/chore/$name.json', file(root));
+
+  /// A voice recording of [size] bytes that begins with [head].
+  void voice(String name, List<int> head, int size) =>
+      File('${dir.path}/audio/voice/$name')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(Uint8List(size)..setAll(0, head));
 
   /// A Jesse clip moving [joints] to x = [x] for its whole [length], or
   /// along [keys] (time, x).

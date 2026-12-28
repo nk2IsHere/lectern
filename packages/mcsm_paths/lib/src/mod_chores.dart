@@ -30,6 +30,8 @@ final class ChoreChange {
     this.resource,
     this.agentName,
     this.rename,
+    this.sound,
+    this.option,
     this.lasting = false,
     this.reason = '',
   });
@@ -60,6 +62,13 @@ final class ChoreChange {
 
   /// The new name of a clip's track, or null to keep it.
   final String? rename;
+
+  /// The 16 digits of the sound that plays in the place of [resource], or null
+  /// for a change of a track.
+  final String? sound;
+
+  /// The switch of the mod's options.yml that the change belongs to, or null.
+  final String? option;
 
   /// Whether the property of a new track keeps its last value after the chore.
   final bool lasting;
@@ -127,8 +136,9 @@ List<ChoreChange> readModChores(String text, {required String mod}) {
 
 const _fields = {
   'chore', 'for', 'clip', 'agent', 'track', 'name', 'lasting', 'keys', //
-  'reason',
+  'sound', 'option', 'reason',
 };
+final _digits = RegExp(r'^[0-9a-f]{16}$');
 const _keyFields = {'at', 'was', 'to', 'now', 'tangent'};
 
 ChoreChange _change(Object? r, int number, String mod) {
@@ -157,6 +167,32 @@ ChoreChange _change(Object? r, int number, String mod) {
   if (chore != null && rename != null) {
     fail('only a track of a clip without a "chore" gets another "name".');
   }
+  final option = r['option'];
+  if (option != null && option is! String) fail('its "option" is not a text.');
+  final sound = text('sound');
+  if (sound != null) {
+    if (!_digits.hasMatch(sound)) {
+      fail('its "sound" has not the 16 digits of a sound.');
+    }
+    if (chore == null || clip == null) {
+      fail('a "sound" goes with a "chore" and the "clip" that it replaces.');
+    }
+    if (rename != null || r['track'] != null || r['keys'] != null) {
+      fail('a "sound" has no "name", no "track" and no "keys".');
+    }
+    return ChoreChange(
+      mod: mod,
+      file: chore,
+      only: text('for'),
+      resource: clip,
+      agentName: text('agent') == null ? null : r['agent'] as String,
+      sound: sound,
+      option: option as String?,
+      trackName: '',
+      reason: '${r['reason'] ?? ''}',
+      keys: const [],
+    );
+  }
   final keys = r['keys'] ?? (rename == null ? null : const <Object?>[]);
   if (keys is! List || keys.isEmpty && rename == null) {
     fail('it has no "keys".');
@@ -173,6 +209,7 @@ ChoreChange _change(Object? r, int number, String mod) {
     agentName: text('agent') == null ? null : r['agent'] as String,
     trackName: r['track'] as String,
     lasting: lasting,
+    option: option as String?,
     reason: '${r['reason'] ?? ''}',
     keys: List.unmodifiable([for (final k in keys) _key(k, fail)]),
   );

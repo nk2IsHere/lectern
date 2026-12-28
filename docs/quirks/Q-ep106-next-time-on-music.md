@@ -14,5 +14,7 @@ The exe never asks FMOD for the event; the scene's `mus_sorenTheme3section` trac
 **Evidence.**
 Exe harness: no request for the event during the scene.
 
+The chore's sound resource is switched off (`mbEnabled` false), and the scene keys Soren's theme on its music interface instead [LOCAL].
+
 **Patch idea.**
-Load the bank (or copy the event) so the intended music plays.
+None. The authors replaced this music, and both together would overlap.

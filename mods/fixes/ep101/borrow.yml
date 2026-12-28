@@ -1,0 +1,6 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep102
+  bank: "102 Music"
+  events:
+    - event:/Music/101/mus_temp_netherMulti01

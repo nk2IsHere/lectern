@@ -48,6 +48,15 @@ void main() {
         ..uint(3),
     ),
     (
+      stopChannel(5, immediate: true, tail: 2),
+      (w) => w
+        ..int_(5)
+        ..uint(12)
+        ..boolean(false)
+        ..boolean(false)
+        ..f64(2),
+    ),
+    (
       const SetPaused(6, true),
       (w) => w
         ..int_(6)

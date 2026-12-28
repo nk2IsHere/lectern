@@ -1,0 +1,10 @@
+# extras: a mod for the Mods page that comes with Lectern and is off until the player turns it on. It changes the games at
+# places where they have no mistake, for the fun of it. Each change has a switch in options.yml. A mistake of the games
+# belongs into mods/fixes. It holds no game data.
+title: Story Mode Extras
+author: Lectern
+version: "1.0"
+description: Adds small extras that the original games do not have, such as a larger explosion. Choose the ones you like.
+api: 1
+on: false
+dependencies: [s1, s2]

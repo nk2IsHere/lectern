@@ -17,3 +17,4 @@ The sword is drawn in mid-air.
 
 **Patch idea.**
 Hide attached props with their parent's chore-driven hide.
+The mod Original Game Fixes hides the sword with Jesse in this scene. A rule for all of them would be wrong: most things that hang on a hidden agent have to stay, such as the smoke of a dying mob, its flames, cameras and prompts.

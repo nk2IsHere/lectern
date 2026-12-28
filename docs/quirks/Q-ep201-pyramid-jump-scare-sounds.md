@@ -17,3 +17,4 @@ The port sends the same starts, stops and volumes in the same frame order, the r
 
 **Patch idea.**
 Start the riser from its beginning a beat earlier, and let the falling-sand explosions ring out.
+The mod Original Game Fixes lets the explosions and stones ring out or fade, by the rule for the sounds of a chore that ends. The riser still comes in mid-build.

@@ -30,6 +30,7 @@ Map<String, List<ChoreChange>> choreChangesOf(
     try {
       for (final c in readModChores(f.readAsStringSync(), mod: m.id)) {
         if (c.only != null && !names.contains(c.only)) continue;
+        if (c.option != null && m.options[c.option] != true) continue;
         (out[c.file] ??= []).add(c);
       }
     } on Exception catch (e) {
@@ -47,10 +48,16 @@ List<String> applyChoreChanges(ChoreData chore, List<ChoreChange> changes) {
   final out = <String>[];
   for (final c in changes) {
     final fits = <void Function()>[];
-    _aim(chore, c, fits);
-    var why = fits.isEmpty ? _find(chore, c, fits) : null;
-    if (fits.isEmpty && why == null) {
-      why = _add(chore.masterCut.$1, c, fits);
+    String? why;
+    if (c.sound != null) {
+      _findSounds(chore, c, fits);
+      why = 'the chore has no sound ${_owner(c)}';
+    } else {
+      _aim(chore, c, fits);
+      if (fits.isEmpty) why = _find(chore, c, fits);
+      if (fits.isEmpty && why == null) {
+        why = _add(chore.masterCut.$1, c, fits);
+      }
     }
     for (final apply in fits) {
       apply();
@@ -254,14 +261,16 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
   for (final (i, r) in chore.resources.indexed) {
     if (r.embeddedChore case final e?) why = _find(e, c, fits) ?? why;
     if (mine != null && !mine.contains(i)) continue;
-    if (c.resource == null ? !_own(r) : r.name?.toLowerCase() != c.resource) {
-      continue;
-    }
+    if (c.resource == null ? !_own(r) : !_named(r, c.resource!)) continue;
     final target = c.track == ChoreChange.target;
     MapEntry<String, Control>? found;
     if (!target) {
+      // A track whose name the slice does not know has its symbol alone.
+      final crc = symbolOf(c.track);
       for (final e in r.controls.entries) {
-        if (e.value.name.toLowerCase() == c.track) found = e;
+        if (e.value.crc == crc || e.value.name.toLowerCase() == c.track) {
+          found = e;
+        }
       }
     }
     final had = target ? r.targetedBlocking : found?.value;
@@ -280,6 +289,30 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     });
   }
   return why;
+}
+
+// alloc-cold: once per chore that a mod changes.
+/// Adds to [fits] the sounds of [chore] that [c] exchanges for another one.
+void _findSounds(ChoreData chore, ChoreChange c, List<void Function()> fits) {
+  final mine = c.agent == null
+      ? null
+      : {
+          for (final a in chore.agents)
+            if (a.name.toLowerCase() == c.agent) ...a.resources,
+        };
+  for (final (i, r) in chore.resources.indexed) {
+    if (r.embeddedChore case final e?) _findSounds(e, c, fits);
+    if (r.kind != ResourceKind.soundEvent || !_named(r, c.resource!)) continue;
+    if (mine != null && !mine.contains(i)) continue;
+    fits.add(() => chore.resources[i] = r.withSound(event: c.sound));
+  }
+}
+
+/// Whether [r] is the one that a record calls [name], a file, a voice line such
+/// as `367698203.lang` or the 16 digits of a sound event.
+bool _named(ResourceData r, String name) {
+  if (r.name case final own?) return own.toLowerCase() == name;
+  return r.nameCrc == name || r.nameCrc == symbolOf(name);
 }
 
 /// Whether [r] holds an agent's own tracks and plays no file.
@@ -350,6 +383,7 @@ bool _own(ResourceData r) =>
 Object? _newValue(String type, Object now) => switch ((type, now)) {
   ('Transform', final ChorePlace p) => Trs(p.turn!, p.place!),
   ('float', double()) || ('bool', bool()) => now,
+  (final t, final String s) when t.startsWith('SoundEventName') => s,
   ('LocationInfo', (:final String on, :final String node)) => {
     r'$type': 'LocationInfo',
     'mAttachmentAgent': on,

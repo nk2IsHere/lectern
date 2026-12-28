@@ -16,3 +16,5 @@ Exe harness with a stand-in pad: the prompt stays Q after the switch; the logic 
 
 **Patch idea.**
 Switch the prompt art when the input mode changes during a struggle or QTE.
+The mod Original Game Fixes corrects it, for struggles and for the single prompts of quick time events in both seasons.
+The finishing button of a struggle and Season Two's sequences of several prompts keep the device they began with.

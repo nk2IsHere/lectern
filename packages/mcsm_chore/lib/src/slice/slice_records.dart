@@ -2,36 +2,73 @@
 part of 'slice_index.dart';
 
 extension SliceIndexRecords on SliceIndex {
-  Map<String, VoiceLine> _allLines() {
-    return _lines ??= () {
-      final out = <String, VoiceLine>{};
-      for (final e in sliceEntries(root, 'json/landb')) {
-        final f = e.file;
+  // alloc-cold: once per slice.
+  Map<String, VoiceLine> _allLines() => _lines ??= () {
+    final out = <String, VoiceLine>{};
+    for (final e in sliceEntries(root, 'json/landb')) {
+      final f = e.file;
+      if (f == null) continue;
+      for (final l in _linesIn(f)) {
+        out[l.nameCrc] = l;
+      }
+    }
+    for (final (b, dirs) in SliceOverlays.of(root).borrows) {
+      if (b.lines.isEmpty) continue;
+      for (final rel in b.files) {
+        final f = dirs.map((d) => overlayGameFile(d, rel)).nonNulls.firstOrNull;
         if (f == null) continue;
-        final r = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
-        for (final e
-            in ((r['mLanguageResources'] as Map)[r'$map'] as List)
-                .cast<List>()) {
-          final v = e[1] as Map;
-          final crc = (v['mResName'] as Map)[r'$sym'] as String;
-          final id = v['mID'] as int;
-          final anim = (v['mhAnimation'] as Map?)?['file'] as String? ?? '';
-          final wav = (v['mhVoiceData'] as Map?)?['file'] as String? ?? '';
-          final local = (v['mResolvedLocalData'] as Map?) ?? const {};
-          out[crc] = VoiceLine(
-            id,
-            crc,
-            anim.isEmpty ? '$id' : SliceIndex._stem(anim),
-            local['mPrefix'] as String? ?? '',
-            local['mText'] as String? ?? '',
-            v['mFlags'] as int? ?? 0,
-            voice: wav.isEmpty ? null : SliceIndex._stem(wav),
-          );
+        for (final l in _linesIn(f)) {
+          final had = b.lines.contains(l.id) ? out[l.nameCrc] : null;
+          if (had != null) out[l.nameCrc] = had.withText(l.text);
         }
       }
-      return out;
-    }();
+    }
+    return out;
+  }();
+
+  // alloc-cold: once per language file.
+  static List<VoiceLine> _linesIn(GameFile f) {
+    final r = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
+    return [
+      for (final e
+          in ((r['mLanguageResources'] as Map)[r'$map'] as List).cast<List>())
+        _line(e[1] as Map),
+    ];
   }
+
+  static VoiceLine _line(Map v) {
+    final crc = (v['mResName'] as Map)[r'$sym'] as String;
+    final id = v['mID'] as int;
+    final anim = (v['mhAnimation'] as Map?)?['file'] as String? ?? '';
+    final wav = (v['mhVoiceData'] as Map?)?['file'] as String? ?? '';
+    final local = (v['mResolvedLocalData'] as Map?) ?? const {};
+    return VoiceLine(
+      id,
+      crc,
+      anim.isEmpty ? '$id' : SliceIndex._stem(anim),
+      local['mPrefix'] as String? ?? '',
+      local['mText'] as String? ?? '',
+      v['mFlags'] as int? ?? 0,
+      voice: wav.isEmpty ? null : SliceIndex._stem(wav),
+    );
+  }
+
+  // alloc-cold: once per line of a chore that loads with the mod.
+  /// The seconds of the recording of the line [nameCrc]. Null for a line with
+  /// stage directions alone, such as a laugh, or without a recording.
+  double? _spokenSeconds(String nameCrc) {
+    final line = this.line(nameCrc);
+    if (line == null || line.text.replaceAll(_directions, '').trim().isEmpty) {
+      return null;
+    }
+    final file =
+        sliceGameFile(root, 'audio/voice/${line.voice}.mp3') ??
+        sliceGameFile(root, 'audio/voice/${line.voice}.ogg');
+    return file == null ? null : voiceSeconds(file);
+  }
+
+  /// The directions to the actor, the markup of the face and that of the font.
+  static final _directions = RegExp(r'\[[^\]]*\]|\{[^}]*\}|<[^>]*>');
 
   /// The typed record (the PropertySet root: version, flags, parents,
   /// typed props) of `.prop` [file], or null when the slice doesn't have it.

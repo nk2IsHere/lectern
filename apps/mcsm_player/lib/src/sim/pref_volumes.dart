@@ -2,8 +2,8 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 
-/// Sends a session's Volume Master and Volume Music to its audio sink when
-/// they change, as the game's Options menu or the main menu set them.
+/// Sends a session's volume prefs to its audio sink when they change, as the
+/// game's Options menu or the main menu set them.
 final class PrefVolumes {
   final _volumes = PlayerVolumes(1 << 29);
   int _version = -1;

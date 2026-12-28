@@ -144,6 +144,9 @@ final class MenuSeasonData {
 const prefKeys = [
   'Volume Master',
   'Volume Music',
+  'Volume Voice',
+  'Volume Sound',
+  'Volume Ambient',
   'Enable Subtitles',
   'Subtitle Size',
   'Invert Joystick',

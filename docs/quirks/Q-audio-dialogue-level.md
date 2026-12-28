@@ -16,3 +16,4 @@ The voice chain matches FMOD 1.06 within 0.3 dB (CrossOver oracle), and the ambi
 
 **Patch idea.**
 An optional dialogue-forward mix: louder voice, or ducking of ambience and SFX under lines, plus separate voice, music and SFX sliders.
+Settings, Audio has a volume of its own for voices, effects and ambience beside the game's two.

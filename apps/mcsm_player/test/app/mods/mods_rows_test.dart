@@ -198,8 +198,10 @@ void main() {
     expect(rows[at].label, 'Comes with Lectern');
     expect(
       [for (final r in rows.skip(at + 1)) r.label],
-      ['Original Game Fixes'],
+      ['Story Mode Extras', 'Original Game Fixes'],
     );
+    final extras = rows[at + 1] as UiSettingCheck;
+    expect((extras.value, extras.switchable), (false, true));
     final fixes = rows.last as UiSettingCheck;
     expect((fixes.value, fixes.switchable), (true, true));
     fixes.onChanged(false);

@@ -17,3 +17,4 @@ The port's line ends 4.18 s after its start in the owner's run (1543.17–1547.3
 
 **Patch idea.**
 Extend the resource's block and curve to the recording's length.
+The mod Original Game Fixes corrects it, by the rule for male lines in blocks of the female recordings.

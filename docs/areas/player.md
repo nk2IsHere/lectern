@@ -887,7 +887,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 | tab | rows |
 |---|---|
 | Controls | The input device, Button Prompts, Mouse Sensitivity, the controls diagram and the remapping ("Controls" below). |
-| Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
+| Audio | Master, music, voice, effects and ambience volume, which scale the mixer's master bus and its top buses as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
 | Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
 | Graphics | The graphics options, with Game Anti-Aliasing and Interface Anti-Aliasing after Shadow Edges. |
 | Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
@@ -901,12 +901,12 @@ as `Reticle - Keep Selection In Verb Gaps` as Invert Y is; a pref that the prefs
 The controls diagram is the season's own `ui_diagram` scene, which the menu's session adds, shows one diagram at a time
 as Menu_Controls.lua does and mirrors.
 
-Master Volume and Music Volume are one value each for the menu, its setup and the episodes (`menu/menu_volumes.dart`).
+The volumes are one value each for the menu, its setup and the episodes (`menu/menu_volumes.dart`).
 The seasons' prefs hold them. The menu's sounds, S2's key art music, S1's menu scene in the live backdrop and the
 setup's sounds all play at `MenuVolumes.shared`, from their start and at once when a slider moves. S1's backdrop gets
 each change as a host pref of its session (`SessionVolumes`), which its own audio then applies as an episode's does.
 Before the menu reads its seasons, the volumes come from the newest `prefs.prop` of the seasons' stores. The first
-start's setup has the same two sliders in its Conversion tab. A value set there waits as `volumes` in `launcher.json`
+start's setup has the sliders of the master and the music in its Conversion tab. A value set there waits as `volumes` in `launcher.json`
 until the menu has read its seasons. The menu then writes it into every season's prefs and removes it from
 `launcher.json`. At that point the menu also gives a season whose prefs differ, such as a season converted later, the
 newest value. The menu's page of the Game Setup shows the same rows over the menu's own prefs.
@@ -971,9 +971,9 @@ last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRang
 
 The tab Mods ([design](../superpowers/specs/2026-12-21-player-mods-design.md)) has Add a Mod, Get Help and a row for
 each mod of the player's mods folder ([pipeline](pipeline.md) "The player's mods") in the player's order. The mod at the
-top wins where two mods change the same thing. Under the heading Comes with Lectern follow our own mods, such as
-Original Game Fixes, which are on from the start. They have the same switch and page, and Move Up, Move Down and Remove
-are grey there. A mod's row has a switch, a yellow word for a mod that has a problem and
+top wins where two mods change the same thing. Under the heading Comes with Lectern follow our own mods, Original
+Game Fixes, which is on from the start, and Story Mode Extras, which is off. They have the same switch and page, and
+Move Up, Move Down and Remove are grey there. A mod's row has a switch, a yellow word for a mod that has a problem and
 a chevron. Enter, a pad's A or a click on the row opens the mod's page, left, right and a click on the box switch the
 mod (`UiSettingCheck.onOpen`). The panel shows the author, the version, the description, the seasons and the state, On,
 Off, Needs a newer Lectern, Not for the installed seasons or Stopped with the reason. The mod's page has the rows of its

@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
+import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind, UiPadButtons;
 import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
 
@@ -179,23 +180,38 @@ int? wheelCode(double dy) => dy < 0
 /// logical pixels of scroll travel (the pan's negated delta, so a scroll the
 /// OS reads as "up" is up) post one wheel code.
 class TrackpadWheel {
-  TrackpadWheel({this.step = 40});
+  TrackpadWheel({this.step = 40, double? further}) : further = further ?? step;
+
+  /// The wheel for the episode [slice], a calm one with the mod Original Game
+  /// Fixes.
+  TrackpadWheel.of(String slice)
+    : this(further: PlayerMods.fixesOn(slice) ? calm : null);
+
+  /// The travel of a stroke for each notch after its first one with the mod
+  /// Original Game Fixes. The lists of the game move by one item with each
+  /// code, and a stroke of the fingers is 200 to 700 pixels long.
+  static const calm = 160.0;
 
   /// Scroll travel per notch, logical pixels.
   final double step;
-  double _travel = 0;
+
+  /// The travel of the notches after the first one in the same direction.
+  final double further;
+  double _travel = 0, _way = 0;
 
   /// A gesture starts or ends: no travel carries over.
-  void reset() => _travel = 0;
+  void reset() => _travel = _way = 0;
 
   /// The wheel codes for a pan update of [panDy] (finger travel).
   List<int> update(double panDy) {
     _travel -= panDy;
     final codes = <int>[];
-    while (_travel.abs() >= step) {
-      final dy = _travel.sign * step;
-      codes.add(wheelCode(dy)!);
-      _travel -= dy;
+    while (_travel != 0) {
+      final way = _travel.sign, notch = way == _way ? further : step;
+      if (_travel.abs() < notch) break;
+      codes.add(wheelCode(way)!);
+      _travel -= way * notch;
+      _way = way;
     }
     return codes;
   }

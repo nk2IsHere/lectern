@@ -14,6 +14,10 @@ class _Channel {
   /// the middle of it or it waits ([AudioBridge._waiting]).
   bool silent = false;
   double? volume;
+
+  /// The time at which the start of its sound was or would have been. Null
+  /// for a module's channel and after a snapshot.
+  double? began;
   final params = <String, double>{};
 
   /// The names of the event's parameters that a module's floats set with

@@ -153,6 +153,11 @@ class VoiceLine {
   final String clip;
   final String speaker, text;
   final int flags;
+
+  // alloc-cold: a language file's load.
+  /// This line with another [text].
+  VoiceLine withText(String text) =>
+      VoiceLine(id, nameCrc, clip, speaker, text, flags, voice: voice);
 }
 
 /// A manifest scene entry.

@@ -226,6 +226,28 @@ void main() {
     });
   });
 
+  test('Settings has a row for every volume, the setup those of the game', () {
+    final set = <String>[];
+    List<UiSetting> rows({required bool all}) => volumeRows(
+      value: (_) => 1,
+      onChanged: (v, x) => set.add('${v.pref} $x'),
+      all: all,
+    );
+    List<String> labels(List<UiSetting> r) => [for (final x in r) x.label];
+    expect(labels(rows(all: false)), ['Master Volume', 'Music Volume']);
+    expect(labels(rows(all: true)), [
+      'Master Volume', 'Music Volume', 'Voice Volume', //
+      'Effects Volume', 'Ambience Volume',
+    ]);
+    for (final r in rows(all: true).cast<UiSettingSlider>()) {
+      r.onChanged(0.5);
+    }
+    expect(set, [
+      'Volume Master 0.5', 'Volume Music 0.5', 'Volume Voice 0.5', //
+      'Volume Sound 0.5', 'Volume Ambient 0.5',
+    ]);
+  });
+
   test("the backdrop's session gets each changed volume as a pref", () {
     final volumes = MenuVolumes(settings: _settings);
     final posted = <InputOp>[];
@@ -233,7 +255,11 @@ void main() {
     String ops() => [
       for (final o in posted.cast<PrefOp>()) '${o.key} ${o.value}',
     ].join(', ');
-    expect(ops(), 'Volume Master 1.0, Volume Music 1.0');
+    expect(
+      ops(),
+      'Volume Master 1.0, Volume Music 1.0, Volume Voice 1.0, '
+      'Volume Sound 1.0, Volume Ambient 1.0',
+    );
     posted.clear();
     volumes.keep(PlayerVolume.music, 0.2);
     expect(ops(), 'Volume Music 0.2');

@@ -17,3 +17,4 @@ Wine harness event stream against the port's bridge commands: the same commands 
 
 **Patch idea.**
 Let the timelock track play out, or fade it over about 1 s at the cut end.
+The mod Original Game Fixes fades it over 1.5 s, by the rule for the music of every chore that ends.

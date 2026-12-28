@@ -35,10 +35,15 @@ void main() {
       .first
       .key;
 
-  /// Renders a music loop and an effects loop for 3 s, the volumes set to
-  /// [master] and [music] from the start, through the Dart engine and the
-  /// native one. Returns the levels of the last 2 s of each.
-  (double, double) level(SliceAudio a, double master, double music) {
+  /// Renders a music loop and an ambience loop for 3 s, the volumes set to
+  /// [master], [music] and [ambient] from the start, through the Dart engine
+  /// and the native one. Returns the levels of the last 2 s of each.
+  (double, double) level(
+    SliceAudio a,
+    double master,
+    double music, [
+    double ambient = 1,
+  ]) {
     final commands = <(int, AudioCommand)>[
       (0, StartEvent(1, loopOn(a, 'bus:/Music'))),
       (0, StartEvent(2, loopOn(a, 'bus:/Ambience'))),
@@ -46,7 +51,8 @@ void main() {
     final sink = _Collect();
     PlayerVolumes(100)
       ..set(sink, PlayerVolume.master, master)
-      ..set(sink, PlayerVolume.music, music);
+      ..set(sink, PlayerVolume.music, music)
+      ..set(sink, PlayerVolume.ambient, ambient);
     commands.addAll([for (final c in sink.commands) (0, c)]);
     const total = 3 * 48000;
     final samples = SliceSamples(slice);
@@ -91,7 +97,24 @@ void main() {
     expect(none, 0);
     expect(noMusic, lessThan(full * 0.95));
     expect(noMusic, greaterThan(0));
+    final (quiet, quietNative) = level(a, 1, 0, 0.5);
+    expect(quietNative, quiet);
+    expect(quiet / noMusic, closeTo(0.5, 0.02));
+    expect(level(a, 1, 0, 0), (0.0, 0.0));
   }, skip: skip);
+
+  for (final name in ['ep101_male', 'ep201_male']) {
+    final slice = convertedSlice(
+      name,
+      season: name.startsWith('ep1') ? 's1' : 's2',
+    );
+    test('$name has a bus for every volume', () {
+      final states = SliceAudio.load(slice).snapshots;
+      for (final v in PlayerVolume.values) {
+        expect(states, contains(v.mixState));
+      }
+    }, skip: SliceOverlays.playable(slice) ? false : 'no slice');
+  }
 }
 
 class _Collect implements AudioSink {
