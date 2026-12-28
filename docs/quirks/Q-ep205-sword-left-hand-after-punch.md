@@ -17,3 +17,4 @@ With the punch chore played for 45 frames and killed, the exe draws the enchante
 
 **Patch idea.**
 Attach `obj_sword_jesse` to `wrist_R` at `cs_friendFightForReal_1`'s start.
+The mod Original Game Fixes corrects it.

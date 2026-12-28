@@ -17,3 +17,4 @@ The exe's places every frame and its frames over 3.5–6.5 s of the chore (`$MCS
 
 **Patch idea.**
 Fade the turn's contribution in over a few frames, with its mover.
+The mod Original Game Fixes corrects it.

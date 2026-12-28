@@ -16,3 +16,4 @@ Nothing blends the hand-over ([Q-anim-exchange-pose-snap](Q-anim-exchange-pose-s
 
 **Patch idea.**
 A short crossfade from a chore's last pose into the walk animator's idle when no cut hides the change.
+The mod Original Game Fixes corrects it.

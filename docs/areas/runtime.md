@@ -119,6 +119,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
+  - The player of S2 goes onto the walk boxes as his free walk starts (`walk/locomotion.dart`). The game moves him there
+    with his first step.
+  The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open.
 - The Lua of Original Game Fixes for the controls and the interface has its tests in `fixes_controls_test.dart` and
   `fixes_screens_test.dart`:
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.

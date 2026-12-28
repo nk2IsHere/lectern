@@ -19,3 +19,4 @@ In the Rival Town debug start Lluna disables nothing there (no area is taken fro
 
 **Patch idea.**
 Validate with the agents' areas left out, or rescue Jesse only when no tri under him is enabled before the refresh.
+The mod Original Game Fixes corrects it.

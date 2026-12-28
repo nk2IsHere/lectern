@@ -17,3 +17,4 @@ The port's: `$MCSM_DATA/evidence/anim8/port/e40.txt`.
 
 **Patch idea.**
 Blend Petra's blocking in over a few frames where the turn block ends.
+The mod Original Game Fixes corrects it.

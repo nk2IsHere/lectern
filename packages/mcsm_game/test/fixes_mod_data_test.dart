@@ -201,4 +201,39 @@ void main() {
       throwsA(isA<SnapError>()),
     );
   }, skip: skip(['ep201_male']));
+
+  test('the ground under Jesse stays open in Rival Town', () {
+    for (final on in [false, true]) {
+      PlayerMods.root = on ? player.path : null;
+      final log = <String>[];
+      final g = GameSession(
+        slice('ep201_male'),
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 30,
+        log: log.add,
+      )..bootDebugEntry('Minecraft201', 'RivalTown.lua', null);
+      while (g.runtime.time < 2) {
+        g.tick();
+      }
+      // He stands there after a look at the town. Lluna walks by.
+      g.lua.sm.doString('RivalTown_MonitorWalkboxes(true)');
+      for (var i = 0; i < 20; i++) {
+        // Nothing of the scene moves the two.
+        for (final c in [...g.runtime.engine.playing]) {
+          c.controller.kill();
+        }
+        g.lua.sm.doString('''
+          AgentSetWorldPos("Lluna", Vector(0.7, 2, 109.9))
+          if $i < 3 then
+            AgentSetWorldPos("Jesse", Vector(0.653, 2, 109.904))
+          end
+        ''');
+        g.tick();
+      }
+      final at = g.runtime.world.worldOf('Jesse').storage;
+      expect(log.where((l) => l.contains('ScriptError')), isEmpty);
+      final stays = closeTo(0.653, 0.01);
+      expect(at[12], on ? stays : isNot(stays));
+    }
+  }, skip: skip(['ep201_male']));
 }

@@ -148,6 +148,22 @@
       now: {place: [-32.71918, 0.00958, 11.28418], turn: [0, -0.0610877, 0, 0.9981325]}
       tangent: stepped
 
+# Q-ep201-blocking-gap-origin
+- chore: env_seaTempleInterior_center_use_runes_1.chore
+  for: ep201_male
+  agent: Nurm
+  track: contribution
+  reason: Nurm has no place for 0.27 s before he walks, and he stands far outside the shot.
+  keys:
+    - {at: 29.57188, was: 0, to: 29.83809}
+- chore: env_seaTempleInterior_center_use_runes_1.chore
+  for: ep201_female
+  agent: Nurm
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 28.79288, was: 0, to: 29.0591}
+
 # Q-ep105-inn-lukas-jump
 - chore: env_skylandTown_cs_theInn_6.chore
   clip: skM1_minecraftGMWalk_toStandA.anm
@@ -284,6 +300,94 @@
   name: Mesh obj_bowA_pulled - Visible
   reason: The skeleton draws its bow.
 
+# Q-ep201-escape-hidden-soldier-sword
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_swordPrismarineSoldier03
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_axePrismarineSoldier03
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_swordPrismarineSoldier04
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_axePrismarineSoldier04
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_swordPrismarineSoldier05
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+- chore: env_seaTempleInterior_escape_bg_gangFightsSoldiers_1.chore
+  agent: obj_axePrismarineSoldier05
+  track: "Runtime: Visible"
+  reason: The weapon of a hidden soldier hangs in the air during the fight.
+  keys:
+    - {at: 0, now: false, tangent: stepped}
+
+# Q-ep201-escape-jack-run-in-pop
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_male
+  agent: Jack
+  track: contribution
+  reason: Jack shows up in the middle of a shot. He runs in from the cut before it, outside of the frame.
+  keys:
+    - {at: 16.31998, was: 0, to: 15.96288}
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_male
+  clip: skM1_minecraftGMRunTurnL90_toAction.anm
+  agent: Jack
+  track: contribution
+  reason: The clip for the change above.
+  keys:
+    - {at: 16.31998, was: 0, to: 15.96288}
+    - {at: 16.32028, was: 1, to: 15.96318}
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_male
+  clip: skM1_minecraftGMRunTurnL90_toAction.anm
+  agent: Jack
+  track: Time
+  reason: The clip for the change above.
+  keys:
+    - {at: 16.31998, was: 0.149006, to: 15.96288, now: 0.0151}
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_female
+  agent: Jack
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 16.67098, was: 0, to: 16.31388}
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_female
+  clip: skM1_minecraftGMRunTurnL90_toAction.anm
+  agent: Jack
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 16.67098, was: 0, to: 16.31388}
+    - {at: 16.67128, was: 1, to: 16.31418}
+- chore: env_seaTempleInterior_escape_cs_Enter_1.chore
+  for: ep201_female
+  clip: skM1_minecraftGMRunTurnL90_toAction.anm
+  agent: Jack
+  track: Time
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 16.67098, was: 0.149006, to: 16.31388, now: 0.0151}
+
 # Q-ep201-gauntlet-swap-onto-hand
 # The gauntlet is on the hand in time for the female Jesse.
 - chore: env_caveWonders_amb_takeTheGlove_1.chore
@@ -301,6 +405,15 @@
   keys:
     - {at: 8.61116, was: true, to: 8.502}
 
+# Q-ep201-sea-floor-landing-pose-snap
+- chore: env_seaTempleExterior_cs_seaTemple_1.chore
+  clip: skM1_action_jesseGangLandOnOceanFloor.chore
+  agent: Jesse
+  track: contribution
+  reason: Jesse's landing ends in one frame. It goes over into the way he stands.
+  keys:
+    - {at: 3.8, now: 1, tangent: linear}
+
 # Q-ep201-great-hall-helmet-vanish
 - chore: env_seaTempleInterior_cs_enterGreatHall_1.chore
   agent: obj_helmetDiving_Nurm
@@ -310,6 +423,24 @@
     - {at: 0, now: false, tangent: stepped}
     - {at: 1.26177, now: true, tangent: stepped}
     - {at: 3.91038, now: false, tangent: stepped}
+
+# Q-ep201-structure-block-scale
+- chore: env_seaTempleInterior_escape_cs_enterColossus_1.chore
+  for: ep201_male
+  agent: obj_blockStructureSeaTempleA1
+  track: Render Global Scale
+  reason: The block in Jesse's hands is smaller than in the next shot.
+  keys:
+    - {at: 18.79451, was: 0.366667, to: 18.6, now: 0.875}
+    - {at: 18.95130, was: 0.516667, now: 0.875}
+- chore: env_seaTempleInterior_escape_cs_enterColossus_1.chore
+  for: ep201_female
+  agent: obj_blockStructureSeaTempleA1
+  track: Render Global Scale
+  reason: As for the male Jesse, at the time of this copy.
+  keys:
+    - {at: 20.54651, was: 0.366667, to: 20.35, now: 0.875}
+    - {at: 20.70330, was: 0.516667, now: 0.875}
 
 # Q-ep201-statue-walk-start-snap
 - chore: env_rivalTown_use_llamaStatue_1.chore
@@ -327,6 +458,34 @@
   keys:
     - {at: 10.74068, was: amb_petraWalkFromStatue, to: 11.21}
 
+# Q-ep201-who-runs-petra-slide
+- chore: env_seaTempleInterior_cs_whoRuns_2.chore
+  agent: Petra
+  track: absoluteNode
+  reason: Petra slides back to her place of the scene before while she turns to hide. She stays where she hides.
+  keys:
+    - at: 0
+      now: {place: [4.0492, -14.9877, -105.8748], turn: [0, -0.8658, 0, 0.5004]}
+      tangent: stepped
+- chore: env_seaTempleInterior_cs_whoRuns_2.chore
+  for: ep201_male
+  agent: Petra
+  track: contribution
+  reason: The place for the change above, until the next clip has its own.
+  keys:
+    - {at: 0, was: 1, now: 0}
+    - {at: 2.15106, now: 1, tangent: stepped}
+    - {at: 4.16145, now: 0, tangent: stepped}
+- chore: env_seaTempleInterior_cs_whoRuns_2.chore
+  for: ep201_female
+  agent: Petra
+  track: contribution
+  reason: As for the male Jesse, at the times of this copy.
+  keys:
+    - {at: 0, was: 1, now: 0}
+    - {at: 2.15106, now: 1, tangent: stepped}
+    - {at: 4.26256, now: 0, tangent: stepped}
+
 # Q-ep201-grab-llama-jump
 - chore: bg_caveWonders_amb_grabLlama_embedded.chore
   agent: Lluna
@@ -336,6 +495,35 @@
     - at: 0.01134
       was: {place: [-12.541, 2.996, 97.103]}
       now: {place: [-12.588, 2.996, 97.235]}
+
+# Q-ep201-blocking-gap-origin
+- chore: env_rivalTownTreasureRoom_amb_fightBranch_1.chore
+  clip: skM1_minecraftGM_run.anm
+  agent: BodyguardB
+  track: target
+  reason: The second half of the guard's slow run has no place. He runs at the scene's origin.
+  keys:
+    - at: 1.18493
+      now: {place: [32.748, 3.006, -67.401], turn: [0, -0.7203, 0, -0.6937]}
+      tangent: stepped
+- chore: env_rivalTownTreasureRoom_cs_lastTalk_1.chore
+  agent: BodyguardC
+  track: contribution
+  reason: The guard's place never counts. He lies at the scene's origin until he gets up.
+  keys:
+    - {at: 0.04914, was: 0, now: 1}
+    - {at: 6.16339, now: 0, tangent: stepped}
+- chore: env_rivalTownTreasureRoom_cs_lastTalk_1.chore
+  agent: BodyguardC
+  track: absoluteNode
+  reason: He gets up 0.4 m beside the place at which he lies.
+  keys:
+    - at: 5.86124
+      now: {place: [24.845, 3.006, -64.350], turn: [0, -0.9986, 0, -0.0533]}
+      tangent: linear
+    - at: 6.16339
+      now: {place: [24.626, 3.006, -64.675], turn: [0, -1, 0, -0.0020]}
+      tangent: stepped
 
 # Q-ep201-rival-town-peek-labels-stay
 # The chores hide labels that the town does not have. These are the ones that show.
@@ -484,6 +672,31 @@
     - {at: 0, now: true, tangent: stepped}
     - {at: 2.50412, now: false, tangent: stepped}
 
+# Q-ep201-rival-town-near-clip-jesse
+- chore: env_rivalTown_cs_Enter_20.chore
+  agent: cam_cutsceneChore
+  track: Clip Plane - Near
+  reason: The camera is close behind Jesse and cuts into the back of his head.
+  keys:
+    - {at: 0, now: 0.2, tangent: stepped}
+
+# Q-ep201-dog-bone-use-end-snap
+- chore: env_beaconTown_use_dog_1.chore
+  clip: skM1_action_jessePetsWolfPuppy.anm
+  agent: Jesse
+  track: contribution
+  reason: Jesse goes from the end of the clip to the way he stands in one frame.
+  keys:
+    - {at: 3.4915, now: 0, tangent: stepped}
+- chore: env_beaconTown_use_dog_1.chore
+  clip: skM1_idle_minecraftGMArmsX.anm
+  agent: Jesse
+  track: contribution
+  reason: The idle below the clip for the change above.
+  keys:
+    - {at: 3.06077, now: 1, tangent: linear}
+    - {at: 3.4915, now: 0, tangent: stepped}
+
 # Q-ep202-brick-near-origin-jackandvos
 - chore: env_beaconTownRebuilt_cs_jackAndVos_8.chore
   agent: obj_blockPrismarineBricksA02
@@ -520,6 +733,93 @@
   reason: The green light goes on in the middle of the recap's shot. It is on from the start of the shot.
   keys:
     - {at: 2.55776, was: false, to: 2.3, now: true}
+
+# Q-ep202-shulkers-at-origin
+- clip: skM0_shulkerSnowClosed_toOpenTop.anm
+  track: absoluteNode
+  name: absoluteNode of the open shulker
+  reason: The clip puts the shulker at the scene's origin once its chore has ended.
+
+# Q-ep203-diamond-tower-horizon-off
+- chore: env_prisonMaze_tower_cs_diamondTower_1.chore
+  agent: light_ENV_S_horizon
+  track: EnvLight - Enabled
+  lasting: true
+  reason: The light that makes the tower golden stays off since the first visit to the maze.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+
+# Q-ep203-mine-gate-snap
+- chore: env_prisonZombieMine_cs_run_1.chore
+  clip: obj_block_moveForwardOneBlock.anm
+  agent: obj_doorBPrisonZombieMine
+  track: target
+  reason: The gate jumps half a metre shut before it opens. It opens from where it stands, as the other half does.
+  keys:
+    - {at: 0.16166, was: {place: [22.5, -4, 0.995]}, now: {place: [22.5, -4, 1.5]}}
+
+# Q-ep203-outer-ring-petra-turn-snap
+- chore: env_prisonMaze_cs_outerRing_12.chore
+  for: ep203_male
+  clip: skM1_minecraftGMStandActionTurn90L_toRun.anm
+  agent: Petra
+  track: target
+  reason: Petra goes 0.7 m aside in the first frame of her turn. She goes over during the turn, as with the female Jesse.
+  keys:
+    - at: 4.78116
+      now: {place: [32.277, -5, -27.740], turn: [0, -0.5080, 0, 0.8613]}
+      tangent: flat
+    - {at: 4.82347, was: {place: [31.995, -5, -27.125]}, to: 5.6}
+
+# Q-ep205-sword-left-hand-after-punch
+- chore: env_terminalMontage_cs_friendFightForReal_1.chore
+  agent: obj_sword_Jesse
+  track: "Scene: Location Info"
+  lasting: true
+  reason: The sword is still in the left hand from the punch before and points backwards.
+  keys:
+    - {at: 0, now: {on: Jesse, node: wrist_R}, tangent: stepped}
+
+# Q-ep205-goodbyes-lukas-nod-snap
+- chore: env_beaconTownTwisted_return_cs_goodbyesSuck_10.chore
+  clip: minecraftGM_headGesture_nodYes_add.anm
+  agent: Lukas
+  track: contribution
+  reason: The nod starts in the middle of its clip. The head tips forward in one frame.
+  keys:
+    - {at: 7.63351, was: 1, to: 7.85}
+
+# Q-ep205-goodbyes-petra-turn-snap
+- chore: env_beaconTownTwisted_return_cs_goodbyesSuck_4.chore
+  agent: Petra
+  track: absoluteNode
+  reason: Petra's turn ends 17 degrees beside the turn of her next place.
+  keys:
+    - at: 2.67517
+      was: {place: [-125.707, 0, -0.594]}
+      now: {turn: [0, -0.7276, 0, -0.6860]}
+
+# Q-ep205-goodbyes-walkers-jump-back
+- chore: env_beaconTownTwisted_return_cs_goodbyesSuck_4.chore
+  clip: skM1_minecraftGM_walk.anm
+  agent: BeaconPerson8
+  track: target
+  reason: Each cycle of the walk starts at the same place again. The walker goes on.
+  keys:
+    - {at: 14.27025, was: {place: [-81.223, 0, 1.089]}, now: {place: [-79.918, 0, 1.022]}}
+    - {at: 15.07035, was: {place: [-81.223, 0, 1.089]}, now: {place: [-78.614, 0, 0.956]}}
+    - {at: 15.87045, was: {place: [-81.223, 0, 1.089]}, now: {place: [-77.309, 0, 0.889]}}
+    - {at: 16.67055, was: {place: [-81.223, 0, 1.089]}, now: {place: [-76.005, 0, 0.823]}}
+- chore: env_beaconTownTwisted_return_cs_goodbyesSuck_4.chore
+  clip: skM1_minecraftGM_walk.anm
+  agent: BeaconPerson10
+  track: target
+  reason: Each cycle of the walk starts at the same place again. The walker goes on.
+  keys:
+    - {at: 14.27025, was: {place: [-81.293, 0, -0.286]}, now: {place: [-79.989, 0, -0.352]}}
+    - {at: 15.07035, was: {place: [-81.293, 0, -0.286]}, now: {place: [-78.684, 0, -0.419]}}
+    - {at: 15.87045, was: {place: [-81.293, 0, -0.286]}, now: {place: [-77.380, 0, -0.485]}}
+    - {at: 16.67055, was: {place: [-81.293, 0, -0.286]}, now: {place: [-76.075, 0, -0.552]}}
 
 # Q-ep108-hadrian-pa-double-voice. The announcers speak through the speakers of the arena, and in the shots of their box
 # with their own voice and a quiet echo of the speakers. A clip with 16 digits is the speakers' copy of the line.

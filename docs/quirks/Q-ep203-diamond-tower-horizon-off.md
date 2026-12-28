@@ -19,3 +19,4 @@ Only the Prison Maze - Tower debug start, which never plays the first visit, sho
 
 **Patch idea.**
 Enable `light_ENV_S_horizon` again when the tower dialog starts (or drop `cs_Enter_1`'s and `cs_lookStairs_2`'s last false key).
+The mod Original Game Fixes corrects it.

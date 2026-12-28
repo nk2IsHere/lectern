@@ -17,3 +17,4 @@ The exe's frames stepped into the window (`$MCSM_DATA/evidence/anim8/oracle/x41.
 
 **Patch idea.**
 Take the camera's cut a step earlier, at the first agent mover key within a millisecond before it.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

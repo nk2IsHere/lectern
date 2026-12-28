@@ -18,3 +18,4 @@ The centre's weapons now hang on the centre's own soldiers in the session as in 
 
 **Patch idea.**
 Key `Runtime: Visible` false on the three soldiers' weapons in `bg_gangFightsSoldiers_1` with the soldiers'.
+The mod Original Game Fixes corrects it.

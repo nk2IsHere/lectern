@@ -17,3 +17,4 @@ The exe starts the slide from half way (a moverless clip of the same priority sh
 
 **Patch idea.**
 Key Petra's blocking at the turn's end place from 2.13 s.
+The mod Original Game Fixes corrects it.
