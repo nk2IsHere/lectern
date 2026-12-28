@@ -93,3 +93,8 @@
   description: Season Two, Episode 5. A blow at sugar cane sounds like grass and not like a hurt player.
   kind: toggle
   default: false
+- id: camera_look
+  label: A Look at You
+  description: Season Two, Episode 5. If Jesse stays in Beacon Town, the last talk ends with a short look into the camera.
+  kind: toggle
+  default: false

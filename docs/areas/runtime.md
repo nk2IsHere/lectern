@@ -173,6 +173,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `maze_explosion.lua` adds to the hole that the spider creepers blow into the wall of Ep203's maze. Stones and a
     trickle of small bits are copies of a block of cobblestone, as in `chips.lua`. The dust is two emitters of the
     game's props. They take the dim light of the maze, so their colour is strong.
+  - `s2/scripts/BeaconTownTwisted.lua` lets Jesse look into the camera at the end of the last talk in Ep205. The model is
+    "Bye everyone." in the other ending (`env_beaconTownTwisted_return_cs_finalChoice_14`), where the agent that eyes and
+    head follow (`obj_lookAtJesse`) stands a degree off the line to the camera. The script moves that agent after the
+    chores of each frame, as the mood of Jesse moves it too, and stops the scene for 1.2 s before the cut.
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
