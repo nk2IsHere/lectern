@@ -234,6 +234,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s2/scripts/WonderlandRideB.lua` gives the button that starts the shooting gallery of Ep202 the mesh of the wooden
     one from Ep203, which `ep202/borrow.yml` lets the episode read. In a game folder without Ep203 `ResourceExists` does
     not know the mesh and the button stays of stone.
+    The same script puts a dropper of the episode into the place of the hopper beside that button, with the hopper on
+    top. Two new agents have the meshes. The hopper's own agent stays in its place without one, as the player clicks on
+    it. The script moves the arrow after the chores of each frame, from the front of the dropper to the floor.
 - The Flowchart (`mods/flowchart`) and the Dialog Log (`mods/dialog_log`) also come with Lectern and are on until the
   player turns them off. Both run beside the game as player scripts and change nothing in it
   ([design](../superpowers/specs/2026-12-22-story-mods-design.md)):
