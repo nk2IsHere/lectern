@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
-import 'package:prismarine_ui/prismarine_ui.dart';
 import 'package:test/test.dart';
 
 import 'plain_game.dart';
