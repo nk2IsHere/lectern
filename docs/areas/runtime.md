@@ -96,7 +96,6 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   nothing after a chore's load looks at them.
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
   character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
-  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Seven rules in the engine
   [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. These rules in the engine
   ask for it, for slips that many chores have:
   - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
@@ -145,9 +144,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
-  - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does
-    the same for the verbs that the reticle opens at an object. Both run after the callbacks of `EnginePostUpdate`, as
-    these move the camera.
+  - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does the same for the
+    verbs that the reticle opens at an object. Both run after the callbacks of `EnginePostUpdate`, as these move the
+    camera.
   - `device.lua` and `struggle.lua` change the prompt of a quick time event and the button and meter of a struggle as the
     player goes over to another input device.
   - `s1/scripts/LabMesaUnderground.lua` lets the player point at the last cauldron of Ep107 in place of a key.
