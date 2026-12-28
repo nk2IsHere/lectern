@@ -903,6 +903,10 @@ editor shows a case as the shot on the screen. A case with `like` has the mood a
 previews of the next episode show several places in one scene, each a group of agents, and
 `adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}` gives each its own light.
 
+Some scenes come back later in the story. Ep205 plays its last chapters in the town and in the office of the Admin's
+time. The scene's own script swaps the lava of the moat for water by then, so `adv_beaconTownTwisted/free` holds while
+`Group_water` is visible. `adv_towerOfficeTwisted/free` holds while the pickaxe of the last act is in the room.
+
 **Programs of the surfaces.** A GPU works on more pixels at once the fewer registers a program takes. `materialRow`
 reads a row of the material where a stage needs it (`bodies/four_lights_params.glsl`), as a copy of all rows at the
 start doubled the registers of `mesh_sunlit`. The driver of NVIDIA gives the number through

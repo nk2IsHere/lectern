@@ -631,6 +631,34 @@ adv_beaconTownTwisted:
     wind_speed: 3
     wind_direction: 70
     gusts: 0.5
+# The first morning after the Admin. The moat holds water again, the air is clear and nothing burns. Relief, then goodbye.
+adv_beaconTownTwisted/free:
+  while: [Group_water]
+  mood: bright_morning
+  time: 9
+  grade: {saturation: 1.5, contrast: 1.15}
+  exposure: {compensation: -0.08}
+  light:
+    sun: 2.5
+    sun_tint: [1.36, 1.0, 0.64]
+    ambient: [0.95, 1.2, 1.9]
+    blocks: 0.8
+    faces_blocks: 0.4
+    rig: 1.0
+    lamps: 0.9
+  fog: {sun: 9, shafts: 3}
+  sky:
+    share: 1.0
+    zenith: [0.03, 0.17, 0.72]
+    horizon: [0.5, 0.66, 0.92]
+    blend: 0.26
+    warm: [1.2, 0.76, 0.36]
+    warm_share: 0.6
+    warm_width: 80
+    cloud_sun: [1.6, 1.25, 0.92]
+    cloud_shade: [0.5, 0.58, 0.85]
+    haze: 0.04
+  bounce: {strength: 0.45, mood: 1.0, ambient: 0.15}
 # The smoke of Champion City.
 adv_beaconTownTwisted/ashes:
   while: [fx_smokeTree*, fx_smokeRivalTownFire*]
@@ -3122,6 +3150,23 @@ adv_towerOfficeTwisted:
   sky: {share: 0.9, zenith: [0.1636, 0.0928, 0.3288], horizon: [1.193, 0.3673, 0.0605], halo: 0.6}
   bounce: {strength: 0.484}
   weather: {dust: 0.15, dust_colour: [0.5, 0.2, 0.12], dust_size: 0.016, dust_fall: 0.02, wind_speed: 0.12, gusts: 0.3}
+# The friends come home through the portal and a cheering crowd fills the room, in the light of a new morning.
+adv_towerOfficeTwisted/free:
+  while: [obj_pickaxeDiamondA201]
+  mood: open_hall
+  grade: {share: 0.3, saturation: 1.4, contrast: 1.25}
+  exposure: {compensation: -0.1}
+  light:
+    sun: 2.3
+    sun_tint: [1.5, 1.02, 0.6]
+    ambient: [0.5, 0.72, 1.5]
+    blocks: 1.0
+    faces_blocks: 0.4
+    rig: 1.0
+    lamps: 1.1
+  fog: {sun: 5, shafts: 4, density: 0.0011, even: 0.05}
+  sky: {share: 1.0, zenith: [0.03, 0.17, 0.72], horizon: [0.44, 0.66, 0.98], halo: 0.6}
+  bounce: {strength: 0.484}
 # An empty prison inside the tower. Silence that listens.
 adv_towerPrisonTwisted:
   mood: lamp_room
