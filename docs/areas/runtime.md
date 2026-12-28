@@ -150,7 +150,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
 - What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
   goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
-  with every function of the game failing.
+  with every function of the game failing. A guarded function cannot wait for a frame, as Lua cannot leave the `pcall`
+  in the middle. `extras_scenes_data_test.dart` in the UI mod's package, which runs the Lua of the mods, plays the prompts
+  and hearts of Story Mode Extras in their scenes and fails on every script error.
 - The mod Story Mode Extras (`mods/extras`) also comes with Lectern and is off until the player turns it on. It adds things
   at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
   `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:

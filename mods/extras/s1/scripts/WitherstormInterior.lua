@@ -47,7 +47,8 @@ Callback_DialogOnExchangeBegin:Add(guard(function(file, node, instance)
   local chore = DlgExchangeGetChore(file, node)
   local played = chore and ResourceGetName(chore)
   if played == before and Mod.Option("hold_reuben") then
-    Preload_Scene("ui_struggle", nil, 0)
+    -- The game waits in this function for the chore to start.
+    ThreadStart(Preload_Scene, "ui_struggle", nil, 0)
   elseif played == scene then
     dialog = instance
   end

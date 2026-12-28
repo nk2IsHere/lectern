@@ -1,0 +1,200 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:test/test.dart';
+
+/// The chores that started and the errors of the scripts in a run.
+class _Run {
+  final chores = <String>[];
+  final errors = <String>[];
+
+  /// The number of chores that started and whose name begins with [name].
+  int count(String name) => chores.where((c) => c.startsWith(name)).length;
+}
+
+/// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
+/// node [node] starts after a second in place of the scene's own start. The
+/// keys of [held] stay down from their time on, those of [pressed] go down for
+/// a moment.
+_Run _play(
+  String slice,
+  String script, {
+  required String? option,
+  required double until,
+  String? command,
+  String? node,
+  Map<int, double> held = const {},
+  Map<double, int> pressed = const {},
+  bool pilot = false,
+}) {
+  final mods = Directory.systemTemp.createTempSync('extras');
+  addTearDown(() => mods.deleteSync(recursive: true));
+  File('${mods.path}/${PlayerMods.stateFile}').writeAsStringSync(
+    jsonEncode({
+      'mods': [
+        {
+          'id': 'extras',
+          'on': true,
+          'options': {?option: true},
+        },
+      ],
+    }),
+  );
+  PlayerMods.root = mods.path;
+  final run = _Run();
+  final g = GameSession(
+    slice,
+    timeSeed: fixedTimeSeed,
+    log: (m) {
+      if (m.contains('ScriptError')) run.errors.add(m);
+    },
+  )..controls.focused = true;
+  g.bootDebugEntry(g.bootEpisodeSet, script, command);
+  if (node != null) {
+    g.drive = DriveScript([
+      DriveStep(
+        'GetTotalTime() > 1',
+        'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
+            "Game_RunDialog('$node', false)",
+      ),
+    ]);
+  }
+  g.runtime.log.listen((line) {
+    if (line['type'] == 'chore_start') run.chores.add('${line['file']}');
+  });
+  final autopilot = pilot ? Autopilot(g) : null;
+  final keys = [
+    for (final e in held.entries) (e.value, InputEvent(e.key, 0)),
+    for (final e in pressed.entries) ...[
+      (e.key, InputEvent(e.value, 0)),
+      (e.key + 0.1, InputEvent(e.value, 1)),
+    ],
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  while (g.clock < until) {
+    while (keys.isNotEmpty && g.clock >= keys.first.$1) {
+      g.post(keys.removeAt(0).$2);
+    }
+    autopilot?.beforeTick();
+    g.tick(1 / 30);
+  }
+  return run;
+}
+
+/// Each new prompt of Story Mode Extras in its own scene, without an error of a
+/// script.
+void main() {
+  // The extension runs the Lua of the player's mods.
+  registerUiMod();
+  tearDown(() => PlayerMods.root = null);
+
+  Object skip(String slice) =>
+      SliceOverlays.playable(slice) ? false : 'no slice';
+
+  final arena = convertedSlice('ep108_male', season: 's1');
+  group('More Hearts', () {
+    _Run race(String? option) => _play(
+      arena,
+      'ArenaLavaRace',
+      command: "LogicSet('2 Lava Race - Skip to Action', true)",
+      node: 'cs_tunnelsConverge',
+      option: option,
+      until: option == null ? 20 : 150,
+    );
+
+    test('the lava race has no hearts of its own', () {
+      final run = race(null);
+      expect(run.count('ui_health'), 0);
+      expect(run.errors, isEmpty);
+    });
+
+    test('ten missed prompts lose the lava race', () {
+      final run = race('more_hearts');
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_heartLoseFull'), 10);
+      expect(run.count('ui_death_show'), 1);
+      expect(run.errors, isEmpty);
+    });
+
+    test('the hearts fill again in the pit of the walls battle', () {
+      final run = _play(
+        arena,
+        'ArenaWalls',
+        command: "LogicSet('3 ArenaWalls - Skip to Respawn', true)",
+        option: 'more_hearts',
+        until: 12,
+      );
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_heartRegainFull'), 10);
+      expect(run.errors, isEmpty);
+    });
+  }, skip: skip(arena));
+
+  final storm = convertedSlice('ep104_male', season: 's1');
+  test('Hold On to Reuben shows a struggle and leaves the scene its time', () {
+    _Run sacrifice(String? option) => _play(
+      storm,
+      'WitherstormInterior',
+      node: 'cs_reubensUltimateSacrifice',
+      option: option,
+      until: 18,
+      pilot: true,
+    );
+    final without = sacrifice(null), run = sacrifice('hold_reuben');
+    expect(without.count('ui_struggle'), 0);
+    expect(run.count('ui_struggle_mashShow'), 1);
+    expect(run.count('ui_struggle_mashFinish'), 0);
+    expect([
+      for (final c in run.chores)
+        if (!c.toLowerCase().contains('struggle')) c,
+    ], without.chores);
+    expect([...run.errors, ...without.errors], isEmpty);
+  }, skip: skip(storm));
+
+  final temple = convertedSlice('ep201_male', season: 's2');
+  group('More Buttons', () {
+    _Run escape(
+      String script, {
+      String? node,
+      int key = 0x57,
+      double from = 0,
+    }) => _play(
+      temple,
+      script,
+      command: "LogicSet('bEnteredSeaTempleInteriorCenter', true)",
+      node: node,
+      option: 'more_buttons',
+      until: from + 22,
+      held: {key: from},
+      pressed: {from + (key == 0x57 ? 5.6 : 3.1): key == 0x57 ? 0x45 : 0x51},
+    );
+
+    test('the run through the cave asks for three and ends without two', () {
+      final run = escape('CaveWonders', from: 33.6);
+      expect(run.count('ui_quicktimeEvent_promptShow'), 3);
+      expect(run.count('ui_quicktimeEvent_promptSucceed'), 1);
+      expect(run.count('ui_quicktimeEvent_promptFail'), 2);
+      expect(run.count('env_caveWonders_return_amb_runEnd'), 1);
+      expect(run.errors, isEmpty);
+    });
+
+    test('the swim out of the temple asks for three and ends without two', () {
+      final run = escape(
+        'SeaTempleInteriorCenter',
+        node: 'cs_escapeRouteOpens',
+        key: 0x53,
+        from: 26,
+      );
+      expect(run.count('ui_quicktimeEvent_promptShow'), 3);
+      expect(run.count('ui_quicktimeEvent_promptSucceed'), 1);
+      expect(run.count('ui_quicktimeEvent_promptFail'), 2);
+      expect(run.count('env_seaTempleInterior_escape_amb_avoidGrabWater'), 1);
+      expect(run.errors, isEmpty);
+    });
+  }, skip: skip(temple));
+}
