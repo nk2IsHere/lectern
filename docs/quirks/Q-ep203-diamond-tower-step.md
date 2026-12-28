@@ -16,3 +16,4 @@ The exe's places every frame over 11–15 s of the cut and its frames there (`$M
 
 **Patch idea.**
 Blend the three agents' movers into their 12.833 s places over a few frames.
+The mod Original Game Fixes leaves it. The scene leaves out six seconds of the walk at that cut. The places before and after it belong to two walks.

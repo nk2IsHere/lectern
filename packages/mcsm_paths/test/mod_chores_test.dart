@@ -44,6 +44,28 @@ void main() {
     );
   });
 
+  test('a sound in the place of another one, behind an option', () {
+    final c = readModChores(
+      '- {chore: a.chore, clip: AAAA000000000001, sound: bbbb000000000002, '
+      'option: webs}',
+      mod: 'm',
+    ).single;
+    expect(
+      (c.resource, c.sound, c.option, c.keys.length),
+      ('aaaa000000000001', 'bbbb000000000002', 'webs', 0),
+    );
+    expect(
+      wrong('- {chore: a.chore, clip: b, sound: c}'),
+      contains('has not the 16 digits'),
+    );
+    const sound = 'sound: bbbb000000000002';
+    expect(wrong('- {chore: a.chore, $sound}'), contains('and the "clip"'));
+    expect(
+      wrong('- {chore: a, clip: b, $sound, track: t}'),
+      contains('no "track"'),
+    );
+  });
+
   test('each mistake gives its reason', () {
     expect(wrong('a: 1'), contains('is not a list'));
     expect(wrong('- a: ['), contains('in line'));

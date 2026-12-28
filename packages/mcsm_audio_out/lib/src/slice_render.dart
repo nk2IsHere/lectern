@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceSeed;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 import 'samples.dart';
@@ -23,12 +24,22 @@ abstract final class SliceRenderIsolate {
     int block = 960,
     String? trace,
     bool cached = false,
-  }) => RenderIsolate.spawn(
-    (host) => _SliceRenderer(host, slice, extraBanks, seed, trace, cached),
-    stream: stream,
-    lead: lead,
-    block: block,
-  );
+  }) {
+    final overlays = SliceSeed.of(slice);
+    return RenderIsolate.spawn(
+      (host) => _SliceRenderer(
+        host,
+        overlays.adopt(),
+        extraBanks,
+        seed,
+        trace,
+        cached,
+      ),
+      stream: stream,
+      lead: lead,
+      block: block,
+    );
+  }
 }
 
 /// The slice mixer's messages.

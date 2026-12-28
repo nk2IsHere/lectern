@@ -15,3 +15,4 @@ Wine harness: the exe uses the same camera at the same place, (91.047, 51.216, â
 
 **Patch idea.**
 Move the camera off the rail, or hide the rail for that shot.
+The mod Original Game Fixes leaves it. Another place for the camera is a matter of taste.

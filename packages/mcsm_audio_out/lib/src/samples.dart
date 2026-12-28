@@ -10,6 +10,7 @@ import 'packed_audio.dart';
 class SliceSamples {
   SliceSamples(this.slice, {Iterable<String> extraBanks = const []}) {
     mapSliceAudio(slice);
+    mapBankAudio(SliceAudio.borrowedBanks(slice).keys);
     mapBankAudio(extraBanks);
   }
   final String slice;

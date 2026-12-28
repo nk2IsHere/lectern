@@ -16,3 +16,4 @@ Exe harness: the voice's volume and stop at the block and chore ends; the spare 
 
 **Patch idea.**
 Let the male line finish: extend the block, or skip the block-end mute for voice.
+The mod Original Game Fixes corrects it, by a rule for every line that its chore was timed to play whole (160 lines of both seasons, also of the female Jesse and of the Admin in Ep202).

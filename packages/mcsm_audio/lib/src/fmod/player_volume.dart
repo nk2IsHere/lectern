@@ -1,13 +1,16 @@
 // The game's volume prefs as mix states over the mixer's buses. The exes keep
-// Volume Master and Volume Music from the prefs and scale the master bus and
-// the music bus by them, linear and live, in both seasons
-// (formats/telltale/sound-runtime.md, "The volume prefs").
+// five volumes from the prefs and scale the mixer's top buses by them, linear
+// and live, in both seasons. Their Options menus set the master and the music
+// alone (formats/telltale/sound-runtime.md, "The volume prefs").
 import 'package:prismarine_audio/prismarine_audio.dart';
 
 /// A volume of the game's prefs and the bus it scales.
 enum PlayerVolume {
   master('Volume Master', null),
-  music('Volume Music', 'bus:/Music');
+  music('Volume Music', 'bus:/Music'),
+  voice('Volume Voice', 'bus:/Voice'),
+  sound('Volume Sound', 'bus:/SFX'),
+  ambient('Volume Ambient', 'bus:/Ambience');
 
   const PlayerVolume(this.pref, this.bus);
 
@@ -69,15 +72,15 @@ Map<String, EventDef> playerVolumeStates(MixerDef mixer) {
 }
 
 /// Sends the volumes of the game's prefs to an audio sink. A volume's mix
-/// state starts with its first value under 1. [firstId] and the id after it
-/// are the mix states' instance ids, apart from the game's.
+/// state starts with its first value under 1. The ids from [firstId] on, one
+/// for each volume, are the mix states' instance ids, apart from the game's.
 final class PlayerVolumes {
   PlayerVolumes(this.firstId);
 
   final int firstId;
   AudioSink? _sink;
-  final _sent = [1.0, 1.0];
-  final _started = [false, false];
+  final _sent = [for (final _ in PlayerVolume.values) 1.0];
+  final _started = [for (final _ in PlayerVolume.values) false];
 
   /// Sets [volume] to [value] on [sink] at audio time [at]. A new sink
   /// starts with every volume at 1 and gets each volume under 1 again.

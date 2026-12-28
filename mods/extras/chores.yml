@@ -1,0 +1,13 @@
+# The extras in the scenes, in the form of docs/modding.md, "Chores". Each one belongs to a switch of options.yml.
+
+- chore: env_wonderLandRideB_use_cobweb_2.chore
+  option: cobwebs
+  clip: 6d2038d1d99a8d9a
+  sound: 76a50c4f219673d9
+  reason: Three strokes at the web with DIG_source_multi_cloth. DIG_source_multi_stone takes their place.
+- chore: env_beaconTownTwistedNight_use_sugarCane_1.chore
+  option: sugar_cane
+  clip: ba36dfb4c2ae259e
+  sound: ca6bb67d3c631f26
+  reason: Three blows at the cane with damage_hit_multi. DIG_source_multi_grass takes their place, as the cane has it
+    when it falls.

@@ -18,3 +18,4 @@ The reporter's frames 15101–15102 (run 20261118-093908, 247.75–247.77 s) are
 
 **Patch idea.**
 Make the 2.5692 s key linear, so the landing fades out over its last 1.6 s.
+The mod Original Game Fixes corrects it.

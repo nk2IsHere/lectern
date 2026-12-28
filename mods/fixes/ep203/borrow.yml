@@ -1,0 +1,44 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep201
+  bank: "201 Music"
+  events:
+    - event:/Music/201/MUS_Prismarine_100_Colossus_A
+    - event:/Music/201/MUS_Prismarine_Stinger_GauntletReveal
+    - event:/Music/201/MUS_Prismarine_Stingerloop_100_GauntletAttaches
+- from: ep202
+  bank: "202"
+  events:
+    - event:/202/120_beaconTownDamaged_fight/SFX/Admin_ShutdownHit
+    - event:/202/120_beaconTownDamaged_fight/SFX/Admin_ShutdownSweetner
+    - event:/202/330_wonderlandSpire_admin/Admin SFX/SFX_admin_sci_fi_burst_1
+    - event:/202/330_wonderlandSpire_admin/Admin SFX/SFX_admin_sci_fi_morph_5
+    - event:/202/330_wonderlandSpire_admin/Admin SFX/SFX_admin_sci_fi_morph_8
+    - event:/202/330_wonderlandSpire_admin/Admin SFX/SFX_admin_sci_fi_power_1
+    - event:/202/330_wonderlandSpire_admin/Admin SFX/SFX_admin_sci_fi_power_2
+    - event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Amb/fire_lp
+    - event:/Common/202 Common/Amb/amb_crystalCavern_Shimmers
+    - event:/Common/202 Common/Amb/amb_wonderLand_Spire
+    - event:/Common/202 Common/Clock/sfx_clock_change_to_night
+    - event:/Common/202 Common/Clock/sfx_clock_turn_close_1
+    - event:/Common/202 Common/Ice/sfx_ice_block_melt
+    - event:/Common/202 Common/Mobs/Ice Creature Death Poof/SFX__ice_death_poof_multi
+    - event:/Common/202 Common/Mobs/Ice Creeper/sfx_ice_creeper_idle_1
+    - event:/Common/202 Common/Mobs/Ice Creeper/sfx_ice_creeper_idle_3
+    - event:/Common/202 Common/Mobs/Ice Creeper/sfx_ice_creeper_idle_4
+    - event:/Common/202 Common/Mobs/Ice Endermen/sfx_ice_endermen_scream_1
+    - event:/Common/202 Common/Mobs/Ice Endermen/sfx_ice_endermen_scream_2
+    - event:/Common/202 Common/Mobs/Ice Endermen/sfx_ice_endermen_scream_3
+    - event:/Common/202 Common/Mobs/Ice Endermen/sfx_ice_endermen_scream_4
+    - event:/Common/202 Common/Mobs/SnowGolem_Admin/sfx_snow_golem_telekinesis_whoosh
+    - event:/Common/202 Common/Stingers/epic_drum_hit_1
+    - event:/Common/202 Common/Stingers/epic_drum_hit_2
+    - event:/Common/202 Common/Stingers/epic_drum_hit_3
+- from: ep202
+  bank: "202 Music"
+  events:
+    - event:/Music/202/MUS_Spire_090_ABC
+- from: ep204
+  bank: "204"
+  events:
+    - event:/203/130_env_prisonMushRoom/SFX/drag_2

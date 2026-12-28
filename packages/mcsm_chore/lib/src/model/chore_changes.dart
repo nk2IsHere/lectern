@@ -30,6 +30,7 @@ Map<String, List<ChoreChange>> choreChangesOf(
     try {
       for (final c in readModChores(f.readAsStringSync(), mod: m.id)) {
         if (c.only != null && !names.contains(c.only)) continue;
+        if (c.option != null && m.options[c.option] != true) continue;
         (out[c.file] ??= []).add(c);
       }
     } on Exception catch (e) {
@@ -47,9 +48,16 @@ List<String> applyChoreChanges(ChoreData chore, List<ChoreChange> changes) {
   final out = <String>[];
   for (final c in changes) {
     final fits = <void Function()>[];
-    var why = _find(chore, c, fits);
-    if (fits.isEmpty && why == null) {
-      why = _add(chore.masterCut.$1, c, fits);
+    String? why;
+    if (c.sound != null) {
+      _findSounds(chore, c, fits);
+      why = 'the chore has no sound ${_owner(c)}';
+    } else {
+      _aim(chore, c, fits);
+      if (fits.isEmpty) why = _find(chore, c, fits);
+      if (fits.isEmpty && why == null) {
+        why = _add(chore.masterCut.$1, c, fits);
+      }
     }
     for (final apply in fits) {
       apply();
@@ -91,7 +99,13 @@ List<String> applyClipChanges(Clip clip, List<ChoreChange> changes) {
       flags: had.flags,
     );
     if (at == null) {
-      clip.movers[mover] = now;
+      // A mover with another name moves nothing.
+      if (c.rename == null) {
+        clip.movers[mover] = now;
+      } else {
+        clip.movers.removeAt(mover);
+        clip.properties[name] = now;
+      }
     } else {
       clip.properties.remove(at.key);
       clip.properties[c.rename == null ? at.key : name] = now;
@@ -101,6 +115,58 @@ List<String> applyClipChanges(Clip clip, List<ChoreChange> changes) {
 }
 
 // alloc-cold: once per chore that a mod changes.
+/// Adds to [fits] a target place for each clip of [c] in [chore] that has
+/// none, when all keys of [c] are new ones of its target.
+void _aim(ChoreData chore, ChoreChange c, List<void Function()> fits) {
+  if (c.track != ChoreChange.target || c.keys.any((k) => k.was != null)) {
+    return;
+  }
+  final mine = _resourcesOf(chore, c.agent);
+  for (final (i, r) in chore.resources.indexed) {
+    if (r.embeddedChore case final e?) _aim(e, c, fits);
+    if (mine != null && !mine.contains(i)) continue;
+    if (r.name?.toLowerCase() != c.resource || r.targetedBlocking != null) {
+      continue;
+    }
+    final keys = _newKeys('Transform', c);
+    if (keys == null) continue;
+    fits.add(() {
+      r.targetedBlocking = Control(
+        'absoluteNode',
+        'Transform',
+        Curve(keys),
+        crc: symbolOf('absoluteNode'),
+        flags: 0x7090000,
+      );
+    });
+  }
+}
+
+/// The resources of [agent] in [chore], or null for every resource.
+Set<int>? _resourcesOf(ChoreData chore, String? agent) => agent == null
+    ? null
+    : {
+        for (final a in chore.agents)
+          if (a.name.toLowerCase() == agent) ...a.resources,
+      };
+
+/// The keys of [c], which are all new, in a track of the type [type], or null
+/// when one does not fit.
+List<Key<Object?>>? _newKeys(String type, ChoreChange c) {
+  final keys = [
+    for (final k in c.keys)
+      if (_newValue(type, k.now!) case final v?)
+        Key<Object?>(k.at, v, k.tangent!),
+  ]..sort((a, b) => a.time.compareTo(b.time));
+  return keys.length == c.keys.length ? keys : null;
+}
+
+/// The flags of a new property track. The property keeps its last value after
+/// the chore, or gets the one before the chore back. The track of what the
+/// agent hangs on has one flag more.
+const _lasts = 0x5080000, _passes = 0x5100000, _hangs = 0x400000;
+
+// alloc-cold: once per chore that a mod changes.
 /// Adds to [fits] a new track of the agent of [c], which has none in [chore],
 /// when all keys of [c] are new. Returns the reason that it cannot be made, or
 /// null for a change that does not ask for one.
@@ -108,33 +174,25 @@ String? _add(ChoreData chore, ChoreChange c, List<void Function()> fits) {
   final agent = c.agent;
   if (agent == null || c.resource != null) return null;
   if (c.keys.any((k) => k.was != null)) return null;
-  final now = c.keys.first.now!;
-  final (type, kind, flags, name) = switch ((c.track, now)) {
-    ('absolutenode', ChorePlace _) => (
-      'Transform',
-      ResourceKind.blocking,
-      0x4080100,
-      'absoluteNode',
-    ),
-    ('runtime: visible', bool _) => (
-      'bool',
-      ResourceKind.agentProperties,
-      0x5100000,
-      'Runtime: Visible',
-    ),
-    _ => (null, null, 0, ''),
+  final own = c.track == 'absolutenode';
+  final name = own ? 'absoluteNode' : c.trackName;
+  final type = switch ((c.track, c.keys.first.now!)) {
+    ('contribution' || 'time' || ChoreChange.target, _) => null,
+    ('absolutenode', ChorePlace _) => 'Transform',
+    ('absolutenode', _) => null,
+    (_, bool _) => 'bool',
+    (_, double _) => 'float',
+    ('scene: location info', ChoreHold _) => 'LocationInfo',
+    _ => null,
   };
-  if (type == null || kind == null) {
-    return 'a chore gets no new track ${c.track}';
-  }
-  final keys = [
-    for (final k in c.keys)
-      if (_newValue(type, k.now!) case final v?)
-        Key<Object?>(k.at, v, k.tangent!),
-  ]..sort((a, b) => a.time.compareTo(b.time));
-  if (keys.length != c.keys.length) return 'its keys are of two kinds';
+  if (type == null) return 'a chore gets no new track ${c.track}';
+  final kind = own ? ResourceKind.blocking : ResourceKind.agentProperties;
+  final flags = own
+      ? 0x4080100
+      : (c.lasting ? _lasts : _passes) + (type == 'LocationInfo' ? _hangs : 0);
+  final keys = _newKeys(type, c);
+  if (keys == null) return 'its keys are of two kinds';
   fits.add(() {
-    final own = kind == ResourceKind.blocking;
     chore.resources.add(
       ResourceData(
         nameCrc: symbolOf('$agent $name'),
@@ -199,23 +257,20 @@ String _owner(ChoreChange c) => [
 /// when no resource is meant.
 String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
   String? why;
-  final mine = c.agent == null
-      ? null
-      : {
-          for (final a in chore.agents)
-            if (a.name.toLowerCase() == c.agent) ...a.resources,
-        };
+  final mine = _resourcesOf(chore, c.agent);
   for (final (i, r) in chore.resources.indexed) {
     if (r.embeddedChore case final e?) why = _find(e, c, fits) ?? why;
     if (mine != null && !mine.contains(i)) continue;
-    if (c.resource == null ? !_own(r) : r.name?.toLowerCase() != c.resource) {
-      continue;
-    }
+    if (c.resource == null ? !_own(r) : !_named(r, c.resource!)) continue;
     final target = c.track == ChoreChange.target;
     MapEntry<String, Control>? found;
     if (!target) {
+      // A track whose name the slice does not know has its symbol alone.
+      final crc = symbolOf(c.track);
       for (final e in r.controls.entries) {
-        if (e.value.name.toLowerCase() == c.track) found = e;
+        if (e.value.crc == crc || e.value.name.toLowerCase() == c.track) {
+          found = e;
+        }
       }
     }
     final had = target ? r.targetedBlocking : found?.value;
@@ -234,6 +289,30 @@ String? _find(ChoreData chore, ChoreChange c, List<void Function()> fits) {
     });
   }
   return why;
+}
+
+// alloc-cold: once per chore that a mod changes.
+/// Adds to [fits] the sounds of [chore] that [c] exchanges for another one.
+void _findSounds(ChoreData chore, ChoreChange c, List<void Function()> fits) {
+  final mine = c.agent == null
+      ? null
+      : {
+          for (final a in chore.agents)
+            if (a.name.toLowerCase() == c.agent) ...a.resources,
+        };
+  for (final (i, r) in chore.resources.indexed) {
+    if (r.embeddedChore case final e?) _findSounds(e, c, fits);
+    if (r.kind != ResourceKind.soundEvent || !_named(r, c.resource!)) continue;
+    if (mine != null && !mine.contains(i)) continue;
+    fits.add(() => chore.resources[i] = r.withSound(event: c.sound));
+  }
+}
+
+/// Whether [r] is the one that a record calls [name], a file, a voice line such
+/// as `367698203.lang` or the 16 digits of a sound event.
+bool _named(ResourceData r, String name) {
+  if (r.name case final own?) return own.toLowerCase() == name;
+  return r.nameCrc == name || r.nameCrc == symbolOf(name);
 }
 
 /// Whether [r] holds an agent's own tracks and plays no file.
@@ -304,6 +383,17 @@ bool _own(ResourceData r) =>
 Object? _newValue(String type, Object now) => switch ((type, now)) {
   ('Transform', final ChorePlace p) => Trs(p.turn!, p.place!),
   ('float', double()) || ('bool', bool()) => now,
+  (final t, final String s) when t.startsWith('SoundEventName') => s,
+  ('LocationInfo', (:final String on, :final String node)) => {
+    r'$type': 'LocationInfo',
+    'mAttachmentAgent': on,
+    'mAttachmentNode': {r'$sym': symbolOf(node), 'name': node},
+    'mInitialLocalTransform': {
+      r'$type': 'Transform',
+      'mRot': const [0.0, 0.0, 0.0, 1.0],
+      'mTrans': const [0.0, 0.0, 0.0],
+    },
+  },
   _ => null,
 };
 

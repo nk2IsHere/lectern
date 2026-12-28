@@ -16,3 +16,4 @@ Minecraft2.exe's own queries for that point: `WalkBoxesValidatePosition("adv_riv
 
 **Patch idea.**
 Key the use chore's last blocking on the boxes, or path Jesse there from the key as the chore ends.
+The mod Original Game Fixes corrects it.

@@ -33,7 +33,8 @@ extension BridgeAhead on AudioBridge {
       }
     }
     for (final f in _fades) {
-      give(f.channel);
+      final began = f.channel.began;
+      give(f.channel, seek: began == null ? null : rt.time - began);
     }
     give(_reverb.channel);
   }

@@ -18,3 +18,4 @@ The port sends the same: the mix event stopped 2.23 s into the walk, the line at
 
 **Patch idea.**
 Hold a Background dialog's next line while a cutscene line plays, and keep the alt-voice reverb on.
+The mod Original Game Fixes keeps the reverb of `MIXEvent_LangsALT2` on through the walk. Jack's line still starts over Jesse's, as holding it would stop the two walkers with it.

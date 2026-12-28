@@ -1,0 +1,10 @@
+- id: cobwebs
+  label: Cobweb Sound
+  description: Cobwebs break with the sound of stone, as they did in Minecraft, and not with that of wool.
+  kind: toggle
+  default: false
+- id: sugar_cane
+  label: Sugar Cane Sound
+  description: A blow at sugar cane sounds like grass and not like a hurt player.
+  kind: toggle
+  default: false

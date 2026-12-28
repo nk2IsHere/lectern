@@ -15,3 +15,4 @@ The S2 oracle's new-game run, idle at that moment, draws the same held pose and 
 
 **Patch idea.**
 Blend the walk-up clip's last frame into Jesse's idle while the game waits for input.
+The mod Original Game Fixes leaves it. The scene waits in the middle of the step. It has no pose of Jesse to wait in.

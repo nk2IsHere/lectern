@@ -16,5 +16,8 @@ The same holds for every chore end and kill in Minecraft2.exe ([s2/sound-frame](
 At the chore's natural end the exe stops the last two `sfx_temple_door_1` (started 1.1 s and 0.4 s before), `SFX_stone_hit_verb_3` and `SFX_verby_stone_short_1` with `stop` mode 1 in the same frame; a stone hit started two frames before with under 0.5 s left rings out (`exterior/vm/mix201ext/events.jsonl`, frames 804–837).
 The port sends the same stops for the owner's run (`env_seaTempleExterior_cs_EXIT_1` end at 331.78 s, the last door started 0.37 s before).
 
+The volume curves of the last slam and its stones fall to 0 at 17.6 to 17.8 s, up to 0.4 s before the chore's end [LOCAL].
+
 **Patch idea.**
 Let a chore's one-shots ring out at its end (or fade them over 0.2 s) when the chore ends naturally.
+The mod Original Game Fixes corrects it: the slam keeps its volume, and a rule lets every sound of a chore with up to 2 s left play out and fades a longer one.

@@ -16,3 +16,4 @@ The exe's jump there was half as long because another chore of the debug start m
 
 **Patch idea.**
 Smooth the key pair (a 0.25 s blend).
+The mod Original Game Fixes leaves it. The camera cuts at the same key. No player sees the jump.

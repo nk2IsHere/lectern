@@ -15,3 +15,4 @@ The exe's frame of the same shot (the rest drive's Rival Town run) shows the sam
 
 **Patch idea.**
 Lower the camera's near clip for this shot (0.2 m keeps the head whole).
+The mod Original Game Fixes corrects it.

@@ -17,3 +17,4 @@ Exe harness `SubtitleGetText`: the exe shows the mismatched texts.
 
 **Patch idea.**
 Show the base landb's text where the line's recording is the base one or says the base text.
+The mod Original Game Fixes corrects it for the 281 lines with a recording whose words differ. For 11 lines the length of the recording follows the male text, which stays. The texts of choices stay too, as no recording says them.

@@ -16,3 +16,4 @@ Wine oracle, the chore forced from the "Graveyard - Parlor" debug start: Winslow
 
 **Patch idea.**
 Key the parlor chore's camera to cam_cutsceneChore over the nested block, or smooth Winslow's walk switch.
+The mod Original Game Fixes leaves it. The two walks are half a metre apart in one shot. Only a new walk would join them.

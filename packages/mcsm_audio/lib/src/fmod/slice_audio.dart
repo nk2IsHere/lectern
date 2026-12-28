@@ -14,9 +14,11 @@ import 'player_volume.dart';
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
 /// bank's names (GUID → path), and the Master Bank mixer. The bank folders
 /// [extraBanks], of any overlay, load after the slice's banks, and the
-/// buses that their events feed join the mixer ([extraBuses]).
+/// buses that their events feed join the mixer ([extraBuses]). The events
+/// that the player's mods borrow from the banks of other episodes come
+/// between ([SliceOverlays.borrows]).
 class SliceAudio {
-  SliceAudio.load(String slice, {this.extraBanks = const []})
+  SliceAudio.load(String slice, {List<String> extraBanks = const []})
     : dir = sliceDiskPath(slice, 'audio') {
     final events =
         sliceGameFile(slice, 'audio/events.json') ??
@@ -34,6 +36,12 @@ class SliceAudio {
           if (value == 'bus:/Voice') key,
       ].firstOrNull,
     );
+    final borrowed = borrowedBanks(slice);
+    this.extraBanks = [...borrowed.keys, ...extraBanks];
+    banks.addAll([
+      for (final MapEntry(:key, :value) in borrowed.entries)
+        EventBank.load(key, name: _extraName(key), only: value),
+    ]);
     final extra = [
       for (final d in extraBanks) EventBank.load(d, name: _extraName(d)),
     ];
@@ -49,6 +57,23 @@ class SliceAudio {
         names[b['guid']! as String] = path;
       }
     }
+  }
+
+  // alloc-cold: once per load of the slice's audio.
+  /// The bank folders that the player's mods borrow events from, with the
+  /// paths of the events. A bank that the game folder lacks is left out.
+  static Map<String, Set<String>> borrowedBanks(String slice) {
+    final out = <String, Set<String>>{};
+    for (final (b, dirs) in SliceOverlays.of(slice).borrows) {
+      if (b.bank == null) continue;
+      final rel = 'audio/banks/${b.bank}';
+      for (final d in dirs) {
+        if (overlayGameFile(d, '$rel/events.json') == null) continue;
+        (out['$d/$rel'] ??= {}).addAll(b.events);
+        break;
+      }
+    }
+    return out;
   }
 
   /// The name of the extra bank [dir], its overlay's and its own for a
@@ -129,8 +154,9 @@ class SliceAudio {
 
   final String dir;
 
-  /// The bank folders loaded after the slice's, as [load] got them.
-  final List<String> extraBanks;
+  /// The bank folders loaded after the slice's, those of the borrowed events
+  /// and those that [load] got.
+  late final List<String> extraBanks;
   late final Map<String, String> names;
 
   /// SoundEventName Symbols → event paths (`event_symbols.json`).

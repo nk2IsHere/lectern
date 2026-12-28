@@ -51,6 +51,11 @@ auto-distance parameters, rolloffs, extent and panning follow 1.06 ([fmod-runtim
 without a Dialog Event plays its voice through the low-level path on `bus:/Voice`. Music drifts between scenes on
 `SoundStartMusicDriftForSceneChange` and picture and sound switch together at scene changes.
 
+With the mod Original Game Fixes the sounds of a chore do not break off as the chore ends (`bridge_rests.dart`). A sound
+with less than 2 s left plays out, an event with a release of its own takes it, a longer sound fades in 0.4 s and music
+in 1.5 s. A voice line that the mod gave its whole recording plays out up to 0.8 s, and the next line of its speaker ends
+it. Mix events, snapshots, `Stop Trigger` in S1 and all other stops stay the exe's.
+
 ### The event player and mixer (FMOD's side)
 
 Events resolve to timelines, parameter sheets, instruments and samples. Automation, modulators, transitions, scatterers,
@@ -63,9 +68,11 @@ tremolo, compressor, reverb, echo, sidechains) follow oracle measurements; a sid
 compressors is bug-compatible on purpose. Real time plays each command FMOD's default ring (4096 frames) after its game
 time, as the original does ([sound-runtime](../formats/telltale/sound-runtime.md) "Latency").
 
-The game's Volume Master and Volume Music scale the master bus and the music bus through two mix states after every
-snapshot (`player_volume.dart`). An episode's session sends its prefs' values when they change (`pref_volumes.dart`).
-The main menu's output, the setup's output and the session of S1's menu scene play at the same two values
+The game's volume prefs scale the mixer's top buses through a mix state each, after every snapshot
+(`player_volume.dart`): Volume Master the master bus, Volume Music `bus:/Music`, Volume Voice `bus:/Voice`, Volume Sound
+`bus:/SFX` and Volume Ambient `bus:/Ambience`. The games' menus set the first two alone, and Settings, Audio sets all. A
+volume at 1 has no mix state. An episode's session sends its prefs' values when they change (`pref_volumes.dart`). The
+main menu's output, the setup's output and the session of S1's menu scene play at the same values
 ([player](player.md) "Settings").
 
 ### S2: FMOD 1.09
@@ -131,6 +138,11 @@ PipeWire's pulse server also serves, or ALSA's default device when no PulseAudio
 until a sink of that name is back.
 
 ### Extra banks
+
+`SliceAudio` loads the events that a mod's `borrow.yml` takes from banks of other episodes ([guide](../modding.md)
+"Borrow"), after the slice's banks and with these events alone. They feed the buses of the season's own mixer. The mod
+Original Game Fixes borrows 249 sounds that the scenes of an episode ask for in vain, most of them in the recaps
+([quirk](../quirks/Q-audio-events-outside-episode-banks.md)). The isolates of the output get the mods with a `SliceSeed`.
 
 `SliceAudio.load(slice, extraBanks: [...])` loads bank folders of any overlay after the slice's banks, each under its
 overlay and its own name, such as `s2 Common`, which keeps its waveforms' keys apart from those of the slice's bank of

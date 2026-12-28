@@ -17,3 +17,4 @@ The port moves it through the same places (frames 2172–2177 of run 20261119-01
 
 **Patch idea.**
 Hide the arrow until its fire clip has blended in (its contribution rises over the first 0.25 s).
+The mod Original Game Fixes corrects it.

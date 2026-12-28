@@ -17,3 +17,4 @@ The male track's single instrument and the female track's four-entry multi are i
 
 **Patch idea.**
 Give the male track a multi of Jesse's other effort takes (`NV_Jesse_Effort_*`), as the female track has.
+The mod Original Game Fixes gives the second to the fourth climb other efforts of the male Jesse, `NV_Jesse_Effort_Struggle_multi` and `NV_Jesse_Effort_Medium`.

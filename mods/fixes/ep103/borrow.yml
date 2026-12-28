@@ -1,0 +1,96 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep101
+  bank: "101"
+  events:
+    - event:/101/101 SFX/09_env_townFairDestroyed/fol_bodyfall_dirt_03
+    - event:/101/101 SFX/09_env_townFairDestroyed/fs_group_running_concrete_1
+    - event:/101/101 SFX/09_env_townFairDestroyed/guy_falls_1
+    - event:/101/101 SFX/09_env_townFairDestroyed/guy_falls_2
+    - event:/101/101 SFX/09_env_townFairDestroyed/small_group_panicking_lp_1
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd frightened reactions to monster_one-shot_05
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd frightened reactions to monster_one-shot_06
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_02
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_03
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_04
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_05
+    - event:/101/101 SFX/10_env_wildernessTile/SFX_Whoosh_Wing_Leathery_04
+    - event:/101/101 SFX/10_env_wildernessTile/bodyfall_leather_med_multi
+    - event:/101/101 SFX/10_env_wildernessTile/fS_source_multi_wood_Jesse
+    - event:/101/101 SFX/10_env_wildernessTile/fS_source_multi_wood_Lukas
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_03
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_06
+    - event:/101/101 SFX/10_env_wildernessTile/fol_bodyfall_dirt_09
+    - event:/101/101 SFX/16_env_templeHubInterior/sfx_Power_Block_lp
+- from: ep101
+  bank: "101 Music"
+  events:
+    - event:/Music/101/mus_wither
+    - event:/Music/101/mus_wither_Track4
+    - event:/Music/101/mus_wither_Trk3-4
+- from: ep102
+  bank: "102"
+  events:
+    - "event:/102/102 Common/Com NV's/Ivor NV/NV_Ivor_Chuckle_alt3"
+    - "event:/102/102 Common/Com NV's/Ivor NV/NV_Ivor_Ha_alt3"
+    - "event:/102/102 Common/Com NV's/Ivor NV/NV_Ivor_Hmpf"
+    - "event:/102/102 Common/Com NV's/Magnus NV/NV_Magnus_Anguish_alt2"
+    - "event:/102/102 Common/Com NV's/Magnus NV/NV_Magnus_Arghh_alt2"
+    - "event:/102/102 Common/Com NV's/Magnus NV/NV_Magnus_BigSniff"
+    - "event:/102/102 Common/Com NV's/Magnus NV/NV_Magnus_Groans_alt4"
+    - "event:/102/102 Common/Com NV's/New Jesse NV/NV_JesseF_pain_small_alt"
+    - event:/102/102 Common/Com SFX/FOL_Amulet_Grab_multi
+    - event:/102/102 Common/Com SFX/FOL_Amulet_Scrape_13
+    - event:/102/102 Common/Com SFX/FOL_body_drag_scrape_stone_quick_01
+    - event:/102/102 Common/Com SFX/FOL_body_drag_scrape_stone_quick_02
+    - event:/102/102 Common/Com SFX/FOL_body_drag_scrape_stone_quick_03
+    - event:/102/102 Common/Com SFX/FOL_body_drag_scrape_stone_quick_04
+    - event:/102/102 Common/Com SFX/FOL_body_drag_scrape_stone_quick_05
+    - event:/102/102 Common/Com SFX/FOL_cloth_reveal_Item
+    - event:/102/102 Common/Com SFX/bodygrab_1
+    - event:/102/102 Common/Com SFX/bodygrab_2
+    - event:/102/102 Common/Com SFX/bodygrab_3
+    - event:/102/102 Common/Com SFX/sfx_Body_fall_hard_stone
+    - event:/102/102 Common/Com SFX/sfx_shove_push_hit_body
+    - event:/102/102 Common/Com SFX/sfx_sword_stone_whoosh_01
+    - event:/102/102 Common/Com SFX/sfx_whoosh_sloMo_IvorFight
+    - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Brick_multi
+    - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Ground_multi
+    - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Large_multi
+    - event:/102/102 SFX/03_env_magnusCourtyard/Explosions/SFX_Explosion_Small_multi
+    - event:/102/102 SFX/03_env_magnusCourtyard/Lever_TrapDoor
+    - event:/102/102 SFX/03_env_magnusCourtyard/fol_move_dirty_2
+    - event:/102/102 SFX/03_env_magnusCourtyard/fol_move_dirty_3
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_Ignite
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_Impact
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_Incoming
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_Jump
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_Shoot_b
+    - event:/102/102 SFX/04_env_magnusInterior/Arrow_Finisher_SpinFly
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_1
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_2
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_3
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_4
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_5
+    - event:/102/102 SFX/04_env_magnusInterior/TnT/TnT_Whoosh_SlowMo_6
+    - event:/102/102 SFX/04_env_magnusInterior/Walla/deathBowl_oneShots/boo/boomtown_griefer crowd death bowl call outs_boo_one shot 02
+    - event:/102/102 SFX/04_env_magnusInterior/Walla/deathBowl_oneShots/laughter/boomtown_griefer crowd death bowl call outs_laughter_one shot 01
+    - event:/102/102 SFX/04_env_magnusInterior/Walla/deathBowl_oneShots/whoa/boomtown_griefer crowd death bowl call outs_whoa_one shot 04
+    - event:/102/102 SFX/04_env_magnusInterior/slimeCannon_Fire
+    - event:/102/102 SFX/08_env_ellieCourtyard/SFX_lavaCurtain_lp_3D
+    - event:/102/102 SFX/08_env_ellieCourtyard/SFX_redStonefountain_2D
+    - event:/102/102 SFX/08_env_ellieCourtyard/SFX_water_pneumaticTube_3D
+    - event:/102/102 SFX/08_env_ellieCourtyard/Wither/SFX_Rock_BreakDebris
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_incoming_whoosh_exit_sloMO
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_ivor_speed_sloMo_whoosh
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_ivor_speed_whoosh_Intro
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_ivor_speed_wind_blow_whoosh
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_speed_whoosh_start
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_slowPotion_smash
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_stinger_stone_door_slam
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_stone_doors_slide_drag_scrape
+- from: ep102
+  bank: "102 Streaming"
+  events:
+    - event:/102/102 SFX/13_env_sorenInterior/IvorFight/sfx_sloMo_drone_low_lp
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_slowPotion_sustain_lp

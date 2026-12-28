@@ -1,0 +1,39 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep103
+  bank: "103 Music"
+  events:
+    - event:/Music/mus_actionSuspense3section
+    - event:/Music/mus_darkSky5section
+- from: ep105
+  bank: "105"
+  events:
+    - event:/105/105 AMB/10_env_newWorld/AMB_newWorld_leaves_rustle_lp
+    - event:/105/105 AMB/12_env_newWorld_return/AMB_newWorldReturn_wtrFll_lp
+    - event:/105/105 Common/Com SFX/sfx_105_SuperFlintAndSteel_2
+    - event:/105/105 Common/Com SFX/sfx_PortalEnter_1
+    - event:/105/105 Common/Com SFX/sfx_PortalEnter_2
+    - event:/105/105 Common/Com SFX/sfx_PortalEnter_4
+    - event:/105/105 Common/Com SFX/sfx_worldPortalActivate
+    - event:/105/105 Common/Com SFX/sfx_worldPortal_Idle
+    - event:/105/105 SFX/04_env_jungleFortress/sfx_flintSteel_pickUp
+    - event:/105/105 SFX/04_env_jungleFortress/sfx_flintSteel_roll
+- from: ep105
+  bank: "105 Streaming"
+  events:
+    - event:/105/105 AMB/10_env_newWorld/AMB_newWorld_lake_lap_lp
+
+# Q-ep106-recap-missing-lines. Jesse's lines of the recap with their text, voice and lips. Ivor's line that is missing
+# too (367415619) is a copy of the one that plays with it.
+- from: ep105
+  files:
+    - json/landb/env_newworld_return_english.landb.json
+    - audio/voice/367456771.mp3
+    - animations/skM1_jesse/367456771.glb
+    - animations/skM1_jesse/367456771.json
+    - audio/voice/367456772.mp3
+    - animations/skM1_jesse/367456772.glb
+    - animations/skM1_jesse/367456772.json
+    - audio/voice/367456773.mp3
+    - animations/skM1_jesse/367456773.glb
+    - animations/skM1_jesse/367456773.json

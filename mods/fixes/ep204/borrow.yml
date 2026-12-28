@@ -1,0 +1,6 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep201
+  bank: "201 Music"
+  events:
+    - event:/Music/201/MUS_HowBright_132_Interior_A

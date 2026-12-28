@@ -1,0 +1,61 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep101
+  bank: "101"
+  events:
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_frightened_COMP_1
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_frightened_COMP_2
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_push_Fem_3
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_push_MaleFem_1
+    - event:/101/101 SFX/06_env_townFairHallBackstage/CommandBlock_Pulse_lp
+    - event:/101/101 SFX/06_env_townFairHallBackstage/SFX_secretDoor_lp_alt
+    - event:/101/101 SFX/06_env_townFairHallBackstage/SFX_secretDoor_start_1
+    - event:/101/101 SFX/06_env_townFairHallBackstage/SFX_secretDoor_stop
+    - event:/101/101 SFX/07_env_townFairHall/SFX_Swtnr_bass_hit
+    - event:/101/101 SFX/09_env_townFairDestroyed/explosion_brick_debres_3
+    - event:/101/101 SFX/09_env_townFairDestroyed/explosion_brick_debres_4
+    - event:/101/101 SFX/09_env_townFairDestroyed/rumble_destruction_debres_3
+    - event:/101/101 SFX/09_env_townFairDestroyed/rumble_destruction_debres_hit_2
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd frightened reactions to monster_one-shot_06
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_04
+    - event:/101/101 SFX/09_env_townFairDestroyed/townfairhall_crowd terrified panicked scream_one-shot_05
+- from: ep101
+  bank: "101 Music"
+  events:
+    - event:/Music/101/mus_libraryAtmos
+    - event:/Music/101/mus_temp_actionSuspense01
+    - event:/Music/101/mus_wither_Track1
+- from: ep101
+  bank: "101 Streaming"
+  events:
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_confused_no_claps_lp_1
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_confused_no_claps_lp_2
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_frightened_lp_1
+    - event:/101 AMB/07_env_townFairHall/LoopGroup/WLA_HallCrowd_quiet_COMP_lp_1
+- from: ep102
+  bank: "102"
+  events:
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_stinger_stone_door_slam
+    - event:/102/102 SFX/13_env_sorenInterior/sfx_stone_doors_slide_drag_scrape
+- from: ep103
+  bank: "103"
+  events:
+    - event:/103/103 Common/Com SFX/sfx_wither_chomp
+    - event:/103/103 SFX/12_env_sorenValley/SFX_fish_rod_hook
+    - event:/103/103 SFX/12_env_sorenValley/SFX_fish_rod_release
+    - event:/103/103 SFX/12_env_sorenValley/SFX_formidabomb_explo
+    - event:/103/103 SFX/12_env_sorenValley/fol_rope_stress_multi
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_stinger_end_reverse
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_wither_slam_lowPass_01
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_wither_slam_lowPass_02
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_wither_slam_lowPass_03
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_wither_slam_lowPass_04
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/townfairhall_crowd frightened reactions to monster_one-shot_01
+- from: ep103
+  bank: "103 Streaming"
+  events:
+    - event:/103/103 AMB/13_env_sorenValleyDestroyed/amb_sorenValleyDestroyed
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/NV_Refugee_pain_lp_01
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/NV_Refugee_pain_lp_02
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/NV_Refugee_pain_lp_03
+    - event:/103/103 SFX/13_env_sorenValleyDestroyed/sfx_shellshock_tinitus

@@ -1,0 +1,17 @@
+# Sounds that the scenes of this episode ask for and that only the banks of other episodes have
+# (Q-audio-events-outside-episode-banks).
+- from: ep201
+  bank: "201"
+  events:
+    - event:/201/110_beaconTown/SFX/sfx_idle_chicken_multi_1_3d
+    - event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d
+    - event:/201/330_seaTempleInterior_center/AMB_DoorBanging_2
+- from: ep201
+  bank: "201 Music"
+  events:
+    - "event:/Music/201/MUS_Beacontown_126_C (Nell)"
+    - event:/Music/201/MUS_SeaTemple_Stinger_Reveal_B
+- from: ep203
+  bank: "203"
+  events:
+    - event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Lava/SFX_lava_flow_rumble_lp

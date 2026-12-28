@@ -18,3 +18,4 @@ The reporter's fight could not be replayed to this kill (the combat diverges in 
 
 **Patch idea.**
 Hold the camera's first blocking key from the chore's start (move the 0.8812 s key to 0), or key the attach's initial transform at the first key's place.
+The mod Original Game Fixes leaves it. The isolated play has the same view when the camera's first key counts from the start. No replay reaches this kill.

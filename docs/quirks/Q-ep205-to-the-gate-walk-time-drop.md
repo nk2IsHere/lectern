@@ -18,3 +18,4 @@ The port's resources per frame: `$MCSM_DATA/evidence/anim8/port/e39.txt` (`resea
 
 **Patch idea.**
 Evaluate a `Time` curve's sub-millisecond drop as a step at its second key.
+The mod Original Game Fixes corrects it, by a rule for every chore of this kind.

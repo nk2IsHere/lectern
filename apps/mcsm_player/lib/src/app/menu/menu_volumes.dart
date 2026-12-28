@@ -1,5 +1,5 @@
-// The game's Volume Master and Volume Music as the main menu, its setup and
-// its live backdrop play them. The seasons' prefs hold the two values. A
+// The game's volume prefs as the main menu, its setup and its live backdrop
+// play them. The seasons' prefs hold the values. A
 // value set in the first start's setup waits in the launcher's settings
 // until the menu writes it into every season's prefs.
 import 'dart:convert';
@@ -28,7 +28,7 @@ final class MenuVolumes extends ChangeNotifier {
   LauncherSettings get settings =>
       _settings ??= LauncherSettings(mcsmPath('launcher.json'));
 
-  final _values = [1.0, 1.0];
+  final _values = [for (final _ in PlayerVolume.values) 1.0];
   bool _menuRead = false;
 
   double operator [](PlayerVolume v) => _values[v.index];
@@ -142,7 +142,7 @@ final class SessionVolumes {
 
   final MenuVolumes volumes;
   final void Function(InputOp op) post;
-  final _sent = [double.nan, double.nan];
+  final _sent = [for (final _ in PlayerVolume.values) double.nan];
 
   void send() {
     for (final v in PlayerVolume.values) {
@@ -156,12 +156,14 @@ final class SessionVolumes {
   void dispose() => volumes.removeListener(send);
 }
 
-/// The rows of Volume Master and Volume Music with [value] and [onChanged].
-/// [text] gives their labels and descriptions from the season's texts.
+/// The rows of Volume Master and Volume Music, and with [all] of the other
+/// volumes, with [value] and [onChanged]. [text] gives their labels and
+/// descriptions from the season's texts, which has none for the others.
 List<UiSetting> volumeRows({
   required double Function(PlayerVolume v) value,
   required void Function(PlayerVolume v, double value) onChanged,
   String Function(String node, String fallback)? text,
+  bool all = false,
 }) {
   String t(String node, String fallback) =>
       text?.call(node, fallback) ?? fallback;
@@ -183,15 +185,40 @@ List<UiSetting> volumeRows({
         'tooltip_volumeMusic',
         'The volume of the music.',
       ),
-    ])
-      UiSettingSlider(
-        id,
-        t(label, name),
-        value: value(v),
-        // The game's own defaults [LOCAL S1 and S2 _project.lua].
-        defaultValue: 1,
-        onChanged: (x) => onChanged(v, x),
-        description: t(tooltip, about),
+      (
+        PlayerVolume.voice,
+        'voice',
+        'label_volume_voice',
+        'Voice Volume',
+        'tooltip_volumeVoice',
+        'The volume of what the characters say.',
       ),
+      (
+        PlayerVolume.sound,
+        'sound',
+        'label_volume_sound',
+        'Effects Volume',
+        'tooltip_volumeSound',
+        'The volume of steps, blows and other effects. A lower value brings the voices forward.',
+      ),
+      (
+        PlayerVolume.ambient,
+        'ambient',
+        'label_volume_ambient',
+        'Ambience Volume',
+        'tooltip_volumeAmbient',
+        'The volume of the background, such as wind, water and crowds. A lower value brings the voices forward.',
+      ),
+    ])
+      if (all || v == PlayerVolume.master || v == PlayerVolume.music)
+        UiSettingSlider(
+          id,
+          t(label, name),
+          value: value(v),
+          // The game's own defaults [LOCAL S1 and S2 _project.lua].
+          defaultValue: 1,
+          onChanged: (x) => onChanged(v, x),
+          description: t(tooltip, about),
+        ),
   ];
 }

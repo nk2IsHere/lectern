@@ -17,3 +17,4 @@ In Minecraft2.exe, with `cs_jackAndVos` run by `Dialog_Run` from the debug start
 
 **Patch idea.**
 None: the exe shows the same five frames.
+The mod Original Game Fixes corrects it.
