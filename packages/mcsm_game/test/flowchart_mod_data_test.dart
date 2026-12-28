@@ -67,7 +67,7 @@ final class _Mod {
       return 0;
     });
     fn('IsOpen', (L) => give(L, open.contains(luaText(L.checkString(1)))));
-    fn('Session', (L) => give(L, null));
+    fn('Session', (L) => give(L, session));
     fn('SetItem', (L) {
       final item = items.putIfAbsent(
         '${luaText(L.checkString(1))}.${luaText(L.checkString(2))}',
@@ -158,6 +158,9 @@ final class _Mod {
   /// The save before each choice, and the reason why no start goes on.
   int? save;
   String? refusal;
+
+  /// The running episode, or null in the main menu.
+  Map<String, Object?>? session;
 
   /// The `copy` and the `point` of each start.
   final started = <(int?, int?)>[];
@@ -284,11 +287,17 @@ void main() {
       ..event('chart', 'nodes#1', 'press');
     expect(m.started.last.$1, isNull);
     expect(m.started.last.$2, isNotNull);
+    // In play Lectern asks itself.
+    m
+      ..session = {'episode': _episode, 'playthrough': 'saveslot1.bundle'}
+      ..event('chart', 'nodes#2', 'press');
+    expect(m.started, hasLength(3));
+    m.session = null;
     m
       ..refusal = 'the episode cannot be played as it is'
       ..event('chart', 'nodes#1', 'press')
       ..event('chart', 'nodes#1', 'press');
-    expect(m.started, hasLength(2));
+    expect(m.started, hasLength(3));
     expect(text('line'), 'The episode cannot be played as it is.');
   });
 }

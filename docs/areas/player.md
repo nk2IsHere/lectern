@@ -1661,15 +1661,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
   Not checked: a pad, the events `saved` and `episodeEnd`, a replaced health bar, clicks in the world with a moved
   camera, every eased cut of an episode by eye, the colours with the HDR output, the frame times at 4K with the example
   on, Season One, Windows and macOS.
-- The flowchart and the dialog log (`mods/examples/`, `$MCSM_DATA/evidence/story-mods/`), checked in the Linux build with
-  real keys at 1920 by 1080 over a recorded season: the row and both pages in the main menu, the zoom, the jumps between
-  the chapters, Play From Here, both screens from the pause menu of a new playthrough and the choices of that session in
-  the chart. The charts of Season One are drawn in widget tests from the example saves that Season Two ships. The log ran
-  over a recorded run with the same events as without mods and headless over the first seven minutes of Ep101, Ep107,
-  Ep201 and Ep204. Not checked: a pad on both screens, Season One in the app, the look with Season One's install alone,
-  Your Choices' notes of Ep104, Ep106 and Ep107 on its page, `Player.On("choice")` in a run, Windows and macOS. No log
-  has ten choices and eleven ways of Season Two, whose order comes from the scenes
-  (`packages/mcsm_game/test/fixtures/story_chapters.json` lists the choices left out).
+- The flowchart and the dialog log (`mods/flowchart`, `mods/dialog_log`, `$MCSM_DATA/evidence/story-mods/`), checked in
+  the Linux build with real keys at 1920 by 1080 over saves of both seasons: the overview, the chart, the zoom, Play From
+  Here from a save (a copy in its own slot, the original's files unchanged) and from the place of a chapter, the log at its
+  key and Continue after Lectern ended. Not checked: the copy of a playthrough with the kept saves of a whole episode,
+  Your Choices' notes of Ep104, Ep106 and Ep107 on its page, Windows and macOS. No log has ten choices and eleven ways of
+  Season Two, whose order comes from the scenes (`packages/mcsm_game/test/fixtures/story_chapters.json` lists the choices
+  left out).
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
