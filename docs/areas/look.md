@@ -905,7 +905,9 @@ previews of the next episode show several places in one scene, each a group of a
 
 Some scenes come back later in the story. Ep205 plays its last chapters in the town and in the office of the Admin's
 time. The scene's own script swaps the lava of the moat for water by then, so `adv_beaconTownTwisted/free` holds while
-`Group_water` is visible. `adv_towerOfficeTwisted/free` holds while the pickaxe of the last act is in the room.
+`Group_water` is visible. `adv_towerOfficeTwisted/free` holds while the pickaxe of the last act is in the room. In Ep201
+`adv_seaTempleInteriorCenter/dry` holds until the ceiling comes down, as the mist behind the giant would fill the wide
+shots of the hall before.
 
 **Programs of the surfaces.** A GPU works on more pixels at once the fewer registers a program takes. `materialRow`
 reads a row of the material where a stage needs it (`bodies/four_lights_params.glsl`), as a copy of all rows at the

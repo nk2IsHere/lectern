@@ -2051,7 +2051,56 @@ adv_seaTempleInteriorCenter:
     rig: 1.0
     faces: 0.8
     emissive: 1.6
-  fog: {density: 0.0012, start: 8, lamps: 4, lamp_shafts: 0.8}
+  # The mist starts behind the statue, thus the giant stands sharp before the beams.
+  fog:
+    density: 0.005
+    start: 20
+    lamps: 4
+    lamp_shafts: 0.8
+    ambient: 1.6
+    colour: [0.25, 1.1, 0.95]
+    hides: 0.32
+    smoke: 0.4
+    distance: 90
+    sun: 110
+    shafts: 4
+    even: 0.02
+    rays: 1.0
+    ray_width: 5
+    beam: [0.3, 5.0, 3.4]
+    beam_from: [-0.3, 0.93, 0.15]
+# The hall before the ceiling comes down. The air is still, so the far walls stay clear.
+adv_seaTempleInteriorCenter/dry:
+  while: [obj_ceilingPieceSeaTempleCenterA, adv_seaTempleInteriorCenter_meshesGChandelier]
+  mood: lamp_room
+  bloom: {core: 0.4, glow: 1.6}
+  grade: {saturation: 1.512, contrast: 1.325}
+  exposure: {compensation: -0.1}
+  light:
+    ambient: [0.2074, 0.3462, 1.119]
+    blocks: 2.288
+    faces_blocks: 0.4
+    lamps: 1.296
+    rig: 1.0
+    faces: 0.8
+    emissive: 1.6
+  fog:
+    density: 0.0018
+    start: 10
+    lamps: 4
+    lamp_shafts: 0.8
+    ambient: 0.7
+    colour: [0.25, 1.1, 0.95]
+    hides: 0.1
+    smoke: 0.4
+    distance: 90
+    sun: 90
+    shafts: 4
+    even: 0.02
+    rays: 1.0
+    ray_width: 5
+    beam: [0.3, 5.0, 3.4]
+    beam_from: [-0.3, 0.93, 0.15]
 # A small island in the rain at night, Jack tells stories. Black water, a cold behind the words.
 adv_seaTempleOcean:
   mood: lamp_night
