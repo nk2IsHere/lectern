@@ -137,11 +137,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   puts him on it as his free walk starts.
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
   `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
-  - `lines.lua` lets the line end that is spoken as the player answers. The next line of that dialog has no voice and no
-    subtitle, as the answer comes in its place (`Mod.QuietLine`). `choose.lua` tells it that an answer waits, and
-    whether that is "...", after which the others talk on. A question of a script, such as `Subtitle_GetCurrentID`, never
-    is such a sign, as the dialog log asks it in each frame. The tests are `fixes_lines_test.dart` and
-    `fixes_lines_data_test.dart`.
+  - `lines.lua` lets the lines end that are spoken as the player answers. A line of that dialog that begins after
+    that has no voice and no subtitle, as the answer comes in its place (`Mod.QuietLine`). `choose.lua` holds the
+    answer back until then. Nothing waits for "...", after which the others talk on, and for an answer that
+    interrupts. A question of a script, such as `Subtitle_GetCurrentID`, never is such a sign, as the dialog log
+    asks it in each frame. The tests are `fixes_lines_test.dart` and `fixes_lines_data_test.dart`.
   - The files wrap commands and events of the game alone. A test in `mods_guard_test.dart` finds a wrapped question, such as
     a function with `Get` or `Is` in its name.
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.

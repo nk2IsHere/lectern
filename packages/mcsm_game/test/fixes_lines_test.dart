@@ -35,16 +35,33 @@ void main() {
       function Subtitle_OnCreate(id) subtitle = id rec("line", id) end
       function Subtitle_OnDestroy(id) if subtitle == id then subtitle = -1 end end
       -- The game's ActivateChoice waits here. The choices are gone after the first press.
-      local shown = true
+      shown = true
       function Dialog_ActivateChoice(index)
         if not shown then return end
         shown = false
         local blocking, left = Subtitle_GetCurrentID(), index == 4 and 45 or 0
-        while subtitle == blocking or left > 0 do
+        while not interrupt and dialog[blocking] and subtitle == blocking or left > 0 do
           left = left - 1
           coroutine.yield()
         end
-        rec("answer")
+        DlgSelectChoice(7, "id" .. index)
+      end
+      function DlgSelectChoice(id, choice) rec("answer") end
+      function WaitForNextFrame() coroutine.yield() end
+      function Dialog_GetCurrentID() return 7 end
+      function DlgGetCurrentDialog() return "dialog" end
+      function DlgGetChoices()
+        local list = {}
+        for i = 1, 4 do list[i] = { ["Choice ID"] = "id" .. i, ["Choice Object ID"] = i } end
+        return list
+      end
+      function DlgGetObjUserPropsValue() return interrupt end
+      -- The mouse's button of each answer, and the logic of the dialogs.
+      function AgentExists(n) return n == "logic_dialog" or n:find("^ui_dialog_mouse%d") ~= nil end
+      function AgentIsHidden() return false end
+      function AgentGetProperty(n, key)
+        if n == "logic_dialog" then return later end
+        return n == "ui_dialog_mouse4" and "..." or "Text"
       end
       function Dialog_ActivateDefaultChoice() Dialog_ActivateChoice(4) end
       function Dialog_ActivateCrowdPlayChoice() Dialog_ActivateChoice(1) end
@@ -108,6 +125,31 @@ void main() {
       'line 1',
       'line 9',
     ]);
+  });
+
+  test('two lines that run at the answer both end', () {
+    const both = '''
+      Subtitle_OnCreate(1) frames(5) Subtitle_OnCreate(2) frames(5)
+      press(2) frames(5)
+      Subtitle_OnDestroy(2) frames(5)
+      Subtitle_OnCreate(3) frames(5)
+      Subtitle_OnDestroy(1) frames(2)
+    ''';
+    // The game waits for the second one alone.
+    expect(run(both), ['line 1', 'line 2', 'answer', 'line 3']);
+    run('Subtitle_OnDestroy(3) shown = true');
+    fix();
+    expect(run(both), ['line 1', 'line 2', 'quiet 3', 'answer']);
+  });
+
+  test('an answer that interrupts waits for nobody', () {
+    fix();
+    expect(run('interrupt = true $early'), ['line 1', 'answer', 'line 2']);
+  });
+
+  test('the lines go on while the scene holds the answer', () {
+    fix();
+    expect(run('later = true $early').take(2), ['line 1', 'line 2']);
   });
 
   test('a second press changes nothing', () {
