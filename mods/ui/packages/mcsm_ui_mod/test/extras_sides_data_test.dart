@@ -62,56 +62,105 @@ final _body = <String, (Vector3, Vector3)>{
 /// start in the middle of the scene leaves them hidden.
 const _offering = ['Ellie', 'Magnus'];
 
-/// The people who are wrong in the frame while the mod has the camera. Nobody
-/// in it may be nearer than 1.5 m, where a body fills the frame. The near plane
-/// has a person wholly before it or at least 0.3 m behind it, as it would cut
-/// that person open.
+/// The camera of the scene in this frame.
+class _View {
+  /// Null while the scene and not the mod has the camera.
+  static _View? of(GameSession g) {
+    final all = g.lua.sm.doString('''
+      local view = SceneGetCamera(AgentGetScene("Jesse"))
+      if not PropertyIsLocal(AgentGetTransientProperties(view), "Field of View") then return "" end
+      local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+      return string.format("%f %f %f %f %f %f %f %f", at.x, at.y, at.z, front.x, front.y, front.z,
+        AgentGetProperty(view, "Field of View"), AgentGetProperty(view, "Clip Plane - Near"))
+    ''').first;
+    if (all.isEmpty) return null;
+    return _View([for (final n in all.split(' ')) double.parse(n)]);
+  }
+
+  _View(List<double> v)
+    : at = Vector3(v[0], v[1], v[2]),
+      front = Vector3(v[3], v[4], v[5]),
+      right = Vector3(-v[5], 0, v[3])..normalize(),
+      reach = math.tan(v[6] * 0.75 * math.pi / 360),
+      near = v[7];
+
+  final Vector3 at, front, right;
+  late final up = right.cross(front);
+
+  /// Half the height of the frame a metre before the camera.
+  final double reach;
+  final double near;
+}
+
+/// The eight corners of the box from [low] to [high] at a joint of [agent].
+Iterable<Vector3> _corners(
+  GameSession g,
+  GameAgent agent,
+  String joint,
+  Vector3 low,
+  Vector3 high,
+) sync* {
+  final pose = g.runtime.world.jointLocal(agent.name, joint);
+  if (pose == null) return;
+  final (place, turn) = agent.world;
+  for (var i = 0; i < 8; i++) {
+    final p = pose.transform3(
+      Vector3(
+        i & 1 == 0 ? low.x : high.x,
+        i & 2 == 0 ? low.y : high.y,
+        i & 4 == 0 ? low.z : high.z,
+      ),
+    );
+    final w = place + turn.rotate(Vec(p.x, p.y, p.z));
+    yield Vector3(w.x, w.y, w.z);
+  }
+}
+
+/// The part of the frame above [agent]'s hair or cap. Nobody's drawn head
+/// reaches more than 0.65 m above its joint.
+double _above(GameSession g, _View view, String agent) => [
+  for (final corner in _corners(
+    g,
+    g.scenes.findAgent(agent)!,
+    'head',
+    Vector3(-0.3, 0, -0.3),
+    Vector3(0.3, 0.65, 0.25),
+  ))
+    if (corner - view.at case final to)
+      0.5 - to.dot(view.up) / to.dot(view.front) / view.reach / 2,
+].reduce(math.min);
+
+/// What is wrong in the frame while the mod has the camera. The cover with which
+/// a scene fades in has to be gone. Nobody in the frame may be nearer than
+/// 1.5 m, where a body fills it. The near plane has a person wholly before it or
+/// at least 0.3 m behind it, as it would cut that person open.
 String _wrong(GameSession g) {
-  final view = g.lua.sm.doString('''
-    local view = SceneGetCamera(AgentGetScene("Jesse"))
-    if not PropertyIsLocal(AgentGetTransientProperties(view), "Field of View") then return "" end
-    local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
-    return string.format("%f %f %f %f %f %f %f %f", at.x, at.y, at.z, front.x, front.y, front.z,
-      AgentGetProperty(view, "Field of View"), AgentGetProperty(view, "Clip Plane - Near"))
-  ''').first;
-  if (view.isEmpty) return '';
-  final v = [for (final n in view.split(' ')) double.parse(n)];
-  final at = Vector3(v[0], v[1], v[2]), front = Vector3(v[3], v[4], v[5]);
-  final right = Vector3(-front.z, 0, front.x)..normalize();
-  final up = right.cross(front), reach = math.tan(v[6] * 0.75 * math.pi / 360);
-  final near = v[7], wrong = <String>[];
+  final view = _View.of(g);
+  if (view == null) return '';
+  final wrong = <String>[];
+  final cover = g.scenes.findAgent('ui_overlay');
+  if (cover != null && !cover.hidden) wrong.add(cover.name);
   for (final agent in g.scenes.findAgent('Jesse')!.scene.agents) {
     final there = !agent.hidden || _offering.contains(agent.name);
     if (!there || g.runtime.world.jointLocal(agent.name, 'head') == null) {
       continue;
     }
-    final (place, turn) = agent.world;
     var closest = double.infinity, first = double.infinity, last = 0.0;
     for (final MapEntry(key: joint, value: (low, high)) in _body.entries) {
-      final pose = g.runtime.world.jointLocal(agent.name, joint);
-      if (pose == null) continue;
-      for (var i = 0; i < 8; i++) {
-        final p = pose.transform3(
-          Vector3(
-            i & 1 == 0 ? low.x : high.x,
-            i & 2 == 0 ? low.y : high.y,
-            i & 4 == 0 ? low.z : high.z,
-          ),
-        );
-        final w = place + turn.rotate(Vec(p.x, p.y, p.z));
-        final to = Vector3(w.x, w.y, w.z) - at, depth = to.dot(front);
+      for (final corner in _corners(g, agent, joint, low, high)) {
+        final to = corner - view.at, depth = to.dot(view.front);
         // A corner a little beside the frame can belong to a part in it.
         if (depth <= 0 ||
-            to.dot(right).abs() > depth * reach * 16 / 9 + 0.2 ||
-            to.dot(up).abs() > depth * reach + 0.2) {
+            to.dot(view.right).abs() > depth * view.reach * 16 / 9 + 0.2 ||
+            to.dot(view.up).abs() > depth * view.reach + 0.2) {
           continue;
         }
         first = math.min(first, depth);
         last = math.max(last, depth);
-        if (depth > near) closest = math.min(closest, to.length);
+        if (depth > view.near) closest = math.min(closest, to.length);
       }
     }
-    if (last > near && (closest < 1.5 || first < near + 0.3)) {
+    if (last > view.near && (closest < 1.5 || first < view.near + 0.3)) {
       wrong.add(agent.name);
     }
   }
@@ -398,78 +447,82 @@ void main() {
   }, skip: skip(valley));
 
   // The questions that address one of two sides of a quarrel: the start, the
-  // second at which the question opens, and who is at its left and its right.
+  // seconds at which the question opens and closes, and who is at its left and
+  // its right. The map room fades in until second 7.4. The leaders wait for an
+  // answer without an end, and move as long as their chore of 25 seconds.
   final map = convertedSlice('ep102_male', season: 's1');
   final meeting = convertedSlice('ep105_male', season: 's1');
-  for (final (slice, script, dialog, node, opens, atLeft, atRight) in [
+  for (final (slice, script, dialog, node, start, opens, closes, who) in [
     (
       map,
       'TempleHub',
       'env_templeHub',
       'cs_enterMapRoom_withEllie',
-      122.7,
-      'Ellie',
-      'Axel',
+      8.0,
+      130.4,
+      142.5,
+      ('Ellie', 'Axel'),
     ),
     (
       map,
       'TempleHub',
       'env_templeHub',
       'cs_enterMapRoom_withMagnus',
-      155.8,
-      'Magnus',
-      'Olivia',
+      8.0,
+      163.5,
+      178.0,
+      ('Magnus', 'Olivia'),
     ),
     (
       meeting,
       'NewWorld',
       'env_newWorld_return',
       'cs_taleOfTwoLeaders',
-      58.3,
-      'Milo',
-      'Isa',
+      1.0,
+      58.5,
+      86.0,
+      ('Milo', 'Isa'),
     ),
   ]) {
-    test('Look Both Ways looks at $atLeft and $atRight', () {
-      // The places of both at these seconds after the question opens.
-      const at = [1.9, 5.0];
-      final seen = <(_Place, _Place)>[], wrong = <String>{};
-      final run = playScene(
-        slice,
-        script,
-        dialog: '$dialog.dlog',
-        node: node,
-        option: 'both_ways',
-        until: opens + 5.2,
-        pressed: {opens + 1: left, opens + 2.5: right, opens + 3.5: right},
-        each: (g) {
-          if (g.clock < 1.2) return;
-          // They are there in the story, and a start in the middle of the scene
-          // leaves some of them hidden.
-          for (final who in [atLeft, atRight]) {
-            g.lua.sm.doString('AgentHide("$who", false)');
-          }
-          if (g.clock < opens) return;
-          wrong.add(_wrong(g));
-          final next = seen.length < at.length
-              ? at[seen.length]
-              : double.infinity;
-          if (g.clock < opens + next) return;
-          _Place place(String agent) =>
-              _place(g.lua.sm.doString(_placeLua(agent)).first);
-          seen.add((place(atLeft), place(atRight)));
-        },
-      );
-      expect(run.errors, isEmpty);
-      expect(wrong, {''});
-      for (final shown in [seen[0].$1, seen[1].$2]) {
+    for (final (key, shown) in [(left, who.$1), (right, who.$2)]) {
+      test('Look Both Ways looks at $shown as long as it can', () {
+        // The largest and the smallest value of all frames of the look, as the
+        // people in it move while they wait.
+        final across = <double>[], above = <double>[], chin = <double>[];
+        final wrong = <String>{};
+        final run = playScene(
+          slice,
+          script,
+          dialog: '$dialog.dlog',
+          node: node,
+          start: start,
+          option: 'both_ways',
+          until: closes - 0.1,
+          pressed: {opens + 0.2: key},
+          each: (g) {
+            // This one is there in the story, and a start in the middle of the
+            // scene can leave its people hidden.
+            if (g.clock < start + 0.5) {
+              g.lua.sm.doString('AgentHide("$shown", false)');
+            }
+            if (g.clock < opens) return;
+            wrong.add(_wrong(g));
+            if (g.clock < opens + 1) return;
+            if (g.scenes.findAgent(shown)!.hidden) wrong.add('$shown hidden');
+            final place = _place(g.lua.sm.doString(_placeLua(shown)).first);
+            across.add(place.across.abs());
+            chin.add(place.chin);
+            above.add(_above(g, _View.of(g)!, shown));
+          },
+        );
+        expect(run.errors, isEmpty);
+        expect(wrong, {''});
         // Head and chest are above the buttons, whose upper row begins at 0.69.
-        // Axel is 0.2 m taller than the heads of the others.
-        expect(shown.across.abs(), lessThan(0.5));
-        expect(shown.top, inInclusiveRange(0.02, 0.3));
-        expect(shown.chin, lessThan(0.6));
-      }
-    }, skip: skip(slice));
+        expect(across.reduce(math.max), lessThan(0.5));
+        expect(above.reduce(math.min), inInclusiveRange(0.05, 0.3));
+        expect(chin.reduce(math.max), lessThan(0.6));
+      }, skip: skip(slice));
+    }
   }
 
   // The scenes after the answers: Ellegaard's armor, and Magnus's.

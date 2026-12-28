@@ -21,9 +21,10 @@ class SceneRun {
 }
 
 /// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
-/// node [node], of the dialog [dialog] or of the scene's own, starts after a
-/// second in place of the scene's own start. The buttons in [answers] answer
-/// the questions at their times. The answer [reticle] of a thing that the
+/// node [node], of the dialog [dialog] or of the scene's own, starts at second
+/// [start] in place of the scene's own start. A scene that opens with a fade
+/// needs a later one, as it stays black without it. The buttons in [answers]
+/// answer the questions at their times. The answer [reticle] of a thing that the
 /// player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
 /// a moment. The mouse clicks on the agents of [clicks] at their times. With
@@ -38,6 +39,7 @@ SceneRun playScene(
   String? command,
   String? node,
   String? dialog,
+  double start = 1,
   Map<double, int> answers = const {},
   int? reticle,
   Map<int, double> held = const {},
@@ -77,7 +79,7 @@ SceneRun playScene(
   if (node != null) {
     g.drive = DriveScript([
       DriveStep(
-        'GetTotalTime() > 1',
+        'GetTotalTime() > $start',
         'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
             '${dialog == null ? 'Game_RunDialog(' : "Game_SetSceneDialog("
                       "'$dialog') Dialog_Run('$dialog', "}'
