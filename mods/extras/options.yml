@@ -83,3 +83,8 @@
   description: Stones and dust fly from the wall of the prison maze as the spider creepers blow a hole into it.
   kind: toggle
   default: false
+- id: headset_sounds
+  label: Headset Sounds
+  description: The stand of Harper's headset is heard as it starts and as its lamps go on.
+  kind: toggle
+  default: false

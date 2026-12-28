@@ -2,15 +2,20 @@
 -- the mansion in Ep106 and the potatoes are in the swamp of Ep104.
 local PrismUI, Mod = ...
 
-local plant = { count = 6, size = 0.12 }
-local potatoes = { { 0.48, "obj_plantPotato01", plant } }
-local others = { { 0.48, "obj_plantPotato02", plant } }
+local chips = Mod.Require("chips.lua")
+local plant = chips.kind({ count = 6, size = function(index) return 0.09 + 0.06 * chips.spread(index, 7) end })
+local function potato(number, at)
+  return { { at, "obj_plantPotato0" .. number, plant } }
+end
 
-Mod.Require("chips.lua").scenes({
-  ["env_farlandsSwamp_cs_eatPotato_1.chore"] = potatoes,
-  ["env_farlandsSwamp_cs_eatPotato_2.chore"] = others,
-  ["env_farlandsSwamp_cs_takePotato_1.chore"] = potatoes,
-  ["env_farlandsSwamp_cs_takePotato_2.chore"] = others,
+chips.scenes({
+  ["env_farlandsSwamp_cs_eatPotato_1.chore"] = potato(1, 0.48),
+  ["env_farlandsSwamp_cs_eatPotato_2.chore"] = potato(2, 0.48),
+  ["env_farlandsSwamp_cs_eatPotato_3.chore"] = potato(3, 0.84),
+  ["env_farlandsSwamp_cs_takePotato_1.chore"] = potato(1, 0.48),
+  ["env_farlandsSwamp_cs_takePotato_2.chore"] = potato(2, 0.48),
+  ["env_farlandsSwamp_cs_takePotato_3.chore"] = potato(3, 0.84),
+  ["env_farlandsSwamp_cs_takePotato_4.chore"] = potato(4, 1.08),
   ["env_creepyMansionGraveyard_parlor_cs_cassieEscapes_19.chore"] = {
     { 1.67, "obj_blockSandGraveyardF" },
     { 3.63, "obj_blockSandGraveyardX" },

@@ -151,6 +151,7 @@ void main() {
         end
         function AgentExists(n) return agents[n] ~= nil end
         function AgentFind(n) return n end
+        function AgentGetName(n) return n end
         function AgentGetProperty(n, k) return agents[n][k] end
         function AgentSetProperty(n, k, v) agents[n][k] = v end
         function AgentHide(n, v) agents[n].hidden = v end
@@ -212,7 +213,7 @@ void main() {
           'options.block_chips = true frame() hide(1, 1, true) frame() see() '
           'for i = 1, 11 do frame() end see() for i = 1, 9 do frame() end see()',
         ),
-        ['12 true nil', none, '7 false nil', none, none, none],
+        ['12 true nil', none, '8 false nil', none, none, none],
       );
       // The struggle runs backwards, and the block breaks again.
       expect(run('hide(1, 1, false) frame() hide(1, 1, true) frame() see()'), [
@@ -223,6 +224,28 @@ void main() {
       expect(
         run('for i = 1, 20 do frame() end hide(1, 14, true) frame() see()'),
         [none, none],
+      );
+    });
+
+    test('stand in no line', () {
+      // Two values that go together have a correlation of 1 or -1.
+      expect(
+        run('''
+          local spread, primes = Mod.Require("chips.lua").spread, { 2, 3, 5, 7, 11, 13, 17 }
+          local most = 0
+          for i = 1, #primes do
+            for j = i + 1, #primes do
+              local ab, aa, bb = 0, 0, 0
+              for n = 1, 12 do
+                local a, b = spread(n, primes[i]) - 0.5, spread(n, primes[j]) - 0.5
+                ab, aa, bb = ab + a * b, aa + a * a, bb + b * b
+              end
+              most = math.max(most, math.abs(ab) / math.sqrt(aa * bb))
+            end
+          end
+          rec(most < 0.8)
+        '''),
+        ['true'],
       );
     });
 
@@ -237,7 +260,7 @@ void main() {
         function ControllerGetTime() return time end
         Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
         Mod.Require("chips.lua").scenes({ ["a.chore"] = {
-          { 0.1, "sand" }, { 0.2, "painting", { count = 4, mesh = "wood" } }, { 9, "sand" } } })
+          { 0.1, "sand" }, { 0.2, "painting", Mod.Require("chips.lua").kind({ count = 4, mesh = "wood" }) }, { 9, "sand" } } })
         function see() show("sand") show("painting") end
       ''');
       expect(run('begin() frame() frame() frame() see()'), [
@@ -256,6 +279,30 @@ void main() {
         ],
       );
     });
+  });
+
+  test("the stand of the headset sounds while its option is on", () {
+    h.run('''
+      local waiting
+      scene = "env_labMesaInterior_use_pressurePlate_3.chore"
+      function ResourceGetName(v) return v end
+      function DlgExchangeGetChore() return scene end
+      function DlgIsRunning() return time < 6.3 end
+      function DlgGetCurPlaybackController() return "controller" end
+      function ControllerGetChore() return scene end
+      function ControllerGetTime() return time end
+      function WaitForNextFrame() time = time + 0.25 end
+      function ThreadStart(f, ...) f(...) end
+      function SoundPlayEventByName(name) rec(time, name:match("[^/]*\$")) end
+      Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+    ''');
+    extra('s1/scripts/LabMesaInterior.lua');
+    expect(run('time = 0 begin()'), isEmpty);
+    // The dialog goes on before the last of the three.
+    expect(run('options.headset_sounds, time = true, 0 begin()'), [
+      '4.75 sfx_headset_piston_hvy_swtnr_01',
+      '6 sfx_headset_piston_lite_swtnr_01',
+    ]);
   });
 
   test('the inventory of Beacon Town shows the pickaxe and the sword', () {

@@ -2,7 +2,6 @@
 -- get past him with the game's own prompts. Each answer brings the next one until he strikes, which always catches the
 -- last one. The scene keeps its time.
 local PrismUI, Mod = ...
-local guard = Mod.Require("guard.lua")
 local scenes = Mod.Require("scenes.lua")
 
 local scene, name = "env_prisonMaze_cs_lookStairs_2.chore", "quickTimeEvent"
@@ -15,6 +14,7 @@ local prompt, showing, won = "QTE Prompt - 1", "QTE - Showing Next Prompt", "QTE
 local failures = "QTE - Failure Count"
 
 local function dodge(id, chore)
+  if not AgentExists(name) then return end
   local function time()
     local controller = scenes.controller(id, chore)
     return controller and ControllerGetTime(controller)
@@ -42,9 +42,4 @@ local function dodge(id, chore)
   GetPreferences()[failures] = before
 end
 
-Callback_DialogOnExchangeBegin:Add(guard(function(dialog, node, id)
-  local chore = DlgExchangeGetChore(dialog, node)
-  if chore and ResourceGetName(chore) == scene and Mod.Option("golem") and AgentExists(name) then
-    ThreadStart(dodge, id, chore)
-  end
-end))
+scenes.starts({ [scene] = true }, "golem", dodge)
