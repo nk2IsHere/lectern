@@ -118,6 +118,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     voice go on together. The line fades out up to 0.8 s into the next one of another speaker and ends as the next one of
     its own speaker begins.
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
+    `world_movers.dart`). A fade out keeps its own way. A clip without a place of its own has the origin as
+    its place. It pulls nobody there from more than 3 m away.
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
   - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail

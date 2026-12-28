@@ -116,29 +116,42 @@ void main() {
 
   test('an agent that a chore fades in far away stands there at once with '
       'Original Game Fixes', () {
-    double after(double way, {required bool fixes}) {
+    AgentState at(double x, double z, double weight) => AgentState(
+      const {},
+      const {},
+      JointValue(Quaternion(0, 0, 0, 1), Vector3(x, 0, z)),
+      weight,
+      null,
+      null,
+      const {},
+      null,
+      0,
+      null,
+      0,
+      null,
+    );
+    Vector3 after(List<AgentState> frames, {required bool fixes}) {
       final world = AgentWorld(SliceIndex(fx.path, fixes: fixes));
-      final at = JointValue(Quaternion(0, 0, 0, 1), Vector3(way, 0, 5));
-      final state = AgentState(
-        const {},
-        const {},
-        at,
-        0.25,
-        null,
-        null,
-        const {},
-        null,
-        0,
-        null,
-        0,
-        null,
-      );
-      world.update({'sword': state}, noProps, dt: 1 / 30);
-      return world.local('sword').translation.x;
+      for (final s in frames) {
+        world.update({'sword': s}, noProps, dt: 1 / 30);
+      }
+      return world.local('sword').translation;
     }
 
-    expect(after(20, fixes: false), 5);
-    expect(after(20, fixes: true), 20);
-    expect(after(2, fixes: true), 0.5);
+    final farIn = [at(20, 5, 0.25)];
+    expect(after(farIn, fixes: false), Vector3(5, 0, 5));
+    expect(after(farIn, fixes: true), Vector3(20, 0, 5));
+    expect(after([at(2, 5, 0.25)], fixes: true), Vector3(0.5, 0, 5));
+    // The origin is the place of a clip that has none. It moves nobody.
+    expect(after([at(0, 0, 0.25)], fixes: false), Vector3(0, 0, 3.75));
+    expect(after([at(0, 0, 0.25)], fixes: true), Vector3(0, 0, 5));
+    // A fade out follows its place as without the mod.
+    final out = [at(8, 5, 1), at(10.5, 5, 0.5), at(13, 5, 0.25)];
+    final way = after(out, fixes: false);
+    expect(way.x, lessThan(11));
+    expect(after(out, fixes: true), way);
+    // A chore that starts again somewhere else fades in, although the weight
+    // before was higher.
+    expect(after([at(8, 5, 1), at(20, 5, 0.25)], fixes: true).x, 20);
   });
 }
