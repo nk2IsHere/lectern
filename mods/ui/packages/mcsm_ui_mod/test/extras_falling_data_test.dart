@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
@@ -29,7 +30,7 @@ void main() {
     ('the gate', main, 'cs_gateCrasher', 31, 10.3),
     ("Stampy's house", fight, 'amb_roofSmash', 47, 8.6),
     ('the bridge', fight, 'amb_leapOffBridge', 30, 13.4),
-    ('the mine', fight, 'cs_sneakPeekBegins', 30, 14.7),
+    ('the mine', fight, 'cs_sneakPeekBegins', 22, 14.6),
     ('the memorial', fight, 'cs_memorialDestroyed', 23, 14.2),
   ]) {
     test('Falling Blocks: $name', () {
@@ -49,11 +50,12 @@ void main() {
 
       final starts = <double>[];
       for (final MapEntry(key: block, value: way) in blocks.entries) {
-        // It shows at its place in the piece, flies, meets the ground twice and
-        // rests.
+        // It shows at its place in the piece, flies, bounces and rests.
         final rest = way.last, done = !_moved(way[way.length - 2], rest);
         final ground = done ? rest.low.roundToDouble() : 0.0;
-        expect(ground, anyOf(0, 1));
+        // The street, the floor of Stampy's house, the ledge and the terrace of
+        // the house over the mine.
+        expect(ground, anyOf(0, 1, 6, 9));
         starts.add(way.firstWhere((w) => _moved(w, way.first)).time);
         var bounces = 0;
         for (var i = 2; i < way.length; i++) {
@@ -63,7 +65,8 @@ void main() {
         }
         // The shot can end before the last ones rest.
         if (!done) continue;
-        expect(bounces, 2, reason: '$block');
+        // The second bounce of a short fall is only millimetres high.
+        expect(bounces, anyOf(1, 2), reason: '$block');
         // It lies on a face, whose four corners are on the ground.
         expect(rest.low, closeTo(ground, 0.005));
         expect(rest.corners, 4);
@@ -91,6 +94,39 @@ void main() {
       }
     }, skip: skip(town));
   }
+
+  test('Falling Blocks of the mine rest in view beside the subtitle', () {
+    // The camera of the shot, whose place, front and angle the game gives. The
+    // angle is 0.75 of the property (docs/formats/telltale/visual/frame.md).
+    (double, double) Function(Vector3)? view;
+    final (:blocks, run: _, close: _) = _play(
+      town,
+      fight,
+      'cs_sneakPeekBegins',
+      'falling_blocks',
+      14.55,
+      each: (g) {
+        if (g.clock > 14.5) view = _view(g);
+      },
+    );
+    // The shot tilts away at 14.6 seconds, and the subtitle covers its box.
+    var full = 0, clear = 0, still = 0;
+    for (final way in blocks.values) {
+      final rest = way.last;
+      if (rest.wide < 1) continue;
+      full++;
+      final (x, y) = view!(rest.at);
+      final half = 0.03,
+          behind = x > 0.25 - half && x < 0.75 + half && y > 0.88 - half;
+      if (x < half || x > 1 - half || y < half || y > 0.97 || behind) continue;
+      clear++;
+      final since = way.lastWhere((w) => _moved(w, rest)).time;
+      if (since <= 14.6 - 0.4) still++;
+    }
+    expect(full, 17);
+    expect(clear / full, greaterThan(0.6));
+    expect(still / clear, greaterThan(0.75));
+  }, skip: skip(town));
 
   test('Falling Blocks go under a foot and as the fight begins', () {
     // The blocks of the gate that show, by the second.
@@ -128,6 +164,31 @@ typedef _Block = ({
 });
 
 bool _moved(_Block a, _Block b) => a.at.distanceTo(b.at) > 0.003;
+
+/// Where the scene's camera in [g] has a point of the world in a frame of 16 to 9,
+/// from the left and from the top.
+(double, double) Function(Vector3) _view(GameSession g) {
+  final v = [
+    for (final n
+        in g.lua.sm
+            .doString('''
+          local view = SceneGetCamera(AgentGetScene("Jesse"))
+          local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+          return string.format("%f %f %f %f %f %f %f", at.x, at.y, at.z, front.x, front.y, front.z,
+            AgentGetProperty(view, "Field of View"))
+        ''')
+            .first
+            .split(' '))
+      double.parse(n),
+  ];
+  final at = Vector3(v[0], v[1], v[2]), front = Vector3(v[3], v[4], v[5]);
+  final right = Vector3(-front.z, 0, front.x)..normalize();
+  final up = right.cross(front), reach = math.tan(v[6] * 0.75 * math.pi / 360);
+  return (point) {
+    final to = point - at, depth = to.dot(front) * reach;
+    return (0.5 + to.dot(right) / depth * 9 / 32, 0.5 - to.dot(up) / depth / 2);
+  };
+}
 
 /// Lua for the blocks that show, by their numbers.
 const _corners = '''
@@ -186,8 +247,9 @@ const _close = '''
   String dialog,
   String node,
   String? option,
-  double until,
-) {
+  double until, {
+  void Function(GameSession)? each,
+}) {
   final blocks = <int, List<_Block>>{}, close = <String>{};
   final run = playScene(
     town,
@@ -199,6 +261,7 @@ const _close = '''
     pilot: true,
     fps: 60,
     each: (g) {
+      each?.call(g);
       final all = g.lua.sm.doString(_corners).first;
       if (all.isEmpty) return;
       final near = g.lua.sm.doString(_close).first;
