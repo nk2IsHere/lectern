@@ -19,3 +19,4 @@ The placement sweep finds them on the reporters' routes: Nurm at 1140.81 s of ru
 
 **Patch idea.**
 Key the blocking contribution back to 1 (or give the run clip's T its key) until the next placing key.
+The mod Original Game Fixes corrects it.

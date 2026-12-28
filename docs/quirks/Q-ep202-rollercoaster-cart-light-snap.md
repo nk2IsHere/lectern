@@ -15,3 +15,4 @@ Minecraft2.exe's frames every 1/30 s from 12.43 s show the patch through 12.47 s
 
 **Patch idea.**
 Fade the cart light's intensity over a few frames where its key drops it.
+The mod Original Game Fixes leaves it. No light of the scene changes at that time in the chore. The cause is open.

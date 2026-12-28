@@ -18,3 +18,4 @@ The exe's frames show him appear at the right edge in one frame, as in the repor
 
 **Patch idea.**
 Start the run clip earlier in its time (Time 0 instead of 0.149) or move the hand-over behind the cut at 16.0 s.
+The mod Original Game Fixes corrects it.

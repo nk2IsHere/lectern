@@ -16,3 +16,4 @@ The exe's places every frame from 3 s into each chore to 45 frames after it (`$M
 
 **Patch idea.**
 Skip the walk-box clamp for an agent whose combat AI flies (CombatGhastAI), or keep its height.
+The mod Original Game Fixes leaves it. The ghasts fight on from those places. Other ones would change the fight.

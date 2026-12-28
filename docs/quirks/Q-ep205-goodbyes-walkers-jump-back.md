@@ -17,3 +17,4 @@ The port's: `$MCSM_DATA/evidence/anim8/port/e41all.txt`.
 
 **Patch idea.**
 Hold a walker's absolute mover across its cycle's re-key.
+The mod Original Game Fixes corrects it.

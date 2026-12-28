@@ -96,7 +96,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   nothing after a chore's load looks at them.
 - The mod Original Game Fixes (`mods/fixes`) comes with Lectern and corrects places at which the shipped data has a
   character or a prop in a wrong spot. Each record of its `chores.yml` belongs to a page of
-  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Seven rules in the engine
+  [quirks](../quirks/README.md). `SliceIndex.fixes` says whether the mod applies to a session. Eight rules in the engine
   ask for it, for slips that many chores have:
   - `holdPlacesToCuts` (`model/chore_fixes.dart`) sets a character's jump that is up to 0.1 s beside a camera cut on the
     cut, 1,302 of them in 688 chores of S1 and 687 in 395 of S2.
@@ -113,6 +113,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `world_movers.dart`).
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
+  - The player of S2 goes onto the walk boxes as his free walk starts (`walk/locomotion.dart`). The game moves him there
+    with his first step.
+  The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
