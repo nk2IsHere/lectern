@@ -193,7 +193,7 @@ AgentSetWorldRot(camera, Vector(10, 180, 0))''',
       );
       return [
         for (final d in _of(draws, 'obj_glassWindowSingle'))
-            (d.vertex, _params(plan, d, 38 * 4, 4)),
+          (d.vertex, _params(plan, d, 38 * 4, 4)),
       ];
     }
 
@@ -215,4 +215,43 @@ AgentSetWorldRot(camera, Vector(10, 180, 0))''',
       }
     });
   }, skip: SliceOverlays.playable(mansion) ? false : 'no slice');
+
+  group('the textures of the desert', () {
+    // How the draws read their first texture, those of blocks and the others.
+    (Set<(bool, bool)>, Set<(bool, bool)>) filters() {
+      final (draws, _) = _main(
+        'adv_badlandsOutskirts.scene',
+        'BadlandsOutskirts',
+        '',
+        6,
+        slice: badlands,
+      );
+      final tiles = <(bool, bool)>{}, others = <(bool, bool)>{};
+      for (final d in draws) {
+        final texture = d.pixelResources.textures['diffuse_map'];
+        final sampler = d.pixelResources.samplers[0];
+        if (texture is! FileTexture || sampler == null) continue;
+        (isBlockTile(texture.stem) ? tiles : others).add((
+          sampler.minLinear,
+          sampler.magLinear,
+        ));
+      }
+      return (tiles, others);
+    }
+
+    const nearest = (false, false), smoothFar = (true, false);
+
+    test('have the nearest texel without the corrections', () {
+      final (tiles, others) = filters();
+      expect(tiles, {nearest});
+      expect(others, {nearest});
+    });
+
+    test('of blocks are smooth far away with the corrections', () {
+      _correct();
+      final (tiles, others) = filters();
+      expect(tiles, {smoothFar});
+      expect(others, {nearest});
+    });
+  }, skip: SliceOverlays.playable(badlands) ? false : 'no slice');
 }

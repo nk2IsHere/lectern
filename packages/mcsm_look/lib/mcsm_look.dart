@@ -52,6 +52,7 @@ export 'src/render/builder/mesh_resources.dart';
 export 'src/render/builder/particle_draws.dart';
 export 'src/render/builder/particle_state.dart';
 export 'src/render/builder/slice_assets.dart';
+export 'src/render/builder/tile_filter.dart' show isBlockTile;
 export 'src/render/constant_block.dart';
 export 'src/render/ecs/caster_store.dart' show CasterStore, buildWorkers;
 export 'src/render/exe_matrix.dart';

@@ -73,6 +73,7 @@ import 'role_pool.dart';
 import 'screen_quads.dart';
 import 'sky_disc.dart';
 import 'sprite_draws.dart';
+import 'tile_filter.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 import 'view_occlusion.dart' show ViewOcclusion;

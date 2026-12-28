@@ -48,6 +48,7 @@ import 'shadow_effect.dart';
 import 'sky_disc.dart' show isMovedDisc, movedDiscWorld;
 import 'sky_effect.dart';
 import 'slice_assets.dart';
+import 'tile_filter.dart';
 import 'water_effect.dart';
 
 part 'mesh_draw_blend.dart';
@@ -868,15 +869,18 @@ bool _swapHidden(T3Material m, TextureSwaps swaps) {
 // locals gives the caller a context on every call, hits included (perf).
 (TextureRef, SamplerState?) _newFile(BuildFrame f, String stem, int aniso) {
   final info = f.builder.assets.texture(stem);
+  // The menu art's render magnifies the blocky textures by their nearest
+  // texel, which keeps each texel sharp at the art's size.
+  final sampler = textureSampler(
+    info?.samplerState ?? 0x11,
+    anisotropy: aniso,
+    nearestUp: SliceIndex.artRender,
+  );
   return (
     FileTexture(stem, srgb: info?.srgb ?? false),
-    // The menu art's render magnifies the blocky textures by their nearest
-    // texel, which keeps each texel sharp at the art's size.
-    textureSampler(
-      info?.samplerState ?? 0x11,
-      anisotropy: aniso,
-      nearestUp: SliceIndex.artRender,
-    ),
+    f.fixes && !sampler.minLinear && isBlockTile(stem)
+        ? blockTileSampler(sampler.address)
+        : sampler,
   );
 }
 

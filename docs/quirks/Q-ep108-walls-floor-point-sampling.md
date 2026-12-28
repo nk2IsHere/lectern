@@ -15,4 +15,8 @@ The camera's small turns step every third frame, so their texels jump at each st
 Wine harness from a debug start (darker than a played path): the exe's frames show the same stepped shimmer there (mean |Δ| 2.0 % of the region's luminance per step, the port's 3.3 %).
 
 **Patch idea.**
-Filtered (linear or anisotropic) sampling for oblique world textures, as an option.
+Done in Original Game Fixes for texels that are smaller than a pixel ([look](../areas/look.md) "Corrections of the
+original games"). The ground of wide shots has no line at the change of the mip level and does not shimmer, such as in the
+desert of Ep107 and in Beacon Town. The floor and the hay of this shot are nearer. Their texels are larger than a pixel at
+1920 by 1080, and they still step with the camera. Edges as wide as a pixel between these texels, which need a longer read
+in the main programs, lowered the change from frame to frame by 3 % and are left out.
