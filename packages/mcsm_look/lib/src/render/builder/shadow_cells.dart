@@ -35,7 +35,8 @@ final _frames = Expando<ShadowCells>('s2 shadow cells');
 /// light's cascades (level 0, a layer each; cells past the count given
 /// back), then each listed point or spot light with a per-light shadow and
 /// casters in list order, at the level its resolution asks for
-/// (localShadowResolution). [formats/s2/lighting.md]
+/// (localShadowResolution). With the corrections of the original games all of
+/// them get a cell ([fitShadows]). [formats/s2/lighting.md]
 ShadowCells shadowCells(BuildFrame f) => _frames[f] ??= _allocate(f);
 
 /// [_allocate]'s set of the names of the frame's agents with the agents that
@@ -45,6 +46,36 @@ final _aliveOf = KeptList<SceneAgent>();
 
 /// Each key light's cascade cell names, made once.
 final _cascadeNames = <String, List<String>>{};
+
+/// The lights of the frame that ask for a shadow of their own, the texels that
+/// each asks for and its level in the atlas.
+final _wanted = <EnvLight>[];
+final _sizes = <int>[], _levels = <int>[];
+
+/// Makes the [levels] of the shadows that ask for [sizes] texels coarser until
+/// all of them fit into [layers] layers, for the corrections of the original
+/// games. The game gives the lights past the last layer no shadow, and such a
+/// shadow snaps in when another light leaves the view. The shadow that loses the
+/// least of the texels it asks for goes first, of equal ones the last.
+void fitShadows(List<int> sizes, List<int> levels, {required int layers}) {
+  var free = layers * 16;
+  for (var i = 0; i < levels.length; i++) {
+    free -= 16 >> levels[i] * 2;
+  }
+  while (free < 0) {
+    var next = -1, least = double.infinity;
+    for (var i = 0; i < levels.length; i++) {
+      final lost = (sizes[i] << levels[i]).toDouble();
+      if (levels[i] < 2 && lost <= least) {
+        next = i;
+        least = lost;
+      }
+    }
+    if (next < 0) return;
+    final cells = 16 >> levels[next]++ * 2;
+    free += cells - cells ~/ 4;
+  }
+}
 
 ShadowCells _allocate(BuildFrame f) {
   final alive = _alive;
@@ -88,21 +119,36 @@ ShadowCells _allocate(BuildFrame f) {
     }
     break;
   }
-  final local = <(EnvLight, AtlasCell)>[];
+  final wanted = _wanted..clear();
+  final sizes = _sizes..clear();
+  final levels = _levels..clear();
   for (final rec in f.lights.records) {
     final l = rec.light;
     if (!castsLocalShadow(l)) continue;
     if (localCasters(f, l).isEmpty) continue;
-    final level = atlas.levelFor(
-      localShadowResolution(
-        spot: l.type == LightType.spot,
-        radius: l.radius,
-        outerAngle: l.outerAngle,
-        quality: l.shadowQuality,
-      ),
+    final size = localShadowResolution(
+      spot: l.type == LightType.spot,
+      radius: l.radius,
+      outerAngle: l.outerAngle,
+      quality: l.shadowQuality,
     );
-    final cell = atlas.cell(l.name);
-    if (atlas.allocate(cell, level) > 0) local.add((l, cell));
+    wanted.add(l);
+    sizes.add(size);
+    levels.add(atlas.levelFor(size));
+  }
+  if (f.fixes) {
+    fitShadows(sizes, levels, layers: atlas.layers - cascades.length);
+  }
+  final local = <(EnvLight, AtlasCell)>[];
+  for (var i = 0; i < wanted.length; i++) {
+    final cell = atlas.cell(wanted[i].name);
+    var side = atlas.allocate(cell, levels[i]);
+    // Cells of earlier frames can lie apart from each other, thus a whole layer
+    // may be missing where the sum fits.
+    while (f.fixes && side == 0 && levels[i] < 2) {
+      side = atlas.allocate(cell, ++levels[i]);
+    }
+    if (side > 0) local.add((wanted[i], cell));
   }
   return ShadowCells(key, dir, rotation, cascades, local);
 }

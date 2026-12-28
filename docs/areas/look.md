@@ -400,6 +400,12 @@ whether it applies. It is false without the player's mods, and the plans are the
   mip level. Each square then has one shade, and the texels are as large as those of the other figures. A linear filter
   blurs the shapes too. The mask of the glowing eyes keeps its first level.
 
+- **A full shadow atlas** (`fitShadows` in `builder/shadow_cells.dart`). The atlas of S2 has 16 layers. A frame whose
+  lights ask for more gives the last ones in its list no shadow, and their shadows snap in when other lights leave the
+  view. With the corrections the shadows that ask for the fewest texels take a quarter or a sixteenth of a layer until
+  all of them fit. The atlas keeps its size. A light that gets its whole layer back has a sharper shadow from then on.
+  Not measured: the time that the shadows beyond the sixteenth take. The entrance to the third ride has up to four.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

@@ -51,6 +51,7 @@ export 'src/render/builder/mesh_draws.dart';
 export 'src/render/builder/mesh_resources.dart';
 export 'src/render/builder/particle_draws.dart';
 export 'src/render/builder/particle_state.dart';
+export 'src/render/builder/shadow_cells.dart' show fitShadows;
 export 'src/render/builder/slice_assets.dart';
 export 'src/render/builder/texture_filter.dart'
     show correctedSampler, isBlockTile;

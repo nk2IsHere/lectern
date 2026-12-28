@@ -10,11 +10,11 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
-/// The draws of the main pass of Season Two's first town.
-List<DrawPlan> _town(String slice) {
+/// The plan [time] seconds after the [script] of [slice] starts with [command].
+FramePlan _plan(String slice, String script, String command, double time) {
   final g = GameSession(slice, timeSeed: fixedTimeSeed, log: (_) {})
     ..controls.focused = true;
-  g.bootDebugEntry(g.bootEpisodeSet, 'BeaconTown', '');
+  g.bootDebugEntry(g.bootEpisodeSet, script, command);
   String? shown() => firstDrawn3dScene(g.runtime.slice, [
     for (final s in g.scenes.active)
       (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
@@ -37,15 +37,17 @@ List<DrawPlan> _town(String slice) {
     step: 1 / 30,
   );
   final builder = EffectPasses(ShaderIndex.load(slice)!);
-  while (g.clock < 2) {
+  while (g.clock < time) {
     g.tick();
   }
-  final plan = builder.build(source..scene = shown())!;
-  return plan.passes
-      .whereType<RenderPassPlan>()
-      .firstWhere((p) => p.name == 'main')
-      .allDraws
-      .toList();
+  return builder.build(source..scene = shown())!;
+}
+
+/// Turns Original Game Fixes on until the test ends.
+void _correct() {
+  final mods = Directory.systemTemp.createTempSync('mods');
+  addTearDown(() => mods.deleteSync(recursive: true));
+  PlayerMods.root = mods.path;
 }
 
 void main() {
@@ -56,9 +58,11 @@ void main() {
     // The samplers with the mean of small texels and the hard edges of large
     // ones, which no texture of the game asks for.
     int tiles() => [
-      for (final d in _town(slice))
-        for (final s in d.pixelResources.samplers.values)
-          if (s.minLinear && !s.magLinear) s,
+      for (final p in _plan(slice, 'BeaconTown', '', 2).passes)
+        if (p is RenderPassPlan && p.name == 'main')
+          for (final d in p.allDraws)
+            for (final s in d.pixelResources.samplers.values)
+              if (s.minLinear && !s.magLinear) s,
     ].length;
 
     test('have the filter of the game without the corrections', () {
@@ -66,10 +70,28 @@ void main() {
     });
 
     test('of blocks are smooth far away with the corrections', () {
-      final mods = Directory.systemTemp.createTempSync('mods');
-      addTearDown(() => mods.deleteSync(recursive: true));
-      PlayerMods.root = mods.path;
+      _correct();
       expect(tiles(), greaterThan(20));
     });
   }, skip: SliceOverlays.playable(slice) ? false : 'no slice');
+
+  final ride = convertedSlice('ep202_male', season: 's2');
+  group('the lamps of the entrance to the ride', () {
+    // The lamps whose shadows the frame draws.
+    int shadows() => _plan(
+      ride,
+      'WonderlandRideC',
+      'LogicSet( "2 - Chose Lukas", true );',
+      8.2,
+    ).passes.where((p) => p.name.startsWith('localShadow ')).length;
+
+    test('share the sixteen layers without the corrections', () {
+      expect(shadows(), 16);
+    });
+
+    test('all have a shadow with the corrections', () {
+      _correct();
+      expect(shadows(), 19);
+    });
+  }, skip: SliceOverlays.playable(ride) ? false : 'no slice');
 }

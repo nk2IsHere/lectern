@@ -25,4 +25,5 @@ The side-by-side is `$MCSM_DATA/evidence/spire/rc_snap307.png`, with the exe fra
 The port pops it whether or not local shadows are kept across frames (`rt/d1off_run`, every pass recorded).
 
 **Patch idea.**
-A mod could give the atlas more layers, or let the lights past the capacity take quarter cells (level 1).
+Done in Original Game Fixes ([look](../areas/look.md) "Corrections of the original games"). Every light has a shadow, and
+where the atlas is full the smallest ones take a quarter of a layer. More layers would take 8 MB of memory each.
