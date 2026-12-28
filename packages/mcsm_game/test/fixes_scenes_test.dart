@@ -28,10 +28,10 @@ void main() {
   }
 
   setUp(() {
-    h = Harness();
+    h = Harness()..bindMods();
     h.run('''
       ticks = {}
-      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end }
+      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end, Require = requireOf("fixes") }
       function tick() for _, f in ipairs(ticks) do f() end end
       function AgentGetName(a) return a.name end
     ''');
@@ -134,12 +134,20 @@ void main() {
 
   test('the courtyard of the storm has its bridge where the scene has it', () {
     h.run('''
-      agents = { obj_bridgeEllieCourtyardC = { ["Scene: Location Info"] = "sunk", other = 1 } }
       function AgentExists(a) return agents[a] ~= nil end
       function AgentGetRuntimeProperties(a) return agents[a] end
       function PropertyRemove(p, k) p[k] = nil end
-      function LogicGet() return member end
+      -- The logic of a new part of the episode is there after the scene.
+      function LogicGet() return logic.member end
+      function Game_NewScene() logic = { member = member } end
+      function Game_SetSceneDialog(dialog) rec(dialog) end
       function EllieCourtyard()
+        logic = nil
+        agents = { obj_bridgeEllieCourtyardC = { ["Scene: Location Info"] = "sunk", other = 1 } }
+        Game_NewScene()
+        if LogicGet("2 - Recently Recruited Member") == "ellie" then
+          Game_SetSceneDialog("env_ellieCourtyard_witherstorm.dlog")
+        end
         local c = agents.obj_bridgeEllieCourtyardC
         rec(tostring(c["Scene: Location Info"]), c.other)
       end
@@ -147,7 +155,7 @@ void main() {
     fix('s1/scripts/EllieCourtyard.lua');
     expect(
       run('member = "" EllieCourtyard() member = "ellie" EllieCourtyard()'),
-      ['sunk 1', 'nil 1'],
+      ['sunk 1', 'env_ellieCourtyard_witherstorm.dlog', 'nil 1'],
     );
   });
 }

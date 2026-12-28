@@ -2,6 +2,7 @@
 -- begins over it takes the subtitle, and the choice then cuts both off (Q-dialog-choice-cuts-overlapping-lines,
 -- Q-ep106-tipped-arrows-line-cut).
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 -- The most lines that a choice waits for, the one with the subtitle and the next. Some idle talk goes on for a minute,
 -- each line over the end of the one before, and the player wants the answer to the choice.
@@ -15,23 +16,31 @@ local asked = 0
 
 local current, onCreate, onDestroy = Subtitle_GetCurrentID, Subtitle_OnCreate, Subtitle_OnDestroy
 
-_G.Subtitle_OnCreate = function(id, ...)
+local begins = guard(function(id)
   alive[id] = SubtitleGetDlgInstanceID(id)
   if waits and count < most and alive[id] == waits[first] then
     waits[id] = alive[id]
     count = count + 1
   end
+end)
+
+local ends = guard(function(id)
+  alive[id] = nil
+end)
+
+_G.Subtitle_OnCreate = function(id, ...)
+  begins(id)
   return onCreate(id, ...)
 end
 
 _G.Subtitle_OnDestroy = function(id, ...)
-  alive[id] = nil
+  ends(id)
   return onDestroy(id, ...)
 end
 
 -- The game holds a choice while this gives the line that it had as the choice was taken.
-_G.Subtitle_GetCurrentID = function()
-  local now, id = GetTotalTime(), current()
+local awaited = guard(function(id)
+  local now = GetTotalTime()
   if waits and now - asked < pause then
     asked = now
     for line in pairs(waits) do
@@ -47,4 +56,9 @@ _G.Subtitle_GetCurrentID = function()
     waits, first, count = { [id] = alive[id] }, id, 1
   end
   return id
+end)
+
+_G.Subtitle_GetCurrentID = function()
+  local id = current()
+  return awaited(id) or id
 end

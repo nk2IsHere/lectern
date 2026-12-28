@@ -28,10 +28,10 @@ void main() {
   }
 
   setUp(() {
-    h = Harness();
+    h = Harness()..bindMods();
     h.run('''
       ticks, now = {}, 0
-      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end }
+      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end, Require = requireOf("fixes") }
       function tick(seconds)
         now = now + (seconds or 0)
         for _, f in ipairs(ticks) do f() end

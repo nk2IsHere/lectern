@@ -1,5 +1,6 @@
 -- Two corrections of the names and the verbs at the pointer in Season Two.
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 local noun = "ui_reticle_textNoun"
 local verbs = { "ui_reticle_icon1", "ui_reticle_icon2", "ui_reticle_icon3", "ui_reticle_icon4" }
@@ -11,7 +12,7 @@ local bare = false
 -- The box behind the name of an object goes with the name. The chore that hides a name fades its text alone, and the
 -- one that hides the box is often stopped in its first frame as the pointer runs along an edge
 -- (Q-ui-reticle-empty-noun-box).
-local function keepBox()
+local keepBox = guard(function()
   if not AgentExists(noun) then
     bare = false
     return
@@ -27,11 +28,11 @@ local function keepBox()
     end
     bare = false
   end
-end
+end)
 
 -- A single verb is lit from the start, as a click on its object runs it. The game lights it only under the pointer
 -- (Q-ui-s2-highlight-under-pointer).
-local function lightSingle()
+local lightSingle = guard(function()
   if not Input_UseCursor() or Reticle_IsCombatMode() or not Reticle_GetSelectedAgent() then
     return
   end
@@ -61,7 +62,7 @@ local function lightSingle()
     local share = math.min(math.max(-low.x, high.x) / most, 1)
     ChoreGoToPauseAndKill("ui_reticle_verbBackingLength", share, "default", single)
   end
-end
+end)
 
 local postUpdate = EnginePostUpdate
 _G.EnginePostUpdate = function(...)

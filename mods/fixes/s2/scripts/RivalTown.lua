@@ -3,6 +3,9 @@
 -- town. When Jesse stands on the same piece of ground it moves him to the
 -- nearest open one, 2.5 m away in the middle of a shot. Here the ground on
 -- which he stands stays open.
+local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
+
 local kBoxes = "adv_rivalTown.wbox"
 local mThread
 
@@ -10,7 +13,7 @@ local function OnGround()
   return WalkBoxesValidatePosition(kBoxes, AgentGetWorldPos("Jesse"))
 end
 
-local function CloseGround()
+local CloseGround = guard(function()
   WalkBoxesEnableAll(kBoxes)
   local bStood = OnGround()
   WalkBoxesDisableAreaAroundAgent(kBoxes, "Petra", 0.1)
@@ -18,7 +21,7 @@ local function CloseGround()
   if bStood and not OnGround() then
     WalkBoxesEnableAll(kBoxes)
   end
-end
+end)
 
 local function Monitor()
   local elapsedTime = 0
@@ -33,7 +36,7 @@ local function Monitor()
 end
 
 -- The game means this for free walk alone but runs it in cutscenes too.
-local function OnPostUpdate()
+local OnPostUpdate = guard(function()
   if Game_GetMode() ~= eModeNavigate or OnGround() then
     return
   end
@@ -41,7 +44,7 @@ local function OnPostUpdate()
   if pos then
     AgentSetWorldPos("Jesse", pos)
   end
-end
+end)
 
 _G.RivalTown_MonitorWalkboxes = function(bEnable)
   if bEnable then
@@ -49,7 +52,10 @@ _G.RivalTown_MonitorWalkboxes = function(bEnable)
     mThread = ThreadStart(Monitor)
   else
     Callback_OnPostUpdate:Remove(OnPostUpdate)
-    ThreadKill(mThread)
+    if mThread then
+      ThreadKill(mThread)
+      mThread = nil
+    end
     WalkBoxesEnableAll(kBoxes)
   end
 end

@@ -2,6 +2,7 @@
 -- chore puts it, and on another lane of a chase that place can be at the edge of the frame or beyond it
 -- (Q-ep106-canyon-qte-offscreen-prompt).
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 -- Half the size of a prompt at the scale 1, with the ring of its timer, and the space to the edge as a share of the
 -- frame.
@@ -77,20 +78,24 @@ for name, before in pairs{
   QTE_UI_ShowFailure = answered,
   QTE_UI_DoTimedButtonSuccess = answered,
 } do
-  local call = _G[name]
+  local call, added = _G[name], guard(before)
   _G[name] = function(...)
-    before(...)
+    added(...)
     return call(...)
   end
 end
 
 -- The last callbacks of the frame move the camera, thus the prompts follow them.
-local postUpdate = EnginePostUpdate
-_G.EnginePostUpdate = function(...)
-  postUpdate(...)
+local update = guard(function()
   for name, prompt in pairs(shown) do
     if not keepInside(name, prompt) then
       shown[name] = nil
     end
   end
+end)
+
+local postUpdate = EnginePostUpdate
+_G.EnginePostUpdate = function(...)
+  postUpdate(...)
+  update()
 end

@@ -2,6 +2,7 @@
 -- carries there. Nothing uses the two items. The crafting table and the free build get an inventory without them, as each
 -- item of it can be placed there.
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 local logic, label = "logic_inventory", "ui_inventory_text"
 local tools = {
@@ -14,15 +15,15 @@ local order = { "Inventory - Diamond Pickaxe", "Inventory - Diamond Sword" }
 local held, opening, full = false, false, false
 
 -- The inventory has ten icons, and the things that Jesse finds come first.
-Callback_OnInventoryRefresh:Add(function(items)
+Callback_OnInventoryRefresh:Add(guard(function(items)
   if #items > 10 then
     full = true
   elseif #items <= 10 - #order then
     full = false
   end
-end)
+end))
 
-local function hold(on)
+local hold = guard(function(on)
   if held == on then return end
   held = on
   for _, key in ipairs(order) do
@@ -36,10 +37,10 @@ local function hold(on)
       Inventory_RemoveItem(key, 1)
     end
   end
-end
+end)
 
 -- The episode has no lines for the two names, and an agent without a line shows its own text.
-local function onLabel(_, node)
+local onLabel = guard(function(_, node)
   local tool = tools[node]
   local props = AgentGetRuntimeProperties(label)
   if tool then
@@ -47,7 +48,7 @@ local function onLabel(_, node)
   elseif PropertyExists(props, kText) then
     PropertyRemove(props, kText)
   end
-end
+end)
 
 local enter = Crafting_Enter
 _G.Crafting_Enter = function(...)

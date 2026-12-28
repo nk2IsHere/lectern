@@ -1,5 +1,6 @@
 -- Corrections of the free build of Season Two.
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 -- The Exit button of the free build answers the pointer. The game highlights the buttons of the inventory alone
 -- (Q-ep205-freebuild-exit-no-highlight). While the tutorial asks for the button, it draws the eye by growing and
@@ -15,30 +16,31 @@ local pointed, asked = false, 0
 
 local rollOn, rollOff = Build_OnRollOn, Build_OnRollOff
 
-local function isExit(event)
-  return event.agent and AgentGetName(event.agent) == button
-end
+local point = guard(function(event, on)
+  if event.agent and AgentGetName(event.agent) == button then
+    pointed = on and not Input_UseTouch()
+  end
+end)
 
 _G.Build_OnRollOn = function(event, ...)
-  if isExit(event) and not Input_UseTouch() then
-    pointed = true
-  end
+  point(event, true)
   return rollOn(event, ...)
 end
 
 _G.Build_OnRollOff = function(event, ...)
-  if isExit(event) then
-    pointed = false
-  end
+  point(event, false)
   return rollOff(event, ...)
 end
 
 if Notification_ShowTutorial then
   local show = Notification_ShowTutorial
-  _G.Notification_ShowTutorial = function(name, delay, ...)
+  local note = guard(function(name, delay)
     if name == tutorial then
       asked = GetTotalTime() + (delay or 0) + shows
     end
+  end)
+  _G.Notification_ShowTutorial = function(name, delay, ...)
+    note(name, delay)
     return show(name, delay, ...)
   end
 end
@@ -69,9 +71,12 @@ end)
 
 -- A build is finished only while it is open. A Continue behind the finished statue of Ep202's ride loads its blocks,
 -- and the game takes that for a build that the player finishes (Q-ep202-statue-continue-script-error).
+local isOpen = guard(function()
+  return Game_ModeIsOnStack(eModeFreeBuild) == true
+end)
 local complete = Build_OnComplete
 _G.Build_OnComplete = function(...)
-  if Game_ModeIsOnStack(eModeFreeBuild) then
+  if isOpen() ~= false then
     return complete(...)
   end
 end
@@ -101,7 +106,7 @@ local function hideBlocks(build)
   end
 end
 
-EngineAddOnAgentSetupCallback(function(agent)
+EngineAddOnAgentSetupCallback(guard(function(agent)
   if PropertyHasGlobal(agent.mProps, "freeBuild.prop") then
     local build = { hidden = false, new = true }
     builds[AgentGetName(agent)] = build
@@ -109,7 +114,7 @@ EngineAddOnAgentSetupCallback(function(agent)
       build.new = true
     end)
   end
-end)
+end))
 
 Mod.EveryTick(function()
   for name, build in pairs(builds) do

@@ -27,19 +27,11 @@ void main() {
   }
 
   setUp(() {
-    h = Harness();
-    h.run('files = {}');
-    for (final f in Directory('${mcsmRepo()}/mods/extras').listSync()) {
-      if (f is! File || !f.path.endsWith('.lua')) continue;
-      h.vm.globals.set('source', f.readAsStringSync());
-      h.run('files["${f.uri.pathSegments.last}"] = source');
-    }
+    h = Harness()..bindMods();
     h.run('''
       options, ticks = {}, {}
       Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end,
-        Require = function(name)
-          return assert(load(files[name], "=" .. name))(nil, Mod)
-        end,
+        Require = requireOf("extras"),
         Option = function(id) return options[id] == true end }
       function tick() for _, f in ipairs(ticks) do f() end end
       function EngineAddOnAgentSetupCallback(f) setup = f end

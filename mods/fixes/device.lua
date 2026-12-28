@@ -2,6 +2,7 @@
 -- as the prompt shows and keeps it, also after the player went over to the other device
 -- (Q-input-struggle-prompt-fixed-at-start).
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 -- The prompt that each quick time event shows, and whether it is one with a ring that runs out.
 local shown = {}
@@ -10,10 +11,10 @@ local cursor -- True while the prompts are those of the keyboard and the mouse
 local names = { a = "Down", b = "Right", x = "Left", y = "Up" }
 
 local function wrap(name, before)
-  local call = _G[name]
+  local call, added = _G[name], guard(before)
   if call then
     _G[name] = function(qte, ...)
-      before(qte, ...)
+      added(qte, ...)
       return call(qte, ...)
     end
   end
@@ -38,7 +39,7 @@ wrap("QTE_UI_ShowFailure", drop)
 wrap("QTE_UI_DoTimedButtonSuccess", drop)
 wrap("QTE_UI_Reset", drop)
 
-Callback_OnSetInputMode:Add(function(useCursor)
+Callback_OnSetInputMode:Add(guard(function(useCursor)
   if useCursor == cursor then
     return
   end
@@ -60,4 +61,4 @@ Callback_OnSetInputMode:Add(function(useCursor)
       end
     end
   end
-end)
+end))
