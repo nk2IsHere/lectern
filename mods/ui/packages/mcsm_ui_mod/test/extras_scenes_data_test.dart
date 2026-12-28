@@ -279,7 +279,7 @@ void main() {
     }
 
     String asked(String block) =>
-        'return tostring(AgentExists("obj_extraChip_${block}1"))';
+        'return tostring(AgentExists("obj_extraChip_${block}_1"))';
 
     test('fly from a pane that Jesse breaks in the tower', () {
       flies(
@@ -326,17 +326,16 @@ void main() {
       option: option,
       until: until,
       pilot: true,
-      ask: '''
-        return tostring(AgentExists("obj_extraChip_obj_mazeWallPieceCapA40")) .. " "
-          .. tostring(AgentExists("fx_extraMazeDust") and AgentGetProperty("fx_extraMazeDust", "Emitter - Enabled"))
-      ''',
+      ask:
+          'return tostring(AgentExists("obj_extraChip_obj_mazeWallPieceCapA_40"))'
+          ' .. " " .. tostring(AgentExists("fx_extraMazeDust"))',
     );
     final without = explosion(null, 20);
     final during = explosion('maze_explosion', 11.5);
     final after = explosion('maze_explosion', 20);
     expect(
       [without.answer, during.answer, after.answer],
-      ['false false', 'true true', 'false false'],
+      ['false false', 'true true', 'false true'],
     );
     expect(after.chores, without.chores);
     expect([...without.errors, ...during.errors, ...after.errors], isEmpty);

@@ -170,8 +170,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     which are in no other scene). The bursts of the spider creepers in Ep203's maze do not take such values in the
     player. Their agents own the bursts, and the scene hides these agents a hundredth of a second after it turns the
     bursts on, which is the likely reason [INF].
-  - `maze_explosion.lua` lets 40 stones fall from the hole that the spider creepers blow into the wall of Ep203's maze,
-    with the copies of `chips.lua`, and makes two emitters of `fx_dustPuff.prop` in front of it for eight seconds.
+  - `maze_explosion.lua` adds to the hole that the spider creepers blow into the wall of Ep203's maze. Stones and a
+    trickle of small bits are copies of a block of cobblestone, as in `chips.lua`. The dust is two emitters of the
+    game's props. They take the dim light of the maze, so their colour is strong.
+  - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
+    of the headset starts and as its lamps go on.
   - `chips.lua` makes small copies of a block that breaks, which fall and are gone in less than a second. A copy has the
     texture of its block and the light of the place. The game's emitters of chips have neither, and Season 1 draws only
     those that a scene has from its start. The chips do not use the game's random numbers. The game has chips of its own
