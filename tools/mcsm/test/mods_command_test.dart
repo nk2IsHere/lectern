@@ -52,7 +52,7 @@ void main() {
     for (final s in ['s1', 's2']) {
       write('game/$s/metadata.yml', '');
     }
-    expect(await check('${mcsmRepo()}/mods/examples/dialog_log'), (
+    expect(await check('${mcsmRepo()}/mods/dialog_log'), (
       0,
       'dialog_log: Dialog Log 2.0 passes every check\n',
     ));

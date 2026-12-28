@@ -190,6 +190,7 @@ List<Object?>? _playthroughs(ScriptLibrary l, int season) {
               'episode': ?id(s.project),
               'date': s.date,
               'mods': s.mods,
+              'picture': ScriptLibrary.previewName(season, slot, s.serial),
             },
         ],
       },
@@ -237,7 +238,7 @@ List<Object?>? _story(ScriptLibrary l, LibraryEpisode e, String? slot) {
     return {
       'save': n,
       if (File(saves![n]!.preview).existsSync())
-        'picture': ScriptLibrary.previewName(slot!, n),
+        'picture': ScriptLibrary.previewName(e.entry.season, slot!, n),
     };
   }
 

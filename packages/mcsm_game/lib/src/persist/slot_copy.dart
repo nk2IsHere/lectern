@@ -50,6 +50,10 @@ typedef SlotSave = ({int serial, String? bundle, String preview});
 Directory _keptDir(String dir, String slot) =>
     Directory('$dir/kept/${slotStem(slot)}');
 
+/// The preview of the kept save number [save] of [slot].
+String keptPreview(String dir, String slot, int save) =>
+    '${_keptDir(dir, slot).path}/$save.png';
+
 /// The saves of the playthrough [slot] in the store [dir] by their numbers,
 /// the slot's own and the kept ones.
 Map<int, SlotSave> slotSaves(String dir, String slot) {
@@ -61,7 +65,7 @@ Map<int, SlotSave> slotSaves(String dir, String slot) {
         f.uri.pathSegments.last.replaceFirst('.json.gz', ''),
       );
       if (n == null) continue;
-      out[n] = (serial: n, bundle: null, preview: '${kept.path}/$n.png');
+      out[n] = (serial: n, bundle: null, preview: keptPreview(dir, slot, n));
     }
   }
   final own = slotNames(slot);

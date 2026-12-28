@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// The episode of the chart, another one for a trial.
 final _episode = Platform.environment['FLOW_EPISODE'] ?? 'ep201';
 final _slice = convertedSlice(_episode, season: 's${_episode[2]}');
-const _mod = '../../mods/examples/flowchart';
+const _mod = '../../mods/flowchart';
 
 /// The chapters of the chart, or those of another file for a trial.
 final _chapters =

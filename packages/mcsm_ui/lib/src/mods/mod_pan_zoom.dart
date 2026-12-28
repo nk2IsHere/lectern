@@ -117,10 +117,19 @@ class ModPanZoomState extends State<ModPanZoom>
     _at = _inside(at);
   });
 
-  Offset _inside(Offset p) => Offset(
-    p.dx.clamp(0, math.max(0, widget.width)),
-    p.dy.clamp(0, math.max(0, widget.height)),
-  );
+  /// [p] moved so that the view does not go past the content. Content that is
+  /// smaller than the view stands in its middle.
+  Offset _inside(Offset p) {
+    double along(double at, double size, double view) {
+      final half = view / 2 / _scale;
+      return size <= 2 * half ? size / 2 : at.clamp(half, size - half);
+    }
+
+    return Offset(
+      along(p.dx, widget.width, _view.width),
+      along(p.dy, widget.height, _view.height),
+    );
+  }
 
   void _glided() => setState(
     () => _at = Offset.lerp(
@@ -190,7 +199,10 @@ class ModPanZoomState extends State<ModPanZoom>
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
-      _view = c.biggest;
+      if (_view != c.biggest) {
+        _view = c.biggest;
+        _at = _inside(_at);
+      }
       return ModPointerArea(
         scrolls: true,
         child: Listener(

@@ -1,5 +1,5 @@
 // Writes the first version of an episode's chapter file for the flowchart
-// (mods/examples/flowchart/story). A person then corrects the titles, the
+// (mods/flowchart/story). A person then corrects the titles, the
 // splits and the order. The corrected file is the source from there on.
 // Usage: --help.
 import 'dart:io';
@@ -13,7 +13,7 @@ their scenes. The titles are the names of the scene scripts.
 
 dart run tool/story_chapters.dart <episode>... [--out=<folder>] [--force]
 
---out: the folder of the files (default ../../mods/examples/flowchart/story).
+--out: the folder of the files (default ../../mods/flowchart/story).
 --force: writes over an existing file and loses the corrections made in it.
 ''';
 
@@ -29,7 +29,7 @@ void main(List<String> args) {
   final out = args
       .where((a) => a.startsWith('--out='))
       .map((a) => a.substring(6))
-      .followedBy(['../../mods/examples/flowchart/story'])
+      .followedBy(['../../mods/flowchart/story'])
       .first;
   final files = {for (final e in episodes) e: File('$out/$e.lua')};
   final kept = files.values.where((f) => f.existsSync());

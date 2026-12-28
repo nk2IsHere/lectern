@@ -61,16 +61,20 @@ void main() {
     title: 'Title $n',
   );
 
-  MenuSave save(String bundle, {String slot = 'saveslot1.bundle', int n = 1}) =>
-      MenuSave(
-        bundle: bundle,
-        slot: slot,
-        episode: n,
-        date: '2026-12-0$n',
-        project: 'Minecraft20$n',
-        serial: n,
-        mods: const ['Play Time'],
-      );
+  MenuSave save(
+    String bundle, {
+    String slot = 'saveslot1.bundle',
+    int n = 1,
+    int? serial,
+  }) => MenuSave(
+    bundle: bundle,
+    slot: slot,
+    episode: n,
+    date: '2026-12-0$n',
+    project: 'Minecraft20$n',
+    serial: serial ?? n,
+    mods: const ['Play Time'],
+  );
 
   /// Gives the lists as the main menu does. `saveslot1` is a male Jesse who
   /// finished episode 1, `saveslot10` a female one without an end.
@@ -83,7 +87,7 @@ void main() {
           prefs: const {},
           saves: [
             save('_saveslot1_autosave.bundle', n: 2),
-            save('_saveslot1_checkpoint1.bundle'),
+            save('_saveslot1_checkpoint1.bundle', serial: 12),
             save('_saveslot10_autosave.bundle', slot: 'saveslot10.bundle'),
           ],
           choices: const [
@@ -336,13 +340,13 @@ end)
         'reading',
         '1 env_one#$choice 1 env_later truefalse',
         'nil nil',
-        '12 save/saveslot1/12',
+        '12 save/2/saveslot1/12',
       ]);
       expect(
-        scripts.library.previewOf('save/saveslot1/12')?.path,
+        scripts.library.previewOf('save/2/saveslot1/12')?.path,
         '$root/store/previews/_saveslot1_checkpoint1.bundle.png',
       );
-      expect(scripts.library.previewOf('save/saveslot1/13'), isNull);
+      expect(scripts.library.previewOf('save/2/saveslot1/13'), isNull);
       expect(scripts.library.previewOf('../secret'), isNull);
 
       // A copy of the playthrough starts from that save.

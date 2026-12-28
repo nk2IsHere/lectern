@@ -47,7 +47,7 @@ void main() {
 
   void example() {
     const id = 'dialog_log';
-    final from = Directory('$repo/mods/examples/$id');
+    final from = Directory('$repo/mods/$id');
     for (final e in from.listSync(recursive: true).whereType<File>()) {
       write(
         id,

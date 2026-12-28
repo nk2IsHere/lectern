@@ -1,0 +1,65 @@
+import core;
+import lectern;
+
+// The playthroughs with the episodes that each has begun, each with the picture of its latest save.
+widget root = Stack(children: [
+  SizedBoxExpand(child: Panel(color: 0xA00C0C10, padding: [0.0])),
+  Positioned(start: 72, top: 48, child: Text(text: "Flowchart", style: "title")),
+  Positioned(start: 72, top: 170, child: Text(text: data.note.text, style: "body")),
+  Positioned(start: 72, top: 160, end: 72, bottom: 120, child: ListView(fade: 40, children: [
+    ...for r in data.rows:
+      Playthrough(r: r),
+  ])),
+  Positioned(start: 72, bottom: 48, child: Legend(entries: [
+    { label: "Open", input: "press" },
+    { label: "Back", input: "back" },
+  ])),
+]);
+
+widget Playthrough = Padding(padding: [0, 0, 0, 36], child: Column(
+  crossAxisAlignment: "start",
+  children: [
+    Text(text: args.r.title, style: "header"),
+    SizedBox(height: 14),
+    Wrap(spacing: 20, runSpacing: 20, children: [
+      Cell(on: args.r.h1, number: args.r.n1, name: args.r.e1, title: args.r.t1, state: args.r.s1, picture: args.r.p1, first: args.r.f1,
+        press: event "e1" { item: args.r.id }),
+      Cell(on: args.r.h2, number: args.r.n2, name: args.r.e2, title: args.r.t2, state: args.r.s2, picture: args.r.p2, first: args.r.f2,
+        press: event "e2" { item: args.r.id }),
+      Cell(on: args.r.h3, number: args.r.n3, name: args.r.e3, title: args.r.t3, state: args.r.s3, picture: args.r.p3, first: args.r.f3,
+        press: event "e3" { item: args.r.id }),
+      Cell(on: args.r.h4, number: args.r.n4, name: args.r.e4, title: args.r.t4, state: args.r.s4, picture: args.r.p4, first: args.r.f4,
+        press: event "e4" { item: args.r.id }),
+      Cell(on: args.r.h5, number: args.r.n5, name: args.r.e5, title: args.r.t5, state: args.r.s5, picture: args.r.p5, first: args.r.f5,
+        press: event "e5" { item: args.r.id }),
+      Cell(on: args.r.h6, number: args.r.n6, name: args.r.e6, title: args.r.t6, state: args.r.s6, picture: args.r.p6, first: args.r.f6,
+        press: event "e6" { item: args.r.id }),
+      Cell(on: args.r.h7, number: args.r.n7, name: args.r.e7, title: args.r.t7, state: args.r.s7, picture: args.r.p7, first: args.r.f7,
+        press: event "e7" { item: args.r.id }),
+      Cell(on: args.r.h8, number: args.r.n8, name: args.r.e8, title: args.r.t8, state: args.r.s8, picture: args.r.p8, first: args.r.f8,
+        press: event "e8" { item: args.r.id }),
+    ]),
+  ],
+));
+
+widget Cell = switch args.on {
+  true: Button(width: 424, height: 262, color: "#50ffffff", autofocus: args.first, onPress: args.press, child: Center(child:
+    SizedBox(width: 400, height: 238, child: Stack(children: [
+      Positioned(start: 0, end: 0, top: 34, child: Center(child:
+        Text(text: args.number, style: "title", scale: 1.1, color: 0x90FFFFFF))),
+      Picture(name: args.picture, width: 400, height: 238, fit: "cover"),
+      Positioned(start: 0, end: 0, bottom: 0, child: Panel(color: 0xC80C0C10, height: 78, padding: [16, 8], child: Column(
+        crossAxisAlignment: "start",
+        children: [
+          Text(text: args.title, style: "label", scale: 0.8, width: 368, maxLines: 1),
+          Row(children: [
+            Text(text: args.name, style: "body", scale: 0.78, color: 0xFFCCCCCC),
+            Spacer(),
+            Text(text: args.state, style: "body", scale: 0.78, color: 0xFFFFD866),
+          ]),
+        ],
+      ))),
+    ])),
+  )),
+  default: SizedBoxShrink(),
+};

@@ -15,6 +15,7 @@ import 'package:mcsm_game/mcsm_game.dart'
         StoryEpisode,
         StoryRun,
         UserStore,
+        keptPreview,
         slotLogName,
         slotSaves,
         slotStem;
@@ -285,18 +286,31 @@ final class ScriptLibrary {
     );
   }
 
-  /// The name for the widget `Picture` of the preview of [slot]'s save number
-  /// [save], and the file of such a name, or null for another name.
-  static String previewName(String slot, int save) =>
-      'save/${slotStem(slot)}/$save';
+  /// The name for the widget `Picture` of the preview of the save number
+  /// [save] of [season]'s playthrough [slot].
+  static String previewName(int season, String slot, int save) =>
+      'save/$season/${slotStem(slot)}/$save';
 
+  /// The file of a name that [previewName] made, or null for another name and
+  /// for a save without a preview.
   File? previewOf(String name) {
-    final m = RegExp(r'^save/(saveslot\d+)/(\d+)$').firstMatch(name);
-    if (m == null) return null;
-    for (final r in _runs.entries) {
-      if (!r.key.startsWith('${m[1]}.')) continue;
-      final p = r.value.$2.saves[int.parse(m[2]!)]?.preview;
-      if (p != null) return File(p);
+    final m = RegExp(r'^save/(\d)/(saveslot\d+)/(\d+)$').firstMatch(name);
+    final store = m == null ? null : seasons[int.parse(m[1]!)]?.store;
+    if (store == null) return null;
+    final slot = '${m![2]}.bundle', save = int.parse(m[3]!);
+    final f = File(
+      _bundleOf(int.parse(m[1]!), slot, save) ?? keptPreview(store, slot, save),
+    );
+    return f.existsSync() ? f : null;
+  }
+
+  /// The preview of the save number [save] that [slot] still has.
+  String? _bundleOf(int season, String slot, int save) {
+    final s = seasons[season];
+    for (final b in s?.data.saves ?? const <MenuSave>[]) {
+      if (b.slot == slot && b.serial == save) {
+        return UserStore.previewPath(s!.store!, b.bundle);
+      }
     }
     return null;
   }

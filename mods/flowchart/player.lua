@@ -30,10 +30,16 @@ local function chapters(episode)
   return Player.Read(path) and Player.Require(path)
 end
 
-local function details(title, line, later)
+local function details(title, line, later, picture)
   set("pick", "title", title or "")
   set("pick", "line", line or "")
   set("pick", "later", later or "")
+  set("pick", "picture", picture or "")
+end
+
+-- The picture of the save from which a box plays again.
+local function pictureOf(box)
+  return box.picture or box.chapter <= chart.reached and chart.strip[box.chapter].picture or nil
 end
 
 local function choose(n)
@@ -41,29 +47,42 @@ local function choose(n)
   armed = nil
   if not box then return details() end
   for i, s in ipairs(chart.strip) do
-    set("strip#" .. i, "color", i == box.chapter and "#b0c23a2c" or "#40ffffff")
+    set("strip#" .. i, "color", i == box.chapter and "#ffff4a36" or "#30ffffff")
   end
-  if not box.title then return details("?", "You have not seen this.") end
+  if not box.title then
+    local line = box.passed and "Your save does not tell what you did here." or "You have not seen this."
+    return details("?", line, nil, box.passed and pictureOf(box))
+  end
   local line = box.taken and "You took this path." or "You did not take this path."
   local later = box.later
   if box.episodes then later = later and later .. ". " .. box.episodes or box.episodes end
-  details(box.title, box.note and line .. " " .. box.note or line, later)
+  details(box.title, box.note and line .. " " .. box.note or line, later, pictureOf(box))
 end
 
--- Starts the prepared place of a box's chapter. It takes a second press, since it leaves the playthrough.
+-- Plays on from the last save before a box, in a copy of the playthrough. An older playthrough can lack that save, and the
+-- prepared place of the chapter then starts without its choices. Both take a second press, since they leave the game.
 local function play(n)
   local box = chart and chart.info[n]
   local chapter = box and box.chapter <= chart.reached and chart.chapters[box.chapter]
   if not chapter then return end
-  local point = box.point or chapter.point
-  if not point then return details(chapter.title, "This chapter has no place to start from.") end
+  local save, point = shown.playthrough and box.save, box.point or chapter.point
+  if not save and not point then return details(chapter.title, "This chapter has no place to start from.") end
   if armed ~= n then
     armed = n
+    if save then
+      return details("Play again from here?",
+        "A copy of this playthrough starts at the last save before it. This one stays as it is.",
+        "Press again to start.", pictureOf(box))
+    end
     return details("Play " .. chapter.title .. "?", "It starts a new playthrough without the choices of this one.",
       "Press again to start.")
   end
   armed = nil
-  Player.Start{ episode = shown.episode, point = point }
+  if save then
+    Player.Start{ episode = shown.episode, playthrough = shown.playthrough, copy = save }
+  else
+    Player.Start{ episode = shown.episode, point = point }
+  end
 end
 
 local function number(id)
@@ -79,7 +98,7 @@ end
 
 local LISTS = { "bands", "lines", "prompts", "nodes", "notes", "strip" }
 -- The values that a row gets after the layout. A row shows as long as it has any value.
-local LATER = { nodes = { "focus" }, strip = { "color" } }
+local LATER = { nodes = { "focus" }, strip = { "color", "picture" } }
 
 -- Draws the chart of `shown`. Lectern reads the choices first and then sends the event library.
 local function draw()
@@ -120,6 +139,12 @@ local function draw()
     set("nodes#" .. i, "focus", i == first or nil)
   end
   set("head", "count", chart.seen .. " of " .. chart.total .. " choices")
+  -- The strip has the width of the screen, and its pictures have the shape of a film's.
+  local cell = math.min(math.floor(1784 / #chart.strip) - 8, 176)
+  set("film", "cell", cell)
+  set("film", "shot", cell - 24)
+  set("film", "tall", (cell - 24) * 9 / 16)
+  set("chart", "least", math.min(0.4, 1840 / chart.width))
   set("chart", "width", chart.width)
   set("chart", "height", chart.height)
   set("chart", "x", chart.nodes[first] and chart.nodes[first].x + 170 or 0)
@@ -139,7 +164,11 @@ local function list()
     for i, p in ipairs(Player.Playthroughs(season) or {}) do
       local has = {}
       for _, id in ipairs(p.finished) do has[id] = "Finished" end
-      for _, s in ipairs(p.saves) do has[s.episode or ""] = has[s.episode or ""] or "Started" end
+      local pictures = {}
+      for _, s in ipairs(p.saves) do
+        has[s.episode or ""] = has[s.episode or ""] or "Started"
+        pictures[s.episode or ""] = s.picture
+      end
       local own = {}
       for _, e in ipairs(Player.Episodes() or {}) do
         if e.season == season and has[e.id] then own[#own + 1] = e end
@@ -151,7 +180,10 @@ local function list()
         for n = 1, 8 do
           local e = own[n]
           Player.SetItem("episodes", item, "e" .. n, e and "Episode " .. e.number or nil)
+          Player.SetItem("episodes", item, "n" .. n, e and tostring(math.floor(e.number)) or nil)
+          Player.SetItem("episodes", item, "t" .. n, e and e.title or nil)
           Player.SetItem("episodes", item, "s" .. n, e and has[e.id] or nil)
+          Player.SetItem("episodes", item, "p" .. n, e and (pictures[e.id] or "") or nil)
           Player.SetItem("episodes", item, "h" .. n, e and true or nil)
           Player.SetItem("episodes", item, "f" .. n, row == 1 and n == 1 or nil)
           if e then cells[row .. ":" .. n] = { e.id, p.id } end
