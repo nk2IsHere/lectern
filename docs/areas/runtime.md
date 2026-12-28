@@ -213,10 +213,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `Choices_DrawFirstLeft` of the UI mod's `GameDialog.lua` turns that round for the armor, whose first answer is the
     one on the left. Only the drawn places and the pointer's map change. The buttons of the game keep their answers,
     so a recorded click gives the same answer with and without the option. On a pad the letter of a button is its
-    answer and stays where it is. Season One has no keys for its answers. The places are the armor of Ep103
-    (`s1/scripts/SorenValley.lua`) and the parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one
-    such chooser of its own in Season One, the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`,
-    `mapEllie` and `mapMagnus`).
+    answer and stays where it is. Season One has no keys for its answers. A shot can also be a cut, for a waiting shot
+    from between the two whom the question is about. The places are the quarrel in the map room of Ep102
+    (`s1/scripts/TempleHub.lua`), the armor of Ep103 (`SorenValley.lua`), the two leaders of Ep105 (`NewWorld.lua`)
+    and the parlor of Ep106 (`CreepyMansionGraveyard.lua`). The quarrel in the shelter of Ep101 is no place for it, as
+    the shelter stands where the player built it. The game has one such chooser of its own in Season One, the map at
+    the end of Ep101 (`env_templeHubInterior`, `mapInitial`, `mapEllie` and `mapMagnus`).
   - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a thing away. It serves the
     hits of the Colossus on Beacon Town in Ep202 (`s2/scripts/BeaconTownDamaged.lua`): the gate, Stampy's house, the
     bridge, the house over the mine and Reuben's memorial. Each has its blocks in a file of its own in `beacon_town/`,

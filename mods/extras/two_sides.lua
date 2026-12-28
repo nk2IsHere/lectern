@@ -7,6 +7,8 @@
 -- `past`, the corners at which that thing ends. The frame then begins behind the farthest of them, from the first frame
 -- of the way to the side to the last one of the way back. That keeps the thing out, and every person before it, who
 -- would fill the frame as the camera goes by. `people` names those who stay whole, even where a part of the thing shows.
+-- A shot with `cut` has no way. The camera is there in the next frame, as in a counter shot of a film. That is for a
+-- waiting shot from between those whom the question is about.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 local scenes = Mod.Require("scenes.lua")
@@ -118,6 +120,7 @@ local function move()
   end
   local rate = GetFrameTime() / way
   now = now < open.side and math.min(now + rate, open.side) or math.max(now - rate, open.side)
+  if (now < 0 and open.shots.left or open.shots.right).cut then now = open.side end
   open.now = now
   if now == 0 then
     if open.last then release() end

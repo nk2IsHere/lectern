@@ -397,6 +397,81 @@ void main() {
     expect(parlor.every((s) => !s.$2), isTrue);
   }, skip: skip(valley));
 
+  // The questions that address one of two sides of a quarrel: the start, the
+  // second at which the question opens, and who is at its left and its right.
+  final map = convertedSlice('ep102_male', season: 's1');
+  final meeting = convertedSlice('ep105_male', season: 's1');
+  for (final (slice, script, dialog, node, opens, atLeft, atRight) in [
+    (
+      map,
+      'TempleHub',
+      'env_templeHub',
+      'cs_enterMapRoom_withEllie',
+      122.7,
+      'Ellie',
+      'Axel',
+    ),
+    (
+      map,
+      'TempleHub',
+      'env_templeHub',
+      'cs_enterMapRoom_withMagnus',
+      155.8,
+      'Magnus',
+      'Olivia',
+    ),
+    (
+      meeting,
+      'NewWorld',
+      'env_newWorld_return',
+      'cs_taleOfTwoLeaders',
+      58.3,
+      'Milo',
+      'Isa',
+    ),
+  ]) {
+    test('Look Both Ways looks at $atLeft and $atRight', () {
+      // The places of both at these seconds after the question opens.
+      const at = [1.9, 5.0];
+      final seen = <(_Place, _Place)>[], wrong = <String>{};
+      final run = playScene(
+        slice,
+        script,
+        dialog: '$dialog.dlog',
+        node: node,
+        option: 'both_ways',
+        until: opens + 5.2,
+        pressed: {opens + 1: left, opens + 2.5: right, opens + 3.5: right},
+        each: (g) {
+          if (g.clock < 1.2) return;
+          // They are there in the story, and a start in the middle of the scene
+          // leaves some of them hidden.
+          for (final who in [atLeft, atRight]) {
+            g.lua.sm.doString('AgentHide("$who", false)');
+          }
+          if (g.clock < opens) return;
+          wrong.add(_wrong(g));
+          final next = seen.length < at.length
+              ? at[seen.length]
+              : double.infinity;
+          if (g.clock < opens + next) return;
+          _Place place(String agent) =>
+              _place(g.lua.sm.doString(_placeLua(agent)).first);
+          seen.add((place(atLeft), place(atRight)));
+        },
+      );
+      expect(run.errors, isEmpty);
+      expect(wrong, {''});
+      for (final shown in [seen[0].$1, seen[1].$2]) {
+        // Head and chest are above the buttons, whose upper row begins at 0.69.
+        // Axel is 0.2 m taller than the heads of the others.
+        expect(shown.across.abs(), lessThan(0.5));
+        expect(shown.top, inInclusiveRange(0.02, 0.3));
+        expect(shown.chin, lessThan(0.6));
+      }
+    }, skip: skip(slice));
+  }
+
   // The scenes after the answers: Ellegaard's armor, and Magnus's.
   const scenes = [
     'env_sorenValley_cs_thePerfectWitherstorm_10',
