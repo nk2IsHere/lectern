@@ -105,6 +105,10 @@ abstract interface class ScriptControls {
   /// calls [onYes] for OK. Returns false when the menu cannot open.
   bool askToLeave(void Function() onYes);
 
+  /// Opens the pause menu at the row with the screen [screen], after which the
+  /// game goes on. Returns false when the menu cannot open.
+  bool pauseAt(String screen);
+
   /// Moves the drawn camera, null for the game's own.
   void camera(CameraShift? shift);
 

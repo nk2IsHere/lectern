@@ -92,6 +92,9 @@ final class _ScriptPlay implements ScriptControls {
   bool askToLeave(void Function() onYes) => _state._askToLeave(onYes);
 
   @override
+  bool pauseAt(String screen) => _state._openPauseAt(screen);
+
+  @override
   void click(Offset at) {
     if (!playing || _clock.halted || _click != null) return;
     final s = _state.widget.session;

@@ -269,6 +269,7 @@ folder.
 |---|---|
 | `Player.MenuEntry(label, screen)` | Adds a row to the main menu, below Your Choices, that opens the screen. A label has up to 24 characters and a mod up to 2 rows. The rows of several mods share the page Mod Pages |
 | `Player.PauseEntry(label, screen)` | The same for the pause menu of an episode that the mod is for. The screen takes the place of the menu's list until the player goes back or `Player.Close` |
+| `Player.Pause(screen)` | Opens the pause menu at the mod's row with the screen. The game goes on once the screen closes. False while the game cannot pause |
 | `Player.Open(screen)`, `Player.Close(screen)`, `Player.IsOpen(screen)` | Shows or hides a screen, in the main menu as a page and in play over the game |
 | `Player.SetItem(screen, item, key, value)`, `Player.GetItem(screen, item, key)` | The values of a screen, as `PrismUI.Set` and `PrismUI.Get` |
 | `Player.OnInput(screen, fn)` | Calls `fn(item, action, value)` for each event of the screen, `open` and `close` among them |
@@ -315,8 +316,8 @@ playthrough one such as `saveslot1.bundle`, as `Player.Session` gives them.
 |---|---|---|
 | `library` | | Lectern read a list again |
 
-A save has its `id`, its `episode`, its `date` and the titles of the `mods` that ran as the game made it. The oldest is
-the first.
+A save has its `id`, its `episode`, its `date`, the titles of the `mods` that ran as the game made it and the name of its
+`picture`. The oldest is the first.
 
 A choice of `Player.Story` has these fields:
 
@@ -326,6 +327,7 @@ A choice of `Player.Story` has these fields:
 | `speaker`, `color`, `question` | The last line before the choice with the voice and the colour of its speaker. The first two can be empty and the colour nil |
 | `options` | The `text` of each option, the `note` that the game shows after it, or nil, as `readers` the dialogs of the episode that ask for it later and as `episodes` the ids of the later episodes that do, also of the next season. The text of a silence is empty |
 | `taken` | The number of the option in the playthrough's newest run of the episode, or nil |
+| `save`, `picture` | The number of the last save before the choice, for `copy` of `Player.Start`, and the name of its picture. Both can be nil |
 
 The first call for an episode or a playthrough gives nil and starts to read it. The event `library` follows. The game
 writes what a playthrough did as it saves.
@@ -339,6 +341,7 @@ The calls give nil until Lectern has read the lists, which it does each time the
 | `playthrough` | The playthrough that plays it from its beginning |
 | `new` | true for a new playthrough |
 | `save` | The id of a save to go on from, without `playthrough` and `new` |
+| `copy` | The number of a save of `playthrough`. A copy of the playthrough as it was at that save goes on from it, and the playthrough stays as it is |
 | `point` | The number of a point. It always plays in a new playthrough. Call `Player.Points` for the episode before, as Lectern reads the points then |
 | `jesse` | `male` or `female` for a new playthrough |
 | `choices` | The earlier choices from the second episode on: `own`, `random`, `a` or `b`. A playthrough takes its `own` ones and a new one `random` ones without it |
@@ -460,8 +463,9 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `ListRow` | `label`, `value`, `width`, `enabled`, `autofocus`, `onPress`, `onStep` with the value -1 or 1, `onSelect` |
 | `Slider` | `label`, `value`, `min`, `max`, `step`, `text`, `width`, `enabled`, `autofocus`, `onChange`, `onSelect` |
 | `Legend` | `entries`, each `{ label: "Back", input: "back" }`. The inputs are `press`, `back`, `sides`, `upDown` and `zoom` |
-| `Picture` | `name`, `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
+| `Picture` | `name`, `width`, `height`, `fit`, `color`, `opacity`, `nearest`. The `name` is a file of `pictures/`, a texture of the game's menus or the `picture` of a save |
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
+| `Zoomed` | `from`, `to`, `child`, inside a `PanZoom`. The child shows while the scale is at least `from` and below `to` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
 
 `ListView`, `GridView` and `SingleChildScrollView` scroll with the wheel, and with the up and down keys or a pad where

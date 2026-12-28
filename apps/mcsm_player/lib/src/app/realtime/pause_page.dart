@@ -28,6 +28,11 @@ final class _PauseMenu {
   void Function()? onStart;
   int askWait = 0;
 
+  /// The screen of a player script that the menu opens for, and whether the
+  /// game goes on once that screen closes.
+  String? openAt;
+  bool direct = false;
+
   /// The mod's screen that the player picked in the list, by its name in the
   /// UI model, and whether it is open. The game's Lua opens it a few frames
   /// after the press.
@@ -85,6 +90,7 @@ final class _PauseMenu {
     tab = 0;
     focus = 0;
     popup = null;
+    direct = false;
     noMod();
   }
 
@@ -118,7 +124,9 @@ extension _PausePage on _PlayerAppState {
   void _watchPause(Session s) {
     final open = _pauseScreen(s);
     final p = _pause;
-    if (p.askWait > 0 && open == null && --p.askWait == 0) p.onStart = null;
+    if (p.askWait > 0 && open == null && --p.askWait == 0) {
+      p.onStart = p.openAt = null;
+    }
     if ((open != null) == p.shown) return _watchModScreen(s);
     if (open == null) _closeModScreen();
     _panelSet(() {
@@ -137,11 +145,12 @@ extension _PausePage on _PlayerAppState {
         );
         h.read(screen);
         h.settingsChanges.apply();
-        if (p.askWait > 0) p.popup = 'start';
+        if (p.askWait > 0 && p.openAt == null) p.popup = 'start';
         p.askWait = 0;
       }
     });
     if (!p.shown) _scriptScreens?.feedPause('', null);
+    if (p.shown) _openWanted(s);
     widget.log?.call('pause menu: ${p.shown ? 'open' : 'closed'}');
     _showOsCursor();
     if (!p.shown) _gameFocus.requestFocus();
@@ -156,6 +165,7 @@ extension _PausePage on _PlayerAppState {
         _closeModScreen();
       } else if (!(_scriptScreens?.model.isOpen(own) ?? false)) {
         _panelSet(p.noMod);
+        if (p.direct) _resumeFromPause();
       }
       return;
     }
@@ -202,12 +212,39 @@ extension _PausePage on _PlayerAppState {
     _panelSet(() => p.scriptScreen = e.screen);
   }
 
-  /// Closes the mod's screen and returns to the list.
+  /// Opens the screen that [_openPauseAt] asked for in the menu that just
+  /// opened.
+  void _openWanted(Session s) {
+    final p = _pause, name = p.openAt;
+    p.openAt = null;
+    for (final e in _scriptScreens?.pauseEntries ?? const <ScriptEntry>[]) {
+      if (e.screen != name || !e.run.plays) continue;
+      p.direct = true;
+      return _openScriptScreen(s, e);
+    }
+  }
+
+  /// Opens the pause menu as the game's own key does, at the row with the
+  /// screen [name] of a player script. The game goes on as that screen closes.
+  bool _openPauseAt(String name) {
+    final p = _pause, play = _scriptPlay;
+    if (play == null || p.shown || !play.playing) return false;
+    p
+      ..openAt = name
+      ..askWait = _askFrames;
+    return play.press(UiInput.key(LogicalKeyboardKey.escape.keyId), 0.1);
+  }
+
+  /// Closes the mod's screen and returns to the list, or to the game when the
+  /// menu opened for the screen alone.
   void _closeModScreen() {
     final p = _pause;
     if (p.scriptScreen case final own?) {
       _scriptEvent(UiEvent(own, '', 'close'));
-      return _panelSet(p.noMod);
+      final direct = p.direct;
+      _panelSet(p.noMod);
+      if (direct && p.shown) _resumeFromPause();
+      return;
     }
     final name = p.modScreen;
     if (name == null) return;

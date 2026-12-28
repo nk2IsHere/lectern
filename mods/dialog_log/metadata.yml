@@ -1,6 +1,7 @@
 title: Dialog Log
 author: Lectern
-version: "2.0"
-description: Keeps the lines of dialog and your choices. The pause menu shows them.
+version: "3.0"
+description: Keeps the lines of dialog and your choices, also after you quit. Press L in the game or open it from the pause menu.
 api: 1
 dependencies: [s1, s2]
+player: [input, menus]
