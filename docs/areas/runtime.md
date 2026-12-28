@@ -122,25 +122,6 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     Ep205 and the colossi their eyes and faces.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
   puts him on it as his free walk starts.
-- The mod's option Smooth Transitions (`SliceIndex.smooth`, off by default) eases a character over to a pose that the
-  game takes in one frame without a cut. Only the frame's own copy of the pose changes. The session's poses, its Lua,
-  its saves and its snapshots are the same with the option on and off. `SimStore._easePoses`
-  (`ecs/sim_store_easing.dart`) runs after the poses are in the slot of the frame and before the parents, thus held
-  props follow the eased hand.
-  - `PoseEaser` finds a joint that leaves its motion by more than 8 cm in the world. It keeps the difference between the
-    old pose and the new one for each joint in the space of its parent and fades it out over 0.2 s. A place that changes
-    by 0.5 m or more and a turn of more than 120 degrees stay.
-  - `PoseSwitches` asks the engine whether it switched something of the character in the frame. A chore that starts or
-    ends, a clip or a place whose weight goes on or off and a stepped key of a place count. A pose that the game holds
-    for less than 0.2 s stays, as do the chores that play a hit.
-  - Nothing is eased within two frames of a camera cut, while the player fights or answers a prompt and for a second
-    after it. A frame that `RenderDelay` holds does not count, thus the pose after a hold goes on from the last one that
-    showed.
-  - The player of S2 goes onto the walk boxes as his free walk starts (`walk/locomotion.dart`). The game moves him there
-    with his first step.
-  - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail
-    of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
-  The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open.
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
   `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.

@@ -231,13 +231,6 @@ abstract final class PlayerMods {
       active(slice).any((m) => m.shipped && m.id == fixesMod);
 
   // alloc-cold: once per slice.
-  /// Whether [slice] has Original Game Fixes with its option Smooth
-  /// Transitions.
-  static bool smoothOn(String slice) => active(
-    slice,
-  ).any((m) => m.shipped && m.id == fixesMod && m.options['smooth'] == true);
-
-  // alloc-cold: once per slice.
   /// The mods that apply to a stack of the overlays [names], the lowest
   /// first.
   static List<PlayerMod> activeOver(Set<String> names) => _root == null
