@@ -83,18 +83,15 @@ extension RuntimeBaseLayers on Runtime {
           scene: scene,
         );
         if (engine.playing.last.agents.isEmpty) {
-          if (slice.fixes &&
-              chore.agents.any((a) => (remap ?? const {})[a.name] != agent)) {
-            // Original Game Fixes: the chore's agent is a stand-in for the one
-            // whose layer it is
-            // (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md).
+          final own = slice.fixes ? _ownRemap(chore, agent, remap) : null;
+          if (own != null) {
             h.kill();
             return startBaseLayer(
               agent,
               key,
               value,
               priority: priority,
-              remap: {...?remap, for (final a in chore.agents) a.name: agent},
+              remap: own,
               scene: scene,
             );
           }
@@ -104,6 +101,18 @@ extension RuntimeBaseLayers on Runtime {
     }
     return null;
   }
+
+  // alloc-cold: a layer that drives no agent, as an agent appears.
+  /// The [remap] with every agent of [chore] as [agent], or null when it is
+  /// that already. The agent of such a chore stands for the one whose layer it
+  /// is (docs/quirks/Q-ep205-crowd-colossus-eyes-drive-nothing.md).
+  static Map<String, String>? _ownRemap(
+    ChoreData chore,
+    String agent,
+    Map<String, String>? remap,
+  ) => chore.agents.every((a) => remap?[a.name] == agent)
+      ? null
+      : {...?remap, for (final a in chore.agents) a.name: agent};
 
   /// An animation-valued base layer: a fresh controller, looping (flags
   /// 0x40) with the clip's length, at [priority], added to [agent]'s own
