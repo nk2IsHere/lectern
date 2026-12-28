@@ -67,6 +67,7 @@ Player.On("session", function(s)
   log.open(s.playthrough, s.episode)
 end)
 Player.On("sessionEnd", log.close)
+Player.On("copied", log.copied)
 Player.On("choice", log.choice)
 Player.On("note", log.note)
 

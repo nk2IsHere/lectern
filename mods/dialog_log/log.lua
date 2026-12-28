@@ -32,8 +32,12 @@ local function touch(name)
   Player.Set("playthroughs", names)
 end
 
+local function name(playthrough, episode)
+  return "s" .. episode:sub(3, 3) .. " " .. playthrough
+end
+
 function log.open(playthrough, episode)
-  key = playthrough and "s" .. episode:sub(3, 3) .. " " .. playthrough or nil
+  key = playthrough and name(playthrough, episode) or nil
   list, at, placed = key and Player.Get(key) or {}, nil, false
   if key then touch(key) end
 end
@@ -41,6 +45,17 @@ end
 function log.close()
   keep()
   key, list, placed = nil, nil, false
+end
+
+-- A copy of a playthrough starts with the entries up to the save that it was made from.
+function log.copied(c)
+  local all, last = Player.Get(name(c.from, c.episode)) or {}, 0
+  for i, e in ipairs(all) do
+    if e.kind == "save" and e.number <= c.save then last = i end
+  end
+  local to = name(c.to, c.episode)
+  Player.Set(to, { table.unpack(all, 1, last) })
+  touch(to)
 end
 
 -- The entries without the marks.

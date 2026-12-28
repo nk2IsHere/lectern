@@ -586,6 +586,14 @@ final class PlayerScripts {
     flush();
   }
 
+  /// A playthrough was copied, as [copy] says: its `episode`, the playthrough
+  /// `from`, the new one `to` and the number of the `save`.
+  void copied(Map<String, Object?> copy) {
+    late final Object? facts;
+    _apart(() => facts = luaOfJson(copy));
+    _emit('copied', [facts], long: true);
+  }
+
   /// The episode of the session ended and [next] is to come.
   void ended(String? next) =>
       _emit('episodeEnd', [next == null ? null : luaString(next)], long: true);
