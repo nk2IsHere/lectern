@@ -19,3 +19,4 @@ The game's FMOD 1.06 plays the futz mix at 4.3 m (−32 dB here) and the full mi
 
 **Patch idea.**
 Silence or duck the futz track in the lab shots, or let the music stop when the view is back in the lab.
+The mod Original Game Fixes silences it: the music fades out over 0.15 s as the view goes to the lab and is back 0.1 s after the first frames of the town.

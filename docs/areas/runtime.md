@@ -148,6 +148,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `Build.lua` also hides the blocks that a reload makes under a hidden build.
   - `Minecraft2Trigger.lua` in `s2/scripts` turns a pan camera to Jesse on each visit to its area.
   - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
+  - `BadlandsTownExcavated.lua` in `s1/scripts` mutes the headset's music in the views of Harper's lab. It knows them by
+    the camera's distance to the emitter. A save gets the volume of the scene.
 - What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
   goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
   with every function of the game failing.

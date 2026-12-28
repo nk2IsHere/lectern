@@ -158,4 +158,49 @@ void main() {
       ['sunk 1', 'env_ellieCourtyard_witherstorm.dlog', 'nil 1'],
     );
   });
+
+  group("the headset's music", () {
+    const volume = 'Sound Event Emitter - Volume';
+    setUp(() {
+      h.run('''
+        props, at = { ["$volume"] = 0.5 }, 0
+        function AgentExists() return true end
+        function AgentGetScene() return "scene" end
+        function SceneGetCamera() return "camera" end
+        function AgentGetWorldPos(a) return a == "camera" and at or 0 end
+        function VectorDistance(a, b) return math.abs(a - b) end
+        function AgentGetRuntimeProperties() return props end
+        function PropertyExists(p, k) return p[k] ~= nil end
+        function PropertyGet(p, k) return p[k] end
+        function PropertySet(p, k, v) p[k] = v end
+        function GetFrameTime() return 1 / 60 end
+        function SaveGameToBundle() rec("save", props["$volume"]) end
+        function view(place, frames)
+          at = place
+          for _ = 1, frames do tick() end
+          rec(string.format("%.2f", props["$volume"]))
+        end
+      ''');
+      fix('s1/scripts/BadlandsTownExcavated.lua');
+    });
+
+    test('is silent in the lab and back in the town', () {
+      expect(
+        run('view(320, 9) view(4, 3) view(4, 9) view(320, 2) view(320, 9)'),
+        ['0.50', '0.33', '0.00', '0.00', '0.40'],
+      );
+    });
+
+    test('has the volume of the scene in a save and after a chore', () {
+      expect(run('view(4, 20) SaveGameToBundle("a") view(4, 1)'), [
+        '0.00',
+        'save 0.5',
+        '0.00',
+      ]);
+      expect(run('props["$volume"] = 0.25 view(4, 1) view(320, 20)'), [
+        '0.00',
+        '0.25',
+      ]);
+    });
+  });
 }
