@@ -244,6 +244,52 @@ void main() {
       expect(weight.evalFloat(1.9998), 0);
     });
 
+    test('a later place that is keyed at the end does not show', () {
+      final c = ChoreData.fromJson(
+        chore(
+          'c.chore',
+          5,
+          [
+            resource(
+              agentResource: true,
+              flags: 0x10,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0.0, 1.0, 1),
+                  sample(2.0, 0.0, 1),
+                  sample(4.0, 1.0, 1),
+                ]),
+                kv('Transform', 'absoluteNode', [
+                  sample(0.0, _at(0), 1),
+                  sample(2.0, _at(9), 1),
+                ]),
+              ],
+            ),
+            resource(
+              file: 'walk.anm',
+              typeCrc: TypeCrc.animation,
+              values: [
+                kv('float', 'contribution', [
+                  sample(0.0, 0.0, 1),
+                  sample(2.2, 1.0, 1),
+                ]),
+                kv('Transform', 'absoluteNode', [
+                  sample(2.2, _at(3), 1),
+                ], flags: 0x7090000),
+              ],
+            ),
+          ],
+          [
+            ('Jesse', [0, 1]),
+          ],
+        ),
+      );
+      expect(holdPlacesOverGaps(c), 1);
+      final own = c.resources[0].controls;
+      expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
+      expect(own['absoluteNode']!.values.timeAt(1), closeTo(2.2, 1e-9));
+    });
+
     test('a longer gap and an overlap stay', () {
       for (final start in [2.4, 1.9]) {
         final c = walk(2, start);

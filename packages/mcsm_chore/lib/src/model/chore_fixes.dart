@@ -134,17 +134,8 @@ int holdPlacesOverGaps(ChoreData chore) {
     for (final s in spans.skip(1)) {
       final gap = s.from - last.to;
       if (gap > 0 && gap <= gapReach && last.key > 0) {
-        if (gap <= _switch && _startAt(chore, s, last.to)) {
-          held++;
-        } else if (_shift(chore, [
-          (
-            resource: last.resource,
-            name: _weight,
-            key: last.key,
-            pair: last.pair,
-            time: last.to,
-          ),
-        ], gap)) {
+        if (gap <= _switch && _startAt(chore, s, last.to) ||
+            _holdUntil(chore, last, s.from)) {
           held++;
         }
       }
@@ -226,6 +217,35 @@ int dropFlashes(ChoreData chore) {
     }
   }
   return dropped;
+}
+
+/// Lets [s] in [chore] count until [time] with its last place. Returns false
+/// and changes nothing when it has other places until then that cannot move.
+bool _holdUntil(ChoreData chore, _Span s, double time) {
+  final edges = <_Edge>[
+    (resource: s.resource, name: _weight, key: s.key, pair: s.pair, time: s.to),
+  ];
+  final r = chore.resources[s.resource];
+  final own = r.kind == ResourceKind.blocking;
+  final places = own ? r.controls[_place]?.values : r.targetedBlocking?.values;
+  if (places != null) {
+    for (var k = 1; k < places.length; k++) {
+      final t = places.timeAt(k);
+      if (t < s.to - _switch || t >= time) continue;
+      // The place of a later time is keyed where the weight ends.
+      if (!own || edges.length > 1) return false;
+      final step = places.tangentAt(k - 1) == 1;
+      if (!step && t - places.timeAt(k - 1) > _switch) return false;
+      edges.add((
+        resource: s.resource,
+        name: _place,
+        key: k,
+        pair: !step,
+        time: t,
+      ));
+    }
+  }
+  return _shift(chore, edges, time - s.to);
 }
 
 /// Lets the clip of [s] in [chore] count from [time] on. Returns false and
