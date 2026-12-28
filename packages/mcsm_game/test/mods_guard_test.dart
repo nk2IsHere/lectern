@@ -36,6 +36,27 @@ void main() {
     }
   }
 
+  // Any mod can ask the game something in each frame, as the dialog log does.
+  // A question that a file of ours answers itself could tell it something wrong
+  // by that, or change what the game does.
+  test('no mod that comes with Lectern takes the place of a question', () {
+    final question = RegExp(
+      r'_G(?:\.|\[")(\w*(?:^|_|[a-z])(?:Get|Is|Has|Can|Find)[A-Z]\w*)"?\]?\s*=[^=]',
+    );
+    final found = <String>[];
+    for (final f in Directory(
+      '${mcsmRepo()}/mods',
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.lua')) continue;
+      for (final m in question.allMatches(f.readAsStringSync())) {
+        found.add('${f.path}: ${m[1]}');
+      }
+    }
+    expect(found, isEmpty);
+    expect(question.hasMatch('_G.Subtitle_GetCurrentID = function()'), isTrue);
+    expect(question.hasMatch('_G.Dialog_ActivateChoice = noted('), isFalse);
+  });
+
   test('an error is raised once, and the value of a function comes back', () {
     final h = Harness()..bindMods();
     h.run('''

@@ -62,7 +62,7 @@ void main() {
       function AgentGetProperty(_, k) return speeds[k] or 1 end
       function AgentSetProperty(_, k, v) speeds[k] = v end
       function Game_ModeIsOnStack() return peeking end
-      function Peek_Enter() peeking = true end
+      function Peek_Enter() peeking = not refused end
       function Peek_Exit() peeking, speeds = false, { ["Peek - Speed Reverse Up"] = 1.5 } end
       function show()
         rec(AgentGetProperty("", "Peek - Speed Forward Left"), AgentGetProperty("", "Peek - Speed Reverse Up"))
@@ -70,6 +70,14 @@ void main() {
     ''');
     extra('peek.lua');
     expect(run('Peek_Enter() show() Peek_Exit()'), ['1 1.5']);
+    // The game refuses a place without the scene of a look.
+    expect(
+      run(
+        'refused, options.quick_peeks = true, true Peek_Enter() Peek_Enter() '
+        'refused = false show()',
+      ),
+      ['1 1.5'],
+    );
     expect(
       run(
         'options.quick_peeks = true Peek_Enter() Peek_Enter() show() '

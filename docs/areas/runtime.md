@@ -142,6 +142,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     whether that is "...", after which the others talk on. A question of a script, such as `Subtitle_GetCurrentID`, never
     is such a sign, as the dialog log asks it in each frame. The tests are `fixes_lines_test.dart` and
     `fixes_lines_data_test.dart`.
+  - The files wrap commands and events of the game alone. A test in `mods_guard_test.dart` finds a wrapped question, such as
+    a function with `Get` or `Is` in its name.
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
   - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does the same for the
