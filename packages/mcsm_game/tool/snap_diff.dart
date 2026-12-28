@@ -606,6 +606,10 @@ const snapDiffIgnore = [
   'UiModel._replacedChanged', 'UiModel._dirty', 'UiModel._reset',
   'UiScreen._changed', 'UiScreen._removed', 'UiScreen._queued',
   'UiItem._keys', 'UiItem._whole', 'UiItem._queued', 'UiItem._name',
+  // A trigger's update sets it before its tests read it.
+  'Trigger._on',
+  // The steps left in this tick. The next one starts with all of them.
+  'LuaMeter.left',
 ];
 
 /// The classes and fields whose values are never changed in place, which

@@ -28,7 +28,7 @@ extension _WorldMovers on AgentWorld {
     final trAdd = s?.moverTransientAdditive;
     final held = r.mover;
     final before = r.moverWeight;
-    r.moverWeight = s?.mover == null ? 0 : s!.moverWeight;
+    if (slice.fixes) r.moverWeight = s?.mover == null ? 0 : s!.moverWeight;
     if (s?.mover == null &&
         add == null &&
         rel == null &&
@@ -66,7 +66,7 @@ extension _WorldMovers on AgentWorld {
       final far = !whole && w > 0 && _glides(xt, m.translation);
       final placeless = far && _isOrigin(m.translation);
       final fadesIn = w > before || far && _glides(r.moverPlace, m.translation);
-      r.moverPlace.setFrom(m.translation);
+      if (slice.fixes) r.moverPlace.setFrom(m.translation);
       if (whole || far && fadesIn && !placeless) {
         xq.setFrom(m.rotation);
         xt.setFrom(m.translation);
@@ -121,6 +121,33 @@ extension _WorldMovers on AgentWorld {
   /// Such a clip pulls an agent away while it fades out. With the mod the agent
   /// stays where it is.
   static bool _isOrigin(Vector3 t) => t.x == 0 && t.y == 0 && t.z == 0;
+
+  // alloc-cold: a snapshot
+  /// The weights and the places by which [_move] tells a fade in from a fade
+  /// out. A session refuses the snapshot of one with other mods, so that only
+  /// a session with the mod reads them.
+  void _writeFades(SnapWriter w) {
+    final kept = [
+      for (final r in _byLower.values)
+        if (r.moverWeight != 0 || !_isOrigin(r.moverPlace)) r,
+    ];
+    w.list(kept, (r) {
+      w
+        ..str(r.key)
+        ..f64(r.moverWeight)
+        ..f64(r.moverPlace.x)
+        ..f64(r.moverPlace.y)
+        ..f64(r.moverPlace.z);
+    });
+  }
+
+  // alloc-cold: a snapshot
+  void _readFades(SnapReader r) {
+    for (var n = r.uint(); n > 0; n--) {
+      final a = _recLower(r.str())..moverWeight = r.f64();
+      a.moverPlace.setValues(r.f64(), r.f64(), r.f64());
+    }
+  }
 
   // alloc-cold: once per agent record
   static _MoverState _newMoverState(String agent) => _MoverState(

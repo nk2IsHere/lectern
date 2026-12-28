@@ -176,6 +176,7 @@ class AgentWorld {
       ..value(_scanStampEnd)
       ..int_(_locationEdits)
       ..int_(_locationEditsEnd);
+    if (slice.fixes) _writeFades(w);
   }
 
   void snapRead(SnapReader r) {
@@ -208,6 +209,7 @@ class AgentWorld {
     _scanStampEnd = r.value();
     _locationEdits = r.int_();
     _locationEditsEnd = r.int_();
+    if (slice.fixes) _readFades(r);
     _unsend();
     _sentAnchors.clear();
     _anchorWriter.reset();

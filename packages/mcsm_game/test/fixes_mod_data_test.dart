@@ -6,10 +6,14 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart'
+    show luaRestoreCounters, luaSnapCounters;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show registerUiMod;
 import 'package:prismarine_snap/prismarine_snap.dart' show SnapError;
 import 'package:test/test.dart';
+
+import '../tool/snap_diff.dart';
 
 /// The mod Original Game Fixes (mods/fixes) on the converted game.
 void main() {
@@ -145,11 +149,13 @@ void main() {
   test('snapshots and recordings of a session know the mod', () {
     PlayerMods.root = player.path;
     const chore = 'env_seaTempleInterior_center_use_runes_1.chore';
+    // One function for all sessions, as they keep it.
+    void quiet(String _) {}
     GameSession session() => GameSession(
       slice('ep201_male'),
       timeSeed: fixedTimeSeed,
       dt: 1 / 30,
-      log: (_) {},
+      log: quiet,
     )..controls.focused = true;
     List<double> nurm(GameSession g) => [
       ...g.runtime.world.worldOf('Nurm').storage.skip(12).take(3),
@@ -190,6 +196,13 @@ void main() {
       (g.extensions.routeHeader['mods']! as List).cast<Map>().single['id'],
       'fixes',
     );
+    // Nothing of the live session is missing in the snapshot.
+    final lua = luaSnapCounters(), serial = GameAgent.nextSerial;
+    final copy = session()..readSnapshot(reg, g.writeSnapshot(reg));
+    luaRestoreCounters(lua);
+    GameAgent.nextSerial = serial;
+    g.runtime.engine.releaseClocks();
+    expect(deepDiff(g, copy, rules: snapDiffRules), isEmpty);
     final r = session()..readSnapshot(reg, taken!);
     for (final place in after) {
       r.tick();

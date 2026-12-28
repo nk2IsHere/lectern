@@ -26,7 +26,7 @@ final class _WorldAgent {
   _MoverState? mover, keptMover;
 
   /// The weight and the place of the last frame's Mover value, which tell a
-  /// fade in from a fade out.
+  /// fade in from a fade out. Only the mod Original Game Fixes keeps them.
   double moverWeight = 0;
   final Vector3 moverPlace = Vector3.zero();
 
