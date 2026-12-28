@@ -62,7 +62,7 @@ void main() {
       function AgentGetProperty(_, k) return speeds[k] or 1 end
       function AgentSetProperty(_, k, v) speeds[k] = v end
       function Game_ModeIsOnStack() return peeking end
-      function Peek_Enter() peeking = true end
+      function Peek_Enter() peeking = not refused end
       function Peek_Exit() peeking, speeds = false, { ["Peek - Speed Reverse Up"] = 1.5 } end
       function show()
         rec(AgentGetProperty("", "Peek - Speed Forward Left"), AgentGetProperty("", "Peek - Speed Reverse Up"))
@@ -70,6 +70,14 @@ void main() {
     ''');
     extra('peek.lua');
     expect(run('Peek_Enter() show() Peek_Exit()'), ['1 1.5']);
+    // The game refuses a place without the scene of a look.
+    expect(
+      run(
+        'refused, options.quick_peeks = true, true Peek_Enter() Peek_Enter() '
+        'refused = false show()',
+      ),
+      ['1 1.5'],
+    );
     expect(
       run(
         'options.quick_peeks = true Peek_Enter() Peek_Enter() show() '
@@ -303,6 +311,66 @@ void main() {
       '4.75 sfx_headset_piston_hvy_swtnr_01',
       '6 sfx_headset_piston_lite_swtnr_01',
     ]);
+  });
+
+  test('Jesse looks into the camera until the scene cuts', () {
+    h.run('''
+      local vector = {}
+      function Vector(x) return setmetatable({ x = x }, vector) end
+      function vector.__add(a, b) return Vector(a.x + b.x) end
+      function vector.__sub(a, b) return Vector(a.x - b.x) end
+      function vector.__mul(a, k) return Vector(a.x * k) end
+      scene, time, held = "env_beaconTownTwisted_return_cs_finalChoice_28.chore", 8.8, nil
+      places = { obj_lookAtJesse = Vector(0), cam_cutsceneChore = Vector(4) }
+      function AgentExists(n) return places[n] ~= nil end
+      function AgentGetWorldPos(n) return places[n] end
+      function AgentSetWorldPos(n, at) places[n] = at end
+      function ResourceGetName(v) return v end
+      function DlgExchangeGetChore() return scene end
+      function DlgIsRunning() return time < 9.4 end
+      function DlgGetCurPlaybackController() return "controller" end
+      function ControllerGetChore() return scene end
+      function ControllerGetTime() return time end
+      function ControllerGetLength() return 9.38 end
+      function ControllerPause() held = true end
+      function ControllerPlay() held = false end
+      function GetFrameTime() return 0.1 end
+      function WaitForNextFrame() coroutine.yield() end
+      function Sleep(seconds) for _ = 1, seconds * 10 do coroutine.yield() end end
+      threads, after = {}, {}
+      function ThreadStart(f, ...)
+        local thread = coroutine.create(f)
+        threads[#threads + 1] = thread
+        assert(coroutine.resume(thread, ...))
+      end
+      Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+      Callback_OnPostUpdate = {
+        Add = function(_, f) after[#after + 1] = f end,
+        Remove = function(_, f) assert(after[1] == f) after = {} end,
+      }
+      function frame()
+        if not held then time = time + 0.1 end
+        -- The mood of Jesse.
+        places.obj_lookAtJesse = Vector(0)
+        for _, thread in ipairs({ table.unpack(threads) }) do
+          if coroutine.status(thread) == "suspended" then assert(coroutine.resume(thread)) end
+        end
+        for _, f in ipairs(after) do f() end
+      end
+      function see(count)
+        for _ = 1, count do frame() end
+        rec(held, ("%.1f"):format(places.obj_lookAtJesse.x))
+      end
+    ''');
+    extra('s2/scripts/BeaconTownTwisted.lua');
+    expect(run('begin() see(3)'), ['nil 0.0']);
+    expect(
+      run(
+        'options.camera_look, time = true, 8.65 begin() see(1) see(3) see(4) '
+        'see(6) see(12)',
+      ),
+      ['nil 0.0', 'nil 2.7', 'true 4.0', 'true 4.0', 'false 0.0'],
+    );
   });
 
   test('the plot of wheat is farmland while its option is on', () {

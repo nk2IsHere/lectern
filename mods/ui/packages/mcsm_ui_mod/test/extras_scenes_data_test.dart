@@ -67,7 +67,8 @@ _Run _play(
       DriveStep(
         'GetTotalTime() > 1',
         'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
-            '${dialog == null ? 'Game_RunDialog(' : "Dialog_Run('$dialog', "}'
+            '${dialog == null ? 'Game_RunDialog(' : "Game_SetSceneDialog("
+                      "'$dialog') Dialog_Run('$dialog', "}'
             "'$node', false)",
       ),
     ]);
@@ -381,4 +382,32 @@ void main() {
     },
     skip: skip(maze),
   );
+
+  test("Gauntlet's Power glows with the pickaxe and leaves the scene its "
+      'time', () {
+    _Run escape(String? option, double until) => _play(
+      ride,
+      'WonderlandSpire',
+      dialog: 'env_wonderlandSpire_escape.dlog',
+      node: 'cs_destroyShit',
+      option: option,
+      until: until,
+      pilot: true,
+      ask:
+          'return tostring(AgentExists("light_extraGauntlet"))'
+          ' .. " " .. tostring(PropertyIsLocal(AgentGetTransientProperties('
+          '"Jesse"), "material_skM1_jesse201_gauntletPrismarine_obj_'
+          'gauntletPrismarine_M - Emissive Intensity"))',
+    );
+    final without = escape(null, 18);
+    final during = escape('gauntlet_power', 13.5);
+    final after = escape('gauntlet_power', 18);
+    expect(
+      [without.answer, during.answer, after.answer],
+      ['false false', 'true true', 'false false'],
+    );
+    expect(without.count('env_wonderlandSpire_escape_struggle'), isPositive);
+    expect(after.chores, without.chores);
+    expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
+  }, skip: skip(ride));
 }

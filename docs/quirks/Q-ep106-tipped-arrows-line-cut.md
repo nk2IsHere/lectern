@@ -17,4 +17,5 @@ Same mechanism as [Q-dialog-choice-cuts-overlapping-lines](Q-dialog-choice-cuts-
 Wine harness, the choice picked at idle 4.43 s: the exe's event stream shows the same two stops.
 
 **Patch idea.**
-As [Q-dialog-choice-cuts-overlapping-lines](Q-dialog-choice-cuts-overlapping-lines.md): let a choice wait until no line of the running exchange is playing, so an idle line that has started isn't cut after a frame.
+The mod Original Game Fixes corrects it, by the rule in [Q-dialog-choice-cuts-overlapping-lines](Q-dialog-choice-cuts-overlapping-lines.md).
+Ivor ends his line, and Lukas's stays silent.
