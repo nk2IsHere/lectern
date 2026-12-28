@@ -1,80 +1,85 @@
--- The option Block Chips. A block that breaks leaves chips, by the emitter of the game's own breaking block.
+-- The option Block Chips. A block that breaks leaves small copies of itself, which have its texture and the light of its
+-- place and fall quickly. The game's own emitters of chips have neither. Season 1 also draws no emitter of a script.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 local scenes = Mod.Require("scenes.lua")
 
 local chips = {}
 
-local prop, prefix = "fx_blockBreakEmitter.prop", "fx_extraChips_"
-local enabled, sprites, tint = "Emitter - Enabled", "Emitter - Sprite Animations", "Emitter - Global Tint"
--- The chips of a block that is struck fall close to it. Those of the prop fly far, as a golem smashes its blocks.
-local struck = {
-  ["Emitter - Max Particles"] = 32,
-  ["Emitter - PP Speed Min"] = 1.5,
-  ["Emitter - PP Speed Max"] = 3.5,
-  ["Emitter - PP Scale Min"] = 0.05,
-  ["Emitter - PP Scale Max"] = 0.09,
-}
--- The game's sheet of chips has a part for stone, cobblestone, gravel, dirt, clay, grass, oaklog, brick, bedrock and
--- glass. Other materials take the pale parts of the prop in a colour of their own.
-local colours = { sand = { 0.93, 0.86, 0.64 }, wood = { 0.58, 0.42, 0.24 } }
+local gravity, prefix = 16, "obj_extraChip_"
+-- The number of chips of a block, their size as a part of it, the seconds until they are gone and the most metres that
+-- one flies aside in a second.
+local usual = { count = 12, size = 0.05, life = 0.7, speed = 1.2 }
 
--- The middle of a block, whose place can be a corner or the ground under it. A box of four metres is the one of an agent
--- that has none of its own.
-local function middle(block)
-  local low, high = AgentGetProperty(block, "Extents Min"), AgentGetProperty(block, "Extents Max")
-  if not (low and high) or high.x - low.x >= 4 then return AgentGetWorldPos(block) end
-  return AgentLocalToWorld(block, (low + high) * 0.5)
+-- An even spread over 0 to 1 without the random numbers of the game, which would give other numbers to its scenes.
+local function spread(index, step)
+  return (index * step) % 1
 end
 
--- Sets the values of `material` on an emitter. They count above those of the scene and are in no save.
-local function dress(emitter, material)
-  local own = AgentGetTransientProperties(emitter)
-  if not material then
-    PropertySet(own, "Emitter - Max Particles", 24)
-    return
-  end
-  for key, value in pairs(struck) do PropertySet(own, key, value) end
-  local colour = colours[material]
-  if colour then
-    PropertySet(own, tint, Color(colour[1], colour[2], colour[3], 1))
-  elseif not PropertyIsLocal(own, sprites) then
-    -- A change of the emitter's list would change the prop for all others. This one is new.
-    PropertyCreate(own, sprites, "Set<Symbol,less<Symbol>>")
-    ContainerInsertElement(PropertyGet(own, sprites), material)
-  end
+-- The box around the place of a block from which the chips come. A kind can have one of its own.
+local function box(block, kind)
+  if kind.low then return Vector(unpack(kind.low)), Vector(unpack(kind.high)) end
+  return AgentGetProperty(block, "Extents Min"), AgentGetProperty(block, "Extents Max")
 end
 
--- Puts an emitter that is off in the place of the agent `name`. A block without a material breaks into the prop's own
--- chips. `emitter` is one of the scene that nothing else uses, as Season 1 draws none that a script makes.
-function chips.place(name, material, emitter)
+-- The first speed of a chip. It leaves the middle of the block, also that of a flat one, and rises a little.
+local function push(out, x, z, most)
+  local function limit(value) return math.max(-most, math.min(most, value * 2.2)) end
+  return Vector(limit(out.x) + x - 0.5, limit(out.y) + most, limit(out.z) + z - 0.5)
+end
+
+-- Breaks the agent `name` into chips of the `kind`, which has other values than the usual ones. `mesh` in it is that of
+-- another thing, for a block whose small copy would look odd, `axes` its size in each direction and `floor` the height on
+-- which the chips come to lie.
+function chips.burst(name, kind)
   local block = AgentFind(name)
-  emitter = emitter or prefix .. name
-  if AgentExists(emitter) then
-    AgentSetWorldPos(emitter, middle(block))
-  else
-    AgentCreate(emitter, prop, middle(block), Vector(0, 0, 0), AgentGetScene(block))
+  kind = kind or usual
+  local count, life, most = kind.count or usual.count, kind.life or usual.life, kind.speed or usual.speed
+  local low, high = box(block, kind)
+  local middle, turn = AgentLocalToWorld(block, (low + high) * 0.5), AgentGetWorldRot(block)
+  local bits = {}
+  for index = 1, count do
+    local bit = prefix .. name .. index
+    if not AgentExists(bit) and AgentDuplicate(bit, block, false, false, true, true, false) then
+      local x, y, z = spread(index, 0.7549), spread(index, 0.5698), spread(index, 0.4302)
+      local from = Vector(low.x + (high.x - low.x) * x, low.y + (high.y - low.y) * y, low.z + (high.z - low.z) * z)
+      local at = AgentLocalToWorld(block, from)
+      if kind.mesh then AgentSetProperty(bit, "D3D Mesh", kind.mesh) end
+      if kind.axes then AgentSetProperty(bit, "Render Axis Scale", Vector(unpack(kind.axes))) end
+      AgentSetProperty(bit, "Render Global Scale", (kind.size or usual.size) * (0.7 + 0.6 * spread(index, 0.618)))
+      AgentSetProperty(bit, "Game Selectable", false)
+      AgentSetWorldRot(bit, turn + Vector(0, 360 * x, 360 * z))
+      AgentSetWorldPos(bit, at)
+      AgentHide(bit, false)
+      bits[index] = { name = bit, at = at, speed = push(at - middle, x, z, most), life = life * (0.6 + 0.4 * y) }
+    end
   end
-  dress(emitter, material)
-  PropertySet(AgentGetTransientProperties(emitter), enabled, false)
-end
-
--- The next burst starts as an emitter that was off for a frame is turned on.
-function chips.burst(name, emitter)
-  PropertySet(AgentGetTransientProperties(emitter or prefix .. name), enabled, true)
-end
-
--- Gives an emitter of the scene its own values back.
-local function release(emitter)
-  if not AgentExists(emitter) then return end
-  local own = AgentGetTransientProperties(emitter)
-  for key in pairs(struck) do PropertyRemove(own, key) end
-  for _, key in ipairs({ sprites, tint, enabled }) do PropertyRemove(own, key) end
+  local time = 0
+  while next(bits) do
+    WaitForNextFrame()
+    local step = GetFrameTime()
+    time = time + step
+    for index, bit in pairs(bits) do
+      if not AgentExists(bit.name) then
+        bits[index] = nil
+      elseif time > bit.life then
+        AgentDestroy(bit.name)
+        bits[index] = nil
+      else
+        bit.speed.y = bit.speed.y - gravity * step
+        bit.at = bit.at + bit.speed * step
+        if kind.floor and bit.at.y < kind.floor then
+          bit.at.y, bit.speed = kind.floor, Vector(0, 0, 0)
+        end
+        AgentSetWorldPos(bit.name, bit.at)
+      end
+    end
+  end
 end
 
 -- Takes the `blocks` of a wall that go one after the other as Jesse strikes in a struggle. It can run backwards, and a
 -- block breaks again then. When more than two go in one frame, the scene has cut.
-function chips.wall(blocks, material)
+function chips.wall(blocks, kind)
   local shown = {}
   Mod.EveryTick(guard(function()
     if not (Mod.Option("block_chips") and AgentExists(blocks[1])) then
@@ -84,15 +89,11 @@ function chips.wall(blocks, material)
     local broken = {}
     for _, name in ipairs(blocks) do
       local visible = AgentExists(name) and not AgentIsHidden(name)
-      if visible and not shown[name] then
-        chips.place(name, material)
-      elseif shown[name] and not visible then
-        broken[#broken + 1] = name
-      end
+      if shown[name] and not visible then broken[#broken + 1] = name end
       shown[name] = visible
     end
     if #broken > 2 then return end
-    for _, name in ipairs(broken) do chips.burst(name) end
+    for _, name in ipairs(broken) do ThreadStart(chips.burst, name, kind) end
   end))
 end
 
@@ -100,29 +101,20 @@ end
 local function follow(id, chore, blocks)
   WaitForNextFrame()
   for _, broken in ipairs(blocks) do
-    local at, name, material, emitter = broken[1], broken[2], broken[3], broken[4]
+    local at, name, kind = broken[1], broken[2], broken[3]
     local controller = scenes.controller(id, chore)
     while controller and ControllerGetTime(controller) < at do
       WaitForNextFrame()
       controller = scenes.controller(id, chore)
     end
     -- The dialog can go on or stop before the end.
-    if not controller then break end
-    if AgentExists(name) then
-      chips.place(name, material, emitter)
-      WaitForNextFrame()
-      chips.burst(name, emitter)
-    end
-  end
-  -- The last chips are gone after a second.
-  Sleep(1.2)
-  for _, broken in ipairs(blocks) do
-    if broken[4] then release(broken[4]) end
+    if not controller then return end
+    if AgentExists(name) then ThreadStart(chips.burst, name, kind) end
   end
 end
 
--- Takes the blocks that the scenes break, by the name of the chore. Each has its second in the chore, its agent, its
--- material and an emitter of the scene for Season 1, in the order of time.
+-- Takes the blocks that the scenes break, by the name of the chore. Each has its second in the chore, its agent and the
+-- kind of its chips, in the order of time.
 function chips.scenes(list)
   Callback_DialogOnExchangeBegin:Add(guard(function(dialog, node, id)
     local chore = DlgExchangeGetChore(dialog, node)

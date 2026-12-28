@@ -270,49 +270,77 @@ void main() {
 
   final maze = convertedSlice('ep203_male', season: 's2');
   group('Block Chips', () {
-    test('fly from the panes that Jesse breaks in the tower', () {
-      final run = _play(
-        maze,
-        'PrisonMaze',
-        command: "LogicSet('bEnteredPrisonMaze', true)",
-        dialog: 'env_prisonMaze_tower.dlog',
-        node: 'cs_escape',
-        option: 'block_chips',
-        until: 14,
-        pilot: true,
-        ask: '''
-          local count = 0
-          for number = 2, 7 do
-            local name = "fx_extraChips_obj_buildingBreakablePrisonMaze0" .. number
-            if AgentExists(name) and AgentGetProperty(name, "Emitter - Enabled") then count = count + 1 end
-          end
-          return tostring(count)
-        ''',
+    /// Expects chips in the air [from] seconds after the start and none when
+    /// they are [gone].
+    void flies(_Run Function(double until) play, double from, double gone) {
+      final during = play(from), after = play(gone);
+      expect([during.answer, after.answer], ['true', 'false']);
+      expect([...during.errors, ...after.errors], isEmpty);
+    }
+
+    String asked(String block) =>
+        'return tostring(AgentExists("obj_extraChip_${block}1"))';
+
+    test('fly from a pane that Jesse breaks in the tower', () {
+      flies(
+        (until) => _play(
+          maze,
+          'PrisonMaze',
+          command: "LogicSet('bEnteredPrisonMaze', true)",
+          dialog: 'env_prisonMaze_tower.dlog',
+          node: 'cs_escape',
+          option: 'block_chips',
+          until: until,
+          pilot: true,
+          ask: asked('obj_buildingBreakablePrisonMaze06'),
+        ),
+        10.5,
+        11.5,
       );
-      expect(run.answer, '6');
-      expect(run.errors, isEmpty);
     }, skip: skip(maze));
 
     final mansion = convertedSlice('ep106_male', season: 's1');
-    test("of sand come from the scene's own emitter, which goes back", () {
-      _Run dig(double until) => _play(
-        mansion,
-        'CreepyMansionGraveyard',
-        command:
-            "LogicSet('Debug - Dialog', 'env_creepyMansionGraveyard_parlor.dlog')",
-        node: 'cs_failDig',
-        option: 'block_chips',
-        until: until,
-        ask: '''
-          return tostring(AgentGetProperty("fx_blockBreakEmitter", "Emitter - Enabled")) .. " "
-            .. AgentGetProperty("fx_blockBreakEmitter", "Emitter - Max Particles")
-        ''',
+    test('fly from the sand in the parlor', () {
+      flies(
+        (until) => _play(
+          mansion,
+          'CreepyMansionGraveyard',
+          command:
+              "LogicSet('Debug - Dialog', 'env_creepyMansionGraveyard_parlor.dlog')",
+          node: 'cs_failDig',
+          option: 'block_chips',
+          until: until,
+          ask: asked('obj_blockSandGraveyardF'),
+        ),
+        5.2,
+        6,
       );
-      final during = dig(5.5), after = dig(7);
-      expect([during.answer, after.answer], ['true 32', 'false 2']);
-      expect([...during.errors, ...after.errors], isEmpty);
     }, skip: skip(mansion));
   });
+
+  test('Maze Explosion throws stones and leaves the scene its time', () {
+    _Run explosion(String? option, double until) => _play(
+      maze,
+      'PrisonMaze',
+      node: 'amb_spiderCreeperAhead',
+      option: option,
+      until: until,
+      pilot: true,
+      ask: '''
+        return tostring(AgentExists("obj_extraChip_obj_mazeWallPieceCapA40")) .. " "
+          .. tostring(AgentExists("fx_extraMazeDust") and AgentGetProperty("fx_extraMazeDust", "Emitter - Enabled"))
+      ''',
+    );
+    final without = explosion(null, 20);
+    final during = explosion('maze_explosion', 11.5);
+    final after = explosion('maze_explosion', 20);
+    expect(
+      [without.answer, during.answer, after.answer],
+      ['false false', 'true true', 'false false'],
+    );
+    expect(after.chores, without.chores);
+    expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
+  }, skip: skip(maze));
 
   test(
     'Dodge the Golem ends with a failed prompt and leaves the scene its time',
