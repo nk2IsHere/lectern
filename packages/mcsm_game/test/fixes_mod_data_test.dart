@@ -232,9 +232,8 @@ void main() {
     Object with_(Map<String, Object?> options) => [
       {'id': 'fixes', 'options': options},
     ];
-    // The option is on from the start.
-    final g = session();
-    expect(g.slice.quickCuts, isTrue);
+    // The option is off from the start.
+    expect(session().slice.quickCuts, isFalse);
     for (final (mods, quick) in [
       (null, false),
       (with_({}), false),
@@ -249,11 +248,11 @@ void main() {
       expect(g.slice.chore(shot), isNotNull);
     }
     final reg = gameSnapRegistry();
-    final off = session()..quickCuts = false;
-    off.bootDebugEntry(off.bootEpisodeSet, 'LabMesaUnderground', null);
-    off.tick();
-    final r = session()..readSnapshot(reg, off.writeSnapshot(reg));
-    expect(r.slice.quickCuts, isFalse);
+    final on = session()..quickCuts = true;
+    on.bootDebugEntry(on.bootEpisodeSet, 'LabMesaUnderground', null);
+    on.tick();
+    final r = session()..readSnapshot(reg, on.writeSnapshot(reg));
+    expect(r.slice.quickCuts, isTrue);
     // Without the mod a recording with the option gives none.
     PlayerMods.root = null;
     SliceOverlays.forgetAll();
@@ -270,6 +269,7 @@ void main() {
       dt: 1 / 30,
       log: (_) {},
     )..controls.focused = true;
+    g.quickCuts = true;
     g.bootDebugEntry(g.bootEpisodeSet, 'arenaSpleef', null);
     while (g.runtime.time < 2) {
       g.tick();
