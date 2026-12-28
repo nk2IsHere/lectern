@@ -79,6 +79,7 @@ class RenderGate {
   void hold(int n) {
     // A hold that follows another one goes on as that one does.
     if (!held && drawn) quick = sameScene;
+    if (quick && n > asked) asked = n;
     final frames = quick && n > quickFrames ? quickFrames : n;
     if (frames > delay) delay = frames;
     // alloc: boxed doubles at a camera cut, a few in a minute
@@ -96,6 +97,9 @@ class RenderGate {
 
   /// The game seconds of the hold so far. 0 without quick cuts.
   double waited = 0;
+
+  /// The most frames that a call asked for in a quick hold, 0 without one.
+  int asked = 0;
 
   /// Whether the scene that shows is the one of the last frame. False without
   /// quick cuts.
@@ -115,14 +119,20 @@ class RenderGate {
   static int quickFrames = 2;
 
   /// Ends a frame of [dt] seconds of the game, whose bottom scene is the one of
-  /// the frame before with [same]. A hold in another scene lasts its time in seconds
-  /// too.
+  /// the frame before with [same]. A quick hold that goes on in another scene
+  /// becomes one as long as the game's.
   void ended(double dt, {required bool same}) {
     drawn = !held;
     waited = drawn || lateSwitch == null ? 0 : waited + dt;
     sameScene = lateSwitch != null && same;
-    if (quick && !same && delay / 60 > delayTime) delayTime = delay / 60;
-    if (drawn || !same) quick = false;
+    if (quick && !same && !drawn) {
+      quick = false;
+      hold(asked);
+    }
+    if (drawn || !same) {
+      quick = false;
+      asked = 0;
+    }
   }
 
   /// Whether the next frame of the hold may follow at once.

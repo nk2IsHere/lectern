@@ -341,26 +341,25 @@ extension GameSessionCuts on GameSession {
   /// switches of all other chores, such as flowing water, belong to no cut.
   double _lateSwitch(double within) {
     var most = 0.0;
-    // The chore's clock goes from its time now to [end] meanwhile.
-    void visit(ChoreInst i, double end) {
-      final now = i.controller.time, times = i.data.switches;
+    // The chore's clock goes from [now] to [end] meanwhile.
+    void visit(ChoreInst i, double now, double end) {
       if (end <= now) return;
+      final times = i.data.switches;
       for (var k = times.length - 1; k >= 0 && times[k] > now + 1e-4; k--) {
         if (times[k] > end) continue;
         final after = within * (times[k] - now) / (end - now);
         if (after > most) most = after;
         break;
       }
+      // An inner chore has its first time only after the frame that starts it.
       for (final a in i.agents) {
         for (final b in a.bindings) {
-          final n = b.nested, clock = b.timeCurve;
-          if (n == null || b.contribution <= 0) continue;
-          visit(
-            n,
-            b.timeSynced || clock == null
-                ? end
-                : clock.evalFloat(end) * n.controller.length,
-          );
+          final n = b.nested, weight = b.contributionCurve;
+          if (n == null || (weight?.evalFloat(now) ?? 1) <= 0) continue;
+          final clock = b.timeCurve, length = n.controller.length;
+          double at(double t) =>
+              clock == null ? t : clock.evalFloat(t) * length;
+          visit(n, at(now), at(end));
         }
       }
     }
@@ -369,7 +368,8 @@ extension GameSessionCuts on GameSession {
     if (scene == null) return 0;
     for (final i in runtime.engine.playing) {
       if (!GameSession._bindsAgent(i, scene, 0)) continue;
-      visit(i, i.controller.time + within);
+      final now = i.controller.time;
+      visit(i, now, now + within);
     }
     return most;
   }
