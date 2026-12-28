@@ -42,6 +42,7 @@ void main() {
         end,
         Option = function(id) return options[id] == true end }
       function tick() for _, f in ipairs(ticks) do f() end end
+      function EngineAddOnAgentSetupCallback(f) setup = f end
     ''');
   });
 
@@ -113,6 +114,7 @@ void main() {
       function set(k, v) options[k] = v end
     ''');
     extra('s2/scripts/BeaconTownOutskirts.lua');
+    h.run('function QTE_UI_ShowSuccess() end');
     extra('s2/scripts/PrisonMaze.lua');
     // The scripts run before their scenes open.
     expect(run('tick() scene() show()'), ['1.5 -1 -1 -1']);
@@ -225,7 +227,6 @@ void main() {
     setUp(() {
       h.run('''
         function Vector(x, y, z) return { x = x, y = y, z = z } end
-        function EngineAddOnAgentSetupCallback(f) setup = f end
         function PropertyHasGlobal(p, k) return p[k] == true end
         function PropertyAddKeyCallback(p, k, f) p.keys[k] = f end
         function PropertyExists(p, k) return p[k] ~= nil end
@@ -317,5 +318,49 @@ void main() {
         ['nil'],
       );
     });
+  });
+
+  test('a click on the weak spot counts beside the key', () {
+    h.run('''
+      agents, cursor, tired = {}, true, false
+      function Vector() end
+      function AgentGetName(a) return a.name end
+      function AgentGetScene() end
+      function AgentExists(n) return agents[n] ~= nil end
+      function AgentCreate(n, prop) agents[n] = prop end
+      function AgentAttach(n, to) rec(n, to) end
+      function AgentSetPos() end
+      function AgentSetProperty() end
+      function PropertyAddKeyCallback(_, k, f) if k == "QTE Prompt - 3" then onPrompt = f end end
+      function Input_UseCursor() return cursor end
+      function QTE_PlayerSucks() return tired end
+      function QTE_UI_ShowSuccess(_, action) rec("shows", action) end
+      qte = { name = "quickTimeEvent", mProps = {} }
+      function beat(fails, value)
+        qte.mProps = { ["QTE - On Failure Play Dialog"] = fails, ["QTE Prompt - 3"] = value }
+        onPrompt("QTE Prompt - 3", value)
+        rec(qte.mProps["QTE Prompt - 3"])
+      end
+    ''');
+    extra('weak_spot.lua');
+    run('setup(qte)');
+    const jump = 'beat("cs_failGhastParkour", "a")';
+    expect(run(jump), ['a']);
+    expect(run('options.weak_spot = true $jump'), ['a']);
+    expect(run('agents.SuperGhast = "" $jump $jump'), [
+      'obj_extraWeakSpot SuperGhast',
+      'obj_extraWeakSpot,a',
+      'obj_extraWeakSpot,a',
+    ]);
+    // Another beat, a controller, and the help after three failures.
+    expect(run('beat("cs_failBringItDownJesse", "a")'), ['a']);
+    expect(run('cursor = false $jump cursor = true'), ['a']);
+    expect(run('tired = true $jump'), ['a']);
+    expect(
+      run(
+        'QTE_UI_ShowSuccess(qte, "obj_extraweakspot") QTE_UI_ShowSuccess(qte, "b")',
+      ),
+      ['shows a', 'shows b'],
+    );
   });
 }

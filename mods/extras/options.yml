@@ -43,3 +43,8 @@
   description: Jesse builds the statue in Beacon Town on the ground and not on a stone pad.
   kind: toggle
   default: false
+- id: weak_spot
+  label: Click the Weak Spot
+  description: With the mouse, a click on the red spot of the big ghast in the prison maze counts like the key.
+  kind: toggle
+  default: false

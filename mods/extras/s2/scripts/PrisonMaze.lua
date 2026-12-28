@@ -9,3 +9,5 @@ Mod.Require("effects.lua")("maze_smoke", groups, {
   ["Emitters - Effect Scale"] = function(own) return math.max(own, 1) * 1.5 end,
   ["Emitters - Max Particles"] = function() return 45 end,
 })
+
+Mod.Require("weak_spot.lua")

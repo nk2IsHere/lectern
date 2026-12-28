@@ -154,6 +154,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the
     ground without its pad. The blocks lie around the middle of the grid, so a load takes the size from the save. A save
     of the statue is the same as without the option, and the later scenes put it on their own pads.
+  - `weak_spot.lua` puts a target on the red spot of Ep203's big ghast and lists it before the key in the prompt, for the
+    mouse alone. Each prompt of a list counts.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
