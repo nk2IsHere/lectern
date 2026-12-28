@@ -367,9 +367,9 @@ const _ownDescriptions = {
       'Original uses the original game\'s filter, which leaves a fine comb and '
       'small steps along the edges on large screens. The default is Smooth.',
   'Render - Distant Textures':
-      'The blocks in the distance. Smooth stops their flicker while the camera '
-      'moves and keeps every pixel sharp close by, as in Minecraft. Original '
-      'is hard and flickers. The default is Original.',
+      'Floors, leaves and vines in the distance. Detailed keeps their pattern, '
+      'where Original turns it into a blur with a visible edge. Close by, both '
+      'look the same. The default is Original.',
 };
 
 UiSettingsTab _graphics(SettingsHost m) {

@@ -396,10 +396,13 @@ whether it applies. It is false without the player's mods, and the plans are the
   mip level. Each square then has one shade, and the texels are as large as those of the other figures. A linear filter
   blurs the shapes too. The mask of the glowing eyes keeps its first level.
 
-- **Smooth distant textures** (`farSampler` in `builder/texture_filter.dart`), a setting of the player's and not a
-  correction, "Render - Distant Textures" at 1. Both games read a texture by its nearest texel, thus a floor at a flat
-  angle flickers with each move of the camera. The setting takes the mean of the texels in a
-  pixel, at 16 samples along the angle, and keeps the hard texels close by. Skins and the interface stay as they are.
+- **Detailed distant textures** (`farSampler` in `builder/texture_filter.dart`), a setting of the player's and not a
+  correction, "Render - Distant Textures" at 1. Both games read the nearest texel of the nearest mip level, which they
+  pick by the longer side of a pixel. A floor at a flat angle thus loses its pattern in the distance, with a line where
+  the level changes, and hanging vines become solid. The setting reads up to 16 places along the longer side and takes
+  their mean. The texels close by stay hard. Skins and the interface stay as they are. Against frames with nine times
+  the pixels, six frames of Ep106, Ep108 and Ep205 come 2 to 27 % closer where it works. The time of the GPU is not
+  measured.
 
 - **A full shadow atlas** (`fitShadows` in `builder/shadow_cells.dart`). The atlas of S2 has 16 layers. A frame whose
   lights ask for more gives the last ones in its list no shadow, and their shadows snap in when other lights leave the

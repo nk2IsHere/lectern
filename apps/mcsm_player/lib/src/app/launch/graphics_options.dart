@@ -48,7 +48,7 @@ const graphicsOptions = [
   // in the distance by the nearest texel or by the mean of several.
   GraphicsOption('Render - Distant Textures', 'Distant Textures', [
     (null, 'Original'),
-    (1, 'Smooth'),
+    (1, 'Detailed'),
   ]),
   GraphicsOption('Render - DOF Quality', 'Depth of Field', [
     (null, 'Default'),
