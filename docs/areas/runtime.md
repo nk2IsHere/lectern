@@ -123,12 +123,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   props follow the eased hand.
   - `PoseEaser` finds a joint that leaves its motion by more than 8 cm in the world. It keeps the difference between the
     old pose and the new one for each joint in the space of its parent and fades it out over 0.2 s. A place that changes
-    by 0.5 m or more and a turn of more than 90 degrees stay.
+    by 0.5 m or more and a turn of more than 120 degrees stay.
   - `PoseSwitches` asks the engine whether it switched something of the character in the frame. A chore that starts or
     ends, a clip or a place whose weight goes on or off and a stepped key of a place count. A pose that the game holds
     for less than 0.2 s stays, as do the chores that play a hit.
-  - Nothing is eased within two frames of a camera cut, while `RenderDelay` holds the frame, while the player fights or
-    answers a prompt and for a second after it.
+  - Nothing is eased within two frames of a camera cut, while the player fights or answers a prompt and for a second
+    after it. A frame that `RenderDelay` holds does not count, thus the pose after a hold goes on from the last one that
+    showed.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

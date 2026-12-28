@@ -38,20 +38,16 @@ void main() {
     PoseEaser e,
     List<Float32List> poses, {
     double Function(int frame)? at,
+    double Function(int frame)? turn,
     bool Function(int frame)? cut,
     bool switched = true,
   }) => [
     for (final (i, p) in poses.indexed)
       () {
         e.begin(dt, cut: cut?.call(i) ?? false);
+        final half = (turn?.call(i) ?? 0) / 2;
         final place = Float64List.fromList([
-          at?.call(i) ?? 0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
+          at?.call(i) ?? 0, 0, 0, 0, math.sin(half), 0, math.cos(half), //
         ]);
         return e.ease(1, owner, _skeleton, p, 0, place, () => switched)
             ? Float32List.fromList(e.out)
@@ -106,6 +102,19 @@ void main() {
     final shown = play(e, jump(5, 8), cut: (i) => i == 8);
     expect(shown.sublist(5, 8), everyElement(isNotNull));
     expect(shown.skip(8), everyElement(isNull));
+  });
+
+  test('a turn goes over up to 120 degrees', () {
+    for (final (degrees, eases) in [(90, true), (130, false)]) {
+      final shown = play(
+        PoseEaser(),
+        // The bent body moves its hand as the character turns.
+        [for (var i = 0; i < 20; i++) _pose(1)],
+        turn: (i) => i < 5 ? 0 : degrees * math.pi / 180,
+      );
+      expect(shown[5] != null, eases, reason: '$degrees');
+      expect(shown.last, isNull);
+    }
   });
 
   test('a place goes over up to half a metre', () {

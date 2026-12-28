@@ -46,10 +46,13 @@ extension _EasedPoses on SimStore {
     final dt = now - e.time;
     // A paused game shows its last frame again.
     if (dt <= 0 && !_full) return;
+    // A held frame does not show. The next one goes on from the last that did,
+    // as between two exchanges of a dialog.
+    if (game.render.held && !_full) return;
     e.time = now;
     if (_full || _cuts(e)) e.cut = _Easing._afterCut;
     if (_actsNow(e)) e.acts = now + _Easing._afterAct;
-    final still = e.cut > 0 || game.render.held || now < e.acts;
+    final still = e.cut > 0 || now < e.acts;
     e
       ..easer.begin(dt, cut: still)
       ..switches.begin(dt);

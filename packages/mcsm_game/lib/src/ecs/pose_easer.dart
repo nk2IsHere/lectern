@@ -16,9 +16,10 @@ final class PoseEaser {
   /// The distances are in metres and the times in seconds.
   static const leap = 0.08, farthest = 0.5, time = 0.2;
 
-  /// The cosine of half of the largest turn of a character that is eased, 90
-  /// degrees.
-  static final double _halfTurn = math.cos(math.pi / 4);
+  /// The cosine of half of the largest turn of a character that is eased, 120
+  /// degrees. Season One's exchanges turn a character by 90 degrees at once
+  /// (docs/quirks/Q-ep108-spleef-entrance-snap.md).
+  static final double _halfTurn = math.cos(math.pi / 3);
 
   /// The frames that a character is shown before its pose can be eased.
   static const _known = 3;
