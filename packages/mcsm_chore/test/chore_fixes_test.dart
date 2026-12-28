@@ -244,50 +244,59 @@ void main() {
       expect(weight.evalFloat(1.9998), 0);
     });
 
-    test('a later place that is keyed at the end does not show', () {
-      final c = ChoreData.fromJson(
-        chore(
-          'c.chore',
-          5,
-          [
-            resource(
-              agentResource: true,
-              flags: 0x10,
-              values: [
-                kv('float', 'contribution', [
-                  sample(0.0, 1.0, 1),
-                  sample(2.0, 0.0, 1),
-                  sample(4.0, 1.0, 1),
-                ]),
-                kv('Transform', 'absoluteNode', [
-                  sample(0.0, _at(0), 1),
-                  sample(2.0, _at(9), 1),
-                ]),
-              ],
-            ),
-            resource(
-              file: 'walk.anm',
-              typeCrc: TypeCrc.animation,
-              values: [
-                kv('float', 'contribution', [
-                  sample(0.0, 0.0, 1),
-                  sample(2.2, 1.0, 1),
-                ]),
-                kv('Transform', 'absoluteNode', [
-                  sample(2.2, _at(3), 1),
-                ], flags: 0x7090000),
-              ],
-            ),
-          ],
-          [
-            ('Jesse', [0, 1]),
-          ],
-        ),
-      );
-      expect(holdPlacesOverGaps(c), 1);
-      final own = c.resources[0].controls;
-      expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
-      expect(own['absoluteNode']!.values.timeAt(1), closeTo(2.2, 1e-9));
+    /// Jesse's own places end at 2 s, where a later place is keyed, and his
+    /// clip starts at 2.2 s. The camera cuts at [cut].
+    ChoreData late(double cut) => ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          resource(
+            agentResource: true,
+            flags: 0x10,
+            values: [
+              kv('float', 'contribution', [
+                sample(0.0, 1.0, 1),
+                sample(2.0, 0.0, 1),
+                sample(4.0, 1.0, 1),
+              ]),
+              kv('Transform', 'absoluteNode', [
+                sample(0.0, _at(0), 1),
+                sample(2.0, _at(9), 1),
+              ]),
+            ],
+          ),
+          resource(
+            file: 'walk.anm',
+            typeCrc: TypeCrc.animation,
+            values: [
+              kv('float', 'contribution', [
+                sample(0.0, 0.0, 1),
+                sample(2.2, 1.0, 1),
+              ]),
+              kv('Transform', 'absoluteNode', [
+                sample(2.2, _at(3), 1),
+              ], flags: 0x7090000),
+            ],
+          ),
+          _own([(0, 0), (cut, 9)]),
+        ],
+        [
+          ('Jesse', [0, 1]),
+          ('cam_cutsceneChore', [2]),
+        ],
+      ),
+    );
+
+    test('a later place that is keyed at the end moves unless a cut asks for '
+        'it', () {
+      for (final (cut, place) in [(3.0, 2.2), (2.0, 2.0)]) {
+        final c = late(cut);
+        expect(holdPlacesOverGaps(c), 1);
+        final own = c.resources[0].controls;
+        expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
+        expect(own['absoluteNode']!.values.timeAt(1), closeTo(place, 1e-9));
+      }
     });
 
     test('a longer gap and an overlap stay', () {
@@ -331,7 +340,7 @@ void main() {
         sample(1.6, 1.0, 2),
       ]),
     ]);
-    expect(endAtOnce(c), 2);
+    expect(switchAtOnce(c), 2);
     final weight = c.resources[0].controls['contribution']!.floats!;
     expect(weight.evalFloat(0.00005), inExclusiveRange(0.4, 0.7));
     expect(weight.evalFloat(1.99995), 1);
@@ -340,11 +349,25 @@ void main() {
     expect(clock.evalFloat(0.4), closeTo(0.5, 1e-6));
     expect(clock.evalFloat(0.80005), 1);
     expect(clock.evalFloat(0.8001), 0);
+    // What places the agent starts at once too.
+    final placed = clip([
+      kv('float', 'contribution', [
+        sample(1.0, 0.0, 2),
+        sample(1.0003, 1.0, 2),
+      ]),
+      kv('Transform', 'absoluteNode', [
+        sample(1.0, _at(3), 1),
+      ], flags: 0x7090000),
+    ]);
+    expect(switchAtOnce(placed), 1);
+    final start = placed.resources[0].controls['contribution']!.floats!;
+    expect(start.evalFloat(1.0002), 0);
+    expect(start.evalFloat(1.0003), 1);
     // A slow end stays a fade.
     final slow = clip([
       kv('float', 'contribution', [sample(1.0, 1.0, 2), sample(1.2, 0.0, 2)]),
     ]);
-    expect(endAtOnce(slow), 0);
+    expect(switchAtOnce(slow), 0);
   });
 
   test('a mesh that shows for a millisecond does not, an emitter does', () {
