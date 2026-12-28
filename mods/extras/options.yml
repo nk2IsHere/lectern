@@ -15,7 +15,7 @@
   default: false
 - id: both_ways
   label: Look Both Ways
-  description: Season One, Episode 6. A question about two places in the room lets you look at both before you answer.
+  description: Season One, Episodes 3 and 6. A question about two places in the room lets you look at both before you answer.
   kind: toggle
   default: false
 - id: headset_sounds
@@ -76,6 +76,11 @@
 - id: cobwebs
   label: Cobweb Sound
   description: Season Two, Episode 2. Cobwebs break with the sound of stone, as they did in Minecraft, and not with that of wool.
+  kind: toggle
+  default: false
+- id: falling_blocks
+  label: Falling Blocks
+  description: Season Two, Episode 2. Blocks break loose from the houses that the Colossus hits, fall and stay on the ground.
   kind: toggle
   default: false
 - id: gauntlet_power

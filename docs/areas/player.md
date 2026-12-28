@@ -1213,20 +1213,21 @@ the cursor over the UI layer, as the exe draws its cursor after every scene. A s
 
 #### Screens of play
 
-The screens of play (`lib/src/play/`) draw what the hidden scenes show in S2's look at the places that the bindings give
-through each scene's camera. They take no input: the game's own hit tests on the hidden buttons see the clicks where the
-screens draw the buttons. The dialog choices draw S2's buttons with S2's bitmap font. S1's choices take the places of
-S2's two rows: two choices, which both games give the second and third buttons, side by side in the lower row and three
-with the lone one in the lower row's middle, as S2's odd show chore places it. S2's two choices on its second and third
-buttons draw the same way, while two on its third and fourth buttons are already level in its lower row. The places
-are those of the set of choices that showed together: once one is picked the others fade out and it holds for its press
-where it was (`ChoiceSet`), until no choice shows. The timer bar
-is cut to the share of the chore left, in the colour that its chore keys from green to red. The subtitles draw the shown
-part of the line on its Text Background box. S1's notifications draw as S2's bar at S2's place, 78 pixels high at 1080
-lines as the shipped S2 bar. S1's data has no notification sound (no sound track in its notification chores, no emitter,
-no Lua call, no such event in its banks); S2's show chores key `UI_SFX_Dialog_Tutorial`, `UI_SFX_Notification` and
-`UI_SFX_Branch` on the emitter of the episode's audio scene and the UI mod plays S2's sounds for S1's notifications
-([audio](audio.md) "Extra banks").
+The screens of play (`lib/src/play/`) draw what the hidden scenes show in S2's look at the places that the bindings
+give through each scene's camera. They take no input: the game's own hit tests on the hidden buttons see the clicks
+where the screens draw the buttons. The dialog choices draw S2's buttons with S2's bitmap font. S1's choices take the
+places of S2's two rows: two choices, which both games give the second and third buttons, side by side in the lower
+row and three with the lone one in the lower row's middle, as S2's odd show chore places it. S2's two choices on its
+second and third buttons draw the same way, while two on its third and fourth buttons are already level in its lower
+row. The places are those of the set of choices that showed together: once one is picked the others fade out and it
+holds for its press where it was (`ChoiceSet`), until no choice shows. The option Look Both Ways has the two draw the
+other way round with a mouse where the first one belongs to the left side of the scene (`firstChoiceLeft`). The timer
+bar is cut to the share of the chore left, in the colour that its chore keys from green to red. The subtitles draw the
+shown part of the line on its Text Background box. S1's notifications draw as S2's bar at S2's place, 78 pixels high
+at 1080 lines as the shipped S2 bar. S1's data has no notification sound (no sound track in its notification chores,
+no emitter, no Lua call, no such event in its banks); S2's show chores key `UI_SFX_Dialog_Tutorial`,
+`UI_SFX_Notification` and `UI_SFX_Branch` on the emitter of the episode's audio scene and the UI mod plays S2's sounds
+for S1's notifications ([audio](audio.md) "Extra banks").
 
 A black fill (a Text Background, the HUD's fade) darkens the picture as the season's renderer blends it. S2's UI views
 blend in linear light through the sRGB view, while Flutter blends the sRGB values and a fill of alpha a draws there at 1

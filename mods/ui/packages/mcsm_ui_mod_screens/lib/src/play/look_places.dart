@@ -31,10 +31,17 @@ const lookTimer = (x: -0.06, y: -3.95, w: 8.5, h: 0.3);
 /// seasons ([lookChoicesLevel]). S2's show chore leaves them on two rows
 /// [LOCAL S2 ui_dialog_mouseShow.chore], and S1 shows them one under the
 /// other at one width [LOCAL S1 ui_dialog.scene, GameDialog.lua SetChoices].
-List<LookPlace> lookChoicesFor(List<bool> shown) {
+/// With [firstLeft] ([firstChoiceLeft]) the two change places.
+List<LookPlace> lookChoicesFor(List<bool> shown, {bool firstLeft = false}) {
   final n = shown.where((s) => s).length;
   if (lookChoicesLevel(shown)) {
-    return [lookChoices[0], lookChoices[3], lookChoices[2], lookChoices[1]];
+    final (second, third) = firstLeft ? (2, 3) : (3, 2);
+    return [
+      lookChoices[0],
+      lookChoices[second],
+      lookChoices[third],
+      lookChoices[1],
+    ];
   }
   if (n == 3 && shown[0] && shown[1] && (shown[2] != shown[3])) {
     final lone = (
@@ -85,6 +92,12 @@ bool lookChoicesLevel(List<bool> shown) =>
     shown[2] &&
     shown.where((s) => s).length == 2;
 
+/// Whether the first of two choices, the second button's, draws on the left.
+/// A mod asks for it where the choices are two places in the scene
+/// (`Choices_DrawFirstLeft` in S1's GameDialog.lua of this mod). Only the
+/// mouse layout heeds it, as a pad's letters keep their places.
+bool firstChoiceLeft(UiScreenContext c) => c.flag('scene', 'firstLeft');
+
 /// S2's dialog box: its window, its message and its two buttons, the
 /// second above the first [LOCAL S2 ui_dialogBox.scene].
 const lookBoxWindow = (x: 0.0, y: 0.1, w: 9.04, h: 6.44);
@@ -121,7 +134,7 @@ Rect _shares(Rect r, Size view) => Rect.fromLTRB(
 /// holds for them.
 UiPointerMap lookPointerMap(
   List<String> buttons,
-  List<LookPlace> Function(List<bool> shown) places, {
+  List<LookPlace> Function(UiScreenContext c, List<bool> shown) places, {
   bool Function(List<bool> shown)? moved,
   ChoiceSet? set,
 }) => (UiScreen screen, Size view, Offset p) {
@@ -129,7 +142,7 @@ UiPointerMap lookPointerMap(
   var shown = [for (final b in buttons) BoundAgent(c, b).shown];
   if (set != null) shown = set.of(screen, shown);
   if (!inLookPlaces(c) && !(moved?.call(shown) ?? false)) return null;
-  final placed = places(shown);
+  final placed = places(c, shown);
   final pairs = <(Rect, Rect)>[];
   for (var i = 0; i < buttons.length && i < placed.length; i++) {
     final b = BoundAgent(c, buttons[i]);

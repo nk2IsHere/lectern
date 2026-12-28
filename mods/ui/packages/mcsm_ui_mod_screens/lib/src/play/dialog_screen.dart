@@ -61,7 +61,7 @@ const dialogButtons = [
 /// choices, draw at S2's places.
 final dialogPointerMap = lookPointerMap(
   dialogButtons,
-  lookChoicesFor,
+  (c, shown) => lookChoicesFor(shown, firstLeft: firstChoiceLeft(c)),
   moved: lookChoicesLevel,
   set: _mouseSet,
 );
@@ -82,7 +82,7 @@ Widget dialogScreen(UiScreenContext c) {
   final shown = [for (final b in dialogButtons) BoundAgent(c, b).shown];
   final set = _mouseSet.of(c.screen, shown);
   final s1 = inLookPlaces(c) || lookChoicesLevel(set);
-  final places = lookChoicesFor(set);
+  final places = lookChoicesFor(set, firstLeft: firstChoiceLeft(c));
   for (var i = 0; i < dialogButtons.length; i++) {
     final b = BoundAgent(c, dialogButtons[i]);
     if (!b.shown) continue;

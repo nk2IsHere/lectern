@@ -5,7 +5,7 @@ local PrismUI, Mod = ...
 
 Mod.Require("two_sides.lua"){
   ["env_creepyMansionGraveyard_parlor_cs_cassieEscapes_6.chore"] = {
-    left = { at = { 4.91, 46.92, 147.52 }, front = { 0.086, 0.155, -0.984 }, view = 28 },
-    right = { at = { 5.97, 46.2, 150.8 }, front = { 0.603, 0.25, -0.757 }, view = 46.8 },
+    left = { at = { 4.91, 46.92, 147.52 }, front = { 0.086, 0.155, -0.984 }, view = 28, answer = 2 },
+    right = { at = { 5.97, 46.2, 150.8 }, front = { 0.603, 0.25, -0.757 }, view = 46.8, answer = 1 },
   },
 }

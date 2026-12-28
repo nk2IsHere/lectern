@@ -196,6 +196,101 @@ void main() {
     expect(p.dy, closeTo(0.5 + 2.7 / 10.795, 0.01));
   });
 
+  testWidgets('a mod draws the first of two choices on the left', (
+    tester,
+  ) async {
+    const view = Size(1280, 720);
+    tester.view
+      ..physicalSize = view
+      ..devicePixelRatio = 1;
+    addTearDown(() => UiActiveInput.use(pad: false));
+    Future<UiReplica> show(UiModel model) async {
+      final ui = UiReplica()..apply(model.takeDelta()!);
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFF000000),
+          builder: (_, _) =>
+              UiActiveInputScope(child: _layer(ui, UiKit.empty())),
+        ),
+      );
+      return ui;
+    }
+
+    // The places of the choices that show, by their numbers, and the hidden row
+    // that a cursor on each of them reaches.
+    Future<Map<int, (double, int?)>> places({
+      required List<int> shown,
+      String? season = 's1',
+      bool firstLeft = false,
+      bool pad = false,
+    }) async {
+      UiActiveInput.use(pad: pad);
+      // A screen without choices ends the set of the last question.
+      await show(UiModel()..open('dialog'));
+      final model = UiModel()..open('dialog');
+      if (season != null) model.set('dialog', 'scene', 'season', season);
+      if (firstLeft) model.set('dialog', 'scene', 'firstLeft', true);
+      double row(int i) => -2.3 - 0.4 * (i - 1);
+      for (final i in shown) {
+        _item(model, 'dialog', 'ui_dialog_${pad ? 'controller' : 'mouse'}$i', {
+          'visible': true,
+          'alpha': 1,
+          'x': 0,
+          'y': row(i),
+          'bx': 0,
+          'by': row(i),
+          'w': 4,
+          'h': 0.36,
+          'color': 0xFFDFDFDF,
+          'text': 'Choice $i',
+        });
+      }
+      final ui = await show(model);
+      return {
+        for (final i in shown)
+          i: () {
+            final at = tester.getCenter(_uiText('Choice $i'));
+            final p = UiPointerMaps.map(
+              [('ui', ui)],
+              view,
+              Offset(at.dx / view.width, at.dy / view.height),
+            );
+            final y = (0.5 - p.dy) * 10.795;
+            final hit = [
+              for (final k in shown)
+                if (!pad && (y - row(k)).abs() < 0.18) k,
+            ].firstOrNull;
+            return ((at.dx - view.width / 2).sign, hit);
+          }(),
+      };
+    }
+
+    // The game's two choices are the second and the third button.
+    expect(await places(shown: [2, 3]), {2: (1.0, 2), 3: (-1.0, 3)});
+    expect(await places(shown: [2, 3], firstLeft: true), {
+      2: (-1.0, 2),
+      3: (1.0, 3),
+    });
+    // Other sets, a pad and the choices of Season Two stay where they are.
+    for (final shown in [
+      [1, 2, 3, 4],
+      [1, 2, 4],
+    ]) {
+      expect(
+        await places(shown: shown, firstLeft: true),
+        await places(shown: shown),
+      );
+    }
+    expect(
+      await places(shown: [2, 3], pad: true, firstLeft: true),
+      await places(shown: [2, 3], pad: true),
+    );
+    expect(await places(shown: [2, 3], season: null), {
+      2: (1.0, 2),
+      3: (-1.0, 3),
+    });
+  });
+
   testWidgets("the console layout's choices draw as buttons with the pad's "
       'glyphs of the style in use', (tester) async {
     final model = UiModel()..open('dialog');
