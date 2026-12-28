@@ -492,10 +492,10 @@ test and gate, which then see no player's mod. Only the player sets it ([player]
 it to the sim isolate, the build isolate and the snapshot shadow, and `SliceSeed` carries it to the workers.
 
 A mod of the same form can come with Lectern. It is a folder in the repository's `mods/` whose `metadata.yml` has the
-`api` number, `mods/fixes` and `mods/extras`, and the release holds it with the others there. `PlayerMods.all` gives
-these mods (`PlayerMod.shipped`) after those of the player. One of them is on until the player turns it off. With
-`on: false` in its `metadata.yml` it is off until the player turns it on. These mods need no pointer in the game folder.
-Without a `root` they do not apply either, and thus no tool, test and gate has them.
+`api` number, such as `mods/fixes`, `mods/extras`, `mods/flowchart` and `mods/dialog_log`, and the release holds it with
+the others there. `PlayerMods.all` gives these mods (`PlayerMod.shipped`) after those of the player. One of them is on
+until the player turns it off. With `on: false` in its `metadata.yml` it is off until the player turns it on. These mods
+need no pointer in the game folder. Without a `root` they do not apply either, and thus no tool, test and gate has them.
 
 | file in the mods folder | content |
 |---|---|
