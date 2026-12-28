@@ -108,3 +108,8 @@
   description: Season Two, Episode 4. Jesse and Petra gather the stone in the town with pickaxes.
   kind: toggle
   default: false
+- id: dropper
+  label: Dropper
+  description: Season Two, Episode 2. The hopper in Ride B fills a dropper, which throws the arrow out. A hopper throws nothing out in Minecraft.
+  kind: toggle
+  default: false

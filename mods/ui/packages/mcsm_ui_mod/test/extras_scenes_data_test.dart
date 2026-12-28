@@ -23,7 +23,8 @@ class _Run {
 
 /// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
 /// node [node], of the dialog [dialog] or of the scene's own, starts after a
-/// second in place of the scene's own start. The
+/// second in place of the scene's own start. The answer [reticle] of a thing
+/// that the player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
 /// a moment. The Lua of [ask] gives the run its answer at the end.
 _Run _play(
@@ -34,6 +35,7 @@ _Run _play(
   String? command,
   String? node,
   String? dialog,
+  int? reticle,
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
   bool pilot = false,
@@ -71,6 +73,13 @@ _Run _play(
                       "'$dialog') Dialog_Run('$dialog', "}'
             "'$node', false)",
       ),
+      if (reticle != null)
+        DriveStep(
+          'GetTotalTime() > 2.5 and (DlgGetChoices(Dialog_GetCurrentID()) or '
+              '{})[$reticle] ~= nil',
+          'local id = Dialog_GetCurrentID() '
+              "DlgSelectChoice(id, DlgGetChoices(id)[$reticle]['Choice ID'])",
+        ),
     ]);
   }
   g.runtime.log.listen((line) {
@@ -439,4 +448,27 @@ void main() {
     expect(after.chores, without.chores);
     expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
   }, skip: skip(underneath));
+
+  test('Dropper throws the arrow out and leaves the scene its time', () {
+    _Run button(String? option, double until) => _play(
+      ride,
+      'WonderlandRideB',
+      node: 'use_hopper',
+      reticle: 2,
+      option: option,
+      until: until,
+      ask:
+          'local arrow = AgentGetWorldPos("obj_arrowA") return '
+          'tostring(AgentExists("obj_extraDropper")) .. '
+          'string.format(" %.1f %.1f", arrow.x, arrow.y)',
+    );
+    // On the floor below the hopper, in front of the dropper and in the hand.
+    expect(button(null, 5.5).answer, 'false -19.2 0.1');
+    expect(button('dropper', 5.5).answer, 'true -18.3 0.1');
+    final without = button(null, 8), run = button('dropper', 8);
+    expect(run.answer, '${without.answer}'.replaceFirst('false', 'true'));
+    expect(run.count('env_wonderLandRideB_use_arrows_2'), 1);
+    expect(run.chores, without.chores);
+    expect([...without.errors, ...run.errors], isEmpty);
+  }, skip: skip(ride));
 }

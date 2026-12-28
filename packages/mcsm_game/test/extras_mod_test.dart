@@ -132,6 +132,7 @@ void main() {
       function PropertySet(p, k, v) p[k] = v end
       function PropertyRemove(p, k) p[k] = nil end
       function show() tick() rec(props["D3D Mesh"]) end
+      Callback_OnPostUpdate = { Add = function() end }
     ''');
     extra('s2/scripts/WonderlandRideB.lua');
     expect(
@@ -142,6 +143,37 @@ void main() {
       // A game folder without Ep203 has no wooden button.
       ['nil', 'nil', 'obj_buttonWood201.d3dmesh', 'nil'],
     );
+  });
+
+  test('the dropper of Ride B comes and goes with its option', () {
+    h.run('''
+      agents, props = { obj_hopper = {} }, {}
+      function Vector(...) return { ... } end
+      function AgentExists(n) return agents[n] ~= nil end
+      function AgentGetScene() return "scene" end
+      function AgentCreate(n, prop, at) agents[n] = { prop = prop, height = at[2] } end
+      function AgentDestroy(n) agents[n] = nil end
+      function AgentSetProperty(n, k, v) agents[n][k] = v end
+      function AgentGetControllers() return {} end
+      function AgentGetTransientProperties() return props end
+      function PropertySet(p, k, v) p[k] = v end
+      function PropertyRemove(p, k) p[k] = nil end
+      Callback_OnPostUpdate = { Add = function(_, f) post = f end }
+      function show(on)
+        options.dropper = on
+        post()
+        local low, high = agents.obj_extraDropper, agents.obj_extraHopper
+        rec(low and high and high.height - low.height, high and high["D3D Mesh"], props["D3D Mesh"])
+      end
+    ''');
+    extra('s2/scripts/WonderlandRideB.lua');
+    expect(run('show(false) show(true) show(true) show(false)'), [
+      'nil nil nil',
+      // The hopper on top, and its own agent without the mesh.
+      '1.5 obj_hopper201.d3dmesh ',
+      '1.5 obj_hopper201.d3dmesh ',
+      'nil nil nil',
+    ]);
   });
 
   group('chips', () {
