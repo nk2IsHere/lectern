@@ -177,6 +177,9 @@ void main() {
     double until, {
     Map<double, int> pressed = const {},
     int? answer,
+    Map<double, String> clicks = const {},
+    bool record = false,
+    InputReplay? replay,
     String? ask,
     void Function(GameSession)? each,
   }) => playScene(
@@ -188,6 +191,9 @@ void main() {
     until: until,
     pressed: pressed,
     answers: {30.5: 1, 90: ?answer},
+    clicks: clicks,
+    record: record,
+    replay: replay,
     ask: ask,
     each: each,
   );
@@ -296,6 +302,120 @@ void main() {
       expect(run.answer, without.answer);
       expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
       expect([...run.errors, ...without.errors], isEmpty);
+    }
+  }, skip: skip(valley));
+
+  // The buttons that show, and whether the interface draws the first answer on
+  // the left.
+  (String, bool) buttons(GameSession g) => (
+    g.lua.sm.doString('''
+      local all = {}
+      for _, kind in ipairs{ "mouse", "controller" } do for index = 1, 4 do
+        local button = "ui_dialog_" .. kind .. index
+        if AgentExists(button) and not AgentIsHidden(button) then
+          all[#all + 1] = kind .. index
+        end
+      end end
+      return table.concat(all, " ")
+    ''').first,
+    g.prismUi!.model.get('dialog', 'scene', 'firstLeft') == true,
+  );
+
+  test('Look Both Ways puts the answers on the sides of their places', () {
+    final seen = <(String, bool)>{}, without = <(String, bool)>{};
+    final run = armor(
+      'both_ways',
+      108,
+      clicks: {106.0: 'ui_dialog_mouse2'},
+      each: (g) => seen.add(buttons(g)),
+    );
+    expect(run.errors, isEmpty);
+    // The first answer is Ellegaard's, who is on the left. The button that is
+    // picked alone still stays where it was.
+    expect(
+      seen,
+      containsAll([('mouse2 mouse3', true), ('mouse2', true), ('', false)]),
+    );
+    expect(seen, isNot(contains(('mouse2', false))));
+    armor(null, 88, each: (g) => without.add(buttons(g)));
+    expect(without.every((s) => !s.$2), isTrue);
+    // The first answer of the parlor is to dig, which is on the right already.
+    final parlor = <(String, bool)>{};
+    playScene(
+      graveyard,
+      'CreepyMansionGraveyard',
+      dialog: 'env_creepyMansionGraveyard_parlor.dlog',
+      node: 'cs_cassieEscapes',
+      option: 'both_ways',
+      until: 17,
+      each: (g) => parlor.add(buttons(g)),
+    );
+    expect(parlor, contains(('mouse2 mouse3', false)));
+    expect(parlor.every((s) => !s.$2), isTrue);
+  }, skip: skip(valley));
+
+  // The scenes after the answers: Ellegaard's armor, and Magnus's.
+  const scenes = [
+    'env_sorenValley_cs_thePerfectWitherstorm_10',
+    'env_sorenValley_cs_thePerfectWitherstorm_11',
+  ];
+
+  test('A change of the device presses nothing with Look Both Ways', () {
+    // The text of each button that shows, after each change of them.
+    final seen = <String>[];
+    final run = armor(
+      'both_ways',
+      96,
+      clicks: {91.0: 'ui_dialog_mouse3'},
+      each: (g) {
+        if (g.clock > 85 && g.clock < 88) {
+          g.controls.pad = padOf([if (g.clock < 85.2) const PadInput('lb')]);
+        }
+        final now = g.lua.sm.doString('''
+          local all = {}
+          for _, name in ipairs{ "mouse2", "mouse3", "controller2", "controller3" } do
+            local button = "ui_dialog_" .. name
+            if AgentExists(button) and not AgentIsHidden(button) then
+              local text = AgentGetProperty(button, "Text String")
+              all[#all + 1] = name .. (text:find("Magnus") and " Magnus" or " Ellegaard")
+            end
+          end
+          return table.concat(all, ", ")
+        ''').first;
+        if (seen.isEmpty || seen.last != now) seen.add(now);
+      },
+    );
+    // On a pad the game itself has the first answer on X, at the left. The
+    // first click after it only brings the mouse back.
+    const mouse = 'mouse2 Ellegaard, mouse3 Magnus';
+    expect(seen.skipWhile((s) => s != mouse), [
+      mouse,
+      'controller2 Magnus, controller3 Ellegaard',
+      mouse,
+    ]);
+    expect(scenes.map(run.count), [0, 0]);
+    expect(run.errors, isEmpty);
+  }, skip: skip(valley));
+
+  test('A recorded click gives the same answer with Look Both Ways', () {
+    for (final answer in [0, 1]) {
+      final made = armor(
+        null,
+        92,
+        clicks: {90.0: 'ui_dialog_mouse${answer + 2}'},
+        record: true,
+      );
+      for (final option in [null, 'both_ways']) {
+        final again = armor(
+          option,
+          92,
+          replay: InputReplay.lines(made.recording),
+        );
+        expect(again.count(scenes[answer]), 1, reason: '$answer $option');
+        expect(again.count(scenes[1 - answer]), 0, reason: '$answer $option');
+        expect(again.chores.where((c) => !c.contains('ui_peek')), made.chores);
+        expect(again.errors, isEmpty);
+      }
     }
   }, skip: skip(valley));
 }

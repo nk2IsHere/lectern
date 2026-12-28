@@ -13,6 +13,9 @@ class SceneRun {
   /// The value of the question at the end.
   Object? answer;
 
+  /// The lines of the recording, if the run made one.
+  List<String> recording = const [];
+
   /// The number of chores that started and whose name begins with [name].
   int count(String name) => chores.where((c) => c.startsWith(name)).length;
 }
@@ -23,7 +26,9 @@ class SceneRun {
 /// the questions at their times. The answer [reticle] of a thing that the
 /// player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
-/// a moment. The Lua of [ask] or the function [probe] gives the run its answer
+/// a moment. The mouse clicks on the agents of [clicks] at their times. With
+/// [record] the run has its input as a recording, whose input [replay] plays.
+/// The Lua of [ask] or the function [probe] gives the run its answer
 /// at the end, and [each] is called after each frame.
 SceneRun playScene(
   String slice,
@@ -37,6 +42,9 @@ SceneRun playScene(
   int? reticle,
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
+  Map<double, String> clicks = const {},
+  bool record = false,
+  InputReplay? replay,
   bool pilot = false,
   int fps = 30,
   String? ask,
@@ -93,6 +101,13 @@ SceneRun playScene(
     if (line['type'] == 'chore_start') run.chores.add('${line['file']}');
   });
   final autopilot = pilot ? Autopilot(g) : null;
+  final mouse = InputScriptRunner(
+    g,
+    InputScript([
+      for (final e in clicks.entries) InputStep(at: e.key, click: e.value),
+    ]),
+  );
+  final recorder = record ? InputRecorder(g, seed: fixedTimeSeed) : null;
   final keys = [
     for (final e in held.entries) (e.value, InputEvent(e.key, 0)),
     for (final e in pressed.entries) ...[
@@ -105,9 +120,11 @@ SceneRun playScene(
       g.post(keys.removeAt(0).$2);
     }
     autopilot?.beforeTick();
-    g.tick(1 / fps);
+    if (clicks.isNotEmpty) mouse.beforeTick();
+    g.tick(replay == null ? 1 / fps : replay.beforeTick(g) ?? 1 / fps);
     each?.call(g);
   }
+  if (recorder != null) run.recording = recorder.lines;
   if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
   if (probe != null) run.answer = probe(g);
   return run;

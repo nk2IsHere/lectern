@@ -3,7 +3,7 @@
 -- the scene goes to a side with a key, the stick or the pointer at the edge, and back with the other direction.
 -- A script of a place gives the shots by the chore that plays as the question opens. The `left` one shows what is on
 -- the left of the frame while the question waits, and the `right` one what is on the right. A shot has the camera's
--- place, its front and the height of its view in degrees. A camera whose place is behind or inside a thing also has
+-- place, its front and the height of its view in degrees, and the number of the answer that belongs to it. A camera whose place is behind or inside a thing also has
 -- `past`, the corners at which that thing ends. The frame then begins behind the farthest of them, from the first frame
 -- of the way to the side to the last one of the way back. That keeps the thing out, and every person before it, who
 -- would fill the frame as the camera goes by.
@@ -29,6 +29,21 @@ local function sudden(part) return 1 - (1 - part) * (1 - part) end
 local function waits(id)
   local choices = DlgIsRunning(id) and DlgGetChoices(id)
   return choices and #choices > 0
+end
+
+-- With a mouse the interface draws the second of two answers on the left. Where the first one belongs to the left side,
+-- they change places from the first frame of the buttons to the last one of the picked button, which stays longer than
+-- the question. The letters of a pad keep their answers and their places.
+local function shows()
+  for index = 2, 3 do
+    local button = "ui_dialog_mouse" .. index
+    if AgentExists(button) and not AgentIsHidden(button) then return true end
+  end
+end
+local function order(id)
+  Choices_DrawFirstLeft(true)
+  repeat WaitForNextFrame() until not waits(id) and not shows()
+  Choices_DrawFirstLeft(false)
 end
 
 -- The turn and the nod of a front in degrees, as a camera's rotation has them.
@@ -151,6 +166,7 @@ end)
 
 return function(places)
   scenes.starts(places, "both_ways", function(id, _, shots)
+    if shots.left.answer == 1 and Choices_DrawFirstLeft then ThreadStart(order, id) end
     SceneAdd(interface)
     while not SceneIsActive(interface) do WaitForNextFrame() end
     if not waits(id) then return SceneRemove(interface) end
