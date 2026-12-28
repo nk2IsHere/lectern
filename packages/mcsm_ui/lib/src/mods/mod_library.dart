@@ -204,8 +204,10 @@ Widget _text(BuildContext context, _Source s) {
     context,
     _styles[s.text('style')] ?? UiStyles.rowLabel,
   );
+  final text = s.text('text');
+  final lines = s.v<int>(['maxLines']) ?? 0;
   return UiText(
-    s.text('text'),
+    text,
     style: style.copyWith(
       color: s.color('color'),
       glyphScale: s.number('scale'),
@@ -216,7 +218,9 @@ Widget _text(BuildContext context, _Source s) {
       _ => UiAlign.left,
     },
     width: s.number('width'),
-    maxLines: s.v<int>(['maxLines']) ?? 0,
+    maxLines: lines,
+    // A cut inside the game's markup would show a part of a tag.
+    ellipsis: lines > 0 && !text.contains('^') && !text.contains('<'),
   );
 }
 

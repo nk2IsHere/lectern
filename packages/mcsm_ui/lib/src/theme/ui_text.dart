@@ -117,8 +117,8 @@ class UiText extends StatelessWidget {
   final double? width;
   final int maxLines;
 
-  /// Cuts a plain text without markup that is wider than [width] at its
-  /// end and ends it in "…", on one line.
+  /// Cuts a plain text without markup that does not fit [width] on
+  /// [maxLines] lines, or one, at its end and ends it in "…".
   final bool ellipsis;
 
   @override
@@ -134,7 +134,7 @@ class UiText extends StatelessWidget {
         width: w == null ? null : w * px,
         child: Text(
           ellipsis && w != null
-              ? _fitFallback(plain, flutterStyle, w * px)
+              ? _fitFallback(plain, flutterStyle, w * px, maxLines)
               : plain,
           textAlign: switch (align) {
             UiAlign.left => TextAlign.left,
@@ -148,7 +148,9 @@ class UiText extends StatelessWidget {
     }
     final w = width;
     return _GlyphText(
-      text: ellipsis && w != null ? fitText(text, font, style, w) : text,
+      text: ellipsis && w != null
+          ? fitText(text, font, style, w, lines: maxLines)
+          : text,
       font: font,
       assets: kit.assets,
       style: style,
@@ -205,50 +207,73 @@ TextLayoutStyle _layoutStyle(UiTextStyle s) => TextLayoutStyle(
 );
 
 // alloc-cold: a text cut once when its widget builds.
-/// Returns [text] when it fits [width] on one line in [style] of [font],
-/// else its longest start that fits with "…" at its end.
-String fitText(String text, UiFont font, UiTextStyle style, double width) {
+/// Returns [text] when it fits [width] on one line in [style] of [font], or
+/// on [lines] lines, else its longest start that fits with "…" at its end. A
+/// text of more lines ends at a whole word.
+String fitText(
+  String text,
+  UiFont font,
+  UiTextStyle style,
+  double width, {
+  int lines = 1,
+}) {
   final st = _layoutStyle(style);
-  double wide(String t) {
+  bool fits(String t) {
+    if (lines > 1) {
+      return layoutText(
+            t,
+            font.font,
+            st,
+            width: width,
+            maxLines: lines,
+            minecraft2: true,
+          ).pageCount <=
+          1;
+    }
     final l = layoutText(t, font.font, st, minecraft2: true);
-    return l.boxMaxX - l.boxMinX;
+    return l.boxMaxX - l.boxMinX <= width;
   }
 
-  if (wide(text) <= width) return text;
+  if (fits(text)) return text;
   var (lo, hi) = (0, text.length);
   while (lo < hi) {
     final mid = (lo + hi + 1) >> 1;
-    if (wide('${text.substring(0, mid).trimRight()}…') <= width) {
+    if (fits('${text.substring(0, mid).trimRight()}…')) {
       lo = mid;
     } else {
       hi = mid - 1;
     }
   }
+  if (lines > 1 && lo < text.length && text[lo] != ' ') {
+    final word = text.lastIndexOf(' ', lo);
+    if (word > 0) lo = word;
+  }
   return '${text.substring(0, lo).trimRight()}…';
 }
 
 /// [text] in the app's [style], cut at its end and ended in three full
-/// stops where it is wider than [width] logical pixels. The cut is measured
+/// stops where it is wider than [width] logical pixels, or takes more than
+/// [lines] lines of that width. The cut is measured
 /// with the stops' own advances: Flutter's ellipsis of a pixel font draws
 /// its last dot past the box's edge, where the box cuts it.
 // alloc-cold: a value's text laid out once per build.
-String _fitFallback(String text, TextStyle style, double width) {
-  double wide(String t) {
+String _fitFallback(String text, TextStyle style, double width, int lines) {
+  bool fits(String t) {
     final p = TextPainter(
       text: TextSpan(text: t, style: style),
       textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final w = p.width;
+      maxLines: lines > 1 ? lines : 1,
+    )..layout(maxWidth: lines > 1 ? width : double.infinity);
+    final fit = lines > 1 ? !p.didExceedMaxLines : p.width <= width;
     p.dispose();
-    return w;
+    return fit;
   }
 
-  if (wide(text) <= width) return text;
+  if (fits(text)) return text;
   var (lo, hi) = (0, text.length);
   while (lo < hi) {
     final mid = (lo + hi + 1) >> 1;
-    if (wide('${text.substring(0, mid).trimRight()}...') <= width) {
+    if (fits('${text.substring(0, mid).trimRight()}...')) {
       lo = mid;
     } else {
       hi = mid - 1;
