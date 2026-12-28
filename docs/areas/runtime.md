@@ -147,6 +147,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `peek.lua` plays the looks round a corner at twice their speed.
   - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers, which
     are in no other scene) and `PrisonMaze.lua` (the spider creepers).
+  - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
+    breaks, and turns it on as the block disappears.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

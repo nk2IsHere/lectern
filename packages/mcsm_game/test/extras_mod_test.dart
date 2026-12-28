@@ -125,4 +125,40 @@ void main() {
     // The scene is loaded again with the option on.
     expect(run('agents = {} tick() scene() show()'), ['1.5 -1 1.5 45']);
   });
+
+  test('a block of the wall in Ride C leaves chips as it breaks', () {
+    h.run('''
+      agents, hidden = {}, {}
+      for c in ("ABCDEFGHIJKLMN"):gmatch(".") do agents["obj_ironBreakable" .. c .. "RideC"] = {} end
+      function AgentExists(n) return agents[n] ~= nil end
+      function AgentFind(n) return n end
+      function AgentGetWorldPos(n) return "at " .. n end
+      function AgentIsHidden(n) return hidden[n] == true end
+      function AgentCreate(n, prop, pos) agents[n] = { pos = pos } end
+      function AgentSetProperty(n, k, v) agents[n][k] = v end
+      function Vector() end
+      function show()
+        tick()
+        local a, b = agents.fx_extraChipsA or {}, agents.fx_extraChipsB or {}
+        rec(a.pos, a["Emitter - Enabled"], b["Emitter - Enabled"])
+      end
+      function hide(v) hidden.obj_ironBreakableARideC = v end
+    ''');
+    extra('s2/scripts/WonderlandRideC.lua');
+    expect(run('show() hide(true) show() hide(false)'), [
+      'nil nil nil',
+      'nil nil nil',
+    ]);
+    const at = 'at obj_ironBreakableARideC';
+    expect(run('options.iron_chips = true show() hide(true) show() show()'), [
+      '$at nil nil',
+      '$at true nil',
+      '$at true nil',
+    ]);
+    // The struggle runs backwards, and the block breaks again.
+    expect(run('hide(false) show() hide(true) show()'), [
+      '$at false nil',
+      '$at true nil',
+    ]);
+  });
 }

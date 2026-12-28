@@ -23,3 +23,8 @@
   description: Much more smoke hangs in the air after the spider creepers explode in the prison maze.
   kind: toggle
   default: false
+- id: iron_chips
+  label: Iron Chips
+  description: The iron blocks of the wall in Ride C fly apart into chips as Jesse breaks them.
+  kind: toggle
+  default: false
