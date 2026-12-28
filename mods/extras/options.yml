@@ -120,6 +120,6 @@
   default: false
 - id: falling_blocks
   label: Falling Blocks
-  description: Season Two, Episode 2. Blocks break loose from a house that is hit in the fight in the town, and stay on the ground.
+  description: Season Two, Episode 2. Blocks break loose from what is hit in the town, and lie on the ground afterwards.
   kind: toggle
   default: false
