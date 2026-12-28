@@ -1,0 +1,622 @@
+# Mouths for voice lines that the game has none for, in the form of docs/modding.md, "Mouths".
+# research/2026-12-29/mouths makes them. Q-ep102-olivia-repeater-line-no-lipsync has the check.
+
+- line: 367063589 # Jesse
+  length: 5.721
+  mouth: >-
+    0 Default, 0.02 AA, 0.10 Default, 0.23 MM, 0.38 AA, 0.55 EE, 0.75 Default, 1.27 MM, 1.33 EE, 1.38 Default, 1.52
+    EE, 1.57 AA, 1.63 I, 1.75 EE, 1.82 Default, 2.17 O, 2.28 Default, 2.38 EE, 2.67 Default, 3.03 EE, 3.08 AA, 3.17
+    MM, 3.25 AA, 3.40 EE, 3.72 Default, 3.82 LL, 3.95 O, 4.07 Default, 4.12 EE, 4.25 MM, 4.35 LL, 4.53 EE, 4.82 FV,
+    4.87 AA, 5.10 Default
+- line: 367063594 # Jesse
+  length: 1.933
+  mouth: >-
+    0 EE, 0.07 I, 0.13 EE, 0.25 Default, 0.32 EE, 0.37 AA, 0.52 Default, 0.57 AA, 0.65 EE, 0.73 SH, 0.88 AA, 1.08
+    EE, 1.15 SH, 1.30 AA, 1.35 EE, 1.52 I, 1.67 EE, 1.82 Default
+- line: 367063595 # Axel
+  length: 2.586
+  mouth: >-
+    0 U, 0.05 AA, 0.25 Default, 0.38 AA, 0.58 Default, 0.72 EE, 0.77 AA, 0.85 MM, 0.92 O, 1.12 Default, 1.35 SH,
+    1.43 AA, 1.53 EE, 1.62 I, 1.75 EE, 1.90 FV, 1.92 EE, 2.15 I, 2.20 EE, 2.40 Default
+- line: 367063843 # Olivia
+  length: 5.878
+  mouth: >-
+    0 Default, 0.03 EE, 0.17 U, 0.23 SH, 0.55 EE, 1.05 Default, 1.12 U, 1.17 AA, 1.28 U, 1.40 AA, 1.57 EE, 1.62
+    Default, 1.68 U, 1.97 Default, 2.68 EE, 2.80 LL, 2.93 EE, 3.22 Default, 3.33 AA, 3.47 MM, 3.48 FV, 3.55 AA, 3.68
+    EE, 4.13 MM, 4.18 EE, 4.40 Default, 4.53 SH, 4.58 U, 4.73 Default, 4.83 U, 4.98 EE, 5.08 MM, 5.22 AA, 5.27 EE,
+    5.52 Default
+- line: 367063947 # Lukas
+  length: 3.709
+  mouth: >-
+    0 Default, 0.07 FV, 0.08 EE, 0.57 Default, 0.65 EE, 0.88 Default, 2.70 EE, 2.85 MM, 2.92 EE, 3.02 LL, 3.12 AA,
+    3.17 EE, 3.32 MM, 3.33 AA, 3.42 Default, 3.48 I, 3.55 Default
+- line: 367078747 # Announcer
+  length: 2.090
+  mouth: >-
+    0 Default, 0.03 LL, 0.12 EE, 0.18 Default, 0.32 EE, 0.37 AA, 0.45 Default, 0.57 MM, 0.62 LL, 0.80 EE, 0.87 I,
+    1.00 EE, 1.17 Default, 1.23 AA, 1.35 MM, 1.45 EE, 1.72 Default
+- line: 367084444 # Jesse
+  length: 1.541
+  mouth: >-
+    0 Default, 0.03 EE, 0.13 Default, 0.23 AA, 0.43 MM, 0.67 U, 0.87 EE, 0.93 Default, 1.03 I, 1.27 EE, 1.42 Default
+- line: 367084445 # Jesse
+  length: 1.202
+  mouth: 0 Default, 0.13 AA, 0.38 Default, 0.53 EE, 0.60 O, 1.03 EE, 1.12 Default
+- line: 367089325 # Usher
+  length: 1.306
+  mouth: 0 Default, 0.28 AA, 0.43 FV, 0.45 MM, 0.65 I, 0.73 SH, 0.87 EE, 1.00 Default
+- line: 367089326 # Petra
+  length: 1.776
+  mouth: >-
+    0 EE, 0.03 AA, 0.08 EE, 0.28 AA, 0.47 FV, 0.60 AA, 0.68 U, 0.80 EE, 0.93 LL, 1.05 EE, 1.12 Default, 1.17 AA,
+    1.32 EE, 1.52 Default
+- line: 367089494 # Otis
+  length: 2.482
+  mouth: 0 FV, 0.03 EE, 0.45 Default, 0.60 EE, 0.77 MM, 0.90 EE, 1.03 Default, 1.13 LL, 1.47 U, 1.63 Default
+- line: 367096343 # Axel
+  length: 1.776
+  mouth: >-
+    0 Default, 0.07 EE, 0.12 Default, 0.22 EE, 0.27 AA, 0.53 MM, 0.60 I, 0.78 EE, 1.07 MM, 1.10 EE, 1.63 Default
+- line: 367096345 # Olivia
+  length: 1.698
+  mouth: >-
+    0 Default, 0.02 LL, 0.40 MM, 0.43 O, 0.53 AA, 0.58 EE, 0.68 O, 0.82 Default, 0.90 EE, 0.97 AA, 1.07 EE, 1.12 MM,
+    1.25 EE, 1.32 MM, 1.45 LL, 1.55 Default
+- line: 367096609 # Jesse
+  length: 1.280
+  mouth: 0 O, 0.02 AA, 0.15 Default, 0.38 EE, 0.58 Default, 0.70 EE, 0.85 Default
+- line: 367096755 # Ivor
+  length: 5.407
+  mouth: >-
+    0 Default, 0.03 LL, 0.17 EE, 0.22 O, 0.30 Default, 0.43 EE, 0.48 AA, 0.57 EE, 0.62 Default, 0.68 EE, 0.82 LL,
+    0.87 EE, 0.93 SH, 1.08 EE, 1.17 Default, 1.25 MM, 1.33 O, 1.42 Default, 1.62 MM, 1.75 AA, 1.92 Default, 2.42 I,
+    2.47 Default, 2.60 MM, 2.65 O, 3.05 EE, 3.13 Default, 4.13 EE, 4.40 Default, 4.48 O, 4.77 Default
+- line: 367096774 # Ivor
+  length: 2.873
+  mouth: >-
+    0 Default, 0.07 EE, 0.20 Default, 0.30 EE, 0.37 MM, 0.38 EE, 0.62 Default, 0.73 EE, 0.78 AA, 1.90 EE, 2.48 FV,
+    2.53 Default
+- line: 367096834 # Gabriel
+  length: 5.407
+  mouth: >-
+    0 Default, 0.05 LL, 0.15 EE, 0.27 Default, 0.33 EE, 0.42 Default, 0.52 EE, 0.70 AA, 0.97 EE, 1.02 AA, 1.28
+    Default, 1.97 EE, 2.43 AA, 2.52 EE, 2.63 Default, 3.02 EE, 3.07 U, 3.70 Default, 4.00 U, 4.05 I, 4.18 EE, 4.37
+    MM, 4.40 EE, 5.10 Default
+- line: 367096949 # Lydia
+  length: 10.841
+  mouth: >-
+    0 Default, 0.03 O, 0.20 MM, 0.23 Default, 0.65 EE, 0.72 O, 0.85 MM, 0.90 Default, 1.23 AA, 1.28 MM, 1.30 EE,
+    1.73 Default, 1.97 AA, 2.05 O, 2.45 MM, 2.55 EE, 2.67 FV, 2.70 Default, 2.78 MM, 2.87 EE, 3.37 Default, 3.78 U,
+    3.83 EE, 3.92 AA, 4.18 EE, 4.27 Default, 4.47 AA, 4.73 EE, 4.78 I, 5.07 Default, 5.18 AA, 5.35 Default, 5.48 AA,
+    5.68 EE, 5.78 Default, 6.20 LL, 6.40 Default, 6.65 EE, 6.70 I, 6.88 Default, 7.15 EE, 7.33 O, 7.77 Default, 8.22
+    FV, 8.25 EE, 8.42 Default, 8.52 I, 8.68 EE, 8.75 Default, 8.93 I, 9.03 Default, 9.23 I, 9.65 EE, 9.78 Default,
+    10.08 I, 10.20 EE, 10.27 I, 10.48 Default
+- line: 367096950 # Owen
+  length: 9.848
+  mouth: >-
+    0 EE, 0.05 O, 0.28 EE, 0.42 FV, 0.47 Default, 0.52 AA, 0.65 LL, 0.75 AA, 0.83 Default, 1.02 FV, 1.07 Default,
+    1.15 MM, 1.25 EE, 1.32 Default, 1.42 EE, 1.58 MM, 1.68 EE, 1.73 Default, 1.97 AA, 2.03 Default, 2.17 LL, 2.25
+    EE, 2.68 AA, 2.77 Default, 2.85 EE, 3.05 Default, 3.20 EE, 3.37 Default, 3.70 AA, 3.80 EE, 3.88 I, 4.05 EE, 4.13
+    U, 4.27 Default, 4.35 MM, 4.38 EE, 4.55 Default, 4.68 O, 4.85 SH, 4.93 AA, 5.03 MM, 5.07 FV, 5.22 EE, 5.45
+    Default, 5.57 EE, 5.65 Default, 5.83 EE, 6.08 Default, 6.27 AA, 6.32 MM, 6.37 Default, 6.43 EE, 6.50 AA, 6.63
+    SH, 6.80 Default, 7.08 U, 7.17 AA, 7.32 FV, 7.33 AA, 7.40 Default, 7.52 FV, 7.55 O, 7.78 Default, 7.87 U, 7.98
+    Default, 8.28 AA, 8.40 MM, 8.47 Default, 8.57 AA, 8.68 EE, 8.90 AA, 9.00 MM, 9.10 LL, 9.42 AA, 9.47 EE, 9.65
+    Default
+- line: 367104241 # Axel
+  length: 2.717
+  mouth: 0 AA, 0.38 EE, 0.63 O, 0.78 U, 1.00 O, 1.25 EE, 1.32 Default, 1.82 LL, 2.40 Default
+- line: 367108201 # Jesse
+  length: 2.064
+  mouth: >-
+    0 Default, 0.25 O, 0.32 EE, 0.42 Default, 0.57 EE, 0.65 AA, 0.73 FV, 0.80 MM, 0.83 I, 0.90 AA, 0.95 MM, 1.10 EE,
+    1.23 Default, 1.30 FV, 1.42 EE, 1.78 Default
+- line: 367108444 # Jesse
+  length: 3.344
+  mouth: >-
+    0 Default, 0.10 EE, 0.25 Default, 0.32 AA, 0.43 Default, 0.80 O, 0.93 EE, 1.23 AA, 1.28 Default, 1.53 EE, 1.70
+    MM, 1.85 Default, 2.25 EE, 2.30 AA, 2.45 Default, 2.57 I, 2.65 EE, 3.00 Default
+- line: 367108455 # Olivia
+  length: 1.933
+  mouth: >-
+    0 Default, 0.03 U, 0.08 I, 0.35 EE, 0.47 O, 0.53 EE, 0.60 LL, 0.72 Default, 0.85 EE, 0.93 O, 1.15 MM, 1.20 O,
+    1.28 Default, 1.47 EE, 1.70 Default
+- line: 367124558 # Axel
+  length: 0.940
+  mouth: 0 Default, 0.02 U, 0.73 Default
+- line: 367128938 # Jesse
+  length: 3.579
+  mouth: 0 Default, 0.07 AA, 3.03 Default
+- line: 367128968 # Petra
+  length: 1.254
+  mouth: 0 Default, 0.12 AA, 0.37 U, 0.43 AA, 0.52 Default, 0.60 FV, 0.67 EE, 0.77 MM, 0.78 EE, 1.10 Default
+- line: 367130065 # Petra
+  length: 1.332
+  mouth: 0 EE, 0.17 U, 0.23 AA, 0.43 FV, 0.50 EE, 0.80 MM, 0.83 EE, 0.92 MM, 0.93 LL, 1.07 EE, 1.22 Default
+- line: 367130124 # Jesse
+  length: 1.829
+  mouth: >-
+    0 Default, 0.03 O, 0.17 Default, 0.28 EE, 0.33 Default, 0.38 FV, 0.42 EE, 0.60 U, 0.75 EE, 1.28 Default, 1.40
+    EE, 1.60 Default
+- line: 367133238 # Gabriel
+  length: 6.008
+  mouth: >-
+    0 Default, 0.05 EE, 0.32 Default, 0.43 EE, 0.48 U, 0.93 Default, 0.98 U, 1.08 EE, 1.25 AA, 1.33 EE, 1.53 MM,
+    1.62 LL, 1.78 AA, 2.12 EE, 2.55 AA, 2.72 FV, 2.85 Default, 3.13 EE, 3.35 Default, 3.52 MM, 3.57 AA, 3.73 EE,
+    3.83 AA, 3.92 EE, 4.42 AA, 4.57 EE, 4.65 LL, 4.77 MM, 4.87 AA, 5.00 MM, 5.08 LL, 5.18 EE, 5.48 MM, 5.55 EE, 5.60
+    U, 5.80 Default
+- line: 367146009 # Axel
+  length: 3.265
+  mouth: >-
+    0 EE, 0.05 I, 0.12 EE, 0.23 AA, 0.45 EE, 0.53 Default, 0.75 EE, 0.87 AA, 0.97 FV, 0.98 Default, 1.08 AA, 1.18
+    Default, 1.27 MM, 1.30 O, 1.50 AA, 1.55 EE, 2.07 MM, 2.17 AA, 2.27 Default, 2.47 EE, 2.55 Default, 2.70 EE, 2.80
+    MM, 2.93 LL, 3.12 Default
+- line: 367146015 # Jesse
+  length: 1.593
+  mouth: >-
+    0 Default, 0.02 EE, 0.15 FV, 0.22 LL, 0.45 FV, 0.52 MM, 0.55 I, 0.88 O, 1.05 Default, 1.10 U, 1.15 AA, 1.33 EE,
+    1.45 Default
+- line: 367146109 # Jesse
+  length: 4.807
+  mouth: >-
+    0 U, 0.03 AA, 0.08 Default, 0.20 AA, 0.47 EE, 0.52 U, 0.68 Default, 1.03 EE, 1.12 AA, 1.27 MM, 1.32 AA, 1.48 EE,
+    1.82 AA, 1.98 Default, 2.07 FV, 2.17 O, 2.53 EE, 2.75 Default, 3.50 I, 3.95 EE, 4.07 AA, 4.12 EE, 4.32 AA, 4.67
+    Default
+- line: 367162771 # Jesse
+  length: 5.016
+  mouth: >-
+    0 Default, 0.02 O, 0.13 Default, 0.25 EE, 0.45 FV, 0.52 EE, 1.08 Default, 1.13 MM, 1.20 FV, 1.22 I, 1.45 AA,
+    1.53 EE, 1.60 Default, 1.82 U, 1.97 MM, 2.02 AA, 2.07 Default, 2.25 MM, 2.30 AA, 2.37 SH, 2.52 MM, 2.62 AA, 2.72
+    EE, 2.95 Default, 3.25 AA, 3.40 EE, 3.47 MM, 3.50 FV, 3.62 EE, 3.87 AA, 3.95 EE, 4.08 O, 4.20 Default, 4.30 EE,
+    4.35 O, 4.42 EE, 4.58 Default
+- line: 367162854 # Magnus
+  length: 4.258
+  mouth: >-
+    0 MM, 0.03 U, 0.25 MM, 0.30 O, 0.52 EE, 0.63 Default, 0.87 MM, 1.05 Default, 1.47 AA, 1.72 MM, 1.97 Default,
+    2.80 EE, 2.85 O, 2.98 EE, 3.17 AA, 3.25 EE, 3.85 Default
+- line: 367162868 # Magnus
+  length: 6.635
+  mouth: >-
+    0 EE, 0.12 AA, 0.42 Default, 0.98 EE, 1.07 AA, 1.22 Default, 1.38 EE, 1.55 I, 1.68 EE, 1.82 LL, 2.08 Default,
+    2.17 EE, 2.32 LL, 2.50 AA, 2.68 EE, 2.77 Default, 3.33 EE, 3.67 FV, 3.72 EE, 4.23 Default, 4.40 EE, 4.50 AA,
+    4.57 MM, 4.58 EE, 4.72 AA, 4.90 EE, 4.98 Default, 5.08 EE, 5.25 Default, 5.32 AA, 5.40 FV, 5.60 Default, 5.68
+    EE, 5.95 MM, 5.98 Default, 6.07 MM, 6.20 Default
+- line: 367163791 # Gabriel
+  length: 1.306
+  mouth: >-
+    0 MM, 0.03 AA, 0.12 I, 0.17 Default, 0.25 EE, 0.33 U, 0.45 EE, 0.60 AA, 0.68 SH, 0.83 AA, 1.02 Default
+- line: 367173500 # Olivia
+  length: 3.840
+  mouth: >-
+    0 SH, 0.10 EE, 0.48 Default, 0.98 I, 1.05 Default, 1.18 EE, 1.35 AA, 1.48 Default, 1.55 U, 1.67 Default, 1.75
+    AA, 1.95 FV, 2.08 EE, 2.22 AA, 2.47 EE, 2.58 Default, 3.28 AA, 3.33 EE, 3.38 Default, 3.45 EE, 3.50 AA, 3.65
+    Default
+- line: 367176381 # Intellectualmaleb
+  length: 3.527
+  mouth: >-
+    0 Default, 0.05 MM, 0.13 AA, 0.45 Default, 1.10 I, 1.47 EE, 1.67 LL, 1.83 Default, 2.33 EE, 2.53 Default, 2.65
+    AA, 3.07 EE, 3.15 Default, 3.20 FV, 3.25 EE, 3.42 MM, 3.52 Default
+- line: 367176410 # Olivia
+  length: 1.933
+  mouth: >-
+    0 EE, 0.25 LL, 0.43 EE, 0.68 AA, 0.75 EE, 0.80 AA, 0.90 EE, 1.08 MM, 1.18 Default, 1.23 EE, 1.52 Default
+- line: 367177498 # Olivia
+  length: 3.631
+  mouth: >-
+    0 MM, 0.10 Default, 0.23 EE, 0.40 AA, 0.78 Default, 0.85 AA, 1.08 EE, 1.13 Default, 1.20 AA, 1.32 FV, 1.43
+    Default, 1.78 MM, 2.03 AA, 2.17 Default, 2.28 I, 2.57 AA, 2.62 Default, 2.72 EE, 3.10 Default
+- line: 367191911 # Jesse
+  length: 1.149
+  mouth: 0 Default, 0.02 EE, 0.13 MM, 0.20 AA, 0.27 EE, 0.33 Default, 0.43 AA, 0.48 MM, 0.60 AA, 0.83 Default
+- line: 367193102 # Jesse
+  length: 1.724
+  mouth: >-
+    0 Default, 0.05 EE, 0.10 Default, 0.15 EE, 0.20 O, 0.35 LL, 0.45 Default, 0.50 EE, 0.55 O, 0.77 EE, 1.02 AA,
+    1.08 EE, 1.20 MM, 1.23 FV, 1.33 AA, 1.40 EE, 1.58 Default
+- line: 367193104 # Jesse
+  length: 1.855
+  mouth: >-
+    0 Default, 0.02 EE, 0.17 Default, 0.28 EE, 0.35 U, 0.55 LL, 0.63 Default, 0.72 EE, 0.77 O, 0.88 EE, 0.98 MM,
+    1.07 U, 1.15 AA, 1.23 SH, 1.43 FV, 1.57 EE, 1.68 Default
+- line: 367193213 # Jesse
+  length: 1.881
+  mouth: >-
+    0 EE, 0.03 AA, 0.30 Default, 0.35 AA, 0.42 MM, 0.48 O, 0.57 FV, 0.63 I, 0.97 EE, 1.58 O, 1.63 Default
+- line: 367193447 # Lukas
+  length: 3.344
+  mouth: >-
+    0 I, 0.08 U, 0.15 AA, 0.23 Default, 0.32 MM, 0.33 O, 0.40 AA, 0.72 FV, 0.82 AA, 1.18 Default, 1.70 EE, 2.12 AA,
+    2.20 MM, 2.28 EE, 2.40 AA, 2.60 Default, 2.78 MM, 2.87 EE, 2.92 Default, 3.07 EE, 3.17 Default
+- line: 367193498 # Jesse
+  length: 2.900
+  mouth: >-
+    0 AA, 0.12 Default, 0.17 EE, 0.62 MM, 0.70 EE, 0.78 U, 0.85 LL, 1.15 MM, 1.18 EE, 1.30 AA, 1.47 EE, 1.68
+    Default, 1.73 EE, 1.82 Default, 1.88 AA, 2.00 Default, 2.08 LL, 2.23 Default, 2.32 AA, 2.43 Default, 2.53 EE,
+    2.60 MM, 2.73 Default
+- line: 367196484 # Jesse
+  length: 2.194
+  mouth: >-
+    0 Default, 0.02 EE, 0.38 Default, 0.45 EE, 0.60 MM, 0.65 LL, 0.92 EE, 1.12 Default, 1.17 I, 1.33 AA, 1.57
+    Default, 1.70 AA, 1.85 EE, 2.05 Default
+- line: 367211197 # Jesse
+  length: 1.515
+  mouth: 0 O, 0.72 Default, 0.93 EE, 1.20 MM, 1.23 Default
+- line: 367211576 # Jesse
+  length: 0.810
+  mouth: 0 Default, 0.08 AA, 0.40 EE, 0.45 LL, 0.60 EE, 0.67 Default
+- line: 367218638 # Jesse
+  length: 1.933
+  mouth: 0 Default, 0.12 U, 1.15 O, 1.70 Default
+- line: 367236364 # Soren
+  length: 1.985
+  mouth: >-
+    0 AA, 0.20 MM, 0.35 EE, 0.53 AA, 0.73 EE, 0.85 FV, 1.00 EE, 1.05 Default, 1.32 EE, 1.45 U, 1.83 Default
+- line: 367273134 # Jesse
+  length: 1.829
+  mouth: >-
+    0 EE, 0.03 O, 0.17 Default, 0.22 U, 0.30 EE, 0.85 AA, 0.98 MM, 1.05 EE, 1.12 FV, 1.22 AA, 1.42 EE, 1.57 Default
+- line: 367273204 # Jesse
+  length: 1.620
+  mouth: >-
+    0 Default, 0.02 AA, 0.10 MM, 0.12 AA, 0.32 EE, 0.38 MM, 0.45 Default, 0.53 AA, 0.75 EE, 0.85 Default, 0.90 EE,
+    0.98 O, 1.28 FV, 1.32 I, 1.40 EE, 1.52 Default
+- line: 367273206 # Jesse
+  length: 0.967
+  mouth: 0 Default, 0.03 EE, 0.17 O, 0.32 Default, 0.38 AA, 0.77 Default
+- line: 367273217 # Axel
+  length: 0.810
+  mouth: 0 EE, 0.05 I, 0.20 EE, 0.32 U, 0.37 AA, 0.73 Default
+- line: 367273219 # Jesse
+  length: 2.508
+  mouth: >-
+    0 Default, 0.05 U, 0.13 I, 0.22 EE, 0.37 O, 0.42 EE, 0.57 MM, 0.58 I, 0.70 AA, 0.87 Default, 0.92 EE, 1.28
+    Default, 1.38 AA, 1.60 FV, 1.62 AA, 1.70 Default, 1.75 LL, 1.97 O, 2.05 EE, 2.30 Default
+- line: 367273225 # Lukas
+  length: 1.933
+  mouth: >-
+    0 Default, 0.03 SH, 0.12 EE, 0.52 Default, 0.80 EE, 0.92 FV, 1.03 I, 1.28 MM, 1.32 I, 1.73 EE, 1.92 Default
+- line: 367281645 # Olivia
+  length: 2.038
+  mouth: 0 Default, 0.02 AA, 0.20 EE, 0.40 LL, 0.63 Default, 1.02 EE, 1.18 O, 1.67 Default
+- line: 367281726 # Olivia
+  length: 1.855
+  mouth: 0 AA, 0.22 EE, 0.35 Default, 0.45 EE, 0.70 MM, 0.72 AA, 1.37 EE, 1.63 Default
+- line: 367281729 # Olivia
+  length: 1.071
+  mouth: 0 U, 0.03 AA, 0.27 Default, 0.33 EE, 0.60 U, 0.80 Default
+- line: 367281748 # Jesse
+  length: 0.862
+  mouth: 0 Default, 0.12 AA, 0.62 Default
+- line: 367281845 # Olivia
+  length: 2.978
+  mouth: >-
+    0 Default, 0.02 EE, 0.10 AA, 0.32 EE, 0.55 Default, 1.07 MM, 1.12 AA, 1.20 Default, 2.18 LL, 2.42 O, 2.47 EE,
+    2.78 Default
+- line: 367281846 # Lukas
+  length: 1.620
+  mouth: 0 AA, 0.12 Default, 0.18 AA, 0.40 EE, 0.63 AA, 0.73 MM, 0.78 EE, 1.48 Default
+- line: 367282003 # Axel
+  length: 1.411
+  mouth: >-
+    0 MM, 0.05 EE, 0.13 Default, 0.27 AA, 0.32 EE, 0.42 Default, 0.50 AA, 0.68 EE, 0.85 AA, 1.18 EE, 1.25 Default
+- line: 367282106 # Axel
+  length: 3.553
+  mouth: >-
+    0 AA, 0.07 LL, 0.12 Default, 0.30 MM, 0.43 AA, 0.48 U, 0.58 I, 0.75 EE, 1.08 MM, 1.10 Default, 1.25 MM, 1.28 I,
+    1.40 Default, 1.48 EE, 1.65 Default, 1.93 EE, 2.02 U, 2.12 AA, 2.27 Default, 2.38 EE, 2.43 U, 2.57 AA, 2.62
+    Default, 2.67 EE, 2.73 U, 2.85 AA, 3.07 EE, 3.23 U, 3.53 Default
+- line: 367285409 # Soren
+  length: 2.038
+  mouth: 0 Default, 0.02 SH, 0.08 EE, 0.58 Default, 1.10 EE, 1.22 FV, 1.23 EE, 1.28 MM, 1.32 EE, 1.92 Default
+- line: 367290320 # Olivia
+  length: 1.567
+  mouth: >-
+    0 Default, 0.08 O, 0.25 AA, 0.32 Default, 0.38 MM, 0.45 AA, 0.55 Default, 0.67 MM, 0.68 I, 0.85 EE, 0.92 SH,
+    0.97 EE, 1.35 Default
+- line: 367290400 # Jesse
+  length: 3.161
+  mouth: >-
+    0 Default, 0.02 U, 0.13 O, 0.32 EE, 0.37 U, 0.45 EE, 0.52 Default, 0.57 AA, 0.72 Default, 0.78 MM, 0.82 AA, 1.00
+    Default, 1.72 SH, 1.78 AA, 1.83 EE, 1.88 Default, 1.97 EE, 2.05 U, 2.30 EE, 2.57 Default, 2.62 I, 2.68 EE, 2.75
+    AA, 2.93 I, 3.00 Default
+- line: 367322190 # Axel
+  length: 2.508
+  mouth: >-
+    0 Default, 0.07 EE, 0.15 Default, 0.23 EE, 0.30 AA, 0.67 EE, 0.77 SH, 0.83 EE, 1.08 AA, 1.20 FV, 1.57 EE, 1.67
+    Default, 1.82 EE, 2.02 LL, 2.32 EE, 2.42 Default
+- line: 367322236 # Olivia
+  length: 1.411
+  mouth: 0 AA, 0.17 FV, 0.27 LL, 0.33 MM, 0.48 I, 0.63 EE, 0.68 O, 0.80 Default, 0.95 U, 1.25 Default
+- line: 367322250 # Jesse
+  length: 2.900
+  mouth: >-
+    0 AA, 0.12 MM, 0.17 FV, 0.30 MM, 0.35 EE, 0.42 AA, 1.20 EE, 1.27 Default, 1.33 FV, 1.35 AA, 1.68 MM, 1.70 FV,
+    1.78 AA, 1.90 EE, 1.95 Default, 2.13 AA, 2.33 EE, 2.42 Default, 2.48 I, 2.58 Default
+- line: 367322251 # Jesse
+  length: 2.847
+  mouth: >-
+    0 Default, 0.10 I, 0.40 EE, 0.58 I, 0.83 Default, 0.90 AA, 1.07 EE, 1.12 I, 1.20 EE, 1.43 U, 1.58 EE, 1.70
+    Default, 1.77 AA, 1.90 MM, 1.92 AA, 2.13 EE, 2.22 MM, 2.27 AA, 2.50 Default
+- line: 367322270 # Ivor
+  length: 3.265
+  mouth: 0 I, 0.22 Default, 0.32 EE, 0.38 O, 0.98 FV, 1.03 Default, 1.63 FV, 1.75 LL, 2.73 EE, 2.78 Default
+- line: 367322284 # Gabriel
+  length: 2.743
+  mouth: >-
+    0 Default, 0.08 AA, 0.17 EE, 0.33 I, 1.03 MM, 1.10 EE, 1.33 MM, 1.38 Default, 1.68 EE, 1.83 FV, 1.87 EE, 2.18 I,
+    2.33 EE, 2.67 Default
+- line: 367322295 # Axel
+  length: 1.385
+  mouth: 0 FV, 0.10 EE, 0.47 AA, 0.83 U, 1.00 EE, 1.37 Default
+- line: 367322384 # Jesse
+  length: 2.273
+  mouth: >-
+    0 Default, 0.08 EE, 0.13 U, 0.23 EE, 0.37 Default, 0.47 I, 0.57 EE, 0.65 SH, 0.77 Default, 0.85 AA, 0.90 FV,
+    0.98 EE, 1.03 U, 1.32 MM, 1.37 O, 1.48 EE, 1.82 MM, 1.93 Default
+- line: 367322932 # Olivia
+  length: 1.646
+  mouth: >-
+    0 EE, 0.07 AA, 0.30 EE, 0.42 U, 0.52 EE, 0.72 Default, 0.85 LL, 1.00 Default, 1.10 AA, 1.30 EE, 1.50 Default
+- line: 367322941 # Aiden
+  length: 2.638
+  mouth: >-
+    0 Default, 0.10 U, 0.25 AA, 0.87 Default, 0.95 EE, 1.00 U, 1.23 I, 1.32 EE, 1.43 I, 1.82 EE, 1.92 AA, 1.98 EE,
+    2.53 Default
+- line: 367323032 # Axel
+  length: 2.220
+  mouth: >-
+    0 Default, 0.07 AA, 0.20 FV, 0.32 AA, 0.37 EE, 0.77 Default, 0.83 EE, 1.02 Default, 1.18 AA, 1.50 MM, 1.57
+    Default, 1.62 EE, 1.88 Default, 1.93 EE, 2.20 Default
+- line: 367374809 # Jesse
+  length: 2.011
+  mouth: >-
+    0 EE, 0.12 FV, 0.18 AA, 0.45 EE, 0.53 Default, 0.58 AA, 0.68 Default, 0.75 MM, 0.90 I, 1.02 AA, 1.13 EE, 1.23
+    MM, 1.28 LL, 1.33 AA, 1.58 Default, 1.68 EE, 1.88 Default
+- line: 367375666 # Olivia
+  length: 1.829
+  mouth: >-
+    0 EE, 0.03 I, 0.12 EE, 0.20 I, 0.25 Default, 0.35 EE, 0.45 SH, 0.65 AA, 0.82 EE, 0.98 LL, 1.05 EE, 1.13 Default,
+    1.28 EE, 1.33 O, 1.80 Default
+- line: 367390875 # Jesse
+  length: 2.508
+  mouth: 0 Default, 0.05 U, 0.13 O, 0.62 Default, 1.23 U, 1.30 EE, 1.78 I, 2.12 Default
+- line: 367390882 # Jesse
+  length: 1.306
+  mouth: 0 AA, 0.08 EE, 0.15 I, 0.40 O, 0.57 Default, 0.67 I, 0.98 EE, 1.18 Default
+- line: 367390891 # Jesse
+  length: 0.940
+  mouth: 0 Default, 0.02 EE, 0.23 MM, 0.30 AA, 0.55 EE, 0.72 Default
+- line: 367390987 # Jesse
+  length: 1.829
+  mouth: >-
+    0 Default, 0.02 AA, 0.10 Default, 0.55 EE, 0.62 AA, 0.75 Default, 0.90 EE, 1.00 MM, 1.13 EE, 1.47 MM, 1.57
+    Default
+- line: 367390992 # Jesse
+  length: 2.299
+  mouth: >-
+    0 EE, 0.05 O, 0.27 Default, 0.50 LL, 0.57 EE, 0.70 Default, 0.95 EE, 1.00 O, 1.30 U, 1.40 Default, 1.50 I, 2.15
+    MM, 2.18 Default
+- line: 367390993 # Jesse
+  length: 2.952
+  mouth: >-
+    0 Default, 0.03 EE, 0.08 AA, 0.32 Default, 0.77 U, 0.85 AA, 1.13 Default, 1.53 MM, 1.58 AA, 2.03 Default, 2.25
+    MM, 2.33 I, 2.68 EE, 2.93 Default
+- line: 367394819 # Soren
+  length: 2.168
+  mouth: >-
+    0 Default, 0.03 AA, 0.12 Default, 0.20 SH, 0.30 U, 0.37 LL, 0.42 EE, 0.50 Default, 0.55 U, 0.60 EE, 0.87 MM,
+    1.08 AA, 1.15 Default, 1.40 AA, 1.45 Default, 1.52 EE, 1.90 FV, 2.02 Default
+- line: 367394821 # Olivia
+  length: 2.351
+  mouth: >-
+    0 Default, 0.12 EE, 0.25 LL, 0.37 Default, 0.50 EE, 0.65 Default, 0.97 EE, 1.08 SH, 1.18 AA, 1.25 FV, 1.35 AA,
+    1.40 U, 1.62 EE, 2.17 Default
+- line: 367394833 # Olivia
+  length: 2.769
+  mouth: >-
+    0 EE, 0.05 AA, 0.30 MM, 0.40 EE, 0.75 AA, 1.03 EE, 1.33 Default, 1.42 EE, 1.62 FV, 1.65 Default, 1.77 EE, 2.37
+    Default
+- line: 367394887 # Soren
+  length: 3.892
+  mouth: >-
+    0 Default, 0.05 U, 0.17 EE, 0.22 FV, 0.23 EE, 0.53 FV, 0.55 EE, 0.85 I, 1.15 EE, 1.65 Default, 1.92 U, 2.10 LL,
+    2.17 MM, 2.30 I, 2.40 Default, 2.50 EE, 2.67 Default, 2.78 EE, 3.07 MM, 3.08 LL, 3.13 EE, 3.18 U, 3.27 EE, 3.33
+    LL, 3.40 EE, 3.88 Default
+- line: 367407443 # Aiden
+  length: 2.168
+  mouth: >-
+    0 EE, 0.17 AA, 0.35 EE, 0.42 U, 0.47 EE, 0.72 U, 0.78 EE, 0.83 AA, 0.93 EE, 1.12 AA, 1.38 EE, 1.62 MM, 1.70 EE,
+    1.92 Default
+- line: 367407873 # Jesse
+  length: 2.351
+  mouth: >-
+    0 Default, 0.05 AA, 0.12 FV, 0.17 Default, 0.22 O, 0.40 EE, 0.62 Default, 0.85 O, 0.90 LL, 1.33 AA, 1.62
+    Default, 1.75 MM, 1.80 AA, 1.97 EE, 2.12 Default
+- line: 367411557 # Jesse
+  length: 1.750
+  mouth: 0 Default, 0.02 U, 0.07 O, 0.40 Default, 0.95 EE, 1.15 O, 1.67 Default
+- line: 367411627 # Jesse
+  length: 3.657
+  mouth: >-
+    0 Default, 0.03 LL, 0.08 EE, 0.17 MM, 0.22 EE, 0.28 Default, 0.42 EE, 0.90 I, 1.12 Default, 1.20 I, 1.33
+    Default, 1.53 AA, 1.90 Default, 2.05 MM, 2.17 EE, 2.32 SH, 2.43 EE, 2.58 Default, 2.68 MM, 2.72 EE, 2.92 MM,
+    3.00 AA, 3.30 Default
+- line: 367411711 # Petra
+  length: 1.515
+  mouth: >-
+    0 AA, 0.07 LL, 0.13 Default, 0.25 AA, 0.33 EE, 0.40 LL, 0.70 EE, 0.82 U, 0.98 SH, 1.10 EE, 1.37 Default
+- line: 367420743 # Skyblockmalea
+  length: 3.265
+  mouth: >-
+    0 Default, 0.53 AA, 0.72 MM, 0.80 Default, 0.95 EE, 1.18 Default, 1.57 AA, 1.92 Default, 2.48 MM, 2.53 EE, 2.60
+    I, 2.82 SH, 3.15 Default
+- line: 367420784 # Lukas
+  length: 6.217
+  mouth: >-
+    0 Default, 0.02 U, 0.07 EE, 0.13 Default, 0.28 LL, 0.40 EE, 0.50 O, 0.68 Default, 0.75 MM, 0.78 EE, 0.88
+    Default, 1.20 FV, 1.23 AA, 1.32 EE, 1.45 LL, 1.60 AA, 1.72 Default, 2.22 EE, 2.27 AA, 2.43 MM, 2.45 AA, 2.62
+    Default, 3.30 EE, 3.40 MM, 3.43 Default, 3.88 U, 4.02 O, 4.17 Default, 4.23 EE, 4.35 LL, 4.55 MM, 4.65 Default,
+    4.70 MM, 4.92 AA, 5.12 Default, 5.40 MM, 5.73 EE, 5.97 Default
+- line: 367420866 # Milo
+  length: 1.515
+  mouth: >-
+    0 Default, 0.03 AA, 0.42 MM, 0.47 Default, 0.52 U, 0.58 I, 0.70 MM, 0.73 Default, 0.83 I, 0.95 Default, 1.03 LL,
+    1.22 EE, 1.28 Default
+- line: 367421236 # Skyblockmalea
+  length: 1.071
+  mouth: 0 Default, 0.07 MM, 0.50 AA, 0.67 Default
+- line: 367457067 # Aiden
+  length: 2.429
+  mouth: 0 U, 0.07 AA, 0.23 Default, 1.48 U, 1.53 AA, 2.05 Default
+- line: 367497836 # Petra
+  length: 2.325
+  mouth: >-
+    0 EE, 0.30 AA, 0.98 EE, 1.08 AA, 1.15 MM, 1.23 I, 1.30 LL, 1.45 Default, 1.50 EE, 1.55 AA, 1.70 Default
+- line: 367497837 # Stampycat
+  length: 0.705
+  mouth: 0 Default, 0.02 FV, 0.05 EE, 0.23 AA, 0.28 FV, 0.38 EE, 0.57 Default
+- line: 367510259 # Ivor
+  length: 2.220
+  mouth: 0 Default, 0.03 LL, 0.17 Default, 0.23 O, 0.57 Default, 1.10 MM, 1.23 EE, 1.97 Default
+- line: 367535372 # Harper
+  length: 8.255
+  mouth: >-
+    0 Default, 0.02 MM, 0.08 AA, 0.22 MM, 0.30 I, 0.38 Default, 0.45 EE, 0.55 AA, 0.67 Default, 0.73 EE, 0.85
+    Default, 0.92 EE, 1.22 U, 1.55 Default, 1.77 MM, 1.80 AA, 1.85 Default, 1.95 MM, 2.05 AA, 2.37 MM, 2.48 I, 2.55
+    Default, 2.67 EE, 2.72 AA, 2.95 SH, 3.00 EE, 3.10 FV, 3.13 Default, 3.68 I, 3.75 EE, 3.87 AA, 4.03 MM, 4.12 O,
+    4.38 Default, 4.53 LL, 4.75 EE, 4.83 Default, 4.88 U, 4.97 EE, 5.05 Default, 5.40 I, 5.55 Default, 5.63 O, 5.72
+    Default, 5.78 EE, 5.83 O, 6.05 Default, 6.15 EE, 6.37 U, 6.43 EE, 6.78 MM, 6.80 AA, 6.85 Default, 7.07 AA, 7.13
+    Default, 7.32 AA, 7.38 Default, 7.50 I, 7.60 EE, 7.72 U, 7.82 AA, 7.92 EE, 8.02 Default
+- line: 367535373 # Harper
+  length: 6.557
+  mouth: >-
+    0 MM, 0.05 EE, 0.53 Default, 1.10 EE, 1.25 FV, 1.27 EE, 1.35 I, 1.45 EE, 1.62 Default, 2.05 O, 2.32 Default,
+    2.45 I, 2.53 EE, 2.70 AA, 2.83 EE, 2.92 O, 3.38 Default, 3.48 I, 3.67 Default, 3.72 MM, 3.78 EE, 3.87 FV, 3.98
+    Default, 4.03 EE, 4.10 U, 4.22 EE, 4.27 AA, 4.32 EE, 4.43 AA, 4.50 EE, 4.60 Default, 4.93 SH, 5.00 AA, 5.08 EE,
+    5.22 LL, 5.30 Default, 5.38 MM, 5.48 AA, 5.60 MM, 5.63 AA, 5.72 U, 5.80 AA, 5.97 EE, 6.05 Default, 6.13 EE, 6.28
+    Default
+- line: 367539192 # Jesse
+  length: 2.403
+  mouth: >-
+    0 Default, 0.02 MM, 0.08 EE, 0.82 FV, 0.88 EE, 1.10 AA, 1.20 EE, 1.28 Default, 1.37 FV, 1.42 EE, 1.78 Default
+- line: 367543173 # Harper
+  length: 1.515
+  mouth: >-
+    0 AA, 0.13 EE, 0.18 Default, 0.25 EE, 0.37 U, 0.47 AA, 0.55 EE, 0.75 MM, 0.78 AA, 0.88 EE, 0.97 U, 1.08 EE, 1.27
+    Default
+- line: 367543388 # Harper
+  length: 2.847
+  mouth: >-
+    0 Default, 0.02 EE, 0.22 Default, 0.27 AA, 0.65 Default, 1.42 EE, 1.63 Default, 1.70 MM, 2.12 U, 2.33 Default
+- line: 367551540 # Jesse
+  length: 4.885
+  mouth: >-
+    0 Default, 0.27 EE, 0.37 Default, 0.45 MM, 0.67 LL, 0.75 EE, 0.83 Default, 0.88 U, 0.97 EE, 1.10 MM, 1.18 AA,
+    1.23 Default, 1.38 AA, 1.45 EE, 1.62 AA, 1.70 MM, 1.82 EE, 1.92 LL, 2.02 EE, 2.10 Default, 2.27 EE, 2.38
+    Default, 2.63 LL, 2.73 U, 2.78 AA, 2.92 Default, 3.07 O, 3.27 EE, 3.32 LL, 3.38 EE, 3.47 FV, 3.53 Default, 3.63
+    EE, 3.73 O, 3.97 EE, 4.20 Default
+- line: 367648954 # Diamondminecart
+  length: 5.982
+  mouth: >-
+    0 SH, 0.03 EE, 0.33 Default, 0.52 AA, 0.63 MM, 0.65 Default, 0.90 EE, 1.07 LL, 1.18 EE, 1.32 FV, 1.40 AA, 1.60
+    Default, 1.68 AA, 1.93 EE, 2.03 Default, 2.22 AA, 2.45 EE, 2.68 Default, 3.08 EE, 3.27 FV, 3.32 EE, 3.53
+    Default, 3.58 EE, 3.85 AA, 4.02 EE, 4.13 Default, 4.47 EE, 4.53 FV, 4.57 Default, 4.73 EE, 4.93 AA, 4.98
+    Default, 5.10 MM, 5.18 LL, 5.40 FV, 5.45 MM, 5.52 EE, 5.73 Default
+- line: 367649673 # Jesse
+  length: 1.515
+  mouth: 0 Default, 0.02 EE, 0.13 Default, 0.22 EE, 0.37 I, 0.88 EE, 1.13 Default
+- line: 367681826 # Petra
+  length: 1.254
+  mouth: 0 Default, 0.02 U, 0.07 O, 0.37 Default, 0.52 U, 0.60 SH, 0.80 O, 1.02 Default
+- line: 367767734 # Jesse
+  length: 1.280
+  mouth: 0 EE, 0.05 AA, 0.42 Default, 0.65 EE, 0.72 AA, 0.95 EE, 1.00 Default, 1.05 EE, 1.25 Default
+- line: 386012758 # Jesse
+  length: 3.479
+  mouth: >-
+    0 Default, 0.08 AA, 0.15 O, 0.23 FV, 0.52 Default, 1.20 FV, 1.32 NN, 1.65 SS, 1.85 EE, 2.02 NN, 2.12 SS, 2.23
+    MM, 2.32 AH, 2.43 FV, 2.53 MM, 2.57 EE, 2.62 I, 2.73 NN, 2.88 AA, 2.97 NN, 3.27 Default
+- line: 386024124 # Jack
+  length: 2.422
+  mouth: 0 AH, 0.73 TH, 1.08 AA, 1.22 NN, 1.55 MM, 1.62 AH, 1.77 NN, 1.93 EE, 2.32 Default
+- line: 386024317 # Petra
+  length: 3.971
+  mouth: >-
+    0 SS, 0.13 O, 0.25 Default, 0.87 AA, 1.05 SS, 1.13 AA, 1.22 O, 1.32 FV, 1.42 AH, 1.58 SS, 1.75 O, 1.92 Default,
+    2.08 NN, 2.43 AH, 2.50 FV, 2.58 AH, 2.80 MM, 2.90 NN, 3.02 TH, 3.10 NN, 3.30 Default, 3.58 O, 3.65 AH, 3.82 NN,
+    3.88 Default
+- line: 386265998 # Jesse
+  length: 0.885
+  mouth: 0 LL, 0.12 AA, 0.20 FV, 0.22 NN, 0.38 I, 0.48 NN, 0.75 Default
+- line: 386352881 # Radar
+  length: 5.514
+  mouth: >-
+    0 Default, 0.07 NN, 0.12 Default, 0.38 EE, 0.45 U, 0.57 Default, 0.78 TH, 0.83 I, 1.00 Default, 1.27 U, 1.93 NN,
+    1.98 Default, 2.03 MM, 2.12 EE, 3.15 Default, 3.22 NN, 3.27 AA, 4.88 SS, 5.22 Default
+- line: 386363714 # Jack
+  length: 0.834
+  mouth: 0 Default, 0.05 AH, 0.15 NN, 0.22 Default, 0.27 TH, 0.32 AH, 0.62 Default
+- line: 386372574 # Jesse
+  length: 2.032
+  mouth: >-
+    0 Default, 0.02 AA, 0.12 I, 0.22 SS, 0.32 SH, 0.37 AH, 0.53 MM, 0.65 AH, 1.27 NN, 1.33 FV, 1.47 AH, 1.72 I, 1.82
+    NN, 1.87 Default
+- line: 386513320 # Charley
+  length: 1.326
+  mouth: 0 O, 0.05 MM, 0.80 AA, 1.10 NN, 1.18 Default
+- line: 386576827 # Jack
+  length: 0.572
+  mouth: 0 Default, 0.03 AH, 0.37 MM, 0.38 EE, 0.47 Default
+- line: 386602647 # Binta
+  length: 4.450
+  mouth: >-
+    0 MM, 0.08 AA, 0.32 MM, 0.38 EE, 0.55 TH, 0.62 AH, 0.78 AA, 0.85 FV, 0.87 NN, 1.02 AH, 1.27 MM, 1.35 EE, 1.53
+    Default, 2.25 EE, 2.50 U, 2.80 FV, 2.85 MM, 2.88 Default, 2.97 AH, 3.22 SS, 3.33 AH, 3.57 FV, 3.70 AH, 3.80 SS,
+    4.27 Default
+- line: 386626114 # Radar
+  length: 1.013
+  mouth: 0 I, 0.10 NN, 0.18 AA, 0.28 I, 0.42 SS, 0.67 MM, 0.68 EE, 0.93 Default
+- line: 386642597 # Stella
+  length: 7.083
+  mouth: >-
+    0 Default, 0.02 I, 0.08 MM, 0.10 I, 0.33 NN, 0.48 AH, 0.73 I, 0.85 NN, 0.92 AA, 1.17 MM, 1.30 NN, 1.63 SH, 1.73
+    AH, 1.87 NN, 2.18 AH, 2.30 I, 2.52 MM, 2.92 AA, 3.13 I, 3.35 NN, 3.98 I, 4.18 NN, 4.28 Default, 4.45 TH, 4.55 I,
+    4.78 LL, 4.85 U, 5.00 AH, 5.05 AA, 5.28 O, 5.52 MM, 5.58 FV, 5.62 Default, 6.00 LL, 6.08 U, 6.32 AH, 6.63
+    Default
+- line: 386646287 # Xara
+  length: 4.522
+  mouth: >-
+    0 AH, 0.07 EE, 0.15 AH, 0.22 SS, 0.30 MM, 0.47 AA, 0.55 SS, 0.68 FV, 0.73 AH, 0.82 NN, 0.93 SH, 0.98 AA, 1.07
+    SS, 1.18 EE, 1.32 Default, 2.27 AA, 2.45 SS, 2.58 Default, 2.73 FV, 2.85 AA, 2.92 NN, 3.27 AA, 3.47 FV, 3.53 AH,
+    3.92 FV, 4.08 Default
+- line: 386683919 # Jesseadmin
+  length: 9.862
+  mouth: >-
+    0 SS, 0.22 AH, 0.45 NN, 0.70 SS, 0.98 Default, 1.42 AH, 1.67 SS, 1.87 I, 1.98 NN, 2.10 EE, 2.15 U, 2.42 NN, 2.47
+    U, 2.60 MM, 2.63 AA, 2.72 I, 2.82 SH, 2.95 AA, 3.05 SS, 3.17 EE, 3.23 I, 3.38 AH, 3.53 NN, 3.65 Default, 3.72
+    AH, 3.83 AA, 3.88 NN, 4.12 Default, 4.50 AH, 4.75 I, 4.87 MM, 5.13 LL, 5.63 EE, 5.73 Default, 5.80 MM, 5.83 AH,
+    5.97 SH, 6.10 I, 6.18 NN, 6.42 I, 6.50 NN, 6.55 Default, 6.97 AH, 7.08 MM, 7.17 Default, 7.62 I, 7.67 U, 8.23
+    NN, 8.43 U, 8.65 MM, 8.70 AA, 8.78 AH, 8.97 NN, 9.32 EE, 9.40 Default
+- line: 386699667 # Jesse
+  length: 1.683
+  mouth: 0 EE, 0.10 U, 0.30 Default, 0.87 FV, 0.93 AH, 1.18 SS, 1.47 Default
+- line: 386699685 # Admin
+  length: 4.301
+  mouth: >-
+    0 NN, 0.02 O, 0.20 Default, 0.38 NN, 0.62 EE, 0.68 SH, 0.75 AH, 0.97 MM, 1.35 EE, 1.50 Default, 2.10 EE, 2.27
+    NN, 2.35 Default, 2.40 AA, 2.77 NN, 2.87 U, 3.03 SH, 3.08 AH, 3.52 SH, 3.57 MM, 4.00 EE, 4.10 Default
+- line: 386699690 # Admin
+  length: 2.485
+  mouth: >-
+    0 Default, 0.02 I, 0.22 FV, 0.35 MM, 0.53 EE, 0.65 MM, 0.68 AA, 0.88 I, 1.42 AA, 1.58 NN, 1.70 Default, 1.80 NN,
+    2.10 AH, 2.23 NN, 2.48 Default
+- line: 386708111 # Jesse
+  length: 2.973
+  mouth: >-
+    0 Default, 0.03 I, 0.15 AA, 0.43 NN, 0.60 SS, 0.68 MM, 0.72 SS, 0.93 NN, 1.00 Default, 1.07 MM, 1.35 EE, 1.53
+    AA, 1.62 AH, 1.83 MM, 1.95 NN, 2.03 AA, 2.35 Default, 2.40 O, 2.50 Default, 2.60 SS, 2.72 Default
+- line: 386708189 # Jack
+  length: 6.521
+  mouth: >-
+    0 MM, 0.73 AA, 0.93 SS, 1.08 AH, 1.15 NN, 1.22 MM, 1.27 AA, 1.43 SS, 1.58 AH, 1.67 NN, 2.07 Default, 2.20 TH,
+    2.25 AA, 2.78 NN, 2.88 MM, 3.37 SS, 3.42 NN, 3.48 Default, 3.70 MM, 3.72 EE, 4.23 Default, 4.37 AH, 4.92
+    Default, 5.00 AH, 5.70 FV, 5.73 Default, 5.78 MM, 5.82 AA, 5.98 SS, 6.07 I, 6.20 SH, 6.42 Default

@@ -218,6 +218,45 @@ void main() {
     );
   }, skip: skip(['ep201_male']));
 
+  test('a voice line without a mouth of the game gets one', () {
+    const line = 'env_ellieCourtyard_cs_calvin_19.chore';
+    Set<Object?> shapes() {
+      final g = GameSession(
+        slice('ep102_male'),
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 30,
+        log: (_) {},
+      )..controls.focused = true;
+      g.bootDebugEntry(g.bootEpisodeSet, 'EllieCourtyard', null);
+      while (g.runtime.time < 2) {
+        g.tick();
+      }
+      for (final i in [...g.runtime.engine.playing]) {
+        i.controller.kill();
+      }
+      g.lua.sm.doString('ControllerSetTime(ChorePlay("$line", 9900), 3.9)');
+      final out = <Object?>{};
+      for (var i = 0; i < 60; i++) {
+        g.tick();
+        out.add(
+          g.runtime
+              .agentSet('Olivia')
+              .get(symbolOfLua('Speaker - Mouth Shape'))
+              ?.value,
+        );
+      }
+      return out;
+    }
+
+    PlayerMods.root = null;
+    final had = shapes();
+    PlayerMods.root = player.path;
+    SliceOverlays.forgetAll();
+    // "Guess we'll need to get another repeater."
+    expect(shapes(), containsAll(['EE', 'LL', 'AA', 'MM', 'Default']));
+    expect(had, isNot(contains('MM')));
+  }, skip: skip(['ep102_male']));
+
   test('a replay and a snapshot take the quick cuts of their run', () {
     PlayerMods.root = player.path;
     void quiet(String _) {}

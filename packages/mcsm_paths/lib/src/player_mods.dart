@@ -205,6 +205,9 @@ abstract final class PlayerMods {
   /// converted game leaves out.
   static const restoreFile = 'restore.yml';
 
+  /// The file with the mouth's shapes for voice lines that have none.
+  static const mouthsFile = 'mouths.yml';
+
   static List<PlayerMod>? _all;
   static final _hashes = <String, String>{};
 

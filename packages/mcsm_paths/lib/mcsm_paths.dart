@@ -36,6 +36,7 @@ export 'src/game_seasons.dart';
 export 'src/list_slashed.dart';
 export 'src/mod_borrows.dart';
 export 'src/mod_chores.dart';
+export 'src/mod_mouths.dart';
 export 'src/mod_option.dart';
 export 'src/mod_restores.dart';
 export 'src/mod_textures.dart';

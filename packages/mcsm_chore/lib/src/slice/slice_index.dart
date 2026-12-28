@@ -10,6 +10,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../clip/clip.dart';
+import '../clip/mouth_clips.dart';
 import '../mix/mixer.dart';
 import '../model/chore_changes.dart';
 import '../model/line_fixes.dart';
@@ -729,8 +730,19 @@ class SliceIndex {
     final had = _clips[key];
     if (had != null || _clips.containsKey(key)) return had;
     return _clips[key] =
-        _reviveClip(key) ?? _changedClip(key, _parseClip(stem, anm, key));
+        _reviveClip(key) ??
+        _changedClip(key, _parseClip(stem, anm, key) ?? _mouthClip(anm));
   }
+
+  /// The mouths of the player's mods by the number of the voice line.
+  late final Map<int, ModMouth> _mouths = mouthsOf(root, _logOnce);
+
+  // alloc-cold: once per voice line without a clip of its own.
+  /// The mouth that a mod gives the voice line of [anm], if any.
+  Clip? _mouthClip(String anm) => switch (int.tryParse(_stem(anm))) {
+    final line? when _mouths[line] != null => mouthClip(_mouths[line]!),
+    _ => null,
+  };
 
   // alloc-cold: a clip's first ask, or one asked again after it went.
   Clip? _parseClip(String stem, String anm, String key) =>
