@@ -359,9 +359,9 @@ whether it applies. It is false without the player's mods, and the plans are the
   A layer of small blocks, such as that of the temple hub, keeps its shipped form from below. A layer with wide slabs is
   soft from all sides. Layers without upper sides, such as `obj_cloudsMoving`, and additive ones stay as they are. Under
   a look with its own sky the clouds have the colours of that sky and stay solid from below.
-  The five layers over each other in the free fall at 57 s add 0.5 ms under Vibrant Visuals and 1.5 ms to the main pass
-  of the shipped look. These are medians of the preview on the M2 Pro at 1920 by 1080 beside other work. Not measured:
-  the player and another GPU.
+  The five layers over each other in the free fall at 57 s add 0.7 ms to the frame of an RTX 3090 at 3840 by 2160 with the
+  preset High (13.0 and 12.3 ms, three pairs of runs in the player). Other scenes with the corrections take the same time
+  as without them, the attack on Redstonia and Beacon Town among them. Not measured: the shipped look on that card.
 
 - **Shafts of sunlight** (`builder/look_shaft.dart`). An additive or blended set whose texture starts with
   `tile_sunBeam` is a folded ribbon of faces. The light is twice as bright where two faces lie over each other, in a thin
