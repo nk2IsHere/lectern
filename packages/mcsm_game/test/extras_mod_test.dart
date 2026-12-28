@@ -305,6 +305,41 @@ void main() {
     ]);
   });
 
+  test('the plot of wheat is farmland while its option is on', () {
+    h.run('''
+      agents, exists = {}, false
+      function AgentExists(n) return agents[n] ~= nil end
+      function ResourceExists(n) return exists and n == "tile_dirtFarmlandA.d3dtx" end
+      function AgentDuplicate(n) agents[n] = {} end
+      function AgentDestroy(n) agents[n] = nil end
+      function AgentSetProperty() end
+      function AgentSetWorldRot() end
+      function AgentHide() end
+      function AgentSetWorldPos(n, at) agents[n].at = at end
+      function ShaderOverrideAllTextures(n, texture) agents[n].texture = texture end
+      function Vector(x, y, z) return { x = x, y = y, z = z } end
+      function show()
+        tick()
+        local count, a = -1, nil
+        for _ in pairs(agents) do count = count + 1 end
+        a = agents.obj_extraFarmland_14 or { at = {} }
+        rec(count, a.at.x, a.at.z, a.texture)
+      end
+    ''');
+    extra('s1/scripts/SnowyVillage.lua');
+    const none = '0 nil nil nil';
+    expect(
+      run('''
+        options.farmland = true tick()
+        agents.obj_stalksWheatA = {} show()
+        exists = true show()
+        options.farmland = false show()
+      '''),
+      // Before the scene opens, a game folder without Ep104 and one with it.
+      [none, '15 46.5 -11.5 tile_dirtFarmlandA.d3dtx', none],
+    );
+  });
+
   test('the inventory of Beacon Town shows the pickaxe and the sword', () {
     h.run('''
       kText, kTextNode = "Text String", "Node"

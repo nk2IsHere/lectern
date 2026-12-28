@@ -94,6 +94,19 @@ _Run _play(
   return run;
 }
 
+/// The episode [slice] in a game folder that has no other one.
+String _alone(String slice) {
+  final from = Directory(slice).absolute, name = from.uri.pathSegments;
+  final half = name.lastWhere((s) => s.isNotEmpty);
+  final game = Directory.systemTemp.createTempSync('game');
+  addTearDown(() => game.deleteSync(recursive: true));
+  final episode = half.split('_').first;
+  for (final n in ['s${episode[2]}', episode, half]) {
+    Link('${game.path}/$n').createSync('${from.parent.path}/$n');
+  }
+  return '${game.path}/$half';
+}
+
 /// Each new prompt of Story Mode Extras in its own scene, without an error of a
 /// script.
 void main() {
@@ -181,6 +194,19 @@ void main() {
     expect([...run.errors, ...without.errors], isEmpty);
   }, skip: skip(arena));
 
+  test('Farmland lies under the wheat unless Ep104 is missing', () {
+    _Run village(String slice) => _play(
+      slice,
+      'SnowyVillage',
+      option: 'farmland',
+      until: 1.5,
+      ask: 'return tostring(AgentExists("obj_extraFarmland_14"))',
+    );
+    final run = village(arena), alone = village(_alone(arena));
+    expect([run.answer, alone.answer], ['true', 'false']);
+    expect([...run.errors, ...alone.errors], isEmpty);
+  }, skip: Platform.isWindows ? 'links need rights' : skip(arena));
+
   final storm = convertedSlice('ep104_male', season: 's1');
   test('Hold On to Reuben shows a struggle and leaves the scene its time', () {
     _Run sacrifice(String? option) => _play(
@@ -255,15 +281,7 @@ void main() {
     );
     final run = gallery(ride);
     expect(run.answer, 'obj_buttonWood201.d3dmesh');
-    // A game folder with Ep202 alone.
-    final game = Directory.systemTemp.createTempSync('game');
-    addTearDown(() => game.deleteSync(recursive: true));
-    for (final name in ['s2', 'ep202', 'ep202_male']) {
-      Link(
-        '${game.path}/$name',
-      ).createSync('${Directory(ride).absolute.parent.path}/$name');
-    }
-    final alone = gallery('${game.path}/ep202_male');
+    final alone = gallery(_alone(ride));
     expect(alone.answer, 'obj_button201.d3dmesh');
     expect([...run.errors, ...alone.errors], isEmpty);
   }, skip: Platform.isWindows ? 'links need rights' : skip(ride));

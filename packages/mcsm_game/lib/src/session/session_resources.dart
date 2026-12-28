@@ -192,11 +192,21 @@ extension GameSessionResources on GameSession {
     // "ResourceGetName"); Mouth.lua builds its mouth keys
     // from the "Skeleton File" handle's name, MeshRandomizer.lua and
     // BlockBuilding.lua read "D3D Mesh List" names, Crafting.lua a texture's.
-    final file = slice.fileNamed(name);
-    if (file != null || !lower.endsWith('.d3dmesh')) return file;
-    // A mesh that a mod borrows is in no list of the slice.
-    final stem = name.substring(0, name.length - '.d3dmesh'.length);
-    return sliceBorrows(slice.root, 'meshes/$stem.glb') ? name : null;
+    return slice.fileNamed(name) ?? (_borrowed(name) ? name : null);
+  }
+
+  // alloc-cold: once per name that the slice lacks.
+  /// Whether a mod borrows the mesh or the texture [name] for the slice, whose
+  /// lists do not have it.
+  bool _borrowed(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot < 0) return false;
+    final stem = name.substring(0, dot);
+    return switch (name.substring(dot).toLowerCase()) {
+      '.d3dmesh' => sliceBorrows(slice.root, 'meshes/$stem.glb'),
+      '.d3dtx' => sliceBorrows(slice.root, 'textures/$stem.ktx2'),
+      _ => false,
+    };
   }
 }
 
