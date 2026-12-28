@@ -161,4 +161,63 @@ void main() {
       '$at true nil',
     ]);
   });
+
+  test('the inventory of Beacon Town shows the pickaxe and the sword', () {
+    h.run('''
+      kText, kTextNode = "Text String", "Node"
+      eModeFreeBuild, eModeCrafting = "build", "crafting"
+      agents = { logic_inventory = { Egg = 0 }, ui_inventory_text = {}, ["adv_beaconTown.scene"] = {} }
+      items, modes, play, callbacks = {}, {}, true, {}
+      function AgentExists(n) return agents[n] ~= nil end
+      function AgentGetProperties(n) return agents[n] end
+      AgentGetRuntimeProperties = AgentGetProperties
+      function PropertyExists(p, k) return p[k] ~= nil end
+      function PropertyCreate(p, k, _, v) p[k] = v end
+      function PropertySet(p, k, v) p[k] = v end
+      function PropertyRemove(p, k) p[k] = nil end
+      function PropertyAddKeyCallback(_, _, f) onNode = f end
+      function Game_ModeIsOnStack(m) return modes[m] == true end
+      function Game_IsPlayMode() return play end
+      function Inventory_GetItemFromName(k) return items[k] end
+      function Inventory_InitItem(k) items[k] = {} end
+      function Inventory_HasItem(k) return agents.logic_inventory[k] > 0 end
+      function Inventory_AddItem(k) agents.logic_inventory[k] = 1 end
+      function Inventory_RemoveItem(k) agents.logic_inventory[k] = 0 end
+      function Crafting_Enter() rec("table", count()) end
+      Callback_OnInventoryRefresh = { Add = function(_, f) refresh = f end }
+      function count()
+        local p = agents.logic_inventory
+        return (p["Inventory - Diamond Pickaxe"] or 0) + (p["Inventory - Diamond Sword"] or 0)
+      end
+      function show() tick() rec(count()) end
+      function list(n) local t = {} for i = 1, n do t[i] = i end refresh(t) end
+    ''');
+    extra('s2/scripts/BeaconTown.lua');
+    expect(run('show() options.jesse_tools = true show()'), ['0', '2']);
+    // An item can be placed in the table and in the build.
+    expect(run('Crafting_Enter() show() modes.crafting = true show()'), [
+      'table 0',
+      '0',
+      '0',
+    ]);
+    expect(run('modes = {} show() modes.build = true show()'), ['2', '0']);
+    expect(run('modes = {} show() list(11) show() list(9) show()'), [
+      '2',
+      '0',
+      '0',
+    ]);
+    expect(run('list(8) show() options.jesse_tools = false show()'), [
+      '2',
+      '0',
+    ]);
+    // The label is the tool's while its item has it.
+    expect(
+      run('''
+        local label = agents.ui_inventory_text
+        onNode(nil, "Inventory - Diamond Sword") rec(label[kText])
+        onNode(nil, "Inventory - Egg") rec(label[kText])
+      '''),
+      ['Diamond Sword', 'nil'],
+    );
+  });
 }

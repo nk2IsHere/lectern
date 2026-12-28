@@ -28,3 +28,8 @@
   description: The iron blocks of the wall in Ride C fly apart into chips as Jesse breaks them.
   kind: toggle
   default: false
+- id: jesse_tools
+  label: Jesse's Tools
+  description: The inventory in Beacon Town also shows the diamond pickaxe and the diamond sword that Jesse carries.
+  kind: toggle
+  default: false

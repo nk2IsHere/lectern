@@ -149,6 +149,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     are in no other scene) and `PrisonMaze.lua` (the spider creepers).
   - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
     breaks, and turns it on as the block disappears.
+  - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
+    the crafting table, the free build and an inventory with more than eight other items.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
