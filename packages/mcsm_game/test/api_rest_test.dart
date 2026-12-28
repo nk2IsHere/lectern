@@ -130,12 +130,12 @@ void main() {
     test('a hold at a change of the scene lasts as in the game', () {
       final render = RenderGate()..lateSwitch = (_) => 0;
       render
-        ..begun()
-        ..ended(1 / 120, same: true)
-        ..begun()
+        ..begun(1 / 120)
+        ..ended(same: true)
+        ..begun(1 / 120)
         ..hold(4);
       expect((render.quick, render.delay), (true, 2));
-      render.ended(1 / 120, same: false);
+      render.ended(same: false);
       expect((render.quick, render.delay, render.hurries), (false, 4, false));
       expect(render.delayTime, closeTo(4 / 60, 1e-9));
     });
@@ -143,9 +143,9 @@ void main() {
     test('a hold that no cut asks for lasts as in the game', () {
       final render = RenderGate()..lateSwitch = (_) => 0;
       render
-        ..begun()
-        ..ended(1 / 120, same: true)
-        ..begun()
+        ..begun(1 / 120)
+        ..ended(same: true)
+        ..begun(1 / 120)
         ..hold(4)
         ..hold(3);
       expect((render.quick, render.delay), (false, 3));
@@ -153,6 +153,13 @@ void main() {
       // The cut's own hold comes after it.
       render.hold(4);
       expect((render.quick, render.delay), (false, 4));
+    });
+
+    test('a hold ends while chores go on to begin', () {
+      final s = f.session..dt = 1 / 120;
+      s.render.lateSwitch = (_) => 0.05;
+      f.tick();
+      expect(held(f.tick), inInclusiveRange(9, 11));
     });
 
     test('a hold without the option lasts its time', () {

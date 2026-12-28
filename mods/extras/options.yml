@@ -80,7 +80,7 @@
   default: false
 - id: falling_blocks
   label: Falling Blocks
-  description: Season Two, Episode 2. Blocks break loose from the houses that the Colossus hits, fall and stay on the ground.
+  description: Season Two, Episode 2. Blocks break loose from the houses that are hit in the fight in the town, and stay on the ground.
   kind: toggle
   default: false
 - id: gauntlet_power

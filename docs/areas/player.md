@@ -1145,9 +1145,6 @@ At a camera cut the game holds the last frame of the old shot for some frames (`
 need them to find the cut and to switch the lights, and they hide what changes late. Our hold also lasts 4/60 s of game
 time at a rate above 60 frames a second, which is about 83 ms at 120 with the frames of the lights.
 
-With the option Quick Cuts of Original Game Fixes, which is off by default, the player runs these frames in the frame of
-the cut (`QuickCuts.follow`, called by `SimHost.tick`), each 1 ms long. It stops after 12 ms of work and goes on in the
-next frame. The frames after the cut are up to a quarter shorter until the game's clock is back in time. A sound at a cut can
 With the option Quick Cuts of Original Game Fixes, off by default, the player runs these frames in the frame of the cut
 (`QuickCuts.follow`, called by `SimHost.tick`), each 1 ms long. It stops after 12 ms of work and goes on in the next
 frame. The frames after the cut are up to a quarter shorter until the game's clock is back in time. A sound at a cut can
@@ -1158,8 +1155,9 @@ come up to 5 ms before its frame, and the bridge runs after each of these frames
   the end of a chore's camera for one, while a step through a door asks for three and the end of a scene for ten.
 - `settleAtCuts` ([runtime](runtime.md)) sets the switches of a chore up to 0.1 s after a cut on the cut.
 - `ChoreData.switches` has the times of those that stay. The frame is held until the last one within 4/60 s after the
-  cut in the chores that have the camera and in their inner chores (`GameSessionCuts` in `session_wiring.dart`). The
-  loops of water and fire belong to no cut and hold nothing.
+  cut in the chores that have the camera, in their inner chores (`GameSessionCuts` in `session_wiring.dart`) and in the
+  first 4/60 s of each chore that begins with the cut, such as the one of a group of agents. The loops of water and fire
+  that run already belong to no cut and hold nothing.
 
 A recording holds the extra frames as frames of its own, thus a replay adds none. The header of a recording and a
 snapshot carry the option, and a replay takes it from there. A capture shows every frame and adds none.

@@ -110,8 +110,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     two such keys shows the view from the origin, an agent between two places or a pose from the middle of the cycle.
     2,532 chores of S2 have such keys.
   - `settleAtCuts` (`chore_fixes_cuts.dart`) runs with the option Quick Cuts alone. It sets every switch of a clip, a
-    place, a light or a property up to 0.1 s after a cut on the cut, in 320 to 570 cuts of each episode. Sounds, the
-    interface and a clip's next cycle stay. The [player](player.md) "Quick cuts" has the rest of the option.
+    place, a light or a property up to 0.1 s after a cut on the cut, in 320 to 570 cuts of each episode. A clip's
+    clock that leaps within a frame after a cut counts too, in 18 chores. Sounds, the interface and a clip's next
+    cycle stay. The [player](player.md) "Quick cuts" has the rest of the option.
   - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
@@ -855,8 +856,13 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 - The option Quick Cuts of Original Game Fixes, not checked: that every prompt can be answered early and late with it.
   Recorded presses come too late with it in Ep102 (129.5 s) and in Ep201 (1654 s), as the game is 0.1 to 0.2 s ahead by
   then. The autopilot answers what it sees and takes the same steps in the first 900 s of Ep102 with it and without the
-  mod. After some cuts an agent still jumps in the second frame of the new shot, such as the zombies of Ep106 by 1.25 m
-  and an inmate of Ep203 by 24 m.
+  mod. In the fights of S2 the option puts the game's clock 2 ms ahead at the most. S1's fights and the prompts of both
+  seasons are not counted yet.
+- Quick Cuts show no effect on the spider fight of Ep201. In 49 pairs of runs, each with the autopilot's clicks at
+  another time, Jesse dies in 41 without the option and in 46 with it. That is within chance (p = 0.2). He dies after
+  41.2 s and 41.6 s on average, and a spider's attack runs 1.04 s and 1.06 s before its hit. The option adds one frame
+  of 1 ms at each hit, and the next frame gives it back. The autopilot clicks in a fight every 2 s and reacts to
+  nothing, so runs with other reaction times play the same fight.
 - Two slides of the port without the mod were not compared with the exe: the shown camera goes to the origin for a
   second in Ep201 (`getSword_10`) and Radar 12 m in Ep202's fireworks. A clip without a place of its own pulls both while
   it fades out.

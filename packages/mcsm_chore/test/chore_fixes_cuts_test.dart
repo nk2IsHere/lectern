@@ -100,6 +100,30 @@ void main() {
     expect(t.evalFloat(2), closeTo(0.9, 1e-6));
   });
 
+  test(
+    'a clock that goes back within a frame after the cut is there at once',
+    () {
+      Map<String, Object?> walk(double end) => _clip(
+        [sample(0.0, 1.0, 1)],
+        [
+          sample(0.0, 0.0),
+          sample(2.0, 0.5),
+          sample(end, 0.2),
+          sample(5.0, 0.4),
+        ],
+      );
+      final c = _chore([walk(2 + 1 / 60), walk(2.09)]);
+      expect(settleAtCuts(c), 1);
+      final clock = c.resources[1].controls['Time']!.floats!;
+      expect(clock.evalFloat(1.999), closeTo(0.5, 1e-3));
+      expect(clock.evalFloat(2), closeTo(0.2, 1e-3));
+      expect(clock.evalFloat(5), closeTo(0.4, 1e-3));
+      // A clip that runs backwards for longer keeps its way.
+      final slow = c.resources[2].controls['Time']!.floats!;
+      expect(slow.evalFloat(2.045), closeTo(0.35, 1e-2));
+    },
+  );
+
   test('a clip that starts its next cycle goes on as it was', () {
     final c = _chore([
       _clip(

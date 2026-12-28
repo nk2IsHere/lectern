@@ -135,7 +135,7 @@ extension GameSessionFrame on GameSession {
     onTick?.call(dt);
     onTickStart?.call();
     final before = scenes.bottomScene;
-    render.begun();
+    render.begun(dt);
     // Last frame's footsteps went to the sound system after that frame.
     runtime.footsteps.clear();
     runtime.luaSounds.clear();
@@ -321,6 +321,7 @@ extension GameSessionFrame on GameSession {
     _step('flush6');
     flush();
     _step('render');
+    render.lengthen();
     runtime.finishWorld();
     // With [EngineRules.skeletonsMixWhenDrawn] a held frame skips the whole
     // render step: the view test, the
@@ -342,7 +343,7 @@ extension GameSessionFrame on GameSession {
     // The layout of drawn texts resolves pending dialog text (the per-frame
     // caller is [INF]): shown agents of shown UI scenes.
     _resolveTexts();
-    render.ended(dt, same: identical(scenes.bottomScene, before));
+    render.ended(same: identical(scenes.bottomScene, before));
     // The overlays' render update, then the main thread's after the frame's
     // render (formats/s2/overlays.md "The manager").
     screenOverlays
