@@ -37,7 +37,7 @@ void fixChore(ChoreData chore) {
   holdPlacesToCuts(chore);
   holdLensesToCuts(chore);
   holdPlacesOverGaps(chore);
-  endAtOnce(chore);
+  switchAtOnce(chore);
   dropFlashes(chore);
 }
 
@@ -121,7 +121,7 @@ int holdLensesToCuts(ChoreData chore) {
 /// starts within a millisecond starts at once instead, as the first frame of a
 /// chore often falls into such a gap. Returns the number of gaps.
 int holdPlacesOverGaps(ChoreData chore) {
-  final owners = _ownersOf(chore);
+  final owners = _ownersOf(chore), cuts = _cutsOf(chore);
   var held = 0;
   for (final a in chore.agents) {
     if (_apart.hasMatch(a.name) && !a.name.startsWith('cam_')) continue;
@@ -135,7 +135,7 @@ int holdPlacesOverGaps(ChoreData chore) {
       final gap = s.from - last.to;
       if (gap > 0 && gap <= gapReach && last.key > 0) {
         if (gap <= _switch && _startAt(chore, s, last.to) ||
-            _holdUntil(chore, last, s.from)) {
+            _holdUntil(chore, last, s.from, cuts)) {
           held++;
         }
       }
@@ -147,20 +147,23 @@ int holdPlacesOverGaps(ChoreData chore) {
 
 // alloc-cold: a chore's load with the mod.
 /// Lets each clip, chore and place of [chore] that ends in less than a
-/// millisecond count in full until its end. The same goes for a clock that
-/// starts a clip's next cycle. A frame between the two keys shows a cut from
-/// the world's origin (docs/quirks/Q-ep202-rebuilt-admin-cut-origin-frame.md)
-/// or a pose from the middle of the cycle
+/// millisecond count in full until its end. What places an agent also starts
+/// at once. The same goes for a clock that starts a clip's next cycle. A frame
+/// between the two keys shows a cut from the world's origin
+/// (docs/quirks/Q-ep202-rebuilt-admin-cut-origin-frame.md), an agent between
+/// two places or a pose from the middle of the cycle
 /// (docs/quirks/Q-ep205-to-the-gate-walk-time-drop.md). Returns the number of
-/// ends.
-int endAtOnce(ChoreData chore) {
-  var ends = 0;
+/// changes.
+int switchAtOnce(ChoreData chore) {
+  var changes = 0;
   for (final r in chore.resources) {
     if (r.kind != ResourceKind.blocking &&
         r.kind != ResourceKind.animation &&
         r.kind != ResourceKind.chore) {
       continue;
     }
+    final places =
+        r.kind == ResourceKind.blocking || r.targetedBlocking != null;
     for (final name in const [_weight, _clock]) {
       final control = r.controls[name];
       final c = control?.floats;
@@ -170,17 +173,17 @@ int endAtOnce(ChoreData chore) {
         final fast = c.timeAt(k + 1) - c.timeAt(k) <= _switch;
         if (!fast || c.tangentAt(k) == 1) continue;
         final from = c.valueAt(k), to = c.valueAt(k + 1);
-        if (name == _clock ? from - to < _cycle : from <= _none || to > _none) {
-          continue;
-        }
+        final ends = from > _none && to <= _none;
+        final starts = places && from <= _none && to > _none;
+        if (name == _clock ? from - to < _cycle : !ends && !starts) continue;
         keys ??= [...control.values.keys];
         keys[k] = Key(keys[k].time, keys[k].value, 1);
-        ends++;
+        changes++;
       }
       if (keys != null) r.controls[name] = control.withKeys(keys);
     }
   }
-  return ends;
+  return changes;
 }
 
 // alloc-cold: a chore's load with the mod.
@@ -219,9 +222,10 @@ int dropFlashes(ChoreData chore) {
   return dropped;
 }
 
-/// Lets [s] in [chore] count until [time] with its last place. Returns false
-/// and changes nothing when it has other places until then that cannot move.
-bool _holdUntil(ChoreData chore, _Span s, double time) {
+/// Lets [s] in [chore] count until [time] with its last place, or with the one
+/// that it has from one of the [cuts] on. Returns false and changes nothing
+/// when it has other places until then that cannot move.
+bool _holdUntil(ChoreData chore, _Span s, double time, List<double> cuts) {
   final edges = <_Edge>[
     (resource: s.resource, name: _weight, key: s.key, pair: s.pair, time: s.to),
   ];
@@ -232,6 +236,7 @@ bool _holdUntil(ChoreData chore, _Span s, double time) {
     for (var k = 1; k < places.length; k++) {
       final t = places.timeAt(k);
       if (t < s.to - _switch || t >= time) continue;
+      if (own && cuts.any((c) => (c - t).abs() <= _switch)) continue;
       // The place of a later time is keyed where the weight ends.
       if (!own || edges.length > 1) return false;
       final step = places.tangentAt(k - 1) == 1;
