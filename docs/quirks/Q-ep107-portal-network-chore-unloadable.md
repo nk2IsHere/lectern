@@ -19,7 +19,7 @@ Exe harness: the chore's length, agents and the generated chore's priority and d
 **Patch idea.**
 Restore the shot: slice the chore and play it with its two Harper lines (see also [Q-ep107-portal-network-missing-shot](Q-ep107-portal-network-missing-shot.md)).
 The converted game lacks `env_labMesaUnderground_cs_portalNetwork_16.chore`. The rule that leaves it out has two halves:
-- `SliceInput.root` (`tools/mcsm/lib/src/slice/slice_input.dart`) throws `ExeCannotLoadError` for a file with a class that `MetaFile.exeLoadFailure` finds unknown to the exe (`s1UnnamedTypes`, `exeKnows: false`). The walk (`mcsm_convert`'s `walk_closure.dart`) then drops the file and lists it under `unresolved`.
+- `VfsSliceInput.file` (`tools/mcsm/lib/src/slice/slice_input.dart`) throws `ExeCannotLoadError` for a file with a class that `MetaFile.exeLoadFailure` finds unknown to the exe (`s1UnnamedTypes`, `exeKnows: false`). The walk (`mcsm_convert`'s `walk_closure.dart`) then drops the file and lists it under `unresolved`.
 - `playExchange` (`mcsm_game`'s `session_flow_host.dart`) asks `SliceIndex.exeCannotLoad` and plays the empty generated chore.
 
 The change: the walk keeps the file, what it refers to and its record under `unresolved`, and `playExchange` plays it when `SliceIndex.fixes` is set and the slice holds it. The three unnamed tracks are empty and need no meaning.
