@@ -421,12 +421,7 @@ class Locomotion {
       p = np;
       q = nq;
     }
-    // Original Game Fixes: a scene can leave the player beside the walk boxes.
-    // He goes onto them as the free walk starts, not with his first step
-    // (docs/quirks/Q-ep201-llama-use-end-off-walkboxes.md).
-    final placed = s.slice.fixes && _useNew && (w == null || moved);
-    final walks = s.freewalk && s.pathMovers[agent]?.path == null;
-    if (bgmActive || placed && walks) {
+    if (bgmActive) {
       final wbName = s.walkBoxesNameOf(agent);
       final wb = wbName == null ? null : s.walkBoxesNamed(wbName);
       if (wb != null) p = wb.position(p, 0, height: 1) ?? p;
@@ -434,8 +429,7 @@ class Locomotion {
     if (p.x != np.x || p.y != np.y || p.z != np.z || !identical(q, nq)) {
       setWorld(agent, p, q);
     }
-    // A player who waits for his free walk counts as placed until then.
-    _written = placed && !walks && !bgmActive ? null : agent.world;
+    _written = agent.world;
   }
 
   void dispose() {

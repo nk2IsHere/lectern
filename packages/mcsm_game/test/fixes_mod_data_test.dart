@@ -231,6 +231,56 @@ void main() {
       expect(log.where((l) => l.contains('ScriptError')), isEmpty);
       final stays = closeTo(0.653, 0.01);
       expect(at[12], on ? stays : isNot(stays));
+      // Where the talk with Petra and Lluna leaves him is no ground.
+      g.lua.sm.doString('''
+        RivalTown_MonitorWalkboxes(false)
+        Game_PushMode(eModeNavigate)
+        AgentSetWorldPos("Jesse", Vector(5.976, 2, 107.157))
+      ''');
+      for (var i = 0; i < 3; i++) {
+        for (final c in [...g.runtime.engine.playing]) {
+          c.controller.kill();
+        }
+        g.tick();
+      }
+      final then = g.runtime.world.worldOf('Jesse').storage;
+      expect(then[12], closeTo(on ? 5.068 : 5.976, 0.01));
+      expect(log.where((l) => l.contains('ScriptError')), isEmpty);
     }
+  }, skip: skip(['ep201_male']));
+
+  test('a free run with a fight goes on as without the mod', () {
+    // The spiders of Ep201's tunnels chase Jesse, whom the game's Lua moves.
+    List<List<double>> run({required bool on}) {
+      PlayerMods.root = on ? player.path : null;
+      final g =
+          GameSession(
+              slice('ep201_male'),
+              timeSeed: fixedTimeSeed,
+              dt: 1 / 30,
+              log: (_) {},
+            )
+            ..bootDebugEntry(
+              'Minecraft201',
+              'CaveWondersTunnels.lua',
+              "LogicSet('1 - Debug Spider Fight', true)",
+            )
+            ..controls.focused = true;
+      final out = <List<double>>[];
+      for (var second = 1; second <= 40; second++) {
+        while (g.runtime.time < second) {
+          g.tick();
+        }
+        out.add([...g.runtime.world.worldOf('Jesse').storage.skip(12).take(3)]);
+      }
+      return out;
+    }
+
+    final off = run(on: false);
+    expect(
+      (off.last[0] - off.first[0]).abs() + (off.last[2] - off.first[2]).abs(),
+      greaterThan(10),
+    );
+    expect(run(on: true), off);
   }, skip: skip(['ep201_male']));
 }
