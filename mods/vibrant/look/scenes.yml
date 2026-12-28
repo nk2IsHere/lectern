@@ -3691,8 +3691,9 @@ adv_wilderness:
   time: 19.0
   light: {highlights: 1.489, sky: 1.489}
   sky: {warm_share: 0.158}
-  relight: {toward: [0.984, 0.116, -0.131], sun: [1.541, 1.018, 0.598]}
-  fog: {sun: 1.046}
+  # The moon, over the hills. A sun as low as that of the evening lights no ground here, and nothing throws a shadow.
+  relight: {toward: [0.759, 0.643, -0.101], sun: [0.6, 0.66, 0.88]}
+  fog: {sun: 0.5}
   weather:
     embers: 0.14
     embers_colour: [1.65, 2.55, 0.38]
