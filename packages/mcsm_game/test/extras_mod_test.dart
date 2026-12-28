@@ -114,6 +114,28 @@ void main() {
     expect(run('set("charged_creepers", false) show()'), ['1.5 -1']);
   });
 
+  test('the button of Ride B is of wood while its option is on', () {
+    h.run('''
+      props, exists = {}, false
+      function AgentExists() return true end
+      function ResourceExists(n) return exists and n == "obj_buttonWood201.d3dmesh" end
+      function AgentGetTransientProperties() return props end
+      function PropertyIsLocal(p, k) return p[k] ~= nil end
+      function PropertySet(p, k, v) p[k] = v end
+      function PropertyRemove(p, k) p[k] = nil end
+      function show() tick() rec(props["D3D Mesh"]) end
+    ''');
+    extra('s2/scripts/WonderlandRideB.lua');
+    expect(
+      run(
+        'show() options.wooden_button = true show() exists = true show() '
+        'options.wooden_button = false show()',
+      ),
+      // A game folder without Ep203 has no wooden button.
+      ['nil', 'nil', 'obj_buttonWood201.d3dmesh', 'nil'],
+    );
+  });
+
   test('a block of the wall in Ride C leaves chips as it breaks', () {
     h.run('''
       agents, hidden = {}, {}
