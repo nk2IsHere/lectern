@@ -1016,7 +1016,10 @@ keeps the original sky, as places without an open one need it: the End, the Neth
   `light.sun_height` the mesh of S2's disc stands where the moved key light comes from. The shadow maps look along the
   moved light too (`turnedRotation`). In a relit scene
   whose mood places the sun with `relight.toward` the dome draws the square there and the mesh is left out with its
-  depth, which would keep the dome out of its place. A `disc` of 0 is a sky without one, as after sunset.
+  depth, which would keep the dome out of its place. A `disc` of `[0, 0, 0]` is a sky without one,
+  as after sunset. The two moons of Ep106 are one mesh, whose middle is no moon. Its scenes have that `disc` and a
+  `halo` of 0, by which each moon keeps the halo of its own texture. The haze leaves out the place of the disc from
+  100 metres on, or from the 280 metres of the dome where the dome draws the disc.
 - **One source.** The haze of things far away (`vibrant_sky.dart`, `bodies/air.glsl`) ends in the colour that the sky has behind
   them. The scene's own fog takes the hue of the horizon and keeps its brightness. The reflected sky and the light of a relit scene take the
   sky's hue and keep their brightness, and `sky.light` is the share of the hue in the shade and in the air. A scene of S1
