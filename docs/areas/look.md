@@ -381,6 +381,12 @@ whether it applies. It is false without the player's mods, and the plans are the
   0.04 and 0.3 metres. The least one keeps the hull of a thin part, such as an eyelid, out of the face behind it. The
   most is the depth of a limb and hides the hulls between the parts of a body.
 
+- **Panes of glass** (`builder/look_panes.dart`, `mesh/mesh_thin_box.vert`). A window of S1 has a thin box for each
+  block, and the rims of the boxes draw as bright lines between the panes. With the corrections a blended mesh of boxes
+  draws without its rims when its texture starts with `tile_glass` or `tile_windows` and it is at most 0.1 metres thick.
+  The row `detail_move` holds the thin side for the vertex stage. In S1 the rule holds for the eight meshes
+  `obj_glassWindowSingle*`. The other windows are boxes of a full block.
+
 ### The extended range
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).

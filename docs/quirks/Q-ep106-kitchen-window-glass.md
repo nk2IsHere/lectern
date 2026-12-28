@@ -16,4 +16,6 @@ Wine oracle, cs_toTheWindow_2 at 6.60 s with the camera 6 cm from the reported o
 The Ep105 lava-room glass has the same verdict.
 
 **Patch idea.**
-Clearer glass: drop the streak texture's contrast, or real refraction and reflection, as an enhancement.
+The bright lines are done in Original Game Fixes ([look](../areas/look.md) "Corrections of the original games"). Each
+pane is a box of 1 by 1 by 0.0625 metres, and the lines are the rims between two boxes. The panes draw without them.
+The streaks, the sheen and the shading of the panes stay.

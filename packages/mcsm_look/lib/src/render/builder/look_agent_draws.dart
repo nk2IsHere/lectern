@@ -286,7 +286,17 @@ extension _TtAgentDraws on LookPasses {
           ? _cloudLayerOf(mesh, diffuse, kind, frame.slice.fixes)
           : null;
       final skinned = prim.palette != null;
-      final (vs, shippedPs) = LookPasses._programs(kind, skinned);
+      final thin =
+          frame.slice.fixes &&
+              drawBlendOf(mode) == DrawBlend.blend &&
+              !skinned &&
+              sets.length == 1
+          ? _thinSide(diffuse, prim, meshBounds)
+          : -1;
+      final (shippedVs, shippedPs) = LookPasses._programs(kind, skinned);
+      final vs = thin >= 0 && kind == DrawBlend.blend
+          ? LookPrograms.thinBox
+          : shippedVs;
       final lit =
           kind == DrawBlend.opaque && rtt == null && _drawsSunlit(diffuse);
       final spec = ttSpec(tt, look);
@@ -328,6 +338,7 @@ extension _TtAgentDraws on LookPasses {
           ),
         );
         _putSurface(base, diffuse, mesh, over);
+        if (thin >= 0) base[_thinSideAt + thin] = 1;
         _constants[(a.name, mesh)] = (
           look: look,
           textureEpoch: look.textureEpoch,

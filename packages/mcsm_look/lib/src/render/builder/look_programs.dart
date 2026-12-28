@@ -88,6 +88,10 @@ abstract final class LookPrograms {
   /// The pixel stage of a soft cloud, in the sky of a look when [look].
   static String softCloud({required bool look}) =>
       _softCloudForms[look ? 1 : 0];
+
+  /// The vertex stage of panes of glass without their rims.
+  static const thinBox = 'mesh/mesh_thin_box.vert';
+
   static const caster = 'shadow/caster.frag';
   static const occlusion = 'shadow/occlusion.frag';
 

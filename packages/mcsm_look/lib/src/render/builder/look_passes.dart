@@ -96,6 +96,7 @@ part 'look_lamps.dart';
 part 'look_mod_passes.dart';
 part 'look_outline_plan.dart';
 part 'look_over.dart';
+part 'look_panes.dart';
 part 'look_particle_plan.dart';
 part 'look_post_plan.dart';
 part 'look_prepass_main.dart';

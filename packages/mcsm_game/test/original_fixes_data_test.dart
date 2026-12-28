@@ -62,6 +62,12 @@ List<DrawPlan> _of(List<DrawPlan> draws, String name) => [
     if (d.label.startsWith(name)) d,
 ];
 
+/// [count] floats of the surface's values of [draw] from the float [first].
+List<double> _params(FramePlan plan, DrawPlan draw, int first, int count) {
+  final block = plan.block(draw.pixelResources.blocks['MaterialParams']!);
+  return block.buffer.asFloat32List(block.offsetInBytes + first * 4, count);
+}
+
 /// Turns Original Game Fixes on until the test ends.
 void _correct() {
   final mods = Directory.systemTemp.createTempSync('mods');
@@ -157,8 +163,7 @@ AgentSetWorldRot(camera, Vector(-16, 180, 0))''',
         draws,
         'ZombieJesse/',
       ).firstWhere((d) => d.vertex.startsWith('mesh/outline_hull'));
-      final block = plan.block(hull.pixelResources.blocks['MaterialParams']!);
-      return block.buffer.asFloat32List(block.offsetInBytes + 8, 2);
+      return _params(plan, hull, 2, 2);
     }
 
     test('is as far behind as in the game without the corrections', () {
@@ -170,4 +175,44 @@ AgentSetWorldRot(camera, Vector(-16, 180, 0))''',
       expect(push(), [closeTo(0.04, 1e-6), closeTo(0.3, 1e-6)]);
     });
   }, skip: SliceOverlays.playable(badlands) ? false : 'no slice');
+
+  final mansion = convertedSlice('ep106_male', season: 's1');
+  group('the panes of the kitchen window', () {
+    List<(String, List<double>)> panes() {
+      final (draws, plan) = _main(
+        'adv_creepyMansionExterior.scene',
+        'CreepyMansionExterior',
+        '',
+        1,
+        pose: '''
+local camera = AgentGetName(SceneGetCamera(SceneGetBottomScene()))
+local pane = AgentGetWorldPos('obj_glassWindowSingleA')
+AgentSetWorldPos(camera, pane + Vector(0, 1, 5))
+AgentSetWorldRot(camera, Vector(10, 180, 0))''',
+        slice: mansion,
+      );
+      return [
+        for (final d in _of(draws, 'obj_glassWindowSingle'))
+            (d.vertex, _params(plan, d, 38 * 4, 4)),
+      ];
+    }
+
+    test('draw as boxes without the corrections', () {
+      final draws = panes();
+      expect(draws, isNotEmpty);
+      for (final (vertex, _) in draws) {
+        expect(vertex, isNot(startsWith('mesh/mesh_thin_box')));
+      }
+    });
+
+    test('draw without their rims with the corrections', () {
+      _correct();
+      final draws = panes();
+      expect(draws, isNotEmpty);
+      for (final (vertex, side) in draws) {
+        expect(vertex, startsWith('mesh/mesh_thin_box'));
+        expect(side, [0, 0, 1, 0]);
+      }
+    });
+  }, skip: SliceOverlays.playable(mansion) ? false : 'no slice');
 }
