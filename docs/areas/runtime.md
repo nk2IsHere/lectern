@@ -145,7 +145,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
   `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
   - `peek.lua` plays the looks round a corner at twice their speed.
-  - `s2/scripts/BeaconTownOutskirts.lua` enlarges the effect groups of the charged creepers, which are in no other scene.
+  - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers, which
+    are in no other scene) and `PrisonMaze.lua` (the spider creepers).
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

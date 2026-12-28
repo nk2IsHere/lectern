@@ -28,9 +28,18 @@ void main() {
 
   setUp(() {
     h = Harness();
+    h.run('files = {}');
+    for (final f in Directory('${mcsmRepo()}/mods/extras').listSync()) {
+      if (f is! File || !f.path.endsWith('.lua')) continue;
+      h.vm.globals.set('source', f.readAsStringSync());
+      h.run('files["${f.uri.pathSegments.last}"] = source');
+    }
     h.run('''
       options, ticks = {}, {}
       Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end,
+        Require = function(name)
+          return assert(load(files[name], "=" .. name))(nil, Mod)
+        end,
         Option = function(id) return options[id] == true end }
       function tick() for _, f in ipairs(ticks) do f() end end
     ''');
@@ -77,26 +86,43 @@ void main() {
     );
   });
 
-  test('charged creepers burst larger while the option is on', () {
+  test('the effects of a scene are stronger while their option is on', () {
     h.run('''
-      scales = {}
+      const = {
+        fxg_explosionCreeper = { ["Emitters - Effect Scale"] = 1.5 },
+        Creeper01 = { ["Emitters - Effect Scale"] = -1 },
+        SpiderCreeper01 = { ["Emitters - Effect Scale"] = -1, ["Emitters - Max Particles"] = -1 },
+      }
       function scene()
-        scales = { fxg_explosionCreeper = 1.5, Creeper01 = -1 }
+        agents = {}
+        for n, p in pairs(const) do
+          agents[n] = {}
+          for k, v in pairs(p) do agents[n][k] = v end
+        end
       end
-      function AgentExists(n) return scales[n] ~= nil end
-      function AgentGetProperty(n) return scales[n] end
-      function AgentSetProperty(n, _, v) scales[n] = v end
-      function show() tick() rec(scales.fxg_explosionCreeper, scales.Creeper01) end
-      function set(v) options.charged_creepers = v end
+      agents = {}
+      function AgentExists(n) return agents[n] ~= nil end
+      function AgentGetProperty(n, k) return agents[n][k] end
+      function AgentSetProperty(n, k, v) agents[n][k] = v end
+      function show()
+        tick()
+        local spider = agents.SpiderCreeper01
+        rec(agents.fxg_explosionCreeper["Emitters - Effect Scale"], agents.Creeper01["Emitters - Effect Scale"],
+          spider["Emitters - Effect Scale"], spider["Emitters - Max Particles"])
+      end
+      function set(k, v) options[k] = v end
     ''');
     extra('s2/scripts/BeaconTownOutskirts.lua');
-    expect(run('scene() show()'), ['1.5 -1']);
-    expect(run('set(true) show() show()'), ['3.75 2.5', '3.75 2.5']);
-    expect(run('set(false) show()'), ['1.5 -1']);
-    // The scene is loaded again with the option on.
-    expect(run('set(true) show() scales = {} tick() scene() show()'), [
-      '3.75 2.5',
-      '3.75 2.5',
+    extra('s2/scripts/PrisonMaze.lua');
+    // The scripts run before their scenes open.
+    expect(run('tick() scene() show()'), ['1.5 -1 -1 -1']);
+    expect(run('set("charged_creepers", true) show() show()'), [
+      '3.75 2.5 -1 -1',
+      '3.75 2.5 -1 -1',
     ]);
+    expect(run('set("maze_smoke", true) show()'), ['3.75 2.5 1.5 45']);
+    expect(run('set("charged_creepers", false) show()'), ['1.5 -1 1.5 45']);
+    // The scene is loaded again with the option on.
+    expect(run('agents = {} tick() scene() show()'), ['1.5 -1 1.5 45']);
   });
 }
