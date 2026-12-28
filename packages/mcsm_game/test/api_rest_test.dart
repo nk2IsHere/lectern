@@ -127,6 +127,19 @@ void main() {
       );
     });
 
+    test('a hold at a change of the scene lasts as in the game', () {
+      final render = RenderGate()..lateSwitch = (_) => 0;
+      render
+        ..begun()
+        ..ended(1 / 120, same: true)
+        ..begun()
+        ..hold(10);
+      expect((render.quick, render.delay), (true, 2));
+      render.ended(1 / 120, same: false);
+      expect((render.quick, render.delay, render.hurries), (false, 10, false));
+      expect(render.delayTime, closeTo(10 / 60, 1e-9));
+    });
+
     test('a hold without the option lasts its time', () {
       final s = f.session..dt = 1 / 120;
       final cuts = QuickCuts(s)..budget = double.infinity;
