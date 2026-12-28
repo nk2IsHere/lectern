@@ -1,10 +1,13 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:math' as math;
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
 
 import 'scene_run.dart';
 
@@ -39,42 +42,80 @@ _Place _place(Object? answer) {
   return (across: across, top: top, chin: chin, knees: knees);
 }
 
-/// Lua for the people whom the camera is too close to while the mod has it. It
-/// gives those of whom a part is in the frame and less than 1.5 m away, where a
-/// body fills it, and those whom the near plane cuts open. A person is a box of
-/// 0.7 m by 2.15.
-const _tooClose = '''
-  local scene = AgentGetScene("Jesse")
-  local view = SceneGetCamera(scene)
-  if not PropertyIsLocal(AgentGetTransientProperties(view), "Field of View") then return "" end
-  local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
-  local flat = math.sqrt(front.x * front.x + front.z * front.z)
-  local right = Vector(-front.z / flat, 0, front.x / flat)
-  local up = Vector(-front.y * front.x / flat, flat, -front.y * front.z / flat)
-  local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
-  local near = AgentGetProperty(view, "Clip Plane - Near")
-  local all = {}
-  for _, agent in ipairs(SceneGetAgents(scene)) do
-    local name = AgentGetName(agent)
-    if AgentHasProperty(agent, "Skeleton File") and not AgentIsHidden(agent)
-        and not name:find("^obj_") and not name:find("^fx_") then
-      local feet, shown, cut, close = AgentGetWorldPos(agent), false, false, false
-      for x = -0.35, 0.36, 0.175 do for z = -0.35, 0.36, 0.175 do for y = 0, 2.16, 0.215 do
-        local to = Vector(feet.x + x, feet.y + y, feet.z + z) - at
-        local depth = VectorDot(to, front)
-        if depth > 0 and math.abs(VectorDot(to, right)) < depth * reach * 16 / 9
-            and math.abs(VectorDot(to, up)) < depth * reach then
-          if depth < near then cut = true else
-            shown = true
-            if VectorLength(to) < 1.5 then close = true end
-          end
-        end
-      end end end
-      if shown and (cut or close) then all[#all + 1] = name end
-    end
-  end
-  return table.concat(all, " ")
-''';
+/// Boxes round the drawn meshes of Ellegaard and Magnus in the space of their
+/// joints, each as wide as the wider of the two. Nobody else but Jesse comes
+/// near the camera.
+final _body = <String, (Vector3, Vector3)>{
+  'head': (Vector3(-0.44, -0.04, -0.33), Vector3(0.44, 0.59, 0.24)),
+  'spine1': (Vector3(-0.26, 0.03, -0.12), Vector3(0.26, 0.1, 0.13)),
+  'spine4': (Vector3(-0.26, -0.03, -0.12), Vector3(0.26, 0.28, 0.13)),
+  for (final side in ['L', 'R']) ...{
+    'arm_$side': (Vector3(-0.13, -0.12, -0.14), Vector3(0.13, 0.14, 0.14)),
+    'elbow_$side': (Vector3(-0.12, -0.12, 0.12), Vector3(0.12, 0.12, 0.43)),
+    'leg_$side': (Vector3(-0.12, -0.26, -0.12), Vector3(0.12, 0, 0.13)),
+    'ankle_$side': (Vector3(-0.14, -0.13, -0.14), Vector3(0.13, 0, 0.15)),
+  },
+};
+
+/// The two of Ep103 who offer their armor. They stand in their places, but a
+/// start in the middle of the scene leaves them hidden.
+const _offering = ['Ellie', 'Magnus'];
+
+/// The people who are wrong in the frame while the mod has the camera. Nobody
+/// in it may be nearer than 1.5 m, where a body fills the frame. The near plane
+/// has a person wholly before it or at least 0.3 m behind it, as it would cut
+/// that person open.
+String _wrong(GameSession g) {
+  final view = g.lua.sm.doString('''
+    local view = SceneGetCamera(AgentGetScene("Jesse"))
+    if not PropertyIsLocal(AgentGetTransientProperties(view), "Field of View") then return "" end
+    local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+    return string.format("%f %f %f %f %f %f %f %f", at.x, at.y, at.z, front.x, front.y, front.z,
+      AgentGetProperty(view, "Field of View"), AgentGetProperty(view, "Clip Plane - Near"))
+  ''').first;
+  if (view.isEmpty) return '';
+  final v = [for (final n in view.split(' ')) double.parse(n)];
+  final at = Vector3(v[0], v[1], v[2]), front = Vector3(v[3], v[4], v[5]);
+  final right = Vector3(-front.z, 0, front.x)..normalize();
+  final up = right.cross(front), reach = math.tan(v[6] * math.pi / 360);
+  final near = v[7], wrong = <String>[];
+  for (final agent in g.scenes.findAgent('Jesse')!.scene.agents) {
+    final there = !agent.hidden || _offering.contains(agent.name);
+    if (!there || g.runtime.world.jointLocal(agent.name, 'head') == null) {
+      continue;
+    }
+    final (place, turn) = agent.world;
+    var closest = double.infinity, first = double.infinity, last = 0.0;
+    for (final MapEntry(key: joint, value: (low, high)) in _body.entries) {
+      final pose = g.runtime.world.jointLocal(agent.name, joint);
+      if (pose == null) continue;
+      for (var i = 0; i < 8; i++) {
+        final p = pose.transform3(
+          Vector3(
+            i & 1 == 0 ? low.x : high.x,
+            i & 2 == 0 ? low.y : high.y,
+            i & 4 == 0 ? low.z : high.z,
+          ),
+        );
+        final w = place + turn.rotate(Vec(p.x, p.y, p.z));
+        final to = Vector3(w.x, w.y, w.z) - at, depth = to.dot(front);
+        // A corner a little beside the frame can belong to a part in it.
+        if (depth <= 0 ||
+            to.dot(right).abs() > depth * reach * 16 / 9 + 0.2 ||
+            to.dot(up).abs() > depth * reach + 0.2) {
+          continue;
+        }
+        first = math.min(first, depth);
+        last = math.max(last, depth);
+        if (depth > near) closest = math.min(closest, to.length);
+      }
+    }
+    if (last > near && (closest < 1.5 || first < near + 0.3)) {
+      wrong.add(agent.name);
+    }
+  }
+  return wrong.join(' ');
+}
 
 /// Look Both Ways of Story Mode Extras at each of its questions.
 void main() {
@@ -141,7 +182,7 @@ void main() {
       21,
       pressed: {15.5: left, 16.5: right, 17.5: right},
       answers: {19: 2},
-      each: (g) => close.add(g.lua.sm.doString(_tooClose).first),
+      each: (g) => close.add(_wrong(g)),
     );
     expect(close, {''});
     expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
@@ -216,7 +257,7 @@ void main() {
         108: right,
       },
       each: (g) {
-        close.add(g.lua.sm.doString(_tooClose).first);
+        close.add(_wrong(g));
         if (seen.length == at.length || g.clock < at[seen.length]) return;
         _Place place(String agent) =>
             _place(g.lua.sm.doString(_placeLua(agent)).first);
@@ -233,7 +274,7 @@ void main() {
     );
     expect(run.errors, isEmpty);
     // The camera goes close by Jesse into the stair, which ends 4 m before it.
-    // The near plane leaves out both.
+    // The near plane leaves out both and cuts nobody.
     expect(close, {''});
     expect(near.first, lessThan(0.5));
     expect(near.skip(1), everyElement(inInclusiveRange(4, 4.5)));

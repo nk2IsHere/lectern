@@ -6,7 +6,7 @@
 -- place, its front and the height of its view in degrees, and the number of the answer that belongs to it. A camera whose place is behind or inside a thing also has
 -- `past`, the corners at which that thing ends. The frame then begins behind the farthest of them, from the first frame
 -- of the way to the side to the last one of the way back. That keeps the thing out, and every person before it, who
--- would fill the frame as the camera goes by.
+-- would fill the frame as the camera goes by. `people` names those who stay whole, even where a part of the thing shows.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 local scenes = Mod.Require("scenes.lua")
@@ -30,6 +30,10 @@ local function waits(id)
   local choices = DlgIsRunning(id) and DlgGetChoices(id)
   return choices and #choices > 0
 end
+
+-- The metres from a head's joint to the plane before it. A face is 0.3 m before the joint. The crown is 0.6 m above it
+-- and comes nearer the more the camera looks down.
+local function clear(front) return 0.65 + 0.7 * math.abs(front.y) end
 
 -- With a mouse the interface draws the second of two answers on the left. Where the first one belongs to the left side,
 -- they change places from the first frame of the buttons to the last one of the picked button, which stays longer than
@@ -136,6 +140,9 @@ local function move()
   local front, plane = AgentGetForwardVec(camera), 0
   for _, corner in ipairs(shot.past) do
     plane = math.max(plane, VectorDot(Vector(unpack(corner)) - open.last, front))
+  end
+  for _, name in ipairs(shot.people or {}) do
+    plane = math.min(plane, VectorDot(AgentGetWorldPos(name, "head") - open.last, front) - clear(front))
   end
   if not PropertyIsLocal(own, near) then PropertyCreate(own, near, "float", plane) end
   PropertySet(own, near, plane)
