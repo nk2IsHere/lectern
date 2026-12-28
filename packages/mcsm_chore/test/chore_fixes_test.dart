@@ -235,6 +235,15 @@ void main() {
       expect(end(c), closeTo(2.2001, 1e-9));
     });
 
+    test('a clip that starts within a millisecond starts at once', () {
+      final c = walk(2, 2);
+      expect(holdPlacesOverGaps(c), 1);
+      expect(end(c), 2);
+      final weight = c.resources[1].controls['contribution']!.floats!;
+      expect(weight.evalFloat(2), 1);
+      expect(weight.evalFloat(1.9998), 0);
+    });
+
     test('a longer gap and an overlap stay', () {
       for (final start in [2.4, 1.9]) {
         final c = walk(2, start);

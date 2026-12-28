@@ -117,8 +117,9 @@ int holdLensesToCuts(ChoreData chore) {
 /// Lets the last thing that places an agent in [chore] count until the next
 /// one does, when nothing of the chore places the agent for up to [gapReach]
 /// between them. The agent would stand at its place before the chore or at
-/// that of a chore below (docs/quirks/Q-anim-blocking-gap-pops.md). Returns the
-/// number of gaps.
+/// that of a chore below (docs/quirks/Q-anim-blocking-gap-pops.md). A clip that
+/// starts within a millisecond starts at once instead, as the first frame of a
+/// chore often falls into such a gap. Returns the number of gaps.
 int holdPlacesOverGaps(ChoreData chore) {
   final owners = _ownersOf(chore);
   var held = 0;
@@ -133,7 +134,9 @@ int holdPlacesOverGaps(ChoreData chore) {
     for (final s in spans.skip(1)) {
       final gap = s.from - last.to;
       if (gap > 0 && gap <= gapReach && last.key > 0) {
-        if (_shift(chore, [
+        if (gap <= _switch && _startAt(chore, s, last.to)) {
+          held++;
+        } else if (_shift(chore, [
           (
             resource: last.resource,
             name: _weight,
@@ -225,9 +228,39 @@ int dropFlashes(ChoreData chore) {
   return dropped;
 }
 
+/// Lets the clip of [s] in [chore] count from [time] on. Returns false and
+/// changes nothing when it has another target place then or fades in.
+bool _startAt(ChoreData chore, _Span s, double time) {
+  final target = chore.resources[s.resource].targetedBlocking?.values;
+  if (target == null || s.start == 0) return false;
+  if (target.indexAt(time) != target.indexAt(s.from) &&
+      target.indexAt(time) >= 0) {
+    return false;
+  }
+  return _shift(chore, [
+    (
+      resource: s.resource,
+      name: _weight,
+      key: s.start,
+      pair: s.startPair,
+      time: s.from,
+    ),
+  ], time - s.from);
+}
+
 /// The time from [from] to [to] in which a resource places its agent. The
-/// weight's key [key] ends it, with the key before it when [pair] is set.
-typedef _Span = ({int resource, double from, double to, int key, bool pair});
+/// weight's key [key] ends it, with the key before it when [pair] is set. Its
+/// key [start] starts it, with the key before it when [startPair] is set. It
+/// is 0 for a weight that is there from the first key on or fades in.
+typedef _Span = ({
+  int resource,
+  double from,
+  double to,
+  int key,
+  bool pair,
+  int start,
+  bool startPair,
+});
 
 /// The times in which [r] places its agent. A clip does so with a target
 /// place.
@@ -238,29 +271,38 @@ Iterable<_Span> _spansOf(ResourceData r, int index) sync* {
   if (own && (r.controls[_place]?.values.isEmpty ?? true)) return;
   final c = r.controls[_weight]?.floats;
   const always = double.infinity;
+  var start = 0;
+  var startPair = false;
+  _Span span(double from, double to, {int key = 0, bool pair = false}) => (
+    resource: index,
+    from: from,
+    to: to,
+    key: key,
+    pair: pair,
+    start: start,
+    startPair: startPair,
+  );
   if (c == null || c.isEmpty) {
-    yield (resource: index, from: -always, to: always, key: 0, pair: false);
+    yield span(-always, always);
     return;
   }
   double? from = c.valueAt(0) > _none ? -always : null;
   for (var k = 0; k + 1 < c.length; k++) {
     final on = c.valueAt(k) > _none, next = c.valueAt(k + 1) > _none;
     final fade = c.timeAt(k + 1) - c.timeAt(k) <= _switch;
-    if (!on && next) from = c.timeAt(k + (fade || c.tangentAt(k) == 1 ? 1 : 0));
+    final step = c.tangentAt(k) == 1;
+    if (!on && next) {
+      from = c.timeAt(k + (fade || step ? 1 : 0));
+      start = fade || step ? k + 1 : 0;
+      startPair = fade && !step;
+    }
     if (on && !next) {
-      yield (
-        resource: index,
-        from: from ?? c.timeAt(k),
-        to: c.timeAt(k + 1),
-        key: k + 1,
-        pair: c.tangentAt(k) != 1,
-      );
+      yield span(from ?? c.timeAt(k), c.timeAt(k + 1), key: k + 1, pair: !step);
       from = null;
+      start = 0;
     }
   }
-  if (from != null) {
-    yield (resource: index, from: from, to: always, key: 0, pair: false);
-  }
+  if (from != null) yield span(from, always);
 }
 
 /// A weight up to [_none] counts as none. A clock that goes back by [_cycle] of
