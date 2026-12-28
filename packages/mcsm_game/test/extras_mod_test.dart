@@ -76,4 +76,27 @@ void main() {
       ['2 3', '1 1.5'],
     );
   });
+
+  test('charged creepers burst larger while the option is on', () {
+    h.run('''
+      scales = {}
+      function scene()
+        scales = { fxg_explosionCreeper = 1.5, Creeper01 = -1 }
+      end
+      function AgentExists(n) return scales[n] ~= nil end
+      function AgentGetProperty(n) return scales[n] end
+      function AgentSetProperty(n, _, v) scales[n] = v end
+      function show() tick() rec(scales.fxg_explosionCreeper, scales.Creeper01) end
+      function set(v) options.charged_creepers = v end
+    ''');
+    extra('s2/scripts/BeaconTownOutskirts.lua');
+    expect(run('scene() show()'), ['1.5 -1']);
+    expect(run('set(true) show() show()'), ['3.75 2.5', '3.75 2.5']);
+    expect(run('set(false) show()'), ['1.5 -1']);
+    // The scene is loaded again with the option on.
+    expect(run('set(true) show() scales = {} tick() scene() show()'), [
+      '3.75 2.5',
+      '3.75 2.5',
+    ]);
+  });
 }

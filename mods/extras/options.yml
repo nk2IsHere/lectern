@@ -13,3 +13,8 @@
   description: Jesse looks round a corner in half the time as you press left, right, up or down.
   kind: toggle
   default: false
+- id: charged_creepers
+  label: Charged Creepers
+  description: The charged creepers outside Beacon Town burst with a much larger explosion, as in Minecraft.
+  kind: toggle
+  default: false
