@@ -853,11 +853,12 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 - Original Game Fixes, not checked: its rules see places and turns, so no comparison covered poses, lenses or lights in
   whole episodes. The autopilot dies in Ep202's Ride A with and without the mod, so the rest of that episode was only
   played in single scenes with it.
-- The option Quick Cuts of Original Game Fixes, not checked: that every prompt can be answered early and late with it.
-  Recorded presses come too late with it in Ep102 (129.5 s) and in Ep201 (1654 s), as the game is 0.1 to 0.2 s ahead by
-  then. The autopilot answers what it sees and takes the same steps in the first 900 s of Ep102 with it and without the
-  mod. In the fights of S2 the option puts the game's clock 2 ms ahead at the most. S1's fights and the prompts of both
-  seasons are not counted yet.
+- The option Quick Cuts of Original Game Fixes leaves the time to answer as it is. Over the full length of all 13
+  episodes the game's clock is 1 to 6 ms ahead at most in a fight, an action scene or a prompt. A recording can still
+  get lost with it, as the game is 0.1 to 0.2 s ahead of the recording after some minutes. Recorded presses come too
+  late that way in Ep102 (129.5 s) and in Ep201 (1654 s). Not checked: the time that a cut takes in the player. In a
+  headless run of Ep106 the added frames of a cut take 4.9 ms in the median and 23 ms at the 90th percentile. Without
+  the clips that are read in place, which the player reads ahead, it is 4.5 and 12 ms.
 - Quick Cuts show no effect on the spider fight of Ep201. In 49 pairs of runs, each with the autopilot's clicks at
   another time, Jesse dies in 41 without the option and in 46 with it. That is within chance (p = 0.2). He dies after
   41.2 s and 41.6 s on average, and a spider's attack runs 1.04 s and 1.06 s before its hit. The option adds one frame

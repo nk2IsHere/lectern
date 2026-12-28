@@ -159,7 +159,24 @@ void main() {
       final s = f.session..dt = 1 / 120;
       s.render.lateSwitch = (_) => 0.05;
       f.tick();
-      expect(held(f.tick), inInclusiveRange(9, 11));
+      expect(held(f.tick), inInclusiveRange(12, 15));
+    });
+
+    test('a script that holds on and on keeps the clock near the real one', () {
+      final s = f.session..dt = 1 / 60;
+      s.render.lateSwitch = (_) => 0;
+      f.tick();
+      final cuts = QuickCuts(s)..budget = double.infinity;
+      final from = s.clock;
+      for (var i = 1; i <= 40; i++) {
+        f.run(
+          'ThreadStart(function() '
+          'for _ = 1, 20 do RenderDelay(1) Yield() end end)',
+        );
+        s.tick(cuts.frame(1 / 60));
+        cuts.follow(() {});
+        expect(s.clock - from - i / 60, inInclusiveRange(-1e-6, 0.0125));
+      }
     });
 
     test('a hold without the option lasts its time', () {

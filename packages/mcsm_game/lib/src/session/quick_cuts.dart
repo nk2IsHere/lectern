@@ -37,7 +37,6 @@ final class QuickCuts {
       ..start();
     var frames = 0;
     while (_game.render.hurries &&
-        frames < RenderGate.mostQuick &&
         _clock.elapsedMicroseconds < budget * 1000 &&
         _game.loadsBeforeTick == null &&
         _game.sliceEnded == null) {

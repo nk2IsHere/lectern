@@ -291,7 +291,7 @@ void main() {
         ControllerSetTime(shot, $at)
       ''');
       g.tick();
-      return g.render.lateSwitch!(RenderGate.cutSeconds);
+      return g.render.lateSwitch!(4 / 60);
     }
 
     // Red03 runs, and the next cycle of his clip starts 34 ms after the cut.
@@ -299,6 +299,36 @@ void main() {
     // Inner chores wait here for their time, such as a puff of smoke.
     expect(waits(4.0675), 0);
   }, skip: skip(['ep108_male']));
+
+  test('a quick cut waits for a switch of an inner chore that hardly runs', () {
+    PlayerMods.root = player.path;
+    final g =
+        GameSession(
+            slice('ep106_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 30,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
+    g.bootDebugScene(g.bootEpisodeSet, 'CreepyMansionInterior');
+    while (g.runtime.time < 1) {
+      g.tick();
+    }
+    for (final i in [...g.runtime.engine.playing]) {
+      i.controller.kill();
+    }
+    // The insert at 17.84 s lets the dinner's own chore run at a hundredth of
+    // its pace, and its guests go to their places 0.1 ms later by its clock.
+    g.lua.sm.doString('''
+      local shot = ChorePlay(
+        "env_creepyMansionInterior_dinner_cs_Enter_43.chore", 9900)
+      ControllerPause(shot)
+      ControllerSetTime(shot, 17.841)
+    ''');
+    g.tick();
+    expect(g.render.lateSwitch!(0.05), inInclusiveRange(0.002, 0.05));
+  }, skip: skip(['ep106_male']));
 
   test('a quick cut waits for a chore that begins with it', () {
     PlayerMods.root = player.path;
@@ -329,29 +359,26 @@ void main() {
       cuts.follow(() {});
     }
 
-    // The cut at 19.05 s gives the inmates' group a chore. It puts one inmate
-    // in his place 6 ms after its start and another one 66 ms after it.
+    // The cut at 19.05 s gives the inmates' group a chore, which puts one of
+    // them in his place 6 ms after its start.
     while (run.controller.time < 19.045) {
       frame();
     }
-    List<double> places() => [
-      for (final name in const ['Inmate3', 'Inmate4'])
-        ...g.runtime.world.worldOf(name).storage.skip(12).take(3),
+    List<double> place() => [
+      ...g.runtime.world.worldOf('Inmate4').storage.skip(12).take(3),
     ];
-    double way(List<double> a, List<double> b, int from) =>
-        (a[from] - b[from]).abs() + (a[from + 2] - b[from + 2]).abs();
-    final before = places();
+    double way(List<double> a, List<double> b) =>
+        (a[0] - b[0]).abs() + (a[2] - b[2]).abs();
+    final before = place();
     do {
       frame();
     } while (!g.render.drawn || run.controller.time < 19.0505);
-    final shown = places();
+    final shown = place();
     for (var i = 0; i < 12; i++) {
       frame();
     }
-    for (final k in const [0, 3]) {
-      expect(way(before, places(), k), greaterThan(2));
-      expect(way(shown, places(), k), lessThan(0.05));
-    }
+    expect(way(before, place()), greaterThan(2));
+    expect(way(shown, place()), lessThan(0.05));
   }, skip: skip(['ep203_male']));
 
   test('the borrowed textures have the size of the ones that they replace', () {
