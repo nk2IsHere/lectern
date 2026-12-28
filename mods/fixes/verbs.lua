@@ -1,6 +1,9 @@
 -- The verbs of the object under the pointer stay inside the frame. The game opens them at the object's dot, which can be
 -- beyond the edge while the pointer is on the object itself. Nothing there can be pointed at
 -- (Q-ep202-sculpture-room-verbs-off-screen).
+local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
+
 local verbs = { "ui_reticle_icon1", "ui_reticle_icon2", "ui_reticle_icon3", "ui_reticle_icon4" }
 local parent = "ui_reticle_expandParent"
 
@@ -50,9 +53,7 @@ else
   end
 end
 
-local postUpdate = EnginePostUpdate
-_G.EnginePostUpdate = function(...)
-  postUpdate(...)
+local update = guard(function()
   if not AgentExists(parent) then
     return
   end
@@ -74,4 +75,10 @@ _G.EnginePostUpdate = function(...)
     local at = AgentGetLogicalScreenPos(parent)
     AgentSetWorldPosFromLogicalScreenPos(parent, Vector(at.x + x, at.y + y))
   end
+end)
+
+local postUpdate = EnginePostUpdate
+_G.EnginePostUpdate = function(...)
+  postUpdate(...)
+  update()
 end

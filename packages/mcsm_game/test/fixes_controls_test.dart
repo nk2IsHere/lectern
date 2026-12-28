@@ -28,10 +28,10 @@ void main() {
   }
 
   setUp(() {
-    h = Harness();
+    h = Harness()..bindMods();
     h.run('''
       ticks = {}
-      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end }
+      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end, Require = requireOf("fixes") }
       function Vector(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end
     ''');
   });

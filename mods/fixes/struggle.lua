@@ -2,6 +2,7 @@
 -- of the controller as the struggle starts and keeps them, also after the player went over to the other device
 -- (Q-input-struggle-prompt-fixed-at-start).
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 -- The scenes of the two seasons have the same parts under other names. Season Two has a copy in the scene of the game.
 local parts = StruggleQTE_Enter
@@ -28,8 +29,11 @@ local buttons = { a = "Down", b = "Right", x = "Left", y = "Up" }
 local prompt
 if StruggleQTE_Enter then
   local enter = StruggleQTE_Enter
-  _G.StruggleQTE_Enter = function(agent, ...)
+  local note = guard(function(agent)
     prompt = buttons[AgentGetProperty(agent, "Struggle - Mash Prompt"):lower()]
+  end)
+  _G.StruggleQTE_Enter = function(agent, ...)
+    note(agent)
     return enter(agent, ...)
   end
 end
@@ -72,7 +76,7 @@ local function swap(agent, from, to)
   end
 end
 
-Callback_OnSetInputMode:Add(function(useCursor)
+Callback_OnSetInputMode:Add(guard(function(useCursor)
   for _, copy in ipairs(parts.copies) do
     if AgentExists(copy.button) and not AgentIsHidden(copy.button) then
       local props, keys = AgentGetProperties(copy.button), meter .. "Keyboard"
@@ -89,4 +93,4 @@ Callback_OnSetInputMode:Add(function(useCursor)
       end
     end
   end
-end)
+end))

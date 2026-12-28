@@ -19,3 +19,4 @@ The re-entry pitch (−11.8°, up) carries the first entry's: the port's settles
 
 **Patch idea.**
 Reset the rig (`ReticleCameraControl_Reset`) from `ReticleCameraControl_OnCameraChange` whenever the shown camera changes to a pan camera.
+The mod Original Game Fixes corrects it: the rig is reset each time Jesse walks into the area of a pan camera, which also puts the reticle in the middle.

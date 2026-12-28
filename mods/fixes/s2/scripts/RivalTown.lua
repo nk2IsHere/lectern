@@ -1,3 +1,6 @@
+local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
+
 local kBoxes = "adv_rivalTown.wbox"
 local mThread
 
@@ -10,7 +13,7 @@ end
 -- town. When Jesse stands on the same piece of ground it moves him to the
 -- nearest open one, 2.5 m away in the middle of a shot. Here the ground on
 -- which he stands stays open.
-local function CloseGround()
+local CloseGround = guard(function()
   WalkBoxesEnableAll(kBoxes)
   local bStood = OnGround()
   WalkBoxesDisableAreaAroundAgent(kBoxes, "Petra", 0.1)
@@ -18,7 +21,7 @@ local function CloseGround()
   if bStood and not OnGround() then
     WalkBoxesEnableAll(kBoxes)
   end
-end
+end)
 
 local function Monitor()
   local elapsedTime = 0
@@ -36,7 +39,10 @@ _G.RivalTown_MonitorWalkboxes = function(bEnable)
   if bEnable then
     mThread = ThreadStart(Monitor)
   else
-    ThreadKill(mThread)
+    if mThread then
+      ThreadKill(mThread)
+      mThread = nil
+    end
     WalkBoxesEnableAll(kBoxes)
   end
 end
@@ -45,7 +51,7 @@ end
 -- The talk with Petra and Lluna leaves Jesse beside the ground. The game moves
 -- him onto it with his first step. Here he is on it as the free walk starts.
 -- The game does this only while Petra and Lluna walk, and then in cutscenes too.
-local function OnPostUpdate()
+local OnPostUpdate = guard(function()
   if Game_GetMode() ~= eModeNavigate or OnGround() then
     return
   end
@@ -53,7 +59,7 @@ local function OnPostUpdate()
   if pos then
     AgentSetWorldPos("Jesse", pos)
   end
-end
+end)
 
 Callback_OnPostUpdate:Add(OnPostUpdate)
 Callback_OnGameSceneEnd:Add(function()

@@ -110,6 +110,9 @@ a mod gets two values: `local PrismUI, Mod = ...`.
   ```
 
 - Always call the function that you replace. Other mods may have replaced it too.
+- Your function runs in a thread of the game. An error in it before the call of the game's function ends that thread, and
+  a scene may never start. Run what you add through `pcall`. The game's `error` raises nothing, `assert` does.
+- `LogicGet` has no values yet as the function of a scene in Season One starts. They are there after its `Game_NewScene`.
 - The game loads some scripts at its start, `Subtitle.lua` among them. The mod's files for them run before `init.lua`.
   Put shared code into a file of its own and load it with `Mod.Require`.
 - The game starts a new Lua state when it opens another part of an episode. The mod's files then run again and its

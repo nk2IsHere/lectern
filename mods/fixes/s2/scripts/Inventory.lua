@@ -2,6 +2,7 @@
 -- the game shows it again only after another item, also when the player had no time to read it
 -- (Q-ui-s2-inventory-timeout).
 local PrismUI, Mod = ...
+local guard = Mod.Require("guard.lua")
 
 local agent, timeOut, icon = "logic_inventory", "Inventory - Time Out", "ui_inventory_icon"
 
@@ -23,10 +24,14 @@ local function isOpen()
   return false
 end
 
-_G.Inventory_Hide = function(...)
-  if AgentGetProperty(agent, timeOut) and isOpen() then
+local note = guard(function()
+  if AgentExists(agent) and AgentGetProperty(agent, timeOut) and isOpen() then
     cut = true
   end
+end)
+
+_G.Inventory_Hide = function(...)
+  note()
   return hide(...)
 end
 

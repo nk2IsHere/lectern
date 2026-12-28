@@ -22,3 +22,4 @@ Over the Ep201 slice's scripts, the only other `pairs` walks that wait inside th
 
 **Patch idea.**
 Add the camera to `mActiveCameras` before its first reset (or reset it again from `ReticleCameraControl_ActivateCamera` when the running reset began without it), so every launch settles it.
+The mod Original Game Fixes corrects it.

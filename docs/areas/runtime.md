@@ -138,9 +138,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     showed.
   - The player of S2 goes onto the walk boxes as his free walk starts (`walk/locomotion.dart`). The game moves him there
     with his first step.
+  - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail
+    of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open.
-- The Lua of Original Game Fixes for the controls and the interface has its tests in `fixes_controls_test.dart` and
-  `fixes_screens_test.dart`:
+- The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
+  `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
   - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does
@@ -153,6 +155,27 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     a name away with the name.
   - `Inventory.lua`, `Crafting.lua` and `Build.lua` in `s2/scripts` show a new item again after a scene cut its time
     short, give the items of the crafting table sizes that fit and let the free build's Exit button answer the pointer.
+    `Build.lua` also hides the blocks that a reload makes under a hidden build.
+  - `Minecraft2Trigger.lua` in `s2/scripts` turns a pan camera to Jesse on each visit to its area.
+  - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
+- What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
+  goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
+  with every function of the game failing.
+- The mod Story Mode Extras (`mods/extras`) also comes with Lectern and is off until the player turns it on. It adds things
+  at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
+  `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
+  - `peek.lua` plays the looks round a corner at twice their speed.
+  - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers, which
+    are in no other scene) and `PrisonMaze.lua` (the spider creepers).
+  - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
+    breaks, and turns it on as the block disappears.
+  - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
+    the crafting table, the free build and an inventory with more than eight other items.
+  - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the
+    ground without its pad. The blocks lie around the middle of the grid, so a load takes the size from the save. A save
+    of the statue is the same as without the option, and the later scenes put it on their own pads.
+  - `weak_spot.lua` puts a target on the red spot of Ep203's big ghast and lists it before the key in the prompt, for the
+    mouse alone. Each prompt of a list counts.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

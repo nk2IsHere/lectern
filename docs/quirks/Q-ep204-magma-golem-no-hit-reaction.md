@@ -18,3 +18,4 @@ Frames over one hit, the golem unchanged and Jesse's ninth heart gone, on both s
 
 **Patch idea.**
 Play the weapon's hit effects (`weapon:PlayHitFx`) and a short flinch on the golem in `UnderneathRomeoChallenge_Stage1Damaged`, so a hit reads as a hit that the golem shrugs off.
+The mod Original Game Fixes plays the hit's sound and camera shake. A flinch needs an animation that the golem does not have.
