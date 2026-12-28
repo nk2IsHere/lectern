@@ -12,7 +12,7 @@ import 'package:mcsm_paths/mcsm_paths.dart'
         gameDeclarations,
         gameDir,
         mcsmPath;
-import 'package:mcsm_ui/mcsm_ui.dart' show UiSettingsExtensions;
+import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiSettingsExtensions;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
@@ -91,6 +91,7 @@ Future<void> main(List<String> argv) async {
   logPlayerMods(log);
   if (args.modsRoot != null && args.capture == null && args.route == null) {
     PlayerScripts.shared = PlayerScripts(log: log);
+    ModScreens.savePreview = PlayerScripts.shared!.library.previewOf;
   }
   ModsMark.start();
   // A run that nobody watches keeps its window where the runner put it.

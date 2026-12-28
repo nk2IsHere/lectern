@@ -1,6 +1,7 @@
 // The main menu's lists for the mods' player scripts.
 import '../mods/scripts/player_scripts.dart' show PlayerScripts;
 import '../mods/scripts/script_library.dart';
+import 'copied_start.dart';
 import 'episode_pages.dart' show episodeTitles;
 import 'game_menu.dart';
 
@@ -20,7 +21,7 @@ void tellLibrary(GameMenuState m) {
             ).replaceAll(RegExp('[“”"]'), ''),
           ),
   ];
-  library.onStart = m.widget.onStart;
+  library.onStart = copiedStart(m.widget.onStart, log: library.log);
   library.take(episodes, {
     for (final MapEntry(key: season, value: data) in m.seasons.entries)
       season: (

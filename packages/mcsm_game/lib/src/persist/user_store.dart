@@ -14,7 +14,7 @@ import '../api/saveload.dart';
 import '../lua/objects.dart' show hex64, symbolOfLua;
 import '../session/session.dart';
 import 'event_log.dart';
-import 'slot_copy.dart' show keepSave;
+import 'slot_copy.dart' show forgetKept, keepSave;
 import 'slot_log.dart';
 
 /// A user store directory: `store.json` (the created resources, bundle
@@ -239,6 +239,7 @@ class UserStore {
     final values = s.resources.bundles[from.toLowerCase()];
     final slot = '${slotStem(to)}.bundle';
     remove(_namesOf(slotNames(to)));
+    forgetKept(dir, to);
     if (values == null) return;
     final latest = hex64(symbolOfLua('Latest Save'));
     final entries = {

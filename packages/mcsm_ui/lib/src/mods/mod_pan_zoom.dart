@@ -1,7 +1,9 @@
 // The view of a mod's screen over content larger than itself, such as a
 // chart of nodes and lines. Dragging moves it and the wheel zooms.
+import 'dart:async' show scheduleMicrotask;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -67,6 +69,7 @@ class ModPanZoomState extends State<ModPanZoom>
     widget.y ?? widget.height / 2,
   );
   late double _scale = _limit(widget.scale);
+  late final _shown = ValueNotifier(_scale);
   Size _view = Size.zero;
   Offset _from = Offset.zero, _to = Offset.zero;
   double _startScale = 1;
@@ -89,7 +92,13 @@ class ModPanZoomState extends State<ModPanZoom>
   @override
   void didUpdateWidget(ModPanZoom old) {
     super.didUpdateWidget(old);
-    if (widget.scale != old.scale) _scale = _limit(widget.scale);
+    if (widget.scale != old.scale) {
+      _scale = _limit(widget.scale);
+      // The parts that listen are built after this view.
+      scheduleMicrotask(() {
+        if (mounted) _shown.value = _scale;
+      });
+    }
     if (widget.x != old.x || widget.y != old.y) {
       _glideTo(Offset(widget.x ?? _at.dx, widget.y ?? _at.dy));
     }
@@ -99,11 +108,12 @@ class ModPanZoomState extends State<ModPanZoom>
   void dispose() {
     _keys?.remove(this);
     _glide.dispose();
+    _shown.dispose();
     super.dispose();
   }
 
   void _show(Offset at, double scale) => setState(() {
-    _scale = _limit(scale);
+    _shown.value = _scale = _limit(scale);
     _at = _inside(at);
   });
 
@@ -217,11 +227,14 @@ class ModPanZoomState extends State<ModPanZoom>
                             (MediaQuery.maybeDevicePixelRatioOf(context) ?? 1) *
                             math.max(1, widget.maxScale),
                       ),
-                  child: RepaintBoundary(
-                    key: _content,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: widget.children,
+                  child: _ZoomScope(
+                    scale: _shown,
+                    child: RepaintBoundary(
+                      key: _content,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: widget.children,
+                      ),
                     ),
                   ),
                 ),
@@ -232,6 +245,45 @@ class ModPanZoomState extends State<ModPanZoom>
       );
     },
   );
+}
+
+/// The scale of the [ModPanZoom] around a widget.
+class _ZoomScope extends InheritedWidget {
+  const _ZoomScope({required this.scale, required super.child});
+
+  final ValueListenable<double> scale;
+
+  @override
+  bool updateShouldNotify(_ZoomScope old) => old.scale != scale;
+}
+
+/// Shows [child] in a [ModPanZoom] whose scale is at least [from] and below
+/// [to], and nothing at another one. A chart leaves its small texts out this
+/// way when it is far away.
+class ModZoomed extends StatelessWidget {
+  const ModZoomed({
+    super.key,
+    this.from = 0,
+    this.to = double.infinity,
+    required this.child,
+  });
+
+  final double from, to;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = context
+        .dependOnInheritedWidgetOfExactType<_ZoomScope>()
+        ?.scale;
+    if (scale == null) return child;
+    return ValueListenableBuilder<double>(
+      valueListenable: scale,
+      child: child,
+      builder: (context, s, child) =>
+          s >= from && s < to ? child! : const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Lays its child out at [size] and draws it with the point [at] in the

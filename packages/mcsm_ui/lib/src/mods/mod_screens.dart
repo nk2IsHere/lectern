@@ -76,6 +76,10 @@ final class ModScreens {
 
   static const _folder = 'screens', _ending = '.rfwtxt';
 
+  /// Gives the file of the preview of a save by a name such as
+  /// `save/saveslot1/12`, which the player's library made, or null.
+  static File? Function(String name)? savePreview;
+
   /// Reads the screens of [mods], the lowest first. The text is checked and
   /// parsed on another isolate. A screen with a mistake is in [problems].
   static Future<ModScreens> load(List<ModFiles> mods) async {
@@ -164,7 +168,9 @@ final class ModScreens {
     try {
       final path = name.toLowerCase().endsWith('.png') ? name : '$name.png';
       // A name stays in the mod's folder.
-      final file = path.contains(_leaves) ? null : m.file('pictures/$path');
+      final file = path.contains(_leaves)
+          ? null
+          : savePreview?.call(name) ?? m.file('pictures/$path');
       final image = file == null
           ? null
           : await decodeTextureImage(GameFile.file(file.path));

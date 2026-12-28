@@ -62,6 +62,7 @@ const _lectern = <String, Widget Function(BuildContext, _Source)>{
   'Legend': _legend,
   'Picture': _picture,
   'PanZoom': _panZoom,
+  'Zoomed': _zoomed,
   'Line': _line,
 };
 
@@ -388,6 +389,12 @@ Widget _panZoom(BuildContext context, _Source s) {
     children: s.childList(['children']),
   );
 }
+
+Widget _zoomed(BuildContext context, _Source s) => ModZoomed(
+  from: s.number('from') ?? 0,
+  to: s.number('to') ?? double.infinity,
+  child: s.child(['child']),
+);
 
 Widget _line(BuildContext context, _Source s) => ModLine(
   x1: s.number('x1') ?? 0,

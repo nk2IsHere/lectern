@@ -7,7 +7,17 @@ import 'dart:isolate';
 
 import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
 import 'package:mcsm_game/mcsm_game.dart'
-    show DebugMenuEntry, EpisodeStory, EventStore, StoryEpisode, StoryRun;
+    show
+        DebugMenuEntry,
+        EpisodeStory,
+        EventStore,
+        SlotSave,
+        StoryEpisode,
+        StoryRun,
+        UserStore,
+        slotLogName,
+        slotSaves,
+        slotStem;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show stripMarkup;
 
@@ -47,6 +57,7 @@ final class ScriptStart {
     this.jesse,
     this.choices,
     this.import,
+    this.copy,
   });
 
   final String episode;
@@ -57,7 +68,13 @@ final class ScriptStart {
 
   /// The number of a game point.
   final int? point;
+
+  /// The number of a save of [playthrough], from which a copy of it starts.
+  final int? copy;
 }
+
+/// What a playthrough did in an episode and its saves by their numbers.
+typedef LibraryRun = ({StoryRun run, Map<int, SlotSave> saves});
 
 /// The `choices` of `Player.Start` with the values of a new game's start.
 const startChoices = {'own': 'save', 'random': 'random', 'a': 'A', 'b': 'B'};
@@ -120,7 +137,7 @@ final class ScriptLibrary {
   });
 
   final _stories = <String, EpisodeStory?>{};
-  final _runs = <String, (DateTime, StoryRun)>{};
+  final _runs = <String, (DateTime, LibraryRun)>{};
   final _reading = <String>{};
 
   /// The key choices of [e], or null while they are read and for an episode
@@ -148,12 +165,13 @@ final class ScriptLibrary {
     List<StoryEpisode> later,
   ) => Isolate.run(() => _readStory(path, later));
 
-  static Future<StoryRun> _runApart(
+  static Future<LibraryRun> _runApart(
     EpisodeStory story,
-    String log,
+    String store,
+    String slot,
     String set,
     int number,
-  ) => Isolate.run(() => _readRun(story, log, set, number));
+  ) => Isolate.run(() => _readRun(story, store, slot, set, number));
 
   static EpisodeStory? _readStory(String path, List<StoryEpisode> later) {
     final table = sliceGameFile(path, 'cooked/branches.json');
@@ -197,46 +215,91 @@ final class ScriptLibrary {
 
   /// What the playthrough [slot] did in [e], or null while it is read. The
   /// game writes its log as it saves and tells the running episode's part.
-  StoryRun? run(LibraryEpisode e, String slot) {
+  LibraryRun? run(LibraryEpisode e, String slot) {
     final told = story(e);
+    final saved = _saved(e, slot, told);
     if (_playing == (idOf(e.entry), slot)) {
       if (!_asked) {
         _asked = true;
         ask?.call(slot.split('.').first);
       }
       final nodes = _nodes;
-      return told == null || nodes == null ? null : told.runOf(nodes);
+      if (told == null || nodes == null) return null;
+      final now = told.runOf(nodes), last = saved?.run;
+      // A choice since the last save comes after all of them.
+      final saves = last?.saves ?? const <int>[];
+      return (
+        run: StoryRun(
+          now.taken,
+          now.ran,
+          saves: saves,
+          before: {
+            for (final id in now.taken.keys)
+              id: last?.before[id] ?? saves.length,
+          },
+        ),
+        saves: saved?.saves ?? const {},
+      );
     }
+    return saved;
+  }
+
+  /// What the event log of [slot] on disk has of [e].
+  LibraryRun? _saved(LibraryEpisode e, String slot, EpisodeStory? told) {
     final store = seasons[e.entry.season]?.store;
     if (told == null || store == null) return null;
-    final log = File('$store/estores/_${slot.split('.').first}_id.estore.json');
-    if (!log.existsSync()) return const StoryRun({}, {});
+    final log = File(UserStore.logPath(store, slotLogName(slot)));
+    if (!log.existsSync()) {
+      return const (run: StoryRun({}, {}), saves: {});
+    }
     final at = log.lastModifiedSync();
     final id = '$slot ${e.entry.path}';
     final known = _runs[id];
     if (known == null || known.$1 != at) {
-      final (file, set, number) = (
-        log.path,
-        e.entry.episodeSet,
-        e.entry.number,
+      final (set, number) = (e.entry.episodeSet, e.entry.number);
+      _read(
+        'log of $slot',
+        id,
+        () => _runApart(told, store, slot, set, number),
+        (r) => _runs[id] = (at, r),
       );
-      _read('log of $slot', id, () => _runApart(told, file, set, number), (r) {
-        _runs[id] = (at, r);
-      });
     }
     return known?.$2;
   }
 
-  static StoryRun _readRun(
+  static LibraryRun _readRun(
     EpisodeStory story,
-    String log,
+    String store,
+    String slot,
     String set,
     int number,
-  ) => story.run(
-    EventStore.fromJson(jsonDecode(File(log).readAsStringSync()) as Map),
-    set,
-    number,
-  );
+  ) {
+    final log = File(UserStore.logPath(store, slotLogName(slot)));
+    return (
+      run: story.run(
+        EventStore.fromJson(jsonDecode(log.readAsStringSync()) as Map),
+        set,
+        number,
+      ),
+      saves: slotSaves(store, slot),
+    );
+  }
+
+  /// The name for the widget `Picture` of the preview of [slot]'s save number
+  /// [save], and the file of such a name, or null for another name.
+  static String previewName(String slot, int save) =>
+      'save/${slotStem(slot)}/$save';
+
+  File? previewOf(String name) {
+    final m = RegExp(r'^save/(saveslot\d+)/(\d+)$').firstMatch(name);
+    if (m == null) return null;
+    for (final r in _runs.entries) {
+      if (!r.key.startsWith('${m[1]}.')) continue;
+      final p = r.value.$2.saves[int.parse(m[2]!)]?.preview;
+      if (p != null) return File(p);
+    }
+    return null;
+  }
 
   /// Runs [read], once at a time for each [id], and gives the result to
   /// [take]. One that fails is not tried again until the main
@@ -270,10 +333,26 @@ final class ScriptLibrary {
     final read = seasons[season];
     if (read == null) throw const StartRefused('the saves are being read');
     final data = read.data;
-    if ([s.save, s.point, s.choices ?? s.import].nonNulls.length > 1) {
+    if ([s.save, s.point, s.copy, s.choices ?? s.import].nonNulls.length > 1) {
       throw const StartRefused(
-        "'save', 'point' and 'choices' do not go together",
+        "'save', 'point', 'copy' and 'choices' do not go together",
       );
+    }
+    if (s.copy case final n?) {
+      final slot = s.playthrough, store = read.store;
+      if (slot == null || s.fresh || s.jesse != null) {
+        throw const StartRefused("'copy' needs 'playthrough' alone");
+      }
+      final saves = store == null ? null : slotSaves(store, slot);
+      if (saves == null || !saves.containsKey(n)) {
+        throw StartRefused("the playthrough '$slot' has no save $n");
+      }
+      final to = nextFreeSlot(store);
+      return _playable(e.entry, data.jesse[slot], {
+        'kind': 'continue',
+        'slot': to,
+        'copy': {'store': store, 'from': slot, 'save': n},
+      });
     }
     if (s.save case final id?) {
       final save = data.saves.where((x) => x.bundle == id).firstOrNull;

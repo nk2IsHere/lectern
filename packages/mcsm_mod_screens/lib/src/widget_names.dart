@@ -149,6 +149,7 @@ const lecternWidgets = <String, Set<String>>{
     'maxScale',
     'children',
   },
+  'Zoomed': {'from', 'to', 'child'},
   'Line': {'x1', 'y1', 'x2', 'y2', 'width', 'color'},
 };
 

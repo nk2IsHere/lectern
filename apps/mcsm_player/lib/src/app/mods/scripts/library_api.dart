@@ -1,5 +1,7 @@
 // The calls of the part `saves` in the `Player` table: the episodes,
 // playthroughs and choices, and the start of an episode.
+import 'dart:io' show File;
+
 import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
 import 'package:mcsm_game/mcsm_game.dart' show luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -63,7 +65,9 @@ void libraryCalls(
       L.luaError("Player.Ran: '$node' is not the id of a node");
     }
     L.push(
-      e == null ? null : library.run(e, slot)?.ran.contains(parseHex64(node)),
+      e == null
+          ? null
+          : library.run(e, slot)?.run.ran.contains(parseHex64(node)),
     );
     return 1;
   });
@@ -113,12 +117,12 @@ ScriptStart _asked(Map<String, Object?> t) {
   for (final MapEntry(:key, :value) in t.entries) {
     final fits = switch (key) {
       'new' => value is bool,
-      'point' => value is num,
+      'point' || 'copy' => value is num,
       _ => _texts.contains(key) && value is String,
     };
     if (!fits) {
       throw StartRefused(
-        _texts.contains(key) || key == 'new' || key == 'point'
+        _texts.contains(key) || const {'new', 'point', 'copy'}.contains(key)
             ? "'$key' has a wrong value"
             : "there is no field '$key'",
       );
@@ -132,6 +136,7 @@ ScriptStart _asked(Map<String, Object?> t) {
     fresh: t['new'] == true,
     save: text('save'),
     point: (t['point'] as num?)?.toInt(),
+    copy: (t['copy'] as num?)?.toInt(),
     jesse: text('jesse'),
     choices: text('choices'),
     import: text('import'),
@@ -223,8 +228,19 @@ List<Object?>? _choices(ScriptLibrary l, String slot, LibraryEpisode e) {
 /// the option taken, and the list waits for the playthrough's log.
 List<Object?>? _story(ScriptLibrary l, LibraryEpisode e, String? slot) {
   final story = l.story(e);
-  final run = slot == null ? null : l.run(e, slot);
+  final done = slot == null ? null : l.run(e, slot), run = done?.run;
   if (story == null || (slot != null && run == null)) return null;
+  Map<String, Object?> save(String id) {
+    final saves = done?.saves;
+    final n = saves == null ? null : run?.saveBefore(id, saves.containsKey);
+    if (n == null) return const {};
+    return {
+      'save': n,
+      if (File(saves![n]!.preview).existsSync())
+        'picture': ScriptLibrary.previewName(slot!, n),
+    };
+  }
+
   return [
     for (final c in story.choices)
       {
@@ -234,6 +250,7 @@ List<Object?>? _story(ScriptLibrary l, LibraryEpisode e, String? slot) {
         'color': ?c.color,
         'question': ScriptLibrary.plain(c.question),
         if (run?.taken[c.id] case final n?) 'taken': n + 1,
+        ...save(c.id),
         'options': [
           for (final o in c.options)
             {

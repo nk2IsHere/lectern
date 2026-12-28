@@ -269,6 +269,17 @@ end)
               'id': 1,
               'data': [
                 {
+                  'key': {'sym': sym(symbolOfLua('Save Serial'))},
+                  'values': [
+                    {'num': 12},
+                  ],
+                },
+              ],
+            },
+            {
+              'id': 2,
+              'data': [
+                {
                   'key': {'sym': sym(symbolOfLua('Executing Dialog Node'))},
                   'values': [
                     {'sym': first},
@@ -279,6 +290,22 @@ end)
           ],
         }),
       );
+      write(
+        'store/bundles/_saveslot1_checkpoint1.bundle.json',
+        jsonEncode({
+          'entries': {
+            'metadata_save.prop': {
+              'props': [
+                {
+                  'key': {r'$sym': sym(symbolOfLua('Saved Game Serial'))},
+                  'value': 12,
+                },
+              ],
+            },
+          },
+        }),
+      );
+      write('store/previews/_saveslot1_checkpoint1.bundle.png', 'png');
       mod('''
 Player.On("library", function()
   local s = Player.Story("ep201", "saveslot1.bundle")
@@ -288,7 +315,8 @@ Player.On("library", function()
       tostring(Player.Ran("saveslot1.bundle", "ep201", "env_one#$first")) ..
       tostring(Player.Ran("saveslot1.bundle", "ep201", "$silent")))
   local other = Player.Story("ep201", "saveslot10.bundle")
-  Player.Log(tostring(other[1].taken))
+  Player.Log(tostring(other[1].taken) .. " " .. tostring(other[1].save))
+  Player.Log(s[1].save .. " " .. s[1].picture)
   Player.Ran("saveslot1.bundle", "ep201", "none")
 end)
 ''');
@@ -300,15 +328,44 @@ end)
       };
       scripts.menuShown();
       take();
-      for (var i = 0; i < 200 && logged().length < 4; i++) {
+      for (var i = 0; i < 200 && logged().length < 5; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 25));
       }
-      expect(logged().take(4), [
+      expect(logged().take(5), [
         'reading',
         'reading',
         '1 env_one#$choice 1 env_later truefalse',
-        'nil',
+        'nil nil',
+        '12 save/saveslot1/12',
       ]);
+      expect(
+        scripts.library.previewOf('save/saveslot1/12')?.path,
+        '$root/store/previews/_saveslot1_checkpoint1.bundle.png',
+      );
+      expect(scripts.library.previewOf('save/saveslot1/13'), isNull);
+      expect(scripts.library.previewOf('../secret'), isNull);
+
+      // A copy of the playthrough starts from that save.
+      ScriptStart copy(int n, {String? playthrough = 'saveslot1.bundle'}) =>
+          ScriptStart(episode: 'ep201', playthrough: playthrough, copy: n);
+      expect(start(copy(12)), {
+        'path': 'ep201_male',
+        'kind': 'continue',
+        'slot': 'saveslot11.bundle',
+        'copy': {
+          'store': '$root/store',
+          'from': 'saveslot1.bundle',
+          'save': 12,
+        },
+      });
+      expect(
+        start(copy(3)),
+        "the playthrough 'saveslot1.bundle' has no save 3",
+      );
+      expect(
+        start(copy(12, playthrough: null)),
+        "'copy' needs 'playthrough' alone",
+      );
       expect(lines.last, contains("'none' is not the id of a node"));
 
       // The running game tells what its log has not saved yet.
@@ -338,6 +395,7 @@ end)
       expect(
         scripts.library
             .run(scripts.library.episode('ep201')!, s.playthrough!)!
+            .run
             .taken,
         {'env_one#$choice': 1},
       );
@@ -445,7 +503,7 @@ end)
         "the episode is not converted for the Jesse 'female'",
         "there is no save '_saveslot9_autosave.bundle'",
         "the save '_saveslot1_autosave.bundle' is of another episode",
-        "'save', 'point' and 'choices' do not go together",
+        "'save', 'point', 'copy' and 'choices' do not go together",
         "there is no playthrough 'saveslot1.bundle' to import",
       },
     );
