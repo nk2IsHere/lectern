@@ -141,6 +141,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `Build.lua` also hides the blocks that a reload makes under a hidden build.
   - `Minecraft2Trigger.lua` in `s2/scripts` turns a pan camera to Jesse on each visit to its area.
   - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
+- The mod Story Mode Extras (`mods/extras`) also comes with Lectern and is off until the player turns it on. It adds things
+  at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
+  `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
+  - `peek.lua` plays the looks round a corner at twice their speed.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
