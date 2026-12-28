@@ -201,13 +201,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `two_sides.lua` lets the player look at the two places that a question of Season One is about. A script of the
     place gives the chore that plays as the question opens and a shot for each side. The script moves the camera of
     the scene after the chores of each frame, and leaves it alone while nobody looks. It ends when the question has no
-    choices any more, as the question of Ep103 waits on after its chore. A shot can have its own near plane, for a
-    camera inside a wall. The shots of Ep103 are from inside the stair, 5.5 m before the two, as the whole armor is to
-    be in the frame above the buttons without a wide view. The arrows (`ui_peek`) and the keys (`Peek.imap`) are those
-    of the game's peeks, which nothing else uses during a question. The places are the armor of Ep103
-    (`s1/scripts/SorenValley.lua`) and the parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one
-    such chooser of its own in Season One, the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`,
-    `mapEllie` and `mapMagnus`).
+    choices any more, as the question of Ep103 waits on after its chore. A shot from inside a thing gives the corners
+    at which that thing ends, and the near plane of the camera is behind them on the whole way. The shots of Ep103 are
+    from inside the stair, 5.5 m before the two, as the whole armor is to be in the frame above the buttons without a
+    wide view. The way there passes Jesse at a metre, whom the plane leaves out too. The arrows (`ui_peek`) and the
+    keys (`Peek.imap`) are those of the game's peeks, which nothing else uses during a question. The places are the
+    armor of Ep103 (`s1/scripts/SorenValley.lua`) and the parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`).
+    The game has one such chooser of its own in Season One, the map at the end of Ep101 (`env_templeHubInterior`,
+    `mapInitial`, `mapEllie` and `mapMagnus`).
   - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a house away. A script of the
     place gives each block its start, its place at rest, a delay, a speed and a number of quarter turns, and the whole
     way follows from these: a flight and two bounces, each on an edge, and a rest on a face. It uses no random numbers

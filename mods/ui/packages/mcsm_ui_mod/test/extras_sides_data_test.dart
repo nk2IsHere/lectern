@@ -39,6 +39,43 @@ _Place _place(Object? answer) {
   return (across: across, top: top, chin: chin, knees: knees);
 }
 
+/// Lua for the people whom the camera is too close to while the mod has it. It
+/// gives those of whom a part is in the frame and less than 1.5 m away, where a
+/// body fills it, and those whom the near plane cuts open. A person is a box of
+/// 0.7 m by 2.15.
+const _tooClose = '''
+  local scene = AgentGetScene("Jesse")
+  local view = SceneGetCamera(scene)
+  if not PropertyIsLocal(AgentGetTransientProperties(view), "Field of View") then return "" end
+  local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+  local flat = math.sqrt(front.x * front.x + front.z * front.z)
+  local right = Vector(-front.z / flat, 0, front.x / flat)
+  local up = Vector(-front.y * front.x / flat, flat, -front.y * front.z / flat)
+  local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
+  local near = AgentGetProperty(view, "Clip Plane - Near")
+  local all = {}
+  for _, agent in ipairs(SceneGetAgents(scene)) do
+    local name = AgentGetName(agent)
+    if AgentHasProperty(agent, "Skeleton File") and not AgentIsHidden(agent)
+        and not name:find("^obj_") and not name:find("^fx_") then
+      local feet, shown, cut, close = AgentGetWorldPos(agent), false, false, false
+      for x = -0.35, 0.36, 0.175 do for z = -0.35, 0.36, 0.175 do for y = 0, 2.16, 0.215 do
+        local to = Vector(feet.x + x, feet.y + y, feet.z + z) - at
+        local depth = VectorDot(to, front)
+        if depth > 0 and math.abs(VectorDot(to, right)) < depth * reach * 16 / 9
+            and math.abs(VectorDot(to, up)) < depth * reach then
+          if depth < near then cut = true else
+            shown = true
+            if VectorLength(to) < 1.5 then close = true end
+          end
+        end
+      end end end
+      if shown and (cut or close) then all[#all + 1] = name end
+    end
+  end
+  return table.concat(all, " ")
+''';
+
 /// Look Both Ways of Story Mode Extras at each of its questions.
 void main() {
   // The extension runs the Lua of the player's mods.
@@ -59,6 +96,7 @@ void main() {
       double until, {
       Map<double, int> pressed = const {},
       Map<double, int> answers = const {},
+      void Function(GameSession)? each,
     }) => playScene(
       graveyard,
       'CreepyMansionGraveyard',
@@ -68,6 +106,7 @@ void main() {
       pressed: pressed,
       answers: answers,
       until: until,
+      each: each,
       ask:
           'local at = AgentGetWorldPos("cam_cutsceneChore") return '
           'string.format("%.1f %.1f ", at.x, at.z) .. '
@@ -95,13 +134,16 @@ void main() {
     final without = question(null, 24), run = question('both_ways', 24);
     expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
     expect(run.answer, without.answer);
-    // An answer taken from a side ends the look.
+    // An answer taken from a side ends the look, and no person was in the way.
+    final close = <String>{};
     final answered = question(
       'both_ways',
-      19,
-      pressed: {17: right},
-      answers: {18: 2},
+      21,
+      pressed: {15.5: left, 16.5: right, 17.5: right},
+      answers: {19: 2},
+      each: (g) => close.add(g.lua.sm.doString(_tooClose).first),
     );
+    expect(close, {''});
     expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
     expect(answered.answer, endsWith('false'));
     expect([...run.errors, ...answered.errors], isEmpty);
@@ -154,6 +196,7 @@ void main() {
     // Where the two are, at these times.
     const at = [84.0, 86.0, 89.0, 106.0, 109.0];
     final seen = <(_Place, _Place)>[], near = <double>[];
+    final close = <String>{};
     final run = armor(
       'both_ways',
       110,
@@ -167,6 +210,7 @@ void main() {
         108: right,
       },
       each: (g) {
+        close.add(g.lua.sm.doString(_tooClose).first);
         if (seen.length == at.length || g.clock < at[seen.length]) return;
         _Place place(String agent) =>
             _place(g.lua.sm.doString(_placeLua(agent)).first);
@@ -182,9 +226,11 @@ void main() {
       },
     );
     expect(run.errors, isEmpty);
-    // The camera is in the stair, which ends 4.4 m before it.
+    // The camera goes close by Jesse into the stair, which ends 4 m before it.
+    // The near plane leaves out both.
+    expect(close, {''});
     expect(near.first, lessThan(0.5));
-    expect(near.skip(1), everyElement(closeTo(4.6, 0.01)));
+    expect(near.skip(1), everyElement(inInclusiveRange(4, 4.5)));
     // Ellegaard is on the left of the waiting shot and Magnus on the right.
     expect(seen[0].$1.across, inInclusiveRange(-1, 0));
     expect(seen[0].$2.across, inInclusiveRange(0.2, 1));
@@ -224,15 +270,28 @@ void main() {
       end
       return tostring(LogicGet("3 - Chose Magnus")) .. table.concat(all, "|")
     ''';
+    const shot = '''
+      local at = AgentGetWorldPos(SceneGetCamera(AgentGetScene("Jesse")))
+      if VectorDistance(at, Vector(-1.06, 1, -83.25)) < 0.1 then return "side" end
+      return VectorDistance(at, Vector(-1.55, 4.24, -83.9)) < 0.5 and "question" or "other"
+    ''';
     for (final (button, magnus) in [(2, false), (3, true)]) {
       final without = armor(null, 108, answer: button, ask: kept);
+      final shots = <String>{};
       final run = armor(
         'both_ways',
         108,
         pressed: {85: left, 87: right, 88: right},
         answer: button,
         ask: kept,
+        each: (g) {
+          if (g.clock < 90 || g.clock > 95) return;
+          shots.add(g.lua.sm.doString(shot).first);
+        },
       );
+      // The scene of the answer cuts in without the shot of the question.
+      expect(shots, contains('side'));
+      expect(shots, isNot(contains('question')));
       expect(without.answer, startsWith('$magnus'));
       expect(run.answer, without.answer);
       expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
