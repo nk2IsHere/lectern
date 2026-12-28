@@ -26,6 +26,7 @@ const playerEvents = {
   'pause',
   'resume',
   'saved',
+  'copied',
   'episodeEnd',
   'frame',
   'message',
@@ -142,7 +143,7 @@ LuaTable playerTable(PlayerScripts scripts, ScriptRun r) {
     return 1;
   });
   _inputCalls(scripts, r, fn);
-  _menuCalls(scripts.screens, r, fn);
+  _menuCalls(scripts, r, fn);
   libraryCalls(scripts, r, fn);
   lookCalls(scripts, r, t);
   return t;
@@ -242,10 +243,11 @@ void _inputCalls(
 
 /// The calls of the part `menus`.
 void _menuCalls(
-  ScriptScreens screens,
+  PlayerScripts scripts,
   ScriptRun r,
   void Function(String name, LuaCFunction f) add,
 ) {
+  final screens = scripts.screens;
   void fn(String name, LuaCFunction f) => add(name, (L) {
     needPart(L, r, 'menus', name);
     return f(L);
@@ -278,6 +280,14 @@ void _menuCalls(
   fn('Open', (L) {
     screens.show(screen(L, 1, 'Open'));
     return 0;
+  });
+  fn('Pause', (L) {
+    final name = screen(L, 1, 'Pause');
+    if (!screens.pauseEntries.any((e) => e.screen == name)) {
+      L.luaError('Player.Pause: no Player.PauseEntry opens the screen');
+    }
+    L.push(scripts.session?.controls.pauseAt(name) ?? false);
+    return 1;
   });
   fn('Close', (L) {
     screens.close(screen(L, 1, 'Close'));

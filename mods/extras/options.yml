@@ -1,45 +1,95 @@
-- id: cobwebs
-  label: Cobweb Sound
-  description: Cobwebs break with the sound of stone, as they did in Minecraft, and not with that of wool.
-  kind: toggle
-  default: false
-- id: sugar_cane
-  label: Sugar Cane Sound
-  description: A blow at sugar cane sounds like grass and not like a hurt player.
-  kind: toggle
-  default: false
 - id: quick_peeks
   label: Quick Peeks
-  description: Jesse looks round a corner in half the time as you press left, right, up or down.
+  description: Both seasons. Jesse looks round a corner in half the time as you press left, right, up or down.
   kind: toggle
   default: false
-- id: charged_creepers
-  label: Charged Creepers
-  description: The charged creepers outside Beacon Town burst with a much larger explosion, as in Minecraft.
+- id: block_chips
+  label: Block Chips
+  description: Both seasons. Blocks fly apart into chips in the scenes where Jesse breaks them and nothing falls from them.
   kind: toggle
   default: false
-- id: iron_chips
-  label: Iron Chips
-  description: The iron blocks of the wall in Ride C fly apart into chips as Jesse breaks them.
+- id: hold_reuben
+  label: Hold On to Reuben
+  description: Season One, Episode 4. The last fight has one more prompt.
+  kind: toggle
+  default: false
+- id: headset_sounds
+  label: Headset Sounds
+  description: Season One, Episode 7. The stand of Harper's headset is heard as it starts and as its lamps go on.
+  kind: toggle
+  default: false
+- id: farmland
+  label: Farmland
+  description: Season One, Episode 8. The wheat that Jesse replants in the snowy village grows on farmland and not on plain dirt.
+  kind: toggle
+  default: false
+- id: more_hearts
+  label: More Hearts
+  description: Season One, Episode 8. Each missed prompt of the lava race costs one of ten hearts, which also stay in view in the walls battle.
+  kind: toggle
+  default: false
+- id: fake_death
+  label: Fake Death
+  description: Season One, Episode 8. The walls battle has a nasty surprise. Your progress is safe.
+  kind: toggle
+  default: false
+- id: longer_defeat
+  label: Longer Defeat
+  description: Season One, Episode 8. A quiet moment after the walls battle lasts some seconds longer.
   kind: toggle
   default: false
 - id: jesse_tools
   label: Jesse's Tools
-  description: The inventory in Beacon Town also shows the diamond pickaxe and the diamond sword that Jesse carries.
-  kind: toggle
-  default: false
-- id: bigger_head
-  label: Bigger Fred's Head
-  description: The grid for Fred's head has nine by nine places and not seven by seven.
+  description: Season Two, Episode 1. The inventory in Beacon Town also shows the diamond pickaxe and the diamond sword that Jesse carries.
   kind: toggle
   default: false
 - id: statue_on_ground
   label: Statue on the Ground
-  description: Jesse builds the statue in Beacon Town on the ground and not on a stone pad.
+  description: Season Two, Episode 1. Jesse builds the statue in Beacon Town on the ground and not on a stone pad.
+  kind: toggle
+  default: false
+- id: charged_creepers
+  label: Charged Creepers
+  description: Season Two, Episode 1. The charged creepers outside Beacon Town burst with a much larger explosion, as in Minecraft.
+  kind: toggle
+  default: false
+- id: more_buttons
+  label: More Buttons
+  description: Season Two, Episode 1. The swim out of the sea temple and the run through the cave ask for buttons beside the direction.
+  kind: toggle
+  default: false
+- id: wooden_button
+  label: Wooden Button
+  description: Season Two, Episode 2. The button that Jesse shoots in Ride B is of wood, as an arrow presses no stone button in Minecraft.
+  kind: toggle
+  default: false
+- id: cobwebs
+  label: Cobweb Sound
+  description: Season Two, Episode 2. Cobwebs break with the sound of stone, as they did in Minecraft, and not with that of wool.
   kind: toggle
   default: false
 - id: weak_spot
   label: Click the Weak Spot
-  description: With the mouse, a click on the red spot of the big ghast in the prison maze counts like the key.
+  description: Season Two, Episode 3. With the mouse, a click on the red spot of the big ghast counts like the key.
+  kind: toggle
+  default: false
+- id: maze_explosion
+  label: Maze Explosion
+  description: Season Two, Episode 3. Stones and dust fly from the wall of the prison maze as the spider creepers blow a hole into it.
+  kind: toggle
+  default: false
+- id: golem
+  label: Dodge the Golem
+  description: Season Two, Episode 3. The end of the prison maze has more prompts.
+  kind: toggle
+  default: false
+- id: bigger_head
+  label: Bigger Fred's Head
+  description: Season Two, Episode 4. The grid for Fred's head has nine by nine places and not seven by seven.
+  kind: toggle
+  default: false
+- id: sugar_cane
+  label: Sugar Cane Sound
+  description: Season Two, Episode 5. A blow at sugar cane sounds like grass and not like a hurt player.
   kind: toggle
   default: false

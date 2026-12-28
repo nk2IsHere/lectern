@@ -4,9 +4,10 @@
 // chapter art [SRC Menu_Saves.lua of both seasons], so the UI stays out.
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui' as ui;
 
-import 'package:mcsm_game/mcsm_game.dart' show UserStore;
+import 'package:mcsm_game/mcsm_game.dart' show UserStore, keepPreview;
 import 'package:mcsm_paths/mcsm_paths.dart' show replaceFile;
 
 import '../platform/viewport.dart';
@@ -87,6 +88,13 @@ Future<void> writePreview(ui.Image image, String path) async {
     png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
   );
   replaceFile(tmp.path, path);
+}
+
+/// Gives the kept copy of the save whose preview is at [path] the same one.
+void _keep(String path) {
+  final f = File(path);
+  final bundle = f.uri.pathSegments.last.replaceFirst(RegExp(r'\.png$'), '');
+  keepPreview(f.parent.parent.path, bundle, path);
 }
 
 /// Picks the sample of a picture over time that a preview shows. The pick is
@@ -188,6 +196,7 @@ final class SavePreviewShots {
       if (shown != null && (picked || _bestLuma >= PreviewPick.dark)) {
         for (final p in paths) {
           await writePreview(shown, p);
+          await Isolate.run(() => _keep(p));
         }
         FrameLog.shared?.note('save preview written');
         log?.call(

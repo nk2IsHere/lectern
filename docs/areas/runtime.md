@@ -138,8 +138,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
   `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
   - `lines.lua` lets the line end that is spoken as the player answers. The next line of that dialog has no voice and no
-    subtitle, as the answer comes in its place (`Mod.QuietLine`). `choose.lua` tells it about the answer "...", after
-    which the others talk on. Their test is `fixes_lines_test.dart`.
+    subtitle, as the answer comes in its place (`Mod.QuietLine`). `choose.lua` tells it that an answer waits, and
+    whether that is "...", after which the others talk on. A question of a script, such as `Subtitle_GetCurrentID`, never
+    is such a sign, as the dialog log asks it in each frame. The tests are `fixes_lines_test.dart` and
+    `fixes_lines_data_test.dart`.
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
   - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does the same for the
@@ -159,16 +161,31 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the camera's distance to the emitter. A save gets the volume of the scene.
 - What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
   goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
-  with every function of the game failing.
+  with every function of the game failing. A guarded function cannot wait for a frame, as Lua cannot leave the `pcall`
+  in the middle. `extras_scenes_data_test.dart` in the UI mod's package, which runs the Lua of the mods, plays the prompts
+  and hearts of Story Mode Extras in their scenes and fails on every script error.
 - The mod Story Mode Extras (`mods/extras`) also comes with Lectern and is off until the player turns it on. It adds things
   at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
   `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
   - `peek.lua` plays the looks round a corner at twice their speed.
   - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers,
     which are in no other scene). The bursts of the spider creepers in Ep203's maze do not take such values in the
-    player, for a reason not found.
-  - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
-    breaks, and turns it on as the block disappears.
+    player. Their agents own the bursts, and the scene hides these agents a hundredth of a second after it turns the
+    bursts on, which is the likely reason [INF].
+  - `maze_explosion.lua` adds to the hole that the spider creepers blow into the wall of Ep203's maze. Stones and a
+    trickle of small bits are copies of a block of cobblestone, as in `chips.lua`. The dust is two emitters of the
+    game's props. They take the dim light of the maze, so their colour is strong.
+  - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
+    5 mm above the dirt, as the ground of the village is one mesh.
+  - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
+    of the headset starts and as its lamps go on.
+  - `chips.lua` makes small copies of a block that breaks, which fall and are gone in less than a second. A copy has the
+    texture of its block and the light of the place. The game's emitters of chips have neither, and Season 1 draws only
+    those that a scene has from its start. The chips do not use the game's random numbers. The game has chips of its own
+    in most scenes where Jesse breaks something. The gaps are the wall of Ride C, the window of the tower in Ep203's
+    maze, a painting in Ep203, two bushes in Ep204, the potatoes of Ep104's swamp and the sand in the parlor of Ep106.
+    For the two walls the script follows the blocks, as a struggle can run backwards. The others have a list of seconds
+    in a `Dialog.lua` for each season.
   - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
     the crafting table, the free build and an inventory with more than eight other items.
   - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the
@@ -176,6 +193,40 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of the statue is the same as without the option, and the later scenes put it on their own pads.
   - `weak_spot.lua` puts a target on the red spot of Ep203's big ghast and lists it before the key in the prompt, for the
     mouse alone. Each prompt of a list counts.
+  - `hearts.lua` shows the hearts of the fights in scenes where the game has none. It writes them into the transient
+    properties of Jesse, which count above the game's own and are in no save. `s1/scripts/ArenaWalls.lua` keeps them in
+    view between the respawn and the next fight of the walls battle, and a record of `chores.yml` between the defeat and
+    the respawn. `s1/scripts/ArenaLavaRace.lua` gives the lava race ten of them. A race has about 30 prompts. Each one
+    that fails costs a heart, the crevice and the two gladiators as well. The last one calls the game's `Death`, and the
+    race goes on from its checkpoint with ten hearts. A fall into the lava is a death of the game and takes all of them.
+    The scripts follow the dialog by the chores of its exchanges, as `DlgGetNodeName` gives no names in the shipped game.
+  - `fake_death.lua` stops the scene of Jesse's defeat in the walls battle right before its end (`scenes.lua`) and
+    shows the game's own screen of a lost game with `Death_ShowUI`. It does not call `Death`, whose callbacks change the
+    help with later prompts. The click ends the pause of the scene and loads nothing. After 6 s without one the scene goes
+    on alone. The option Longer Defeat stops the scene of the respawn pit in the same way for 2.5 s. An end pause of a
+    controller would not hold the dialog, which goes on as the chore reaches its end. The tests of the hearts and of the
+    defeat are in `extras_hearts_test.dart`.
+  - `s1/scripts/WitherstormInterior.lua` makes an agent of `struggle.prop` and starts the game's own struggle with it for
+    two shots of Reuben's sacrifice. It follows the time of the scene's chore, lowers the most that the meter can show in
+    the last 0.8 s and ends the struggle as Reuben falls. The prompt stands higher than in other struggles and leaves
+    room for a subtitle of two lines, as those of `path_prompts.lua` do. The test of the prompts is `extras_prompts_test.dart`.
+  - `path_prompts.lua` adds three prompts each to the swim out of the sea temple and to the run through the cave, both in
+    Ep201. They show over the walk with the game's own drawing, as the mode of a quick time event would take the held
+    direction away. Without an answer Jesse stands for a moment at a place where the game lets the player stop. A player
+    who holds the direction alone still arrives before the game's time is over, 2.6 s in the swim and 9 s in the run.
+  - `golem.lua` gives the end of Ep203's maze, where Big Hank corners Jesse, prompts of the game's own quick time event.
+    Each answer brings another direction until he strikes. The strike fails the last one, and the number of failures, by
+    which the game makes prompts easier, stays as it was.
+  - `s2/scripts/WonderlandRideB.lua` gives the button that starts the shooting gallery of Ep202 the mesh of the wooden
+    one from Ep203, which `ep202/borrow.yml` lets the episode read. In a game folder without Ep203 `ResourceExists` does
+    not know the mesh and the button stays of stone.
+- The Flowchart (`mods/flowchart`) and the Dialog Log (`mods/dialog_log`) also come with Lectern and are on until the
+  player turns them off. Both run beside the game as player scripts and change nothing in it
+  ([design](../superpowers/specs/2026-12-22-story-mods-design.md)):
+  - The flowchart draws `Player.Story` over the chapters in its `story/ep<n>.lua`. `chart.lua` places the boxes and wires.
+    `packages/mcsm_game/test/story_chapters_data_test.dart` checks the chapters against the save logs of the computer.
+  - The log keeps the last 400 entries of each of the last eight playthroughs, with the numbers of the saves between
+    them. As the game starts from an earlier save, the entries after that save go.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
@@ -314,6 +365,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   event log and no save. The log in the store's file has the id of the last event before each script's start
   (`scripts`, `SaveSlot.markScript`). The branch leaves out what follows the last start of the scene's script, since a
   choice that is made there again would else stand beside the one from before. The game does not read these ids.
+- The store keeps every save of a playthrough: a copy goes to `kept/saveslot<n>/<serial>.json.gz` with its preview as the
+  game writes the save (`persist/slot_copy.dart`), since the game keeps one save a chapter in S1 and the last one alone in
+  S2. `slotSaves` lists the own and the kept ones by their number, `Saved Game Serial`. A deleted slot loses them too.
+- `copyPlaythrough` makes a new slot that is the playthrough as it was at one of its saves: that save under the slot's
+  names, the kept ones up to it and the event log up to the event with the save's number. The result has the same log and
+  values as the game's own `SaveLoad_Revert`. The flowchart's Play From Here starts from such a copy.
+- A file of the store that cannot be read costs its own save alone, with a line in the log. Hidden files and `.tmp` files
+  do not count.
 - Saves store agents' runtime Location Info and Continue restores it as the exe does and a save written before a fix
   can carry the old state: check the owner's saves when a fix changes saved state.
 

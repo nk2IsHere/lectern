@@ -62,6 +62,7 @@ const _lectern = <String, Widget Function(BuildContext, _Source)>{
   'Legend': _legend,
   'Picture': _picture,
   'PanZoom': _panZoom,
+  'Zoomed': _zoomed,
   'Line': _line,
 };
 
@@ -203,8 +204,10 @@ Widget _text(BuildContext context, _Source s) {
     context,
     _styles[s.text('style')] ?? UiStyles.rowLabel,
   );
+  final text = s.text('text');
+  final lines = s.v<int>(['maxLines']) ?? 0;
   return UiText(
-    s.text('text'),
+    text,
     style: style.copyWith(
       color: s.color('color'),
       glyphScale: s.number('scale'),
@@ -215,7 +218,9 @@ Widget _text(BuildContext context, _Source s) {
       _ => UiAlign.left,
     },
     width: s.number('width'),
-    maxLines: s.v<int>(['maxLines']) ?? 0,
+    maxLines: lines,
+    // A cut inside the game's markup would show a part of a tag.
+    ellipsis: lines > 0 && !text.contains('^') && !text.contains('<'),
   );
 }
 
@@ -388,6 +393,12 @@ Widget _panZoom(BuildContext context, _Source s) {
     children: s.childList(['children']),
   );
 }
+
+Widget _zoomed(BuildContext context, _Source s) => ModZoomed(
+  from: s.number('from') ?? 0,
+  to: s.number('to') ?? double.infinity,
+  child: s.child(['child']),
+);
 
 Widget _line(BuildContext context, _Source s) => ModLine(
   x1: s.number('x1') ?? 0,

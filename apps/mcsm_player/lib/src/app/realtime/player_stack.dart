@@ -119,14 +119,21 @@ extension _PlayerStack on _PlayerAppState {
                           fit: StackFit.expand,
                           children: [
                             for (final (id, ui) in s.view.shownUis)
-                              UiLayer(
-                                ui: ui,
-                                kit: s.uiKit,
-                                screenOf: _screen,
-                                post: (e) => s.sim.post(ExtensionOp(id, e)),
-                                linearBlend: s.linearUiBlend,
-                                clock: _shownClock,
-                                standIns: _scriptScreens?.standIns,
+                              // A mod's screen in the pause menu stands
+                              // alone.
+                              Offstage(
+                                offstage:
+                                    (_pause.modScreen ?? _pause.scriptScreen) !=
+                                    null,
+                                child: UiLayer(
+                                  ui: ui,
+                                  kit: s.uiKit,
+                                  screenOf: _screen,
+                                  post: (e) => s.sim.post(ExtensionOp(id, e)),
+                                  linearBlend: s.linearUiBlend,
+                                  clock: _shownClock,
+                                  standIns: _scriptScreens?.standIns,
+                                ),
                               ),
                             for (final (id, ui) in s.view.shownUis)
                               ValueListenableBuilder(

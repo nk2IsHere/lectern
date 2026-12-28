@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 
 import '../tool/src/story_chapters.dart';
 
-const _files = '../../mods/examples/flowchart/story';
+const _files = '../../mods/flowchart/story';
 
 /// The exceptions of each episode. `leftOut` has the key choices that its file
 /// leaves out, by the reason. `anyOrder` has groups of choices whose order the

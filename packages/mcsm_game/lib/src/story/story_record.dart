@@ -69,7 +69,12 @@ final class StoryChoice {
 
 /// What a playthrough did in an episode.
 final class StoryRun {
-  const StoryRun(this.taken, this.ran);
+  const StoryRun(
+    this.taken,
+    this.ran, {
+    this.saves = const [],
+    this.before = const {},
+  });
 
   /// The option taken at each choice by [StoryChoice.id], in the order of
   /// play. A choice made again keeps its last option.
@@ -77,6 +82,20 @@ final class StoryRun {
 
   /// The dialog nodes that ran.
   final Set<int> ran;
+
+  /// The numbers of the saves since the episode began, in the order of play,
+  /// and how many of them came before each choice of [taken].
+  final List<int> saves;
+  final Map<String, int> before;
+
+  /// The number of the last save before the choice [id] that [has] holds, or
+  /// null.
+  int? saveBefore(String id, bool Function(int save) has) {
+    for (var i = (before[id] ?? 0) - 1; i >= 0; i--) {
+      if (has(saves[i])) return saves[i];
+    }
+    return null;
+  }
 }
 
 /// The dialogs' key choices of one episode.
@@ -159,16 +178,21 @@ final class EpisodeStory {
         v.kind == 0 ? v.value == symbol : (v.value as num).toInt() == number;
     // A start at a prepared point logs no begin.
     var own = true;
-    var done = StoryRun({}, {}), run = StoryRun({}, {});
+    StoryRun fresh() => StoryRun({}, {}, saves: [], before: {});
+    var done = fresh(), run = fresh();
     for (final e in log.events) {
       for (final (key, values) in e.data) {
         final v = values.firstOrNull;
         if (v == null) continue;
         if (key == _begin) {
           own = isOwn(v);
+          run.saves.clear();
+          run.before.clear();
         } else if (key == _end) {
           if (isOwn(v) && run.taken.isNotEmpty) done = run;
-          run = StoryRun({}, {});
+          run = fresh();
+        } else if (key == _save && own && v.kind != 0) {
+          run.saves.add((v.value as num).toInt());
         } else if (key == _node && own && v.kind == 0) {
           final node = v.value as int;
           run.ran.add(node);
@@ -176,6 +200,7 @@ final class EpisodeStory {
           if (hit == null) continue;
           run.taken.remove(hit.$1);
           run.taken[hit.$1] = hit.$2;
+          run.before[hit.$1] = run.saves.length;
         }
       }
     }
@@ -199,6 +224,7 @@ final class EpisodeStory {
   static final _node = symbolOfLua('Executing Dialog Node');
   static final _begin = symbolOfLua('Begin Episode');
   static final _end = symbolOfLua('End Episode');
+  static final _save = symbolOfLua('Save Serial');
 }
 
 /// The dialog nodes of [log] since the last episode began, each once at the

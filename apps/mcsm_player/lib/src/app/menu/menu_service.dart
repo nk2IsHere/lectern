@@ -258,6 +258,7 @@ Future<void> deleteMenuSaves(
     }
   }
   out.remove(gone);
+  if (save == null) forgetKept(store, slot);
 });
 
 /// A store that reads [dir] and notes the resources the game saves in place

@@ -278,6 +278,41 @@ void main() {
     );
   }, skip: root == null);
 
+  const question =
+      'I knew it was one of you, and I tried my best to earn your friendship '
+      'and to figure out who had it.';
+
+  testWidgets('a text of two lines ends in dots', (tester) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: UiText(
+            question,
+            style: UiStyles.rowLabel,
+            width: 300,
+            maxLines: 2,
+            ellipsis: true,
+          ),
+        ),
+      ),
+    );
+    final shown = tester.widget<Text>(find.byType(Text)).data!;
+    expect(shown, endsWith('...'));
+    expect(question, startsWith(shown.substring(0, shown.length - 3)));
+  });
+
+  testWidgets("a text in the game's font ends at a whole word", (tester) async {
+    final kit = await loadKit(tester, root!);
+    const style = UiStyles.rowLabel;
+    final font = kit.assets.font(style.font)!;
+    final cut = fitText(question, font, style, 400, lines: 2);
+    expect(cut, endsWith('…'));
+    final words = cut.substring(0, cut.length - 1);
+    expect(question, startsWith('$words '));
+    expect(fitText(question, font, style, 400, lines: 20), question);
+  }, skip: root == null);
+
   test('a read count is idle once every read ended', () async {
     final reads = ReadCount();
     await reads.idle();

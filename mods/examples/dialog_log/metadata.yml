@@ -1,6 +1,0 @@
-title: Dialog Log
-author: Lectern
-version: "2.0"
-description: Keeps the lines of dialog and your choices. The pause menu shows them.
-api: 1
-dependencies: [s1, s2]

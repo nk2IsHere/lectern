@@ -3,12 +3,8 @@ import lectern;
 
 // The player draws the widget "root". Lengths count in a view of 1920 by 1080.
 widget root = Stack(children: [
-  SizedBoxExpand(child: Panel(color: 0xC80C0C10, padding: [0])),
-  Positioned(start: 72, top: 40, child: Row(children: [
-    Text(text: "Dialog Log", style: "title", scale: 0.8),
-    SizedBox(width: 32),
-    Text(text: data.head.title, style: "label", scale: 0.8, color: 0xFFAAAAAA),
-  ])),
+  SizedBoxExpand(child: Panel(color: 0xE60C0C10, padding: [0])),
+  Positioned(start: 72, top: 40, child: Text(text: "Dialog Log", style: "title", scale: 0.8)),
   Positioned(start: 372, top: 160, child: Text(text: data.head.empty, style: "body")),
   // The latest entry is the first child and stands at the bottom. Left and right go to the choices.
   Positioned(start: 72, top: 140, end: 72, bottom: 110, child: ListView(

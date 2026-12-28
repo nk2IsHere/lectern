@@ -3,6 +3,7 @@
 // read when a session opens and written by the exe's `Save(resource)`. The
 // content is the exe's; the container is our typed JSON (the slice's
 // `.prop.json` shape for property sets).
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,6 +14,7 @@ import '../api/saveload.dart';
 import '../lua/objects.dart' show hex64, symbolOfLua;
 import '../session/session.dart';
 import 'event_log.dart';
+import 'slot_copy.dart' show forgetKept, keepSave;
 import 'slot_log.dart';
 
 /// A user store directory: `store.json` (the created resources, bundle
@@ -56,8 +58,8 @@ class UserStore {
     }
     final bundles = Directory('$dir/bundles');
     if (bundles.existsSync()) {
-      for (final f in bundles.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(bundles)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final name = j['name'] as String;
         s.resources.snapStoreBundle(
@@ -73,8 +75,8 @@ class UserStore {
     }
     final estores = Directory('$dir/estores');
     if (estores.existsSync()) {
-      for (final f in estores.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(estores)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final store = s.events.loadStore(
           j,
@@ -85,8 +87,8 @@ class UserStore {
     }
     final props = Directory('$dir/props');
     if (props.existsSync()) {
-      for (final f in props.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(props)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final name = j['name'] as String;
         final set = name == 'prefs.prop'
@@ -108,8 +110,9 @@ class UserStore {
     if (!writable) return false;
     final file = _fileOf(s, name.toLowerCase());
     if (file == null) return false;
-    _write(file.$1, file.$2);
+    final text = _write(file.$1, file.$2);
     if (index) _writeIndex(s);
+    if (name.startsWith('_')) unawaited(keepSave(dir, name, text));
     return true;
   }
 
@@ -236,6 +239,7 @@ class UserStore {
     final values = s.resources.bundles[from.toLowerCase()];
     final slot = '${slotStem(to)}.bundle';
     remove(_namesOf(slotNames(to)));
+    forgetKept(dir, to);
     if (values == null) return;
     final latest = hex64(symbolOfLua('Latest Save'));
     final entries = {
@@ -350,12 +354,77 @@ class UserStore {
     }
   }
 
+  /// The file of the event log [log] in the store [dir].
+  static String logPath(String dir, String log) =>
+      '$dir/estores/${_file(log.toLowerCase())}.json';
+
+  // alloc-cold: a copy of a playthrough
+  /// Adds the resources [names] to the index of the store [dir]. A name takes
+  /// the entries of the resource that [from] matches and that [renamed] gives
+  /// its name.
+  static void addToIndex(
+    String dir, {
+    required RegExp from,
+    required String Function(String) renamed,
+    required Set<String> names,
+  }) {
+    final index = _read('$dir/store.json') ?? const {};
+    final created = {...?(index['created'] as List?)?.cast<String>()};
+    final locations = {
+      ...?(index['locations'] as Map?)?.cast<String, Object?>(),
+    };
+    final children = {...?(index['children'] as Map?)?.cast<String, Object?>()};
+    for (final n in [...created]) {
+      if (from.hasMatch(n) && names.contains(renamed(n))) {
+        created.add(renamed(n));
+      }
+    }
+    for (final e in [...locations.entries]) {
+      if (from.hasMatch(e.key) && names.contains(renamed(e.key))) {
+        locations[renamed(e.key)] = e.value;
+      }
+    }
+    for (final n in names) {
+      locations[n] ??= '<user>';
+    }
+    for (final e in [...children.entries]) {
+      if (!from.hasMatch(e.key) || !names.contains(renamed(e.key))) continue;
+      children[renamed(e.key)] = [
+        for (final c in (e.value! as List).cast<String>()) renamed(c),
+      ];
+    }
+    _write('$dir/store.json', {
+      'created': created.toList()..sort(),
+      'locations': locations,
+      'children': children,
+    });
+  }
+
   /// The file of [bundle] in the store [dir].
   static String bundlePath(String dir, String bundle) =>
       '$dir/bundles/${_file(bundle.toLowerCase())}.json';
 
   static String _file(String name) =>
       name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
+
+  /// The store's own files in [folder]. A copy made on a Mac has a hidden
+  /// file beside each one, and a write that was cut leaves a `.tmp`.
+  static Iterable<File> _files(Directory folder) =>
+      folder.listSync().whereType<File>().where((f) {
+        final name = f.uri.pathSegments.last;
+        return !name.startsWith('.') && name.endsWith('.json');
+      });
+
+  /// The content of a file of the store, or null with a line in the log for
+  /// one that is damaged: it costs its own save alone.
+  static Map<String, Object?>? _readOne(GameSession s, File f) {
+    try {
+      return _read(f.path);
+    } on Exception catch (e) {
+      s.log('store: ${f.uri.pathSegments.last} cannot be read: $e');
+      return null;
+    }
+  }
 
   static Map<String, Object?>? _read(String path) {
     final f = File(path);
@@ -365,12 +434,14 @@ class UserStore {
 
   /// Atomic: a temporary file renamed over the old one. With [same] a file
   /// that has the same text already stays, with the time of its preview.
-  static void _write(String path, Object json, {bool same = false}) {
+  /// Returns the text.
+  static String _write(String path, Object json, {bool same = false}) {
     final f = File(path)..parent.createSync(recursive: true);
     final text = const JsonEncoder.withIndent(' ').convert(json);
-    if (same && f.existsSync() && f.readAsStringSync() == text) return;
+    if (same && f.existsSync() && f.readAsStringSync() == text) return text;
     final tmp = File('$path.tmp')..writeAsStringSync(text);
     replaceFile(tmp.path, f.path);
+    return text;
   }
 
   static PropSet _set(GameSession s, String name, Map json) {

@@ -1,0 +1,384 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:test/test.dart';
+
+/// The chores that started and the errors of the scripts in a run.
+class _Run {
+  final chores = <String>[];
+  final errors = <String>[];
+
+  /// The value of the question at the end.
+  Object? answer;
+
+  /// The number of chores that started and whose name begins with [name].
+  int count(String name) => chores.where((c) => c.startsWith(name)).length;
+}
+
+/// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
+/// node [node], of the dialog [dialog] or of the scene's own, starts after a
+/// second in place of the scene's own start. The
+/// keys of [held] stay down from their time on, those of [pressed] go down for
+/// a moment. The Lua of [ask] gives the run its answer at the end.
+_Run _play(
+  String slice,
+  String script, {
+  required String? option,
+  required double until,
+  String? command,
+  String? node,
+  String? dialog,
+  Map<int, double> held = const {},
+  Map<double, int> pressed = const {},
+  bool pilot = false,
+  String? ask,
+}) {
+  final mods = Directory.systemTemp.createTempSync('extras');
+  addTearDown(() => mods.deleteSync(recursive: true));
+  File('${mods.path}/${PlayerMods.stateFile}').writeAsStringSync(
+    jsonEncode({
+      'mods': [
+        {
+          'id': 'extras',
+          'on': true,
+          'options': {?option: true},
+        },
+      ],
+    }),
+  );
+  PlayerMods.root = mods.path;
+  final run = _Run();
+  final g = GameSession(
+    slice,
+    timeSeed: fixedTimeSeed,
+    log: (m) {
+      if (m.contains('ScriptError')) run.errors.add(m);
+    },
+  )..controls.focused = true;
+  g.bootDebugEntry(g.bootEpisodeSet, script, command);
+  if (node != null) {
+    g.drive = DriveScript([
+      DriveStep(
+        'GetTotalTime() > 1',
+        'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
+            '${dialog == null ? 'Game_RunDialog(' : "Dialog_Run('$dialog', "}'
+            "'$node', false)",
+      ),
+    ]);
+  }
+  g.runtime.log.listen((line) {
+    if (line['type'] == 'chore_start') run.chores.add('${line['file']}');
+  });
+  final autopilot = pilot ? Autopilot(g) : null;
+  final keys = [
+    for (final e in held.entries) (e.value, InputEvent(e.key, 0)),
+    for (final e in pressed.entries) ...[
+      (e.key, InputEvent(e.value, 0)),
+      (e.key + 0.1, InputEvent(e.value, 1)),
+    ],
+  ]..sort((a, b) => a.$1.compareTo(b.$1));
+  while (g.clock < until) {
+    while (keys.isNotEmpty && g.clock >= keys.first.$1) {
+      g.post(keys.removeAt(0).$2);
+    }
+    autopilot?.beforeTick();
+    g.tick(1 / 30);
+  }
+  if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
+  return run;
+}
+
+/// The episode [slice] in a game folder that has no other one.
+String _alone(String slice) {
+  final from = Directory(slice).absolute, name = from.uri.pathSegments;
+  final half = name.lastWhere((s) => s.isNotEmpty);
+  final game = Directory.systemTemp.createTempSync('game');
+  addTearDown(() => game.deleteSync(recursive: true));
+  final episode = half.split('_').first;
+  for (final n in ['s${episode[2]}', episode, half]) {
+    Link('${game.path}/$n').createSync('${from.parent.path}/$n');
+  }
+  return '${game.path}/$half';
+}
+
+/// Each new prompt of Story Mode Extras in its own scene, without an error of a
+/// script.
+void main() {
+  // The extension runs the Lua of the player's mods.
+  registerUiMod();
+  tearDown(() => PlayerMods.root = null);
+
+  Object skip(String slice) =>
+      SliceOverlays.playable(slice) ? false : 'no slice';
+
+  final arena = convertedSlice('ep108_male', season: 's1');
+  group('More Hearts', () {
+    _Run race(String? option) => _play(
+      arena,
+      'ArenaLavaRace',
+      command: "LogicSet('2 Lava Race - Skip to Action', true)",
+      node: 'cs_tunnelsConverge',
+      option: option,
+      until: option == null ? 20 : 150,
+    );
+
+    test('the lava race has no hearts of its own', () {
+      final run = race(null);
+      expect(run.count('ui_health'), 0);
+      expect(run.errors, isEmpty);
+    });
+
+    test('ten missed prompts lose the lava race', () {
+      final run = race('more_hearts');
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_heartLoseFull'), 10);
+      expect(run.count('ui_death_show'), 1);
+      expect(run.errors, isEmpty);
+    });
+
+    test('the hearts fill again in the pit of the walls battle', () {
+      final run = _play(
+        arena,
+        'ArenaWalls',
+        command: "LogicSet('3 ArenaWalls - Skip to Respawn', true)",
+        option: 'more_hearts',
+        until: 12,
+      );
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_heartRegainFull'), 10);
+      expect(run.errors, isEmpty);
+    });
+
+    test('the hearts go as Em finishes the lava race', () {
+      final run = _play(
+        arena,
+        'ArenaLavaRace',
+        command: "LogicSet('2 Lava Race - Skip to Action', true)",
+        node: 'cs_emFinishesRace',
+        option: 'more_hearts',
+        until: 5,
+      );
+      expect(run.count('ui_health_show'), 1);
+      expect(run.count('ui_health_hide'), 1);
+      expect(run.errors, isEmpty);
+    });
+  }, skip: skip(arena));
+
+  test('Fake Death shows the screen of a lost game and loads nothing', () {
+    _Run defeat(String? option) => _play(
+      arena,
+      'ArenaWalls',
+      command: "LogicSet('3 ArenaWalls - Skip to Battle', true)",
+      node: 'cs_jesseEliminated',
+      option: option,
+      until: 55,
+      pressed: {39: 0x0D},
+    );
+    final without = defeat(null), run = defeat('fake_death');
+    expect(without.count('ui_death'), 0);
+    expect(run.count('ui_death_show'), 1);
+    expect(run.count('ui_death_hide'), 1);
+    // The scenes after it start once, in their order.
+    List<String> scenes(_Run r) => [
+      for (final c in r.chores)
+        if (c.startsWith('env_arenaWalls_battle')) c,
+    ];
+    expect(scenes(run), scenes(without).take(scenes(run).length));
+    expect(run.count('env_arenaWalls_battle_cs_cavalryRescues_1'), 1);
+    expect([...run.errors, ...without.errors], isEmpty);
+  }, skip: skip(arena));
+
+  test('Farmland lies under the wheat unless Ep104 is missing', () {
+    _Run village(String slice) => _play(
+      slice,
+      'SnowyVillage',
+      option: 'farmland',
+      until: 1.5,
+      ask: 'return tostring(AgentExists("obj_extraFarmland_14"))',
+    );
+    final run = village(arena), alone = village(_alone(arena));
+    expect([run.answer, alone.answer], ['true', 'false']);
+    expect([...run.errors, ...alone.errors], isEmpty);
+  }, skip: Platform.isWindows ? 'links need rights' : skip(arena));
+
+  final storm = convertedSlice('ep104_male', season: 's1');
+  test('Hold On to Reuben shows a struggle and leaves the scene its time', () {
+    _Run sacrifice(String? option) => _play(
+      storm,
+      'WitherstormInterior',
+      node: 'cs_reubensUltimateSacrifice',
+      option: option,
+      until: 18,
+      pilot: true,
+    );
+    final without = sacrifice(null), run = sacrifice('hold_reuben');
+    expect(without.count('ui_struggle'), 0);
+    expect(run.count('ui_struggle_mashShow'), 1);
+    expect(run.count('ui_struggle_mashFinish'), 0);
+    expect([
+      for (final c in run.chores)
+        if (!c.toLowerCase().contains('struggle')) c,
+    ], without.chores);
+    expect([...run.errors, ...without.errors], isEmpty);
+  }, skip: skip(storm));
+
+  final temple = convertedSlice('ep201_male', season: 's2');
+  group('More Buttons', () {
+    _Run escape(
+      String script, {
+      String? node,
+      int key = 0x57,
+      double from = 0,
+    }) => _play(
+      temple,
+      script,
+      command: "LogicSet('bEnteredSeaTempleInteriorCenter', true)",
+      node: node,
+      option: 'more_buttons',
+      until: from + 22,
+      held: {key: from},
+      pressed: {from + (key == 0x57 ? 5.6 : 3.1): key == 0x57 ? 0x45 : 0x51},
+    );
+
+    test('the run through the cave asks for three and ends without two', () {
+      final run = escape('CaveWonders', from: 33.6);
+      expect(run.count('ui_quicktimeEvent_promptShow'), 3);
+      expect(run.count('ui_quicktimeEvent_promptSucceed'), 1);
+      expect(run.count('ui_quicktimeEvent_promptFail'), 2);
+      expect(run.count('env_caveWonders_return_amb_runEnd'), 1);
+      expect(run.errors, isEmpty);
+    });
+
+    test('the swim out of the temple asks for three and ends without two', () {
+      final run = escape(
+        'SeaTempleInteriorCenter',
+        node: 'cs_escapeRouteOpens',
+        key: 0x53,
+        from: 26,
+      );
+      expect(run.count('ui_quicktimeEvent_promptShow'), 3);
+      expect(run.count('ui_quicktimeEvent_promptSucceed'), 1);
+      expect(run.count('ui_quicktimeEvent_promptFail'), 2);
+      expect(run.count('env_seaTempleInterior_escape_amb_avoidGrabWater'), 1);
+      expect(run.errors, isEmpty);
+    });
+  }, skip: skip(temple));
+
+  final ride = convertedSlice('ep202_male', season: 's2');
+  test('Wooden Button leaves the button of stone without Ep203', () {
+    _Run gallery(String slice) => _play(
+      slice,
+      'WonderlandRideB',
+      option: 'wooden_button',
+      until: 2,
+      ask: 'return ResourceGetName(AgentGetProperty("obj_button", "D3D Mesh"))',
+    );
+    final run = gallery(ride);
+    expect(run.answer, 'obj_buttonWood201.d3dmesh');
+    final alone = gallery(_alone(ride));
+    expect(alone.answer, 'obj_button201.d3dmesh');
+    expect([...run.errors, ...alone.errors], isEmpty);
+  }, skip: Platform.isWindows ? 'links need rights' : skip(ride));
+
+  final maze = convertedSlice('ep203_male', season: 's2');
+  group('Block Chips', () {
+    /// Expects chips in the air [from] seconds after the start and none when
+    /// they are [gone].
+    void flies(_Run Function(double until) play, double from, double gone) {
+      final during = play(from), after = play(gone);
+      expect([during.answer, after.answer], ['true', 'false']);
+      expect([...during.errors, ...after.errors], isEmpty);
+    }
+
+    String asked(String block) =>
+        'return tostring(AgentExists("obj_extraChip_${block}_1"))';
+
+    test('fly from a pane that Jesse breaks in the tower', () {
+      flies(
+        (until) => _play(
+          maze,
+          'PrisonMaze',
+          command: "LogicSet('bEnteredPrisonMaze', true)",
+          dialog: 'env_prisonMaze_tower.dlog',
+          node: 'cs_escape',
+          option: 'block_chips',
+          until: until,
+          pilot: true,
+          ask: asked('obj_buildingBreakablePrisonMaze06'),
+        ),
+        10.5,
+        11.5,
+      );
+    }, skip: skip(maze));
+
+    final mansion = convertedSlice('ep106_male', season: 's1');
+    test('fly from the sand in the parlor', () {
+      flies(
+        (until) => _play(
+          mansion,
+          'CreepyMansionGraveyard',
+          command:
+              "LogicSet('Debug - Dialog', 'env_creepyMansionGraveyard_parlor.dlog')",
+          node: 'cs_failDig',
+          option: 'block_chips',
+          until: until,
+          ask: asked('obj_blockSandGraveyardF'),
+        ),
+        5.2,
+        6,
+      );
+    }, skip: skip(mansion));
+  });
+
+  test('Maze Explosion throws stones and leaves the scene its time', () {
+    _Run explosion(String? option, double until) => _play(
+      maze,
+      'PrisonMaze',
+      node: 'amb_spiderCreeperAhead',
+      option: option,
+      until: until,
+      pilot: true,
+      ask:
+          'return tostring(AgentExists("obj_extraChip_obj_mazeWallPieceCapA_40"))'
+          ' .. " " .. tostring(AgentExists("fx_extraMazeDust"))',
+    );
+    final without = explosion(null, 20);
+    final during = explosion('maze_explosion', 11.5);
+    final after = explosion('maze_explosion', 20);
+    expect(
+      [without.answer, during.answer, after.answer],
+      ['false false', 'true true', 'false true'],
+    );
+    expect(after.chores, without.chores);
+    expect([...without.errors, ...during.errors, ...after.errors], isEmpty);
+  }, skip: skip(maze));
+
+  test(
+    'Dodge the Golem ends with a failed prompt and leaves the scene its time',
+    () {
+      _Run corner(String? option) => _play(
+        maze,
+        'PrisonMaze',
+        node: 'cs_lookStairs',
+        option: option,
+        until: 28,
+        pressed: {20: 0x41, 20.8: 0x44},
+      );
+      final without = corner(null), run = corner('golem');
+      expect(without.count('ui_quicktimeEvent_arrow'), 0);
+      expect(run.count('ui_quicktimeEvent_arrowShow'), 3);
+      expect(run.count('ui_quicktimeEvent_arrowSucceed'), 2);
+      expect(run.count('ui_quicktimeEvent_arrowFail'), 1);
+      expect(run.count('env_prisonMaze_fail'), 0);
+      expect(run.count('env_prisonMaze_cs_Exit_1'), 1);
+      expect([...run.errors, ...without.errors], isEmpty);
+    },
+    skip: skip(maze),
+  );
+}

@@ -1,0 +1,121 @@
+import core;
+import lectern;
+
+// The chart of an episode. chart.lua gives the places of the boxes and wires. The chapters stand below it as a strip of
+// pictures from the playthrough's own saves.
+widget root = Stack(children: [
+  SizedBoxExpand(child: Panel(color: 0xFF0C0C10, padding: [0.0])),
+  Center(child: Text(text: data.wait.text, style: "header")),
+  Positioned(start: 0, top: 104, end: 0, bottom: 338, child: Chart()),
+  Positioned(start: 0, top: 0, end: 0, child: Head()),
+  Positioned(start: 0, bottom: 180, end: 0, child: Strip()),
+  Positioned(start: 0, bottom: 0, end: 0, child: Foot()),
+]);
+
+widget Chart = PanZoom(
+  width: data.chart.width,
+  height: data.chart.height,
+  x: data.chart.x,
+  y: 450,
+  scale: 0.72,
+  minScale: data.chart.least,
+  maxScale: 2,
+  children: [
+    ...for b in data.bands:
+      Positioned(start: b.x, top: 0, child: Panel(
+        color: b.color,
+        width: b.width,
+        height: data.chart.height,
+        padding: [32, 20],
+        child: Stack(children: [
+          Zoomed(from: 0.4, child: Text(text: b.title, style: "header", scale: 1.1, color: b.ink)),
+          Zoomed(to: 0.4, child: SizedBox(width: b.room, height: 170, child: FittedBox(
+            fit: "scaleDown", alignment: { x: -1.0, y: -1.0 }, child: Text(text: b.title, style: "title", scale: 1.9, color: b.ink)))),
+        ]),
+      )),
+    ...for l in data.lines:
+      Line(x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, width: l.w, color: l.color),
+    ...for p in data.prompts:
+      Positioned(start: p.x, top: p.y, child: Zoomed(from: 0.4, child: Question(p: p))),
+    ...for n in data.nodes:
+      Positioned(start: n.x, top: n.y, child: Box(n: n)),
+    ...for r in data.notes:
+      Positioned(start: r.x, top: r.y, child: Zoomed(from: 0.4, child:
+        Text(text: r.text, style: "body", scale: 0.82, color: r.color, width: 400))),
+  ],
+);
+
+widget Head = Panel(color: 0xFF101014, height: 104, padding: [72, 0], child: Row(crossAxisAlignment: "center", children: [
+  Text(text: data.head.title, style: "title", scale: 0.8),
+  SizedBox(width: 32),
+  Text(text: data.head.sub, style: "label", scale: 0.8, color: 0xFFAAAAAA),
+  Spacer(),
+  Text(text: data.head.count, style: "label", scale: 0.8, color: 0xFFFFD866),
+]));
+
+widget Strip = Panel(color: 0xFF101014, height: 158, padding: [72, 10, 60, 0], child: Row(crossAxisAlignment: "start", children: [
+  ...for c in data.strip:
+    Chapter(c: c),
+]));
+
+widget Chapter = Padding(padding: [0, 0, 8, 0], child: Button(
+  width: data.film.cell,
+  height: 146,
+  color: args.c.color,
+  onPress: event "press" { item: args.c.id },
+  child: Column(mainAxisAlignment: "center", children: [
+    SizedBox(width: data.film.shot, height: data.film.tall, child: Stack(children: [
+      Center(child: Text(text: args.c.number, style: "header", scale: 0.9, color: args.c.ink)),
+      Picture(name: args.c.picture, width: data.film.shot, height: data.film.tall, fit: "cover"),
+    ])),
+    SizedBox(width: data.film.shot, height: 34, child: Center(child: Text(
+      text: args.c.title, style: "body", scale: 0.56, color: args.c.ink, align: "center", width: data.film.shot, maxLines: 2))),
+  ]),
+));
+
+widget Foot = Panel(color: 0xFF101014, height: 180, padding: [72, 10, 72, 22], child: Row(
+  crossAxisAlignment: "center",
+  children: [
+    Shot(name: data.pick.picture),
+    Column(crossAxisAlignment: "start", mainAxisAlignment: "center", children: [
+      Text(text: data.pick.title, style: "header", scale: 0.9),
+      SizedBox(height: 6),
+      Text(text: data.pick.line, style: "body", scale: 0.88),
+      SizedBox(height: 4),
+      Text(text: data.pick.later, style: "body", scale: 0.88, color: 0xFFFFB347),
+    ]),
+    Spacer(),
+    Legend(entries: [
+      { label: "Play From Here", input: "press" },
+      { label: "Zoom", input: "zoom" },
+      { label: "Back", input: "back" },
+    ]),
+  ],
+));
+
+widget Shot = switch args.name {
+  "": SizedBoxShrink(),
+  default: Padding(padding: [0, 0, 32, 0], child: Picture(name: args.name, width: 256, height: 144, fit: "cover")),
+};
+
+widget Question = SizedBox(width: 400, height: 172, child: Column(
+  crossAxisAlignment: "start",
+  mainAxisAlignment: "end",
+  children: [
+    Text(text: args.p.who, style: "label", scale: 0.7, color: args.p.color),
+    Text(text: args.p.text, style: "body", scale: 0.88, width: 400, maxLines: 4),
+  ],
+));
+
+widget Box = Button(
+  width: 340,
+  height: 60,
+  autofocus: args.n.focus,
+  color: args.n.color,
+  onPress: event "press" { item: args.n.id },
+  onSelect: event "select" { item: args.n.id },
+  child: Zoomed(from: 0.4, child: Center(child: SizedBox(width: 296, height: 32, child: FittedBox(
+    fit: "scaleDown",
+    child: Text(text: args.n.label, style: "label", scale: 0.82, color: args.n.ink),
+  )))),
+);

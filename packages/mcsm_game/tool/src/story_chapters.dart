@@ -1,4 +1,4 @@
-// The chapter files of the flowchart (mods/examples/flowchart/story), read
+// The chapter files of the flowchart (mods/flowchart/story), read
 // for the tool that makes their first version and for their test, with the
 // sources of an episode's order: its prepared points, the dialogs of their
 // scenes and the save logs of recorded runs.

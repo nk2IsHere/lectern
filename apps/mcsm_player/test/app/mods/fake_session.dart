@@ -22,6 +22,15 @@ final class FakeControls implements ScriptControls {
 
   void Function()? leave;
   @override
+  bool pauseAt(String screen) {
+    pausedAt = screen;
+    return true;
+  }
+
+  /// The screen of the last [pauseAt].
+  String? pausedAt;
+
+  @override
   bool askToLeave(void Function() onYes) {
     leave = onYes;
     return true;

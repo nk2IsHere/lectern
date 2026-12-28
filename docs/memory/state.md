@@ -38,12 +38,15 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - **0.6.0** is a draft release that the owner keeps unpublished for now, on the workstation and the Mac (tag `v0.6.0`, game folder format 7, engine prismarine18, prismarine pin 69f3e2f). Its corpus was 32 of 32 runs the same. It brings the mods that players add: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The open checks are in [player](../areas/player.md) "Open items".
-- Two mods come with Lectern beside the look and the UI, on main and in no release. **Original Game Fixes** (`mods/fixes`,
+- Four mods come with Lectern beside the look and the UI, on main and in no release. **Original Game Fixes** (`mods/fixes`,
   on by default) corrects more than eighty faults of the shipped games: jumps and snaps, sounds and lines that were cut or
   never played, prompts and verbs outside of the frame, clouds, glass and shadows. Seven rules in the engine and records in
   `chores.yml` do it, and with the mod off every run is the shipped one. **Story Mode Extras** (`mods/extras`, off by
   default) has nine wishes of the owner, a switch for each ([runtime](../areas/runtime.md), [quirks](../quirks/README.md)).
   The autopilot played the new games of both seasons and 25 fights and chases with and without the first one.
+  The **Flowchart** (`mods/flowchart`) and the **Dialog Log** (`mods/dialog_log`), both on by default, are the former
+  examples ([design](../superpowers/specs/2026-12-22-story-mods-design.md)). The store keeps every save for them, so a
+  choice plays again in a copy of the playthrough.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
@@ -55,7 +58,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The experiment with Dart modules and the open checks ([player](../areas/player.md) "Not checked") are left of them. The flowchart and the dialog log ([design](../superpowers/specs/2026-12-22-story-mods-design.md)) are built as example mods and wait for the owner's try. Next is the Vibrant Visuals look by its [design](../superpowers/specs/2026-12-22-vibrant-visuals-design.md).
+- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The experiment with Dart modules and the open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).

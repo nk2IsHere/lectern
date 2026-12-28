@@ -666,6 +666,22 @@ String? sliceSpelling(String slice, String rel) {
   return null;
 }
 
+// alloc-cold: once per name that the slice lacks.
+/// Whether a mod borrows the file [rel] for [slice] and the game folder has
+/// the episode with it.
+bool sliceBorrows(String slice, String rel) {
+  final o = SliceOverlays.of(slice);
+  final path = rel.toLowerCase();
+  for (final l in o._layers) {
+    if (l.place != _Place.lent || !l.only!.contains(path)) continue;
+    final pk = l.packed;
+    if ((pk == null ? _byCaseIn(o, l, rel) : pk.spelling(rel)) != null) {
+      return true;
+    }
+  }
+  return false;
+}
+
 final _folderNames = <String, Map<String, String>>{};
 
 // alloc-cold: once per folder that a name missed in.

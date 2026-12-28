@@ -52,9 +52,17 @@ void main() {
     for (final s in ['s1', 's2']) {
       write('game/$s/metadata.yml', '');
     }
-    expect(await check('${mcsmRepo()}/mods/examples/dialog_log'), (
+    // An author's copy of a mod of ours has a name of its own.
+    final ours = Directory('${mcsmRepo()}/mods/dialog_log');
+    for (final f in ours.listSync(recursive: true).whereType<File>()) {
+      write(
+        'my_log/${slashed(f.path).split('/mods/dialog_log/').last}',
+        f.readAsStringSync(),
+      );
+    }
+    expect(await check('$root/my_log'), (
       0,
-      'dialog_log: Dialog Log 2.0 passes every check\n',
+      'my_log: Dialog Log 3.0 passes every check\n',
     ));
     expect(await check('${mcsmRepo()}/mods/examples/play_time'), (
       0,

@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
-import 'package:prismarine_ui/prismarine_ui.dart';
 import 'package:test/test.dart';
 
 import 'plain_game.dart';
@@ -47,7 +46,7 @@ void main() {
 
   void example() {
     const id = 'dialog_log';
-    final from = Directory('$repo/mods/examples/$id');
+    final from = Directory('$repo/mods/$id');
     for (final e in from.listSync(recursive: true).whereType<File>()) {
       write(
         id,
@@ -142,15 +141,20 @@ tell("note")
     write('two', 'init.lua', teller);
     write('two', 'player.lua', '');
     PlayerMods.add('two', on: true);
-    final sent = <int, List<Object?>>{};
+    final sent = <int, List<Object?>>{}, out = <int, List<Object?>>{};
     final g = play(
       'branch-1',
       each: (g) {
-        final item = g.prismUi!.model.screens['player_mods']?.items['#events'];
-        for (final v in item?.values.values ?? const <Object?>[]) {
-          if (v is String) {
-            final e = jsonDecode(v) as List;
-            sent[e[0] as int] = e.sublist(1);
+        final items = g.prismUi!.model.screens['player_mods']?.items;
+        for (final (item, into) in [
+          ('#events', sent),
+          ('dialog_log#out', out),
+        ]) {
+          for (final v in items?[item]?.values.values ?? const <Object?>[]) {
+            if (v is String) {
+              final e = jsonDecode(v) as List;
+              into[e[0] as int] = e.sublist(1);
+            }
           }
         }
       },
@@ -187,41 +191,23 @@ tell("note")
     );
     expect((sent[5]![1]! as Map)['note'], 'They will remember that.');
 
-    // The game made its Lua anew at the end, and the log has all of it.
-    g.prismUi!.post(UiEvent('player_mods', 'dialog_log#pause0', 'press'));
-    ticks(g, 2);
-    expect(errors(), isEmpty);
-    final m = g.prismUi!.model;
-    Object? at(int n, String key) =>
-        m.get('dialog_log.main', 'entries#$n', key);
-    final entries = m.screens['dialog_log.main']!.items.keys
-        .where((k) => k.startsWith('entries#'))
-        .length;
-    expect(at(entries, 'kind'), 'scene');
-    expect(at(entries, 'text'), 'Order Hall Treasure Room');
-    expect(at(entries - 1, 'who'), 'Lukas');
-    expect(at(entries - 1, 'color'), matches(RegExp(r'^#[0-9a-f]{6}$')));
-    final stops = [
-      for (var i = 1; i <= 4; i++)
-        (m.get('dialog_log.main', 'choices#$i', 'at')! as double).toInt(),
+    // The dialog log's script sends the lines and the number of the save.
+    final told = [
+      for (final n in out.keys.toList()..sort())
+        (out[n]![0]! as String, out[n]![1]),
     ];
-    expect(stops, orderedEquals([...stops]..sort()));
-    for (final n in stops) {
-      expect(at(n, 'kind'), 'choice');
-      expect(at(n, 'o4'), '...');
-      expect(at(n, 's4'), 'other');
-    }
-    expect(at(stops.first, 'note'), 'They will remember that.');
-    expect(at(stops[1], 'note'), '');
-    // A speaker's second line in a row has no name.
-    final again = [
-      for (var i = 1; i < entries; i++)
-        if (at(i, 'kind') == 'line' && at(i, 'who') == null) i,
+    expect(told.where((m) => m.$1 == 'save').first.$2, 0);
+    final dialog = [
+      for (final (name, value) in told)
+        if (name == 'line') value! as Map,
     ];
-    expect(again, isNotEmpty);
-    for (final i in again) {
-      expect(at(i, 'color'), at(i + 1, 'color'));
-    }
+    expect(dialog.first['place'], 'Order Hall Treasure Room');
+    expect(dialog.first['who'], 'Lukas');
+    expect(dialog, everyElement(containsPair('text', isNotEmpty)));
+    expect(
+      dialog,
+      everyElement(containsPair('color', matches(RegExp(r'^#[0-9a-f]{6}$')))),
+    );
   }, skip: skip);
 
   test('the option that the time runs out on', () {

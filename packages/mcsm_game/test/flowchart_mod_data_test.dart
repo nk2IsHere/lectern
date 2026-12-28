@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// The episode of the chart, another one for a trial.
 final _episode = Platform.environment['FLOW_EPISODE'] ?? 'ep201';
 final _slice = convertedSlice(_episode, season: 's${_episode[2]}');
-const _mod = '../../mods/examples/flowchart';
+const _mod = '../../mods/flowchart';
 
 /// The chapters of the chart, or those of another file for a trial.
 final _chapters =
@@ -59,7 +59,7 @@ final class _Mod {
       inputs[luaText(L.checkString(1))] = L.arg(2)! as LuaFunction;
       return 0;
     });
-    for (final name in ['MenuEntry', 'PauseEntry', 'On', 'Points']) {
+    for (final name in ['MenuEntry', 'PauseEntry', 'On', 'Points', 'Log']) {
       fn(name, (_) => 0);
     }
     fn('Open', (L) {
@@ -67,7 +67,7 @@ final class _Mod {
       return 0;
     });
     fn('IsOpen', (L) => give(L, open.contains(luaText(L.checkString(1)))));
-    fn('Session', (L) => give(L, null));
+    fn('Session', (L) => give(L, session));
     fn('SetItem', (L) {
       final item = items.putIfAbsent(
         '${luaText(L.checkString(1))}.${luaText(L.checkString(2))}',
@@ -110,6 +110,7 @@ final class _Mod {
             'speaker': c.speaker,
             'color': c.color,
             'question': c.question,
+            'save': save,
             'taken': switch (taken[c.id]) {
               final n? => n + 1,
               _ => null,
@@ -135,8 +136,10 @@ final class _Mod {
       return give(L, story.carried[parseHex64(node)] ?? const []);
     });
     fn('Start', (L) {
+      if (refusal case final why?) L.luaError('Player.Start: $why');
       final t = L.arg(1)! as LuaTable;
-      started.add((t.get(luaString('point'))! as double).toInt());
+      double? of(String key) => t.get(luaString(key)) as double?;
+      started.add((of('copy')?.toInt(), of('point')?.toInt()));
       return 0;
     });
     vm.call(_load(file('player.lua'), 'player.lua'), [player]);
@@ -151,7 +154,16 @@ final class _Mod {
   final inputs = <String, LuaFunction>{};
   final items = <String, Map<String, Object?>>{};
   final open = <String>{};
-  final started = <int>[];
+
+  /// The save before each choice, and the reason why no start goes on.
+  int? save;
+  String? refusal;
+
+  /// The running episode, or null in the main menu.
+  Map<String, Object?>? session;
+
+  /// The `copy` and the `point` of each start.
+  final started = <(int?, int?)>[];
 
   final vm = LuaVm(
     config: LuaProfile.minecraft2,
@@ -249,5 +261,43 @@ void main() {
         '${m.rows('nodes').length} boxes, ${m.rows('lines').length} wires',
       );
     }
+  });
+
+  test('Play From Here starts at the second press, from the save before the '
+      'choice or without one from the place of the chapter, and says why a '
+      'start does not go on', () {
+    final m = _Mod(
+      story,
+      StoryRun({'env_orderHallTreasureRoom_intro#c436d06c48a41671': 1}, {}),
+    )..save = 12;
+    m.vm.meters.defaultLimit = 1000000;
+    Object? text(String key) => m.items['chart.pick']![key];
+    void open() => m
+      ..event('episodes', '', 'open')
+      ..event('episodes', 'rows#1', 'e1');
+    open();
+    m.event('chart', 'nodes#1', 'press');
+    expect(m.started, isEmpty);
+    m.event('chart', 'nodes#1', 'press');
+    expect(m.started, [(12, null)]);
+    m.save = null;
+    open();
+    m
+      ..event('chart', 'nodes#1', 'press')
+      ..event('chart', 'nodes#1', 'press');
+    expect(m.started.last.$1, isNull);
+    expect(m.started.last.$2, isNotNull);
+    // In play Lectern asks itself.
+    m
+      ..session = {'episode': _episode, 'playthrough': 'saveslot1.bundle'}
+      ..event('chart', 'nodes#2', 'press');
+    expect(m.started, hasLength(3));
+    m.session = null;
+    m
+      ..refusal = 'the episode cannot be played as it is'
+      ..event('chart', 'nodes#1', 'press')
+      ..event('chart', 'nodes#1', 'press');
+    expect(m.started, hasLength(3));
+    expect(text('line'), 'The episode cannot be played as it is.');
   });
 }

@@ -114,40 +114,230 @@ void main() {
     expect(run('set("charged_creepers", false) show()'), ['1.5 -1']);
   });
 
-  test('a block of the wall in Ride C leaves chips as it breaks', () {
+  test('the button of Ride B is of wood while its option is on', () {
     h.run('''
-      agents, hidden = {}, {}
-      for c in ("ABCDEFGHIJKLMN"):gmatch(".") do agents["obj_ironBreakable" .. c .. "RideC"] = {} end
+      props, exists = {}, false
+      function AgentExists() return true end
+      function ResourceExists(n) return exists and n == "obj_buttonWood201.d3dmesh" end
+      function AgentGetTransientProperties() return props end
+      function PropertyIsLocal(p, k) return p[k] ~= nil end
+      function PropertySet(p, k, v) p[k] = v end
+      function PropertyRemove(p, k) p[k] = nil end
+      function show() tick() rec(props["D3D Mesh"]) end
+    ''');
+    extra('s2/scripts/WonderlandRideB.lua');
+    expect(
+      run(
+        'show() options.wooden_button = true show() exists = true show() '
+        'options.wooden_button = false show()',
+      ),
+      // A game folder without Ep203 has no wooden button.
+      ['nil', 'nil', 'obj_buttonWood201.d3dmesh', 'nil'],
+    );
+  });
+
+  group('chips', () {
+    setUp(() {
+      h.run('''
+        local vector = {}
+        function Vector(x, y, z) return setmetatable({ x = x, y = y, z = z }, vector) end
+        function vector.__add(a, b) return Vector(a.x + b.x, a.y + b.y, a.z + b.z) end
+        function vector.__sub(a, b) return Vector(a.x - b.x, a.y - b.y, a.z - b.z) end
+        function vector.__mul(a, k) return Vector(a.x * k, a.y * k, a.z * k) end
+        unpack = table.unpack
+        agents, time, waits = {}, 0, {}
+        function block(n)
+          agents[n] = { pos = Vector(0, 5, 0), ["Extents Min"] = Vector(-0.5, 0, -0.5), ["Extents Max"] = Vector(0.5, 1, 0.5) }
+        end
+        function AgentExists(n) return agents[n] ~= nil end
+        function AgentFind(n) return n end
+        function AgentGetName(n) return n end
+        function AgentGetProperty(n, k) return agents[n][k] end
+        function AgentSetProperty(n, k, v) agents[n][k] = v end
+        function AgentHide(n, v) agents[n].hidden = v end
+        function AgentIsHidden(n) return agents[n].hidden == true end
+        function AgentGetWorldRot() return Vector(0, 0, 0) end
+        function AgentSetWorldRot() end
+        function AgentSetWorldPos(n, pos) agents[n].pos = pos end
+        function AgentLocalToWorld(n, at) return agents[n].pos + at end
+        function AgentDuplicate(n, of)
+          agents[n] = { pos = agents[of].pos, of = of, hidden = agents[of].hidden }
+          return n
+        end
+        function AgentDestroy(n) agents[n] = nil end
+        function GetFrameTime() return 0.05 end
+        -- Threads that go on by a frame at each call of `frame`.
+        local threads = {}
+        function ThreadStart(f, ...)
+          local thread = coroutine.create(f)
+          threads[#threads + 1] = thread
+          assert(coroutine.resume(thread, ...))
+        end
+        function WaitForNextFrame() coroutine.yield() end
+        function frame()
+          time = time + 0.05
+          for _, thread in ipairs({ table.unpack(threads) }) do
+            if coroutine.status(thread) == "suspended" then assert(coroutine.resume(thread)) end
+          end
+          tick()
+        end
+        -- The number of chips of a block, the lowest place of one and the mesh.
+        function show(of)
+          local count, low, mesh = 0, 9, nil
+          for _, a in pairs(agents) do
+            if a.of == of then count, low, mesh = count + 1, math.min(low, a.pos.y), a["D3D Mesh"] end
+          end
+          rec(count, count > 0 and low >= 5, mesh)
+        end
+      ''');
+    });
+
+    test('of a wall fall as Jesse breaks a block', () {
+      h.run('''
+        wall = {}
+        for c in ("ABCDEFGHIJKLMN"):gmatch(".") do
+          wall[#wall + 1] = "obj_ironBreakable" .. c .. "RideC"
+          block(wall[#wall])
+        end
+        function hide(first, last, v) for i = first, last do agents[wall[i]].hidden = v end end
+        function see() show(wall[1]) show(wall[2]) end
+      ''');
+      extra('s2/scripts/WonderlandRideC.lua');
+      const none = '0 false nil';
+      expect(run('frame() hide(1, 1, true) frame() hide(1, 1, false) see()'), [
+        none,
+        none,
+      ]);
+      expect(
+        run(
+          'options.block_chips = true frame() hide(1, 1, true) frame() see() '
+          'for i = 1, 11 do frame() end see() for i = 1, 9 do frame() end see()',
+        ),
+        ['12 true nil', none, '8 false nil', none, none, none],
+      );
+      // The struggle runs backwards, and the block breaks again.
+      expect(run('hide(1, 1, false) frame() hide(1, 1, true) frame() see()'), [
+        '12 true nil',
+        none,
+      ]);
+      // The scene cuts, and the whole wall is gone.
+      expect(
+        run('for i = 1, 20 do frame() end hide(1, 14, true) frame() see()'),
+        [none, none],
+      );
+    });
+
+    test('stand in no line', () {
+      // Two values that go together have a correlation of 1 or -1.
+      expect(
+        run('''
+          local spread, primes = Mod.Require("chips.lua").spread, { 2, 3, 5, 7, 11, 13, 17 }
+          local most = 0
+          for i = 1, #primes do
+            for j = i + 1, #primes do
+              local ab, aa, bb = 0, 0, 0
+              for n = 1, 12 do
+                local a, b = spread(n, primes[i]) - 0.5, spread(n, primes[j]) - 0.5
+                ab, aa, bb = ab + a * b, aa + a * a, bb + b * b
+              end
+              most = math.max(most, math.abs(ab) / math.sqrt(aa * bb))
+            end
+          end
+          rec(most < 0.8)
+        '''),
+        ['true'],
+      );
+    });
+
+    test('of a scene come at their times', () {
+      h.run('''
+        block("sand") block("painting")
+        function ResourceGetName(v) return v end
+        function DlgExchangeGetChore() return "a.chore" end
+        function DlgIsRunning() return time < 1 end
+        function DlgGetCurPlaybackController() return "controller" end
+        function ControllerGetChore() return "a.chore" end
+        function ControllerGetTime() return time end
+        Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+        Mod.Require("chips.lua").scenes({ ["a.chore"] = {
+          { 0.1, "sand" }, { 0.2, "painting", Mod.Require("chips.lua").kind({ count = 4, mesh = "wood" }) }, { 9, "sand" } } })
+        function see() show("sand") show("painting") end
+      ''');
+      expect(run('begin() frame() frame() frame() see()'), [
+        for (var i = 0; i < 2; i++) '0 false nil',
+      ]);
+      expect(
+        run(
+          'time, options.block_chips = 0, true begin() frame() see() frame() '
+          'frame() see() frame() frame() see() for i = 1, 30 do frame() end see()',
+        ),
+        [
+          '0 false nil', '0 false nil', //
+          '12 true nil', '0 false nil',
+          '12 false nil', '4 true wood',
+          '0 false nil', '0 false nil',
+        ],
+      );
+    });
+  });
+
+  test('the stand of the headset sounds while its option is on', () {
+    h.run('''
+      local waiting
+      scene = "env_labMesaInterior_use_pressurePlate_3.chore"
+      function ResourceGetName(v) return v end
+      function DlgExchangeGetChore() return scene end
+      function DlgIsRunning() return time < 6.3 end
+      function DlgGetCurPlaybackController() return "controller" end
+      function ControllerGetChore() return scene end
+      function ControllerGetTime() return time end
+      function WaitForNextFrame() time = time + 0.25 end
+      function ThreadStart(f, ...) f(...) end
+      function SoundPlayEventByName(name) rec(time, name:match("[^/]*\$")) end
+      Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+    ''');
+    extra('s1/scripts/LabMesaInterior.lua');
+    expect(run('time = 0 begin()'), isEmpty);
+    // The dialog goes on before the last of the three.
+    expect(run('options.headset_sounds, time = true, 0 begin()'), [
+      '4.75 sfx_headset_piston_hvy_swtnr_01',
+      '6 sfx_headset_piston_lite_swtnr_01',
+    ]);
+  });
+
+  test('the plot of wheat is farmland while its option is on', () {
+    h.run('''
+      agents, exists = {}, false
       function AgentExists(n) return agents[n] ~= nil end
-      function AgentFind(n) return n end
-      function AgentGetWorldPos(n) return "at " .. n end
-      function AgentIsHidden(n) return hidden[n] == true end
-      function AgentCreate(n, prop, pos) agents[n] = { pos = pos } end
-      function AgentSetProperty(n, k, v) agents[n][k] = v end
-      function Vector() end
+      function ResourceExists(n) return exists and n == "tile_dirtFarmlandA.d3dtx" end
+      function AgentDuplicate(n) agents[n] = {} end
+      function AgentDestroy(n) agents[n] = nil end
+      function AgentSetProperty() end
+      function AgentSetWorldRot() end
+      function AgentHide() end
+      function AgentSetWorldPos(n, at) agents[n].at = at end
+      function ShaderOverrideAllTextures(n, texture) agents[n].texture = texture end
+      function Vector(x, y, z) return { x = x, y = y, z = z } end
       function show()
         tick()
-        local a, b = agents.fx_extraChipsA or {}, agents.fx_extraChipsB or {}
-        rec(a.pos, a["Emitter - Enabled"], b["Emitter - Enabled"])
+        local count, a = -1, nil
+        for _ in pairs(agents) do count = count + 1 end
+        a = agents.obj_extraFarmland_14 or { at = {} }
+        rec(count, a.at.x, a.at.z, a.texture)
       end
-      function hide(v) hidden.obj_ironBreakableARideC = v end
     ''');
-    extra('s2/scripts/WonderlandRideC.lua');
-    expect(run('show() hide(true) show() hide(false)'), [
-      'nil nil nil',
-      'nil nil nil',
-    ]);
-    const at = 'at obj_ironBreakableARideC';
-    expect(run('options.iron_chips = true show() hide(true) show() show()'), [
-      '$at nil nil',
-      '$at true nil',
-      '$at true nil',
-    ]);
-    // The struggle runs backwards, and the block breaks again.
-    expect(run('hide(false) show() hide(true) show()'), [
-      '$at false nil',
-      '$at true nil',
-    ]);
+    extra('s1/scripts/SnowyVillage.lua');
+    const none = '0 nil nil nil';
+    expect(
+      run('''
+        options.farmland = true tick()
+        agents.obj_stalksWheatA = {} show()
+        exists = true show()
+        options.farmland = false show()
+      '''),
+      // Before the scene opens, a game folder without Ep104 and one with it.
+      [none, '15 46.5 -11.5 tile_dirtFarmlandA.d3dtx', none],
+    );
   });
 
   test('the inventory of Beacon Town shows the pickaxe and the sword', () {

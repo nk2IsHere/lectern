@@ -103,7 +103,7 @@ void main() {
   testWidgets('the dialog log', (t) async {
     final kit = await loadKit(t, root);
     final text = File(
-      '${mcsmRepo()}/mods/examples/dialog_log/screens/main.rfwtxt',
+      '${mcsmRepo()}/mods/dialog_log/screens/main.rfwtxt',
     ).readAsStringSync();
     final mods = await loadMod(t, 'log', {'screens/main.rfwtxt': text});
     const olivia = '#f7776d', lukas = '#bcb5e6', jesse = '#ffffff';

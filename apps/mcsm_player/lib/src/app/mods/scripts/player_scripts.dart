@@ -105,6 +105,10 @@ abstract interface class ScriptControls {
   /// calls [onYes] for OK. Returns false when the menu cannot open.
   bool askToLeave(void Function() onYes);
 
+  /// Opens the pause menu at the row with the screen [screen], after which the
+  /// game goes on. Returns false when the menu cannot open.
+  bool pauseAt(String screen);
+
   /// Moves the drawn camera, null for the game's own.
   void camera(CameraShift? shift);
 
@@ -580,6 +584,14 @@ final class PlayerScripts {
   void quit() {
     if (_session case final s?) closed(s);
     flush();
+  }
+
+  /// A playthrough was copied, as [copy] says: its `episode`, the playthrough
+  /// `from`, the new one `to` and the number of the `save`.
+  void copied(Map<String, Object?> copy) {
+    late final Object? facts;
+    _apart(() => facts = luaOfJson(copy));
+    _emit('copied', [facts], long: true);
   }
 
   /// The episode of the session ended and [next] is to come.
