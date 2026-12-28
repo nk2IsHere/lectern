@@ -112,7 +112,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`). A fade out keeps its own way. A clip without a place of its own has the origin as its place,
-    so it pulls nobody there from more than 3 m away.
+    so it pulls nobody there from more than 3 m away. Cameras keep their fades, with which a walking camera blends the
+    places that it follows the player from.
   - `giveLinesTheirRecordings` (`model/line_fixes.dart`) gives a voice line the time of its recording when the game would
     cut more than 0.5 s of it off and the chore was timed for all of a shorter one. These are 160 lines, most of them of
     the male Jesse in S1 and of the Admin in Ep202, whose effect rings out 0.6 s later. The lips, the subtitle and the

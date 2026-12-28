@@ -63,7 +63,11 @@ extension _WorldMovers on AgentWorld {
     if (s?.mover case final m?) {
       final w = s!.moverWeight;
       final whole = w >= 0.99999;
-      final far = !whole && w > 0 && _glides(xt, m.translation);
+      final far =
+          !whole &&
+          w > 0 &&
+          _glides(xt, m.translation) &&
+          slice.agent(agent)?.kind != 'camera';
       final placeless = far && _isOrigin(m.translation);
       final fadesIn = w > before || far && _glides(r.moverPlace, m.translation);
       if (slice.fixes) r.moverPlace.setFrom(m.translation);
@@ -110,7 +114,8 @@ extension _WorldMovers on AgentWorld {
   /// Game Fixes it stands there at once
   /// (docs/quirks/Q-ep107-townsperson-mover-glide.md). A fade out keeps its
   /// own way, which follows a place that moves fast. Its weight falls and its
-  /// place does not jump.
+  /// place does not jump. A camera keeps its way too, as the weights of its
+  /// chores blend the places from which it follows the player.
   bool _glides(Vector3 from, Vector3 to) {
     if (!slice.fixes) return false;
     final x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;

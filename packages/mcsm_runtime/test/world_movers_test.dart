@@ -54,6 +54,7 @@ void main() {
     fx.json('manifest.json', {
       'agents': [
         {'name': 'adv_x.scene', 'kind': 'scene', 'skeleton': null},
+        {'name': 'cam', 'kind': 'camera', 'skeleton': null},
         {
           'name': 'sword',
           'kind': 'mesh',
@@ -130,18 +131,24 @@ void main() {
       0,
       null,
     );
-    Vector3 after(List<AgentState> frames, {required bool fixes}) {
+    Vector3 after(
+      List<AgentState> frames, {
+      required bool fixes,
+      String agent = 'sword',
+    }) {
       final world = AgentWorld(SliceIndex(fx.path, fixes: fixes));
       for (final s in frames) {
-        world.update({'sword': s}, noProps, dt: 1 / 30);
+        world.update({agent: s}, noProps, dt: 1 / 30);
       }
-      return world.local('sword').translation;
+      return world.local(agent).translation;
     }
 
     final farIn = [at(20, 5, 0.25)];
     expect(after(farIn, fixes: false), Vector3(5, 0, 5));
     expect(after(farIn, fixes: true), Vector3(20, 0, 5));
     expect(after([at(2, 5, 0.25)], fixes: true), Vector3(0.5, 0, 5));
+    // The weights of a walking camera's chores blend its places.
+    expect(after(farIn, fixes: true, agent: 'cam'), Vector3(5, 0, 1.25));
     // The origin is the place of a clip that has none. It moves nobody.
     expect(after([at(0, 0, 0.25)], fixes: false), Vector3(0, 0, 3.75));
     expect(after([at(0, 0, 0.25)], fixes: true), Vector3(0, 0, 5));
