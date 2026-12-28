@@ -212,6 +212,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     Ep201. They show over the walk with the game's own drawing, as the mode of a quick time event would take the held
     direction away. Without an answer Jesse stands for a moment at a place where the game lets the player stop. A player
     who holds the direction alone still arrives before the game's time is over, 2.6 s in the swim and 9 s in the run.
+  - `golem.lua` gives the end of Ep203's maze, where Big Hank corners Jesse, prompts of the game's own quick time event.
+    Each answer brings another direction until he strikes. The strike fails the last one, and the number of failures, by
+    which the game makes prompts easier, stays as it was.
+  - `s2/scripts/WonderlandRideB.lua` gives the button that starts the shooting gallery of Ep202 the mesh of the wooden
+    one from Ep203, which `ep202/borrow.yml` lets the episode read. In a game folder without Ep203 `ResourceExists` does
+    not know the mesh and the button stays of stone.
 - The Flowchart (`mods/flowchart`) and the Dialog Log (`mods/dialog_log`) also come with Lectern and are on until the
   player turns them off. Both run beside the game as player scripts and change nothing in it
   ([design](../superpowers/specs/2026-12-22-story-mods-design.md)):
@@ -219,12 +225,6 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `packages/mcsm_game/test/story_chapters_data_test.dart` checks the chapters against the save logs of the computer.
   - The log keeps the last 400 entries of each of the last eight playthroughs, with the numbers of the saves between
     them. As the game starts from an earlier save, the entries after that save go.
-  - `golem.lua` gives the end of Ep203's maze, where Big Hank corners Jesse, prompts of the game's own quick time event.
-    Each answer brings another direction until he strikes. The strike fails the last one, and the number of failures, by
-    which the game makes prompts easier, stays as it was.
-  - `s2/scripts/WonderlandRideB.lua` gives the button that starts the shooting gallery of Ep202 the mesh of the wooden
-    one from Ep203, which `ep202/borrow.yml` lets the episode read. In a game folder without Ep203 `ResourceExists` does
-    not know the mesh and the button stays of stone.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
