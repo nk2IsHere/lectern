@@ -158,13 +158,20 @@ class RenderGate {
     }
   }
 
-  /// Whether the next frame of the hold may follow at once.
-  bool get hurries => quick && sameScene && !drawn && delayTime <= 1e-4;
+  /// Whether the next frame of the hold may follow at once. A script can hold
+  /// the frame for as long as it waits for something, up to 0.7 s in Ep101. The
+  /// game's clock would run away from the sounds, which play on in real time.
+  bool get hurries =>
+      quick &&
+      sameScene &&
+      !drawn &&
+      delayTime <= 1e-4 &&
+      waited < (mostQuick - 0.5) * quickStep;
 
   /// The length of a frame that follows at once, in seconds.
   static const quickStep = 0.001;
 
-  /// The most frames that follow at once.
+  /// The most frames of a hold that follow at once.
   static const mostQuick = 12;
 
   /// `RenderIsRendering` is false: this frame's draw is skipped.
