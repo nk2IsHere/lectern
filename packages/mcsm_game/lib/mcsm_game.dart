@@ -68,6 +68,7 @@ export 'src/scenes/schedule.dart';
 export 'src/scenes/script_scenes.dart';
 export 'src/scenes/season.dart';
 export 'src/session/session.dart';
+export 'src/session/quick_cuts.dart';
 export 'src/session/session_flow_host.dart';
 export 'src/sim/enlighten_draw.dart' show enlightenReadBack;
 export 'src/sim/event_ring.dart' show EventRingReader, FrameEventsAt;

@@ -77,10 +77,54 @@ class RenderGate {
   /// time; above 60 fps a master-cut gap would show [ORACLE ep105
   /// amb_killZombieOlivia_1]. At 60 fps or less the frame count decides.
   void hold(int n) {
-    if (n > delay) delay = n;
-    final t = n / 60;
+    // A hold that follows another one goes on as that one does.
+    if (!held && drawn) quick = sameScene;
+    final frames = quick && n > quickFrames ? quickFrames : n;
+    if (frames > delay) delay = frames;
+    final t = quick ? lateSwitch!() : n / 60;
     if (t > delayTime) delayTime = t;
   }
+
+  /// With the mod Original Game Fixes and its option for quick cuts, gives the
+  /// game seconds until the last switch of the playing chores that belongs to
+  /// the cut and comes late, 0 for none.
+  double Function()? lateSwitch;
+
+  /// Whether the scene that shows is the one of the last frame. False without
+  /// quick cuts.
+  bool sameScene = false;
+
+  /// Begins a frame of the game.
+  void begun() {
+    if (lateSwitch != null) sameScene = true;
+  }
+
+  /// Whether the hold counts frames alone. The player then runs these frames at
+  /// once ([quickStep]), and the new shot shows after one frame at any rate.
+  bool quick = false;
+
+  /// The most frames that a quick hold asks for. The game's four are there for
+  /// its scripts, which need one to find the cut and one for the lights.
+  static int quickFrames = 2;
+
+  /// Ends a frame of the game, whose bottom scene is the one of the frame
+  /// before with [same]. A hold in another scene lasts its time in seconds
+  /// too.
+  void ended({required bool same}) {
+    drawn = !held;
+    sameScene = lateSwitch != null && same;
+    if (quick && !same && delay / 60 > delayTime) delayTime = delay / 60;
+    if (drawn || !same) quick = false;
+  }
+
+  /// Whether the next frame of the hold may follow at once.
+  bool get hurries => quick && sameScene && !drawn && delayTime <= 1e-4;
+
+  /// The length of a frame that follows at once, in seconds.
+  static const quickStep = 0.001;
+
+  /// The most frames that follow at once.
+  static const mostQuick = 12;
 
   /// `RenderIsRendering` is false: this frame's draw is skipped.
   bool get held => delay > 0 || delayTime > 1e-4;

@@ -30,9 +30,10 @@ part 'slice_types.dart';
 /// A converted slice on disk (`mcsm slice` output), with cached loads.
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it. Only a
-  /// test gives [fixes].
-  SliceIndex(this.root, {bool? fixes})
-    : fixes = fixes ?? PlayerMods.fixesOn(root) {
+  /// test gives [fixes] and [quickCuts].
+  SliceIndex(this.root, {bool? fixes, bool? quickCuts})
+    : fixes = fixes ?? PlayerMods.fixesOn(root),
+      quickCuts = quickCuts ?? PlayerMods.quickCutsOn(root) {
     final f = sliceGameFile(root, 'manifest.json');
     if (f == null) {
       throw FormatException('$root/manifest.json: missing slice manifest');
@@ -138,6 +139,10 @@ class SliceIndex {
   /// index is made and the same for its whole life. The session and each view
   /// of the game make an index of their own as a session opens.
   final bool fixes;
+
+  /// Whether that mod also lets a new shot show at once and not after the time
+  /// for which the game holds the frame of the shot before.
+  final bool quickCuts;
 
   /// The manifest's `setFiles`: lower-cased file → the resource set it is
   /// held for (the main menu's files an episode's own boot doesn't have).
@@ -459,7 +464,7 @@ class SliceIndex {
       key,
       _chores,
       () => _find('json/chore', '$file.json'),
-      _choreLoader(_changes[key], fixes: fixes),
+      _choreLoader(_changes[key], fixes: fixes, quickCuts: quickCuts),
       priority,
     );
   }
@@ -474,8 +479,14 @@ class SliceIndex {
   static ChoreData? Function(GameFile f) _choreLoader(
     List<ChoreChange>? changes, {
     required bool fixes,
+    required bool quickCuts,
   }) =>
-      (f) => ChoreData.load(f, changes: changes, fixes: fixes);
+      (f) => ChoreData.load(
+        f,
+        changes: changes,
+        fixes: fixes,
+        quickCuts: quickCuts,
+      );
   static Clip? _loadClip(GameFile f) => Clip.load(f);
 
   /// [SliceIndex.propClip]'s parse, named as it names the clip (built in a
@@ -647,7 +658,12 @@ class SliceIndex {
     }
     final f = _find('json/chore', '$file.json');
     if (f == null) return null;
-    final chore = ChoreData.load(f, changes: _changes[key], fixes: fixes);
+    final chore = ChoreData.load(
+      f,
+      changes: _changes[key],
+      fixes: fixes,
+      quickCuts: quickCuts,
+    );
     _landed(chore);
     return chore;
   });

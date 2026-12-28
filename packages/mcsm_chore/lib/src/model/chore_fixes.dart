@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'curve.dart';
 import 'model.dart';
 
+part 'chore_fixes_cuts.dart';
+
 /// The longest time, in seconds, between a cut and the keys that belong to it.
 const cutReach = 0.1;
 
@@ -31,14 +33,16 @@ typedef _Edge = ({int resource, String name, int key, bool pair, double time});
 
 // alloc-cold: a chore's load with the mod.
 /// Applies the rules to [chore], without the chores that it embeds. The chores
-/// of the menus stay as they are, and so do those whose clock is no time.
-void fixChore(ChoreData chore) {
+/// of the menus stay as they are, and so do those whose clock is no time. With
+/// [settle] the shots show at once at their cuts ([settleAtCuts]).
+void fixChore(ChoreData chore, {bool settle = false}) {
   if (chore.name.startsWith('ui_') || _byPlace.hasMatch(chore.name)) return;
   holdPlacesToCuts(chore);
   holdLensesToCuts(chore);
   holdPlacesOverGaps(chore);
   switchAtOnce(chore);
   dropFlashes(chore);
+  if (settle) settleAtCuts(chore);
 }
 
 // alloc-cold: a chore's load with the mod.

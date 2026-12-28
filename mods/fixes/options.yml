@@ -1,0 +1,5 @@
+- id: quick_cuts
+  label: Quick Cuts
+  description: Shows each new shot at once. The original holds the last frame of the shot before for a moment.
+  kind: toggle
+  default: true
