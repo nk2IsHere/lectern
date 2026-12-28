@@ -6,4 +6,6 @@ for letter in ("ABCDEFGHIJKLMN"):gmatch(".") do
   blocks[#blocks + 1] = "obj_ironBreakable" .. letter .. "RideC"
 end
 
-Mod.Require("chips.lua").wall(blocks)
+local chips = Mod.Require("chips.lua")
+-- The usual chips would be lost before the whole blocks of the wall.
+chips.wall(blocks, chips.kind({ size = function(index) return 0.07 + 0.06 * chips.spread(index, 7) end }))
