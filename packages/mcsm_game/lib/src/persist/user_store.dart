@@ -58,8 +58,8 @@ class UserStore {
     }
     final bundles = Directory('$dir/bundles');
     if (bundles.existsSync()) {
-      for (final f in bundles.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(bundles)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final name = j['name'] as String;
         s.resources.snapStoreBundle(
@@ -75,8 +75,8 @@ class UserStore {
     }
     final estores = Directory('$dir/estores');
     if (estores.existsSync()) {
-      for (final f in estores.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(estores)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final store = s.events.loadStore(
           j,
@@ -87,8 +87,8 @@ class UserStore {
     }
     final props = Directory('$dir/props');
     if (props.existsSync()) {
-      for (final f in props.listSync().whereType<File>()) {
-        final j = _read(f.path);
+      for (final f in _files(props)) {
+        final j = _readOne(s, f);
         if (j == null) continue;
         final name = j['name'] as String;
         final set = name == 'prefs.prop'
@@ -406,6 +406,25 @@ class UserStore {
 
   static String _file(String name) =>
       name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');
+
+  /// The store's own files in [folder]. A copy made on a Mac has a hidden
+  /// file beside each one, and a write that was cut leaves a `.tmp`.
+  static Iterable<File> _files(Directory folder) =>
+      folder.listSync().whereType<File>().where((f) {
+        final name = f.uri.pathSegments.last;
+        return !name.startsWith('.') && name.endsWith('.json');
+      });
+
+  /// The content of a file of the store, or null with a line in the log for
+  /// one that is damaged: it costs its own save alone.
+  static Map<String, Object?>? _readOne(GameSession s, File f) {
+    try {
+      return _read(f.path);
+    } on Exception catch (e) {
+      s.log('store: ${f.uri.pathSegments.last} cannot be read: $e');
+      return null;
+    }
+  }
 
   static Map<String, Object?>? _read(String path) {
     final f = File(path);

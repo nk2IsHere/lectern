@@ -298,6 +298,8 @@ extension _PausePage on _PlayerAppState {
           )
         : _pauseModScreen(s) ??
               _pauseScriptScreen(s) ??
+              // A menu that opened for a screen alone never shows its list.
+              (p.direct && p.closing ? const SizedBox.shrink() : null) ??
               _pauseStandIn(s, h) ??
               _pauseList(s, h);
     return Positioned.fromRect(
