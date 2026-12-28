@@ -22,7 +22,8 @@ class _Run {
 }
 
 /// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
-/// node [node] starts after a second in place of the scene's own start. The
+/// node [node], of the dialog [dialog] or of the scene's own, starts after a
+/// second in place of the scene's own start. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
 /// a moment. The Lua of [ask] gives the run its answer at the end.
 _Run _play(
@@ -32,6 +33,7 @@ _Run _play(
   required double until,
   String? command,
   String? node,
+  String? dialog,
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
   bool pilot = false,
@@ -65,7 +67,8 @@ _Run _play(
       DriveStep(
         'GetTotalTime() > 1',
         'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
-            "Game_RunDialog('$node', false)",
+            '${dialog == null ? 'Game_RunDialog(' : "Dialog_Run('$dialog', "}'
+            "'$node', false)",
       ),
     ]);
   }
@@ -266,6 +269,51 @@ void main() {
   }, skip: Platform.isWindows ? 'links need rights' : skip(ride));
 
   final maze = convertedSlice('ep203_male', season: 's2');
+  group('Block Chips', () {
+    test('fly from the panes that Jesse breaks in the tower', () {
+      final run = _play(
+        maze,
+        'PrisonMaze',
+        command: "LogicSet('bEnteredPrisonMaze', true)",
+        dialog: 'env_prisonMaze_tower.dlog',
+        node: 'cs_escape',
+        option: 'block_chips',
+        until: 14,
+        pilot: true,
+        ask: '''
+          local count = 0
+          for number = 2, 7 do
+            local name = "fx_extraChips_obj_buildingBreakablePrisonMaze0" .. number
+            if AgentExists(name) and AgentGetProperty(name, "Emitter - Enabled") then count = count + 1 end
+          end
+          return tostring(count)
+        ''',
+      );
+      expect(run.answer, '6');
+      expect(run.errors, isEmpty);
+    }, skip: skip(maze));
+
+    final mansion = convertedSlice('ep106_male', season: 's1');
+    test("of sand come from the scene's own emitter, which goes back", () {
+      _Run dig(double until) => _play(
+        mansion,
+        'CreepyMansionGraveyard',
+        command:
+            "LogicSet('Debug - Dialog', 'env_creepyMansionGraveyard_parlor.dlog')",
+        node: 'cs_failDig',
+        option: 'block_chips',
+        until: until,
+        ask: '''
+          return tostring(AgentGetProperty("fx_blockBreakEmitter", "Emitter - Enabled")) .. " "
+            .. AgentGetProperty("fx_blockBreakEmitter", "Emitter - Max Particles")
+        ''',
+      );
+      final during = dig(5.5), after = dig(7);
+      expect([during.answer, after.answer], ['true 32', 'false 2']);
+      expect([...during.errors, ...after.errors], isEmpty);
+    }, skip: skip(mansion));
+  });
+
   test(
     'Dodge the Golem ends with a failed prompt and leaves the scene its time',
     () {

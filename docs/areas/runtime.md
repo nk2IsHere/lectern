@@ -169,8 +169,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers,
     which are in no other scene). The bursts of the spider creepers in Ep203's maze do not take such values in the
     player, for a reason not found.
-  - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
-    breaks, and turns it on as the block disappears.
+  - `chips.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block that breaks, and turns it on as the block
+    disappears. The game has chips of its own in most scenes where Jesse breaks something. The gaps are the wall of
+    Ride C, the window of the tower in Ep203's maze, a painting in Ep203, two bushes in Ep204 and the sand in the parlor
+    of Ep106. For the two walls the script follows the blocks, as a struggle can run backwards. The others have a list of
+    seconds in a `Dialog.lua` for each season. Season 1 draws only the emitters that a scene has from its start, so the
+    sand takes one of the scene and gives it back. The potatoes of Ep104's swamp have no such emitter and no chips.
   - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for
     the crafting table, the free build and an inventory with more than eight other items.
   - `s2/scripts/Build.lua` gives Fred's head in Ep204 a grid of nine by nine, and lowers the statue in Beacon Town to the
