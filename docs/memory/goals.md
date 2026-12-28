@@ -30,7 +30,9 @@ Done goals leave this page: their results are in the area docs and their choices
   [quirks](../quirks/README.md) and of the owner's wishlist that a player sees or hears: jumps and snaps, lines and sounds
   that are cut or missing, controls and labels, drawing. With it off, and in every comparison with the exe, the game is the shipped one.
 - Story, new lines and new gameplay are not in it. The owner decides on each of those.
-- Status: started.
+- Status: built, on main and in no release. The pages of the quirks say which faults it corrects and why it leaves the
+  others. Open: the portal network's missing shot in Ep107, which needs a new conversion, and the poses that step without
+  a cut.
 
 ### A choice flowchart per episode (a mod)
 
@@ -46,7 +48,9 @@ Done goals leave this page: their results are in the area docs and their choices
 ### Smooth transitions (a mod)
 
 - An opt-in mod that eases the shipped game's snaps at cuts and chore hand-overs at presentation only. The sim stays exact.
-- Status: not started.
+- Status: a first try (2026-12-28) eased poses over 0.2 s. It held in the headless session and showed twisted poses in the
+  player, so it was taken out. Most changes of a pose are at frames that the game holds, thus nobody sees them. About 30
+  moments in view are left in an episode such as Ep106.
 
 ### A Vibrant Visuals look (a mod)
 
