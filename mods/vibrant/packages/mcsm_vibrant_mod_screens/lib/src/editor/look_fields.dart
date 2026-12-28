@@ -263,7 +263,7 @@ const lookFields = <LookField>[
     'fog.sun',
     'Sun in the Air',
     'The strength of the shafts of the sun and of spotlights.',
-    most: 20,
+    most: 30,
     standard: 0,
     curve: 2,
   ),

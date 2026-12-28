@@ -1045,7 +1045,7 @@ adv_creepyMansionSwampTile:
   light: {rig: 1.0, blocks: 1.3, faces_blocks: 0.1}
   fog:
     density: 0.04
-    height_falloff: 0.6
+    height_falloff: 0.5
     ambient: 3.0
     colour: [0.36, 1.15, 0.9]
     hides: 0.5
@@ -1077,7 +1077,7 @@ adv_creepyMansionSwampTile:
     rich: 0.7
     own_hue: 0.1
     reach: 1.0
-    mist: 1.2
+    mist: 1.0
     mist_share: 0.35
     faces: 0.03
     faces_tint: 0
@@ -2062,12 +2062,12 @@ adv_seaTempleInteriorCenter:
     hides: 0.32
     smoke: 0.4
     distance: 90
-    sun: 110
+    sun: 30
     shafts: 4
     even: 0.02
     rays: 1.0
     ray_width: 5
-    beam: [0.3, 5.0, 3.4]
+    beam: [1.1, 18.3, 12.5]
     beam_from: [-0.3, 0.93, 0.15]
 # The hall before the ceiling comes down. The air is still, so the far walls stay clear.
 adv_seaTempleInteriorCenter/dry:
@@ -2094,12 +2094,12 @@ adv_seaTempleInteriorCenter/dry:
     hides: 0.1
     smoke: 0.4
     distance: 90
-    sun: 90
+    sun: 25
     shafts: 4
     even: 0.02
     rays: 1.0
     ray_width: 5
-    beam: [0.3, 5.0, 3.4]
+    beam: [1.1, 18.0, 12.2]
     beam_from: [-0.3, 0.93, 0.15]
 # A small island in the rain at night, Jack tells stories. Black water, a cold behind the words.
 adv_seaTempleOcean:
