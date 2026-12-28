@@ -33,7 +33,7 @@ void main() {
   }
 
   test(
-    "the slime cannon is heard in the recap of Ep103 with the mod alone",
+    'the slime cannon is heard in the recap of Ep103 with the mod alone',
     () {
       expect(loudest(), 0);
       PlayerMods.root = player.path;

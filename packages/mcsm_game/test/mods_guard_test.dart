@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -15,15 +14,15 @@ void main() {
     final dir = Directory('${mcsmRepo()}/mods/$mod');
     for (final f in dir.listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.lua')) continue;
-      final name = p.posix.joinAll(p.split(p.relative(f.path, from: dir.path)));
-      if (!p.posix.dirname(name).endsWith('scripts')) continue;
+      final name = f.path.replaceAll(r'\', '/').split('/mods/$mod/').last;
+      if (!name.contains('scripts/')) continue;
       test('an error in $mod/$name leaves the game alone', () {
         final h = Harness()..bindMods();
         h.run(_game);
         h.run(
           'Mod = { EveryTick = function() rec("tick ok") end, Get = function() end, '
           'Set = function() end, Option = function() return true end, '
-          'Require = requireOf("$mod", "${p.posix.split(name).first}") }',
+          'Require = requireOf("$mod", "${name.split('/').first}") }',
         );
         h.run('file = "$name" $_check');
         // The guard raises each error once more, for the log.

@@ -1,4 +1,3 @@
-import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
