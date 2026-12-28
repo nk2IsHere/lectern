@@ -208,4 +208,25 @@ void main() {
     final m = _Mod({})..event('action', ['open']);
     expect(m.paused, 'main');
   });
+
+  test('a scene of the game without subtitles, as the main menu, gives no '
+      'line and no error', () {
+    final m = _Mod({});
+    final mod = LuaTable();
+    LuaFunction? tick;
+    mod
+      ..set(
+        luaString('EveryTick'),
+        LuaNative((L) {
+          tick = L.arg(1)! as LuaFunction;
+          return 0;
+        }, 'EveryTick'),
+      )
+      ..set(
+        luaString('Send'),
+        LuaNative((L) => throw StateError('a message'), 'Send'),
+      );
+    m.vm.call(m._load('init.lua'), [null, mod]);
+    m.vm.call(tick!, []);
+  });
 }

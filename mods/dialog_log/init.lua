@@ -31,6 +31,8 @@ local none = -1
 local line, saved, wait = none, nil, 0
 
 Mod.EveryTick(function()
+  -- The main menu at the end of an episode of Season One has no subtitles.
+  if not Subtitle_GetCurrentID then return end
   -- The game gives each line of dialog a number and has none while nobody speaks.
   local now = Subtitle_GetCurrentID()
   if now ~= line and now ~= none and SubtitleGetText(now) ~= "" then
