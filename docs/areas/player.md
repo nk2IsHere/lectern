@@ -1150,7 +1150,8 @@ frame. The frames after the cut are up to a quarter shorter until the game's clo
 come up to 5 ms before its frame, and the bridge runs after each of these frames. The option has three parts:
 
 - `RenderGate.quick` lets a hold count frames alone, two at most, when the scene stays the same. A hold at a change of
-  the scene lasts as in the game.
+  the scene lasts as in the game. The same goes for a hold that no camera cut asks for. A cut asks for four frames and
+  the end of a chore's camera for one, while a step through a door asks for three and the end of a scene for ten.
 - `settleAtCuts` ([runtime](runtime.md)) sets the switches of a chore up to 0.1 s after a cut on the cut.
 - `ChoreData.switches` has the times of those that stay. The frame is held until the last one within 4/60 s after the
   cut in the chores that have the camera and in their inner chores (`GameSessionCuts` in `session_wiring.dart`). The

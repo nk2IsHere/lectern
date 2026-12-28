@@ -133,11 +133,26 @@ void main() {
         ..begun()
         ..ended(1 / 120, same: true)
         ..begun()
-        ..hold(10);
+        ..hold(4);
       expect((render.quick, render.delay), (true, 2));
       render.ended(1 / 120, same: false);
-      expect((render.quick, render.delay, render.hurries), (false, 10, false));
-      expect(render.delayTime, closeTo(10 / 60, 1e-9));
+      expect((render.quick, render.delay, render.hurries), (false, 4, false));
+      expect(render.delayTime, closeTo(4 / 60, 1e-9));
+    });
+
+    test('a hold that no cut asks for lasts as in the game', () {
+      final render = RenderGate()..lateSwitch = (_) => 0;
+      render
+        ..begun()
+        ..ended(1 / 120, same: true)
+        ..begun()
+        ..hold(4)
+        ..hold(3);
+      expect((render.quick, render.delay), (false, 3));
+      expect(render.delayTime, closeTo(3 / 60, 1e-9));
+      // The cut's own hold comes after it.
+      render.hold(4);
+      expect((render.quick, render.delay), (false, 4));
     });
 
     test('a hold without the option lasts its time', () {
