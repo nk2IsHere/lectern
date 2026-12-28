@@ -1662,10 +1662,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The flowchart and the dialog log (`mods/flowchart`, `mods/dialog_log`, `$MCSM_DATA/evidence/story-mods/`), checked in
   the Linux build with real keys at 1920 by 1080 over saves of both seasons: the overview, the chart, the zoom, Play From
   Here from a save (a copy in its own slot, the original's files unchanged) and from the place of a chapter, the log at its
-  key and Continue after Lectern ended. Not checked: the copy of a playthrough with the kept saves of a whole episode,
-  Your Choices' notes of Ep104, Ep106 and Ep107 on its page, Windows and macOS. No log has ten choices and eleven ways of
-  Season Two, whose order comes from the scenes (`packages/mcsm_game/test/fixtures/story_chapters.json` lists the choices
-  left out).
+  key and Continue after Lectern ended, and both screens with an Xbox pad from the pause menu. A recording of the whole
+  Ep201 with a live store keeps 31 saves in 4 MB and one of Ep102 nine. Copies made at eight of them play on in their
+  scenes. Not checked: Your Choices' notes of Ep104, Ep106 and Ep107 on its page, Windows and macOS. No log has ten
+  choices and eleven ways of Season Two, whose order comes from the scenes
+  (`packages/mcsm_game/test/fixtures/story_chapters.json` lists the choices left out).
 - The F7 review with the UI (`$MCSM_DATA/evidence/f7ui/`): checked with `--review-at=<t>:save` on the Mac in both
   seasons and on Linux at the RTX, the saved frames looked at whole. Not checked: the scrub and the marks by hand in a
   live review, a review opened while the developer page is open, Windows and the glitch catcher with the UI in its
