@@ -22,7 +22,16 @@ local quiet = guard(function(id)
   return true
 end)
 
-local begins = guard(function(id) answer.lines[id] = SubtitleGetDlgInstanceID(id) end)
+-- The text comes without the directions in brackets. A laugh or a sob has no other text, and no answer waits for it.
+local begins = guard(function(id)
+  if SubtitleGetText(id):find("%w") then answer.lines[id] = SubtitleGetDlgInstanceID(id) end
+end)
+
+-- Takes the subtitle from a line of the dialog without words, as the game waits for the line that has it.
+answer.free = guard(function(waits)
+  local id = Subtitle_GetCurrentID()
+  if not answer.lines[id] and SubtitleGetDlgInstanceID(id) == waits.dialog then onDestroy(id) end
+end)
 
 _G.Subtitle_OnCreate = function(id, ...)
   if quiet(id) then

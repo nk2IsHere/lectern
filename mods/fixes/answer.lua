@@ -1,4 +1,4 @@
--- The lines that are being spoken, by their number, each with its dialog, and the answer of the player that waits for
+-- The lines with words that are being spoken, by their number, each with its dialog, and the answer of the player that waits for
 -- some of them. `waits` is nil or has the `dialog` and its `lines` at the time of the answer. `silent` in it is true for
 -- "...", after which the others talk on until the time is up.
 local PrismUI, Mod = ...

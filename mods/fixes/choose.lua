@@ -27,7 +27,9 @@ local function noted(choose, silent)
   return function(index, ...)
     -- A second press while the first answer waits returns at once and changes nothing.
     local before = answer.waits
-    answer.waits = note(index)
+    local waits = note(index)
+    answer.waits = waits
+    if waits and not waits.silent then answer.free(waits) end
     -- It returns once the dialog has the answer.
     local result = choose(index, ...)
     answer.waits = before

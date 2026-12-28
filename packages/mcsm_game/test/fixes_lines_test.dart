@@ -31,6 +31,7 @@ void main() {
       }
       local subtitle, dialog, waiting = -1, { [1] = 7, [2] = 7, [3] = 7, [9] = 8 }, {}
       function SubtitleGetDlgInstanceID(id) return dialog[id] end
+      function SubtitleGetText(id) return id == noise and " " or "Words" end
       function Subtitle_GetCurrentID() return subtitle end
       function Subtitle_OnCreate(id) subtitle = id rec("line", id) end
       function Subtitle_OnDestroy(id) if subtitle == id then subtitle = -1 end end
@@ -140,6 +141,21 @@ void main() {
     run('Subtitle_OnDestroy(3) shown = true');
     fix();
     expect(run(both), ['line 1', 'line 2', 'quiet 3', 'answer']);
+  });
+
+  test('a noise without words holds no answer', () {
+    fix();
+    expect(run('noise = 1 $early'), ['line 1', 'answer', 'line 2']);
+    // The words of the line before it are still heard.
+    run('Subtitle_OnDestroy(2) shown, noise = true, 2');
+    expect(
+      run('''
+        Subtitle_OnCreate(1) frames(5) Subtitle_OnCreate(2) frames(5)
+        press(2) frames(5)
+        rec("waits") Subtitle_OnDestroy(1) frames(2)
+      '''),
+      ['line 1', 'line 2', 'waits', 'answer'],
+    );
   });
 
   test('an answer that interrupts waits for nobody', () {
