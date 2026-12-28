@@ -21,3 +21,4 @@ A callback that raises inserted after Build.lua's stops the loop in both: Strugg
 
 **Patch idea.**
 None needed: the error stops only a rerun of a cutscene the save is already past.
+The mod Original Game Fixes takes the error away: a build is finished only while it is open.

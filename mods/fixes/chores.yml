@@ -299,3 +299,37 @@
   track: Mesh obj_bowA_Skeleton_pulled - Visible
   name: Mesh obj_bowA_pulled - Visible
   reason: The skeleton draws its bow.
+
+# Q-anim-hidden-agent-attachments-drawn
+- chore: env_badlandsTownConstruct_amb_baitChippedFriend_1.chore
+  for: ep107_male
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: The chore hides Jesse for its last second and leaves the sword from the hand in the air.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 20.39767, now: false, tangent: stepped}
+- chore: env_badlandsTownConstruct_amb_baitChippedFriend_1.chore
+  for: ep107_female
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: As for the male Jesse, at the time of this copy.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 20.07967, now: false, tangent: stepped}
+- chore: env_badlandsTownConstruct_amb_fleeChippedFriend_1.chore
+  for: ep107_male
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: The sword comes back with Jesse and goes with him again for the shot in which the chore hides him.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 2.16029, now: false, tangent: stepped}
+    - {at: 3.36104, now: true, tangent: stepped}
+- chore: env_badlandsTownConstruct_amb_fleeChippedFriend_1.chore
+  for: ep107_female
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: The sword comes back with Jesse. This copy does not hide her.
+  keys:
+    - {at: 0, now: true, tangent: stepped}

@@ -106,8 +106,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
     `world_movers.dart`).
-- The Lua of Original Game Fixes for the controls and the interface has its tests in `fixes_controls_test.dart` and
-  `fixes_screens_test.dart`:
+- With the mod an emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`),
+  and the trail of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
+- The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
+  `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
   - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does
@@ -120,6 +122,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     a name away with the name.
   - `Inventory.lua`, `Crafting.lua` and `Build.lua` in `s2/scripts` show a new item again after a scene cut its time
     short, give the items of the crafting table sizes that fit and let the free build's Exit button answer the pointer.
+    `Build.lua` also hides the blocks that a reload makes under a hidden build.
+  - `Minecraft2Trigger.lua` in `s2/scripts` turns a pan camera to Jesse on each visit to its area.
+  - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].

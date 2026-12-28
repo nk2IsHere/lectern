@@ -18,3 +18,4 @@ Wine oracle: the port at 30 fps matches the exe frame for frame at tilingStageFo
 
 **Patch idea.**
 Lag the emitter by a fixed 1/30 s of bone motion (or draw local-space particles with this frame's place), so the trail looks the same at any frame rate.
+The mod Original Game Fixes corrects it: an emitter on a bone draws with the place of 1/30 s ago at every frame rate.

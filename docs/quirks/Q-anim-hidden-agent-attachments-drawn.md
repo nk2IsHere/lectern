@@ -17,3 +17,4 @@ The sword is drawn in mid-air.
 
 **Patch idea.**
 Hide attached props with their parent's chore-driven hide.
+The mod Original Game Fixes hides the sword with Jesse in this chore and in `env_badlandsTownConstruct_amb_fleeChippedFriend_1` after it. Other chores of this kind are not known.

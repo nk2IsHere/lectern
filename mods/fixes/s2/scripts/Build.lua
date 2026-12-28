@@ -1,8 +1,9 @@
+-- Corrections of the free build of Season Two.
+local PrismUI, Mod = ...
+
 -- The Exit button of the free build answers the pointer. The game highlights the buttons of the inventory alone
 -- (Q-ep205-freebuild-exit-no-highlight). While the tutorial asks for the button, it draws the eye by growing and
 -- shrinking (Q-ui-s2-highlight-under-pointer).
-local PrismUI, Mod = ...
-
 local button, scaleKey = "ui_freeBuild_backOutButton", "Render Global Scale"
 -- The size under the pointer, and the length in seconds and the size of one swell while the tutorial asks.
 local over, swell, large = 1.15, 0.8, 1.12
@@ -63,5 +64,62 @@ Mod.EveryTick(function()
   else
     AgentSetProperty(button, scaleKey, plain)
     plain = nil
+  end
+end)
+
+-- A build is finished only while it is open. A Continue behind the finished statue of Ep202's ride loads its blocks,
+-- and the game takes that for a build that the player finishes (Q-ep202-statue-continue-script-error).
+local complete = Build_OnComplete
+_G.Build_OnComplete = function(...)
+  if Game_ModeIsOnStack(eModeFreeBuild) then
+    return complete(...)
+  end
+end
+
+-- The blocks of a hidden build are hidden. A reload of a checkpoint makes them anew, and their group takes them for
+-- hidden already (Q-ep202-statue-blocks-after-reload).
+local blockProp, countKey, listKey = "build_renderable.prop", "Free Build - Number of Blocks", "Group - Hidden Children"
+
+-- Each build with whether it was hidden in the last tick and whether it has new blocks.
+local builds = {}
+
+local function hideBlocks(build)
+  local list = AgentGetProperty(build, listKey)
+  local listed = {}
+  for _, name in pairs(ContainerToTable(list) or {}) do
+    listed[name] = true
+  end
+  for _, block in ipairs(AgentGetChildren(build) or {}) do
+    if PropertyHasGlobal(block.mProps, blockProp) and not AgentIsHidden(block) then
+      AgentHide(block, true)
+      -- The group shows the blocks of its list again as it shows itself.
+      local name = AgentGetName(block)
+      if not listed[name] then
+        ContainerInsertElement(list, name)
+      end
+    end
+  end
+end
+
+EngineAddOnAgentSetupCallback(function(agent)
+  if PropertyHasGlobal(agent.mProps, "freeBuild.prop") then
+    local build = { hidden = false, new = true }
+    builds[AgentGetName(agent)] = build
+    PropertyAddKeyCallback(agent.mProps, countKey, function()
+      build.new = true
+    end)
+  end
+end)
+
+Mod.EveryTick(function()
+  for name, build in pairs(builds) do
+    if AgentExists(name) then
+      local hidden = AgentIsHidden(name)
+      if hidden and (build.new or not build.hidden) then
+        hideBlocks(name)
+        build.new = false
+      end
+      build.hidden = hidden
+    end
   end
 end)

@@ -1,0 +1,153 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+import 'support/harness.dart';
+
+/// The Lua of Original Game Fixes that corrects single scenes, their builds
+/// and cameras, over stand-ins for the functions of the game.
+void main() {
+  late Harness h;
+
+  /// Runs the mod's file [name] as `Mod.Require` does.
+  void fix(String name) {
+    h.vm.globals.set(
+      'source',
+      File('${mcsmRepo()}/mods/fixes/$name').readAsStringSync(),
+    );
+    h.run('assert(load(source, "=$name"))(nil, Mod)');
+    expect(h.log, isEmpty);
+  }
+
+  List<String> run(String lua) {
+    h.out.clear();
+    h.run(lua);
+    expect(h.log, isEmpty);
+    return [...h.out];
+  }
+
+  setUp(() {
+    h = Harness();
+    h.run('''
+      ticks = {}
+      Mod = { EveryTick = function(f) ticks[#ticks + 1] = f end }
+      function tick() for _, f in ipairs(ticks) do f() end end
+      function AgentGetName(a) return a.name end
+    ''');
+  });
+
+  test('a camera that turns with the player looks at Jesse on each visit', () {
+    h.run('''
+      shown = { name = "cam_nav_gate" }
+      function AgentGetScene() return "scene" end
+      function SceneGetCamera() return shown end
+      function Trigger_OnEnterCamera(trigger, other)
+        if not other then shown = trigger.camera end
+      end
+      function ReticleCameraControl_Reset() rec("reset") end
+      pan = { camera = { name = "cam_nav_180", bPanCam = true } }
+      still = { camera = { name = "cam_nav_gate" } }
+    ''');
+    fix('s2/scripts/Minecraft2Trigger.lua');
+    expect(run('Trigger_OnEnterCamera(pan)'), ['reset']);
+    // The area of the camera that shows already, and one that does not turn.
+    expect(
+      run('Trigger_OnEnterCamera(pan) Trigger_OnEnterCamera(still)'),
+      isEmpty,
+    );
+    expect(run('Trigger_OnEnterCamera(pan, "Petra")'), isEmpty);
+    expect(run('Trigger_OnEnterCamera(pan)'), ['reset']);
+  });
+
+  group('the free build', () {
+    setUp(() {
+      h.run('''
+        building = false
+        function Game_ModeIsOnStack() return building end
+        function GetTotalTime() return 0 end
+        function Build_OnRollOn() end
+        function Build_OnRollOff() end
+        function Build_OnComplete() rec("complete") end
+        function EngineAddOnAgentSetupCallback(f) setup = f end
+        function PropertyHasGlobal(p, k) return p[k] == true end
+        function PropertyAddKeyCallback(_, _, f) changed = f end
+        function ContainerToTable(c) return #c > 0 and c or nil end
+        function ContainerInsertElement(c, v) c[#c + 1] = v end
+        statue = { name = "statue", hidden = true, blocks = {},
+          mProps = { ["freeBuild.prop"] = true }, ["Group - Hidden Children"] = { "block_1" } }
+        function find(a) return a == "statue" and statue or a end
+        function AgentExists(a) return a == "statue" end
+        function AgentIsHidden(a) return find(a).hidden end
+        function AgentHide(a, on) find(a).hidden = on end
+        function AgentGetProperty(a, k) return find(a)[k] end
+        function AgentGetChildren(a) return find(a).blocks end
+        function block(name)
+          table.insert(statue.blocks,
+            { name = name, hidden = false, mProps = { ["build_renderable.prop"] = true } })
+          changed()
+        end
+        function show()
+          local names = {}
+          for _, b in ipairs(statue.blocks) do if not b.hidden then names[#names + 1] = b.name end end
+          rec(table.concat(names, " "), table.concat(statue["Group - Hidden Children"], " "))
+        end
+      ''');
+      fix('s2/scripts/Build.lua');
+    });
+
+    test('is finished only while it is open', () {
+      expect(run('Build_OnComplete()'), isEmpty);
+      expect(run('building = true Build_OnComplete()'), ['complete']);
+    });
+
+    test('hides the blocks that a reload makes under a hidden statue', () {
+      expect(
+        run('setup(statue) block("block_1") block("block_2") tick() show()'),
+        [' block_1 block_2'],
+      );
+      expect(run('statue.hidden = false block("block_3") tick() show()'), [
+        'block_3 block_1 block_2',
+      ]);
+      expect(run('statue.hidden = true tick() show()'), [
+        ' block_1 block_2 block_3',
+      ]);
+    });
+  });
+
+  test('a hit on the magma golem has the effects of a hit', () {
+    h.run('''
+      function UnderneathRomeoChallenge_Stage1Damaged() rec("damaged") end
+      function weapon(owner)
+        return { owner = { name = owner }, PlayHitFx = function() rec("hit") end }
+      end
+    ''');
+    fix('s2/scripts/UnderneathRomeoChallenge.lua');
+    expect(
+      run('''
+        UnderneathRomeoChallenge_Stage1Damaged({}, weapon("Jesse"))
+        UnderneathRomeoChallenge_Stage1Damaged({}, weapon("IronGolemMagma1"))
+      '''),
+      ['hit', 'damaged', 'damaged'],
+    );
+  });
+
+  test('the courtyard of the storm has its bridge where the scene has it', () {
+    h.run('''
+      agents = { obj_bridgeEllieCourtyardC = { ["Scene: Location Info"] = "sunk", other = 1 } }
+      function AgentExists(a) return agents[a] ~= nil end
+      function AgentGetRuntimeProperties(a) return agents[a] end
+      function PropertyRemove(p, k) p[k] = nil end
+      function LogicGet() return member end
+      function EllieCourtyard()
+        local c = agents.obj_bridgeEllieCourtyardC
+        rec(tostring(c["Scene: Location Info"]), c.other)
+      end
+    ''');
+    fix('s1/scripts/EllieCourtyard.lua');
+    expect(
+      run('member = "" EllieCourtyard() member = "ellie" EllieCourtyard()'),
+      ['sunk 1', 'nil 1'],
+    );
+  });
+}

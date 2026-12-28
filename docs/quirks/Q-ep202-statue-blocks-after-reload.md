@@ -17,3 +17,4 @@ The port does the same on the same steps with 142 blocks (`st1/log.txt`); the co
 
 **Patch idea.**
 Hide the reloaded blocks with their group (clear the group's hidden-children list on a load before Build.lua's Load runs).
+The mod Original Game Fixes corrects it.

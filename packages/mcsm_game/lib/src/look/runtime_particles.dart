@@ -8,6 +8,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../ecs/sim_store_reader.dart';
+import 'bone_trail.dart';
 
 /// The slice's particle emitters (agents with `module_particleemitter.prop`
 /// and VFX groups) driven from the game: each frame's values (runtime, scene
@@ -321,6 +322,7 @@ class RuntimeParticles {
   /// emitters, for [dt] seconds.
   void step(double dt) {
     final world = _runtime.world;
+    final fixes = _runtime.slice.fixes;
     _stepped = false;
     for (final e in emitters) {
       final alive = e._alive = _live(e.agent, e.entry);
@@ -339,7 +341,7 @@ class RuntimeParticles {
               : vfxParams(fx, e.values.record());
         }
       }
-      e.emitter.update(dt, _emitterWorld(e, world, sim));
+      e.emitter.update(dt, _emitterWorld(e, world, sim, dt, fixes));
       // The set of what the emitter does not model only grows.
       final unsupported = e.emitter.unsupported;
       if (unsupported.length != e._unsupported) {
@@ -356,20 +358,24 @@ class RuntimeParticles {
   }
 
   static final _now = Matrix4.zero(), _parent = Matrix4.zero();
+  static final _past = Matrix4.zero();
 
   /// The emitter's world for this frame's update: an agent attached to a
   /// bone of another one sits where its parent's root is now, but at last
   /// frame's place relative to that root: the emitter update reads the
   /// agent node's world before the frame's skeleton poses reach the bone
   /// nodes (formats/telltale/visual/particles.md "The emitter's world lags
-  /// the bones by one frame"). Particles draw with this world too.
+  /// the bones by one frame"). Particles draw with this world too. With
+  /// [fixes] that place is [BoneTrail.lag] old at every frame rate.
   static Matrix4 _emitterWorld(
     RuntimeEmitter e,
     AgentWorld world,
     SimStoreReader? sim,
+    double dt,
+    bool fixes,
   ) {
     if (sim != null) {
-      if (_storeWorld(e, sim) case final w?) return w;
+      if (_storeWorld(e, sim, dt, fixes) case final w?) return w;
     }
     // The update copies the world it is given: one scratch serves every
     // emitter.
@@ -381,17 +387,22 @@ class RuntimeParticles {
         !li.attached ||
         li.node == LocationInfo.rootNode ||
         li.node == symbolOf(li.agent)) {
-      e._hasRelative = false;
+      e._leftBone();
       return now;
     }
-    return _relative(e, now, world.worldInto(li.agent, _parent));
+    return _relative(e, now, world.worldInto(li.agent, _parent), dt, fixes);
   }
 
   /// [_emitterWorld] from the `Placement` of the agent's entity in the bound
   /// slot of [s], as the sim made it with [AgentWorld.worldInto]. Returns
   /// null when the agent or the parent that it hangs from by a bone has no
   /// live entity there.
-  static Matrix4? _storeWorld(RuntimeEmitter e, SimStoreReader s) {
+  static Matrix4? _storeWorld(
+    RuntimeEmitter e,
+    SimStoreReader s,
+    double dt,
+    bool fixes,
+  ) {
     final r = s.reader;
     if (r == null || r.slot < 0) return null;
     if (e._entityAt != s.serial) {
@@ -417,19 +428,36 @@ class RuntimeParticles {
       now[k] = p.world(id, k);
     }
     if (!bone) {
-      e._hasRelative = false;
+      e._leftBone();
       return _now;
     }
     final parent = _parent.storage;
     for (var k = 0; k < 16; k++) {
       parent[k] = p.world(pid, k);
     }
-    return _relative(e, _now, _parent);
+    return _relative(e, _now, _parent, dt, fixes);
   }
 
   /// The world of [e]'s agent [now] at last frame's place relative to its
   /// [parent]'s root, which keeps this frame's relative for the next.
-  static Matrix4 _relative(RuntimeEmitter e, Matrix4 now, Matrix4 parent) {
+  /// With [fixes] it takes the trail's place instead.
+  static Matrix4 _relative(
+    RuntimeEmitter e,
+    Matrix4 now,
+    Matrix4 parent,
+    double dt,
+    bool fixes,
+  ) {
+    if (fixes) {
+      final trail = e._trail ??= BoneTrail(); // alloc: once per emitter
+      final place = trail.next(dt);
+      if (place.copyInverse(parent) == 0.0) {
+        throw ArgumentError.value(parent, 'other', 'Matrix cannot be inverted');
+      }
+      place.multiply(now);
+      trail.at(_past);
+      return parent..multiply(_past);
+    }
     // The relative of this frame goes into the matrix of the frame before
     // last, after the world takes last frame's.
     final had = e._hasRelative;
@@ -481,6 +509,14 @@ class RuntimeEmitter {
   late final _relatives = [Matrix4.zero(), Matrix4.zero()];
   int _turn = 0;
   bool _hasRelative = false;
+
+  /// The places on the bone for the mod Original Game Fixes, else null.
+  BoneTrail? _trail;
+
+  void _leftBone() {
+    _hasRelative = false;
+    _trail?.clear();
+  }
 
   // The agent's entity in the sim's store and the serial of the store at
   // which it was found.

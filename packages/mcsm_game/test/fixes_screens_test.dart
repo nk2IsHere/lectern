@@ -190,6 +190,8 @@ void main() {
       agents[button] = { ["Render Global Scale"] = 2 }
       function Build_OnRollOn() end
       function Build_OnRollOff() end
+      function Build_OnComplete() end
+      function EngineAddOnAgentSetupCallback() end
       function Notification_ShowTutorial() end
       function size() rec(string.format("%.2f", agents[button]["Render Global Scale"])) end
     ''');
