@@ -1,123 +1,15 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
-/// The chores that started and the errors of the scripts in a run.
-class _Run {
-  final chores = <String>[];
-  final errors = <String>[];
-
-  /// The value of the question at the end.
-  Object? answer;
-
-  /// The number of chores that started and whose name begins with [name].
-  int count(String name) => chores.where((c) => c.startsWith(name)).length;
-}
-
-/// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
-/// node [node], of the dialog [dialog] or of the scene's own, starts after a
-/// second in place of the scene's own start. The buttons in [answers] answer
-/// the questions at their times. The answer [reticle] of a thing that the
-/// player clicks on, counted from 1, is taken as it can be. The
-/// keys of [held] stay down from their time on, those of [pressed] go down for
-/// a moment. The Lua of [ask] or the function [probe] gives the run its answer
-/// at the end, and [each] is called after each frame.
-_Run _play(
-  String slice,
-  String script, {
-  required String? option,
-  required double until,
-  String? command,
-  String? node,
-  String? dialog,
-  Map<double, int> answers = const {},
-  int? reticle,
-  Map<int, double> held = const {},
-  Map<double, int> pressed = const {},
-  bool pilot = false,
-  int fps = 30,
-  String? ask,
-  Object? Function(GameSession)? probe,
-  void Function(GameSession)? each,
-}) {
-  final mods = Directory.systemTemp.createTempSync('extras');
-  addTearDown(() => mods.deleteSync(recursive: true));
-  File('${mods.path}/${PlayerMods.stateFile}').writeAsStringSync(
-    jsonEncode({
-      'mods': [
-        {
-          'id': 'extras',
-          'on': true,
-          'options': {?option: true},
-        },
-      ],
-    }),
-  );
-  PlayerMods.root = mods.path;
-  final run = _Run();
-  final g = GameSession(
-    slice,
-    timeSeed: fixedTimeSeed,
-    log: (m) {
-      if (m.contains('ScriptError')) run.errors.add(m);
-    },
-  )..controls.focused = true;
-  g.bootDebugEntry(g.bootEpisodeSet, script, command);
-  if (node != null) {
-    g.drive = DriveScript([
-      DriveStep(
-        'GetTotalTime() > 1',
-        'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
-            '${dialog == null ? 'Game_RunDialog(' : "Game_SetSceneDialog("
-                      "'$dialog') Dialog_Run('$dialog', "}'
-            "'$node', false)",
-      ),
-      for (final MapEntry(key: at, value: button) in answers.entries)
-        DriveStep(
-          'GetTotalTime() > $at',
-          'ThreadStart(Dialog_ActivateChoice, $button)',
-        ),
-      if (reticle != null)
-        DriveStep(
-          'GetTotalTime() > 2.5 and (DlgGetChoices(Dialog_GetCurrentID()) or '
-              '{})[$reticle] ~= nil',
-          'local id = Dialog_GetCurrentID() '
-              "DlgSelectChoice(id, DlgGetChoices(id)[$reticle]['Choice ID'])",
-        ),
-    ]);
-  }
-  g.runtime.log.listen((line) {
-    if (line['type'] == 'chore_start') run.chores.add('${line['file']}');
-  });
-  final autopilot = pilot ? Autopilot(g) : null;
-  final keys = [
-    for (final e in held.entries) (e.value, InputEvent(e.key, 0)),
-    for (final e in pressed.entries) ...[
-      (e.key, InputEvent(e.value, 0)),
-      (e.key + 0.1, InputEvent(e.value, 1)),
-    ],
-  ]..sort((a, b) => a.$1.compareTo(b.$1));
-  while (g.clock < until) {
-    while (keys.isNotEmpty && g.clock >= keys.first.$1) {
-      g.post(keys.removeAt(0).$2);
-    }
-    autopilot?.beforeTick();
-    g.tick(1 / fps);
-    each?.call(g);
-  }
-  if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
-  if (probe != null) run.answer = probe(g);
-  return run;
-}
+import 'scene_run.dart';
 
 /// The part of the frame, from 0 to 1, that a box with the corners [low] and
 /// [high] fills for the camera at [at] with the front [front] and the height
@@ -175,7 +67,7 @@ void main() {
 
   final arena = convertedSlice('ep108_male', season: 's1');
   group('More Hearts', () {
-    _Run race(String? option) => _play(
+    SceneRun race(String? option) => playScene(
       arena,
       'ArenaLavaRace',
       command: "LogicSet('2 Lava Race - Skip to Action', true)",
@@ -199,7 +91,7 @@ void main() {
     });
 
     test('the hearts fill again in the pit of the walls battle', () {
-      final run = _play(
+      final run = playScene(
         arena,
         'ArenaWalls',
         command: "LogicSet('3 ArenaWalls - Skip to Respawn', true)",
@@ -212,7 +104,7 @@ void main() {
     });
 
     test('the hearts go as Em finishes the lava race', () {
-      final run = _play(
+      final run = playScene(
         arena,
         'ArenaLavaRace',
         command: "LogicSet('2 Lava Race - Skip to Action', true)",
@@ -227,7 +119,7 @@ void main() {
   }, skip: skip(arena));
 
   test('Fake Death shows the screen of a lost game and loads nothing', () {
-    _Run defeat(String? option) => _play(
+    SceneRun defeat(String? option) => playScene(
       arena,
       'ArenaWalls',
       command: "LogicSet('3 ArenaWalls - Skip to Battle', true)",
@@ -241,7 +133,7 @@ void main() {
     expect(run.count('ui_death_show'), 1);
     expect(run.count('ui_death_hide'), 1);
     // The scenes after it start once, in their order.
-    List<String> scenes(_Run r) => [
+    List<String> scenes(SceneRun r) => [
       for (final c in r.chores)
         if (c.startsWith('env_arenaWalls_battle')) c,
     ];
@@ -251,7 +143,7 @@ void main() {
   }, skip: skip(arena));
 
   test('Farmland lies under the wheat unless Ep104 is missing', () {
-    _Run village(String slice) => _play(
+    SceneRun village(String slice) => playScene(
       slice,
       'SnowyVillage',
       option: 'farmland',
@@ -265,7 +157,7 @@ void main() {
 
   final storm = convertedSlice('ep104_male', season: 's1');
   test('Hold On to Reuben shows a struggle and leaves the scene its time', () {
-    _Run sacrifice(String? option) => _play(
+    SceneRun sacrifice(String? option) => playScene(
       storm,
       'WitherstormInterior',
       node: 'cs_reubensUltimateSacrifice',
@@ -286,12 +178,12 @@ void main() {
 
   final temple = convertedSlice('ep201_male', season: 's2');
   group('More Buttons', () {
-    _Run escape(
+    SceneRun escape(
       String script, {
       String? node,
       int key = 0x57,
       double from = 0,
-    }) => _play(
+    }) => playScene(
       temple,
       script,
       command: "LogicSet('bEnteredSeaTempleInteriorCenter', true)",
@@ -328,7 +220,7 @@ void main() {
 
   final ride = convertedSlice('ep202_male', season: 's2');
   test('Wooden Button leaves the button of stone without Ep203', () {
-    _Run gallery(String slice) => _play(
+    SceneRun gallery(String slice) => playScene(
       slice,
       'WonderlandRideB',
       option: 'wooden_button',
@@ -346,7 +238,7 @@ void main() {
   group('Block Chips', () {
     /// Expects chips in the air [from] seconds after the start and none when
     /// they are [gone].
-    void flies(_Run Function(double until) play, double from, double gone) {
+    void flies(SceneRun Function(double until) play, double from, double gone) {
       final during = play(from), after = play(gone);
       expect([during.answer, after.answer], ['true', 'false']);
       expect([...during.errors, ...after.errors], isEmpty);
@@ -357,7 +249,7 @@ void main() {
 
     test('fly from a pane that Jesse breaks in the tower', () {
       flies(
-        (until) => _play(
+        (until) => playScene(
           maze,
           'PrisonMaze',
           command: "LogicSet('bEnteredPrisonMaze', true)",
@@ -376,7 +268,7 @@ void main() {
     final mansion = convertedSlice('ep106_male', season: 's1');
     test('fly from the sand in the parlor', () {
       flies(
-        (until) => _play(
+        (until) => playScene(
           mansion,
           'CreepyMansionGraveyard',
           command:
@@ -393,7 +285,7 @@ void main() {
   });
 
   test('Maze Explosion throws stones and leaves the scene its time', () {
-    _Run explosion(String? option, double until) => _play(
+    SceneRun explosion(String? option, double until) => playScene(
       maze,
       'PrisonMaze',
       node: 'amb_spiderCreeperAhead',
@@ -418,7 +310,7 @@ void main() {
   test(
     'Dodge the Golem ends with a failed prompt and leaves the scene its time',
     () {
-      _Run corner(String? option) => _play(
+      SceneRun corner(String? option) => playScene(
         maze,
         'PrisonMaze',
         node: 'cs_lookStairs',
@@ -440,7 +332,7 @@ void main() {
 
   test("Gauntlet's Power glows with the pickaxe and leaves the scene its "
       'time', () {
-    _Run escape(String? option, double until) => _play(
+    SceneRun escape(String? option, double until) => playScene(
       ride,
       'WonderlandSpire',
       dialog: 'env_wonderlandSpire_escape.dlog',
@@ -469,7 +361,7 @@ void main() {
   final underneath = convertedSlice('ep204_male', season: 's2');
   test('Pickaxes for the Stone are gone after the struggle and leave the scene '
       'its time', () {
-    _Run stone(String? option, double until) => _play(
+    SceneRun stone(String? option, double until) => playScene(
       underneath,
       'UnderneathXaraTown',
       command: 'LogicSet(kAct, 3)',
@@ -496,7 +388,7 @@ void main() {
   }, skip: skip(underneath));
 
   test('Dropper throws the arrow out and leaves the scene its time', () {
-    _Run button(String? option, double until) => _play(
+    SceneRun button(String? option, double until) => playScene(
       ride,
       'WonderlandRideB',
       node: 'use_hopper',
@@ -523,12 +415,12 @@ void main() {
     /// The parts of Jesse's drawn face by the time, from the end of the last
     /// line on: the degrees of the head and those from its front to the
     /// camera, and the places in the head in millimetres.
-    (_Run, List<(double, Map<String, double>)>) talk(
+    (SceneRun, List<(double, Map<String, double>)>) talk(
       String? option,
       double until,
     ) {
       final faces = <(double, Map<String, double>)>[];
-      final run = _play(
+      final run = playScene(
         town,
         'BeaconTownTwisted',
         command: 'LogicSet(kAct, 3)',
@@ -672,7 +564,7 @@ void main() {
     // The most that the two blocks fill of a frame, by the scene.
     Map<String, double> filled(int answer) {
       final most = <String, double>{};
-      final run = _play(
+      final run = playScene(
         ride,
         'WonderlandRideB',
         node: 'use_hopper',
@@ -721,185 +613,6 @@ void main() {
       for (final MapEntry(:key, :value) in most.entries) {
         final first = key.contains(RegExp('use_arrows_[12]'));
         expect(value, lessThan(first ? 0.3 : 0.2), reason: '$answer $key');
-      }
-    }
-  }, skip: skip(ride));
-
-  final graveyard = convertedSlice('ep106_male', season: 's1');
-  test('Look Both Ways turns the camera to the side of an answer', () {
-    // The camera of the scene, and whether the arrows of the peek are there.
-    _Run question(
-      String? option,
-      double until, {
-      Map<double, int> pressed = const {},
-      Map<double, int> answers = const {},
-    }) => _play(
-      graveyard,
-      'CreepyMansionGraveyard',
-      dialog: 'env_creepyMansionGraveyard_parlor.dlog',
-      node: 'cs_cassieEscapes',
-      option: option,
-      pressed: pressed,
-      answers: answers,
-      until: until,
-      ask:
-          'local at = AgentGetWorldPos("cam_cutsceneChore") return '
-          'string.format("%.1f %.1f ", at.x, at.z) .. '
-          'tostring(AgentExists("ui_peek_arrow3"))',
-    );
-    // The question opens at 15.1 seconds and answers itself 7 seconds later.
-    final plain = '${question(null, 20).answer}';
-    expect(plain, endsWith('false'));
-    final middle = plain.replaceFirst('false', 'true');
-    expect(question('both_ways', 20).answer, middle);
-    const left = 0x41, right = 0x44;
-    expect(
-      question('both_ways', 18, pressed: {17: left}).answer,
-      '4.9 147.5 true',
-    );
-    expect(
-      question('both_ways', 20, pressed: {17: left, 18: right}).answer,
-      middle,
-    );
-    expect(
-      question('both_ways', 18, pressed: {17: right}).answer,
-      '6.0 150.8 true',
-    );
-
-    // Without a key the scene is as before, to the end of the answer.
-    final without = question(null, 24), run = question('both_ways', 24);
-    expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
-    expect(run.answer, without.answer);
-    // An answer taken from a side ends the look.
-    final answered = question(
-      'both_ways',
-      19,
-      pressed: {17: right},
-      answers: {18: 2},
-    );
-    expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
-    expect(answered.answer, endsWith('false'));
-    expect([...run.errors, ...answered.errors], isEmpty);
-  }, skip: skip(graveyard));
-
-  test('Look Both Ways goes left to what is on the left of the frame', () {
-    // How far the head of an agent is from the middle of the frame, from -1 at
-    // its left edge to 1 at its right one.
-    double across(String agent, int? key) => double.parse(
-      '${_play(graveyard, 'CreepyMansionGraveyard', dialog: 'env_creepyMansionGraveyard_parlor.dlog', node: 'cs_cassieEscapes', option: 'both_ways', until: 18, pressed: {17: ?key}, ask: '''
-        local view = "cam_cutsceneChore"
-        local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
-        local to = AgentGetWorldPos("$agent") - at
-        local flat = math.sqrt(front.x * front.x + front.z * front.z)
-        local side = (front.x * to.z - front.z * to.x) / flat
-        local ahead = (front.x * to.x + front.z * to.z) / flat
-        local reach = math.tan(math.rad(AgentGetProperty(view, "Field of View") / 2))
-        return side / ahead / reach * 9 / 16
-      ''').answer}',
-    );
-    // The answers of the parlor: Stacy, and Stampy, who digs.
-    expect(across('StacyPlays', null), inInclusiveRange(-1, -0.2));
-    expect(across('StampyCat', null), inInclusiveRange(0.2, 1));
-    expect(across('StacyPlays', 0x41), closeTo(0, 0.25));
-    expect(across('StampyCat', 0x44), closeTo(0, 0.25));
-  }, skip: skip(graveyard));
-
-  test('Falling Blocks break loose, bounce and rest on the ground', () {
-    // The lowest corner of each block that shows, how many corners are at that
-    // height and where the block is, by the time.
-    const corners = '''
-      local all = {}
-      for index = 1, 60 do
-        local name = "obj_extraFalling_" .. index
-        if AgentExists(name) and not AgentIsHidden(name) then
-          local size = AgentGetProperty(name, "Render Global Scale")
-          local tall = size * AgentGetProperty(name, "Render Axis Scale").y
-          local low, count, wide = 1000, 0, size / 2
-          for _, x in ipairs{ -wide, wide } do for _, z in ipairs{ -wide, wide } do
-            for _, y in ipairs{ 0, tall } do
-              local height = AgentLocalToWorld(name, Vector(x, y, z)).y
-              if height < low - 0.005 then low, count = height, 1
-              elseif height < low + 0.005 then count = count + 1 end
-            end
-          end end
-          local at = AgentLocalToWorld(name, Vector(0, tall / 2, 0))
-          all[#all + 1] = string.format("%.3f %d %.3f %.3f %.3f", low, count, at.x, at.y, at.z)
-        end
-      end
-      return table.concat(all, "|")
-    ''';
-    (_Run, List<(double, List<List<double>>)>) smash(
-      String? option,
-      double until,
-    ) {
-      final seen = <(double, List<List<double>>)>[];
-      final run = _play(
-        ride,
-        'BeaconTownDamaged',
-        dialog: 'env_beaconTownDamaged_fight.dlog',
-        node: 'amb_roofSmash',
-        option: option,
-        until: until,
-        pilot: true,
-        fps: 60,
-        each: (g) {
-          final all = g.lua.sm.doString(corners).first;
-          if (all.isEmpty) return;
-          seen.add((
-            g.clock,
-            [
-              for (final block in all.split('|'))
-                [for (final v in block.split(' ')) double.parse(v)],
-            ],
-          ));
-        },
-      );
-      return (run, seen);
-    }
-
-    final (without, none) = smash(null, 12);
-    final (run, seen) = smash('falling_blocks', 12);
-    expect(none, isEmpty);
-    expect(run.chores, without.chores);
-    expect([...run.errors, ...without.errors], isEmpty);
-
-    // They stand in the house as the hit takes its pieces away. In the seconds
-    // after it each one flies, meets the ground twice and rests.
-    final (hit, first) = seen.first;
-    expect(first.length, 47);
-    final starts = <double>[], rests = <double>[];
-    for (var block = 0; block < first.length; block++) {
-      final way = [for (final (time, all) in seen) (time - hit, all[block])];
-      final ground = way.last.$2[0].roundToDouble();
-      expect(ground, anyOf(0, 1));
-      expect(way.first.$2[0], greaterThan(ground));
-      bool moved((double, List<double>) a, (double, List<double>) b) =>
-          [2, 3, 4].any((v) => (a.$2[v] - b.$2[v]).abs() > 0.002);
-      starts.add(way.firstWhere((w) => moved(w, way.first)).$1);
-      rests.add(way.lastWhere((w) => moved(w, way.last)).$1);
-      var bounces = 0;
-      for (var i = 1; i < way.length; i++) {
-        expect(way[i].$2[0], greaterThan(ground - 0.02), reason: '$block');
-        final down = i > 1 && way[i - 1].$2[3] < way[i - 2].$2[3];
-        if (down && way[i].$2[3] > way[i - 1].$2[3]) bounces++;
-      }
-      expect(bounces, 2, reason: '$block');
-      // It lies on a face, whose four corners are on the ground.
-      expect(way.last.$2[0], closeTo(ground, 0.005));
-      expect(way.last.$2[1], 4);
-    }
-    starts.sort();
-    expect(starts.last - starts.first, inInclusiveRange(0.3, 0.6));
-    expect(starts.toSet().length, greaterThan(20));
-    // All rest before the scene cuts, 3.6 seconds after the hit.
-    expect(rests.reduce(math.max), lessThan(3.4));
-    final last = seen.last.$2;
-    for (final (i, a) in last.indexed) {
-      for (final b in last.skip(i + 1)) {
-        final apart = math.sqrt(
-          math.pow(a[2] - b[2], 2) + math.pow(a[4] - b[4], 2),
-        );
-        expect(apart, greaterThan(1));
       }
     }
   }, skip: skip(ride));
