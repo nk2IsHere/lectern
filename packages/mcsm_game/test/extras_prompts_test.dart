@@ -101,4 +101,91 @@ void main() {
       expect(run('tick()'), isEmpty);
     });
   });
+
+  group('the prompts on a path', () {
+    const path = 'env_caveWonders_return_amb_choredRun_1.chore';
+    setUp(() {
+      h.run('''
+        eModeQTE = "events"
+        controller = { name = "$path" }
+        function ChoredMovement_GetController() return moving and controller end
+        function ControllerGetChore(c) return c.name end
+        function GetFrameTime() return 0.5 end
+        function AgentSetProperty(n, k, v) rec(n, k, v) end
+        function QTE_SetActivated(on) active = on end
+        function QTE_UI_ShowPrompt(_, b) rec("asks", b) end
+        function QTE_UI_ShowSuccess(_, b) rec("right", b) end
+        function QTE_UI_ShowFailure(p, b) rec(p.mProps["QTE - UI Show Failure"] and "wrong" or "gone", b) end
+        function Death_InProgress() return dead end
+        function Game_IsPaused() return paused end
+        function Game_ModeIsOnStack() return false end
+        function SceneHide() end
+        for _, k in ipairs{ "KeyE", "KeyQ", "ButtonA", "ButtonB", "ButtonX", "ButtonY" } do
+          _G["QTE_" .. k] = function() rec("game", k) end
+        end
+        dead, paused, moving = false, false, true
+      ''');
+      extra('path_prompts.lua');
+    });
+
+    test('are absent without the option', () {
+      expect(run('for t = 0, 17 do at(t) end QTE_KeyE()'), ['game KeyE']);
+      expect(run('rec(active)'), ['nil']);
+    });
+
+    test('keep Jesse moving with an answer in time', () {
+      run('options.more_buttons = true at(1)');
+      expect(run('at(5.2) at(5.4)'), ['asks a']);
+      // Another key, and those of the walk, do not count.
+      expect(run('QTE_KeyQ() at(5.5) rec(active)'), ['game KeyQ', 'true']);
+      expect(run('QTE_KeyE() at(5.8) at(6) rec(active)'), [
+        'Jesse Chored Movement - Paused false',
+        'right a',
+        'game KeyE',
+        'false',
+      ]);
+      expect(run('QTE_KeyE() at(8.4) QTE_ButtonX() at(9.3)'), [
+        'game KeyE',
+        'asks x',
+        'Jesse Chored Movement - Paused false',
+        'right x',
+        'game ButtonX',
+      ]);
+    });
+
+    test('let Jesse go on after a moment without an answer', () {
+      run('options.more_buttons = true at(1)');
+      expect(run('at(5.2) at(5.87) at(5.87)'), [
+        'asks a',
+        'Jesse Chored Movement - Paused true',
+      ]);
+      expect(
+        run('paused = true for _ = 1, 9 do tick() end paused = false'),
+        isEmpty,
+      );
+      expect(run('at(5.87) at(6)'), [
+        'Jesse Chored Movement - Paused false',
+        'wrong a',
+      ]);
+      expect(run('at(8.4)'), ['asks x']);
+    });
+
+    test('go with the path and with a lost game', () {
+      run('options.more_buttons = true at(1) at(5.2)');
+      expect(run('moving = false tick() tick()'), [
+        'Jesse Chored Movement - Paused false',
+        'gone a',
+      ]);
+      expect(run('moving = true at(1) at(5.2)'), ['asks a']);
+      expect(run('dead = true tick() tick()'), hasLength(2));
+      // A Continue that starts behind a prompt does not show it.
+      expect(
+        run(
+          'dead, moving = false, false tick() moving = true for _ = 1, 3 do at(9.5) end',
+        ),
+        isEmpty,
+      );
+      expect(run('at(10.5)'), ['asks a']);
+    });
+  });
 }

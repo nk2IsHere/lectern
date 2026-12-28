@@ -155,7 +155,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the camera's distance to the emitter. A save gets the volume of the scene.
 - What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
   goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
-  with every function of the game failing.
+  with every function of the game failing. A guarded function cannot wait for a frame, as Lua cannot leave the `pcall`
+  in the middle. `extras_scenes_data_test.dart` in the UI mod's package, which runs the Lua of the mods, plays the prompts
+  and hearts of Story Mode Extras in their scenes and fails on every script error.
 - The mod Story Mode Extras (`mods/extras`) also comes with Lectern and is off until the player turns it on. It adds things
   at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
   `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
@@ -181,6 +183,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s1/scripts/WitherstormInterior.lua` makes an agent of `struggle.prop` and starts the game's own struggle with it for
     two shots of Reuben's sacrifice. It follows the time of the scene's chore, lowers the most that the meter can show in
     the last 0.8 s and ends the struggle as Reuben falls. The test of the prompts is `extras_prompts_test.dart`.
+  - `path_prompts.lua` adds three prompts each to the swim out of the sea temple and to the run through the cave, both in
+    Ep201. They show over the walk with the game's own drawing, as the mode of a quick time event would take the held
+    direction away. Without an answer Jesse stands for a moment at a place where the game lets the player stop. A player
+    who holds the direction alone still arrives before the game's time is over, 2.6 s in the swim and 9 s in the run.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
