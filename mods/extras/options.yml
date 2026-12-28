@@ -18,9 +18,9 @@
   description: The charged creepers outside Beacon Town burst with a much larger explosion, as in Minecraft.
   kind: toggle
   default: false
-- id: iron_chips
-  label: Iron Chips
-  description: The iron blocks of the wall in Ride C fly apart into chips as Jesse breaks them.
+- id: block_chips
+  label: Block Chips
+  description: Blocks fly apart into chips in the scenes where Jesse breaks them and nothing falls from them.
   kind: toggle
   default: false
 - id: jesse_tools

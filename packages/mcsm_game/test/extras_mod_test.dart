@@ -136,40 +136,116 @@ void main() {
     );
   });
 
-  test('a block of the wall in Ride C leaves chips as it breaks', () {
-    h.run('''
-      agents, hidden = {}, {}
-      for c in ("ABCDEFGHIJKLMN"):gmatch(".") do agents["obj_ironBreakable" .. c .. "RideC"] = {} end
-      function AgentExists(n) return agents[n] ~= nil end
-      function AgentFind(n) return n end
-      function AgentGetWorldPos(n) return "at " .. n end
-      function AgentIsHidden(n) return hidden[n] == true end
-      function AgentCreate(n, prop, pos) agents[n] = { pos = pos } end
-      function AgentSetProperty(n, k, v) agents[n][k] = v end
-      function Vector() end
-      function show()
-        tick()
-        local a, b = agents.fx_extraChipsA or {}, agents.fx_extraChipsB or {}
-        rec(a.pos, a["Emitter - Enabled"], b["Emitter - Enabled"])
-      end
-      function hide(v) hidden.obj_ironBreakableARideC = v end
-    ''');
-    extra('s2/scripts/WonderlandRideC.lua');
-    expect(run('show() hide(true) show() hide(false)'), [
-      'nil nil nil',
-      'nil nil nil',
-    ]);
-    const at = 'at obj_ironBreakableARideC';
-    expect(run('options.iron_chips = true show() hide(true) show() show()'), [
-      '$at nil nil',
-      '$at true nil',
-      '$at true nil',
-    ]);
-    // The struggle runs backwards, and the block breaks again.
-    expect(run('hide(false) show() hide(true) show()'), [
-      '$at false nil',
-      '$at true nil',
-    ]);
+  group('chips', () {
+    const on = 'Emitter - Enabled', sprites = 'Emitter - Sprite Animations';
+
+    setUp(() {
+      h.run('''
+        -- An agent has the values of its scene, and own ones that count above them.
+        agents, hidden, places = {}, {}, {}
+        local function own(n) return agents[n].own end
+        function AgentExists(n) return agents[n] ~= nil end
+        function AgentFind(n) return n end
+        function AgentGetScene() return "scene" end
+        function AgentGetWorldPos(n) return "at " .. n end
+        function AgentSetWorldPos(n, pos) agents[n].pos = pos end
+        function AgentGetProperty(n, k) return agents[n][k] end
+        function AgentIsHidden(n) return hidden[n] == true end
+        function AgentCreate(n, prop, pos) agents[n] = { own = {}, prop = prop, pos = pos } end
+        AgentGetTransientProperties = own
+        function PropertySet(p, k, v) p[k] = v end
+        function PropertyGet(p, k) return p[k] end
+        function PropertyIsLocal(p, k) return p[k] ~= nil end
+        function PropertyRemove(p, k) p[k] = nil end
+        function PropertyCreate(p, k) p[k] = {} end
+        function ContainerInsertElement(list, v) list[#list + 1] = v end
+        function Vector() end
+        function Color(r, g, b) return ("%.2f %.2f %.2f"):format(r, g, b) end
+        function show(n)
+          local a = agents[n] or { own = {} }
+          rec(a.pos, a.own["$on"], (a.own["$sprites"] or {})[1], a.own["Emitter - Global Tint"])
+        end
+      ''');
+    });
+
+    test('of a wall start as Jesse breaks a block', () {
+      h.run('''
+        for c in ("ABCDEFGHIJKLMN"):gmatch(".") do agents["obj_ironBreakable" .. c .. "RideC"] = {} end
+        a, b = "obj_ironBreakableARideC", "obj_ironBreakableBRideC"
+        function see() tick() show("fx_extraChips_" .. a) show("fx_extraChips_" .. b) end
+      ''');
+      extra('s2/scripts/WonderlandRideC.lua');
+      const none = 'nil nil nil nil';
+      expect(run('see() hidden[a] = true see() hidden[a] = false'), [
+        for (var i = 0; i < 4; i++) none,
+      ]);
+      const first = 'at obj_ironBreakableARideC';
+      const second = 'at obj_ironBreakableBRideC';
+      expect(
+        run('options.block_chips = true see() hidden[a] = true see() see()'),
+        [
+          for (final broken in [false, true, true]) ...[
+            '$first $broken nil nil',
+            '$second false nil nil',
+          ],
+        ],
+      );
+      // The struggle runs backwards, and the block breaks again.
+      expect(run('hidden[a] = false see() hidden[a] = true see()'), [
+        '$first false nil nil',
+        '$second false nil nil',
+        '$first true nil nil',
+        '$second false nil nil',
+      ]);
+      // The scene cuts, and the whole wall is gone.
+      expect(
+        run('''
+          for n in pairs(agents) do hidden[n] = false end tick()
+          for n in pairs(agents) do hidden[n] = true end see()
+        '''),
+        ['$first false nil nil', '$second false nil nil'],
+      );
+    });
+
+    test('of a scene come at their times and give its emitter back', () {
+      h.run('''
+        frames, time = {}, 0
+        agents.block, agents.dirt, agents.fx = {}, {}, { own = {} }
+        function ResourceGetName(v) return v end
+        function DlgExchangeGetChore() return "a.chore" end
+        function DlgIsRunning() return time < 5 end
+        function DlgGetCurPlaybackController() return "controller" end
+        function ControllerGetChore() return "a.chore" end
+        function ControllerGetTime() return time end
+        function see(name) rec(("%.2f"):format(time)) show(name) end
+        function WaitForNextFrame() time = time + 0.25 end
+        function Sleep() rec("sleep") show("fx") end
+        function ThreadStart(f, ...) f(...) end
+        Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+        local set = PropertySet
+        function PropertySet(p, k, v)
+          set(p, k, v)
+          if k == "$on" and v then rec(("%.2f"):format(time)) end
+        end
+        Mod.Require("chips.lua").scenes({ ["a.chore"] = {
+          { 1, "block", "sand", "fx" }, { 2.1, "dirt", "dirt" }, { 9, "block", "sand", "fx" } } })
+      ''');
+      expect(run('begin() show("fx")'), ['nil nil nil nil']);
+      expect(
+        run(
+          'options.block_chips = true begin() show("fx") '
+          'show("fx_extraChips_dirt")',
+        ),
+        [
+          '1.25',
+          '2.50',
+          'sleep',
+          'at block true nil 0.93 0.86 0.64',
+          'at block nil nil nil',
+          'at dirt true dirt nil',
+        ],
+      );
+    });
   });
 
   test('the inventory of Beacon Town shows the pickaxe and the sword', () {
