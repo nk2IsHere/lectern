@@ -1,4 +1,4 @@
--- The option Falling Blocks. Large pieces of a house vanish as something hits it. Blocks of the house stand in their
+-- The option Falling Blocks. Large pieces of a house vanish as something hits it. Blocks of each piece stand in its
 -- place here, break loose one after the other and come to rest on the ground. A script of the place gives them.
 -- Each block has its whole way from the start on: a flight and two bounces to a place that is known before. The same
 -- hit always gives the same blocks for that reason, and no two rest in one place. A block turns forward on its way by
@@ -58,64 +58,114 @@ local function put(block, time)
   AgentSetWorldRot(name, quarter % 2 == 0 and Vector(tip, side, 0) or Vector(0, side, tip))
 end
 
--- The blocks of the hit that is prepared, falls or has fallen in this scene.
-local blocks, time, last, standing = nil, nil, 0, false
-
-local function clear()
-  for _, block in ipairs(blocks or {}) do
-    if AgentExists(block.name) then AgentDestroy(block.name) end
-  end
-  blocks, time = nil, nil
-end
-
-local function make(block, index, scene)
-  local name = prefix .. index
+local function make(block, scene)
+  local name = block.name
   AgentCreate(name, prop, Vector(0, 0, 0), Vector(0, 0, 0), scene)
   AgentHide(name, true)
   if block.texture then ShaderOverrideTexture(name, plank, block.texture .. ".d3dtx") end
   if block.kind == "small" then AgentSetProperty(name, "Render Global Scale", 0.5) end
   if block.kind == "slab" then AgentSetProperty(name, "Render Axis Scale", Vector(1, 0.5, 1)) end
-  block.name, block.way = name, plan(block)
-  last = math.max(last, block.way[4].time)
   put(block, 0)
 end
 
--- `house` has the scene of the hit, the scene after it, a piece that vanishes with the hit and the blocks.
-return function(house)
-  local fall = guard(function()
-    if not blocks then return end
-    if not Mod.Option("falling_blocks") then return clear() end
-    if time then
-      if time >= last then return end
-      time = time + GetFrameTime()
-    else
-      local stands = not AgentIsHidden(house.piece)
-      if stands or not standing then
-        standing = stands
-        return
+-- The blocks of all hits of a scene have numbers in one row.
+local count = 0
+
+-- A foot of the Colossus in metres from its ankle [LOCAL S2 skM1_prismarineColossi]. A block that lies where a foot
+-- stands is gone, as nothing of it would stay whole.
+local giant, down, back, ahead, beside = "Colossus", 3, 3.2, 4.4, 3.2
+local function crush(pieces)
+  if not AgentExists(giant) or AgentIsHidden(giant) then return end
+  local front = AgentGetForwardVec(giant)
+  for _, foot in ipairs{ "ankle_L", "ankle_R" } do
+    local at = AgentGetWorldPos(giant, foot)
+    for _, piece in ipairs(pieces) do
+      for _, block in ipairs(piece.time and piece.blocks or {}) do
+        local under = not block.gone and piece.time >= block.way[4].time and at.y - down < block.ground + 1
+        local x, z = block.rest[1] - at.x, block.rest[2] - at.z
+        local along = x * front.x + z * front.z
+        if under and along > -back and along < ahead and math.abs(x * front.z - z * front.x) < beside then
+          block.gone = true
+          AgentHide(block.name, true)
+        end
       end
-      time = 0
-      for _, block in ipairs(blocks) do AgentHide(block.name, false) end
     end
-    for _, block in ipairs(blocks) do put(block, time) end
-  end)
-  Callback_OnPostUpdate:Add(fall)
-  -- The blocks are made while the hit is still to come, a few in each frame.
-  scenes.starts({ [house.scene] = true }, "falling_blocks", function()
+  end
+end
+
+-- A hit has the scenes in which its pieces break, the scenes after it, those from which on no shot shows the place, and
+-- the blocks of each piece by its name.
+return function(hit)
+  local pieces, blocks = {}, {}
+  for name, all in pairs(hit.pieces) do
+    local piece = { name = name, blocks = all, last = 0 }
+    pieces[#pieces + 1] = piece
+    for _, block in ipairs(all) do
+      block.way = plan(block)
+      piece.last = math.max(piece.last, block.way[4].time)
+      blocks[#blocks + 1] = block
+    end
+  end
+  table.sort(pieces, function(a, b) return a.name < b.name end)
+  for _, piece in ipairs(pieces) do
+    for _, block in ipairs(piece.blocks) do
+      count = count + 1
+      block.name = prefix .. count
+    end
+  end
+  -- The state of the hit: no blocks, blocks that wait hidden in the pieces, and `over` once the scenes of the hit are.
+  local ready, over = false, false
+
+  local function clear()
+    ready = false
+    for _, piece in ipairs(pieces) do piece.time, piece.stands = nil, false end
+    for _, block in ipairs(blocks) do
+      block.gone = false
+      if AgentExists(block.name) then AgentDestroy(block.name) end
+    end
+  end
+
+  Callback_OnPostUpdate:Add(guard(function()
+    if not ready then return end
+    if not Mod.Option("falling_blocks") then return clear() end
+    for _, piece in ipairs(pieces) do
+      local time = piece.time
+      if not time then
+        local stands = not AgentIsHidden(piece.name)
+        if piece.stands and not stands then
+          -- A piece that goes later on, at a cut, has its blocks on the ground already.
+          time = over and piece.last or 0
+          for _, block in ipairs(piece.blocks) do
+            AgentHide(block.name, false)
+            put(block, time)
+          end
+        end
+        piece.stands = stands
+      elseif time < piece.last then
+        time = over and piece.last or time + GetFrameTime()
+        for _, block in ipairs(piece.blocks) do put(block, time) end
+      end
+      piece.time = time
+    end
+    crush(pieces)
+  end))
+
+  -- The blocks are made while the hit is still to come, a few in each frame. A repeated scene has them anew.
+  scenes.starts(hit.scenes, "falling_blocks", function()
+    local broken
+    for _, piece in ipairs(pieces) do broken = broken or piece.time end
+    if ready and not over and not broken then return end
     clear()
     -- The name of an agent is free again in the frame after it goes.
     WaitForNextFrame()
-    local scene = AgentGetScene(house.piece)
-    local made = {}
-    for index, block in ipairs(house.blocks) do
-      make(block, index, scene)
-      made[index] = block
+    over = false
+    local scene = AgentGetScene(pieces[1].name)
+    for index, block in ipairs(blocks) do
+      make(block, scene)
       if index % 4 == 0 then WaitForNextFrame() end
     end
-    blocks, standing = made, false
+    ready = true
   end)
-  -- The player can skip the scene of the hit. The blocks lie on the ground then.
-  scenes.starts({ [house.after] = true }, "falling_blocks", function()
-    if time then time = last - 0.001 end
-  end)
+  scenes.starts(hit.after, "falling_blocks", function() over = true end)
+  scenes.starts(hit.gone or {}, "falling_blocks", clear)
 end

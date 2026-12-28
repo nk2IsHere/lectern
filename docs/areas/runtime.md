@@ -217,13 +217,18 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`s1/scripts/SorenValley.lua`) and the parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one
     such chooser of its own in Season One, the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`,
     `mapEllie` and `mapMagnus`).
-  - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a house away. A script of the
-    place gives each block its start, its place at rest, a delay, a speed and a number of quarter turns, and the whole
-    way follows from these: a flight and two bounces, each on an edge, and a rest on a face. It uses no random numbers
-    and no walk boxes. The blocks are made hidden as the scene of the hit starts, and show in the frame in which a piece
-    vanishes. They stay until the scene is left. The first place is the smash of Stampy's house in Ep202
-    (`s2/scripts/BeaconTownDamaged.lua`), with 47 blocks and as many draws in each pass. Its ways were chosen against the
-    meshes of the place, the cameras and the people.
+  - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a thing away. It serves the
+    hits of the Colossus on Beacon Town in Ep202 (`s2/scripts/BeaconTownDamaged.lua`): the gate, Stampy's house, the
+    bridge, the house over the mine and Reuben's memorial. Each has its blocks in a file of its own in `beacon_town/`,
+    23 to 47 of them, from the materials of its pieces. The data give each block its start, its place at rest, a
+    delay, a speed and a number of quarter turns, and the whole way follows from these: a flight and two bounces, each
+    on an edge, and a rest on a face. It uses no random numbers and no walk boxes. The blocks are made hidden as the
+    scene of the hit starts, and those of a piece show in the frame in which it vanishes. A missed prompt that breaks
+    the pieces later has the blocks later too. The ways were chosen against the meshes of the town, the cameras, the
+    people and the horse in all scenes up to the end, and each other. A block that lies where a foot of the Colossus
+    stands is gone. The blocks of the gate go as the fight begins, those of the mine as the game shows the house whole
+    again. At most 107 are there at once, each with one draw in each pass. No other hit of the fight shows its ground:
+    Stacy's house and the arrow towers break in shots that look up, and the treehouse is gone at a cut.
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand

@@ -206,7 +206,7 @@ void main() {
       function AgentCreate(n) if not agents[n] then agents[n] = {} end end
       function AgentDestroy(n) gone[n] = true end
       function AgentHide(n, hidden) agents[n].hidden = hidden end
-      function AgentIsHidden(n) if n == "obj_houseBreakableStampyA" then return pieces end return agents[n].hidden end
+      function AgentIsHidden(n) if n:find("reakable") then return pieces end return agents[n].hidden end
       function AgentSetWorldPos(n, at) agents[n].at = at end
       function AgentSetWorldRot() end
       function AgentSetProperty() end
@@ -219,7 +219,9 @@ void main() {
       threads, begins = {}, {}
       function ThreadStart(f, ...) threads[#threads + 1] = coroutine.create(f) assert(coroutine.resume(threads[#threads], ...)) end
       Callback_DialogOnExchangeBegin = { Add = function(_, f) begins[#begins + 1] = f end }
-      Callback_OnPostUpdate = { Add = function(_, f) post = f end }
+      posts = {}
+      Callback_OnPostUpdate = { Add = function(_, f) posts[#posts + 1] = f end }
+      function post() for _, f in ipairs(posts) do f() end end
       function scene(name)
         for _, f in ipairs(begins) do f("dialog", "env_beaconTownDamaged_fight_" .. name .. ".chore", 1) end
       end
