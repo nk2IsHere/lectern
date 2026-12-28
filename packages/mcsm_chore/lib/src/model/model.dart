@@ -664,9 +664,10 @@ class ChoreData {
   /// The changes of mods that did not fit this chore's data, a line each.
   List<String> leftOut = const [];
 
-  /// The switches up to [cutReach] after a cut that [settleAtCuts] could not set
-  /// on it, each as the time of the cut and its own, by the cut.
-  List<(double, double)> lateSwitches = const [];
+  /// The times of the switches that [settleAtCuts] left where they are, from
+  /// the first. Empty without quick cuts.
+  Float64List switches = _noSwitches;
+  static final _noSwitches = Float64List(0);
 
   /// The chore whose resource embeds this one (null for a file's root).
   ChoreData? owner;

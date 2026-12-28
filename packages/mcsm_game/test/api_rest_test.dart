@@ -92,7 +92,7 @@ void main() {
     test('a hold counts frames alone, and they follow at once', () {
       final s = f.session..dt = 1 / 120;
       var late = 0.0;
-      s.render.lateSwitch = () => late;
+      s.render.lateSwitch = (_) => late;
       f.tick();
       expect(held(f.tick), 2);
       // The player runs the hold in the frame of the cut.

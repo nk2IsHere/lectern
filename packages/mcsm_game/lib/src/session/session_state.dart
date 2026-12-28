@@ -108,7 +108,8 @@ extension GameSessionState on GameSession {
     if (slice.quickCuts) {
       w
         ..boolean(render.quick)
-        ..boolean(render.sameScene);
+        ..boolean(render.sameScene)
+        ..f64(render.waited);
     }
     w
       ..list(animations, w.ref)
@@ -246,7 +247,8 @@ extension GameSessionState on GameSession {
     if (slice.quickCuts) {
       render
         ..quick = r.boolean()
-        ..sameScene = r.boolean();
+        ..sameScene = r.boolean()
+        ..waited = r.f64();
     }
     r.listInto(animations, r.ref<Controller>);
     r.setInto(_missingChores, r.str);

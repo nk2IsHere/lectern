@@ -335,23 +335,33 @@ extension GameSessionCuts on GameSession {
   }
 
   // alloc-cold: at a camera cut with quick cuts.
-  /// The game seconds until the last switch of the playing chores that belongs
-  /// to a cut and that no rule could set on it ([ChoreData.lateSwitches]).
-  double _lateSwitch() {
+  /// The game seconds until the last switch up to [within] seconds from now of
+  /// the playing chores that have the camera, and of those that they nest
+  /// ([ChoreData.switches]). A frame that shows before it would jump. The
+  /// switches of all other chores, such as flowing water, belong to no cut.
+  double _lateSwitch(double within) {
     var most = 0.0;
     void visit(ChoreInst i) {
-      final now = i.controller.time;
-      for (final (cut, until) in i.data.lateSwitches) {
-        if (now >= cut - 1e-3 && until - now > most) most = until - now;
+      final now = i.controller.time, times = i.data.switches;
+      for (var k = times.length - 1; k >= 0 && times[k] > now + 1e-4; k--) {
+        final after = times[k] - now;
+        if (after > within) continue;
+        if (after > most) most = after;
+        break;
       }
       for (final a in i.agents) {
         for (final b in a.bindings) {
-          if (b.nested case final n?) visit(n);
+          final n = b.nested;
+          if (n != null && b.contribution > 0) visit(n);
         }
       }
     }
 
-    runtime.engine.playing.forEach(visit);
+    final scene = scenes.bottomScene?.name.toLowerCase();
+    if (scene == null) return 0;
+    for (final i in runtime.engine.playing) {
+      if (GameSession._bindsAgent(i, scene, 0)) visit(i);
+    }
     return most;
   }
 }

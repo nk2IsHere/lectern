@@ -67,7 +67,7 @@ void main() {
     expect(_keys(c, 'contribution'), [(0, 1.0, 1), (2, 0.0, 1)]);
     final w = c.resources[2].controls['contribution']!.floats!;
     expect([w.evalFloat(1.999), w.evalFloat(2), w.evalFloat(3)], [0, 1, 1]);
-    expect(c.lateSwitches, isEmpty);
+    expect(c.switches, isEmpty);
   });
 
   test('a switch before the cut and one a tenth of a second after it stay', () {
@@ -77,6 +77,7 @@ void main() {
       ]);
       expect(settleAtCuts(c), 0, reason: '$t');
       expect(_keys(c, 'contribution').last.$1, t);
+      expect(c.switches, [t]);
     }
   });
 
@@ -112,21 +113,63 @@ void main() {
       ),
     ]);
     expect(settleAtCuts(c), 0);
-    expect(c.lateSwitches, isEmpty);
+    expect(c.switches, isEmpty);
   });
 
-  test('a switch behind a move waits, and the frame is held until then', () {
+  test('a switch behind a move stays, and the frame is held until then', () {
     final c = _chore([
-      _clip([
-        sample(0.0, 0.0, 1),
-        sample(2.01, 0.2),
-        sample(2.04, 0.6, 1),
-        sample(2.05, 0.0, 1),
-      ]),
+      resource(
+        agentResource: true,
+        flags: 8,
+        values: [
+          kv('float', 'Light Intensity', [
+            sample(0.0, 0.0, 1),
+            sample(2.01, 0.2),
+            sample(2.04, 0.6, 1),
+            sample(2.05, 0.0, 1),
+          ]),
+        ],
+      ),
     ]);
     expect(settleAtCuts(c), 0);
-    expect(c.lateSwitches, [(2.0, 2.05)]);
-    expect(_keys(c, 'contribution'), hasLength(4));
+    expect(c.switches.last, 2.05);
+    expect(_keys(c, 'Light Intensity'), hasLength(4));
+  });
+
+  test('a place that the clip itself leads to stays with its cycle', () {
+    final c = _chore([
+      resource(
+        file: 'run.anm',
+        typeCrc: TypeCrc.animation,
+        values: [
+          kv('float', 'contribution', [sample(0.0, 1.0, 1)]),
+          kv('float', 'Time', [
+            sample(0.0, 0.0),
+            sample(2.0339, 1.0, 1),
+            sample(2.034, 0.0),
+            sample(4.0, 1.0),
+          ]),
+          kv('Transform', 'absoluteNode', [
+            sample(0.0, _at(0), 1),
+            sample(2.034, _at(3), 1),
+          ], flags: 0x7090000),
+        ],
+      ),
+    ]);
+    expect(settleAtCuts(c), 0);
+    expect(c.switches, [2.034]);
+  });
+
+  test('a weight that fades in soon after the cut is whole at the cut', () {
+    final c = _chore([
+      _clip([sample(0.0, 0.0, 1), sample(2.0, 0.0), sample(2.03, 1.0, 1)]),
+      // This one goes on after the time that a cut hides.
+      _clip([sample(0.0, 0.0, 1), sample(2.0, 0.0), sample(2.25, 1.0, 1)]),
+    ]);
+    expect(settleAtCuts(c), 1);
+    final w = c.resources[1].controls['contribution']!.floats!;
+    expect([w.evalFloat(1.99), w.evalFloat(2)], [0, 1]);
+    expect(_keys(c, 'contribution', 2), hasLength(3));
   });
 
   test('the start of a chore with a camera is a cut', () {
