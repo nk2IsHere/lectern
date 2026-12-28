@@ -402,8 +402,9 @@ whether it applies. It is false without the player's mods, and the plans are the
   pick by the longer side of a pixel. A floor at a flat angle thus loses its pattern in the distance, with a line where
   the level changes, and hanging vines become solid. The setting reads up to 16 places along the longer side and takes
   their mean. The texels close by stay hard. Skins and the interface stay as they are. Against frames with nine times
-  the pixels, six frames of Ep106, Ep108 and Ep205 come 2 to 27 % closer where it works. The time of the GPU is not
-  measured.
+  the pixels, six frames of Ep106, Ep108 and Ep205 come 2 to 27 % closer where it works. At 3840 by 2160
+  with the preset High the GPU of an RTX 3090 needs less than 0.1 ms more a frame for them, in the swamp, the temple
+  hall and Beacon Town.
 
 - **A full shadow atlas** (`fitShadows` in `builder/shadow_cells.dart`). The atlas of S2 has 16 layers. A frame whose
   lights ask for more gives the last ones in its list no shadow, and their shadows snap in when other lights leave the
