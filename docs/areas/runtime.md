@@ -185,12 +185,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     agent onto its parent in each frame, and the look is solved before the scripts have their turn. The script gives it
     a parent of our own and moves that one.
   - The face in that look has no clip for the whole of it, as such a clip moves all parts at once. Each part has a clip
-    of the game that moves it alone, with keys of its own in the script: the turn, the tilt and the dip of the head, the
-    breath, each brow, the lids, a blink and the wink, which `ep205/borrow.yml` brings from Ep202. The clips are above
-    the priority of the scene, 9900. The mouths are meshes that take turns, and the closed ones are straight lines. The
-    corners of the smile are two small cubes with the colour of that line, which rise from its ends. They have Jesse's
-    lamps (`Render CinLight Rig`, `Render EnvLight Group`). The test in `extras_scenes_data_test.dart` measures the
-    drawn joints, and no two parts begin together.
+    of the game with keys of its own in the script: the turn, the tilt and the dip of the head, the breath, the brows, a
+    blink, the smile and the wink, which `ep205/borrow.yml` brings from Ep202. The clips are above the priority of the
+    scene, 9900. The smile is the last clip but one, as it brings a mouth and a shape for both brows. The mouths of
+    Jesse are rigid meshes that take turns, and every one with raised corners is open. A smile of our own from the
+    closed line with raised corners looked creepy. The test in `extras_scenes_data_test.dart` measures the drawn joints:
+    no two parts begin together, and the lids stay open but for the blink and the wink.
   - `s2/scripts/WonderlandSpire.lua` makes the gauntlet glow while Jesse mines in Ep202's spire. The glow is the
     material's `Emissive Intensity`, as in Ep201, with a light of our own beside it. The struggle there moves Jesse to
     another block in each frame, and its scene goes back when the meter sinks. A pulse stands for 0.65 s of that scene,
@@ -198,6 +198,12 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s2/scripts/UnderneathXaraTown.lua` gives Jesse and Petra a pickaxe each while they take the pile of stone apart in
     Ep204. The kind is that of the golem fight before. The movement is the one with which Jesse mines in Ep202's spire
     (`skM1_action_building`), and the place in the hand comes from there too.
+  - `two_sides.lua` lets the player look at the two places that a question of Season One is about. A script of the place
+    gives the chore that plays while the question waits and a shot for each side. The script moves the camera of the
+    scene after the chores of each frame, and leaves it alone while nobody looks. The arrows (`ui_peek`) and the keys
+    (`Peek.imap`) are those of the game's peeks, which nothing else uses during a question. The first place is the
+    parlor of Ep106 (`s1/scripts/CreepyMansionGraveyard.lua`). The game has one such chooser of its own in Season One,
+    the map at the end of Ep101 (`env_templeHubInterior`, `mapInitial`, `mapEllie` and `mapMagnus`).
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand

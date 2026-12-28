@@ -551,20 +551,14 @@ void main() {
           Vector3 joint(String name) => inHead.transform3(
             world.jointLocal('Jesse', name)!.getTranslation(),
           );
-          Vector3? agent(String name) {
-            final at = g.lua.sm.doString(
-              'local at = AgentExists("$name") and AgentWorldToLocal("Jesse", '
-              'AgentGetWorldPos("$name")) if at then return at.x, at.y, at.z '
-              'end',
-            );
-            return at.length < 3
-                ? null
-                : inHead.transform3(
-                    Vector3.array([for (final v in at) double.parse(v)]),
-                  );
-          }
-
-          final camera = agent('cam_cutsceneChore')!;
+          final at = g.lua.sm.doString(
+            'local at = AgentWorldToLocal("Jesse", '
+            'AgentGetWorldPos("cam_cutsceneChore")) return at.x, at.y, at.z, '
+            'AgentGetProperty("Jesse", "Speaker - Mouth Shape")',
+          );
+          final camera = inHead.transform3(
+            Vector3.array([for (final v in at.take(3)) double.parse(v)]),
+          );
           double degrees(double radians) => radians * 180 / math.pi;
           faces.add((
             time,
@@ -580,8 +574,8 @@ void main() {
               'lower lid': joint('eyelidLower_L').y * 1000,
               'left brow': joint('brow_L').y * 1000,
               'right brow': joint('brow_R').y * 1000,
-              'left corner': (agent('obj_extraSmileLeft')?.y ?? 0.112) * 1000,
-              'right corner': (agent('obj_extraSmileRight')?.y ?? 0.112) * 1000,
+              // The mouths are meshes that take turns.
+              'smile': at[3] == 'Happy' ? 1 : 0,
             },
           ));
         },
@@ -622,12 +616,9 @@ void main() {
         'turn': way('turn', 0.35, 1.05),
         'brows': way('right brow', 0.4, 1.2),
         'tilt': way('tilt', 0.5, 1.5),
-        'left corner': way('left corner', 0.8, 1.5),
-        'lids': way('lower lid', 1, 1.75),
-        'left brow': way('left brow', 1.1, 1.4),
-        'right corner': way('right corner', 0.8, 1.75),
-        'right brow': way('right brow', 1.25, 1.78),
-        'wink': way('right lid', 1.7, 1.95),
+        'left brow': way('left brow', 1.1, 1.45),
+        'smile': way('smile', 1.4, 1.95),
+        'wink': way('right lid', 1.95, 2.13),
       };
       final starts = [for (final (start, _) in ways.values) start];
       for (var i = 1; i < starts.length; i++) {
@@ -637,7 +628,6 @@ void main() {
       double long(String part) => ways[part]!.$2 - ways[part]!.$1;
       expect(long('eyes'), lessThan(0.06));
       expect(long('left brow'), closeTo(0.09, 0.03));
-      expect(long('left corner'), closeTo(0.28, 0.04));
       expect(long('turn'), closeTo(0.3, 0.04));
       expect(long('tilt'), closeTo(0.58, 0.06));
 
@@ -649,16 +639,23 @@ void main() {
         if (time > 0.32 && time < 2.4) {
           expect(face['pupil'], closeTo(face['camera']!, 1.6), reason: '$time');
         }
+        // The lids are open but for the blink and the wink.
+        if ((time < 0.38 || time > 0.62) && (time < 2 || time > 2.34)) {
+          for (final lid in ['left lid', 'right lid']) {
+            expect(face[lid], greaterThan(280), reason: '$lid $time');
+          }
+        }
         for (final (later, next) in faces.skip(i)) {
           if (head.any((p) => (next[p]! - face[p]!).abs() >= 0.1)) break;
           still = math.max(still, later - time);
         }
       }
       expect(still, lessThan(0.3));
-      final face = faces.lastWhere((f) => f.$1 < 1.75).$2;
+      final face = faces.lastWhere((f) => f.$1 < 1.95).$2;
       expect(face['camera'], closeTo(-10, 2));
       expect(face['tilt'], closeTo(-4, 1));
-      expect(face['left corner']! - face['right corner']!, greaterThan(10));
+      expect(face['left brow']! - face['right brow']!, greaterThan(35));
+      expect(face['smile'], 1);
     });
 
     test('leaves the next scene as it is', () {
@@ -666,7 +663,7 @@ void main() {
       expect(run.errors, isEmpty);
       expect(run.count('env_beaconTownTwisted_return_cs_finalChoice_29'), 1);
       final face = faces.last.$2;
-      expect([face['left corner'], face['right corner']], [112, 112]);
+      expect(face['smile'], 0);
       expect(face['left brow'], closeTo(face['right brow']!, 1));
     });
   }, skip: skip(town));
@@ -727,4 +724,61 @@ void main() {
       }
     }
   }, skip: skip(ride));
+
+  final graveyard = convertedSlice('ep106_male', season: 's1');
+  test('Look Both Ways turns the camera to the side of an answer', () {
+    // The camera of the scene, and whether the arrows of the peek are there.
+    _Run question(
+      String? option,
+      double until, {
+      Map<double, int> pressed = const {},
+      Map<double, int> answers = const {},
+    }) => _play(
+      graveyard,
+      'CreepyMansionGraveyard',
+      dialog: 'env_creepyMansionGraveyard_parlor.dlog',
+      node: 'cs_cassieEscapes',
+      option: option,
+      pressed: pressed,
+      answers: answers,
+      until: until,
+      ask:
+          'local at = AgentGetWorldPos("cam_cutsceneChore") return '
+          'string.format("%.1f %.1f ", at.x, at.z) .. '
+          'tostring(AgentExists("ui_peek_arrow3"))',
+    );
+    // The question opens at 15.1 seconds and answers itself 7 seconds later.
+    final plain = '${question(null, 20).answer}';
+    expect(plain, endsWith('false'));
+    final middle = plain.replaceFirst('false', 'true');
+    expect(question('both_ways', 20).answer, middle);
+    const left = 0x41, right = 0x44;
+    expect(
+      question('both_ways', 18, pressed: {17: left}).answer,
+      '6.0 150.8 true',
+    );
+    expect(
+      question('both_ways', 20, pressed: {17: left, 18: right}).answer,
+      middle,
+    );
+    expect(
+      question('both_ways', 18, pressed: {17: right}).answer,
+      '9.7 149.6 true',
+    );
+
+    // Without a key the scene is as before, to the end of the answer.
+    final without = question(null, 24), run = question('both_ways', 24);
+    expect(run.chores.where((c) => !c.contains('ui_peek')), without.chores);
+    expect(run.answer, without.answer);
+    // An answer taken from a side ends the look.
+    final answered = question(
+      'both_ways',
+      19,
+      pressed: {17: right},
+      answers: {18: 2},
+    );
+    expect(answered.count('env_creepyMansionGraveyard_parlor_cs_'), isPositive);
+    expect(answered.answer, endsWith('false'));
+    expect([...run.errors, ...answered.errors], isEmpty);
+  }, skip: skip(graveyard));
 }

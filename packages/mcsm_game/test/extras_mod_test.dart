@@ -374,32 +374,21 @@ void main() {
       function vector.__mul(a, k) return Vector(a.x * k) end
       scene, time, held = "env_beaconTownTwisted_return_cs_finalChoice_28.chore", 8.8, nil
       places = { obj_lookAtJesseEyes = Vector(0), cam_cutsceneChore = Vector(4) }
-      clips, own, parent = {}, {}, "obj_lookAtJesse"
+      clips, count, parent = {}, 0, "obj_lookAtJesse"
       function AgentExists(n) return places[n] ~= nil end
       function AgentCreate(n, _, at) places[n] = at end
       function AgentDestroy(n) places[n] = nil end
       function AgentAttach(_, to) parent = to end
-      function AgentAttachToNode() end
       function AgentGetScene() return "scene" end
       function AgentGetWorldPos(n) return places[n] end
       function AgentSetWorldPos(n, at) places[n] = at end
       function AgentSetPos() end
-      function AgentSetRot() end
-      function AgentHide() end
-      function AgentIsHidden() return false end
-      function AgentSetProperty() end
-      function AgentGetProperties() return {} end
-      function AgentGetTransientProperties() return own end
-      function PropertyGet() return 0 end
-      function PropertyCreate(p, k, _, v) p[k] = v end
-      function PropertyRemove(p, k) p[k] = nil end
-      function ShaderOverrideTexture() end
-      function Color(...) return { ... } end
       function PlayAnimation(_, file)
         -- The wink is a clip of another episode.
         if file:find("blinkRight") and not wink then return end
-        clips[file] = 0
-        return file
+        count = count + 1
+        clips[count] = 0
+        return count
       end
       function ControllerSetContribution(c, part) clips[c] = part end
       function ControllerSetTimePercent(c, part) assert(part >= 0 and part <= 1) end
@@ -435,35 +424,38 @@ void main() {
         end
         for _, f in ipairs(after) do f() end
       end
-      -- The parent of the eyes' target, the clips that count, the squares and the mouths that are set.
+      -- The parent of the eyes' target and the clips that count.
       function see(count)
         for _ = 1, count do frame() end
-        local playing, squares, mouths = 0, 0, 0
+        local playing = 0
         for _, part in pairs(clips) do if part > 0 then playing = playing + 1 end end
-        for name in pairs(places) do if name:find("Smile") then squares = squares + 1 end end
-        for _ in pairs(own) do mouths = mouths + 1 end
-        rec(parent, playing, squares, mouths)
+        rec(parent, playing)
       end
     ''');
     extra('s2/scripts/BeaconTownTwisted.lua');
-    const before = 'obj_lookAtJesse 0 0 0';
+    const before = 'obj_lookAtJesse 0';
     expect(run('begin() see(3)'), [before]);
     const on = 'threads, options.camera_look, held = {}, true, nil ';
-    // The parts come one by one: the breath and the head as it sinks, all
-    // but the wink after 1.5 seconds, and the wink after 1.8.
+    // The breath and the head as it sinks come first. The turn, the tilt and
+    // the four clips that lower the brows follow, then the left brow. The smile
+    // takes the place of three of the four, and the wink comes last.
     expect(
-      run('$on wink, time = true, 8.65 begin() see(3) see(6) see(8) see(3)'),
+      run(
+        '$on wink, time = true, 8.65 begin() see(3) see(6) see(8) see(3) '
+        'see(3)',
+      ),
       [
-        'obj_extraLook 2 2 4',
-        'obj_extraLook 5 2 4',
-        'obj_extraLook 8 2 4',
-        'obj_extraLook 9 2 4',
+        'obj_extraLook 2',
+        'obj_extraLook 8',
+        'obj_extraLook 9',
+        'obj_extraLook 7',
+        'obj_extraLook 11',
       ],
     );
     expect(run('see(20)'), [before]);
     // A game folder without Ep202 has no wink.
-    expect(run('$on wink, time = nil, 8.65 begin() see(20) see(20)'), [
-      'obj_extraLook 8 2 4',
+    expect(run('$on wink, time = nil, 8.65 begin() see(23) see(20)'), [
+      'obj_extraLook 10',
       before,
     ]);
   });
