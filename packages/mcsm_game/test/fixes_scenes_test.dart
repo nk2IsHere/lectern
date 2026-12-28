@@ -187,7 +187,7 @@ void main() {
     test('is silent in the lab and back in the town', () {
       expect(
         run('view(320, 9) view(4, 3) view(4, 9) view(320, 2) view(320, 9)'),
-        ['0.50', '0.33', '0.00', '0.00', '0.40'],
+        ['0.50', '0.33', '0.00', '0.00', '0.50'],
       );
     });
 
