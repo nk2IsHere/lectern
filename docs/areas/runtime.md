@@ -120,6 +120,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
+  - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail
+    of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
   puts him on it as his free walk starts.
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
