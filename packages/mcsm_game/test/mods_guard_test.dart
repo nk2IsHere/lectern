@@ -14,8 +14,8 @@ void main() {
     final dir = Directory('${mcsmRepo()}/mods/$mod');
     for (final f in dir.listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.lua')) continue;
-      final name = f.path.replaceAll(r'\', '/').split('/mods/$mod/').last;
-      if (!name.contains('scripts/')) continue;
+      final name = f.path.substring(dir.path.length + 1).replaceAll(r'\', '/');
+      if (!name.contains('/scripts/')) continue;
       test('an error in $mod/$name leaves the game alone', () {
         final h = Harness()..bindMods();
         h.run(_game);
