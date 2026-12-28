@@ -191,7 +191,11 @@ void main() {
 
   group('gaps', () {
     /// Jesse has places of his own until [end] and a clip from [start] on.
-    ChoreData walk(double end, double start) => ChoreData.fromJson(
+    ChoreData walk(
+      double end,
+      double start, {
+      List<(double, double)> places = const [(0, 0)],
+    }) => ChoreData.fromJson(
       chore(
         'c.chore',
         5,
@@ -204,7 +208,9 @@ void main() {
                 sample(0.0, 1.0, 1),
                 sample(end, 0.0, 1),
               ]),
-              kv('Transform', 'absoluteNode', [sample(0.0, _at(0), 1)]),
+              kv('Transform', 'absoluteNode', [
+                for (final (t, x) in places) sample(t, _at(x), 1),
+              ]),
             ],
           ),
           resource(
@@ -297,6 +303,50 @@ void main() {
         expect(own['contribution']!.values.timeAt(1), closeTo(2.2, 1e-9));
         expect(own['absoluteNode']!.values.timeAt(1), closeTo(place, 1e-9));
       }
+    });
+
+    test('the first place of a chore counts from its start', () {
+      final c = walk(0.0001, 0.2, places: [(0, 0), (0.0001, 5)]);
+      expect(holdPlacesOverGaps(c), 1);
+      final own = c.resources[0].controls;
+      expect(own['contribution']!.values.timeAt(1), closeTo(0.2001, 1e-9));
+      expect(own['absoluteNode']!.values.timeAt(1), 0.0001);
+    });
+
+    test('a clip that starts its next cycle in the gap does not count on', () {
+      Map<String, Object?> clip(List<Map<String, Object?>> keys, double x) =>
+          resource(
+            file: 'walk.anm',
+            typeCrc: TypeCrc.animation,
+            values: [
+              kv('float', 'contribution', keys),
+              if (x == 0)
+                kv('float', 'Time', [
+                  sample(0.0, 0.0, 2),
+                  sample(2.0, 1.0, 2),
+                  sample(2.0001, 0.0, 2),
+                  sample(4.0, 1.0, 2),
+                ]),
+              kv('Transform', 'absoluteNode', [
+                sample(0.0, _at(x), 1),
+              ], flags: 0x7090000),
+            ],
+          );
+      final c = ChoreData.fromJson(
+        chore(
+          'c.chore',
+          5,
+          [
+            clip([sample(0.0, 1.0, 1), sample(2.0, 0.0, 1)], 0),
+            clip([sample(0.0, 0.0, 1), sample(2.2, 1.0, 1)], 3),
+          ],
+          [
+            ('Enderman06', [0, 1]),
+          ],
+        ),
+      );
+      expect(holdPlacesOverGaps(c), 0);
+      expect(end(c), 2);
     });
 
     test('a longer gap and an overlap stay', () {

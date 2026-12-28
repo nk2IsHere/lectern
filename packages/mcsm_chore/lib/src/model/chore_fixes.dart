@@ -231,12 +231,22 @@ bool _holdUntil(ChoreData chore, _Span s, double time, List<double> cuts) {
   ];
   final r = chore.resources[s.resource];
   final own = r.kind == ResourceKind.blocking;
+  // A clip whose clock goes back in the gap would show its next cycle.
+  final clock = own ? null : r.controls[_clock]?.floats;
+  if (clock != null && !clock.isEmpty) {
+    final end = clock.evalFloat(s.to - _switch);
+    if (clock.evalFloat(time) < end - _cycle) return false;
+  }
   final places = own ? r.controls[_place]?.values : r.targetedBlocking?.values;
   if (places != null) {
     for (var k = 1; k < places.length; k++) {
       final t = places.timeAt(k);
       if (t < s.to - _switch || t >= time) continue;
-      if (own && cuts.any((c) => (c - t).abs() <= _switch)) continue;
+      // The first places of a chore are keyed at its start.
+      final starts = s.to <= _switch && t <= _switch;
+      if (own && (starts || cuts.any((c) => (c - t).abs() <= _switch))) {
+        continue;
+      }
       // The place of a later time is keyed where the weight ends.
       if (!own || edges.length > 1) return false;
       final step = places.tangentAt(k - 1) == 1;
