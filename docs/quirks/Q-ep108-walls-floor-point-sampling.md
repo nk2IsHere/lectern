@@ -15,8 +15,9 @@ The camera's small turns step every third frame, so their texels jump at each st
 Wine harness from a debug start (darker than a played path): the exe's frames show the same stepped shimmer there (mean |Δ| 2.0 % of the region's luminance per step, the port's 3.3 %).
 
 **Patch idea.**
-Done in Original Game Fixes for texels that are smaller than a pixel ([look](../areas/look.md) "Corrections of the
-original games"). The ground of wide shots has no line at the change of the mip level and does not shimmer, such as in the
-desert of Ep107 and in Beacon Town. The floor and the hay of this shot are nearer. Their texels are larger than a pixel at
-1920 by 1080, and they still step with the camera. Edges as wide as a pixel between these texels, which need a longer read
-in the main programs, lowered the change from frame to frame by 3 % and are left out.
+Not in Original Game Fixes. A sampler that gives the mean of texels smaller than a pixel takes the line at the change of
+the mip level out of wide shots, such as the desert of Ep107 and Beacon Town, and keeps the hard edges of near texels. But
+draws with two samplers do not join, and the render thread then recorded about 130 draws more in the busy fight of Ep102,
+0.9 ms of 8 on an RTX 3090 machine under load. It needs one sampler for all textures that join, which is wrong for the
+skins, as their parts lie beside each other in one texture. The floor of this shot would not change, as its texels are
+larger than a pixel at 1920 by 1080.

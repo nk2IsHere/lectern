@@ -53,8 +53,7 @@ export 'src/render/builder/particle_draws.dart';
 export 'src/render/builder/particle_state.dart';
 export 'src/render/builder/shadow_cells.dart' show fitShadows;
 export 'src/render/builder/slice_assets.dart';
-export 'src/render/builder/texture_filter.dart'
-    show correctedSampler, isBlockTile;
+export 'src/render/builder/texture_filter.dart' show correctedSampler;
 export 'src/render/constant_block.dart';
 export 'src/render/ecs/caster_store.dart' show CasterStore, buildWorkers;
 export 'src/render/exe_matrix.dart';

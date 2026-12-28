@@ -51,29 +51,7 @@ void _correct() {
 }
 
 void main() {
-  final slice = convertedSlice('ep201_male', season: 's2');
   tearDown(() => PlayerMods.root = null);
-
-  group('the textures of the town', () {
-    // The samplers with the mean of small texels and the hard edges of large
-    // ones, which no texture of the game asks for.
-    int tiles() => [
-      for (final p in _plan(slice, 'BeaconTown', '', 2).passes)
-        if (p is RenderPassPlan && p.name == 'main')
-          for (final d in p.allDraws)
-            for (final s in d.pixelResources.samplers.values)
-              if (s.minLinear && !s.magLinear) s,
-    ].length;
-
-    test('have the filter of the game without the corrections', () {
-      expect(tiles(), 0);
-    });
-
-    test('of blocks are smooth far away with the corrections', () {
-      _correct();
-      expect(tiles(), greaterThan(20));
-    });
-  }, skip: SliceOverlays.playable(slice) ? false : 'no slice');
 
   final ride = convertedSlice('ep202_male', season: 's2');
   group('the lamps of the entrance to the ride', () {

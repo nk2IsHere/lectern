@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-25)
+# State (2026-12-28)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -38,6 +38,12 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - **0.6.0** is a draft release that the owner keeps unpublished for now, on the workstation and the Mac (tag `v0.6.0`, game folder format 7, engine prismarine18, prismarine pin 69f3e2f). Its corpus was 32 of 32 runs the same. It brings the mods that players add: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The open checks are in [player](../areas/player.md) "Open items".
+- Two mods come with Lectern beside the look and the UI, on main and in no release. **Original Game Fixes** (`mods/fixes`,
+  on by default) corrects more than eighty faults of the shipped games: jumps and snaps, sounds and lines that were cut or
+  never played, prompts and verbs outside of the frame, clouds, glass and shadows. Seven rules in the engine and records in
+  `chores.yml` do it, and with the mod off every run is the shipped one. **Story Mode Extras** (`mods/extras`, off by
+  default) has nine wishes of the owner, a switch for each ([runtime](../areas/runtime.md), [quirks](../quirks/README.md)).
+  The autopilot played the new games of both seasons and 25 fights and chases with and without the first one.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
