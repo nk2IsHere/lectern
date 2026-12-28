@@ -37,6 +37,10 @@ abstract interface class AudioScenes {
   /// runtime camera director doesn't follow the game's scenes (an episode)
   /// answers here.
   String? get camera;
+
+  /// The script of the part of the episode that plays, such as
+  /// `NewWorld.lua`.
+  String? get script;
 }
 
 /// Telltale's sound system over the runtime (see
@@ -249,6 +253,7 @@ class AudioBridge {
           ..f64(m.fadeIn)
           ..f64(m.fadeTime)
           ..boolean(m.fresh);
+        if (rt.slice.fixes) w.strOrNull(m.script);
       })
       ..list(_ambience, (a) {
         w
@@ -267,6 +272,12 @@ class AudioBridge {
           ..ref(o.channel)
           ..boolean(o.paused)
           ..f64(o.fadeTime);
+        if (rt.slice.fixes) {
+          w
+            ..strOrNull(o.script)
+            ..f64(o.volume)
+            ..f64(o.over);
+        }
       })
       ..list(_fades, (f) {
         w
@@ -348,6 +359,7 @@ class AudioBridge {
         ..fadeIn = r.f64()
         ..fadeTime = r.f64()
         ..fresh = r.boolean();
+      if (rt.slice.fixes) m.script = r.strOrNull();
     }
     final na = r.uint();
     if (na != _ambience.length) throw SnapError('the ambience modules changed');
@@ -367,7 +379,14 @@ class AudioBridge {
     }
     r.listInto(
       _orphans,
-      () => _Orphan(r.str(), r.ref<_Channel>(), r.boolean(), r.f64()),
+      () => _Orphan(
+        r.str(),
+        r.ref<_Channel>(),
+        r.boolean(),
+        r.f64(),
+        rt.slice.fixes ? r.strOrNull() : null,
+        rt.slice.fixes ? r.f64() : 1,
+      )..over = rt.slice.fixes ? r.f64() : 0,
     );
     r.listInto(_fades, () {
       final f = _Fade(r.ref<_Channel>(), r.f64(), r.f64());
@@ -434,6 +453,7 @@ class AudioBridge {
       for (final m in _music) {
         _updateMusic(m, now);
       }
+      if (rt.slice.fixes && _orphans.isNotEmpty) _fadeOrphans(dt, now);
       if (deferred) {
         _playFootsteps(now);
         _playLuaSounds(now);

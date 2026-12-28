@@ -320,6 +320,8 @@ extension _BridgeSources on AudioBridge {
               ch,
               m.paused,
               _float(m.agent, '${pre}Fade Time') ?? 0,
+              m.script,
+              ch.volume ?? 1,
             ),
           );
         }
@@ -347,6 +349,7 @@ extension _BridgeSources on AudioBridge {
       final def = desired == null ? null : _events[desired];
       if (desired != null && def == null) problem('no event $desired');
       if (def != null) {
+        m.script = scenes?.script;
         final i = _orphans.indexWhere((o) => o.path == desired);
         if (i >= 0) {
           // Adoption: the orphan's channel and pause state; its
@@ -357,6 +360,12 @@ extension _BridgeSources on AudioBridge {
             ..channel = o.channel
             ..paused = o.paused
             ..adopted = true;
+          // One that fades out comes back as slowly.
+          if (o.level < 1) {
+            m
+              ..fadeIn = o.level
+              ..fadeTime = leftMusicFade;
+          }
         } else {
           // A new channel fades or stops every orphan with its own Fade
           // Time.

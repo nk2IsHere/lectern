@@ -35,24 +35,6 @@ void _boot(GameSession g, Map<String, Object?> start, {String? store}) {
   }
 }
 
-/// The player's GameAudioScenes (sim_host.dart).
-class _Scenes implements AudioScenes {
-  _Scenes(this.game);
-  final GameSession game;
-  @override
-  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
-  @override
-  double timeScale(String scene) =>
-      game.scenes.sceneExact(scene)?.timeScale ?? 1;
-  @override
-  String? get bottom => game.scenes.bottomScene?.name;
-  @override
-  bool drifting(String scene) =>
-      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
-  @override
-  String? get camera => game.scenes.bottomScene?.camera?.name;
-}
-
 class _AudioTap implements AudioSink {
   _AudioTap(this.fp);
   final Fingerprinter fp;
@@ -124,7 +106,7 @@ Future<int> replayMain(List<String> args) async {
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
     entrySerial: g.scenes.serialOf,
-    scenes: _Scenes(g),
+    scenes: GameAudioScenes(g),
   );
   // A restored run's bridge holds the snapshot's channels before the first
   // frame, as a straight run's has from its first frame on.

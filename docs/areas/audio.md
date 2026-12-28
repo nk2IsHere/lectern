@@ -56,6 +56,12 @@ with less than 2 s left plays out, an event with a release of its own takes it, 
 in 1.5 s. A voice line that the mod gave its whole recording plays out up to 0.8 s, and the next line of its speaker ends
 it. Mix events, snapshots, `Stop Trigger` in S1 and all other stops stay the exe's.
 
+With the mod the bridge also fades the music that a scene leaves behind (`_fadeOrphans`,
+[the quirk](../quirks/Q-audio-orphan-music-across-scenes.md)). `AudioScenes.script` gives the script of the part of the
+episode that plays. A track whose script has changed fades over `leftMusicFade` once a scene other than the interface has
+shown for `leftMusicRest`. It stays an orphan meanwhile, thus a scene that asks for it takes it over at the volume that
+it has and brings it back up.
+
 ### The event player and mixer (FMOD's side)
 
 Events resolve to timelines, parameter sheets, instruments and samples. Automation, modulators, transitions, scatterers,

@@ -10,6 +10,11 @@ const soundRest = 2.0;
 /// (docs/quirks/Q-ep107-timelock-music-cut.md).
 const musicFade = 1.5, soundFade = 0.4;
 
+/// The seconds that a scene has to start music of its own or to take over the
+/// one that a scene before left behind, and those in which that one then fades
+/// out (docs/quirks/Q-audio-orphan-music-across-scenes.md).
+const leftMusicRest = 0.5, leftMusicFade = 2.0;
+
 /// The shortest release of an event, in seconds, that ends it softly on its
 /// own.
 const _softRelease = 0.2;
@@ -55,6 +60,31 @@ extension _BridgeRests on AudioBridge {
     _fades.add(
       _Fade(ch, ch.volume ?? 1, top == 'Music' ? musicFade : soundFade),
     );
+  }
+
+  /// Fades the music that the last part of the episode left behind once a scene
+  /// of another part has shown for [leftMusicRest]. A recap plays through many
+  /// scenes of one part, and its music goes on. A scene can still take the
+  /// music over while it fades.
+  void _fadeOrphans(double dt, double now) {
+    final script = scenes?.script, shown = scenes?.bottom;
+    // The interface alone shows while a scene loads.
+    if (script == null || shown == null || shown.startsWith('ui_')) return;
+    for (var i = _orphans.length - 1; i >= 0; i--) {
+      final o = _orphans[i];
+      if (o.paused || o.script == null || o.script == script) continue;
+      o.over += dt;
+      final ch = o.channel;
+      var volume = o.volume * o.level;
+      if (volume < 0.01) volume = 0;
+      if (o.level < 1 && ch.volume != volume) {
+        ch.volume = volume;
+        sink.command(channelVolume(ch.id, volume), at: now);
+      }
+      if (o.level > 0) continue;
+      _orphans.removeAt(i);
+      _stop(ch, now);
+    }
   }
 
   /// A line of [agent] starts and ends the rest of the one before it.
