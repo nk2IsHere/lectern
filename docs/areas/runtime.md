@@ -165,8 +165,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   at places where the games have no mistake. Each one has a switch in `options.yml`, which its Lua reads with
   `Mod.Option` as it acts, and its test in `extras_mod_test.dart`:
   - `peek.lua` plays the looks round a corner at twice their speed.
-  - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers, which
-    are in no other scene) and `PrisonMaze.lua` (the spider creepers).
+  - `effects.lua` gives the effect groups of a scene new values, for `BeaconTownOutskirts.lua` (the charged creepers,
+    which are in no other scene). The bursts of the spider creepers in Ep203's maze do not take such values in the
+    player, for a reason not found.
   - `s2/scripts/WonderlandRideC.lua` makes an emitter of `fx_blockBreakEmitter.prop` at each block of the wall that Jesse
     breaks, and turns it on as the block disappears.
   - `s2/scripts/BeaconTown.lua` adds the pickaxe and the sword to Beacon Town's inventory as items, and takes them away for

@@ -84,7 +84,6 @@ void main() {
       const = {
         fxg_explosionCreeper = { ["Emitters - Effect Scale"] = 1.5 },
         Creeper01 = { ["Emitters - Effect Scale"] = -1 },
-        SpiderCreeper01 = { ["Emitters - Effect Scale"] = -1, ["Emitters - Max Particles"] = -1 },
       }
       function scene()
         agents = {}
@@ -99,25 +98,20 @@ void main() {
       function AgentSetProperty(n, k, v) agents[n][k] = v end
       function show()
         tick()
-        local spider = agents.SpiderCreeper01
-        rec(agents.fxg_explosionCreeper["Emitters - Effect Scale"], agents.Creeper01["Emitters - Effect Scale"],
-          spider["Emitters - Effect Scale"], spider["Emitters - Max Particles"])
+        rec(agents.fxg_explosionCreeper["Emitters - Effect Scale"], agents.Creeper01["Emitters - Effect Scale"])
       end
       function set(k, v) options[k] = v end
     ''');
     extra('s2/scripts/BeaconTownOutskirts.lua');
-    h.run('function QTE_UI_ShowSuccess() end');
-    extra('s2/scripts/PrisonMaze.lua');
-    // The scripts run before their scenes open.
-    expect(run('tick() scene() show()'), ['1.5 -1 -1 -1']);
+    // The script runs before its scene opens.
+    expect(run('tick() scene() show()'), ['1.5 -1']);
     expect(run('set("charged_creepers", true) show() show()'), [
-      '3.75 2.5 -1 -1',
-      '3.75 2.5 -1 -1',
+      '3.75 2.5',
+      '3.75 2.5',
     ]);
-    expect(run('set("maze_smoke", true) show()'), ['3.75 2.5 1.5 45']);
-    expect(run('set("charged_creepers", false) show()'), ['1.5 -1 1.5 45']);
     // The scene is loaded again with the option on.
-    expect(run('agents = {} tick() scene() show()'), ['1.5 -1 1.5 45']);
+    expect(run('agents = {} tick() scene() show()'), ['3.75 2.5']);
+    expect(run('set("charged_creepers", false) show()'), ['1.5 -1']);
   });
 
   test('a block of the wall in Ride C leaves chips as it breaks', () {
