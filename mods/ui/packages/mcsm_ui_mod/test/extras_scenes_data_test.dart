@@ -30,7 +30,7 @@ class _Run {
 /// player clicks on, counted from 1, is taken as it can be. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
 /// a moment. The Lua of [ask] or the function [probe] gives the run its answer
-/// at the end.
+/// at the end, and [each] is called after each frame.
 _Run _play(
   String slice,
   String script, {
@@ -44,8 +44,10 @@ _Run _play(
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
   bool pilot = false,
+  int fps = 30,
   String? ask,
   Object? Function(GameSession)? probe,
+  void Function(GameSession)? each,
 }) {
   final mods = Directory.systemTemp.createTempSync('extras');
   addTearDown(() => mods.deleteSync(recursive: true));
@@ -109,11 +111,43 @@ _Run _play(
       g.post(keys.removeAt(0).$2);
     }
     autopilot?.beforeTick();
-    g.tick(1 / 30);
+    g.tick(1 / fps);
+    each?.call(g);
   }
   if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
   if (probe != null) run.answer = probe(g);
   return run;
+}
+
+/// The part of the frame, from 0 to 1, that a box with the corners [low] and
+/// [high] fills for the camera at [at] with the front [front] and the height
+/// [fov] of its view in degrees.
+double _filled(
+  Vector3 low,
+  Vector3 high,
+  Vector3 at,
+  Vector3 front,
+  double fov,
+) {
+  const wide = 32, tall = 18;
+  final right = Vector3(front.z, 0, -front.x)..normalize();
+  final up = front.cross(right);
+  final reach = math.tan(fov * math.pi / 360);
+  var hits = 0;
+  for (var i = 0; i < wide * tall; i++) {
+    final x = ((i % wide + 0.5) / wide * 2 - 1) * reach * 16 / 9;
+    final y = ((i ~/ wide + 0.5) / tall * 2 - 1) * reach;
+    final ray = front + right * x + up * y;
+    var from = 0.05, to = double.infinity;
+    for (var axis = 0; axis < 3; axis++) {
+      final a = (low[axis] - at[axis]) / ray[axis];
+      final b = (high[axis] - at[axis]) / ray[axis];
+      from = math.max(from, math.min(a, b));
+      to = math.min(to, math.max(a, b));
+    }
+    if (from < to) hits++;
+  }
+  return hits / (wide * tall);
 }
 
 /// The episode [slice] in a game folder that has no other one.
@@ -485,55 +519,212 @@ void main() {
   }, skip: skip(ride));
 
   final town = convertedSlice('ep205_male', season: 's2');
-  test('A Look at You turns the drawn eyes and head to the camera', () {
-    // The degrees from the front of the drawn head to the camera, those of the
-    // drawn pupil, which moves a millimetre for each, and the mouth.
-    (double, double, Object?) face(GameSession g) {
-      final world = g.runtime.world;
-      final head = world.jointLocal('Jesse', 'head')!..invert();
-      final at = g.lua.sm.doString(
-        'local at = AgentWorldToLocal("Jesse", '
-        'AgentGetWorldPos("cam_cutsceneChore")) return at.x, at.y, at.z',
+  group('A Look at You', () {
+    /// The parts of Jesse's drawn face by the time, from the end of the last
+    /// line on: the degrees of the head and those from its front to the
+    /// camera, and the places in the head in millimetres.
+    (_Run, List<(double, Map<String, double>)>) talk(
+      String? option,
+      double until,
+    ) {
+      final faces = <(double, Map<String, double>)>[];
+      final run = _play(
+        town,
+        'BeaconTownTwisted',
+        command: 'LogicSet(kAct, 3)',
+        dialog: 'env_beaconTownTwisted_return.dlog',
+        node: 'cs_stayInBeaconTown',
+        answers: {40: 3, 75: 3},
+        option: option,
+        until: until,
+        fps: 60,
+        each: (g) {
+          // The line ends 8.9 seconds after the start of its scene.
+          final time = g.clock - 76.667 - 8.9;
+          if (time < 0) return;
+          final world = g.runtime.world;
+          final head = world.jointLocal('Jesse', 'head')!;
+          final inHead = head.clone()..invert();
+          final turned = head.getRotation();
+          final front = turned.transformed(Vector3(0, 0, 1));
+          final right = turned.transformed(Vector3(1, 0, 0));
+          Vector3 joint(String name) => inHead.transform3(
+            world.jointLocal('Jesse', name)!.getTranslation(),
+          );
+          Vector3? agent(String name) {
+            final at = g.lua.sm.doString(
+              'local at = AgentExists("$name") and AgentWorldToLocal("Jesse", '
+              'AgentGetWorldPos("$name")) if at then return at.x, at.y, at.z '
+              'end',
+            );
+            return at.length < 3
+                ? null
+                : inHead.transform3(
+                    Vector3.array([for (final v in at) double.parse(v)]),
+                  );
+          }
+
+          final camera = agent('cam_cutsceneChore')!;
+          double degrees(double radians) => radians * 180 / math.pi;
+          faces.add((
+            time,
+            {
+              'turn': degrees(math.atan2(front.x, front.z)),
+              'nod': degrees(math.asin(front.y)),
+              'tilt': degrees(math.asin(right.y)),
+              'camera': degrees(math.atan2(camera.x, camera.z - 0.2)),
+              // A millimetre is a degree of the look.
+              'pupil': (joint('eye_L').x - 0.123) * 1000,
+              'left lid': joint('eyelidUpper_L').y * 1000,
+              'right lid': joint('eyelidUpper_R').y * 1000,
+              'lower lid': joint('eyelidLower_L').y * 1000,
+              'left brow': joint('brow_L').y * 1000,
+              'right brow': joint('brow_R').y * 1000,
+              'left corner': (agent('obj_extraSmileLeft')?.y ?? 0.112) * 1000,
+              'right corner': (agent('obj_extraSmileRight')?.y ?? 0.112) * 1000,
+            },
+          ));
+        },
       );
-      final camera = head.transform3(
-        Vector3.array([for (final v in at) double.parse('$v')]),
-      );
-      final eye = head.transform3(
-        world.jointLocal('Jesse', 'eye_L')!.getTranslation(),
-      );
-      return (
-        math.atan2(camera.x, camera.z - 0.2) * 180 / math.pi,
-        (eye.x - 0.123) * 1000,
-        g.lua.sm
-            .doString(
-              'return AgentGetProperty("Jesse", "Speaker - Mouth Shape")',
-            )
-            .first,
-      );
+      return (run, faces);
     }
 
-    _Run talk(String? option, double until) => _play(
-      town,
-      'BeaconTownTwisted',
-      dialog: 'env_beaconTownTwisted_return.dlog',
-      node: 'cs_stayInBeaconTown',
-      answers: {40: 3, 75: 3},
-      option: option,
-      until: until,
-      probe: face,
-    );
-    final before = talk(null, 86), during = talk('camera_look', 86.3);
-    final (yaw, pupil, _) = before.answer! as (double, double, Object?);
-    expect(yaw, closeTo(-24, 1));
-    expect(pupil, closeTo(0, 1));
-    final (turned, looks, mouth) = during.answer! as (double, double, Object?);
-    expect(turned, closeTo(-7, 1));
-    expect(looks, closeTo(turned, 1.5));
-    expect(mouth, 'Happy');
-    // The next scene has Jesse as before.
-    final after = talk('camera_look', 88);
-    expect(after.count('env_beaconTownTwisted_return_cs_finalChoice_29'), 1);
-    expect(before.errors, isEmpty);
-    expect([...during.errors, ...after.errors], isEmpty);
+    test('ends as before without the option', () {
+      final (run, faces) = talk(null, 86);
+      expect(run.errors, isEmpty);
+      final face = faces.last.$2;
+      expect(face['camera'], closeTo(-24, 1));
+      expect(face['pupil'], closeTo(0, 1));
+    });
+
+    test('moves each part of the face in its own time', () {
+      final (run, faces) = talk('camera_look', 88.05);
+      expect(run.errors, isEmpty);
+      // The times at which a part has done a tenth and nine tenths of its way,
+      // which begins and ends in the span.
+      (double, double) way(String part, double from, double to) {
+        final span = [
+          for (final (time, face) in faces)
+            if (time >= from && time <= to) (time, face[part]!),
+        ];
+        final start = span.first.$2;
+        final end = span
+            .map((f) => f.$2)
+            .reduce((a, b) => (a - start).abs() >= (b - start).abs() ? a : b);
+        double at(double done) =>
+            span.firstWhere((f) => (f.$2 - start) / (end - start) >= done).$1;
+        return (at(0.1), at(0.9));
+      }
+
+      final ways = {
+        'eyes': way('pupil', 0, 0.4),
+        'blink': way('left lid', 0.35, 0.55),
+        'turn': way('turn', 0.35, 1.05),
+        'brows': way('right brow', 0.4, 1.2),
+        'tilt': way('tilt', 0.5, 1.5),
+        'left corner': way('left corner', 0.8, 1.5),
+        'lids': way('lower lid', 1, 1.75),
+        'left brow': way('left brow', 1.1, 1.4),
+        'right corner': way('right corner', 0.8, 1.75),
+        'right brow': way('right brow', 1.25, 1.78),
+        'wink': way('right lid', 1.7, 1.95),
+      };
+      final starts = [for (final (start, _) in ways.values) start];
+      for (var i = 1; i < starts.length; i++) {
+        // No two parts set off in the same frame.
+        expect(starts[i] - starts[i - 1], greaterThan(0.02), reason: '$ways');
+      }
+      double long(String part) => ways[part]!.$2 - ways[part]!.$1;
+      expect(long('eyes'), lessThan(0.06));
+      expect(long('left brow'), closeTo(0.09, 0.03));
+      expect(long('left corner'), closeTo(0.28, 0.04));
+      expect(long('turn'), closeTo(0.3, 0.04));
+      expect(long('tilt'), closeTo(0.58, 0.06));
+
+      // The eyes stay in the camera while the head comes round, and the head
+      // turns, nods or drifts all the time.
+      const head = ['turn', 'nod', 'tilt'];
+      var still = 0.0;
+      for (final (i, (time, face)) in faces.indexed) {
+        if (time > 0.32 && time < 2.4) {
+          expect(face['pupil'], closeTo(face['camera']!, 1.6), reason: '$time');
+        }
+        for (final (later, next) in faces.skip(i)) {
+          if (head.any((p) => (next[p]! - face[p]!).abs() >= 0.1)) break;
+          still = math.max(still, later - time);
+        }
+      }
+      expect(still, lessThan(0.3));
+      final face = faces.lastWhere((f) => f.$1 < 1.75).$2;
+      expect(face['camera'], closeTo(-10, 2));
+      expect(face['tilt'], closeTo(-4, 1));
+      expect(face['left corner']! - face['right corner']!, greaterThan(10));
+    });
+
+    test('leaves the next scene as it is', () {
+      final (run, faces) = talk('camera_look', 88.4);
+      expect(run.errors, isEmpty);
+      expect(run.count('env_beaconTownTwisted_return_cs_finalChoice_29'), 1);
+      final face = faces.last.$2;
+      expect([face['left corner'], face['right corner']], [112, 112]);
+      expect(face['left brow'], closeTo(face['right brow']!, 1));
+    });
   }, skip: skip(town));
+
+  test('Dropper stays out of the shots that look past the hopper', () {
+    // The most that the two blocks fill of a frame, by the scene.
+    Map<String, double> filled(int answer) {
+      final most = <String, double>{};
+      final run = _play(
+        ride,
+        'WonderlandRideB',
+        node: 'use_hopper',
+        reticle: answer,
+        option: 'dropper',
+        until: 17,
+        each: (g) {
+          if (g.clock < 2.6) return;
+          final v = g.lua.sm.doString('''
+            local view = AgentGetName(SceneGetCamera(AgentGetScene("Jesse")))
+            local at, front = AgentGetWorldPos(view), AgentGetForwardVec(view)
+            local name = "drawn"
+            for _, c in ipairs(AgentGetControllers(view) or {}) do
+              local chore = ResourceGetName(ControllerGetChore(c))
+              if chore and chore:find("use_arrows") then name = chore end
+            end
+            return at.x, at.y, at.z, front.x, front.y, front.z,
+              AgentGetProperty(view, "Field of View"),
+              tostring(AgentIsHidden("obj_extraDropper")), name
+          ''');
+          if (v[7] == 'true') return;
+          final [x, y, z, fx, fy, fz, fov] = [
+            for (final n in v.take(7)) double.parse(n),
+          ];
+          final part = _filled(
+            Vector3(-20, 0.94, -1.04),
+            Vector3(-19, 2.94, -0.04),
+            Vector3(x, y, z),
+            Vector3(fx, fy, fz),
+            fov,
+          );
+          final name = v[8];
+          most[name] = math.max(most[name] ?? 0, part);
+        },
+      );
+      expect(run.errors, isEmpty);
+      return most;
+    }
+
+    // The first shot of both answers shows the blocks from the front. In the
+    // scene after them they stand seven metres behind Jesse. The other shot of
+    // the answers would have two fifths.
+    for (final answer in [1, 2]) {
+      final most = filled(answer);
+      expect(most.keys, contains(contains('use_arrows_$answer')));
+      for (final MapEntry(:key, :value) in most.entries) {
+        final first = key.contains(RegExp('use_arrows_[12]'));
+        expect(value, lessThan(first ? 0.3 : 0.2), reason: '$answer $key');
+      }
+    }
+  }, skip: skip(ride));
 }
