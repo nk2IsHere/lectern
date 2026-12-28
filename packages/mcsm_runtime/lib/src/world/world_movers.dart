@@ -27,6 +27,8 @@ extension _WorldMovers on AgentWorld {
     final tr = s?.moverTransient;
     final trAdd = s?.moverTransientAdditive;
     final held = r.mover;
+    final before = r.moverWeight;
+    r.moverWeight = s?.mover == null ? 0 : s!.moverWeight;
     if (s?.mover == null &&
         add == null &&
         rel == null &&
@@ -60,10 +62,15 @@ extension _WorldMovers on AgentWorld {
     // Step 3: the absolute mix (+0x70) and its additive part, persisted.
     if (s?.mover case final m?) {
       final w = s!.moverWeight;
-      if (w >= 0.99999 || w > 0 && _glides(xt, m.translation)) {
+      final whole = w >= 0.99999;
+      final far = !whole && w > 0 && _glides(xt, m.translation);
+      final placeless = far && _isOrigin(m.translation);
+      final fadesIn = w > before || far && _glides(r.moverPlace, m.translation);
+      r.moverPlace.setFrom(m.translation);
+      if (whole || far && fadesIn && !placeless) {
         xq.setFrom(m.rotation);
         xt.setFrom(m.translation);
-      } else {
+      } else if (!placeless) {
         _blendInto(xq, xt, m, w);
       }
     }
@@ -101,12 +108,19 @@ extension _WorldMovers on AgentWorld {
   /// Whether the way from [from] to [to] is so long that an agent which a
   /// chore fades in there would glide through the shot. With the mod Original
   /// Game Fixes it stands there at once
-  /// (docs/quirks/Q-ep107-townsperson-mover-glide.md).
+  /// (docs/quirks/Q-ep107-townsperson-mover-glide.md). A fade out keeps its
+  /// own way, which follows a place that moves fast. Its weight falls and its
+  /// place does not jump.
   bool _glides(Vector3 from, Vector3 to) {
     if (!slice.fixes) return false;
     final x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
     return x * x + y * y + z * z > 9;
   }
+
+  /// Whether [t] is the origin, the place of a clip that has none of its own.
+  /// Such a clip pulls an agent away while it fades out. With the mod the agent
+  /// stays where it is.
+  static bool _isOrigin(Vector3 t) => t.x == 0 && t.y == 0 && t.z == 0;
 
   // alloc-cold: once per agent record
   static _MoverState _newMoverState(String agent) => _MoverState(

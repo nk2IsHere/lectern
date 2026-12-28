@@ -25,6 +25,11 @@ final class _WorldAgent {
   /// that the Mover writes in place.
   _MoverState? mover, keptMover;
 
+  /// The weight and the place of the last frame's Mover value, which tell a
+  /// fade in from a fade out.
+  double moverWeight = 0;
+  final Vector3 moverPlace = Vector3.zero();
+
   /// The values the last delta sent, null when it sent none, and the
   /// serials of their first sends, which give the order of removals.
   Map<String, JointValue>? sentPose, sentAbsolute;

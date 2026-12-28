@@ -111,7 +111,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `dropFlashes` takes out times of up to 10 ms for which an agent or a mesh shows or hides, in 44 chores of S1 and 17
     of S2.
   - The Mover puts an agent that a chore fades in more than 3 m away there at once (`_glides` in
-    `world_movers.dart`).
+    `world_movers.dart`). A fade out keeps its own way. A clip without a place of its own has the origin as
+    its place. It pulls nobody there from more than 3 m away.
   - A base layer whose chore drives no agent drives its owner (`runtime_base_layers.dart`), which gives the crowds of
     Ep205 and the colossi their eyes and faces.
   The mod's Lua corrects what no key of a chore does. `s2/scripts/RivalTown.lua` keeps the ground under Jesse open and
