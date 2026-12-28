@@ -30,29 +30,6 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-/// The player's GameAudioScenes (sim_host.dart).
-class _Scenes implements AudioScenes {
-  _Scenes(this.game);
-  final GameSession game;
-
-  @override
-  String? sceneOf(String agent) => game.scenes.findAgent(agent)?.scene.name;
-
-  @override
-  double timeScale(String scene) =>
-      game.scenes.sceneExact(scene)?.timeScale ?? 1;
-
-  @override
-  String? get bottom => game.scenes.bottomScene?.name;
-
-  @override
-  bool drifting(String scene) =>
-      game.musicDrift.any((d) => d.toLowerCase() == scene.toLowerCase());
-
-  @override
-  String? get camera => game.scenes.bottomScene?.camera?.name;
-}
-
 class _Recorder implements AudioSink {
   _Recorder(this.out);
   final IOSink out;
@@ -129,7 +106,7 @@ Future<void> main(List<String> args) async {
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
     entrySerial: g.scenes.serialOf,
-    scenes: _Scenes(g),
+    scenes: GameAudioScenes(g),
   );
   if (tail != null) {
     bridge = makeBridge();

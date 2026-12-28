@@ -25,4 +25,7 @@ class GameAudioScenes implements AudioScenes {
 
   @override
   String? get camera => game.scenes.bottomScene?.camera?.name;
+
+  @override
+  String? get script => game.currentScript;
 }

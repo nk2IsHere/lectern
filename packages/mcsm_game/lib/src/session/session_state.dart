@@ -242,6 +242,7 @@ extension GameSessionState on GameSession {
     postUpdate = r.boolean();
     render.delay = r.int_();
     render.delayTime = r.f64();
+    quickCuts = slice.quickCuts;
     if (slice.quickCuts) {
       render
         ..quick = r.boolean()

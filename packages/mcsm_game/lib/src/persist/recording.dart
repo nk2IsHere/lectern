@@ -430,10 +430,24 @@ class InputReplay extends RouteReader {
     _ => (1920, 1080),
   };
 
-  /// Sets [session]'s device to the recorded run's before its boot and gives
-  /// the extensions the route's header.
+  /// Whether the recorded run had quick cuts, whose holds have other frames.
+  /// A recording from before the option had none.
+  late final bool quickCuts = switch (header['mods']) {
+    final List mods => mods.any(
+      (m) =>
+          m is Map &&
+          m['id'] == PlayerMods.fixesMod &&
+          (m['options'] as Map?)?[PlayerMods.quickCutsOption] == true,
+    ),
+    _ => false,
+  };
+
+  /// Sets [session]'s device and its quick cuts to the recorded run's before
+  /// its boot and gives the extensions the route's header.
   void bootWindow(GameSession session) {
-    session.setDevice(window.$1, window.$2);
+    session
+      ..setDevice(window.$1, window.$2)
+      ..quickCuts = quickCuts;
     session.extensions.routeStarted(header);
   }
 

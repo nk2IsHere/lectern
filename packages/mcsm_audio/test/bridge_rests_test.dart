@@ -224,4 +224,100 @@ void main() {
       expect((back.fade, back.keepTail), (!immediate, soundRest));
     }
   });
+
+  group('the music of a scene that is gone', () {
+    /// Plays a second in the scene of the music and [after] seconds with that
+    /// scene gone. The script is then [script] and the shown scene [bottom].
+    /// A scene asks for the same music [again] seconds after the first went.
+    Future<Recorder> leave({
+      bool fixes = true,
+      String script = 'NewWorld.lua',
+      String bottom = 'adv_newWorld.scene',
+      double after = 5,
+      double? again,
+    }) async {
+      Map<String, Object?> music(String name) => {
+        'name': name,
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {
+          'Sound Music - Event Name': 'aaaa000000000003',
+          'Sound Music - Play': true,
+          'Sound Music - Volume': 0.6,
+        },
+        'props': ['module_sound_music_interface.prop'],
+      };
+      fx.json('manifest.json', {
+        'agents': [music('audio_music_a'), music('audio_music_b')],
+        'references': [
+          for (final MapEntry(:key, :value) in _names.entries)
+            {'ref': key, 'kind': 'SoundEventData', 'event': value},
+        ],
+      });
+      final rt = Runtime(SliceIndex(fx.path, fixes: fixes))
+        ..engine.rules = EngineRules.gameApp;
+      final r = Recorder(), scenes = FakeScenes()..script = 'Throne.lua';
+      scenes.bottom = 'adv_throne.scene';
+      final live = {'audio_music_a'};
+      final b = AudioBridge(
+        rt,
+        _banks(),
+        r,
+        symbols: symbols,
+        agentLive: live.contains,
+        scenes: scenes,
+      );
+      await run(rt, b, 1);
+      live.clear();
+      scenes
+        ..script = script
+        ..bottom = bottom;
+      await run(rt, b, again ?? after);
+      if (again != null) {
+        live.add('audio_music_b');
+        await run(rt, b, after - again);
+      }
+      return r;
+    }
+
+    List<double> volumes(Recorder r) => [
+      for (final v in r.of<SetVolume>()) v.volume,
+    ];
+
+    test('fades once another part of the episode shows', () async {
+      final r = await leave();
+      expect(volumes(r).first, closeTo(0.6, 1e-6));
+      expect(volumes(r).last, 0);
+      expect(stopAt(r), closeTo(1 + leftMusicRest + leftMusicFade, 0.15));
+    });
+
+    test('goes on without the mod, in a recap and while a scene '
+        'loads', () async {
+      for (final r in [
+        await leave(fixes: false),
+        await leave(script: 'Throne.lua'),
+        await leave(bottom: 'ui_subtitle.scene'),
+      ]) {
+        expect(r.of<StopEvent>(), isEmpty);
+        expect(volumes(r), hasLength(1));
+      }
+    });
+
+    test('goes on once when the new scene takes it over', () async {
+      final soon = await leave(again: 0.3);
+      expect(soon.of<StopEvent>(), isEmpty);
+      expect(volumes(soon), hasLength(1));
+      // In the middle of the fade it comes back from where it is.
+      final amid = await leave(again: 1.5);
+      expect(amid.of<StopEvent>(), isEmpty);
+      expect(amid.of<StartEvent>(), hasLength(1));
+      final least = volumes(amid).reduce((a, b) => a < b ? a : b);
+      expect(least, closeTo(0.3, 0.05));
+      expect(volumes(amid).last, closeTo(0.6, 1e-6));
+      // Later the scene starts it anew, at its own volume.
+      final late = await leave(again: 3.5);
+      expect(late.of<StartEvent>(), hasLength(2));
+      expect(volumes(late).last, closeTo(0.6, 1e-6));
+    });
+  });
 }

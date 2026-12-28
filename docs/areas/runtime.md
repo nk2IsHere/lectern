@@ -120,7 +120,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the male Jesse in S1 and of the Admin in Ep202, whose effect rings out 0.6 s later. The lips, the subtitle and the
     voice go on together. The line fades out up to 0.8 s into the next one of another speaker and ends as the next one of
     its own speaker begins.
-  - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
+  - The audio bridge lets the sounds of a chore play out or fade as the chore ends, and it fades the music that a part of
+    the episode leaves behind ([audio](audio.md) "The bridge").
   - `SessionFlowHost.playExchange` plays the chore that the exe cannot load once the slice has it, Ep107's shot of the
     portal network ([pipeline](pipeline.md) "Restored files"). A recording or a snapshot with the shot needs the
     restored files where it is replayed.

@@ -116,6 +116,10 @@ class _Music {
   /// [fadeTime]; [fresh] on the frame the channel started.
   double fadeIn = 1, fadeTime = 0;
   bool fresh = false;
+
+  /// The script of the part of the episode in which the channel started or was
+  /// taken over ([AudioScenes.script]).
+  String? script;
 }
 
 /// A music channel fading out (PlaybackController +0x5c..+0x6c: start
@@ -130,11 +134,32 @@ class _Fade {
 
 /// A music channel left behind by its scene (track +0x3d).
 class _Orphan {
-  _Orphan(this.path, this.channel, this.paused, this.fadeTime);
+  _Orphan(
+    this.path,
+    this.channel,
+    this.paused,
+    this.fadeTime,
+    this.script,
+    this.volume,
+  );
   final String path;
   final _Channel channel;
   final bool paused;
   final double fadeTime;
+
+  /// [_Music.script] of the track.
+  final String? script;
+
+  /// The channel's volume as its scene went.
+  final double volume;
+
+  /// The seconds for which a scene of another part has shown.
+  double over = 0;
+
+  /// The part of [volume] that plays. It falls with the mod Original Game Fixes
+  /// ([leftMusicRest], [leftMusicFade]).
+  double get level =>
+      (1 - (over - leftMusicRest) / leftMusicFade).clamp(0.0, 1.0);
 }
 
 class _Ambience {

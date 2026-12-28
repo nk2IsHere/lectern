@@ -152,7 +152,7 @@ extension _GameSessionWiring on GameSession {
 
       visit(inst);
     });
-    if (slice.quickCuts) render.lateSwitch = _lateSwitch;
+    quickCuts = slice.quickCuts;
     // Every root chore names its chore for ControllerGetChore, the engine's
     // own plays too.
     runtime.chorePlayed.add((file, inst) => choreOf[inst.controller] ??= file);
@@ -317,6 +317,23 @@ extension _GameSessionWiring on GameSession {
 
   /// True for [v] when it or a container in it is the value of an embedded
   /// set ([GameSession.embeddedSets]).
+  bool _holdsEmbeddedValue(Object v) => switch (v) {
+    final Map<Object?, Object?> m =>
+      embeddedSets[m] != null ||
+          m.values.any((e) => e != null && _holdsEmbeddedValue(e)),
+    final List<Object?> l => l.any((e) => e != null && _holdsEmbeddedValue(e)),
+    _ => false,
+  };
+}
+
+extension GameSessionCuts on GameSession {
+  /// Lets the game's new shots show at once or not ([SliceIndex.quickCuts]).
+  /// It does nothing without the mod Original Game Fixes.
+  set quickCuts(bool on) {
+    slice.quickCuts = on && slice.fixes;
+    render.lateSwitch = slice.quickCuts ? _lateSwitch : null;
+  }
+
   // alloc-cold: at a camera cut with quick cuts.
   /// The game seconds until the last switch of the playing chores that belongs
   /// to a cut and that no rule could set on it ([ChoreData.lateSwitches]).
@@ -337,14 +354,6 @@ extension _GameSessionWiring on GameSession {
     runtime.engine.playing.forEach(visit);
     return most;
   }
-
-  bool _holdsEmbeddedValue(Object v) => switch (v) {
-    final Map<Object?, Object?> m =>
-      embeddedSets[m] != null ||
-          m.values.any((e) => e != null && _holdsEmbeddedValue(e)),
-    final List<Object?> l => l.any((e) => e != null && _holdsEmbeddedValue(e)),
-    _ => false,
-  };
 }
 
 /// The T3 material reads of a scene ahead of its add.

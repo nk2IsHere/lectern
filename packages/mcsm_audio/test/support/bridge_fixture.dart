@@ -60,6 +60,8 @@ class FakeScenes implements AudioScenes {
   bool drifting(String scene) => drift.contains(scene);
   @override
   String? camera;
+  @override
+  String? script;
 }
 
 class Recorder implements AudioSink {

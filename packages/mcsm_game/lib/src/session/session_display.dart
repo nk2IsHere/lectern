@@ -81,6 +81,7 @@ class RenderGate {
     if (!held && drawn) quick = sameScene;
     final frames = quick && n > quickFrames ? quickFrames : n;
     if (frames > delay) delay = frames;
+    // alloc: a boxed double at a camera cut, a few in a minute
     final t = quick ? lateSwitch!() : n / 60;
     if (t > delayTime) delayTime = t;
   }
