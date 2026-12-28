@@ -602,7 +602,7 @@ the episode that needs them, such as `ep106/borrow.yml`:
     - json/landb/env_newworld_return_english.landb.json
     - audio/voice/367456773.mp3
 - from: ep104
-  textures: [skM1_announcer, tile_glowstoneA]
+  textures: [skM1_announcer, tile_stoneGlowA]
 ```
 
 | Key | Value |

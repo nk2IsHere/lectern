@@ -217,6 +217,40 @@ void main() {
     );
   }, skip: skip(['ep201_male']));
 
+  test('the borrowed textures have the size of the ones that they replace', () {
+    final lists = readModBorrows(
+      File('${mcsmRepo()}/mods/fixes/s1/borrow.yml').readAsStringSync(),
+    );
+    final names = {for (final b in lists) ...b.textures};
+    int size(String ep, String name) {
+      final f = sliceGameFile(slice(ep), 'textures/$name.ktx2')!;
+      final head = ByteData.sublistView(f.range(0, 28));
+      return head.getUint32(20, Endian.little) << 16 |
+          head.getUint32(24, Endian.little);
+    }
+
+    const episodes = ['ep101_male', 'ep102_female', 'ep103_male', 'ep105_male'];
+    for (final ep in episodes) {
+      expect(replacedTextures(slice(ep)), isEmpty);
+      final own = {
+        for (final n in names)
+          if (sliceGameFile(slice(ep), 'textures/$n.ktx2') != null)
+            n: size(ep, n),
+      };
+      PlayerMods.root = player.path;
+      final now = replacedTextures(slice(ep));
+      expect(now, isNotEmpty);
+      for (final MapEntry(key: name, value: form) in now.entries) {
+        expect(
+          form.width << 16 | form.height,
+          own[name.toLowerCase()],
+          reason: '$name of $ep',
+        );
+      }
+      PlayerMods.root = null;
+    }
+  }, skip: skip(slices));
+
   test('the shot that the shipped game cannot load plays once it is there', () {
     const shot = 'env_labMesaUnderground_cs_portalNetwork_16.chore';
     final node = ExchangeNode(
