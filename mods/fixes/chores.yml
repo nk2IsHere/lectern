@@ -780,6 +780,16 @@
   keys:
     - {at: 0, now: {on: Jesse, node: wrist_R}, tangent: stepped}
 
+# Q-anim-blocking-gap-pops
+- chore: env_beaconTownMapShopTwisted_return_cs_planMontageP1_1.chore
+  clip: skM1_action_jackWallRunJumpDown.anm
+  agent: Jack
+  track: contribution
+  reason: His jump starts 0.08 s after the cut. He is at another place in the first frames of the shot.
+  keys:
+    - {at: 14.13838, was: 0, to: 14.0564}
+    - {at: 14.13868, was: 1, to: 14.0567}
+
 # Q-ep205-goodbyes-lukas-nod-snap
 - chore: env_beaconTownTwisted_return_cs_goodbyesSuck_10.chore
   clip: minecraftGM_headGesture_nodYes_add.anm
