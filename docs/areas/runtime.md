@@ -126,6 +126,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   puts him on it as his free walk starts.
 - The Lua of Original Game Fixes for the controls, the interface and single scenes has its tests in
   `fixes_controls_test.dart`, `fixes_screens_test.dart` and `fixes_scenes_test.dart`:
+  - `lines.lua` lets the line end that is spoken as the player answers. The next line of that dialog has no voice and no
+    subtitle, as the answer comes in its place (`Mod.QuietLine`). `choose.lua` tells it about the answer "...", after
+    which the others talk on. Their test is `fixes_lines_test.dart`.
   - `climb.lua` stops the free walk while a path of a chore, such as a climb, has the player.
   - `path.lua` lets a held direction lead along such a path until its end, also through a turn of the camera.
   - `prompts.lua` keeps a prompt that has its place in the scene inside the frame. `verbs.lua` does the same for the
