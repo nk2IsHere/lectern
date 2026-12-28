@@ -13,10 +13,12 @@ call that they need and that the API lacks goes into the API, not into the mod's
   that". The option taken is red, the others are grey.
 - A line in orange names a later chapter whose scenes read the choice again.
 - A chapter that the playthrough has not reached shows `???`, without texts. A way not taken shows `?`.
-- The strip at the top lists the chapters and moves the view. Zooming out shows the episode as a whole.
+- The strip at the bottom shows the chapters with the previews of the playthrough's own saves and moves the view. Zooming
+  out shows the episode as a whole.
 - The main menu has the page, for each playthrough and episode. The pause menu opens it at the current chapter.
-- "Play From Here" starts the prepared point of the chapter in a new playthrough, as `Player.Start` does today. It does
-  not carry over the choices of the playthrough, and the screen says so before the start.
+- "Play From Here" copies the playthrough as it was at the last save before the choice and goes on in the copy. A
+  playthrough from before Lectern kept every save can lack that save. The prepared point of the chapter then starts in a
+  new playthrough without its choices. The screen says which one it is before the start.
 
 ### Data
 

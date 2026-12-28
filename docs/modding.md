@@ -3,8 +3,9 @@
 A mod is a folder, or a zip of it. It can run Lua beside the game's own scripts, add screens and replace textures. It
 needs no build and no tools other than a text editor. A mod runs on Windows, Linux and macOS alike.
 
-[mods/dialog_log](../mods/dialog_log) is a complete mod in six short files. It keeps the lines of
-dialog and the player's choices and shows them from the pause menu.
+[mods/dialog_log](../mods/dialog_log) comes with Lectern and is a complete mod in six short files. Its `init.lua` sends
+the lines of dialog and the player's choices, its `player.lua` keeps them and its screen shows them at a key and from the
+pause menu. [mods/flowchart](../mods/flowchart) is a larger one, with a chart that the player moves and zooms.
 [mods/examples/play_time](../mods/examples/play_time) changes Lectern itself. It has a page in the main menu, a key for
 the speed and larger subtitles. Copy one of them as a start.
 

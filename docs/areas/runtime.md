@@ -167,6 +167,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     of the statue is the same as without the option, and the later scenes put it on their own pads.
   - `weak_spot.lua` puts a target on the red spot of Ep203's big ghast and lists it before the key in the prompt, for the
     mouse alone. Each prompt of a list counts.
+- The Flowchart (`mods/flowchart`) and the Dialog Log (`mods/dialog_log`) also come with Lectern and are on until the
+  player turns them off. Both run beside the game as player scripts and change nothing in it
+  ([design](../superpowers/specs/2026-12-22-story-mods-design.md)):
+  - The flowchart draws `Player.Story` over the chapters in its `story/ep<n>.lua`. `chart.lua` places the boxes and wires.
+    `packages/mcsm_game/test/story_chapters_data_test.dart` checks the chapters against the save logs of the computer.
+  - The log keeps the last 400 entries of each of the last eight playthroughs, with the numbers of the saves between
+    them. As the game starts from an earlier save, the entries after that save go.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
@@ -305,6 +312,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   event log and no save. The log in the store's file has the id of the last event before each script's start
   (`scripts`, `SaveSlot.markScript`). The branch leaves out what follows the last start of the scene's script, since a
   choice that is made there again would else stand beside the one from before. The game does not read these ids.
+- The store keeps every save of a playthrough: a copy goes to `kept/saveslot<n>/<serial>.json.gz` with its preview as the
+  game writes the save (`persist/slot_copy.dart`), since the game keeps one save a chapter in S1 and the last one alone in
+  S2. `slotSaves` lists the own and the kept ones by their number, `Saved Game Serial`. A deleted slot loses them too.
+- `copyPlaythrough` makes a new slot that is the playthrough as it was at one of its saves: that save under the slot's
+  names, the kept ones up to it and the event log up to the event with the save's number. The result has the same log and
+  values as the game's own `SaveLoad_Revert`. The flowchart's Play From Here starts from such a copy.
+- A file of the store that cannot be read costs its own save alone, with a line in the log. Hidden files and `.tmp` files
+  do not count.
 - Saves store agents' runtime Location Info and Continue restores it as the exe does and a save written before a fix
   can carry the old state: check the owner's saves when a fix changes saved state.
 
