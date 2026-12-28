@@ -98,3 +98,8 @@
   description: Season Two, Episode 5. If Jesse stays in Beacon Town, the last talk ends with a short look into the camera.
   kind: toggle
   default: false
+- id: gauntlet_power
+  label: Gauntlet's Power
+  description: Season Two, Episode 2. The gauntlet glows while Jesse mines in the spire.
+  kind: toggle
+  default: false

@@ -182,6 +182,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     "Bye everyone." in the other ending (`env_beaconTownTwisted_return_cs_finalChoice_14`), where the agent that eyes and
     head follow (`obj_lookAtJesse`) stands a degree off the line to the camera. The script moves that agent after the
     chores of each frame, as the mood of Jesse moves it too, and stops the scene for 1.2 s before the cut.
+  - `s2/scripts/WonderlandSpire.lua` makes the gauntlet glow while Jesse mines in Ep202's spire. The glow is the
+    material's `Emissive Intensity`, as in Ep201, with a light of our own beside it. The struggle there moves Jesse to
+    another block in each frame, and its scene goes back when the meter sinks. A pulse stands for 0.65 s of that scene,
+    which is about eight blocks, and two pulses are at least 0.45 s apart.
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
