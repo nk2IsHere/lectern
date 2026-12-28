@@ -1,2 +1,3 @@
 local PrismUI, Mod = ...
 Mod.Require("weak_spot.lua")
+Mod.Require("golem.lua")

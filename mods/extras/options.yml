@@ -68,3 +68,8 @@
   description: Jesse stands alone in the respawn pit for some seconds more before Em comes.
   kind: toggle
   default: false
+- id: golem
+  label: Dodge the Golem
+  description: Jesse can try to dodge Big Hank on the wall of the prison maze, which never succeeds.
+  kind: toggle
+  default: false

@@ -235,4 +235,28 @@ void main() {
       expect(run.errors, isEmpty);
     });
   }, skip: skip(temple));
+
+  final maze = convertedSlice('ep203_male', season: 's2');
+  test(
+    'Dodge the Golem ends with a failed prompt and leaves the scene its time',
+    () {
+      _Run corner(String? option) => _play(
+        maze,
+        'PrisonMaze',
+        node: 'cs_lookStairs',
+        option: option,
+        until: 28,
+        pressed: {20: 0x41, 20.8: 0x44},
+      );
+      final without = corner(null), run = corner('golem');
+      expect(without.count('ui_quicktimeEvent_arrow'), 0);
+      expect(run.count('ui_quicktimeEvent_arrowShow'), 3);
+      expect(run.count('ui_quicktimeEvent_arrowSucceed'), 2);
+      expect(run.count('ui_quicktimeEvent_arrowFail'), 1);
+      expect(run.count('env_prisonMaze_fail'), 0);
+      expect(run.count('env_prisonMaze_cs_Exit_1'), 1);
+      expect([...run.errors, ...without.errors], isEmpty);
+    },
+    skip: skip(maze),
+  );
 }
