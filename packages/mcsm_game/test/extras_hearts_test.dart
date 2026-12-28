@@ -89,7 +89,7 @@ void main() {
     });
 
     test('shows ten hearts from its start to its end', () {
-      run('options.race_hearts = true');
+      run('options.more_hearts = true');
       expect(
         run('start("cs_atStartingBlocks", "env_arenaLavaRace.dlog") show()'),
         ['false 10'],
@@ -101,11 +101,11 @@ void main() {
       expect(run('start("cs_emFinishesRace") show()'), ['false 10']);
       // A Continue in the middle of the race.
       expect(run('start("cs_welcomeToHell") show()'), ['true 10']);
-      expect(run('options.race_hearts = false tick() show()'), ['false 10']);
+      expect(run('options.more_hearts = false tick() show()'), ['false 10']);
     });
 
     test('takes one heart for each missed prompt', () {
-      run('options.race_hearts = true start("cs_beginRace")');
+      run('options.more_hearts = true start("cs_beginRace")');
       expect(run('miss() show() miss() show()'), [
         'fails a',
         'true 9',
@@ -131,7 +131,7 @@ void main() {
     });
 
     test('is lost without a heart, after the scene of the failure', () {
-      run('options.race_hearts = true start("cs_beginRace")');
+      run('options.more_hearts = true start("cs_beginRace")');
       run('scene = "cs_failTakeEmOut" for _ = 1, 9 do miss() end');
       expect(run('miss() show()'), ['fails a', 'true 0']);
       h.out.clear();
@@ -143,7 +143,7 @@ void main() {
     });
 
     test('is lost a moment after the last hit of a fight', () {
-      run('options.race_hearts = true start("cs_beginRace")');
+      run('options.more_hearts = true start("cs_beginRace")');
       run('for _ = 1, 10 do miss() end');
       h.out.clear();
       h.walk();
@@ -156,7 +156,7 @@ void main() {
     });
 
     test('loses all hearts with a fall into the lava', () {
-      run('options.race_hearts = true start("cs_beginRace")');
+      run('options.more_hearts = true start("cs_beginRace")');
       expect(run('miss() Death() show()'), ['fails a', 'death', 'true 0']);
     });
   });
@@ -178,7 +178,7 @@ void main() {
       'false 10',
       'nil nil',
     ]);
-    run('options.respawn_hearts = true own["Health - Enabled"] = true');
+    run('options.more_hearts = true own["Health - Enabled"] = true');
     expect(run('respawn() show()'), ['saves cs_respawnPit', 'true 0']);
     h
       ..walk()
@@ -195,8 +195,8 @@ void main() {
       'saves amb_attackOldBuilders',
       'true 10',
     ]);
-    expect(run('options.respawn_hearts = false tick() show()'), ['false 10']);
-    run('options.respawn_hearts = true own["Health - Enabled"] = true tick()');
+    expect(run('options.more_hearts = false tick() show()'), ['false 10']);
+    run('options.more_hearts = true own["Health - Enabled"] = true tick()');
     expect(run('Checkpoint("amb_hadrianAvenges") tick() rec(next(above))'), [
       'saves amb_hadrianAvenges',
       'nil',

@@ -1,4 +1,4 @@
--- The option Hearts After the Respawn. In the walls battle the game hides Jesse's hearts at the respawn and shows them
+-- The option More Hearts. In the walls battle the game hides Jesse's hearts at the respawn and shows them
 -- again two minutes later, as the next fight starts.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
@@ -18,7 +18,7 @@ local function refill()
 end
 
 local update = guard(function()
-  local show = inside and Mod.Option("respawn_hearts")
+  local show = inside and Mod.Option("more_hearts")
   if show == shown then return end
   shown = show
   if not show then

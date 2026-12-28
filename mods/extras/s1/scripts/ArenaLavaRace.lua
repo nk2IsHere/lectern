@@ -1,4 +1,4 @@
--- The option Lava Race Hearts. The race shows the ten hearts of the other two games, and each missed prompt costs one.
+-- The option More Hearts. The lava race shows the ten hearts of the other two games. Each missed prompt costs one.
 -- Without a heart Jesse has lost and starts again at the last checkpoint, as after a fall into the lava.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
@@ -37,7 +37,7 @@ local miss = guard(function(qte)
 end)
 
 local update = guard(function()
-  local show = racing and Mod.Option("race_hearts")
+  local show = racing and Mod.Option("more_hearts")
   if show == shown then return end
   shown, left = show, full
   if show then hearts.show(left) else hearts.release() end
