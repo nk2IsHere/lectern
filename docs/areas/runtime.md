@@ -802,6 +802,11 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   then. The autopilot answers what it sees and takes the same steps in the first 900 s of Ep102 with it and without the
   mod. After some cuts an agent still jumps in the second frame of the new shot, such as the zombies of Ep106 by 1.25 m
   and an inmate of Ep203 by 24 m.
+- Quick Cuts show no effect on the spider fight of Ep201. In 49 pairs of runs, each with the autopilot's clicks at
+  another time, Jesse dies in 41 without the option and in 46 with it. That is within chance (p = 0.2). He dies after
+  41.2 s and 41.6 s on average, and a spider's attack runs 1.04 s and 1.06 s before its hit. The option adds one frame
+  of 1 ms at each hit, and the next frame gives it back. The autopilot clicks in a fight every 2 s and reacts to
+  nothing, so runs with other reaction times play the same fight.
 - Two slides of the port without the mod were not compared with the exe: the shown camera goes to the origin for a
   second in Ep201 (`getSword_10`) and Radar 12 m in Ep202's fireworks. A clip without a place of its own pulls both while
   it fades out.
