@@ -1154,8 +1154,9 @@ come up to 5 ms before its frame, and the bridge runs after each of these frames
   the end of a chore's camera for one, while a step through a door asks for three and the end of a scene for ten.
 - `settleAtCuts` ([runtime](runtime.md)) sets the switches of a chore up to 0.1 s after a cut on the cut.
 - `ChoreData.switches` has the times of those that stay. The frame is held until the last one within 4/60 s after the
-  cut in the chores that have the camera and in their inner chores (`GameSessionCuts` in `session_wiring.dart`). The
-  loops of water and fire belong to no cut and hold nothing.
+  cut in the chores that have the camera, in their inner chores (`GameSessionCuts` in `session_wiring.dart`) and in the
+  first 4/60 s of each chore that begins with the cut, such as the one of a group of agents. The loops of water and fire
+  that run already belong to no cut and hold nothing.
 
 A recording holds the extra frames as frames of its own, thus a replay adds none. The header of a recording and a
 snapshot carry the option, and a replay takes it from there. A capture shows every frame and adds none.

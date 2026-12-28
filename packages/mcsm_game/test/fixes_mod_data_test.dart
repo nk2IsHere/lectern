@@ -300,6 +300,60 @@ void main() {
     expect(waits(4.0675), 0);
   }, skip: skip(['ep108_male']));
 
+  test('a quick cut waits for a chore that begins with it', () {
+    PlayerMods.root = player.path;
+    final g =
+        GameSession(
+            slice('ep203_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 120,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
+    g.bootDebugScene(
+      g.bootEpisodeSet,
+      'PrisonZombieMine',
+      logic: {'Debug ID': 1.0},
+    );
+    while (g.runtime.time < 1) {
+      g.tick();
+    }
+    final run = g.runtime.engine.playing.firstWhere(
+      (c) => c.data.name == 'env_prisonZombieMine_cs_run_7.chore',
+    );
+    run.controller.time = 18.8;
+    final cuts = QuickCuts(g)..budget = double.infinity;
+    void frame() {
+      g.tick(cuts.frame(1 / 120));
+      cuts.follow(() {});
+    }
+
+    // The cut at 19.05 s gives the inmates' group a chore. It puts one inmate
+    // in his place 6 ms after its start and another one 66 ms after it.
+    while (run.controller.time < 19.045) {
+      frame();
+    }
+    List<double> places() => [
+      for (final name in const ['Inmate3', 'Inmate4'])
+        ...g.runtime.world.worldOf(name).storage.skip(12).take(3),
+    ];
+    double way(List<double> a, List<double> b, int from) =>
+        (a[from] - b[from]).abs() + (a[from + 2] - b[from + 2]).abs();
+    final before = places();
+    do {
+      frame();
+    } while (!g.render.drawn || run.controller.time < 19.0505);
+    final shown = places();
+    for (var i = 0; i < 12; i++) {
+      frame();
+    }
+    for (final k in const [0, 3]) {
+      expect(way(before, places(), k), greaterThan(2));
+      expect(way(shown, places(), k), lessThan(0.05));
+    }
+  }, skip: skip(['ep203_male']));
+
   test('the borrowed textures have the size of the ones that they replace', () {
     final lists = readModBorrows(
       File('${mcsmRepo()}/mods/fixes/s1/borrow.yml').readAsStringSync(),

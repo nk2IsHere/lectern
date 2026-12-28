@@ -98,10 +98,12 @@ class RenderGate {
 
   /// With the mod Original Game Fixes and its option for quick cuts, gives the
   /// game seconds until the last switch within the given seconds of the chores
-  /// that have a camera, 0 for none. The frame is held until then.
+  /// that have a camera or began with the cut, 0 for none. The frame is held
+  /// until then.
   double Function(double within)? lateSwitch;
 
-  /// The game seconds of the hold so far. 0 without quick cuts.
+  /// The game seconds since the frame that began the hold. 0 without quick
+  /// cuts.
   double waited = 0;
 
   /// The most frames that a call asked for in a quick hold, 0 without one.
@@ -111,9 +113,23 @@ class RenderGate {
   /// quick cuts.
   bool sameScene = false;
 
-  /// Begins a frame of the game.
-  void begun() {
-    if (lateSwitch != null) sameScene = true;
+  /// Begins a frame of [dt] seconds of the game.
+  void begun(double dt) {
+    if (lateSwitch == null) return;
+    sameScene = true;
+    if (!drawn) waited += dt;
+  }
+
+  /// Goes on with a quick hold that would end in this frame until the last late
+  /// switch. A chore can begin in the frame of the cut after the call for the
+  /// hold, such as the one of a group of agents. The hold ends a frame after
+  /// the game's at the latest, as chores that loop begin again and again.
+  void lengthen() {
+    if (!quick || held || drawn) return;
+    final left = cutSeconds + 1 / 60 - waited;
+    if (left <= 0) return;
+    final t = lateSwitch!(cutSeconds - waited);
+    if (t > delayTime) delayTime = t < left ? t : left;
   }
 
   /// Whether the hold counts frames alone. The player then runs these frames at
@@ -124,12 +140,12 @@ class RenderGate {
   /// its scripts, which need one to find the cut and one for the lights.
   static int quickFrames = 2;
 
-  /// Ends a frame of [dt] seconds of the game, whose bottom scene is the one of
-  /// the frame before with [same]. A quick hold that goes on in another scene
-  /// becomes one as long as the game's.
-  void ended(double dt, {required bool same}) {
+  /// Ends a frame of the game, whose bottom scene is the one of the frame
+  /// before with [same]. A quick hold that goes on in another scene becomes one
+  /// as long as the game's.
+  void ended({required bool same}) {
     drawn = !held;
-    waited = drawn || lateSwitch == null ? 0 : waited + dt;
+    if (drawn) waited = 0;
     sameScene = lateSwitch != null && same;
     if (quick && !same && !drawn) {
       quick = false;

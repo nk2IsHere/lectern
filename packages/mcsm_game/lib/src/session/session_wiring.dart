@@ -336,18 +336,19 @@ extension GameSessionCuts on GameSession {
 
   // alloc-cold: at a camera cut with quick cuts.
   /// The game seconds until the last switch up to [within] seconds from now of
-  /// the playing chores that have the camera, and of those that they nest
-  /// ([ChoreData.switches]). A frame that shows before it would jump. The
-  /// switches of all other chores, such as flowing water, belong to no cut.
+  /// the playing chores that have the camera or began with the cut, and of
+  /// those that they nest ([ChoreData.switches]). A frame that shows before it
+  /// would jump. The switches of all other chores, such as flowing water,
+  /// belong to no cut.
   double _lateSwitch(double within) {
     var most = 0.0;
-    // The chore's clock goes from [now] to [end] meanwhile.
-    void visit(ChoreInst i, double now, double end) {
+    // The chore's clock goes from [now] to [end] in [time] seconds.
+    void visit(ChoreInst i, double now, double end, double time) {
       if (end <= now) return;
       final times = i.data.switches;
       for (var k = times.length - 1; k >= 0 && times[k] > now + 1e-4; k--) {
         if (times[k] > end) continue;
-        final after = within * (times[k] - now) / (end - now);
+        final after = time * (times[k] - now) / (end - now);
         if (after > most) most = after;
         break;
       }
@@ -359,7 +360,7 @@ extension GameSessionCuts on GameSession {
           final clock = b.timeCurve, length = n.controller.length;
           double at(double t) =>
               clock == null ? t : clock.evalFloat(t) * length;
-          visit(n, at(now), at(end));
+          visit(n, at(now), at(end), time);
         }
       }
     }
@@ -367,9 +368,13 @@ extension GameSessionCuts on GameSession {
     final scene = scenes.bottomScene?.name.toLowerCase();
     if (scene == null) return 0;
     for (final i in runtime.engine.playing) {
-      if (!GameSession._bindsAgent(i, scene, 0)) continue;
       final now = i.controller.time;
-      visit(i, now, now + within);
+      if (now <= render.waited + 1e-4) {
+        // The clock of a chore that begins stands still for a frame.
+        visit(i, now, RenderGate.cutSeconds, RenderGate.cutSeconds - now);
+      } else if (GameSession._bindsAgent(i, scene, 0)) {
+        visit(i, now, now + within, within);
+      }
     }
     return most;
   }
