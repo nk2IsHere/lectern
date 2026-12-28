@@ -128,6 +128,7 @@ class RenderGate {
     if (!quick || held || drawn) return;
     final left = cutSeconds + 1 / 60 - waited;
     if (left <= 0) return;
+    // alloc: boxed doubles at a camera cut, a few in a minute
     final t = lateSwitch!(cutSeconds - waited);
     if (t > delayTime) delayTime = t < left ? t : left;
   }
