@@ -116,8 +116,9 @@ void main() {
 
   test('the button of Ride B is of wood while its option is on', () {
     h.run('''
-      props = {}
+      props, exists = {}, false
       function AgentExists() return true end
+      function ResourceExists(n) return exists and n == "obj_buttonWood201.d3dmesh" end
       function AgentGetTransientProperties() return props end
       function PropertyIsLocal(p, k) return p[k] ~= nil end
       function PropertySet(p, k, v) p[k] = v end
@@ -127,10 +128,11 @@ void main() {
     extra('s2/scripts/WonderlandRideB.lua');
     expect(
       run(
-        'show() options.wooden_button = true show() '
+        'show() options.wooden_button = true show() exists = true show() '
         'options.wooden_button = false show()',
       ),
-      ['nil', 'obj_buttonWood201.d3dmesh', 'nil'],
+      // A game folder without Ep203 has no wooden button.
+      ['nil', 'nil', 'obj_buttonWood201.d3dmesh', 'nil'],
     );
   });
 

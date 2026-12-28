@@ -14,6 +14,9 @@ class _Run {
   final chores = <String>[];
   final errors = <String>[];
 
+  /// The value of the question at the end.
+  Object? answer;
+
   /// The number of chores that started and whose name begins with [name].
   int count(String name) => chores.where((c) => c.startsWith(name)).length;
 }
@@ -21,7 +24,7 @@ class _Run {
 /// Plays [script] of [slice] with [option] of Story Mode Extras. The dialog
 /// node [node] starts after a second in place of the scene's own start. The
 /// keys of [held] stay down from their time on, those of [pressed] go down for
-/// a moment.
+/// a moment. The Lua of [ask] gives the run its answer at the end.
 _Run _play(
   String slice,
   String script, {
@@ -32,6 +35,7 @@ _Run _play(
   Map<int, double> held = const {},
   Map<double, int> pressed = const {},
   bool pilot = false,
+  String? ask,
 }) {
   final mods = Directory.systemTemp.createTempSync('extras');
   addTearDown(() => mods.deleteSync(recursive: true));
@@ -83,6 +87,7 @@ _Run _play(
     autopilot?.beforeTick();
     g.tick(1 / 30);
   }
+  if (ask != null) run.answer = g.lua.sm.doString(ask).firstOrNull;
   return run;
 }
 
@@ -235,6 +240,30 @@ void main() {
       expect(run.errors, isEmpty);
     });
   }, skip: skip(temple));
+
+  final ride = convertedSlice('ep202_male', season: 's2');
+  test('Wooden Button leaves the button of stone without Ep203', () {
+    _Run gallery(String slice) => _play(
+      slice,
+      'WonderlandRideB',
+      option: 'wooden_button',
+      until: 2,
+      ask: 'return ResourceGetName(AgentGetProperty("obj_button", "D3D Mesh"))',
+    );
+    final run = gallery(ride);
+    expect(run.answer, 'obj_buttonWood201.d3dmesh');
+    // A game folder with Ep202 alone.
+    final game = Directory.systemTemp.createTempSync('game');
+    addTearDown(() => game.deleteSync(recursive: true));
+    for (final name in ['s2', 'ep202', 'ep202_male']) {
+      Link(
+        '${game.path}/$name',
+      ).createSync('${Directory(ride).absolute.parent.path}/$name');
+    }
+    final alone = gallery('${game.path}/ep202_male');
+    expect(alone.answer, 'obj_button201.d3dmesh');
+    expect([...run.errors, ...alone.errors], isEmpty);
+  }, skip: Platform.isWindows ? 'links need rights' : skip(ride));
 
   final maze = convertedSlice('ep203_male', season: 's2');
   test(

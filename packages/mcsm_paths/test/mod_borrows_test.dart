@@ -101,6 +101,19 @@ void main() {
       expect(sliceFiles(ep, 'json/landb', mods: false), isEmpty);
     });
 
+    test('knows a borrowed file while the other episode is there', () {
+      final ep = '$root/game/ep106_male';
+      expect(sliceBorrows(ep, 'json/landb/x.json'), isFalse);
+      PlayerMods.root = '$root/mods';
+      expect(sliceBorrows(ep, 'json/landb/X.json'), isTrue);
+      expect(sliceBorrows(ep, 'json/landb/y.json'), isFalse);
+      SliceOverlays.forgetAll();
+      for (final name in ['ep105', 'ep105_male']) {
+        Directory('$root/game/$name').deleteSync(recursive: true);
+      }
+      expect(sliceBorrows(ep, 'json/landb/x.json'), isFalse);
+    });
+
     test('takes the files of a record with lines for their text alone', () {
       write(
         'mods/m/ep106_male/borrow.yml',

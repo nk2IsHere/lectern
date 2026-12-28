@@ -1,5 +1,6 @@
 -- The option Wooden Button. Jesse starts the shooting gallery of Ride B with an arrow at a stone button. In Minecraft an
--- arrow presses wooden buttons alone. Episode 3 has the same button in wood, which borrow.yml gives to this one.
+-- arrow presses wooden buttons alone. Episode 3 has the same button in wood, which borrow.yml gives to this one. The
+-- button stays of stone in a game folder without that episode.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 
@@ -10,7 +11,7 @@ Mod.EveryTick(guard(function()
   -- These properties count above those of the scene and are in no save.
   local props = AgentGetTransientProperties(button)
   local on, is = Mod.Option("wooden_button"), PropertyIsLocal(props, key)
-  if on and not is then
+  if on and not is and ResourceExists(wood) then
     PropertySet(props, key, wood)
   elseif is and not on then
     PropertyRemove(props, key)
