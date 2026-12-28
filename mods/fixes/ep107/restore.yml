@@ -1,0 +1,9 @@
+# Files of the shipped game that the converted episode does not have. Lectern reads them from the player's own copy.
+- files:
+    - env_labMesaUnderground_cs_portalNetwork_16.chore
+  reason: The game cannot load this shot with Harper and leaves it out (Q-ep107-portal-network-chore-unloadable).
+- skeleton: skM1_harper.skl
+  files:
+    - 367535372.anm
+    - 367535373.anm
+  reason: The lips of her two lines in that shot.

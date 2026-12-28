@@ -16,4 +16,4 @@ Wine harness: the exe's camera reads the same positions at the same switch as th
 
 **Patch idea.**
 Load `portalNetwork_16` (the port can read the class) to restore the authored shot and Harper's two lines.
-The converted game does not hold the chore. The page of [the chore](Q-ep107-portal-network-chore-unloadable.md) has the rule that leaves it out and the change that it takes.
+The mod Original Game Fixes does so, as the page of [the chore](Q-ep107-portal-network-chore-unloadable.md) says. The shot lasts 16.4 s.

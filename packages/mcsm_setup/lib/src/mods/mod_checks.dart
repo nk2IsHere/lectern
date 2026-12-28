@@ -41,6 +41,12 @@ void checkModContent(String path, Uint8List bytes, ModScreenCheck? screen) {
       } on ModBorrowsError catch (e) {
         throw ModRefused(e.message);
       }
+    case '.yml' when baseNameOf(path) == PlayerMods.restoreFile:
+      try {
+        readModRestores(_utf8(path, bytes));
+      } on ModRestoresError catch (e) {
+        throw ModRefused(e.message);
+      }
   }
 }
 

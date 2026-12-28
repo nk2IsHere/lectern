@@ -69,6 +69,9 @@ final class PlayerMod {
   /// The folder of the mod's prepared textures, which the overlays read.
   String get prepared => '$_home/${PlayerMods.preparedFolder}/$id';
 
+  /// The folder of the files that the mod restores from the shipped game.
+  String get restored => '$_home/${PlayerMods.restoredFolder}/$id';
+
   /// The file with the values that the mod's player script keeps.
   String get data => '$_home/${PlayerMods.dataFolder}/$id.json';
 
@@ -171,6 +174,10 @@ abstract final class PlayerMods {
   /// `<id>/textures/` and `<id>/<season or episode>/textures/`.
   static const preparedFolder = '.prepared';
 
+  /// The folder under [root] with the files that each mod restores from the
+  /// shipped game, `<id>/<episode>/`.
+  static const restoredFolder = '.restored';
+
   /// The folder under [root] with the values that player scripts keep,
   /// `<id>.json`.
   static const dataFolder = '.data';
@@ -193,6 +200,10 @@ abstract final class PlayerMods {
 
   /// The file with what an episode uses of another one.
   static const borrowFile = 'borrow.yml';
+
+  /// The file with what an episode uses of the shipped game that the
+  /// converted game leaves out.
+  static const restoreFile = 'restore.yml';
 
   static List<PlayerMod>? _all;
   static final _hashes = <String, String>{};

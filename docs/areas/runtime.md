@@ -121,6 +121,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     voice go on together. The line fades out up to 0.8 s into the next one of another speaker and ends as the next one of
     its own speaker begins.
   - The audio bridge lets the sounds of a chore play out or fade as the chore ends ([audio](audio.md) "The bridge").
+  - `SessionFlowHost.playExchange` plays the chore that the exe cannot load once the slice has it, Ep107's shot of the
+    portal network ([pipeline](pipeline.md) "Restored files"). A recording or a snapshot with the shot needs the
+    restored files where it is replayed.
   - An emitter on a bone draws with the bone's place of 1/30 s ago (`BoneTrail` in `look/bone_trail.dart`), and the trail
     of an enchanted weapon is as long at every frame rate. The game takes the place of the frame before.
   - An eye or face layer whose chore drives no agent drives its owner when it is one of the crowds of Ep205 or of the
@@ -148,6 +151,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `Build.lua` also hides the blocks that a reload makes under a hidden build.
   - `Minecraft2Trigger.lua` in `s2/scripts` turns a pan camera to Jesse on each visit to its area.
   - `EllieCourtyard.lua` in `s1/scripts` and `UnderneathRomeoChallenge.lua` in `s2/scripts` correct one scene each.
+  - `BadlandsTownExcavated.lua` in `s1/scripts` mutes the headset's music in the views of Harper's lab. It knows them by
+    the camera's distance to the emitter. A save gets the volume of the scene.
 - What these two mods add to a function or a callback of the game goes through `guard.lua`, a copy in each. An error in it
   goes to the log and the Mods page and does not end the game's thread. `mods_guard_test.dart` runs each of their scripts
   with every function of the game failing.

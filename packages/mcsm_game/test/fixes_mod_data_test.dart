@@ -1,10 +1,12 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart'
     show luaRestoreCounters, luaSnapCounters;
@@ -214,6 +216,56 @@ void main() {
       throwsA(isA<SnapError>()),
     );
   }, skip: skip(['ep201_male']));
+
+  test('the shot that the shipped game cannot load plays once it is there', () {
+    const shot = 'env_labMesaUnderground_cs_portalNetwork_16.chore';
+    final node = ExchangeNode(
+      NodeHeader(
+        id: 1,
+        name: FlowSym.zero,
+        next: FlowLink(nullDlgObjId, 1),
+        props: FlowObjectProps.none,
+      ),
+      priority: 9900,
+      chore: FlowHandle(symbolOfLua(shot), shot),
+      entries: const [],
+    );
+    String? plays() {
+      SliceOverlays.forgetAll();
+      final g = GameSession(
+        slice('ep107_male'),
+        timeSeed: fixedTimeSeed,
+        dt: 1 / 30,
+        log: (_) {},
+      );
+      expect(g.slice.exeCannotLoad(shot), isTrue);
+      final c = SessionFlowHost(g).playExchange(node, 9900);
+      return c == null ? null : g.runtime.engine.playing.last.data.name;
+    }
+
+    expect(plays(), isNull);
+    PlayerMods.root = player.path;
+    expect(plays(), isNull);
+    // The shot before it stands in for the one of the player's own game.
+    final other = sliceGameFile(
+      slice('ep107_male'),
+      'json/chore/${shot.replaceFirst('16', '15')}.json',
+    )!;
+    final m = PlayerMods.all().firstWhere((m) => m.id == PlayerMods.fixesMod);
+    File('${m.restored}/ep107_male/json/chore/$shot.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(other.bytes());
+    File('${m.restored}/${ModRestores.record}').writeAsStringSync(
+      jsonEncode({
+        'files': {
+          'ep107_male': ['json/chore/$shot.json'],
+        },
+      }),
+    );
+    expect(plays(), shot.replaceFirst('16', '15'));
+    PlayerMods.setOn('fixes', false);
+    expect(plays(), isNull);
+  }, skip: skip(['ep107_male']));
 
   test('the ground under Jesse stays open in Rival Town', () {
     for (final on in [false, true]) {

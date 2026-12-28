@@ -358,6 +358,18 @@ of a pack. `tools/mcsm/tool/texture_pack.dart` makes two kinds of pack for check
 tinted textures and one that doubles every texture of a scene. No pack made from the game's textures goes into git.
 [look](look.md) "Texture packs" says how the renderer and the UI read the prepared files.
 
+### Restored files
+
+A mod's `restore.yml` in its folder for an episode lists files of the shipped game that the converted episode lacks, such
+as the chore that the exe cannot load (`mod_restores.dart` in `mcsm_paths`). `mcsm mods prepare` converts them from the
+season's install, found as for `mcsm game update`, into `.restored/<id>/<overlay>/` of the mods folder, for each Jesse
+from the boot of its slice and in the bytes that the slicer writes (`tools/mcsm/lib/src/mods/restore_files.dart`). It
+takes chores and the clips of a skeleton. A slice reads the files beneath all its overlays while the mod is on.
+`restored.json` there holds them, the reason for each one that is missing and a hash of the list, of the episode's
+overlays and of the installs that the setup chose. `ModRestores.wanted` compares the hash, so a file that could not be
+made is tried again only once one of them changes. Ep107's five files for each Jesse are 1.2 MB, and the run takes 10 s
+with `dart run` on the Mac.
+
 ### The game folder
 
 - The game's converted files are in one folder, `$MCSM_DATA/converted/game/`
@@ -838,6 +850,12 @@ Without a `root` they do not apply either, and thus no tool, test and gate has t
   and a re-baseline by the coordinator.
 
 ## Open items
+
+- The walk could keep a file that the exe cannot load with its record under `unresolved`, as the lookups treat it as
+  missing without the mod. A new conversion then has Ep107's `portalNetwork_16`, and `restore.yml` is for older folders
+  alone. It belongs to the next format of the game folder.
+- Restored files, not checked: the run of the player's main menu, Windows and Linux, and an install that another copy of
+  the game replaced under the same path, which the hash does not see.
 
 - Texture packs: on the workstation, preparing all 2,075 textures of Ep101 at their own size took 47 s and 276 MB. The
   489 textures of Ep201's Beacontown at twice their size took 60 s and 702 MB, with one atlas of 8192 by 8192 left out.

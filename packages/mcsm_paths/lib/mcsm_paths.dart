@@ -37,6 +37,7 @@ export 'src/list_slashed.dart';
 export 'src/mod_borrows.dart';
 export 'src/mod_chores.dart';
 export 'src/mod_option.dart';
+export 'src/mod_restores.dart';
 export 'src/mod_textures.dart';
 export 'src/name_patterns.dart';
 export 'src/overlay_pack.dart';
@@ -83,6 +84,13 @@ String? _game;
 /// The player's settings that the tools read too, `settings.json` of the
 /// data folder.
 String settingsFile() => mcsmPath('settings.json');
+
+/// The folders of the shipped games by season that the setup chose.
+Map<Object?, Object?> playerInstalls() =>
+    switch (readPlayerSettings(settingsFile())['installs']) {
+      final Map m => m,
+      _ => const {},
+    };
 
 /// The folder of the mods that the player added, `mods` of the data folder
 /// ([PlayerMods.root]).

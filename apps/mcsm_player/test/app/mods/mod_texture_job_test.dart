@@ -14,11 +14,15 @@ void main() {
   late PlayerMod mod;
 
   /// A tool of shell [lines] in place of `mcsm`.
-  ModTextureJob job(String lines) {
+  ModTextureJob job(String lines, {void Function(String)? log}) {
     final f = File('${tmp.path}/tool')
       ..writeAsStringSync('#!/bin/sh\n$lines\n');
     Process.runSync('chmod', ['+x', f.path]);
-    return ModTextureJob(tool: f.path, game: '${tmp.path}/game');
+    return ModTextureJob(
+      tool: f.path,
+      game: '${tmp.path}/game',
+      log: log ?? (_) {},
+    );
   }
 
   setUp(() {
@@ -50,6 +54,25 @@ void main() {
     expect(
       File('${tmp.path}/tool.args').readAsStringSync().trim(),
       'mods prepare ${mod.dir} --game=${tmp.path}/game --stop-with-stdin',
+    );
+  });
+
+  test('a file of the shipped game that is missing goes to the log', () async {
+    final log = <String>[];
+    final j = job(
+      r'echo "not restored: ep107/a.chore: gone"; echo "$@" > "$0.args"',
+      log: log.add,
+    );
+    final ours = PlayerMod(
+      id: 'ours',
+      dir: '${tmp.path}/app/ours',
+      shipped: true,
+    );
+    expect(await j.run(ours), isTrue);
+    expect(log.single, contains('ours: not restored: ep107/a.chore: gone'));
+    expect(
+      File('${tmp.path}/tool.args').readAsStringSync(),
+      contains(' --mods=${tmp.path}/mods '),
     );
   });
 
@@ -128,6 +151,18 @@ void main() {
     expect(await ModTextureJob.wanted(game: game), {'pack'});
     PlayerMods.setOn('pack', false);
     expect(await ModTextureJob.wanted(game: game), isEmpty);
+  });
+
+  test('a mod with files of the shipped game is wanted', () async {
+    final game = '${tmp.path}/game';
+    File('$game/ep107/metadata.yml')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('');
+    File('${mod.dir}/ep107/restore.yml')
+      ..parent.createSync()
+      ..writeAsStringSync('- {files: [a.chore]}');
+    PlayerMods.setOn('pack', true);
+    expect(await ModTextureJob.wanted(game: game), {'pack'});
   });
 
   test('a missing tool is a failure', () async {
