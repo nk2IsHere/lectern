@@ -955,3 +955,21 @@
   keys:
     - {at: 1.047, now: 0.5, tangent: linear}
     - {at: 2.047, now: 0, tangent: stepped}
+
+# Q-anim-hidden-agent-attachments-drawn
+- chore: env_badlandsTownConstruct_amb_baitChippedFriend_1.chore
+  for: ep107_male
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: Jesse disappears at the end of the scene, and the sword from the scene before hangs in the air at Jesse's hand.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 20.39767, now: false, tangent: stepped}
+- chore: env_badlandsTownConstruct_amb_baitChippedFriend_1.chore
+  for: ep107_female
+  agent: obj_swordDiamondJesse
+  track: "Runtime: Visible"
+  reason: As for the male Jesse, at the time of this copy.
+  keys:
+    - {at: 0, now: true, tangent: stepped}
+    - {at: 20.07967, now: false, tangent: stepped}
