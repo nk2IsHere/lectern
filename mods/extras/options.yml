@@ -58,3 +58,13 @@
   description: The swim out of the sea temple and the run through the cave ask for buttons beside the direction.
   kind: toggle
   default: false
+- id: fake_death
+  label: Fake Death
+  description: Jesse's defeat in the walls battle ends with the screen of a lost game, which loads nothing.
+  kind: toggle
+  default: false
+- id: longer_defeat
+  label: Longer Defeat
+  description: Jesse stands alone in the respawn pit for some seconds more before Em comes.
+  kind: toggle
+  default: false

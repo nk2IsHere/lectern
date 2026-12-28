@@ -27,6 +27,17 @@ local paused, showing, scene = "Chored Movement - Paused", "QTE - Showing Next P
 -- agent of a quick time event, as the event itself takes the walk away and with it the direction that the player holds.
 local path, number, prompt
 
+-- The game's agents of the two prompts and the height at which they leave room for a subtitle of two lines. The ones
+-- of the game stand lower, as no line comes during its own.
+local agents, height = { a = "ui_quicktimeEvent_promptDown", x = "ui_quicktimeEvent_promptLeft" }, -0.31
+
+-- Each function of the game that shows a prompt gives it back its own place.
+local function place(button)
+  local pos = AgentGetPos(agents[button])
+  pos.y = height
+  AgentSetPos(agents[button], pos)
+end
+
 local function start(button)
   prompt = {
     mProps = { [showing] = true, ["QTE - UI Enable Alt Keyboard Keys"] = true, ["QTE - UI Show Failure"] = true },
@@ -35,11 +46,14 @@ local function start(button)
   }
   QTE_SetActivated(true)
   QTE_UI_ShowPrompt(prompt, button)
+  place(button)
 end
 
-local function hide()
+local function hide(button)
   Sleep(0.75)
-  if not prompt and not Game_ModeIsOnStack(eModeQTE) then SceneHide(scene, true) end
+  if prompt or Game_ModeIsOnStack(eModeQTE) then return end
+  SceneHide(scene, true)
+  AgentRestore(agents[button])
 end
 
 -- Ends the prompt. `result` is nil when the path or the game ended under it.
@@ -49,13 +63,15 @@ local function finish(result)
   ended.mProps[showing] = false
   QTE_SetActivated(false)
   AgentSetProperty("Jesse", paused, false)
+  local button = ended.promptsCurrent[1]
   if result then
-    ThreadStart(QTE_UI_ShowSuccess, ended, ended.promptsCurrent[1])
+    ThreadStart(QTE_UI_ShowSuccess, ended, button)
   else
     ended.mProps["QTE - UI Show Failure"] = result == false
-    QTE_UI_ShowFailure(ended, ended.promptsCurrent[1])
-    ThreadStart(hide)
+    QTE_UI_ShowFailure(ended, button)
   end
+  place(button)
+  ThreadStart(hide, button)
 end
 
 Mod.EveryTick(guard(function()

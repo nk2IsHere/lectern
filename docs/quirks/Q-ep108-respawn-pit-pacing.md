@@ -15,4 +15,5 @@ The cut goes straight to `cavalryRescues_1` (13.89 s), and Jesse's "It's over. I
 The shipped chores as played at those chore times.
 
 **Patch idea.**
-Hold Jesse's defeat longer (a pause before Em's call, or a longer `respawnPit_1` close-up) before the rescue.
+The option Longer Defeat of Story Mode Extras lets Jesse stand in the pit for 2.5 s more after "I... I lost.".
+The option Fake Death shows the screen of a lost game before the pit, whose click goes on with the scene.

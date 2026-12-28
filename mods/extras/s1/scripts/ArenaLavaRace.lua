@@ -4,9 +4,9 @@ local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 local hearts = Mod.Require("hearts.lua")
 
-local race, full = "env_arenaLavaRace_action.dlog", 10
--- The parts of the race's dialog that show its end.
-local over = { cs_emFinishesRace = true, cs_jesseFinishesRace = true, cs_exit = true }
+-- The scenes of the race and those of them that show its end.
+local race, full = "^env_arenaLavaRace_action_(.*)_%d+%.chore$", 10
+local over = { cs_emFinishesRace = true, cs_jesseFinishesRace = true }
 
 local racing, shown, left = false, false, full
 -- The time of the last failure. A prompt with two answers fails once for each of them.
@@ -18,12 +18,7 @@ local shortest = 0.25
 -- hit shows for a moment.
 local function lose()
   WaitForNextFrame()
-  if not Dialog_GetCurrentID() then
-    local controller = DlgGetCurPlaybackController(Dialog_GetAmbient())
-    -- The next part of the race does not start behind the screen.
-    if controller then ControllerSetEndPause(controller, true) end
-    Sleep(1.2)
-  end
+  if not Dialog_GetCurrentID() then Sleep(1.2) end
   Death()
 end
 
@@ -43,11 +38,11 @@ local update = guard(function()
   if show then hearts.show(left) else hearts.release() end
 end)
 
-local start = guard(function(dialog, node)
-  if ResourceGetName(dialog) == race then racing = not over[DlgGetNodeName(dialog, node)] end
-end)
-
-Callback_DialogOnStartNodeBegin:Add(start)
+Callback_DialogOnExchangeBegin:Add(guard(function(dialog, node)
+  local chore = DlgExchangeGetChore(dialog, node)
+  local part = chore and (ResourceGetName(chore) or ""):match(race)
+  if part then racing = not over[part] end
+end))
 Mod.EveryTick(update)
 
 -- A fall into the lava takes all hearts, as a lost fight does in the other two games.
