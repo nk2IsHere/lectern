@@ -539,6 +539,9 @@ class SimHost {
       bridge?.resync();
     }
     final sw = Stopwatch()..start();
+    // A recording has these frames of its own, and a capture shows each.
+    final cuts = replaying || args.capture != null ? null : _cuts;
+    if (cuts != null) dt = cuts.frame(dt);
     if (replaying) {
       dt = route!.beforeTick(game)!;
       if (!replaying) {
@@ -591,6 +594,7 @@ class SimHost {
       game.runSceneCode(code);
     }
     game.tick(dt);
+    if (cuts != null) lastDt = dt += cuts.follow(_betweenFrames);
     if (cpu0 != null) {
       // The tick's own CPU time: against sim.tick, whether the thread ran
       // slowly or waited; its clock and IPC, which core and how stalled
@@ -647,6 +651,16 @@ class SimHost {
     _timings.clear();
     return t;
   }
+
+  late final _cuts = QuickCuts(game);
+
+  /// The sound of a frame that another follows at once.
+  void _playFrame() {
+    bridge?.update();
+    if (bridge != null) game.extensions.takeSounds(_extensionSound);
+  }
+
+  late final _betweenFrames = _playFrame;
 
   /// After the player synced its scene hosts: the audio bridge (and, in
   /// capture, the audio up to the runtime's time). Returns the sim sections

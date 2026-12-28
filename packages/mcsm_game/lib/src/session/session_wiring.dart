@@ -152,6 +152,7 @@ extension _GameSessionWiring on GameSession {
 
       visit(inst);
     });
+    if (slice.quickCuts) render.lateSwitch = _lateSwitch;
     // Every root chore names its chore for ControllerGetChore, the engine's
     // own plays too.
     runtime.chorePlayed.add((file, inst) => choreOf[inst.controller] ??= file);
@@ -316,6 +317,27 @@ extension _GameSessionWiring on GameSession {
 
   /// True for [v] when it or a container in it is the value of an embedded
   /// set ([GameSession.embeddedSets]).
+  // alloc-cold: at a camera cut with quick cuts.
+  /// The game seconds until the last switch of the playing chores that belongs
+  /// to a cut and that no rule could set on it ([ChoreData.lateSwitches]).
+  double _lateSwitch() {
+    var most = 0.0;
+    void visit(ChoreInst i) {
+      final now = i.controller.time;
+      for (final (cut, until) in i.data.lateSwitches) {
+        if (now >= cut - 1e-3 && until - now > most) most = until - now;
+      }
+      for (final a in i.agents) {
+        for (final b in a.bindings) {
+          if (b.nested case final n?) visit(n);
+        }
+      }
+    }
+
+    runtime.engine.playing.forEach(visit);
+    return most;
+  }
+
   bool _holdsEmbeddedValue(Object v) => switch (v) {
     final Map<Object?, Object?> m =>
       embeddedSets[m] != null ||

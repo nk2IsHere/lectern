@@ -104,7 +104,13 @@ extension GameSessionState on GameSession {
       ..boolean(_closed)
       ..boolean(postUpdate)
       ..int_(render.delay)
-      ..f64(render.delayTime)
+      ..f64(render.delayTime);
+    if (slice.quickCuts) {
+      w
+        ..boolean(render.quick)
+        ..boolean(render.sameScene);
+    }
+    w
       ..list(animations, w.ref)
       ..strs(_missingChores)
       ..map(_lastCamera, w.ref, w.ref)
@@ -236,6 +242,11 @@ extension GameSessionState on GameSession {
     postUpdate = r.boolean();
     render.delay = r.int_();
     render.delayTime = r.f64();
+    if (slice.quickCuts) {
+      render
+        ..quick = r.boolean()
+        ..sameScene = r.boolean();
+    }
     r.listInto(animations, r.ref<Controller>);
     r.setInto(_missingChores, r.str);
     r.mapInto(_lastCamera, r.ref<GameScene>, r.ref<GameAgent?>);

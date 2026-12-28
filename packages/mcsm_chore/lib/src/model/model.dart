@@ -650,19 +650,23 @@ class ChoreData {
 
   // alloc-cold: a chore's load.
   /// Closes the seams of this chore and of the chores that its resources
-  /// embed, and applies the rules of [fixChore] before with [fixes]. Returns
-  /// this chore.
-  ChoreData _held({bool fixes = false}) {
-    if (fixes) fixChore(this);
+  /// embed, and applies the rules of [fixChore] before with [fixes], those for
+  /// [quickCuts] among them. Returns this chore.
+  ChoreData _held({bool fixes = false, bool quickCuts = false}) {
+    if (fixes) fixChore(this, settle: quickCuts);
     holdClipSeams(resources, [for (final a in agents) a.resources]);
     for (final r in resources) {
-      r.embeddedChore?._held(fixes: fixes);
+      r.embeddedChore?._held(fixes: fixes, quickCuts: quickCuts);
     }
     return this;
   }
 
   /// The changes of mods that did not fit this chore's data, a line each.
   List<String> leftOut = const [];
+
+  /// The switches up to [cutReach] after a cut that [settleAtCuts] could not set
+  /// on it, each as the time of the cut and its own, by the cut.
+  List<(double, double)> lateSwitches = const [];
 
   /// The chore whose resource embeds this one (null for a file's root).
   ChoreData? owner;
@@ -829,12 +833,14 @@ class ChoreData {
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it. [changes] are those of the mods for this chore. With [fixes]
-  /// the rules of Original Game Fixes apply ([fixChore]).
+  /// the rules of Original Game Fixes apply ([fixChore]), and with [quickCuts]
+  /// also those for shots that show at once.
   /// Without [seams] the keys stay as the file has them ([holdClipSeams]).
   static ChoreData load(
     GameFile f, {
     List<ChoreChange>? changes,
     bool fixes = false,
+    bool quickCuts = false,
     bool seams = true,
   }) {
     final OwnedBytes bytes;
@@ -847,7 +853,7 @@ class ChoreData {
     try {
       final chore = _choreOfScan(JsonScan(bytes.bytes));
       if (changes != null) chore.leftOut = applyChoreChanges(chore, changes);
-      return seams ? chore._held(fixes: fixes) : chore;
+      return seams ? chore._held(fixes: fixes, quickCuts: quickCuts) : chore;
     } on FormatException catch (e) {
       throw FormatException('$f: ${e.message}');
     } on Object catch (e) {

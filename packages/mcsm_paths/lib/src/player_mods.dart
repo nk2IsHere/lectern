@@ -241,6 +241,15 @@ abstract final class PlayerMods {
   static bool fixesOn(String slice) =>
       active(slice).any((m) => m.shipped && m.id == fixesMod);
 
+  /// The option of Original Game Fixes by which a new shot shows at once.
+  static const quickCutsOption = 'quick_cuts';
+
+  // alloc-cold: once per slice.
+  /// Whether Original Game Fixes applies to [slice] with [quickCutsOption].
+  static bool quickCutsOn(String slice) => active(slice).any(
+    (m) => m.shipped && m.id == fixesMod && m.options[quickCutsOption] == true,
+  );
+
   // alloc-cold: once per slice.
   /// The mods that apply to a stack of the overlays [names], the lowest
   /// first.

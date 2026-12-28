@@ -77,6 +77,70 @@ void main() {
     expect(held, 4);
   });
 
+  group('quick cuts', () {
+    /// The frames without a draw after a frame that holds for four.
+    int held(void Function() tick) {
+      var n = 0;
+      f.run('RenderDelay(4)');
+      while (true) {
+        tick();
+        if (f.session.render.drawn) return n;
+        n++;
+      }
+    }
+
+    test('a hold counts frames alone, and they follow at once', () {
+      final s = f.session..dt = 1 / 120;
+      var late = 0.0;
+      s.render.lateSwitch = () => late;
+      f.tick();
+      expect(held(f.tick), 2);
+      // The player runs the hold in the frame of the cut.
+      final cuts = QuickCuts(s)..budget = double.infinity;
+      final from = s.clock;
+      var between = 0;
+      expect(
+        held(() {
+          s.tick(1 / 120);
+          cuts.follow(() => between++);
+        }),
+        0,
+      );
+      expect(between, 2);
+      expect(s.clock - from, closeTo(1 / 120 + 2 * RenderGate.quickStep, 1e-5));
+      // The next frames give the time back.
+      var next = 0.0;
+      for (var i = 0; i < 8; i++) {
+        next += cuts.frame(1 / 120);
+      }
+      expect(next, closeTo(8 / 120 - 2 * RenderGate.quickStep, 1e-9));
+      // A switch that comes late holds the frame until then.
+      late = 0.03;
+      f.tick();
+      expect(
+        held(() {
+          s.tick(1 / 120);
+          cuts.follow(() {});
+          late = 0;
+        }),
+        inInclusiveRange(3, 4),
+      );
+    });
+
+    test('a hold without the option lasts its time', () {
+      final s = f.session..dt = 1 / 120;
+      final cuts = QuickCuts(s)..budget = double.infinity;
+      f.tick();
+      expect(
+        held(() {
+          s.tick(1 / 120);
+          expect(cuts.follow(() => fail('no frame follows')), 0);
+        }),
+        8,
+      );
+    });
+  });
+
   test('the save-finished code runs at the outermost PostSave and stays', () {
     f.run('''
       SetSaveFinishedCallback("rec('saved')")

@@ -1,0 +1,177 @@
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_chore/testing.dart';
+import 'package:test/test.dart';
+
+/// A place [x] units along the first axis.
+Map<String, Object?> _at(double x) => {
+  r'$type': 'Transform',
+  'mRot': [0.0, 0.0, 0.0, 1.0],
+  'mTrans': [x, 0.0, 0.0],
+};
+
+/// A chore whose camera jumps at 2 s, with [resources] of [agent].
+ChoreData _chore(
+  List<Map<String, Object?>> resources, {
+  String agent = 'Jesse',
+}) => ChoreData.fromJson(
+  chore(
+    'c.chore',
+    5,
+    [
+      resource(
+        agentResource: true,
+        flags: 0x10,
+        values: [
+          kv('float', 'contribution', [sample(0.0, 1.0, 1)]),
+          kv('Transform', 'absoluteNode', [
+            sample(0.0, _at(0), 1),
+            sample(2.0, _at(9), 1),
+          ]),
+        ],
+      ),
+      ...resources,
+    ],
+    [
+      ('cam_cutsceneChore', [0]),
+      (agent, [for (var i = 0; i < resources.length; i++) i + 1]),
+    ],
+  ),
+);
+
+/// A clip with the keys [weight] of its weight and [clock] of its time.
+Map<String, Object?> _clip(
+  List<Map<String, Object?>> weight, [
+  List<Map<String, Object?>>? clock,
+]) => resource(
+  file: 'walk.anm',
+  typeCrc: TypeCrc.animation,
+  values: [
+    kv('float', 'contribution', weight),
+    if (clock != null) kv('float', 'Time', clock),
+  ],
+);
+
+List<(double, Object?, int)> _keys(ChoreData c, String track, [int r = 1]) => [
+  for (final k in c.resources[r].controls[track]!.values.keys)
+    (double.parse(k.time.toStringAsFixed(4)), k.value, k.tangent),
+];
+
+void main() {
+  test('a switch soon after a cut happens at the cut', () {
+    // A step, then a pair of keys within a ten-thousandth of a second.
+    final c = _chore([
+      _clip([sample(0.0, 1.0, 1), sample(2.04, 0.0, 1)]),
+      _clip([sample(0.0, 0.0), sample(2.0499, 0.0), sample(2.05, 1.0)]),
+    ]);
+    expect(settleAtCuts(c), 2);
+    expect(_keys(c, 'contribution'), [(0, 1.0, 1), (2, 0.0, 1)]);
+    final w = c.resources[2].controls['contribution']!.floats!;
+    expect([w.evalFloat(1.999), w.evalFloat(2), w.evalFloat(3)], [0, 1, 1]);
+    expect(c.lateSwitches, isEmpty);
+  });
+
+  test('a switch before the cut and one a tenth of a second after it stay', () {
+    for (final t in [1.98, 2.11]) {
+      final c = _chore([
+        _clip([sample(0.0, 1.0, 1), sample(t, 0.0, 1)]),
+      ]);
+      expect(settleAtCuts(c), 0, reason: '$t');
+      expect(_keys(c, 'contribution').last.$1, t);
+    }
+  });
+
+  test('a clock that runs keeps its pace before the cut', () {
+    final c = _chore([
+      _clip(
+        [sample(0.0, 1.0, 1)],
+        [
+          sample(0.0, 0.0),
+          sample(2.0499, 0.5),
+          sample(2.05, 0.9),
+          sample(4.0, 1.0),
+        ],
+      ),
+    ]);
+    expect(settleAtCuts(c), 1);
+    final t = c.resources[1].controls['Time']!.floats!;
+    expect(t.evalFloat(1), closeTo(0.2439, 1e-3));
+    expect(t.evalFloat(1.999), closeTo(0.4876, 1e-3));
+    expect(t.evalFloat(2), closeTo(0.9, 1e-6));
+  });
+
+  test('a clip that starts its next cycle goes on as it was', () {
+    final c = _chore([
+      _clip(
+        [sample(0.0, 1.0, 1)],
+        [
+          sample(0.0, 0.0),
+          sample(2.0299, 1.0),
+          sample(2.03, 0.0),
+          sample(4.06, 1.0),
+        ],
+      ),
+    ]);
+    expect(settleAtCuts(c), 0);
+    expect(c.lateSwitches, isEmpty);
+  });
+
+  test('a switch behind a move waits, and the frame is held until then', () {
+    final c = _chore([
+      _clip([
+        sample(0.0, 0.0, 1),
+        sample(2.01, 0.2),
+        sample(2.04, 0.6, 1),
+        sample(2.05, 0.0, 1),
+      ]),
+    ]);
+    expect(settleAtCuts(c), 0);
+    expect(c.lateSwitches, [(2.0, 2.05)]);
+    expect(_keys(c, 'contribution'), hasLength(4));
+  });
+
+  test('the start of a chore with a camera is a cut', () {
+    Map<String, Object?> scene() => resource(
+      agentResource: true,
+      flags: 8,
+      values: [
+        kv('String', 'Active Camera', [sample(0.0, 'cam_a', 1)]),
+      ],
+    );
+    ChoreData c(bool camera) => ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          if (camera) scene(),
+          _clip([sample(0.0, 0.0, 1), sample(0.03, 1.0, 1)]),
+        ],
+        [
+          ('Jesse', [camera ? 1 : 0]),
+          if (camera) ('adv_a.scene', [0]),
+        ],
+      ),
+    );
+    final with_ = c(true), without = c(false);
+    expect((settleAtCuts(with_), settleAtCuts(without)), (1, 0));
+    final weight = with_.resources[1].controls['contribution']!.floats!;
+    expect([weight.evalFloat(0), weight.evalFloat(1)], [1, 1]);
+  });
+
+  test('sounds and the interface stay', () {
+    final line = resource(
+      resName: '00000000000000aa',
+      typeCrc: TypeCrc.languageRes,
+      values: [
+        kv('float', 'contribution', [
+          sample(0.0, 0.0, 1),
+          sample(2.03, 1.0, 1),
+        ]),
+      ],
+    );
+    expect(settleAtCuts(_chore([line])), 0);
+    final shows = _clip([sample(0.0, 0.0, 1), sample(2.03, 1.0, 1)]);
+    expect(settleAtCuts(_chore([shows], agent: 'ui_icon')), 0);
+    expect(settleAtCuts(_chore([shows], agent: 'audio_wind')), 0);
+    expect(settleAtCuts(_chore([shows])), 1);
+  });
+}
