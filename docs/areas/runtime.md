@@ -326,6 +326,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The blade hits a body on its way between two frames (`MovingEdge`). A whole swing on the ground sweeps over all
     before Jesse. The ground, the walls and the ways of the enemies come from `mcsm_space` 45 ticks after the start,
     also on a slow computer, as a recording needs the same tick. Until then the game's walk boxes count.
+  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
+    the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
+    to the enemy of the swing. A look by hand ends the pull at once.
+  - A dodge (`Dodge`) is a roll of the game's over the whole body (`BodyLayers.cover`), turned so that its own way fits the
+    keys. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
+    (`SwordArm`). Both open the enemy, whose next hit is a critical one (`Openings`). A blow lands about 0.1 s after its
+    `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that

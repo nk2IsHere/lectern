@@ -26,7 +26,7 @@ const fightScreenName = 'fight';
 /// | `draw1` and `draw2` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
 /// | `sweep` | `head`, the share of the way that the blade has done, up to [Sweep.end] while the trail goes out, and for each of [trail] places along it `ox` and `oy` with its number, the outer edge as `right` and `up` above, `ix` and `iy`, the inner one, and `v`, whether the player's body is not before it, 0 or 1 |
-/// | `splinters` | `right` and `up` as above, the place of the last hit on the shield, and its `age` |
+/// | `splinters` | `right` and `up` as above, the place of the last hit on the guard, its `age` and `parry`, whether that was a parry |
 /// | `hint` | `name`, the action that a hint is about, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
@@ -80,11 +80,14 @@ final class FightHud {
     } else if (model.get(fightScreenName, 'crit', 'age') != null) {
       model.removeItem(fightScreenName, 'crit');
     }
-    final since = f.hands.sinceBlock, yaw = f.gait.trunk;
+    final parry = f.parry.sinceHit < f.hands.sinceBlock;
+    final since = parry ? f.parry.sinceHit : f.hands.sinceBlock;
+    final yaw = f.gait.trunk;
     final bx = f.x + libm.sin(yaw) * 0.75 + libm.cos(yaw) * 0.35;
     final bz = f.z + libm.cos(yaw) * 0.75 - libm.sin(yaw) * 0.35;
     if (since < 0.4 && _see(f, 'splinters', bx, f.feet.shown + 1.45, bz)) {
       _number('splinters', 'age', since);
+      _flag('splinters', 'parry', parry);
     } else if (model.get(fightScreenName, 'splinters', 'age') != null) {
       model.removeItem(fightScreenName, 'splinters');
     }
