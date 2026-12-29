@@ -181,6 +181,8 @@ final class FightCamera {
           k.follow * (1 - math.max(f.hands.aims, 0.7 * toIt)) +
           k.later * leap * d.aside,
       back: k.dodgeBack * leap,
+      // The bow is at the right side.
+      keeps: f.hands.aims > 0,
     );
     _run += ((f.sprinting ? 1 : 0) - _run) * easeShare(dt, 0.25);
     if (_run < 1e-3) _run = 0;

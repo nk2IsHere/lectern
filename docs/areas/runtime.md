@@ -339,15 +339,19 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
-  - The camera (`FollowCamera`) goes softly before a wall, sooner as it looks ahead of its own turn and way, and before
-    leaves and vines, which are the kind `veil` in the space. Without room behind it stands over the shoulder that has
-    room, 1.2 m from the head, or above it, and always keeps the head in the frame. `Views` changes the view only when
-    another one is wanted for a moment, and `Shoulder` goes to the other side when something covers Jesse or the enemy.
+  - The camera (`FollowCamera`) weighs 16 ways around what is behind Jesse: over each shoulder, farther to the side,
+    lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most and
+    back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and the
+    trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`, single
+    trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse, the bodies in between
+    and Jesse where the camera is too near. `Views` changes the view only when another one is wanted for a moment, and
+    `Shoulder` goes to the other side when somebody covers the enemy. `ways_data_test.dart` measures all of it on ways
+    that were played.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
     between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
-    place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
-    (`SwordArm`). Both open the enemy, whose next hit is a critical one (`Openings`). A blow lands about 0.1 s after its
-    `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
+    place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow,
+    with the shield or with the sword alone (`SwordArm`). Both open the enemy, whose next hit is a critical one
+    (`Openings`). A blow lands about 0.1 s after its `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that

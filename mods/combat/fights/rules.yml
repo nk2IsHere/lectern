@@ -367,6 +367,7 @@ difficulty:
 # them. Those of `take` are, although the scene hides or moves them.
 space:
   leave: [obj_skydome]
+  thin: [obj_tree]    # the camera goes through these, and one before Jesse gets a veil
 
 look:
   mouse: 180          # the turn for a way of the mouse over the whole width of the view
@@ -381,13 +382,16 @@ camera:
   back: 0.45
   wall: 1.0           # how far past the edge of the floor the camera can go in a scene without blocks
   lens: 50            # the field of view as the game counts it, 4/3 of the degrees from the top to the bottom of the frame
-  near: 1.2           # the nearest to Jesse's head, over the shoulder with room for it. Without any it goes up there
+  near: 1.8           # the nearest to Jesse's head. With a wall right behind Jesse the camera goes up
+  waits: 0.5          # the seconds of free room behind the camera before it goes back
+  nearer: 4           # the most metres in a second by which it comes nearer, and those by which it goes back
+  farther: 2
   close_at: 3         # an enemy within this distance brings the close view
   group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
   asks: 0.6           # another view has to be wanted for this time, but that of the bow
   # Each enemy but the first one within `in` metres moves the camera back and up, four of them by the whole way.
   crowd: {in: 4, back: 0.8, up: 0.35}
-  # What covers Jesse or the enemy that Jesse fights for the time `after` brings the other shoulder, for `stays` at least.
+  # Who stands before the enemy that Jesse fights for the time `after` brings the other shoulder, for `stays` at least.
   shoulder: {after: 0.5, stays: 2.5}
   # A player with a gamepad who walks without a look for the time `after` gets the camera slowly behind Jesse, at up to
   # `speed` degrees a second. An enemy within `from` metres keeps it where it is.

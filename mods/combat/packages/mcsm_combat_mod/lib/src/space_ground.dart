@@ -13,18 +13,29 @@ import 'values.dart';
 /// game where there are some, and they go around what stands in them.
 final class SpaceGround implements Ground {
   // alloc-cold: once per fight and restore
-  SpaceGround._(this.set, this._space, this._ways, this._only, this._boxes);
+  SpaceGround._(
+    this.set,
+    this._space,
+    this._ways,
+    this._only,
+    this._boxes,
+    this._thick,
+    this._thin,
+  );
 
   // alloc-cold: once per fight and restore
   /// The ground of [space], which was cut from [set]. The fight stays in the
   /// [limits] of its place, or else in the walk [boxes]. Without both it stays in
-  /// the box of the set.
+  /// the box of the set. The camera has the spaces [thick] and [thin] of
+  /// [thinOf], or else the whole one.
   factory SpaceGround(
     SpaceSet set,
     SceneSpace space,
-    WalkBoxes? boxes, [
+    WalkBoxes? boxes, {
     LimitValues? limits,
-  ]) {
+    SceneSpace? thick,
+    SceneSpace? thin,
+  }) {
     if (limits != null && !limits.isEmpty) {
       boxes = null;
       space.floors.mark(PlaceMark.limits, (x, _, z) => limits.holds(x, z));
@@ -38,7 +49,38 @@ final class SpaceGround implements Ground {
       );
     }
     final only = boxes != null ? PlaceMark.boxes : PlaceMark.limits;
-    return SpaceGround._(set, space, space.ways(only: only), only, boxes);
+    return SpaceGround._(
+      set,
+      space,
+      space.ways(only: only),
+      only,
+      boxes,
+      thin == null ? space.grid : thick?.grid,
+      thin?.grid,
+    );
+  }
+
+  // alloc-cold: once per fight and restore
+  /// Splits [set] into what stops a camera and the meshes whose names begin with
+  /// one of [thin], through which a camera goes. Null without such a mesh.
+  static ({SpaceSet thick, SpaceSet thin})? thinOf(
+    SpaceSet set,
+    List<String> thin,
+  ) {
+    SpaceSet only({required bool isThin}) => (
+      folder: set.folder,
+      meshes: [
+        for (final m in set.meshes)
+          if (thin.any(m.stem.toLowerCase().startsWith) == isThin) m,
+      ],
+      rules: set.rules,
+      box: set.box,
+      cell: set.cell,
+      walkers: set.walkers,
+    );
+    final own = only(isThin: true);
+    if (own.meshes.isEmpty) return null;
+    return (thick: only(isThin: false), thin: own);
   }
 
   // alloc-cold: once per fight
@@ -72,6 +114,9 @@ final class SpaceGround implements Ground {
   /// What the space was cut from, for a snapshot.
   final SpaceSet set;
   final SceneSpace _space;
+
+  /// What stops a camera, and the things through which it goes.
+  final SpaceGrid? _thick, _thin;
   final SpaceWays _ways;
   final int _only;
   final WalkBoxes? _boxes;
@@ -201,17 +246,19 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) => _space.grid.sweep(
-    ax,
-    ay,
-    az,
-    bx,
-    by,
-    bz,
-    _camera,
-    _hit,
-    mask: 1 << SpaceKind.solid,
-  );
+  ) =>
+      _thick?.sweep(
+        ax,
+        ay,
+        az,
+        bx,
+        by,
+        bz,
+        _camera,
+        _hit,
+        mask: 1 << SpaceKind.solid,
+      ) ??
+      1;
 
   @override
   double clear(
@@ -221,17 +268,44 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) => _space.grid.sweep(
-    ax,
-    ay,
-    az,
-    bx,
-    by,
-    bz,
-    _camera,
-    _hit,
-    mask: SpaceKind.cover,
-  );
+  ) =>
+      _thick?.sweep(
+        ax,
+        ay,
+        az,
+        bx,
+        by,
+        bz,
+        _camera,
+        _hit,
+        mask: SpaceKind.cover,
+      ) ??
+      1;
+
+  /// All that is before a view.
+  static const _any = 1 << SpaceKind.solid | SpaceKind.cover;
+
+  /// Whether a thing through which the camera goes is on the way from a to b. Its
+  /// place is then in [out].
+  bool thinOn(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+    Float64List out,
+  ) {
+    final g = _thin;
+    if (g == null || !g.ray(ax, ay, az, bx, by, bz, _hit, mask: _any)) {
+      return false;
+    }
+    out
+      ..[0] = _hit.x
+      ..[1] = _hit.y
+      ..[2] = _hit.z;
+    return true;
+  }
 
   // alloc-cold: once per snapshot
   /// The state of the ways, for [restore].

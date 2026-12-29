@@ -276,7 +276,7 @@ final class Fight {
     );
     if (_set case final set?) {
       _setIn = _loads;
-      spaces.prepare(set);
+      _prepare(set);
     }
     gait.stand(look);
     final missing = body.start(
@@ -296,7 +296,7 @@ final class Fight {
       camera.carrier.name,
       for (final b in beside) b.values.agent,
     ]);
-    veils.begin(player);
+    veils.begin(player, values.space.thin);
     effects.begin(s, player);
     eyes.crowd.begin(player);
     for (final b in beside) {
@@ -327,15 +327,29 @@ final class Fight {
   }
 
   // alloc-cold: once per fight and restore
+  /// Lets the space of [set] load, and those of its parts for the camera.
+  void _prepare(SpaceSet set) {
+    spaces.prepare(set);
+    if (SpaceGround.thinOf(set, values.space.thin) case final parts?) {
+      spaces
+        ..prepare(parts.thick)
+        ..prepare(parts.thin);
+    }
+  }
+
+  // alloc-cold: once per fight and restore
   /// Takes the blocks of the scene for the ground.
   void _takeSpace(GameSession s, SpaceSet set) {
     final space = spaces.take(set);
     if (space == null) return;
+    final parts = SpaceGround.thinOf(set, values.space.thin);
     eyes.ground = SpaceGround(
       set,
       space,
       s.walkBoxesOf(player),
-      values.place.limits,
+      limits: values.place.limits,
+      thick: parts == null ? null : spaces.take(parts.thick),
+      thin: parts == null ? null : spaces.take(parts.thin),
     );
   }
 
@@ -441,7 +455,7 @@ final class Fight {
     }
     hands.arrows.update(dt);
     camera.update(s, dt);
-    veils.update(s, dt, follow.x, follow.z, x, z, enemies.fights);
+    veils.update(s, dt, this);
     effects.update(s, follow.away);
   }
 
@@ -476,7 +490,7 @@ final class Fight {
       );
       _setBytes = null;
       if (_setIn > 0) {
-        spaces.prepare(_set!);
+        _prepare(_set!);
       } else {
         _takeSpace(s, _set!);
         if (ground case final SpaceGround g when _ways.isNotEmpty) {

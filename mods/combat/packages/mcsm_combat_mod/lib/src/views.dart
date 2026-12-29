@@ -96,7 +96,7 @@ final class Shoulder {
   /// change.
   double side = 1, _since = 9;
 
-  /// The seconds for which something is before the view from this side and not
+  /// The seconds for which somebody is before the view from this side and not
   /// from the other one.
   double _covered = 0;
 
@@ -126,22 +126,17 @@ final class Shoulder {
     changes++;
   }
 
-  /// How bad the view from the shoulder at [side] is, 0 for a free one.
+  /// How bad the view from the shoulder at [side] is, 0 for a free one. The camera
+  /// itself goes around walls and plants.
   double _bad(ViewValues v, Foe? goal, double side) {
-    final f = fight, c = f.follow, g = f.ground;
+    if (goal == null) return 0;
+    final f = fight, c = f.follow;
     final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw), a = v.aside * side;
     final x = f.x - sn * v.distance - cs * a;
     final z = f.z - cs * v.distance + sn * a;
-    final y = f.y + v.height, hy = f.y + 1.62;
-    final k = math.min(
-      g.free(f.x, hy, f.z, x, y, z),
-      g.clear(f.x, hy, f.z, x, y, z),
-    );
-    if (goal == null) return 1 - k;
     // The player or another enemy stands before the one that is meant.
-    final cx = f.x + (x - f.x) * k, cz = f.z + (z - f.z) * k;
-    _line.set(cx, hy + (y - hy) * k, cz, goal.x, goal.y + 1.2, goal.z);
-    var bad = 1 - k;
+    _line.set(x, f.y + v.height, z, goal.x, goal.y + 1.2, goal.z);
+    var bad = 0.0;
     if (_line.touches(f.x, f.y, f.z, _body, 1.8)) bad += 0.5;
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
