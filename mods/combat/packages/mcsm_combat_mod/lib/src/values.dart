@@ -5,11 +5,13 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
+import 'dodge.dart';
 import 'effects.dart';
 import 'hints.dart';
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'names.dart';
+import 'parry.dart';
 import 'place.dart';
 import 'pull.dart';
 import 'values_fight.dart';
@@ -316,6 +318,8 @@ final class FightValues {
       jump = JumpValues(v.part('jump')),
       shield = ShieldValues(v.part('shield')),
       bow = BowValues(v.part('bow')),
+      dodge = DodgeValues(v.part('dodge')),
+      parry = ParryValues(v.part('parry')),
       arrows = ArrowValues(v.part('arrows')),
       holds = v.texts('holds'),
       signs = v.number('signs', 1).clamp(0, 2),
@@ -367,6 +371,8 @@ final class FightValues {
   final JumpValues jump;
   final ShieldValues shield;
   final BowValues bow;
+  final DodgeValues dodge;
+  final ParryValues parry;
   final ArrowValues arrows;
 
   /// The strength of the signs of an attack on the screen, 0 for none and at most 2.

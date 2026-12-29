@@ -19,3 +19,8 @@
     - animations/skM1_zombie/skM1_action_zombieHitAndDies.glb
     - animations/skM1_zombie/skM1_action_zombieHitAndDies.json
   reason: The death of a zombie, which the episode has as the clip of a creeper.
+- from: ep107
+  files:
+    - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.glb
+    - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.json
+  reason: The dodge of a fight.

@@ -6,5 +6,6 @@ return function()
     difficulty = Mod.Option("difficulty"),
     camera = Mod.Option("camera"),
     signs = Mod.Option("signs"),
+    taps = Mod.Option("taps"),
   }
 end

@@ -14,6 +14,7 @@ import 'values_fight.dart';
 /// The bone groups of the steps and of the trunk with the arms and the head.
 const legGroups = {'AG_Root': 1.0, 'AG_BodyLower': 1.0};
 const trunkGroups = {'AG_BodyUpper': 1.0};
+const _bodyGroups = {...legGroups, ...trunkGroups};
 
 /// The clips of a [Gait] on an agent. They count above the game's own walk and
 /// below its chores.
@@ -23,6 +24,7 @@ final class BodyLayers {
     this.swings = const [],
     this.stances = const [],
     this.jumps = false,
+    this.covers = const [],
   }) {
     for (final c in gait.values.clips) {
       if (c.arms.isEmpty || _armNames.contains(c.arms)) continue;
@@ -41,6 +43,14 @@ final class BodyLayers {
   /// Whether its legs show jumps, and how far they are drawn up and bent.
   final bool jumps;
   double tuck = 0, bend = 0;
+
+  /// The clips that can cover the whole pose for a moment.
+  final List<String> covers;
+  final _covers = <Controller>[];
+
+  /// The share of the whole pose that a clip covers. The turns of the joints
+  /// count as much less.
+  double covered = 0;
 
   /// The controllers of the clips of the legs in the order of the gait, those
   /// of the arms, and the turns of the trunk and of the neck.
@@ -84,6 +94,9 @@ final class BodyLayers {
   static const _armsAt = -528, _stanceArmsAt = -510;
   static const _turnsAt = -500, _levelAt = -499;
 
+  /// That of the clips over all, above the chores of a swing and of a hit.
+  static const _coversAt = 9860;
+
   bool get isOn => _twist != null;
 
   // alloc-cold: once per fight
@@ -120,6 +133,9 @@ final class BodyLayers {
       s
         .._legs = add(s.clip, _stancesAt + i, legGroups)
         .._trunk = add(s.clip, _stanceArmsAt + i, trunkGroups);
+    }
+    for (final (i, clip) in covers.indexed) {
+      _covers.add(add(clip, _coversAt + i, _bodyGroups));
     }
     _measure(engine, agent);
     JointTurn turn(
@@ -197,6 +213,14 @@ final class BodyLayers {
     _swingShare = part * clip!.shareAt(time, _swingHips[_swing].length);
   }
 
+  /// Gives the clip [i] of [covers] the time [time] and the share [part].
+  void cover(int i, double time, double part) {
+    if (i >= _covers.length) return;
+    _covers[i]
+      ..time = time
+      ..ownContribution = part;
+  }
+
   // alloc-cold: once per fight
   /// Takes the clips off. They fade out over [seconds].
   void stop([double seconds = 0]) {
@@ -204,6 +228,7 @@ final class BodyLayers {
       ..._legs,
       ..._arms,
       ..._swingLegs,
+      ..._covers,
       for (final s in stances) ...[?s._legs, ?s._trunk],
       for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod])
         ?t?.controller,
@@ -213,6 +238,7 @@ final class BodyLayers {
     _legs.clear();
     _arms.clear();
     _swingLegs.clear();
+    _covers.clear();
     for (final s in stances) {
       s._legs = s._trunk = null;
     }
@@ -236,17 +262,18 @@ final class BodyLayers {
     }
     _stack(_arms, _sums, g.moving);
     final t = g.twist, all = clampDouble(t + _turns(), -_mostTurn, _mostTurn);
-    _twist!.angle = all;
-    _neck!.angle = g.neck + _headTurn;
+    final own = 1 - covered;
+    _twist!.angle = all * own;
+    _neck!.angle = (g.neck + _headTurn) * own;
     // Around the way of the trunk, seen from the hips.
     _level!
       ..axisX = -libm.sin(t)
       ..axisY = 0
       ..axisZ = -libm.cos(t)
-      ..angle = g.level;
-    _arm!.angle = math.min(0, g.neck) * g.values.arm;
-    _tuck?.angle = tuck;
-    _bend?.angle = bend * _mostBend;
+      ..angle = g.level * own;
+    _arm!.angle = math.min(0, g.neck) * g.values.arm * own;
+    _tuck?.angle = tuck * own;
+    _bend?.angle = bend * _mostBend * own;
   }
 
   /// The turn of the thighs in the deepest bend.
@@ -296,7 +323,7 @@ final class BodyLayers {
       ?..axisX = libm.cos(chest)
       ..axisY = 0
       ..axisZ = libm.sin(chest)
-      ..angle = pitch;
+      ..angle = pitch * (1 - covered);
     return want - hips;
   }
 
@@ -317,6 +344,7 @@ final class BodyLayers {
     ..list(_legs, w.ref)
     ..list(_arms, w.ref)
     ..list(_swingLegs, w.ref)
+    ..list(_covers, w.ref)
     ..list(stances, (s) {
       w
         ..ref(s._legs)
@@ -324,6 +352,7 @@ final class BodyLayers {
         ..f64(s.share);
     })
     ..f64(pitch)
+    ..f64(covered)
     ..ref(_twist)
     ..ref(_neck)
     ..ref(_level)
@@ -336,6 +365,7 @@ final class BodyLayers {
     r.listInto(_legs, r.ref<Controller>);
     r.listInto(_arms, r.ref<Controller>);
     r.listInto(_swingLegs, r.ref<Controller>);
+    r.listInto(_covers, r.ref<Controller>);
     for (var i = 0, n = r.uint(); i < n; i++) {
       stances[i]
         .._legs = r.ref<Controller?>()
@@ -343,6 +373,7 @@ final class BodyLayers {
         ..share = r.f64();
     }
     pitch = r.f64();
+    covered = r.f64();
     _twist = r.ref<JointTurn?>();
     _neck = r.ref<JointTurn?>();
     _level = r.ref<JointTurn?>();

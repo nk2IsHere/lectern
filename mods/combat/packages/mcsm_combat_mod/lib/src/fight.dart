@@ -15,6 +15,7 @@ import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dice.dart';
+import 'dodge.dart';
 import 'effects.dart';
 import 'feet.dart';
 import 'fight_camera.dart';
@@ -28,6 +29,7 @@ import 'jump.dart';
 import 'lens.dart';
 import 'names.dart';
 import 'options.dart';
+import 'parry.dart';
 import 'part_chores.dart';
 import 'push.dart';
 import 'space_ground.dart';
@@ -51,6 +53,9 @@ abstract interface class FightTells {
 
   /// The blow of an enemy got to the player.
   void reached(Foe foe);
+
+  /// An enemy stands open after a parry or a dodge.
+  void opened(Foe foe);
 
   /// Another enemy of [kind] comes to [x], [y], [z].
   void comes(String kind, double x, double y, double z);
@@ -97,7 +102,9 @@ final class Fight {
         Stance(values.bow.aim, turn: values.bow.turn),
       ],
       jumps: true,
+      covers: values.dodge.clips,
     );
+    controls.taps = options.taps;
     eyes
       ..foes = foes
       ..pause = setting.pause;
@@ -139,6 +146,9 @@ final class Fight {
   late final impact = Impact(this, _seed);
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
+  late final dodge = Dodge(this);
+  late final parry = Parry(this);
+  late final openings = Openings(this);
 
   /// The critical hits so far and the place of the last one.
   int criticals = 0;
@@ -348,6 +358,9 @@ final class Fight {
     controls.read(s, values.look, dt);
     camera.turn(dt);
     if (controls.trigger) press();
+    if (controls.dodge) dodge.press();
+    dodge.update(dt);
+    openings.update(dt);
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
       f.look(s, _names);
@@ -381,7 +394,7 @@ final class Fight {
       ..tuck = jump.tuck
       ..bend = jump.bend
       ..apply();
-    final half = gait.hips / 2;
+    final half = dodge.turned(gait.hips) / 2;
     player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
     hands.pose(s);
     _enemies(s, dt);
@@ -513,10 +526,13 @@ final class Fight {
     if (fell) _forget();
   }
 
-  /// The blow of [f] got to the player or to the shield.
-  void _reached(Foe f) => hands.stops(f.x - x, f.z - z)
-      ? hands.block(f, x - f.x, z - f.z)
-      : tells.reached(f);
+  /// The blow of [f] got to the player or to the guard.
+  void _reached(Foe f) {
+    if (dodge.isSafe) return;
+    final dx = f.x - x, dz = f.z - z;
+    if (parry.stops(dx, dz)) return parry.meets(f, -dx, -dz);
+    hands.stops(dx, dz) ? hands.block(f, -dx, -dz) : tells.reached(f);
+  }
 
   /// An enemy lets an arrow fly from its bow.
   void shoots(Foe f) {
@@ -651,7 +667,7 @@ final class Fight {
   }
 
   /// Whether an enemy can harm the player now.
-  bool get canBeHurt => sinceHurt >= values.hurt.noHarm;
+  bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !dodge.isSafe;
 
   /// The player is hit by [by]. False in the time without harm.
   bool struck(GameAgent? by) {
@@ -748,7 +764,7 @@ final class Fight {
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
     final can = s.propsOf(player).get(_names.moves)?.value != false;
     var top = 0.0;
-    if (can) {
+    if (can && !dodge.moves) {
       // The way against the trunk decides the speed, as it decides the steps.
       final away = c.forward < 0 && c.forward.abs() * 2.2 > c.right.abs();
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
@@ -768,10 +784,15 @@ final class Fight {
     final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
     vx += (wx - vx) * share;
     vz += (wz - vz) * share;
+    if (dodge.moves) vx = vz = 0;
+    if (dodge.ends) {
+      vx = wx;
+      vz = wz;
+    }
     if (vx * vx + vz * vz < 1e-4) vx = vz = 0;
     if (push.on) push.update(dt);
     final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
-    final sx = attack.stepX, sz = attack.stepZ;
+    final sx = attack.stepX + dodge.stepX, sz = attack.stepZ + dodge.stepZ;
     var nx = x + vx * dt + px + sx, nz = z + vz * dt + pz + sz;
     if (eyes.crowd.clear(nx, nz, 0.7)) {
       nx = eyes.crowd.x;
@@ -846,6 +867,9 @@ final class Fight {
     feet.snapWrite(w);
     jump.snapWrite(w);
     hands.snapWrite(w);
+    dodge.snapWrite(w);
+    parry.snapWrite(w);
+    openings.snapWrite(w);
     stage.snapWrite(w);
     final set = _set;
     w
@@ -904,6 +928,9 @@ final class Fight {
     feet.snapRead(r);
     jump.snapRead(r);
     hands.snapRead(r);
+    dodge.snapRead(r);
+    parry.snapRead(r);
+    openings.snapRead(r);
     stage.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();

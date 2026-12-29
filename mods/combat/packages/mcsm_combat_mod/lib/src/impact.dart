@@ -9,6 +9,7 @@ import 'attack.dart' show FoeHit;
 import 'dice.dart';
 import 'fight.dart';
 import 'foe.dart';
+import 'parry.dart' show ParryValues;
 import 'values.dart';
 import 'values_hold.dart' show ShieldValues;
 
@@ -157,6 +158,19 @@ final class Impact {
     _since = 0;
     _play(k.sounds, by == null ? values.weak : 1, 0);
   }
+
+  // alloc-cold: once per parry
+  /// The guard of the parry [k] met the blow of [by] or an arrow.
+  void parry(Foe? by, ParryValues k) {
+    held = k.stop;
+    by?.held = k.stop;
+    _way = values.pushHard;
+    _since = 0;
+    _play(k.sounds, 1, 0);
+  }
+
+  // alloc-cold: once per sound
+  void plays(List<SoundPick> picks) => _play(picks, 1, 0);
 
   // alloc-cold: once per swing and hit
   void _play(List<SoundPick> picks, double part, double after) {

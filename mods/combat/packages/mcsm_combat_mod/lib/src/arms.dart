@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_game/mcsm_game.dart' show GameAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'parry.dart' show ParryValues;
 import 'turn.dart';
 import 'values_hold.dart';
 
@@ -155,6 +157,31 @@ final class ShieldArm {
     _back.set(-grip.x, -grip.y, -grip.z, grip.w);
     arm
       ..hand.setProduct(_now, _back)
+      ..lay(chest);
+  }
+}
+
+/// The right arm with the sword across the body.
+final class SwordArm {
+  SwordArm(this.values);
+  final ParryValues values;
+  final arm = Arm(left: false);
+  final _blade = Turn(), _grip = Turn();
+
+  /// The flat side of the blade faces the enemy.
+  final _flat = Turn()..set(0, 0, math.sqrt1_2, math.sqrt1_2);
+
+  /// Holds the sword across. [weapon] is its agent in the hand, whose blade lies
+  /// along its +z.
+  void hold(GameAgent weapon, Turn chest) {
+    final u = values.upper, f = values.lower, b = values.blade;
+    final l = weapon.localTransform;
+    _grip.set(-l[3], -l[4], -l[5], l[6]);
+    ShieldArm._facing(_blade, b);
+    _blade.setProduct(_blade, _flat);
+    arm
+      ..fold(u[0], u[1], u[2], f[0], f[1], f[2])
+      ..hand.setProduct(_blade, _grip)
       ..lay(chest);
   }
 }
