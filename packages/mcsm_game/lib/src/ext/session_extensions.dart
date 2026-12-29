@@ -141,6 +141,15 @@ final class SessionExtensions {
     }
   }
 
+  /// The product of the states' [GameExtensionState.loudness].
+  double get loudness {
+    var all = 1.0;
+    for (var i = 0; i < states.length; i++) {
+      all *= states[i].loudness;
+    }
+    return all;
+  }
+
   void takeSounds(void Function(String event, double volume) play) {
     for (var i = 0; i < states.length; i++) {
       states[i].takeSounds(play);
