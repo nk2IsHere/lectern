@@ -14,6 +14,8 @@
   # The game ends the fight by this chore of 22 seconds. It waits until as many zombies are dead.
   goal: {dead: 20, holds: env_jungleFortressNight_cs_fightHorde_1}
   lost: cs_failFightHorde
+  # The dialog of the fight. It gets a checkpoint, as the game has none for the two minutes before and after it.
+  node: cs_fightSetup
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look

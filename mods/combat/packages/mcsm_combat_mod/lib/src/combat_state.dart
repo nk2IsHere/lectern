@@ -69,12 +69,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// place that the mod does not know.
   bool begin(GameAgent player, String difficulty, {bool signs = true}) {
     if (fight != null) return true;
-    final file = player.scene.nameLower, dot = file.lastIndexOf('.');
-    final scene = dot < 0 ? file : file.substring(0, dot);
-    FightValues? values;
-    for (final p in places) {
-      if (p.scene == scene) values = p;
-    }
+    final values = _placeOf(player);
     if (values == null) return false;
     final view = session.scenes.findAgent(values.cameraAgent);
     if (view == null) return false;
@@ -93,6 +88,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     _idles.look();
     f.begin(session, _firstLook(player));
     return true;
+  }
+
+  // alloc-cold: once per fight
+  /// The values of the place in which [player] is.
+  FightValues? _placeOf(GameAgent player) {
+    final file = player.scene.nameLower, dot = file.lastIndexOf('.');
+    final scene = dot < 0 ? file : file.substring(0, dot);
+    return places.where((p) => p.scene == scene).lastOrNull;
   }
 
   /// The idles under the bodies of the fight, from the first fight on.
@@ -308,6 +311,13 @@ final class CombatState extends GameExtensionState implements FightTells {
     fn('Swing', (L) {
       fight?.press();
       return 0;
+    });
+    // Whether the dialog of the second argument begins a fight that needs a
+    // checkpoint in the scene of the agent.
+    fn('Saves', (L) {
+      final a = ctx.toAgent(L.arg(1)), node = L.toStr(2) ?? '';
+      L.push(a != null && node.isNotEmpty && _placeOf(a)?.place.node == node);
+      return 1;
     });
     // The points that a whole swing takes, or those of the game's weapon.
     fn('Points', (L) {

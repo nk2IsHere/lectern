@@ -122,6 +122,21 @@ _G.CombatPlayer_Enabled = function(on, ...)
   return enabled(on, ...)
 end
 
+-- A lost fight begins again at the last checkpoint, which can be minutes ago. The line that leads to the fight gets one
+-- as it starts. By then the game has not changed anything for the fight.
+local saves = guard(function(agent)
+  agent = agent or Game_GetPlayer()
+  local node = AgentGetProperty(agent, "Chored Movement - Dialog End")
+  if FreeCombat.Saves(agent, node) then
+    Checkpoint(node)
+  end
+end)
+local start = ChoredMovement_Start
+_G.ChoredMovement_Start = function(agent, ...)
+  saves(agent)
+  return start(agent, ...)
+end
+
 -- The game runs the function of a kind of enemies as one of them starts to fight.
 local run = Combat_RunFunction
 _G.Combat_RunFunction = function(func, agent, ...)
@@ -195,7 +210,7 @@ FreeCombat.OnReach(guard(function(enemy)
       local lost = FreeCombat.Lost()
       player.mProps[kEnabled] = false
       if lost ~= "" then
-        Game_RunDialog(lost, false)
+        ThreadStart(Game_RunDialog, lost, false)
       end
       return
     end

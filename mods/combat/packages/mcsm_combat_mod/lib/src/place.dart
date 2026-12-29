@@ -13,6 +13,7 @@ final class PlaceValues {
       stage = StageValues(v.part('stage')),
       goal = GoalValues(v.part('goal')),
       lost = v.text('lost'),
+      node = v.text('node'),
       at = {
         for (final k in v.part('at').keys)
           k.toLowerCase(): v.part('at').numbers(k, const [0, 0]),
@@ -33,6 +34,10 @@ final class PlaceValues {
   /// The dialog that runs as the player loses the fight, where the game's own
   /// values have none.
   final String lost;
+
+  /// The dialog that begins the fight, for a place that gets a checkpoint of its
+  /// own as the way to the fight begins.
+  final String node;
 
   /// The x and the z at which the enemies of the lower-case names begin, where
   /// the scene before the fight brings them there.
