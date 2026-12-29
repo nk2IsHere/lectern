@@ -21,20 +21,17 @@ import 'gait.dart';
 import 'ground.dart';
 import 'hands.dart';
 import 'jump.dart';
+import 'names.dart';
 import 'push.dart';
 import 'space_ground.dart';
+import 'stage.dart';
 import 'stamina.dart';
 import 'values.dart';
 import 'values_fight.dart';
 import 'veil.dart';
 import 'waves.dart';
 
-final _movement = symbolOfLua('Combat Character - Movement Enabled');
-final _speed = symbolOfLua('Combat Character - Speed Multiplier');
 final _health = symbolOfLua('Health - Current');
-final _maxStamina = symbolOfLua('Combat Player - Stamina Max');
-final _stamina = symbolOfLua('Combat Player - Current Stamina');
-final _exhausted = symbolOfLua('Combat Player - Is Exhausted');
 final _colour = symbolOfLua('Render Diffuse Color');
 
 /// What a fight tells the game's scripts.
@@ -135,6 +132,8 @@ final class Fight {
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
+  late final stage = Stage(values.place, values.camera.lens);
+  GameNames get _names => values.names;
 
   /// The place of the player and the speed over the ground.
   final feet = Feet();
@@ -207,7 +206,15 @@ final class Fight {
       ..setAll(0, _carrier.localTransform)
       ..setAll(7, view.localTransform);
     _place(s);
-    _set = SpaceGround.setOf(s, values.space, s.walkBoxesOf(player), x, y, z);
+    _set = SpaceGround.setOf(
+      s,
+      values.space,
+      s.walkBoxesOf(player),
+      x,
+      y,
+      z,
+      values.place.limits,
+    );
     if (_set case final set?) {
       _setIn = _loads;
       spaces.prepare(set);
@@ -222,17 +229,17 @@ final class Fight {
       s.log('Free Combat: the game has no clip $m');
     }
     hands.start(s);
+    stage.begin(s, player, view, _carrier);
     veils.begin(player);
     eyes.crowd.begin(player);
     follow.yaw = look;
-    _factor = _number(s, _speed, 1);
+    _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     most = hearts = math.max(values.hurt.hearts, _number(s, _health, 0));
-    s.propsOf(player)
-      ..set(_health, hearts)
-      ..set(_maxStamina, values.stamina.most)
-      ..set(_stamina, stamina.left)
-      ..set(_exhausted, false);
+    s.propsOf(player).set(_health, hearts);
+    _give(s, _names.most, values.stamina.most);
+    _give(s, _names.stamina, stamina.left);
+    _give(s, _names.tired, false);
     final v = values.camera.usual;
     follow.cut(
       x,
@@ -250,8 +257,11 @@ final class Fight {
   void _place(GameSession s) {
     _placed = true;
     eyes.ground = switch (s.walkBoxesOf(player)) {
-      final b? => WalkGround(b, margin: values.camera.wall),
-      null => OpenGround(y),
+      final b? when values.place.limits.isEmpty => WalkGround(
+        b,
+        margin: values.camera.wall,
+      ),
+      _ => OpenGround(y),
     };
   }
 
@@ -260,7 +270,12 @@ final class Fight {
   void _takeSpace(GameSession s, SpaceSet set) {
     final space = spaces.take(set);
     if (space == null) return;
-    eyes.ground = SpaceGround(set, space, s.walkBoxesOf(player));
+    eyes.ground = SpaceGround(
+      set,
+      space,
+      s.walkBoxesOf(player),
+      values.place.limits,
+    );
   }
 
   void _jump(double dt) {
@@ -274,6 +289,11 @@ final class Fight {
     if (feet.landed > 3) {
       tells.sound(k.land, math.min(1, feet.landed / 9));
     }
+  }
+
+  /// Gives the game a value of the player, where the game has it.
+  void _give(GameSession s, int key, Object value) {
+    if (key != 0) s.propsOf(player).set(key, value);
   }
 
   double _number(GameSession s, int key, double otherwise) =>
@@ -295,6 +315,7 @@ final class Fight {
     foes.clear();
     controls.travel.release(s);
     veils.end(s);
+    stage.end(s, view);
     final v = _viewWas;
     if (view.alive) {
       view.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
@@ -316,8 +337,11 @@ final class Fight {
     follow.turn(-controls.lookRight, controls.lookDown);
     if (controls.trigger) press();
     for (var i = 0; i < foes.length; i++) {
-      foes[i].look(s);
+      final f = foes[i];
+      f.look(s, _names);
+      if (f.died) stage.dead++;
     }
+    stage.update(s, dt);
     _heal(s, dt);
     _redden(s);
     _tire(s, dt);
@@ -401,6 +425,10 @@ final class Fight {
     final v = values.foes[kind];
     if (v == null) return false;
     foes.removeWhere((f) => identical(f.agent, a));
+    if (values.place.at[a.name.toLowerCase()] case [final px, final pz]) {
+      final half = libm.atan2(x - px, z - pz) / 2;
+      a.placeWorld(px, y, pz, 0, libm.sin(half), 0, libm.cos(half));
+    }
     final f = Foe(a, v, canStop: canStop, added: added);
     foes.add(f..begin(s.runtime.engine, eyes));
     return true;
@@ -411,7 +439,8 @@ final class Fight {
   void leave(GameSession s, GameAgent a) {
     for (final f in foes) {
       if (!identical(f.agent, a)) continue;
-      f.look(s);
+      f.look(s, _names);
+      if (f.died) stage.dead++;
       if (f.dying < 0) f.end();
     }
     _forget();
@@ -426,6 +455,14 @@ final class Fight {
       if (identical(foes[i].agent, a)) return foes[i];
     }
     return null;
+  }
+
+  /// Whether the agent [name] is an enemy of the fight.
+  bool hasFoe(String name) {
+    for (var i = 0; i < foes.length; i++) {
+      if (foes[i].agent.name == name) return true;
+    }
+    return false;
   }
 
   late final bool Function(GameAgent a) _fights = _isFoe;
@@ -572,7 +609,8 @@ final class Fight {
     Foe? next;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
-      if (!f.ready || taken > 0 && !f.eager || !f.mayBegin(eyes)) continue;
+      if (!f.ready || f.row > 0 || !f.mayBegin(eyes)) continue;
+      if (taken > 0 && !f.eager) continue;
       if (next == null ||
           f.eager && !next.eager ||
           f.eager == next.eager && f.waited > next.waited) {
@@ -683,8 +721,8 @@ final class Fight {
     slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);
     if (slump.share < 0.001) slump.share = 0;
     // alloc: a changed value only
-    if (k.left != had) s.propsOf(player).set(_stamina, k.left);
-    if (k.tired != was) s.propsOf(player).set(_exhausted, k.tired);
+    if (k.left != had) _give(s, _names.stamina, k.left);
+    if (k.tired != was) _give(s, _names.tired, k.tired);
   }
 
   /// Colours the player red for a moment after a hit.
@@ -726,7 +764,7 @@ final class Fight {
     final k = values.steps, c = controls;
     _sprint(dt);
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
-    final can = s.propsOf(player).get(_movement)?.value != false;
+    final can = s.propsOf(player).get(_names.moves)?.value != false;
     var top = 0.0;
     if (can) {
       // The way against the trunk decides the speed, as it decides the steps.
@@ -734,7 +772,7 @@ final class Fight {
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
       if (sprinting && feet.inAir) top *= values.jump.sprint;
       top *= hands.steps;
-      final snow = _number(s, _speed, _factor) / _factor;
+      final snow = _number(s, _names.speed, _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
@@ -832,6 +870,7 @@ final class Fight {
     feet.snapWrite(w);
     jump.snapWrite(w);
     hands.snapWrite(w);
+    stage.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -890,6 +929,7 @@ final class Fight {
     feet.snapRead(r);
     jump.snapRead(r);
     hands.snapRead(r);
+    stage.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();

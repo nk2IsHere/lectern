@@ -1,0 +1,21 @@
+# The fights of Season One, Episode 5.
+- scene: adv_jungleFortressNight
+  camera: cam_combatMain
+  # The game carries Jesse along a line in this chore, which also has the light and the camera of the fight.
+  stage: {chore: adv_jungleFortressNight_combatChoredMove.chore, at: 1}
+  start: [1.35, 0, 38.46, 180]
+  at: {Zombie: [0.8, 16.1], Zombie01: [1.7, 26.6], Zombie02: [5.5, 9.1], Zombie03: [0.2, 15.0], Zombie04: [1.9, 15.2],
+       Zombie05: [9.4, 5.2], Zombie06: [-2.2, 22.5], Zombie07: [-7.9, 3.6], Zombie08: [16.1, 3.0], Zombie09: [-0.7, 15.9],
+       Zombie10: [3.7, 26.3], Zombie11: [-1.2, 22.0], Zombie12: [-10.7, 10.8], Zombie13: [9.4, 12.6], Zombie14: [-7.7, 17.5],
+       Zombie15: [1.8, 2.0], Zombie16: [2.7, 26.1], Zombie17: [1.2, 31.4], Zombie18: [0.2, 32.2], Zombie19: [2.1, 31.7]}
+  # The clearing between the edge of the woods and the steps of the fortress.
+  limits:
+    corners: [[-12, 0.5], [18, 0.5], [20, 12], [19, 30], [15, 46], [8, 54], [-3, 54], [-11, 46], [-14, 32], [-12.2, 28], [-12.3, 12.5]]
+  # The game ends the fight by this chore of 22 seconds. It waits until as many zombies are dead.
+  goal: {dead: 20, holds: env_jungleFortressNight_cs_fightHorde_1}
+  lost: cs_failFightHorde
+  # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
+  sword: {points: 2}
+  # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
+  # at Jesse.
+  hides: [Petra, Axel, Olivia, Skeleton, Creeper, SpiderCave]

@@ -9,12 +9,11 @@ import 'values.dart';
 
 void main() {
   test('every file of the mod reads without a note', () {
-    final base = fightsFile('rules.yml');
     for (final f in Directory('${mcsmRepo()}/mods/combat/fights').listSync()) {
       final name = f.uri.pathSegments.last;
       if (name == 'rules.yml') continue;
       final notes = <String>[];
-      final all = FightValues.read(base, fightsFile(name), notes);
+      final all = FightValues.read(rulesOf(name), fightsFile(name), notes);
       expect(notes, isEmpty, reason: name);
       expect(all, isNotEmpty, reason: name);
       for (final v in all) {
@@ -41,7 +40,7 @@ void main() {
   test('a mistake gets a note and leaves the default', () {
     final notes = <String>[];
     final v = FightValues.read(
-      '{steps: {walk: fast, wlak: 3}}',
+      ['{steps: {walk: fast, wlak: 3}}'],
       '[{scene: a}]',
       notes,
     ).single;
@@ -50,7 +49,7 @@ void main() {
       'steps.walk is not a number',
       'steps.wlak is no value of the mod',
     ]);
-    expect(FightValues.read('{a: [}', '', notes..clear()), isEmpty);
+    expect(FightValues.read(['{a: [}'], '', notes..clear()), isEmpty);
     expect(notes.single, startsWith('a mistake in line 1'));
   });
 }

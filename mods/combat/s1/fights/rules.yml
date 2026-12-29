@@ -1,0 +1,83 @@
+# The rules of every fight of Season One, over those of fights/rules.yml. This season has its own scripts, clips and swings.
+
+# The names of the game's values for a fight. An empty one means that the season has no such value.
+names:
+  on: Combat Enemy - Enabled
+  kind: Combat Enemy - Spawn Function
+  lost: Combat Player - Death Dialog
+  weapons: Combat Player - Weapon Agents
+  moves: ""
+  speed: ""
+  stamina_most: ""
+  stamina: ""
+  tired: ""
+
+steps:
+  stand_clip: skM1_idle_mineCraftGMHoldSwordOpen
+  # A clip with `turned` runs from its end to its start, as the season has no quick steps backwards.
+  clips:
+    - {clip: skM1_minecraftGM_walkHoldSword, at: 1.65, stride: 1.65, cycle: 1, middle: 0.78}
+    - {clip: skM1_move_minecraftGMWalkFast, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, lean: 9, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGMRun_holdSword, at: 5.6, stride: 3.5, cycle: 0.4, cycles: 2, middle: 0.31, lean: 9}
+    - {clip: skM1_minecraftGM_walkBackwardsHoldSword, back: true, at: 1, stride: 0.75, cycle: 0.8, middle: 0.36}
+    - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkBackwardsHoldSword}
+
+sword:
+  critical: {sound: ""}
+  weak: {sound: ""}
+  tired:
+    cooldown: 1.6
+    harm: 0.75
+    idle: skM1_idle_mineCraftGMHoldSwordClose
+    swing: {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.11, from: 0.47, to: 0.64, rate: 0.8, ends: 0.8}
+  # The swings of the game, from `begin` on, as the arm stands still before it.
+  swings:
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastACombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastA, begin: 0.09, from: 0.33, to: 0.49, rate: 1.7, ends: 0.62}
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, from: 0.46, to: 0.64, rate: 1.8, ends: 0.8}
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastCCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastC, begin: 0.32, from: 0.51, to: 0.69, rate: 1.4, ends: 0.8}
+
+jump: {sound: "", land: ""}
+
+shield: {mesh: ""}
+
+bow: {meshes: [], low: skM1_idle_jesseHoldBow, aim: skM1_idle_jesseHoldBow, shoots: ""}
+
+arrows: {mesh: "", hits: "", lands: ""}
+
+# The kinds of enemies by the function of the game that starts them. `chore` is the attack.
+enemies:
+  ZombieSpawn:
+    manner: press
+    begin: 2
+    near: 0.95
+    from: 2.4
+    to: 3.4
+    in_row: 6         # the most that wait in a row around Jesse
+    apart: 2.2        # the distance of the rows
+    again: 1.2
+    goes_on: 0.8
+    chore: env_wilderness_cs_zombieHitJesse_1.chore
+    length: 0.8
+    strike: 0.35
+    strike_end: 0.5
+    follow: 0.24
+    rate: 0.85
+    arm: [shoulder_R, wrist_R]
+    arm_longer: 0.35
+    wide: 0.15
+    steps:
+      walk: 3
+      back: 1.6
+      start: 0.2
+      stop: 0.12
+      turn: 0.15
+      twist: 50
+      clips:
+        - {clip: skM1_move_zombieWalk, at: 0.7, stride: 1.31, cycle: 1.86667, middle: 0.65}
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
+
+# The view of the season's own cameras, as wide as those of Season Two. The game's fights have a long lens far behind.
+camera: {lens: 60}

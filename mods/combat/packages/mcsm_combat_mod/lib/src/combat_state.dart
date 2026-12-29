@@ -14,6 +14,7 @@ import 'attack.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
+import 'idles.dart';
 import 'values.dart';
 import 'values_fight.dart';
 
@@ -23,9 +24,6 @@ const combatMod = 'combat';
 /// The global of the game's Lua with the calls for the mod's scripts.
 const combatTable = 'FreeCombat';
 
-final _kind = symbolOfLua('Combat Character - Enabled Function');
-final _lost = symbolOfLua('Combat Character - Death Dialog');
-
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
@@ -33,12 +31,15 @@ final class CombatState extends GameExtensionState implements FightTells {
     String text(File? f) => f?.readAsStringSync() ?? '';
     final slice = session.slice.root;
     final names = SliceOverlays.of(slice).stackNames;
+    final rules = [
+      text(mod.ownFile('fights/rules.yml')),
+      // Those of the season, in the season's own folder.
+      for (final n in names)
+        if (mod.ownFile('$n/fights/rules.yml') case final f?) text(f),
+    ];
     for (final n in names) {
       final f = mod.ownFile('fights/$n.yml');
-      if (f == null) continue;
-      places.addAll(
-        FightValues.read(text(mod.ownFile('fights/rules.yml')), text(f), notes),
-      );
+      if (f != null) places.addAll(FightValues.read(rules, text(f), notes));
     }
     for (final n in notes) {
       session.log('ScriptError: Free Combat: fights: $n');
@@ -79,13 +80,26 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (view == null) return false;
     _setting = difficulty.toLowerCase();
     _signs = signs;
-    _name = switch (session.propsOf(player).get(_lost)?.value) {
-      final String n => n,
-      _ => '',
+    _name = switch (session.propsOf(player).get(values.names.lost)?.value) {
+      final String n when n.isNotEmpty => n,
+      _ => values.place.lost,
     };
-    fight = _new(values, player, view)..begin(session, _firstLook(player));
+    if (values.place.hasStart) {
+      final [x, y, z, look] = values.place.start;
+      final half = look * math.pi / 360;
+      player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    }
+    final f = fight = _new(values, player, view);
+    _idles.look();
+    f.begin(session, _firstLook(player));
     return true;
   }
+
+  /// The idles under the bodies of the fight, from the first fight on.
+  late final _idles = Idles(session, (agent) {
+    final f = fight;
+    return f != null && (agent == f.player.name || f.hasFoe(agent));
+  });
 
   /// The setting and the name of the fight that runs.
   String _setting = 'normal', _name = '';
@@ -113,8 +127,11 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   // alloc-cold: once per fight
   void end() {
-    fight?.end(session);
+    final f = fight;
+    if (f == null) return;
+    f.end(session);
     fight = null;
+    _idles.free(f.player.name);
   }
 
   // alloc-cold: once per hit
@@ -137,8 +154,18 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void attacks(Foe foe) {
     // It is as loud as the enemy is near.
-    sound(foe.values.sound, math.max(0.25, 1 - foe.away / 24));
-    _tell(_attack, foe);
+    final k = foe.values;
+    sound(k.sound, math.max(0.25, 1 - foe.away / 24));
+    if (k.chore.isEmpty) return _tell(_attack, foe);
+    final c = session.playChore(
+      k.chore,
+      priority: 300,
+      remap: {'default': foe.agent.name},
+    );
+    foe.attackBegan(c);
+    if (c != null && k.manner == Manner.press) {
+      fight?.playOnUpperOf(session, c, foe);
+    }
   }
 
   // alloc-cold: once per sound
@@ -200,7 +227,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       var joined = false;
       if (a != null && f != null && !identical(a, f.player)) {
         f.leave(ctx.session, a);
-        final kind = ctx.session.propsOf(a).get(_kind)?.value;
+        final kind = ctx.session.propsOf(a).get(f.values.names.kind)?.value;
         if (L.arg(2) == true && kind is String) {
           joined = f.join(
             ctx.session,
@@ -209,6 +236,7 @@ final class CombatState extends GameExtensionState implements FightTells {
             canStop: L.arg(3) != false,
             added: L.arg(4) == true,
           );
+          if (joined) _idles.look();
         }
       }
       L.push(joined);
@@ -281,6 +309,17 @@ final class CombatState extends GameExtensionState implements FightTells {
       fight?.press();
       return 0;
     });
+    // The points that a whole swing takes, or those of the game's weapon.
+    fn('Points', (L) {
+      final own = fight?.values.sword.points ?? 0;
+      L.push(own > 0 ? own : L.toNumber(1) ?? 1.0);
+      return 1;
+    });
+    // The dialog that runs as the player loses the fight.
+    fn('Lost', (L) {
+      L.push(fight?.name ?? '');
+      return 1;
+    });
     fn('CanBeHurt', (L) {
       L.push(fight?.canBeHurt ?? true);
       return 1;
@@ -319,8 +358,13 @@ final class CombatState extends GameExtensionState implements FightTells {
     }
     // Those of a frame that nobody took, as in a fast-forward.
     _sounds.clear();
+    if (_isBack) _idles.look();
+    _isBack = false;
     f.step(s);
   }
+
+  /// Set after a restore, as a snapshot does not hold what an idle leaves out.
+  bool _isBack = false;
 
   final _hud = FightHud();
 
@@ -382,6 +426,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     _setting = r.str();
     _name = r.str();
     _signs = r.boolean();
+    _isBack = true;
     final v = places[r.uint()];
     fight = _new(v, r.ref<GameAgent>(), r.ref<GameAgent>())..snapRead(r);
   }

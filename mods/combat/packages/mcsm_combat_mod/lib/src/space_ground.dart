@@ -6,6 +6,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_space/mcsm_space.dart';
 
 import 'ground.dart';
+import 'place.dart';
 import 'values.dart';
 
 /// The walls and floors of a scene. Its bodies keep to the walk boxes of the
@@ -15,10 +16,19 @@ final class SpaceGround implements Ground {
   SpaceGround._(this.set, this._space, this._ways, this._only, this._boxes);
 
   // alloc-cold: once per fight and restore
-  /// The ground of [space], which was cut from [set]. Without [boxes] the fight
-  /// stays in the box of the set.
-  factory SpaceGround(SpaceSet set, SceneSpace space, WalkBoxes? boxes) {
-    if (boxes != null) {
+  /// The ground of [space], which was cut from [set]. The fight stays in the
+  /// [limits] of its place, or else in the walk [boxes]. Without both it stays in
+  /// the box of the set.
+  factory SpaceGround(
+    SpaceSet set,
+    SceneSpace space,
+    WalkBoxes? boxes, [
+    LimitValues? limits,
+  ]) {
+    if (limits != null && !limits.isEmpty) {
+      boxes = null;
+      space.floors.mark(PlaceMark.limits, (x, _, z) => limits.holds(x, z));
+    } else if (boxes != null) {
       markWalkBoxes(space.floors, boxes);
     } else {
       final [x0, _, z0, x1, _, z1] = set.box;
@@ -32,17 +42,21 @@ final class SpaceGround implements Ground {
   }
 
   // alloc-cold: once per fight
-  /// What the space of the shown scene is cut from, around the walk boxes or
-  /// around the place [x], [y], [z]. Null without a scene.
+  /// What the space of the shown scene is cut from, around the [limits], around
+  /// the walk boxes or around the place [x], [y], [z]. Null without a scene.
   static SpaceSet? setOf(
     GameSession s,
     SpaceValues v,
     WalkBoxes? boxes,
     double x,
     double y,
-    double z,
-  ) {
-    final a = v.around, box = boxes == null ? null : walkBoxesBox(boxes);
+    double z, [
+    LimitValues? limits,
+  ]) {
+    final a = v.around;
+    final box = limits != null && !limits.isEmpty
+        ? limits.box(y)
+        : (boxes == null ? null : walkBoxesBox(boxes));
     return spaceSetOf(
       s,
       box: box ?? [x - a, y - a / 2, z - a, x + a, y + a / 2, z + a],

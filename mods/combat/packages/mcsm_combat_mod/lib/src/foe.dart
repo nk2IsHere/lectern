@@ -17,11 +17,11 @@ import 'dice.dart';
 import 'feet.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'names.dart';
 import 'push.dart';
 import 'reach.dart';
 import 'values_fight.dart';
 
-final _enabled = symbolOfLua('Combat Character - Enabled');
 final _health = symbolOfLua('Health - Current');
 
 /// The facts of the fight that an enemy decides by.
@@ -96,6 +96,9 @@ final class Foe {
   double dying = -1;
   bool _flies = false;
 
+  /// Set in the frame in which the fight sees its death.
+  bool died = false;
+
   /// Whether it has the turn to attack, and the seconds since it got it.
   bool turn = false;
   double turnTime = 0;
@@ -130,8 +133,10 @@ final class Foe {
   /// thinks of another.
   double _side = 1, _think = 0;
 
-  /// The distance that it keeps while it waits.
+  /// The distance that it keeps while it waits, and its row in a crowd around
+  /// the player, 0 for the first one.
   double _ring = 3;
+  int row = 0;
 
   /// The place to which a shooter goes, while it goes.
   bool _moves = false;
@@ -160,8 +165,9 @@ final class Foe {
     dying = -1;
   }
 
-  /// Reads whether the enemy still fights.
-  void look(GameSession s) {
+  /// Reads whether the enemy still fights, by the [names] of the game.
+  void look(GameSession s, GameNames names) {
+    died = false;
     if (!agent.alive) {
       alive = false;
       dying = -1;
@@ -172,9 +178,10 @@ final class Foe {
       final num n => n.toDouble(),
       _ => 0,
     };
-    final lives = p.get(_enabled)?.value == true && health > 0 && !agent.hidden;
+    final lives = p.get(names.on)?.value == true && health > 0 && !agent.hidden;
     if (alive && !lives) {
-      dying = health <= 0 && !agent.hidden ? 0 : -1;
+      died = health <= 0;
+      dying = died && !agent.hidden ? 0 : -1;
       turn = begins = reaches = false;
       if (body.isOn) body.stop(0.1);
     }
@@ -436,11 +443,23 @@ final class Foe {
       }
       return;
     }
-    if (away > k.to + 2) {
+    if (away > k.to + 2 + row * k.apart) {
       _follow(v, k.steps.walk);
       return;
     }
     _flank(dt, v);
+  }
+
+  /// The row for which the enemies nearer to the player leave it room.
+  int _rowIn(FoeView v) {
+    if (values.inRow <= 0) return 0;
+    var nearer = 0;
+    for (var i = 0; i < v.foes.length; i++) {
+      final o = v.foes[i];
+      if (identical(o, this) || !o.alive) continue;
+      if (o.values.manner == Manner.press && o.away < away) nearer++;
+    }
+    return nearer ~/ values.inRow;
   }
 
   /// Asks the game's script for the attack.
@@ -463,7 +482,8 @@ final class Foe {
     _think -= dt;
     if (_think <= 0) {
       _think = v.dice.between(1.6, 3.4);
-      _ring = v.dice.between(values.from, values.to);
+      row = _rowIn(v);
+      _ring = v.dice.between(values.from, values.to) + row * values.apart;
       _side = _freeSide(v);
     }
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
@@ -702,6 +722,7 @@ final class Foe {
       ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
+      ..uint(row)
       ..doubles([..._wrote])
       ..boolean(alive)
       ..boolean(turn)
@@ -750,6 +771,7 @@ final class Foe {
     _goes = c[5];
     _yaw = c[6];
     _stands = c[7];
+    row = r.uint();
     _wrote.setAll(0, r.doubles());
     alive = r.boolean();
     turn = r.boolean();

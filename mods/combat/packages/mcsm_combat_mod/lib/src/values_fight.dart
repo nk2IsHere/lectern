@@ -5,7 +5,9 @@ import 'values.dart';
 final class SwingClip {
   SwingClip(ValueMap v, {double rateOf = 1.3})
     : chore = v.text('chore'),
+      _clip = v.text('clip'),
       rate = v.number('rate', rateOf),
+      begin = v.number('begin', 0),
       from = v.number('from', 0.12),
       to = v.number('to', 0.25),
       full = v.number('full', 0.055),
@@ -14,24 +16,33 @@ final class SwingClip {
   }
   final String chore;
 
-  /// The clip of the chore on the body.
-  String get clip => chore.endsWith('.chore')
+  final String _clip;
+
+  /// The clip of the chore on the body. It has the name of the chore unless the
+  /// file gives another one.
+  String get clip => _clip.isNotEmpty
+      ? _clip
+      : chore.endsWith('.chore')
       ? chore.substring(0, chore.length - '.chore'.length)
       : chore;
 
   /// The speed of the chore until the blow is over.
   final double rate;
 
+  /// The time from which the chore plays.
+  final double begin;
+
   /// The time in which the blade hits.
   final double from, to;
 
-  /// The time from which the chore has the whole pose, and the one at which it
-  /// begins to give it back.
+  /// The seconds after [begin] from which the chore has the whole pose, and the
+  /// time at which it begins to give it back.
   final double full, ends;
 
   /// The share of the pose that the chore of [length] has at [time].
   double shareAt(double time, double length) {
-    if (time < full) return time <= 0 ? 0 : time / full;
+    final t = time - begin;
+    if (t < full) return t <= 0 ? 0 : t / full;
     if (time <= ends || length <= ends) return 1;
     return time >= length ? 0 : (length - time) / (length - ends);
   }
@@ -40,7 +51,8 @@ final class SwingClip {
 /// The values of the sword.
 final class SwordValues {
   SwordValues(ValueMap v)
-    : cooldown = v.number('cooldown', 0.85),
+    : points = v.number('points', 0),
+      cooldown = v.number('cooldown', 0.85),
       least = v.number('least', 0.2),
       early = v.number('early', 0.15),
       again = v.number('again', 0.45),
@@ -66,6 +78,10 @@ final class SwordValues {
       swings = [for (final c in v.list('swings')) SwingClip(c)] {
     v.check();
   }
+
+  /// The points of an enemy's health that a whole swing takes, or 0 for those of
+  /// the game's weapon.
+  final double points;
 
   /// The seconds from a swing to the next one with its whole harm, the harm of
   /// a swing without any charge, the seconds before the end of the cooldown in
@@ -254,12 +270,15 @@ final class FoeValues {
       near = v.number('near', 1.1),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
+      inRow = v.number('in_row', 0).round(),
+      apart = v.number('apart', 2),
       flee = v.number('flee', 0),
       again = v.number('again', 1.2),
       goesOn = v.number('goes_on', 0.5),
       gap = v.number('gap', 0),
       harm = v.number('harm', 1),
       sound = v.text('sound'),
+      chore = v.text('chore'),
       length = v.number('length', 0.94),
       rate = v.number('rate', 1),
       follow = v.number('follow', 0.2),
@@ -282,6 +301,11 @@ final class FoeValues {
   /// The distances between which it waits or shoots.
   final double from, to;
 
+  /// The most enemies that wait in the first row around the player and in each
+  /// one behind it, or 0 for any number, and the distance between two rows.
+  final int inRow;
+  final double apart;
+
   /// The distance under which a shooter goes away.
   final double flee;
 
@@ -299,6 +323,10 @@ final class FoeValues {
   /// The sound event of the warning, or empty for none beside those of the
   /// attack's chore.
   final String sound;
+
+  /// The chore of its attack, for an enemy whose script does not begin one by
+  /// itself.
+  final String chore;
 
   /// The seconds of the attack's chore, its speed, the seconds in it for which
   /// the enemy still turns to the player and those between which it hits.
