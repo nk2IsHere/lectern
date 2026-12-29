@@ -107,10 +107,13 @@ FreeCombat.OnMore(guard(function(kind, x, y, z)
   if not from then
     return
   end
+  -- With the name of the fighter, as the engine keeps the properties of a name.
+  local name
   repeat
     count = count + 1
-  until not AgentExists("freeCombat_" .. count) and not AgentExists("freeCombat_" .. count .. "_hurtBox")
-  local copy = AgentDuplicate("freeCombat_" .. count, from, false, false, true, true)
+    name = "freeCombat_" .. AgentGetName(from) .. "_" .. count
+  until not AgentExists(name) and not AgentExists(name .. "_hurtBox")
+  local copy = AgentDuplicate(name, from, false, false, true, true)
   if not copy then
     return
   end

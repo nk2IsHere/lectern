@@ -138,7 +138,10 @@ void main() {
     for (var i = 0; i < 300; i++) {
       play(a);
     }
-    expect(a.scenes.findAgent('freeCombat_1'), isNull);
+    bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
+    for (final s in a.scenes.active) {
+      expect(s.agents.where(isCopy), isEmpty);
+    }
     expect(errors, isEmpty);
   }, skip: skip);
 
