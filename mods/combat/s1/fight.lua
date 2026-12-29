@@ -87,12 +87,15 @@ return function(game)
   -- The game holds the frame at each death and at each new enemy, which hides a cut of its own camera. A camera that the
   -- player turns would stand still with it.
   local flows = -1
-  local goesOn = guard(function()
-    return flows == GetTotalTime()
+  -- Half a second after a death the game looks at the next enemy and holds one frame for it. In a fight with a goal no
+  -- scene needs that before the goal is reached.
+  local over = false
+  local goesOn = guard(function(frames)
+    return flows == GetTotalTime() or mine and frames == 1 and not over and FreeCombat.Goal() > 0
   end)
   local hold = RenderDelay
   _G.RenderDelay = function(...)
-    if not goesOn() then
+    if not goesOn(...) then
       return hold(...)
     end
   end
@@ -138,7 +141,7 @@ return function(game)
     if not FreeCombat.Begin(player, options(), rail, starts) then
       return false
     end
-    mine = player
+    mine, over = player, false
     player.mProps[kWalkAnimator] = false
     SceneHide(kReticle, true)
     InputMapperActivate(kInputMap, true)
@@ -367,6 +370,7 @@ return function(game)
     AgentFacePos(enemy, AgentGetWorldPos(mine))
     enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
+    flows = GetTotalTime()
     enemy.mProps[kEnemyEnabled] = true
   end))
   leave = guard(function()
@@ -414,6 +418,7 @@ return function(game)
       return
     end
     player.mProps["Combat Player - Active Target"] = ""
+    over = true
     ThreadStart(function()
       for _ = 1, passes do
         flows = GetTotalTime()
