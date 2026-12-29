@@ -38,6 +38,14 @@ void main() {
       expect(d.slice('ep203')!.scope, SliceScope.play);
     });
 
+    test('the kinds of surfaces, the exceptions first', () {
+      final names = [for (final s in d.surfaces) s.name];
+      expect(names.first, 'water');
+      expect(names.last, 'blocks');
+      expect(d.surfaces.last.kind, 'solid');
+      expect(d.surfaces.last.textures, ['tile_*']);
+    });
+
     test('the Jesse variant', () {
       final options = d.optionsOf('jesse');
       expect(
@@ -127,6 +135,33 @@ void main() {
         return e.problems;
       }
     }
+
+    test("a mod's kinds of surfaces come before the base's", () {
+      final d = Declarations.fromFolders([
+        base,
+        mod('m', {
+          'surfaces.yml': '''
+- name: marble
+  kind: glass
+  textures: [tile_marbleA]
+- name: thin
+  textures: [obj_rope]
+''',
+        }),
+      ]);
+      expect([for (final s in d.surfaces.take(2)) s.name], ['thin', 'marble']);
+      expect(d.surfaces.first.textures, ['obj_rope']);
+      expect(d.surfaces.where((s) => s.name == 'thin'), hasLength(1));
+      expect(
+        problems([
+          base,
+          mod('n', {
+            'surfaces.yml': '- {name: air, kind: gas, textures: [tile_airA]}',
+          }),
+        ]).single,
+        contains('has the kind gas'),
+      );
+    });
 
     test('a field set, a slice removed, a slice and an option added', () {
       final m = mod('m', {

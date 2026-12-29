@@ -235,6 +235,23 @@ final class DeclaredEstimate {
   final double? overlayMinutes, balanceMinutes, firstMinutes;
 }
 
+/// A kind of surface for the space of a scene (`surfaces.yml`).
+final class DeclaredSurface {
+  DeclaredSurface.of(Map<String, Object?> m)
+    : name = m['name']! as String,
+      kind = m['kind'] as String?,
+      textures = _texts(m['textures']);
+  final String name;
+
+  /// One of [kinds], or null for surfaces that stop nobody.
+  final String? kind;
+
+  /// The patterns of the base textures' names, `*` for any text.
+  final List<String> textures;
+
+  static const kinds = ['solid', 'glass', 'leaves', 'lava', 'water'];
+}
+
 List<String> _texts(Object? v) => v == null ? const [] : v as List<String>;
 
 /// Adds a line to [problems] for each reference of [d] that does not hold
@@ -333,6 +350,16 @@ void checkDeclarations(
         '${b.season}|${b.sha256}',
         'a build of ${b.season}, '
             'which no file declares.',
+      );
+    }
+  }
+  for (final s in d.surfaces) {
+    if (s.kind != null && !DeclaredSurface.kinds.contains(s.kind)) {
+      bad(
+        'surfaces.yml',
+        s.name,
+        'name ${s.name} has the kind ${s.kind}. A kind is one of '
+            '${DeclaredSurface.kinds.join(', ')}.',
       );
     }
   }

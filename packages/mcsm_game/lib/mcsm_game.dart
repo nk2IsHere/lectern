@@ -84,6 +84,7 @@ export 'src/sim/packed_pose.dart';
 export 'src/sim/plan_blocks.dart';
 export 'src/sim/pose_store.dart';
 export 'src/sim/snapshot_changes.dart';
+export 'src/space/session_space.dart';
 export 'src/story/story_carry.dart';
 export 'src/story/story_record.dart';
 export 'src/ui/overlay.dart';

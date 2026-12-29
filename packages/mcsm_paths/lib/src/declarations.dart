@@ -8,8 +8,8 @@ import 'slice_files.dart';
 
 /// The game's content as the base game and the mods declare it: seasons,
 /// traced builds, slices, the options of the variants, the values of the
-/// slices' starts and the setup's estimates (the design of game content
-/// from data in docs/superpowers/specs).
+/// slices' starts, the setup's estimates and the kinds of surfaces (the
+/// design of game content from data in docs/superpowers/specs).
 ///
 /// The files of `mods/base/` come first, then those of each mod of the game
 /// folder. A record whose key an earlier one has sets the fields it gives,
@@ -24,6 +24,7 @@ final class Declarations {
     this.effects,
     this.starts,
     this.estimates,
+    this.surfaces,
   );
 
   final List<DeclaredSeason> seasons;
@@ -40,6 +41,10 @@ final class Declarations {
   final List<DeclaredEffect> effects;
   final List<DeclaredStart> starts;
   final List<DeclaredEstimate> estimates;
+
+  /// The kinds of surfaces, those of a mod before those of what is beneath
+  /// it. The first one that takes a texture counts.
+  final List<DeclaredSurface> surfaces;
 
   /// The folder of the base declarations under the repository's or the
   /// release's files.
@@ -173,6 +178,11 @@ final class Declarations {
       ],
       [for (final m in of('starts.yml')) DeclaredStart.of(m)],
       [for (final m in of('estimates.yml')) DeclaredEstimate.of(m)],
+      [
+        for (final dir in dirs.reversed)
+          for (final r in merged['surfaces.yml']!)
+            if (r.path == '$dir/surfaces.yml') DeclaredSurface.of(r.fields),
+      ],
     );
     final paths = {
       for (final MapEntry(key: f, value: rs) in merged.entries)

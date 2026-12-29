@@ -1,0 +1,49 @@
+# The kinds of surfaces for the space of a scene, the grid of blocks that rays, bodies and ways ask
+# (docs/areas/runtime.md, "Space"). The first record whose textures match the base texture of a surface takes it, * for
+# any text. A record gives no kind to what stops nobody. A surface without a record is solid when it is opaque and stops
+# nobody when what is behind it shows through. Crossed planes with holes are plants and stop nobody in any case.
+#
+# kind    solid stops bodies and looks, glass bodies alone. leaves stop both, and a question can leave them out. lava
+#         and water stop neither and are known to the floors.
+- name: water
+  kind: water
+  textures: ['fx_water*', 'tile_water*', obj_water, 'obj_ocean*']
+- name: lava
+  kind: lava
+  textures: ['fx_lava*', 'fx_mcLava*', 'tile_lava*', 'obj_lava*']
+- # Skies, painted views around a scene and flat colours.
+  name: backdrop
+  textures: ['*skydome*', '*skyDome*', 'tile_clouds*', 'tile_skydome*', 'tile_starsA', 'tile_skySkyland*',
+             'tile_skyExt*', '*matte*', '*Matte*', 'obj_BG*', '*BGFlat*', 'obj_treeRing*', 'obj_moon*', 'obj_sunA*',
+             'obj_magnusCourtyard_Mountains', 'obj_mountain*', 'obj_islandBackground*', 'env_mountainBackground*',
+             'env_treesDistant*', 'color_*', 'tile_blackDull', 'tile_blackBackground*', 'ui_*', 'obj_logo*']
+- # Flames, beams, portals' fields and other lights.
+  name: effects
+  textures: ['fx_*', 'obj_fireA*', 'obj_glow*', 'tile_glow*', 'obj_lightBeam*', 'tile_sunBeam*', 'tile_gradient*',
+             'obj_portal*Effect*', 'tile_endPortalStar*', 'obj_blockCommandALights*']
+- # The parts of characters.
+  name: characters
+  textures: ['sk*', 'jesseMale*', 'jesseFemale*']
+- name: pots
+  kind: solid
+  textures: ['obj_flowerPot*', 'obj_planter*']
+- name: plants
+  textures: ['obj_grass*', 'obj_flower*', 'flower_*', 'poppyFlower*', 'obj_plant*', 'obj_stalks*', 'obj_brush*',
+             'obj_mushroom*', 'obj_potatoes*', 'obj_carrot*', 'obj_netherWart*', 'obj_treeSapling*', 'obj_pumpkinStem*',
+             'obj_coral*', 'obj_waterLily*', 'obj_sunflower*', 'obj_web*', 'env_wheat*', 'tile_lilypad*',
+             'tile_sugarCane*', 'tile_vines*', 'tile_flowerRow*', 'tile_grassFarlandsPlant*']
+- # Torches, rails, dust and wires, and what hangs on a wall or over a street.
+  name: thin
+  textures: ['obj_torch*', 'obj_redstoneTorch*', 'obj_redstoneDust*', 'obj_circuitRedstone*', 'tile_tripwire*',
+             'tile_trackMinecart*', 'obj_banner*', 'obj_painting*', 'env_painting*', 'obj_sign*', 'obj_frame*',
+             'obj_*PigTracks*', 'obj_pigPrints*', 'tile_leadRope*']
+- name: glass
+  kind: glass
+  textures: ['tile_glass*', 'tile_window*', 'obj_window*', '*GlassAtlas', 'obj_blockSlime*', obj_slime]
+- name: leaves
+  kind: leaves
+  textures: ['tile_leaves*', 'tile_foliage*']
+- # Every other block, also one that blends into another at its edge.
+  name: blocks
+  kind: solid
+  textures: ['tile_*']

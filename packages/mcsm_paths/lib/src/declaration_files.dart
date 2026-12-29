@@ -128,6 +128,14 @@ const declarationSubjects = {
       'removed': _flag,
     },
   ),
+  'surfaces.yml': DeclarationSubject(
+    'surfaces.yml',
+    key: ['name'],
+    fields: {
+      'name': _text, 'kind': _text, 'textures': _texts, 'removed': _flag, //
+    },
+    required: {'name', 'textures'},
+  ),
 };
 
 /// The records of one declaration file as read, before the merge.

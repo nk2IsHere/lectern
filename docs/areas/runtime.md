@@ -38,7 +38,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   boot, `GameSeason`, dialogs), `ui/` (overlay, subtitles, Text2, styles, the render area), `look/` (the frame source
   and runtime particles the renderer reads), `enlighten/` (S2's per-frame GI inputs, [s2](s2.md)), `ext/` (the
   extension points), `persist/` (snapshots, recordings, the user store, the event log), `sim/` (the frame extractor and
-  the replica view) and `util/`.
+  the replica view), `space/` (the space of a session's scene) and `util/`.
+- `packages/mcsm_space` — the space of a scene for mods ("Space" below): the reads of converted meshes
+  (`mesh_parts.dart`), the cutter, the grid with its questions, bodies, floors, ways and the store.
 - `mods/ui/packages/mcsm_ui_mod` — the UI mod's part of the game, an extension of `mcsm_game`: PrismUI
   (`prism_ui.dart`), its state and model (`prism_ui_state.dart`), the bindings (`ui_agent_binding.dart`,
   `ui_place.dart`, `ui_scene_mirror.dart`), the chore sounds (`ui_chore_sounds.dart`), the extension and its view
@@ -680,6 +682,53 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
   mid-card in Ep203's recap (3.0 s), amid Ep202's stats and credits (7.0 s), S2's Audio/Display page, S1's settings,
   S2's popup, S2's panic meter and Ep202's reticle.
 
+### Space
+
+A mod can ask the shown scene for its walls and floors, also where the game has no walk boxes (`packages/mcsm_space`,
+`packages/mcsm_game/lib/src/space/session_space.dart`). Nothing is read or cut before a mod asks. It is an interface for
+mods whose Dart is compiled in. The Lua of a mod has none.
+
+| Call | Gives |
+|---|---|
+| `spaceSetOf(session, box: …)` | the meshes that the shown scene has in this tick, for a box of it |
+| `SceneSpaces.prepare(set)` | starts to load the space in an isolate |
+| `SceneSpaces.take(set)` | the space at once. It reads or cuts it on the spot when it is not there |
+| `SpaceGrid.ray`, `sweep`, `room` | the first cell on a line, the free way of a sphere, the distance to the next surface |
+| `SpaceGrid.groundAt`, `fits`, `headroom` | the ground under a body, whether it has room, the free height over it |
+| `SpaceBody.walk` | a step along walls, up stairs or a block, to an edge, within marked places. The caller does the fall |
+| `SpaceFloors.at`, `mark` | the place to stand next to a point, marks such as the limits of a fight |
+| `SpaceWays.aim`, `work`, `next` | a field of distances to a goal, computed in parts, and the way of a body down it |
+
+- **Cells.** A cell is a quarter of a block and lines up with the most frequent edges of the blocks. A cell just inside
+  of a surface has a kind and the height of its highest surface to a 32nd of the cell, thus a carpet or a path keeps its
+  height. A side of a wall that is not on the edge of a cell moves by less than a cell. Bricks of 8 x 8 x 8 cells without a
+  surface take no memory. The inside of a closed thing counts as free.
+- **Walls and floors.** `mods/base/surfaces.yml` gives the kind of a surface by its base texture: solid, glass, leaves,
+  lava, water or nothing. Solid, glass and leaves stop a body, a look goes through glass, and lava and water stop nobody
+  and mark the floors. A surface without a record is solid when it is opaque and nothing when it blends. Crossed planes
+  with holes are plants. Rails, torches, banners, signs and pictures stop nobody. A mesh under 0.6 units on all sides is a
+  thing that somebody dropped and is left out. A mod's own `surfaces.yml` comes before the base's.
+- **The set of a tick.** A set has the visible meshes without a skeleton that no character holds. `counts` decides for
+  other agents: a part of the scene that the story shows later, or a chest or a cart, whose skeleton counts as it was
+  built. A thing that moves or breaks stays in the grid as it was, and a thing that comes is missing. The mod then
+  prepares a new set, goes on with the old space and takes the new one a fixed number of ticks later. Its ways start
+  again with the new floors.
+- **Places.** A place is a point at which a person of 0.6 x 1.8 units can stand, in columns half a block apart. A step
+  leads to the places around it, up by one and down by three units by default, and not across the corner of a wall. A
+  place beside a deeper drop is an edge, and ways keep away from it where they can.
+- **Replays and snapshots.** `take` and `work` count ticks and places and not the time, thus a fight is the same on
+  every computer. A snapshot keeps the set (`spaceSetToBytes`) and `SpaceWays.state`.
+- **The disk.** `cache/space/cells-<version>` in the player's data folder has the spaces (`SpaceStore`), up to 256 MB,
+  0.2 to 0.8 MB each. The file's name changes with the meshes, their places, the rules and the box.
+
+A fight's place of about 70 x 70 x 32 units takes 1 to 5 MB in memory. In a compiled build on an M2 Pro its cut takes
+30 to 280 ms with the files in the system's cache and up to 1.4 s without, its floors 8 to 50 ms and the read from the
+disk 1 to 6 ms. A ray of 40 units takes 0.3 µs, the camera's sweep 2 µs, a step of a body 0.6 to 0.9 µs and a whole field
+of 12,000 to 21,000 places 1.4 to 2.1 ms.
+
+`dart run tool/space_plan.dart <slice> --entry=<n> --out=<png>` of `mcsm_game` draws the floors of a scene from above with
+the walk boxes and prints how the two differ.
+
 ### Snapshots
 
 - A snapshot is the sim's whole state between two frames: every stateful class has a codec (`snapWrite`/`snapRead` or
@@ -813,7 +862,8 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 
 ## How to check it
 
-- `dart test` in `mcsm_math`, `mcsm_lua`, `mcsm_flow`, `mcsm_chore`, `mcsm_runtime`, `mcsm_game` and `mcsm_ui_mod`;
+- `dart test` in `mcsm_math`, `mcsm_lua`, `mcsm_flow`, `mcsm_chore`, `mcsm_runtime`, `mcsm_space`, `mcsm_game` and
+  `mcsm_ui_mod`;
   `-t oracle` runs the Lua traces against the reference build and `slicedata` tests need a live slice
   (`$MCSM_EP10<n>_SLICE`).
 - After a change to the S2 profile, rerun its probe in the exe (`mcsm_lua/test/native/s2/probe.lua` through the S2
@@ -842,6 +892,8 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 
 ## Open items
 
+- The space of a scene has run in tests and tools alone, in no fight and in no running player. A closed thing has a free
+  inside, and a wall that the game never shows from behind can be missing.
 - `snap_check --diff` is clean at the six windows that the tools' entry of `snap_check.dart` gives; other episodes
   and windows were not run. No route was found that sets up an agent after a read with a material whose runtime set Lua had changed,
   so that restore is checked by reading alone.

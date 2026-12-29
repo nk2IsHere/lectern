@@ -1113,8 +1113,8 @@ the scene's ambient colours, in the moods whose section `bounce` turns it `on`. 
 ambient light of the scene, as the rig is made for it and the walls would tint the skin (`litEffect`). The lightmaps
 stay, as they have the lamps that are baked into them.
 
-- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes and textures of the sets
-  that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half, one
+- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes (`readMeshParts` of
+  `mcsm_space`) and textures of the sets that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half, one
   or two blocks that line up with the blocks. The part is the box of the scene in `bounce_boxes.g.dart`, which holds
   what its cameras see. `packages/mcsm_game/tool/bounce_boxes.dart` measures it along the first minute of each scene of
   the debug menu. A scene has half-unit cells where a box of them loses at most 5 % of the seen surfaces, or 1 % when
@@ -1128,7 +1128,7 @@ stay, as they have the lamps that are baked into them.
   (`_isThin`). Each of its sides towards the open has a number. Grass and flowers have no cells. Glass lets rays through
   and tints them. A long and thin triangle has as many rows across it as its length needs and as few places in each as
   its width needs. Ten million cells take half a second to two seconds on an M2 Pro. The cut scene is kept in the
-  player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart`), up to 1 GB, which has room for the scenes
+  player's data folder, `cache/bounce/cells-<version>` (`bounce_store.dart` over `KeptFiles` of `mcsm_paths`), up to 1 GB, which has room for the scenes
   of both seasons. The file's name changes with the meshes, the materials, the box and the scene file. A disk with less
   than 5 GB free gets no file. The listing of a scene reads it ahead of the first frame in S2, once the game has opened
   the scene and placed its agents. The cut runs at the first visit alone and the tests run it on the JIT, thus a

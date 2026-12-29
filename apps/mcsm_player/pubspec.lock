@@ -506,6 +506,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_space:
+    dependency: transitive
+    description:
+      path: "../../packages/mcsm_space"
+      relative: true
+    source: path
+    version: "0.0.0"
   mcsm_ui:
     dependency: "direct main"
     description:
