@@ -194,7 +194,8 @@ enemies:
         warm: 2.4
         reach: 9
         whole: 3
-        smoke: 3
+        burns: 3
+        poofs: fx_smokePuffDeathEmitter
         camera: 0.5
         far: 14
         earth: obj_blockDirtA.d3dmesh

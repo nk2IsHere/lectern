@@ -226,6 +226,7 @@ void main() {
     final thrown = <Foe, (double, double)>{};
     final longest = <Foe, double>{}, seen = <Foe, int>{};
     final fire = <String>{};
+    var since = 0;
     var bright = 0.0, warm = 0.0, flash = 0, glow = 0, pushed = 0.0, high = 0.0;
     for (var i = 0; i < 150; i++) {
       final were = {
@@ -268,6 +269,15 @@ void main() {
         final tint = a.propsOf(e).get(symbolOfLua('Emitter - Global Tint'));
         final c = tint!.value as List;
         if ((c[0] as num) > 1.5 * (c[2] as num)) fire.add(n);
+        // Dark, thin and gone soon after the fire.
+        if (bright > 0) since++;
+        if (since ~/ 3 > 45) {
+          expect(value(e, 'Emitter - Global Alpha'), 0);
+        } else if (since ~/ 3 > 26) {
+          expect(value(e, 'Emitter - Global Alpha'), lessThan(0.6));
+          expect(c, everyElement(lessThanOrEqualTo(1)));
+          expect(c[0], lessThan(0.3));
+        }
       }
       pushed = math.max(pushed, f.impact.awayX.abs() + f.impact.awayZ.abs());
       for (final p in earth) {
