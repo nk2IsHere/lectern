@@ -18,9 +18,9 @@ const fightScreenName = 'fight';
 ///
 /// | Item | Keys |
 /// |---|---|
-/// | `player` | `hearts` that are left, the `most` that there can be, `lost`, the age of the last loss, the share `stamina` that is left, `spent`, the share up to which the bar shows the last use, `tired` and `beat`, the age of that |
 /// | `aim` | `ready`, the share of the cooldown, `near`, whether an enemy is in the reach, and `hit`, the age of the last hit |
-/// | `hand` | `slot`, 0 for the sword and 1 for the bow, `shield` and `bow`, whether the player has them, `up`, the share by which the shield is up, and `draw`, the power of the draw |
+/// | `hand` | `bow`, whether the bow is in the hand, and `draw`, the power of the draw |
+/// | `bar` | the share `left` of the stamina, `spent`, the share up to which the bar shows the last use, `tired` and `beat`, the age of that. It is there where the game has no bar of its own |
 /// | `signs` | `strength` of the signs of an attack, 0 to 2 |
 /// | `draw1` and `draw2` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
@@ -41,18 +41,15 @@ final class FightHud {
   /// The age of a sign that is over.
   static const over = 1.0;
 
-  double _clock = 0, _hit = over, _lost = over, _crit = over, _beat = 0;
-  double _spent = 1, _hearts = 0;
+  double _clock = 0, _hit = over, _crit = over, _beat = 0, _spent = 1;
   int _hits = 0, _criticals = 0;
 
   /// Goes on with the ages of the signs.
   void _age(Fight f, double dt) {
     double older(double age) => math.min(over, age + dt);
     _hit = f.hits > _hits ? 0 : older(_hit);
-    _lost = f.hearts < _hearts ? 0 : older(_lost);
     _crit = f.criticals > _criticals ? 0 : older(_crit);
     _hits = f.hits;
-    _hearts = f.hearts;
     _criticals = f.criticals;
     _beat = f.stamina.tired ? _beat + dt : 0;
     // What was used last goes out of the bar, faster the more it is.
@@ -66,19 +63,14 @@ final class FightHud {
     model
       ..clock = clock
       ..open(fightScreenName);
-    _number('player', 'hearts', f.hearts);
-    _number('player', 'most', f.most);
-    _number('player', 'stamina', f.stamina.share);
-    _number('player', 'spent', _spent);
-    _number('player', 'lost', _lost);
-    _number('player', 'beat', _beat);
-    _flag('player', 'tired', f.stamina.tired);
-    final h = f.hands;
-    _number('hand', 'slot', h.bowOut ? 1 : 0);
-    _number('hand', 'up', h.raised);
-    _number('hand', 'draw', h.power);
-    _flag('hand', 'shield', h.hasShield);
-    _flag('hand', 'bow', h.hasBow);
+    if (f.stamina.values.ownBar) {
+      _number('bar', 'left', f.stamina.share);
+      _number('bar', 'spent', _spent);
+      _number('bar', 'beat', _beat);
+      _flag('bar', 'tired', f.stamina.tired);
+    }
+    _flag('hand', 'bow', f.hands.bowOut);
+    _number('hand', 'draw', f.hands.power);
     _number('aim', 'ready', f.attack.sword.ready);
     _number('aim', 'hit', _hit);
     _flag('aim', 'near', f.target != null);

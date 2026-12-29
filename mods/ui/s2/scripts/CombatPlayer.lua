@@ -15,6 +15,8 @@ PrismUI.Open("combat")
 Agent("combat", "ui_combat_weaponSwapController")
 Agent("combat", "ui_combat_weaponSwapMouse")
 Agent("combat", "ui_combat_weaponIcon")
+-- The game does not have this one. A mod makes it to show a thing on the frame of the icon.
+Agent("combat", "ui_combat_weaponItem")
 Agent("combat", "ui_combat_staminaBarBackground")
 Agent("combat", "ui_combat_staminaBarFill")
 Agent("combat", "ui_combat_staminaBarIcon")

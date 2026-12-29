@@ -1,5 +1,5 @@
 name: mcsm_combat_mod_screens
-description: "The combat mod's screen over a fight: the hearts, the slots, the aim with the cooldown and the warnings of attacks from outside the frame."
+description: "The combat mod's screen over a fight: the aim with the cooldown and the signs of hits and of attacks from outside the frame."
 publish_to: none
 environment:
   sdk: ^3.10.0

@@ -9,29 +9,30 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 void main() {
   /// The pixels of [facts] in a view of 960 by 540.
-  Future<int Function(int x, int y)> draw(FightFacts facts) async {
+  Future<int Function(int x, int y)> draw(
+    FightFacts facts, {
+    List<ui.Image?> bar = const [],
+  }) async {
     final r = ui.PictureRecorder();
-    FightPainter(facts).paint(Canvas(r), const Size(960, 540));
+    FightPainter(facts, bar: bar).paint(Canvas(r), const Size(960, 540));
     final image = await r.endRecording().toImage(960, 540);
     final bytes = (await image.toByteData())!;
     return (x, y) => bytes.getUint32((y * 960 + x) * 4);
   }
 
-  test('the aim, the slot and the hearts are in their places', () async {
-    final at = await draw(const FightFacts(hearts: 9.5, ready: 0.5));
+  test('the aim is in the middle and nothing else of its own', () async {
+    final at = await draw(const FightFacts(ready: 0.5));
     // The middle of the cross, and nothing beside it.
     expect(at(480, 270) & 0xff, greaterThan(150));
     expect(at(480, 220), 0);
     // The bar of the cooldown is half full.
     expect(at(480 - 14, 270 + 19) & 0xff, greaterThan(200));
     expect(at(480 + 14, 270 + 19) & 0xff, lessThan(180));
-    // The frame of the slot is white.
-    expect(at(480 - 23 - 2, 503), 0xffffffff);
-    // The ninth heart is red and the right half of the tenth is dark.
-    const step = 14.5, first = 480 - 72.5, row = 480 - 32 + 6;
-    int heart(int i, double x) => at((first + i * step + x).round(), row);
-    expect(heart(8, 9) >>> 24, greaterThan(180));
-    expect(heart(9, 9) >>> 24, lessThan(90));
+    // The hearts, the stamina and the weapon are the game's.
+    for (var x = 0; x < 960; x += 5) {
+      expect(at(x, 503), 0);
+      expect(at(x, 102), 0);
+    }
   });
 
   test('a full cooldown has no bar', () async {
@@ -69,13 +70,28 @@ void main() {
     expect(at((480 + 0.2 * 651.8).round(), (270 - 0.1 * 651.8).round()), 0);
   });
 
-  test('the bar of the stamina is as long as what is left', () async {
-    final at = await draw(const FightFacts(stamina: 0.55, spent: 0.55));
-    const row = 480 - 14 + 3;
-    int red(int x) => at(x, row) >>> 24;
-    expect(red(480 - 60), greaterThan(150));
-    expect(red(480 + 4), greaterThan(150));
-    expect(red(480 + 20), lessThan(90));
+  test('a bar of its own is as long as what is left', () async {
+    Future<ui.Image> plain(Color c) {
+      final r = ui.PictureRecorder();
+      Canvas(r).drawPaint(Paint()..color = c);
+      return r.endRecording().toImage(64, 64);
+    }
+
+    final textures = [
+      for (final c in const [0xff000040, 0xffffff00, 0xff404000, 0xff00ff00])
+        await plain(Color(c)),
+    ];
+    final at = await draw(
+      const FightFacts(bar: (left: 0.6, spent: 0.8, tired: false, beat: 0)),
+      bar: textures,
+    );
+    // The bar begins 7.84 units left of the middle and is 5.12 units long, on
+    // a view of 10.795 units.
+    int bar(double share) =>
+        at((480 + (-7.838 + 5.12 * share) * 540 / 10.795).round(), 103);
+    expect(bar(0.3), 0xffff00ff);
+    expect(bar(0.7), 0x404000ff);
+    expect(bar(0.9), 0x000040ff);
   });
 
   test('a bow that is about to shoot has a glint at its place', () async {
@@ -87,37 +103,19 @@ void main() {
     expect(at(960 - x, y), 0);
   });
 
-  test('the last use of the stamina shows dark in the bar', () async {
-    final at = await draw(const FightFacts(stamina: 0.3, spent: 0.7));
-    const row = 480 - 14 + 3;
-    final used = at(480 + 10, row) >>> 24, left = at(480 - 60, row) >>> 24;
-    expect(used, inInclusiveRange(100, 170));
-    expect(left, greaterThan(190));
-  });
-
-  test('each thing of the player has a slot', () async {
-    final at = await draw(const FightFacts(shield: true, bow: true, slot: 1));
-    // The sword and the bow from the middle, and the shield on the left.
-    bool filled(int x) => at(x, 500) & 0xff > 0;
-    expect([filled(457), filled(503), filled(398)], everyElement(isTrue));
-    expect(at(480 + 46 + 1, 500), 0xffffffff);
-  });
-
   testWidgets('the screen reads the facts of the model', (tester) async {
     final model = UiModel()
       ..open('fight')
-      ..set('fight', 'player', 'hearts', 7.0)
-      ..set('fight', 'player', 'stamina', 0.5)
+      ..set('fight', 'hand', 'bow', true)
       ..set('fight', 'aim', 'ready', 0.25)
       ..set('fight', 'aim', 'hit', 0.1)
-      ..set('fight', 'hand', 'slot', 1.0)
       ..set('fight', 'crit', 'right', 0.1)
       ..set('fight', 'crit', 'age', 0.2)
       ..set('fight', 'warn1', 'way', 2.0);
     final c = UiScreenContext(model.screens['fight']!, (_) {});
     final facts = FightFacts.of(c);
-    expect((facts.hearts, facts.ready, facts.warnings.length), (7, 0.25, 1));
-    expect((facts.stamina, facts.tired, facts.slot), (0.5, false, 1));
+    expect((facts.ready, facts.warnings.length), (0.25, 1));
+    expect((facts.bow, facts.bar), (true, null));
     expect((facts.hit, facts.critical?.age), (0.1, 0.2));
     await tester.pumpWidget(
       Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
