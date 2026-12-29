@@ -1,0 +1,167 @@
+# Free combat: Minecraft's rules with a camera behind Jesse
+
+Status: design (2026-12-29) with the owner's direction of the same day. Nothing is built. The first part is a playable
+prototype of one fight. Season One's part follows when its facts are complete.
+
+## Goal
+
+A fight in which the player walks anywhere, looks anywhere, strikes, blocks, jumps and shoots by Minecraft's rules. The
+camera is behind Jesse and adapts to the place and to the enemies. The story around the fight, its lines and its scenes
+stay as they are. The original fights stay in the game: it is a mod with a switch.
+
+## Decisions
+
+1. "A mix, minecraft rules with adaptable camera behind jesse" (the owner, 2026-12-29).
+2. Both seasons count the same (the owner, 2026-12-29).
+3. The weapons follow the story (default, the owner can change it): Jesse fights with what Jesse has at that point. The
+   shield and the bow come where they fit.
+4. The mod is Dart that is compiled into Lectern, with values in files that can be edited while the game runs. The rules
+   need each frame, tests and a state in the snapshots. The Lua of a mod has none of the three at this price.
+5. New abilities of the engine carry no names of the game and are open to every mod.
+
+## The state today
+
+The facts and their sources are in the coordinator's report of 2026-12-29. In short:
+
+- Season Two has 22 fights with a combat system, about 7 minutes. Season One has 13, about 2 minutes in the part that was
+  recorded. Prompts make up about four fifths of the fights in Season Two and nine tenths in Season One.
+- In Season Two W and S go to the target and away from it, A and D roll on a circle around it. Jesse always faces it.
+  In Season One Jesse is on a straight line.
+- A fight begins when a node of a dialog switches the fighters on. It ends by counting deaths. The story reads no places,
+  apart from the triggers of some bosses.
+- The marked places are wide: 142 to 1,360 m², with ceilings of 8 m or more.
+- Swing, sprint, knockback and hurt exist as clips. A jump on the spot, a raised shield and a walk with a bow do not.
+- The chore engine mixes a pose for each group of bones. Nothing offers that to a mod yet.
+
+## The rules
+
+Values are those of Minecraft's Java Edition. A block is a metre.
+
+| Rule | Value |
+|---|---|
+| Walk, sprint, sneak | 4.3, 5.6 and 1.3 m/s. The clips' own speeds decide the last tenth, so that no foot slides |
+| Jump | 1.25 m high, 0.6 s. A sprint jump is longer |
+| Cooldown of a sword | 0.625 s from swing to swing. A swing at the share t of it does `0.2 + 0.8 t²` of its harm |
+| Critical hit | 1.5 times the harm, while falling, from 85 % of the cooldown on and not in a sprint |
+| Sweep | On the ground, without a sprint and with a full cooldown the swing also hits those beside the target |
+| Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
+| After a hit | Half a second without harm, for both sides |
+| Shield | Raised after 0.25 s, stops everything from the front half. Slow steps while it is up. An axe takes it away for 5 s |
+| Bow | Full draw in 1 s, an arrow with a fall. Slow steps while drawing |
+| Reach | 3 m |
+
+One full hit takes one point of an enemy's health, as today, so the number of hits stays near the original. Jesse's hearts
+and the harm of each enemy stay those of the game. Hearts come back slowly outside of danger, 4 s after the last hit. The
+game makes a fight easier after deaths, and that stays.
+
+A setting has Minecraft's own steps: Easy, Normal and Hard. They change the harm to Jesse, the number of enemies that
+attack at once and the pause between their attacks.
+
+## The player
+
+- **Aim.** The camera's middle is the aim. A swing hits the nearest enemy within reach and 60 degrees of it. A gamepad gets
+  a light pull toward an enemy near the middle. No lock is needed. Q (the right stick pressed) locks one for those who
+  want it.
+- **Legs and trunk.** The legs go where the keys point and the trunk where the player looks. Up to 60 degrees to the side
+  the hips turn and the spine turns back. Beyond that Jesse walks backwards. So four clips are enough for all directions.
+- **Layers.** Swing, shield, bow and hurt play on the upper body over the walk. This uses the mixer's bone groups.
+- **Jump.** A curve of height by gravity, a tuck of the legs from a hop's clip and a short landing. The shadow and the
+  walk boxes stay on the ground.
+- **Own clips.** The shield's pose, the draw while walking and the tuck are poses of our own, written as numbers in a
+  file. No clip of the game is changed.
+
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Walk, look | W, A, S, D, mouse | sticks |
+| Attack | left button | right trigger |
+| Shield, or draw the bow | right button | left trigger |
+| Jump | Space | A |
+| Sprint, sneak | Shift or W twice, C | left stick pressed, B |
+| Sword, bow | 1, 2 or wheel | bumpers |
+| Lock | Q | right stick pressed |
+| Pause | Escape | Start |
+
+Space pauses the game today. It jumps while a fight runs. The keys are rows on the Controls page.
+
+## The camera
+
+It keeps Jesse at the left third and the aim at the middle. Each value moves smoothly to its goal, over about 0.4 s.
+
+| Situation | Distance | Height | Aside |
+|---|---|---|---|
+| Usual | 4.3 m | 2.3 m | 0.95 m |
+| An enemy within 3 m, or a narrow place | 2.7 m | 1.95 m | 0.9 m |
+| Three or more enemies within 10 m | 5.5 to 7 m | 3 to 4.6 m | 0.6 m |
+| A boss | up to 8 m by its size and distance | 1.5 m | 1.9 m |
+| The bow drawn | 2.2 m | 1.8 m | 0.8 m |
+
+- A ray from Jesse's head to the camera keeps it out of walls. The camera comes nearer at once and goes back slowly.
+- A thing between the camera and Jesse that is no wall fades.
+- The fight begins with a cut, as today. The camera then looks to the nearest enemy. It ends with the game's own cut.
+- The mouse is slower near an enemy in the middle with a gamepad alone. Speed and inversion are settings.
+
+## The enemies
+
+The game's scripts keep their attacks, their clips and their deaths. The mod takes over their steps.
+
+- **Way.** They go around obstacles and each other. The field of the walk boxes holds the distance to Jesse.
+- **Turns.** Two enemies attack at the same time on Normal (one, two and three by the setting). The others circle at 3 to
+  5 m and come when a turn is free.
+- **Warning.** Each attack shows itself for 0.4 s or more before it hits.
+- **Zombies** press on. **Strays and skeletons** keep 6 to 12 m away, step aside and shoot with a visible draw. **Spiders**
+  leap at the place where Jesse was. **Creepers** hiss, and going back stops them.
+- **Nobody is lost.** An enemy that has not been near Jesse for 15 s comes to a place in reach out of the frame. The story
+  waits for its death.
+- **Friends** fight in fixed scenes. Enemies of the fight keep out of their places.
+
+## The story
+
+- The mod starts at the node that switches the fighters on and ends at the one that switches them off. All dialogs of a
+  death, of a lost fight and of a tutorial run as today. Tutorials show the new keys.
+- Clocks and triggers of the bosses stay. A fight that asks for a place shows it.
+- A prompt within a fight stays a prompt in the first version.
+- With the mod off, or in a fight that it does not know, nothing changes.
+
+## The parts
+
+| Part | Place | Content |
+|---|---|---|
+| Body layers | chore engine | A clip or a pose of numbers on a group of bones over what plays, with weight, fade and speed |
+| Space | runtime | Rays, free room and heights over a grid of blocks, cut from the fixed meshes of a scene and kept on the disk |
+| Follow camera | runtime | The camera above as a part that any mod can use |
+| Control axes | player and runtime | Mouse travel, sticks, held keys and buttons for a mod, recorded in the route |
+| Rules | `mods/combat/packages/mcsm_combat_mod` | Fighters, hits, cooldown, shield, bow, jump, enemies |
+| Fights | `mods/combat/fights/*.yml` | One entry for each fight: weapons, enemies, camera, places, limits |
+| Screen | `mods/combat/packages/mcsm_combat_mod_screens` | Hearts, slots, aim, cooldown, warnings from outside the frame |
+
+The rules hold their state in the extension's part of a snapshot. They allocate nothing in a frame. Their time step is the
+game's. Chance comes from the session's seed.
+
+## Steps
+
+1. **Prototype: Ep202, the street of Beacon Town.** Three fights with strays and zombies, sword only, no jump attack at
+   first. It answers: do the steps look right, does the camera feel right, are the enemies a danger. The owner plays it.
+2. Shield, bow, jump and critical hit, in the same street.
+3. Prototype of Season One, by its facts.
+4. The other fights with a combat system in both seasons.
+5. The bosses, one after the other: snow golem, magma golem, the snowman, the rivals, the ghasts, the witch.
+6. Prompt fights that have a floor, enemies of their own and room for it become real fights. The list comes from the facts
+   and the owner decides on it.
+
+Each step ends with a build that the owner plays.
+
+## Checks
+
+- Unit tests of the rules: cooldown, critical hit, shield, turns, damage, end of a fight.
+- A driver that plays each fight by the new rules without a screen: it must win on Easy, and no fight may stay open.
+- Each fight played on and off, and the story's values compared afterwards.
+- A replay of a recording gives the same fight. A snapshot in a fight goes on the same.
+- The frame's time at 120 Hz, with and without the mod.
+- Films for the steps, the layers and the camera at walls, looked at in motion before the owner sees them.
+
+## Open points
+
+- The clips' feet at 4.3 m/s, the side of the strafes and the sword's hand while the trunk turns. Step 1 shows them.
+- The big ghast stands over a ring of 0.7 m. It may need a place of its own rules.
+- The game's walk boxes are flat. A jump onto a block is not part of the first version.
+- Two of Season One's fights have no walk boxes. The grid of blocks could give them a floor.
