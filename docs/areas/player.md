@@ -1164,7 +1164,8 @@ and would take a fast camera for a cut. The option has four parts:
   a cut to another camera and 50 ms at a cut within a camera (`RenderGate.hides`). The loops of water and fire that
   run already belong to no cut and hold nothing.
 - `mods/fixes/s1/scripts/CameraLens.lua` lets the focus of Season One go at once to a character who comes into a new
-  shot within the time that the game holds. The game looks for the focus after its hold and finds him in the frame.
+  shot or turns to the camera within the time that the game holds. The game looks for the focus after its hold, and a
+  frame after a cut within a camera, and finds him in focus.
 
 A recording holds the extra frames as frames of its own, thus a replay adds none. The header of a recording and a
 snapshot carry the option, and a replay takes it from there. A capture shows every frame and adds none.

@@ -257,8 +257,12 @@ void main() {
       '10.0625 false',
       '10.125 true',
     ]);
-    // It looks at once after a cut within the camera, and without the option.
-    expect(run('cut("cam_b", 11) look(11.0625)'), ['reset', '11.0625 true']);
+    // It looks a frame after a cut within the camera.
+    expect(run('cut("cam_b", 11) look(11.015625) look(11.0625)'), [
+      'reset',
+      '11.015625 false',
+      '11.0625 true',
+    ]);
     expect(run('quick = false cut("cam_c", 12) look(12.0625)'), [
       'reset',
       '12.0625 true',
