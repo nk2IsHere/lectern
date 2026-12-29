@@ -130,4 +130,19 @@ void main() {
     stays(g, f, 1.5, const []);
     expect(f.lens.now, closeTo(k.lens, 0.1));
   }, skip: skip);
+
+  test('a shake is on top of the camera for one frame alone', () {
+    final g = inFight(), f = fightOf(g)!, c = f.camera;
+    stays(g, f, 1, const []);
+    final at = f.view.world.$1, yaw = f.follow.yaw, y = f.follow.y;
+    c
+      ..shakeUp = 0.2
+      ..shakeTurn = 0.05;
+    g.tick(1 / 60);
+    expect(f.view.world.$1.y - at.y, closeTo(0.2, 0.01));
+    expect(f.follow.yaw, yaw);
+    expect(f.follow.y, closeTo(y, 0.01));
+    g.tick(1 / 60);
+    expect(f.view.world.$1.y, closeTo(at.y, 0.01));
+  }, skip: skip);
 }
