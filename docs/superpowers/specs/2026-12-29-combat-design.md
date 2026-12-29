@@ -86,8 +86,9 @@ attack at once and the pause between their attacks.
 
 ## The player
 
-- **Aim.** The camera's middle is the aim. A swing hits the nearest enemy within reach and 60 degrees of it. A gamepad gets
-  a light pull toward an enemy near the middle. No lock is needed. Q (the right stick pressed) locks one for those who
+- **Aim.** The camera's middle is the aim. The way of the blade decides who is hit, against bodies made 0.3 m wider. The
+  aim helps: Jesse turns up to 25 degrees more and steps up to 0.9 m to the enemy near the middle. A gamepad gets a light
+  pull toward it. The attacks of the enemies follow the same rule, so a step aside avoids them. No lock is needed. Q (the right stick pressed) locks one for those who
   want it.
 - **Legs and trunk.** The legs go where the keys point and the trunk where the player looks. Up to 60 degrees to the side
   the hips turn and the spine turns back. Beyond that Jesse walks backwards. So four clips are enough for all directions.
