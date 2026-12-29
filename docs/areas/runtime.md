@@ -309,6 +309,29 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `packages/mcsm_game/test/story_chapters_data_test.dart` checks the chapters against the save logs of the computer.
   - The log keeps the last 400 entries of each of the last eight playthroughs, with the numbers of the saves between
     them. As the game starts from an earlier save, the entries after that save go.
+- The mod Free Combat (`mods/combat`) comes with Lectern too and is off until the player turns it on. It plays fights by
+  Minecraft's rules, with free steps and a camera behind Jesse
+  ([design](../superpowers/specs/2026-12-29-combat-design.md)). It knows the three fights in the street of Ep202:
+  - `fights/rules.yml` has every value of the rules with its meaning, a season's or an episode's file only what it
+    changes. A part that nothing reads gets a note in the log. Reload Mods reads the files again.
+  - The Dart is compiled in (`packages/mcsm_combat_mod`). `Fight` moves Jesse, the enemies and the camera in each tick,
+    from the input that a recording holds. Its chance comes from the seed of the session, and its state is in the
+    snapshots. The scripts in `s2/scripts/` begin and end a fight with those of the game, which keep the health, the
+    death, the weapon and the dialogs. The table `FreeCombat` is between the two.
+  - The clips are the game's. A walking body plays the clip of a step on the legs, a swing on the trunk and a shield by
+    directions (`BodyLayers`, `ShieldArm`), with parts of the chore engine that only this mod adds (`BodyClip`,
+    `JointTurn` and `JointPose` in `engine_body.dart`). A swing turns the hips in its clip, so the trunk makes that turn
+    while the legs walk.
+  - The blade hits a body on its way between two frames (`MovingEdge`). A whole swing on the ground sweeps over all
+    before Jesse. The ground, the walls and the ways of the enemies come from `mcsm_space` 45 ticks after the start,
+    also on a slow computer, as a recording needs the same tick. Until then the game's walk boxes count.
+  - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
+    last of them, and the dialog that the game runs for a lost fight tells the fights apart.
+  - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that
+    the UI mod's screen binds for the mod, for the picture of the bow. The screen `fight` has the aim, the signs and the
+    hints (`packages/mcsm_combat_mod_screens`).
+  - A recording of a fight holds only as long as the files of the mod stay the same. The mod's tests in
+    `fight_data_test.dart` play the second fight, press each key once and look for each sound in the episode's banks.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
   agent does not have, which the frame places at the root (S1's tooltip label gives `ui_listButton_reference`'s node
   on `ui_tooltipDisplay_reference`) [INF].
