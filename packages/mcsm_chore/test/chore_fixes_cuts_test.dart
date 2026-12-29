@@ -103,6 +103,30 @@ void main() {
     expect(w.evalFloat(2.55), closeTo(0.8, 1e-3));
   });
 
+  test('a walk goes to its end when nothing else places the character', () {
+    ChoreData walks({required bool next}) {
+      final c = _chore([
+        _clip(
+          [sample(1.0, 1.0, 1), sample(2.05, 0.0, 1)],
+          [sample(1.05, 0.0), sample(2.05, 1.0)],
+        ),
+        if (next) _clip([sample(0.0, 0.0, 1), sample(2.05, 1.0, 1)]),
+      ]);
+      // Both clips move the character from a place of the scene.
+      for (final r in c.resources.skip(1)) {
+        r.targetedBlocking = c.resources[0].controls['absoluteNode'];
+      }
+      return c;
+    }
+
+    final alone = walks(next: false);
+    expect(settleAtCuts(alone), 0);
+    expect(alone.switches, contains(closeTo(2.05, 1e-6)));
+    final followed = walks(next: true);
+    expect(settleAtCuts(followed), 2);
+    expect(followed.switches, isNot(contains(closeTo(2.05, 1e-6))));
+  });
+
   test('a switch before the cut and one a tenth of a second after it stay', () {
     for (final t in [1.98, 2.11]) {
       final c = _chore([

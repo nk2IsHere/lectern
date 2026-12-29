@@ -27,9 +27,17 @@ int settleAtCuts(ChoreData chore) {
     // The jumps of a camera are the cuts.
     if (r.kind == ResourceKind.blocking && agent.startsWith('cam_')) continue;
     final cycles = _cyclesOf(r);
+    // The end of a clip that leaves its agent somewhere stays.
+    bool leaves(double cut, double t) =>
+        r.kind == ResourceKind.animation &&
+        r.targetedBlocking != null &&
+        _goesOn(r, cut, t) &&
+        !chore.resources.indexed.any(
+          (o) => o.$1 != i && agents[o.$1] == agents[i] && _givesPlace(o.$2, t),
+        );
     void settle(Control c, void Function(Control) put) {
       if (_noPicture.hasMatch(c.name)) return;
-      final done = _settled(c, cuts, cycles, stay, r.resLength);
+      final done = _settled(c, cuts, cycles, stay, r.resLength, leaves);
       if (done case (final keys, final n)?) {
         put(c.withKeys(keys));
         moved += n;
@@ -73,20 +81,44 @@ List<double> _cyclesOf(ResourceData r) {
   ];
 }
 
+/// Whether the clock of the clip [r] goes on between [cut] and [t].
+bool _goesOn(ResourceData r, double cut, double t) {
+  final c = r.controls[_clock]?.floats;
+  return c != null &&
+      (c.evalFloat(t) - c.evalFloat(cut)).abs() * r.resLength > _switch;
+}
+
+/// Whether [r] gives its agent a place of the scene just after the time [t].
+bool _givesPlace(ResourceData r, double t) {
+  if (!r.enabled) return false;
+  final gives = switch (r.kind) {
+    ResourceKind.animation => r.targetedBlocking != null,
+    ResourceKind.blocking || ResourceKind.pathBlocking => true,
+    _ => false,
+  };
+  return gives &&
+      (r.controls[_weight]?.floats?.evalFloat(t + _settledAfter) ?? 1) > 0.5;
+}
+
+/// The seconds after a switch at which what follows it counts in full.
+const _settledAfter = 0.02;
+
 /// Whether a clip's clock goes from [from] to its start or its end.
 bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
 
 /// The keys of [c] with the switches up to [cutReach] after each of [cuts] at
 /// the cut, and their number. Null without one. The times of those that stay go
 /// to [stay]. A place that changes as the clip starts its next cycle, at one of
-/// [cycles], stays, as the clip's own way leads there. The clip of [c] has the
-/// length [length].
+/// [cycles], stays, as the clip's own way leads there. So does the end of a clip
+/// that [leaves] its agent at another place than it would at the cut. The clip
+/// of [c] has the length [length].
 (List<Key<Object?>>, int)? _settled(
   Control c,
   List<double> cuts,
   List<double> cycles,
   List<double> stay,
   double length,
+  bool Function(double cut, double t) leaves,
 ) {
   final was = c.values;
   if (was.length < 2) return null;
@@ -108,7 +140,12 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
     final cyclic =
         was.valueAt(k) is Trs &&
         cycles.any((at) => (at - t).abs() <= _together);
-    if (cut == null || cyclic) {
+    final short =
+        cut != null &&
+        c.name == _weight &&
+        _same(was.valueAt(k), 0.0) &&
+        leaves(cut, t);
+    if (cut == null || cyclic || short) {
       stay.add(t);
       continue;
     }
