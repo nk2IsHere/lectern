@@ -119,8 +119,19 @@ class RenderGate {
   void begun(double dt) {
     if (lateSwitch == null) return;
     sameScene = true;
-    if (!drawn) waited += dt;
+    if (drawn) return;
+    waited += dt;
+    if (quick) _less(dt);
   }
+
+  /// Ends the bookkeeping of a frame of [dt] seconds. A quick hold lasts until a
+  /// time and not for some frames, so its frames count as they begin.
+  void passed(double dt) {
+    if (delay > 0) delay--;
+    if (!quick) _less(dt);
+  }
+
+  void _less(double dt) => delayTime = delayTime > dt ? delayTime - dt : 0;
 
   /// Goes on with a quick hold that would end in this frame until the last late
   /// switch. A chore can begin in the frame of the cut after the call for the
@@ -176,27 +187,23 @@ class RenderGate {
   /// The most frames of a hold that follow at once.
   static const mostQuick = 12;
 
-  /// The game seconds of the frames that followed at once and that the frames
-  /// after them have not given back yet ([givenBack]).
-  double ahead = 0;
+  /// The seconds of the frames that are a part of one that the player shows.
+  double _part = 0;
+  bool _parts = false;
 
-  /// How much shorter a frame of [dt] seconds is until the game's clock is back
-  /// at the time that passed.
-  double givenBack(double dt) => ahead < dt / 4 ? ahead : dt / 4;
-
-  /// The seconds for which the player shows a frame of [dt] seconds of the game,
-  /// 0 for one that another follows at once. The game's scripts take a fast
-  /// camera for a cut by the average of these, and look for the focus and the
-  /// lights of the characters anew then.
-  double shown(double dt) {
+  /// The seconds for which the player shows the frame that ends with one of [dt]
+  /// seconds of the game, 0 for a part of it. A frame up to a cut ([toCut]) and
+  /// those that follow at once are parts, until they are nearly as long as the
+  /// [usual] one. The game's scripts take a fast camera for a cut by the average
+  /// of these, and look for the focus and the lights of the characters anew.
+  double shown(double dt, {required bool toCut, required double usual}) {
     if (lateSwitch == null) return dt;
-    if (dt < quickStep * 1.5) {
-      ahead += dt;
-      return 0;
-    }
-    final full = ahead * 3 < dt ? dt + ahead : dt * 4 / 3;
-    ahead -= full - dt;
-    return full;
+    _part += dt;
+    _parts = (_parts || toCut) && _part < usual * 0.9;
+    if (_parts || dt < quickStep * 1.5) return 0;
+    final all = _part;
+    _part = 0;
+    return all;
   }
 
   /// `RenderIsRendering` is false: this frame's draw is skipped.

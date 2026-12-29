@@ -250,9 +250,7 @@ extension GameSessionState on GameSession {
         ..quick = r.boolean()
         ..sameScene = r.boolean()
         ..waited = r.f64()
-        ..asked = r.int_()
-        // Some milliseconds at most, which no snapshot holds.
-        ..ahead = 0;
+        ..asked = r.int_();
     }
     r.listInto(animations, r.ref<Controller>);
     r.setInto(_missingChores, r.str);

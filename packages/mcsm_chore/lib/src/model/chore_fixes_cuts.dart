@@ -1,12 +1,14 @@
 part of 'chore_fixes.dart';
 
 // alloc-cold: a chore's load with the mod.
-/// Lets every switch of [chore] up to [cutReach] after a cut happen at the cut:
-/// an agent that shows, a clip that starts to count, a light that changes. The
-/// game shows the last frame of the shot before for four frames, which hide
+/// Lets every switch of [chore] up to [cutReach] after a cut happen [afterCut]
+/// it, and one within half a frame of the game [soonAfterCut]: an agent that
+/// shows, a clip that starts to count, a light that changes.
+/// The game shows the last frame of the shot before for four frames, which hide
 /// most of them. A shot that shows at once has them from its first frame
 /// (docs/quirks/Q-render-camera-cut-holds.md). The times of all switches that
-/// stay go to [ChoreData.switches]. Returns the number of those that moved.
+/// stay go to [ChoreData.switches] and those of the cuts to [ChoreData.cuts].
+/// Returns the number of the switches that moved.
 int settleAtCuts(ChoreData chore) {
   final cuts = [..._cutsOf(chore), ..._cutsBetween(chore)];
   // A chore with a camera begins with a cut.
@@ -51,7 +53,9 @@ int settleAtCuts(ChoreData chore) {
       settle(t, (c) => r.targetedBlocking = c);
     }
   }
-  chore.switches = Float64List.fromList(stay..sort());
+  chore
+    ..switches = Float64List.fromList(stay..sort())
+    ..cuts = Float64List.fromList(cuts);
   return moved;
 }
 
@@ -106,8 +110,8 @@ const _settledAfter = 0.02;
 /// Whether a clip's clock goes from [from] to its start or its end.
 bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
 
-/// The keys of [c] with the switches up to [cutReach] after each of [cuts] at
-/// the cut, and their number. Null without one. The times of those that stay go
+/// The keys of [c] with the switches up to [cutReach] after each of [cuts]
+/// [afterCut] it, and their number. Null without one. The times of those that stay go
 /// to [stay]. A place that changes as the clip starts its next cycle, at one of
 /// [cycles], stays, as the clip's own way leads there. So does the end of a clip
 /// that [leaves] its agent at another place than it would at the cut. The clip
@@ -137,6 +141,8 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
         was.timeAt(k - 1) >= cut - _switch &&
         _leaps(c, k, length);
     if (!fades && !leaps && !_switches(c, k)) continue;
+    // One of the next shot holds the end of this one for nothing.
+    if (cuts.any((at) => (t - at).abs() <= keyGapEpsilon)) continue;
     final cyclic =
         was.valueAt(k) is Trs &&
         cycles.any((at) => (at - t).abs() <= _together);
@@ -179,13 +185,12 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
         last.tangent != 1 &&
         k + 1 < was.length &&
         !_same(was.valueAt(k), was.valueAt(k + 1));
+    // The first frame of a shot begins half a frame after the cut on average.
+    final at = cut + (t - cut < 1 / 120 ? soonAfterCut : afterCut);
     keys.replaceRange(first, k + 1, [
       // A track without a key before has the value of its first one until then.
-      if (first == 0 || was.tangentAt(first - 1) != 1) Key(cut, before!, 1),
-      if (goesOn)
-        Key(cut, last.value, 1)
-      else
-        Key(cut, last.value, last.tangent),
+      if (first == 0 || was.tangentAt(first - 1) != 1) Key(at, before!, 1),
+      if (goesOn) Key(at, last.value, 1) else Key(at, last.value, last.tangent),
       if (goesOn) last,
     ]);
     moved++;

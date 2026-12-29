@@ -666,8 +666,12 @@ class ChoreData {
 
   /// The times of the switches that [settleAtCuts] left where they are, from
   /// the first. Empty without quick cuts.
-  Float64List switches = _noSwitches;
-  static final _noSwitches = Float64List(0);
+  Float64List switches = _noTimes;
+
+  /// The times at which the shot changes, from the first. Empty without quick
+  /// cuts.
+  Float64List cuts = _noTimes;
+  static final _noTimes = Float64List(0);
 
   /// The chore whose resource embeds this one (null for a file's root).
   ChoreData? owner;

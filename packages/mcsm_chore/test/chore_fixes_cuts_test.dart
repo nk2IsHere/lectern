@@ -56,17 +56,27 @@ List<(double, Object?, int)> _keys(ChoreData c, String track, [int r = 1]) => [
     (double.parse(k.time.toStringAsFixed(4)), k.value, k.tangent),
 ];
 
+/// The time at which the switches after the cut at 2 s happen.
+const _at2 = 2 + afterCut;
+
 void main() {
-  test('a switch soon after a cut happens at the cut', () {
+  test('a switch soon after a cut happens just after the cut', () {
     // A step, then a pair of keys within a ten-thousandth of a second.
     final c = _chore([
       _clip([sample(0.0, 1.0, 1), sample(2.04, 0.0, 1)]),
       _clip([sample(0.0, 0.0), sample(2.0499, 0.0), sample(2.05, 1.0)]),
     ]);
     expect(settleAtCuts(c), 2);
-    expect(_keys(c, 'contribution'), [(0, 1.0, 1), (2, 0.0, 1)]);
+    expect(_keys(c, 'contribution'), [(0, 1.0, 1), (_at2, 0.0, 1)]);
+    // The game's first frame of the shot mostly has one that comes sooner.
+    final soon = _chore([
+      _clip([sample(0.0, 1.0, 1), sample(2.005, 0.0, 1)]),
+    ]);
+    expect(settleAtCuts(soon), 1);
+    final early = soon.resources[1].controls['contribution']!.floats!;
+    expect([early.evalFloat(2), early.evalFloat(2 + onCut)], [1, 0]);
     final w = c.resources[2].controls['contribution']!.floats!;
-    expect([w.evalFloat(1.999), w.evalFloat(2), w.evalFloat(3)], [0, 1, 1]);
+    expect([w.evalFloat(2), w.evalFloat(_at2), w.evalFloat(3)], [0, 1, 1]);
     expect(c.switches, isEmpty);
   });
 
@@ -79,13 +89,13 @@ void main() {
     final w = c.resources[1].controls['contribution']!.floats!;
     expect(
       [
-        for (final t in [0.0, 1.0, 1.999]) w.evalFloat(t),
+        for (final t in [0.0, 1.0, 2.0]) w.evalFloat(t),
       ],
       [0, 0, 0],
     );
     expect(
       [
-        for (final t in [2.0, 2.02, 3.0, 5.0]) w.evalFloat(t),
+        for (final t in [_at2, 2.02, 3.0, 5.0]) w.evalFloat(t),
       ],
       [1, 1, 1, 1],
     );
@@ -98,7 +108,7 @@ void main() {
     expect(settleAtCuts(c), 1);
     final w = c.resources[1].controls['contribution']!.floats!;
     expect(w.evalFloat(1.9), closeTo(0.2, 1e-6));
-    expect(w.evalFloat(2), closeTo(0.6, 1e-6));
+    expect(w.evalFloat(_at2), closeTo(0.6, 1e-6));
     expect(w.evalFloat(2.05), closeTo(0.6, 1e-6));
     expect(w.evalFloat(2.55), closeTo(0.8, 1e-3));
   });
@@ -154,7 +164,7 @@ void main() {
     final t = c.resources[1].controls['Time']!.floats!;
     expect(t.evalFloat(1), closeTo(0.2439, 1e-3));
     expect(t.evalFloat(1.999), closeTo(0.4876, 1e-3));
-    expect(t.evalFloat(2), closeTo(0.9, 1e-6));
+    expect(t.evalFloat(_at2), closeTo(0.9, 1e-6));
   });
 
   test(
@@ -173,7 +183,7 @@ void main() {
       expect(settleAtCuts(c), 1);
       final clock = c.resources[1].controls['Time']!.floats!;
       expect(clock.evalFloat(1.999), closeTo(0.5, 1e-3));
-      expect(clock.evalFloat(2), closeTo(0.2, 1e-3));
+      expect(clock.evalFloat(_at2), closeTo(0.2, 1e-3));
       expect(clock.evalFloat(5), closeTo(0.4, 1e-3));
       // A clip that runs backwards for longer keeps its way.
       final slow = c.resources[2].controls['Time']!.floats!;
@@ -249,7 +259,7 @@ void main() {
     ]);
     expect(settleAtCuts(c), 1);
     final w = c.resources[1].controls['contribution']!.floats!;
-    expect([w.evalFloat(1.99), w.evalFloat(2)], [0, 1]);
+    expect([w.evalFloat(2), w.evalFloat(_at2)], [0, 1]);
     expect(_keys(c, 'contribution', 2), hasLength(3));
   });
 
@@ -278,7 +288,9 @@ void main() {
     final with_ = c(true), without = c(false);
     expect((settleAtCuts(with_), settleAtCuts(without)), (1, 0));
     final weight = with_.resources[1].controls['contribution']!.floats!;
-    expect([weight.evalFloat(0), weight.evalFloat(1)], [1, 1]);
+    // The frame that begins the shot still has the game's own state.
+    expect([weight.evalFloat(0), weight.evalFloat(afterCut)], [0, 1]);
+    expect(with_.cuts, [0]);
   });
 
   test('sounds and the interface stay', () {

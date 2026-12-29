@@ -1146,21 +1146,25 @@ need them to find the cut and to switch the lights, and they hide what changes l
 time at a rate above 60 frames a second, which is about 83 ms at 120 with the frames of the lights.
 
 With the option Quick Cuts of Original Game Fixes, off by default, the player runs these frames in the frame of the cut
-(`QuickCuts.follow`, called by `SimHost.tick`), each 1 ms long. It stops after 12 ms of work and goes on in the next
-frame. The frames after the cut are up to a quarter shorter until the game's clock is back in time. A sound at a cut can
-come up to 5 ms before its frame, and the bridge runs after each of these frames. `GetAverageFrameTime` leaves these
-frames out (`RenderGate.shown`). The game's CameraCutDetector.lua divides the way of the camera by it, and would take a
-fast camera for a cut, turn the lights of the characters and look for a new focus. The option has three parts:
+(`QuickCuts`, called by `SimHost.tick`). A frame with a cut runs up to 0.3 ms after the cut first. The game's scripts
+look for the focus and the lights of the characters in that frame, and see the characters as in the game. The held
+frames share the rest of its time, at least 1 ms each. They stop after 12 ms of work and go on in the next frame. The
+frames after the cut are up to a quarter shorter until the game's clock is back in time, 2 ms as a rule. A sound at a
+cut can come up to a frame before it, and the bridge runs after each of these frames. `GetAverageFrameTime` counts them
+as the one frame that shows (`RenderGate.shown`). The game's CameraCutDetector.lua divides the way of the camera by it,
+and would take a fast camera for a cut. The option has four parts:
 
 - `RenderGate.quick` lets a hold count frames alone, two at most, when the scene stays the same. A hold at a change of
   the scene lasts as in the game. The same goes for a hold that no camera cut asks for. A cut asks for four frames and
   the end of a chore's camera for one, while a step through a door asks for three and the end of a scene for ten.
-- `settleAtCuts` ([runtime](runtime.md)) sets the switches of a chore up to 0.1 s after a cut on the cut.
+- `settleAtCuts` ([runtime](runtime.md)) sets the switches of a chore up to 0.1 s after a cut just after the cut.
 - `ChoreData.switches` has the times of those that stay. The frame is held until the last one in the chores that have
   the camera, in their inner chores (`GameSessionCuts` in `session_wiring.dart`) and in each chore that begins with
   the cut, such as the one of a group of agents. It is never held for longer than the game's own hold hides, 83 ms at
   a cut to another camera and 50 ms at a cut within a camera (`RenderGate.hides`). The loops of water and fire that
   run already belong to no cut and hold nothing.
+- `mods/fixes/s1/scripts/CameraLens.lua` lets the focus of Season One go at once to a character who comes into a new
+  shot within the time that the game holds. The game looks for the focus after its hold and finds him in the frame.
 
 A recording holds the extra frames as frames of its own, thus a replay adds none. The header of a recording and a
 snapshot carry the option, and a replay takes it from there. A capture shows every frame and adds none.

@@ -339,6 +339,52 @@ void main() {
     expect(waits(4.0675), 0);
   }, skip: skip(['ep108_male']));
 
+  test('a frame with a cut runs up to the cut first', () {
+    PlayerMods.root = player.path;
+    final g =
+        GameSession(
+            slice('ep102_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 60,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
+    g.bootDebugEntry(g.bootEpisodeSet, 'NetherTransition', null);
+    while (g.runtime.time < 1) {
+      g.tick();
+    }
+    for (final i in [...g.runtime.engine.playing]) {
+      i.controller.kill();
+    }
+    // The camera jumps at 0.8014, 1.3968 and 2.2876 s. Jesse turns away from it
+    // 21 ms after the second one, and the game looks for the focus before that.
+    g.lua.sm.doString('''
+      local shot = ChorePlay("env_theNetherTransition_bg_weaponSelect_2.chore", 9900)
+      ControllerSetTime(shot, 0.7)
+    ''');
+    final shot = g.runtime.engine.playing.firstWhere(
+      (c) => c.data.name == 'env_theNetherTransition_bg_weaponSelect_2.chore',
+    );
+    final cuts = QuickCuts(g)..budget = double.infinity;
+    final onIt = <double>[];
+    while (shot.controller.time < 2.4) {
+      final start = g.clock;
+      g.tick(cuts.frame(1 / 60));
+      onIt.addAll([
+        for (final cut in shot.data.cuts)
+          if (shot.controller.time - cut case final after
+              when after >= 0 && after < 1 / 60)
+            after,
+      ]);
+      cuts.follow(() {});
+      expect(g.clock - start, closeTo(1 / 60, 0.0035));
+    }
+    expect(onIt, hasLength(3));
+    expect(onIt, everyElement(inExclusiveRange(soonAfterCut, afterCut)));
+    expect(g.averageFrameTime, closeTo(1 / 60, 1e-4));
+  }, skip: skip(['ep102_male']));
+
   test('a quick cut waits for a switch of an inner chore that hardly runs', () {
     PlayerMods.root = player.path;
     final g =

@@ -13,6 +13,13 @@ part 'chore_fixes_cuts.dart';
 /// The longest time, in seconds, between a cut and the keys that belong to it.
 const cutReach = 0.1;
 
+/// The seconds after a cut at which its switches happen with quick cuts. The
+/// game's scripts look for the focus and the lights of the characters in the
+/// frame that begins a shot, [onCut] after it, and see the same characters as in
+/// the game then. A chore that starts at the cut or jumps there is on it for its
+/// first frame, without the switches of [soonAfterCut].
+const soonAfterCut = 1.5e-4, onCut = 3e-4, afterCut = 5e-4;
+
 /// The longest time, in seconds, in which an agent without a place keeps the
 /// one before it.
 const gapReach = 0.3;

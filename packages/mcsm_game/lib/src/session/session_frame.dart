@@ -144,7 +144,12 @@ extension GameSessionFrame on GameSession {
     if (frame == 3) slice.warm = true;
     clock = f32(clock + dt);
     extensions.tickStarted(this);
-    final seconds = render.shown(dt);
+    final left = dt - toNextCut(dt);
+    final seconds = render.shown(
+      dt,
+      toCut: left >= 0 && left < afterCut,
+      usual: averageFrameTime,
+    );
     if (seconds > 0) {
       _frameTimes.add(seconds);
       if (_frameTimes.length > 64) _frameTimes.removeAt(0);
@@ -350,10 +355,7 @@ extension GameSessionFrame on GameSession {
     screenOverlays
       ..render(dt)
       ..afterRender(rendered: render.drawn);
-    if (render.delay > 0) render.delay--;
-    if (render.delayTime > 0) {
-      render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
-    }
+    render.passed(dt);
     idlePins?.afterTick(this);
     // Scene preloads' end callbacks run here, the frame they were asked in
     // (the reference's ruling: the exe's end follows its load speed).

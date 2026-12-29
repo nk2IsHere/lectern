@@ -334,6 +334,56 @@ extension GameSessionCuts on GameSession {
     render.lateSwitch = slice.quickCuts ? _lateSwitch : null;
   }
 
+  /// The game seconds until the next cut within [within] seconds of the playing
+  /// chores that have the camera, and of those that they nest
+  /// ([ChoreData.cuts]). Infinity without one and without quick cuts.
+  double toNextCut(double within) {
+    var least = double.infinity;
+    if (!slice.quickCuts) return least;
+    for (final i in runtime.engine.playing) {
+      final now = i.controller.time;
+      final cut = _cutIn(i, now, now + within, within);
+      if (cut < least && _hasCamera(i)) least = cut;
+    }
+    return least;
+  }
+
+  // alloc-cold: at a camera cut with quick cuts.
+  bool _hasCamera(ChoreInst i) {
+    final scene = scenes.bottomScene?.name.toLowerCase();
+    return scene != null && GameSession._bindsAgent(i, scene, 0);
+  }
+
+  /// The seconds until the next cut of [i] or of a chore that it nests, whose
+  /// clock goes from [now] to [end] in [time] seconds.
+  static double _cutIn(ChoreInst i, double now, double end, double time) {
+    var least = double.infinity;
+    if (end <= now) return least;
+    final cuts = i.data.cuts;
+    for (var k = 0; k < cuts.length && cuts[k] <= end; k++) {
+      // The chore begins with the cut at 0.
+      if (cuts[k] <= now || cuts[k] == 0) continue;
+      least = time * (cuts[k] - now) / (end - now);
+      break;
+    }
+    final agents = i.agents;
+    for (var a = 0; a < agents.length; a++) {
+      final bindings = agents[a].bindings;
+      for (var b = 0; b < bindings.length; b++) {
+        final n = bindings[b].nested;
+        if (n == null) continue;
+        final weight = bindings[b].contributionCurve;
+        if ((weight?.evalFloat(now) ?? 1) <= 0) continue;
+        final clock = bindings[b].timeCurve, length = n.controller.length;
+        final from = clock == null ? now : clock.evalFloat(now) * length;
+        final to = clock == null ? end : clock.evalFloat(end) * length;
+        final cut = _cutIn(n, from, to, time);
+        if (cut < least) least = cut;
+      }
+    }
+    return least;
+  }
+
   // alloc-cold: at a camera cut with quick cuts.
   /// The game seconds until the last switch up to [within] seconds from now of
   /// the playing chores that have the camera or began with the cut, and of
