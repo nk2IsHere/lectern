@@ -144,8 +144,9 @@ extension GameSessionFrame on GameSession {
     if (frame == 3) slice.warm = true;
     clock = f32(clock + dt);
     extensions.tickStarted(this);
-    if (dt > 0) {
-      _frameTimes.add(dt);
+    final seconds = render.shown(dt);
+    if (seconds > 0) {
+      _frameTimes.add(seconds);
       if (_frameTimes.length > 64) _frameTimes.removeAt(0);
     }
     _step('controllers');

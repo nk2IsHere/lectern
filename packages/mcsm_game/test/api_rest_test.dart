@@ -95,6 +95,9 @@ void main() {
       s.render.lateSwitch = (_) => late;
       f.tick();
       expect(held(f.tick), 2);
+      for (var i = 0; i < 64; i++) {
+        f.tick();
+      }
       // The player runs the hold in the frame of the cut.
       final cuts = QuickCuts(s)..budget = double.infinity;
       final from = s.clock;
@@ -108,12 +111,16 @@ void main() {
       );
       expect(between, 2);
       expect(s.clock - from, closeTo(1 / 120 + 2 * RenderGate.quickStep, 1e-5));
+      // The scripts see the average of the frames that show, and no cut in a
+      // fast camera.
+      expect(s.averageFrameTime, closeTo(1 / 120, 1e-9));
       // The next frames give the time back.
-      var next = 0.0;
+      final cut = s.clock;
       for (var i = 0; i < 8; i++) {
-        next += cuts.frame(1 / 120);
+        s.tick(cuts.frame(1 / 120));
+        expect(s.averageFrameTime, closeTo(1 / 120, 1e-9));
       }
-      expect(next, closeTo(8 / 120 - 2 * RenderGate.quickStep, 1e-9));
+      expect(s.clock - cut, closeTo(8 / 120 - 2 * RenderGate.quickStep, 1e-5));
       // A switch that comes late holds the frame until then.
       late = 0.03;
       f.tick();

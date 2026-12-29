@@ -663,7 +663,8 @@ class GameSession implements SceneHooks {
   /// (an experiment's before: what the releases cost later switches).
   static final free = Platform.environment['MCSM_FREE'] != 'off';
 
-  /// `GetAverageFrameTime`: the last 64 positive frame dts.
+  /// `GetAverageFrameTime`: the last 64 positive frame dts, as shown
+  /// ([RenderGate.shown]).
   final _frameTimes = <double>[];
   double get averageFrameTime {
     // A loop in reduce's order (perf: its closure and a boxed sum per frame

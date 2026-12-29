@@ -176,6 +176,29 @@ class RenderGate {
   /// The most frames of a hold that follow at once.
   static const mostQuick = 12;
 
+  /// The game seconds of the frames that followed at once and that the frames
+  /// after them have not given back yet ([givenBack]).
+  double ahead = 0;
+
+  /// How much shorter a frame of [dt] seconds is until the game's clock is back
+  /// at the time that passed.
+  double givenBack(double dt) => ahead < dt / 4 ? ahead : dt / 4;
+
+  /// The seconds for which the player shows a frame of [dt] seconds of the game,
+  /// 0 for one that another follows at once. The game's scripts take a fast
+  /// camera for a cut by the average of these, and look for the focus and the
+  /// lights of the characters anew then.
+  double shown(double dt) {
+    if (lateSwitch == null) return dt;
+    if (dt < quickStep * 1.5) {
+      ahead += dt;
+      return 0;
+    }
+    final full = ahead * 3 < dt ? dt + ahead : dt * 4 / 3;
+    ahead -= full - dt;
+    return full;
+  }
+
   /// `RenderIsRendering` is false: this frame's draw is skipped.
   bool get held => delay > 0 || delayTime > 1e-4;
 
