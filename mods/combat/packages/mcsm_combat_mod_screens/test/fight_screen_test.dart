@@ -192,6 +192,7 @@ void main() {
       final text = hintText(key, (a) => '<$a>');
       expect(text, isNotNull, reason: key);
       if (value.isNotEmpty) expect(text, contains('<$value>'));
+      expect(hintText(key, (_) => 'Right Click')!.length, lessThan(57));
     }
     expect(hintText('other', (_) => ''), isNull);
   });
