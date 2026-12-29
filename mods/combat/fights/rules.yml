@@ -17,13 +17,15 @@ steps:
   stand: 50           # standing, the feet come after a turn of the trunk by more than this
   # The clips of the steps. `at` is the speed for which a clip counts alone. In one cycle the clip goes on by `stride`, and
   # at the share `middle` of the cycle the left foot stands under the body. The hips lean to the way by `lean`. The arms can
-  # come from another clip.
+  # come from another clip. One with `turned` runs from its end to its start.
   clips:
-    - {clip: skM1_jesseHoldSwordReady_walkForward, at: 2.2, stride: 1.036, cycle: 0.46667, middle: 0.18}
-    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, lean: 9, arms: skM1_jesseHoldSwordReady_walkForward}
-    - {clip: skM1_jesse_runHoldSword, at: 5.6, stride: 3.6, cycle: 0.6, middle: 0.31, lean: 9}
-    - {clip: skM1_jesseHoldSwordReady_walkBack, back: true, at: 1.6, stride: 1.039, cycle: 0.63333, middle: 0.87}
-    - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, lean: 12, arms: skM1_jesseHoldSwordReady_walkBack}
+    - {clip: skM1_jesseHoldSwordReady_walkForward, at: 1.6, stride: 1.014, cycle: 0.46667, middle: 0.3}
+    - {clip: skM1_minecraftGM_walk, at: 2.4, stride: 1.44, cycle: 0.8, middle: 0.8, arms: skM1_jesseHoldSwordReady_walkForward}
+    - {clip: skM1_minecraftGM_jog, at: 4.3, stride: 2.958, cycle: 0.6, middle: 0.12, lean: 9, arms: skM1_jesseHoldSwordReady_walkForward}
+    - {clip: skM1_jesse_runHoldSword, at: 5.6, stride: 3.06, cycle: 0.6, middle: 0.32, lean: 9}
+    - {clip: skM1_jesseHoldSwordReady_walkBack, back: true, at: 1.6, stride: 1.008, cycle: 0.63333, middle: 0.77}
+    - {clip: skM1_minecraftGM_walk, back: true, turned: true, at: 2.4, stride: 1.188, cycle: 0.8, middle: 0.82, arms: skM1_jesseHoldSwordReady_walkBack}
+    - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.825, cycle: 0.58333, cycles: 2, middle: 0.95, lean: 12, arms: skM1_jesseHoldSwordReady_walkBack}
 
 # The sword. A swing at the share t of the cooldown does `least + (1 - least) t²` of its harm, and a whole one takes one
 # point of an enemy's health. The blade hits the bodies on its way.

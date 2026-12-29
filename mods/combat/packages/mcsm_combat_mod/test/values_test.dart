@@ -31,7 +31,7 @@ void main() {
 ''');
     expect((v.scene, v.cameraAgent), ('adv_x', 'cam_combat'));
     expect((v.steps.walk, v.steps.sprint), (3, 5.6));
-    expect(v.steps.clips, hasLength(5));
+    expect(v.steps.clips, hasLength(rules().steps.clips.length));
     expect(v.camera.usual.distance, 9);
     expect(v.camera.usual.height, rules().camera.usual.height);
     expect(v.look.up, closeTo(35 * math.pi / 180, 1e-9));
