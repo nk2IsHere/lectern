@@ -16,6 +16,7 @@ import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dice.dart';
+import 'director.dart';
 import 'effects.dart';
 import 'feet.dart';
 import 'fight_camera.dart';
@@ -30,6 +31,7 @@ import 'lens.dart';
 import 'names.dart';
 import 'options.dart';
 import 'part_chores.dart';
+import 'pretend.dart' show Act;
 import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
@@ -49,6 +51,12 @@ abstract interface class FightTells {
 
   /// An enemy begins its attack.
   void attacks(Foe foe);
+
+  /// An enemy begins an attack that it breaks off.
+  void feints(Foe foe);
+
+  /// An enemy is open after a parry.
+  void opens(Foe foe);
 
   /// The blow of an enemy got to the player.
   void reached(Foe foe);
@@ -101,7 +109,8 @@ final class Fight {
     );
     eyes
       ..foes = foes
-      ..pause = setting.pause;
+      ..pause = setting.pause
+      ..windup = setting.windup;
   }
 
   final FightValues values;
@@ -138,6 +147,7 @@ final class Fight {
   final Stamina stamina;
   late final attack = Attack(this);
   late final _arrivals = Arrivals(this);
+  late final director = Director(this);
   late final impact = Impact(this, _seed);
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
@@ -500,7 +510,7 @@ final class Fight {
     ground.lead(x, y, z);
     eyes.arc.update(dt, foes, x, z);
     _wave(dt);
-    _turns();
+    director.update(dt);
     var fell = false;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
@@ -510,13 +520,23 @@ final class Fight {
         if (f.dying < 0) fell = true;
         continue;
       }
+      if (f.pretence.begins) _pretends(f);
       f
         ..update(dt, eyes)
         ..write();
       if (f.begins) tells.attacks(f);
+      if (f.opens) tells.opens(f);
       if (f.reaches) _reached(f);
     }
     if (fell) _forget();
+  }
+
+  // alloc-cold: once per act
+  /// The enemy [f] begins to pretend something that one sees or hears.
+  void _pretends(Foe f) {
+    final p = f.pretence..begins = false;
+    if (p.act == Act.feint) return tells.feints(f);
+    impact.says(p.values.voices, math.max(0.15, 1 - f.away / 12));
   }
 
   /// The blow of [f] got to the player or to the shield.
@@ -600,30 +620,6 @@ final class Fight {
     if (_clear < 1.2) return;
     _clear = -1;
     tells.cleared();
-  }
-
-  /// Gives a free turn. The first one goes to the one that waited the longest,
-  /// and more of them go to those whom the player does not see or watch.
-  void _turns() {
-    if (stage.isOver) return;
-    var taken = 0;
-    for (var i = 0; i < foes.length; i++) {
-      if (foes[i].alive && foes[i].turn) taken++;
-    }
-    if (taken >= setting.turns) return;
-    if (taken > 0 && eyes.sinceAttack < setting.gap) return;
-    Foe? next;
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      if (!f.ready || f.row > 0 || !f.mayBegin(eyes)) continue;
-      if (taken > 0 && !f.eager) continue;
-      if (next == null ||
-          f.eager && !next.eager ||
-          f.eager == next.eager && f.waited > next.waited) {
-        next = f;
-      }
-    }
-    next?.takeTurn(eyes);
   }
 
   /// Whether an enemy can harm the player now.
@@ -813,6 +809,7 @@ final class Fight {
     eyes.crowd.snapWrite(w);
     eyes.arc.snapWrite(w);
     eyes.dice.snapWrite(w);
+    director.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
     camera.snapWrite(w);
@@ -870,6 +867,7 @@ final class Fight {
     eyes.crowd.snapRead(r);
     eyes.arc.snapRead(r);
     eyes.dice.snapRead(r);
+    director.snapRead(r);
     _restored = true;
     gait.snapRead(r);
     body.snapRead(r);

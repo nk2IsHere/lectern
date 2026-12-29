@@ -80,6 +80,12 @@ void main() {
     }
     // Everybody looked at Jesse, and nobody keeps a clip of the fight.
     expect(watch.longestOff, lessThan(0.4));
+    // Two attack at once and one of them from outside the frame, those before
+    // Jesse are served, and the others are never still.
+    expect(watch.turns, 2);
+    expect(watch.hidden, lessThan(2));
+    expect(watch.longestIgnored, lessThan(1));
+    expect(watch.longestStill, lessThan(3));
     expect(layersOf(a), isEmpty);
     bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
     for (final s in a.scenes.active) {

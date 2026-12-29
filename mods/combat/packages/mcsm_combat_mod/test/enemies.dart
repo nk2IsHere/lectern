@@ -13,7 +13,44 @@ final class EnemyWatch {
   /// degrees past the player.
   double longestOff = 0;
 
+  /// The longest time for which one stood before the player without a turn of
+  /// any of those there, and for which one within 5 m stood without a movement.
+  double longestIgnored = 0, longestStill = 0;
+
+  /// The most who had a turn at once, and the most of those outside the frame.
+  int turns = 0, hidden = 0;
+  double _ignored = 0;
+  final _still = <GameAgent, double>{};
+  final _hands = <GameAgent, (double, double)>{};
+
   void see(Fight f, double dt) {
+    final d = f.director;
+    var given = 0, outside = 0, before = 0, served = false;
+    for (final o in f.foes) {
+      if (!o.alive) continue;
+      if (o.turn) given++;
+      if (o.turn && !d.sees(o)) outside++;
+      if (d.isBefore(o)) {
+        if (o.turn) served = true;
+        if (o.stagger <= 0 && !o.push.on) before++;
+      }
+      // A body that goes, turns, strikes or pretends something is no still one.
+      final (x, z) = _hands[o.agent] ?? (o.x, o.z);
+      final went = math.sqrt((o.x - x) * (o.x - x) + (o.z - z) * (o.z - z));
+      _hands[o.agent] = (o.x, o.z);
+      final still =
+          o.away < 5 &&
+          went / dt < 0.12 &&
+          o.striking < 0 &&
+          o.stagger <= 0 &&
+          (o.pretence.act == Act.none || o.pretence.act == Act.groan);
+      final t = _still[o.agent] = still ? (_still[o.agent] ?? 0) + dt : 0;
+      longestStill = math.max(longestStill, t);
+    }
+    turns = math.max(turns, given);
+    hidden = math.max(hidden, outside);
+    _ignored = before > 0 && !served ? _ignored + dt : 0;
+    longestIgnored = math.max(longestIgnored, _ignored);
     for (final o in f.foes) {
       if (!o.alive) continue;
       final to = math.atan2(f.x - o.x, f.z - o.z);

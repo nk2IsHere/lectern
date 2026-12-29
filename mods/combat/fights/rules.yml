@@ -191,8 +191,11 @@ hurt:
 
 # The kinds of enemies by the function of the game that starts them. The game's own scripts have their attacks, whose times
 # are those of the chore: `length` is the time that counts, from `strike` to `strike_end` the arm hits, and `rate` is the
-# speed, so that each attack shows itself for 0.4 s or more before it hits. Until `follow` the enemy turns to Jesse, and
-# then a step aside is enough. `again` is the time from a miss or a shot to the next attack and `goes_on` that from a hit.
+# speed after the wind-up, whose time the difficulty has. Until `follow` the enemy turns to Jesse, and then a step aside is
+# enough. `again` is the time from a miss or a shot to the next attack and `goes_on` that from a hit.
+# While others attack an enemy pretends: it circles, comes nearer and goes back, and every few seconds, `from` to `to`, it
+# makes some quick steps, leans in, begins an attack that it breaks off out of reach, or lets its voice be heard. This has
+# no sign on the screen. `stumble` is the chore of its body as it is open after a parry.
 enemies:
   CombatZombie_Enabled:
     manner: press
@@ -200,7 +203,29 @@ enemies:
     begin: 2          # it begins an attack at this distance, in the step
     near: 0.95        # and comes on to this one
     from: 2.4         # it goes around Jesse between these distances while another one attacks
-    to: 3.4
+    to: 3.6
+    # They wait in rows on an arc around Jesse, the rows this far behind each other and with this distance between two places.
+    rows: true
+    apart: 1.7
+    between: 1.7
+    arc: 190
+    paces: 0.12
+    pretend:
+      from: 1.5
+      to: 3
+      circles: 0.45   # the speed around Jesse
+      sways: 0.2      # the way nearer and back all the time
+      aside: 1.1      # the quick steps, and those of a lean
+      lean: 0.6
+      chore: skM1_zombie_combat_attack.chore
+      feint: 0.3      # the seconds of the chore that a broken attack plays, at this speed, and no nearer than this
+      rate: 0.6
+      away: 2.4
+      voices:
+        - any: [Mobs/Zombies/vox_zomb_L_moan_2, Mobs/Zombies/vox_zomb_N_moan_3, Mobs/Zombies/vox_zomb_G_moan_7,
+                Mobs/Zombies/vox_zomb_G_moan_6, Mobs/Zombies/vox_zomb_N_moan_5, Mobs/Zombies/vox_zomb_L_moan_5]
+          volume: 0.6
+    stumble: skM1_zombieStandA_hitReactionC.chore
     again: 1.2
     goes_on: 0.8
     harm: 1           # the factor of the harm that the game's weapon does
@@ -233,6 +258,12 @@ enemies:
     again: 2.5
     goes_on: 2.5
     gap: 1.5          # the least time between the shots of any two, half of it while Jesse is busy with another enemy
+    pretend:          # it draws the bow and lowers it again
+      chore: skM1_strayHoldBowLow_toAimBow.chore
+      feint: 0.8
+      rate: 1
+      voices: []
+    stumble: skM1_strayStandA_hitReactionA.chore
     harm: 1
     length: 0.8
     strike: 0.5
@@ -277,12 +308,13 @@ signs: 1.0
 effects: {from: 4.5, gone: 2.2, behind: [], after: 1.2, over: 1.5}
 
 # The setting Difficulty: the enemies that attack at the same time, the least time between the beginnings of two attacks,
-# the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The second one attacks
-# from where Jesse does not look or while Jesse swings at another one.
+# the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The turns go to those before
+# Jesse, who wait for `attention` seconds at most. From outside the frame only one attacks at a time, and `behind` seconds
+# after the last one. `windup` is the time from the beginning of an attack to its blow.
 difficulty:
-  easy: {turns: 1, gap: 1, harm: 0.25, pause: 1.6, more: 0}
-  normal: {turns: 2, gap: 0.5, harm: 0.5, pause: 1.2, more: 1}
-  hard: {turns: 3, gap: 0.3, harm: 0.5, pause: 0.7, more: 1.5}
+  easy: {turns: 1, gap: 1, attention: 1.2, behind: 5, windup: 0.6, harm: 0.25, pause: 1.6, more: 0}
+  normal: {turns: 2, gap: 0.5, attention: 0.8, behind: 3, windup: 0.45, harm: 0.5, pause: 1.2, more: 1}
+  hard: {turns: 3, gap: 0.3, attention: 0.5, behind: 1.5, windup: 0.35, harm: 0.5, pause: 0.7, more: 1.5}
 
 # The blocks of the scene around a fight, for walls, floors and ways. Agents whose names begin with one of `leave` are not in
 # them. Those of `take` are, although the scene hides or moves them.

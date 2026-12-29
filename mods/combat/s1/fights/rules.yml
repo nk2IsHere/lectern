@@ -97,6 +97,17 @@ enemies:
     again: 1.2
     goes_on: 0.8
     chore: env_wilderness_cs_zombieHitJesse_1.chore
+    pretend:
+      chore: env_wilderness_cs_zombieHitJesse_1.chore
+      feint: 0.3
+      rate: 0.6
+      away: 2.4
+      voices:
+        - any: ["event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_say1",
+                "event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_say2",
+                "event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_say3"]
+          volume: 0.5
+    stumble: skM1_action_zombieHitReactNoMover.chore
     length: 0.8
     strike: 0.35
     strike_end: 0.5

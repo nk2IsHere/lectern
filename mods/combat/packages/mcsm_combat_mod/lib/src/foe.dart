@@ -18,6 +18,7 @@ import 'feet.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'names.dart';
+import 'pretend.dart';
 import 'push.dart';
 import 'reach.dart';
 import 'values_fight.dart';
@@ -40,8 +41,9 @@ final class FoeView {
   /// The enemy at which the player swings now, or null.
   Foe? busyWith;
 
-  /// The factor of the setting on the pauses.
-  double pause = 1;
+  /// The factor of the setting on the pauses, and the least seconds from the
+  /// beginning of an attack to its blow.
+  double pause = 1, windup = 0;
 
   /// The seconds since the last attack of an enemy began, and since the last
   /// shot.
@@ -131,6 +133,14 @@ final class Foe {
   /// arm reaches the player. The fight tells the game's scripts.
   bool begins = false, reaches = false;
 
+  /// The seconds for which it is open after a parry, and whether that began in
+  /// this frame.
+  double opened = 0;
+  bool opens = false;
+
+  /// What it does while another one attacks.
+  late final pretence = Pretence(values.pretend);
+
   /// The chore of a hit that plays, and the seconds until it fades.
   Controller? _flinch;
   double _flinches = 0;
@@ -163,6 +173,7 @@ final class Foe {
     _dress(s);
     gait.stand(_yaw);
     pause = view.dice.between(0, 0.5);
+    pretence.begin(view.dice);
     _ring = view.dice.between(values.from, values.to);
     _side = view.dice.roll() < 0.5 ? -1 : 1;
     if (!values.rows) return;
@@ -260,6 +271,7 @@ final class Foe {
   }
 
   void takeTurn(FoeView v) {
+    pretence.stop();
     turn = true;
     turnTime = waited = 0;
     if (values.manner == Manner.shoot) v.sinceShot = 0;
@@ -270,12 +282,56 @@ final class Foe {
     pause = seconds * v.pause * v.dice.between(0.85, 1.15);
   }
 
+  /// It is before the player and waits no longer than [most] seconds.
+  void hurry(double most) => pause = math.min(pause, most);
+
+  /// It leaves its turn to another one.
+  void yields(FoeView v) => _loseTurn(0.4, v);
+
+  /// The speed of the attack until its blow, by which the player can read it.
+  double _windRate = 1;
+
+  /// The seconds until the blow of the attack that plays can land, 0 while it can
+  /// and -1 without one. An arrow starts then.
+  double get landsIn {
+    final k = values;
+    if (striking < 0 || _reached || striking > k.strikeEnd) return -1;
+    return math.max(0, (k.strike - striking) / _windRate);
+  }
+
+  /// The player parried its blow. It staggers back along [dx], [dz] and is open
+  /// for [seconds], without a guard and without an attack.
+  void open(double seconds, double dx, double dz) {
+    _attack?.fadeOut(0.08);
+    _attack = null;
+    striking = -1;
+    turn = begins = false;
+    pretence.stop();
+    opened = stagger = seconds;
+    pause = 0.2;
+    opens = true;
+    push.start(dx, dz, 0.8, 0.35, 0);
+  }
+
+  bool get isOpen => opened > 0;
+
+  /// One who was thrown back along [dx], [dz] ran into it.
+  void bumped(double dx, double dz) {
+    pretence.stop();
+    if (striking < 0) stagger = math.max(stagger, 0.25);
+    push.start(dx, dz, 0.4, 0.25, 0);
+  }
+
   /// The game's script began the attack, which [c] plays.
-  void attackBegan(Controller? c) {
+  void attackBegan(Controller? c, FoeView view) {
     striking = 0;
     _asked = _reached = _landed = false;
     _arm.forget();
-    _attack = c?..timeScale = values.rate;
+    final k = values;
+    _windRate = view.windup > 0
+        ? math.min(k.rate, k.strike / view.windup)
+        : k.rate;
+    _attack = c?..timeScale = _windRate;
   }
 
   /// The blow did harm to the player.
@@ -301,6 +357,7 @@ final class Foe {
   }) {
     noHarm = k.noHarm;
     _flies = flies;
+    pretence.stop();
     final stopped = stops && canStop && sinceStop >= k.stopAgain;
     if (stopped) {
       sinceStop = 0;
@@ -330,7 +387,8 @@ final class Foe {
 
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
-    begins = reaches = false;
+    begins = reaches = opens = false;
+    opened = math.max(0, opened - dt);
     if (held > 0) {
       held -= dt;
       _flinch?.timeScale = held > 0 ? 0 : 1;
@@ -373,7 +431,6 @@ final class Foe {
     final from = wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look).abs();
     final busy = v.busyWith != null && !identical(v.busyWith, this);
     _unseen = near && (from > 1.75 || busy) ? _unseen + dt : 0;
-    if (eager && values.manner == Manner.press) pause = 0;
     if (eager && busy && pause < 1) pause = 0;
   }
 
@@ -381,8 +438,9 @@ final class Foe {
   double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
-    striking += dt * values.rate;
     final k = values;
+    striking += dt * (striking < k.strike ? _windRate : k.rate);
+    if (striking >= k.strike) _attack?.timeScale = k.rate;
     if (striking < k.strikeEnd && k.manner == Manner.press) {
       // It comes on with the blow, straight ahead from the time on at which it
       // turns no more. Thus a step aside or back is enough.
@@ -490,21 +548,21 @@ final class Foe {
       _follow(v, k.steps.walk * _pace);
       return;
     }
-    k.rows ? _stand(v) : _flank(dt, v);
+    k.rows ? _stand(dt, v) : _flank(dt, v);
   }
 
-  /// Goes to its place in the row and stands there. It goes around the player
-  /// to the other side.
-  void _stand(FoeView v) {
+  /// Goes to its place in the row, which moves a little all the time. It goes
+  /// around the player to the other side.
+  void _stand(double dt, FoeView v) {
+    final p = pretence..update(dt, v.dice);
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
-    final ring = (values.from + values.to) / 2 + row * values.apart + _off;
-    final to = v.arc.middle + aside + _offAside / ring;
+    final at = (values.from + values.to) / 2 + row * values.apart + _off;
+    final ring = math.max(at - p.near, math.max(p.keeps, values.from - 0.3));
+    final to = v.arc.middle + aside + (_offAside + p.side) / ring;
     final left = wrapAngle(to - libm.atan2(-nx, -nz)) * d;
-    // A small way to the place is not worth a step.
-    double share(double way) =>
-        way.abs() < 0.25 ? 0 : clampDouble(way / 1.2, -1, 1);
+    double share(double way) => clampDouble(way / 0.9, -1, 1);
     final near = share(d - ring), around = share(left);
-    final speed = values.steps.walk * 0.85 * _pace;
+    final speed = values.steps.walk * 0.85 * _pace * p.haste;
     _wx = (nx * near - nz * around) * speed;
     _wz = (nz * near + nx * around) * speed;
     final all = _way(_wx, _wz);
@@ -605,6 +663,7 @@ final class Foe {
       return;
     }
     // Small steps to the side while it waits.
+    pretence.update(dt, v.dice);
     final d = math.max(away, 0.1);
     _wx = -(v.z - z) / d * _side * k.steps.walk * 0.5;
     _wz = (v.x - x) / d * _side * k.steps.walk * 0.5;
@@ -797,7 +856,7 @@ final class Foe {
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..uint(row)
-      ..doubles([aside, _pace, _off, _offAside, _rise])
+      ..doubles([aside, _pace, _off, _offAside, _rise, opened, _windRate])
       ..doubles([..._wrote])
       ..boolean(alive)
       ..boolean(turn)
@@ -811,6 +870,7 @@ final class Foe {
     feet.snapWrite(w);
     push.snapWrite(w);
     _arm.snapWrite(w);
+    pretence.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -854,6 +914,8 @@ final class Foe {
     _off = own[2];
     _offAside = own[3];
     _rise = own[4];
+    opened = own[5];
+    _windRate = own[6];
     _wrote.setAll(0, r.doubles());
     alive = r.boolean();
     turn = r.boolean();
@@ -867,6 +929,7 @@ final class Foe {
     feet.snapRead(r);
     push.snapRead(r);
     _arm.snapRead(r);
+    pretence.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

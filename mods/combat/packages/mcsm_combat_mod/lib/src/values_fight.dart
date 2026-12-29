@@ -1,5 +1,6 @@
 // The values of the weapons, of the hits and of the enemies.
 import 'impact.dart' show SoundPick;
+import 'pretend.dart' show PretendValues;
 import 'sweep.dart' show SweepValues;
 import 'values.dart';
 
@@ -291,6 +292,8 @@ final class FoeValues {
       gap = v.number('gap', 0),
       harm = v.number('harm', 1),
       sound = v.text('sound'),
+      pretend = PretendValues(v.part('pretend')),
+      stumble = v.text('stumble'),
       chore = v.text('chore'),
       length = v.number('length', 0.94),
       rate = v.number('rate', 1),
@@ -361,6 +364,11 @@ final class FoeValues {
   /// itself.
   final String chore;
 
+  /// What it does while another one attacks, and the chore of its body as it is
+  /// open after a parry.
+  final PretendValues pretend;
+  final String stumble;
+
   /// The seconds of the attack's chore, its speed, the seconds in it for which
   /// the enemy still turns to the player and those between which it hits.
   final double length, rate, follow, strike, strikeEnd;
@@ -380,6 +388,9 @@ final class DifficultyValues {
   DifficultyValues(ValueMap v)
     : turns = v.number('turns', 2).round(),
       gap = v.number('gap', 0.5),
+      attention = v.number('attention', 0.8),
+      behind = v.number('behind', 2.5),
+      windup = v.number('windup', 0.45),
       harm = v.number('harm', 1),
       more = v.number('more', 1),
       pause = v.number('pause', 1) {
@@ -390,6 +401,11 @@ final class DifficultyValues {
   /// the beginnings of two attacks.
   final int turns;
   final double gap;
+
+  /// The most seconds that one before the player waits, the least ones between
+  /// two attacks from outside the frame, and those from the beginning of an
+  /// attack to its blow.
+  final double attention, behind, windup;
 
   /// The factors of the harm to the player and of the enemies' pauses.
   final double harm, pause;

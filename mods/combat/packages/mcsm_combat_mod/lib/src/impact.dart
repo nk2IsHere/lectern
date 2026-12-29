@@ -158,6 +158,10 @@ final class Impact {
     _play(k.sounds, by == null ? values.weak : 1, 0);
   }
 
+  // alloc-cold: once per voice
+  /// An enemy lets one hear [voices] with the loudness [part].
+  void says(List<SoundPick> voices, double part) => _play(voices, part, 0);
+
   // alloc-cold: once per swing and hit
   void _play(List<SoundPick> picks, double part, double after) {
     for (final p in picks) {

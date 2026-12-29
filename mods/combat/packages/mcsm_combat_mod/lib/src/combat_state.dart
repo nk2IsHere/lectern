@@ -194,8 +194,38 @@ final class CombatState extends GameExtensionState implements FightTells {
       priority: 300,
       remap: {'default': foe.agent.name},
     );
-    foe.attackBegan(c);
+    foe.attackBegan(c, fight!.eyes);
     if (c != null) fight?.playOnUpperOf(session, c, foe);
+  }
+
+  // alloc-cold: once per feint
+  @override
+  void feints(Foe foe) {
+    final k = foe.values.pretend;
+    final c = session.playChore(
+      k.chore,
+      priority: 290,
+      remap: {'default': foe.agent.name},
+    )?..ownSoundVolume = 0;
+    foe.pretence.plays(c);
+    if (c != null) fight?.playOnUpperOf(session, c, foe);
+  }
+
+  // alloc-cold: once per parry
+  @override
+  void opens(Foe foe) {
+    final name = foe.values.stumble;
+    if (name.isEmpty) return;
+    final c = session.playChore(
+      name,
+      priority: 300,
+      remap: {'default': foe.agent.name},
+    );
+    if (c == null) return;
+    c
+      ..timeScale = math.min(1, c.length / foe.opened)
+      ..ownSoundVolume = 0;
+    fight?.parts.play(session, c, foe.agent, legs: true);
   }
 
   // alloc-cold: once per sound
@@ -328,7 +358,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
       if (f == null) return 0;
       final c = ctx.toController(L.arg(2));
-      f.attackBegan(c);
+      f.attackBegan(c, fight!.eyes);
       if (c != null) fight!.playOnUpperOf(ctx.session, c, f);
       return 0;
     });
