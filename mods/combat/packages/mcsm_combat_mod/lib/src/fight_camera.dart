@@ -124,6 +124,20 @@ final class FightCamera {
     return o != null && o.alive ? o : null;
   }
 
+  /// The enemy that the player has to see now, or null: the one that strikes or is
+  /// about to, else the one that the player fights.
+  Foe? watched;
+
+  Foe? get _attacker {
+    Foe? out;
+    for (var i = 0; i < fight.foes.length; i++) {
+      final o = fight.foes[i];
+      if (!o.alive || !o.turn && o.striking < 0 || o.target != null) continue;
+      if (o.away < 7 && (out == null || o.away < out.away)) out = o;
+    }
+    return out ?? _goal;
+  }
+
   /// Gives the pull its goal: the enemy of a swing or a hit as it happens, else
   /// one that gets its turn to attack.
   void _lead() {
@@ -163,6 +177,9 @@ final class FightCamera {
     _dodges.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
     final leap = _dodges.value < 1e-3 ? 0.0 : clampDouble(_dodges.value, 0, 1);
     final toIt = leap * math.max(0, -d.ahead);
+    // The one that attacks has to be seen.
+    final by = watched = _attacker;
+    by == null ? follow.rest() : follow.watch(by.x, by.y + 1.2, by.z);
     // The camera goes up with a jump in part.
     final over = f.feet.height * 0.55;
     follow.update(

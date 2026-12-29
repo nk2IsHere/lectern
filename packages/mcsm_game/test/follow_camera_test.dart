@@ -28,6 +28,16 @@ final class _Wall implements CameraRoom {
     double by,
     double bz,
   ) => 1;
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }
 
 /// A trunk at the places [at], sampled on the way.
@@ -53,6 +63,16 @@ final class _Trunk implements CameraRoom {
     double by,
     double bz,
   ) => 1;
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }
 
 /// The share of the way from [ax], [az] to [bx], [bz] up to a place of [at].
@@ -93,6 +113,31 @@ final class _Leaves implements CameraRoom {
     double by,
     double bz,
   ) => _until(at, ax, az, bx, bz);
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
+}
+
+/// A tree at the places [at], which gets a veil.
+final class _Tree extends _Leaves {
+  _Tree(this.tree) : super((_, _) => false);
+  final bool Function(double x, double z) tree;
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => _until(tree, ax, az, bx, bz) < 1;
 }
 
 void main() {
@@ -244,6 +289,33 @@ void main() {
     final half = _Leaves((x, z) => x > 0.5 && z < -0.3);
     expect(aways(c, half, 3).reduce(math.min), greaterThan(4));
     expect(c.z, greaterThan(0), reason: 'over the left shoulder');
+  });
+
+  test('a tree before the view sends it slowly to the other side', () {
+    double ends(_Tree tree, {bool watch = false}) {
+      final c = camera()..yaw = -math.pi / 2;
+      go(c, 2.5);
+      if (watch) c.watch(-4, 1.2, -1);
+      final was = c.z, came = aways(c, tree, 0.6);
+      expect(c.z, closeTo(was, 0.05), reason: 'it waits');
+      var last = c.z;
+      for (var i = 0; i < 150; i++) {
+        c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, tree);
+        came.add(c.away);
+        expect((c.z - last).abs() * 60, lessThan(2.2));
+        last = c.z;
+      }
+      expect(came.reduce(math.min), greaterThan(4));
+      return c.z;
+    }
+
+    // Before the character, and before the enemy at its other side.
+    final near = _Tree((x, z) => x > 1 && x < 2 && z > -0.8 && z < 0);
+    expect(ends(near), greaterThan(0.7));
+    final beside = _Tree((x, z) => x < -1 && x > -2 && z > -1.2 && z < -0.8);
+    expect(ends(beside, watch: true), greaterThan(0.7));
+    // One that does not cover anything does not matter.
+    expect(ends(_Tree((x, z) => z < -3)), closeTo(-0.95, 0.02));
   });
 
   test('with the bow it stays at its side', () {

@@ -343,8 +343,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most and
     back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and the
     trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`, single
-    trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse, the bodies in between
-    and Jesse where the camera is too near. `Views` changes the view only when another one is wanted for a moment, and
+    trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the enemy that
+    attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7 s sends the
+    camera slowly to the other side. `Views` changes the view only when another one is wanted for a moment, and
     `Shoulder` goes to the other side when somebody covers the enemy. `ways_data_test.dart` measures all of it on ways
     that were played.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
