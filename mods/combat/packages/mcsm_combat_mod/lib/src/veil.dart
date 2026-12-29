@@ -37,6 +37,12 @@ final class Veils {
     }
   }
 
+  // alloc-cold: once per enemy
+  /// Takes the enemy [a] in, who can come after the beginning.
+  void take(GameAgent a) {
+    if (!_bodies.any((b) => identical(b.agent, a))) _bodies.add(_Body(a));
+  }
+
   // alloc-cold: once per fight
   void end(GameSession s) {
     for (final b in _bodies) {
@@ -56,8 +62,9 @@ final class Veils {
     _show(s, o.agent, o.shown);
   }
 
-  /// Fades the bodies near the way from the camera [cx], [cz] to the player at
-  /// [x], [z]. One of [fighters] keeps a part of itself.
+  /// Fades the bodies at the camera [cx], [cz] and on the way from it to the
+  /// player at [x], [z]. One of [fighters] on the way keeps a part of itself, as
+  /// it may be about to strike.
   void update(
     GameSession s,
     double dt,
@@ -79,10 +86,13 @@ final class Veils {
       // One at the camera hides more than the player alone.
       final near = along > -0.3 && along < 1.6 && aside < 0.9;
       final between = along > 0 && along < way - 0.45 && aside < 0.6;
-      final least = fighters(a) ? 0.35 : 0.0;
-      final to = near || between ? least : 1.0;
+      final to = near
+          ? 0.0
+          : between
+          ? (fighters(a) ? 0.25 : 0.0)
+          : 1.0;
       if (b.shown == to) continue;
-      final step = dt / 0.15;
+      final step = dt / 0.1;
       b.shown += clampDouble(to - b.shown, -step, step);
       _show(s, a, b.shown);
     }

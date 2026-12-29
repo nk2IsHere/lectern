@@ -441,6 +441,7 @@ final class Fight {
     foes.removeWhere((f) => identical(f.agent, a));
     final f = Foe(a, v, canStop: canStop, added: added);
     foes.add(f..begin(s.runtime.engine, eyes));
+    veils.take(a);
     return true;
   }
 
