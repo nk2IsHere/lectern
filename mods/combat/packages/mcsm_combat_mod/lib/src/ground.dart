@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/clamp.dart';
 
 /// The ground of a fight. Everything that the fight asks about its place goes
 /// through it.
@@ -20,6 +21,17 @@ abstract interface class Ground implements CameraRoom {
     double dx,
     double dz,
     Float64List out,
+  );
+
+  /// The share of the way from a to b that is free for a small thing, 1 without
+  /// anything in the way.
+  double flight(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
   );
 
   /// The free height over the feet of a body at [x], [y], [z], as far as it
@@ -42,6 +54,10 @@ abstract interface class Ground implements CameraRoom {
 
 /// The height above the ground up to which a body stands on it.
 const standing = 0.05;
+
+/// The share of a way that ends on the height [floor].
+double _over(double ay, double by, double floor) =>
+    by >= floor || ay <= by ? 1 : clampDouble((ay - floor) / (ay - by), 0, 1);
 
 /// The straight way to a goal, for a ground without one of its own.
 base mixin StraightWay {
@@ -91,6 +107,21 @@ final class WalkGround with StraightWay implements Ground {
     return off == 0;
   }
 
+  final _under = Float64List(4);
+
+  @override
+  double flight(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) {
+    final off = boxes.nearestFlat(bx, by, bz, _under);
+    return off.isFinite ? _over(ay, by, _under[1]) : 1;
+  }
+
   @override
   double headroom(double x, double y, double z) => double.infinity;
 
@@ -130,6 +161,16 @@ final class OpenGround with StraightWay implements Ground {
       ..[3] = height;
     return true;
   }
+
+  @override
+  double flight(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => _over(ay, by, height);
 
   @override
   double headroom(double x, double y, double z) => double.infinity;

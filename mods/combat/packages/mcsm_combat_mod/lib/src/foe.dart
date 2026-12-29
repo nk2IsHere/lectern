@@ -273,6 +273,18 @@ final class Foe {
     return stopped;
   }
 
+  /// A shield throws it back along [dx], [dz] over [way] and stops it for [stop]
+  /// seconds.
+  void repel(double dx, double dz, double way, double stop) {
+    if (canStop) stagger = stop;
+    _attack?.fadeOut(0.12);
+    _attack = null;
+    striking = -1;
+    if (turn) pause = 0.6;
+    turn = begins = false;
+    push.start(dx, dz, way, 0.35, 0.1);
+  }
+
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
     begins = reaches = false;

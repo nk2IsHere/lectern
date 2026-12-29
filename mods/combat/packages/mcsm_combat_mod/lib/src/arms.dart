@@ -1,0 +1,159 @@
+// The poses of the arms with a shield or a bow, from directions as numbers.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'turn.dart';
+import 'values_hold.dart';
+
+/// The pose of one arm over what else plays. The directions are seen from the
+/// look, +x to the left, +y up and +z ahead.
+final class Arm {
+  Arm({required this.left})
+    : joints = [
+        for (final j in const ['shoulder', 'arm', 'elbow', 'wrist'])
+          '${j}_${left ? 'L' : 'R'}',
+      ] {
+    // As the rigs of both seasons have it, with the arms out to the sides.
+    _rest.setYaw(left ? math.pi / 2 : -math.pi / 2);
+    _measured();
+  }
+  final bool left;
+  final List<String> joints;
+  JointPose? _pose;
+
+  /// The turn of the shoulder at rest and the way of the arm there.
+  final _rest = Turn();
+  double _dx = 1, _dy = 0, _dz = 0;
+
+  final _upper = Turn(), _fore = Turn(), _by = Turn(), _own = Turn();
+
+  /// The turn of the hand as seen from the look. [fold] sets it to that of the
+  /// lower arm, and it can change before [lay].
+  final hand = Turn();
+
+  /// Above the clips of the steps and below the chores of the game.
+  static const _at = -480;
+
+  bool get isOn => _pose != null;
+
+  // alloc-cold: once per fight
+  void start(ChoreEngine engine, SkeletonData? sk, String agent, String scene) {
+    final c = Controller(length: 1, priority: _at, manualTime: true)..play();
+    c.ownContribution = 0;
+    _pose = JointPose(agent, c, joints: joints, scene: scene);
+    engine.addLayer(_pose!);
+    measure(sk);
+  }
+
+  // alloc-cold: once per fight and restore
+  /// Reads the arm at rest from the skeleton.
+  void measure(SkeletonData? sk) {
+    final name = symbolOf(joints.first);
+    for (final j in sk?.joints ?? const []) {
+      if (j.name != name && j.name != joints.first) continue;
+      final q = j.rest.rotation;
+      _rest.set(q.x, q.y, q.z, q.w);
+    }
+    _measured();
+  }
+
+  void _measured() {
+    _rest.rotate(0, 0, 1);
+    _dx = _rest.vx;
+    _dy = _rest.vy;
+    _dz = _rest.vz;
+  }
+
+  // alloc-cold: once per fight
+  void stop(double seconds) {
+    _pose?.controller.fadeOut(seconds);
+    _pose = null;
+  }
+
+  /// The weight of the pose over the clips.
+  set weight(double w) => _pose?.controller.ownContribution = w;
+
+  /// Lets the upper arm go along [ux], [uy], [uz] and the lower one along
+  /// [fx], [fy], [fz]. The lengths of both do not count.
+  void fold(double ux, double uy, double uz, double fx, double fy, double fz) {
+    final u = 1 / math.sqrt(ux * ux + uy * uy + uz * uz);
+    final f = 1 / math.sqrt(fx * fx + fy * fy + fz * fz);
+    _upper
+      ..setBetween(_dx, _dy, _dz, ux * u, uy * u, uz * u)
+      ..setProduct(_upper, _rest);
+    _by.setBetween(ux * u, uy * u, uz * u, fx * f, fy * f, fz * f);
+    _fore.setProduct(_by, _upper);
+    hand.setFrom(_fore);
+  }
+
+  /// Gives the pose to the joints. [chest] is the turn of the chest as seen from
+  /// the look.
+  void lay(Turn chest) {
+    final r = _pose?.rotations;
+    if (r == null) return;
+    _put(r, 0, _rest);
+    _own
+      ..setWithin(chest, _upper)
+      ..setWithin(_rest, _own);
+    _put(r, 1, _own);
+    _own.setWithin(_upper, _fore);
+    _put(r, 2, _own);
+    _own.setWithin(_fore, hand);
+    _put(r, 3, _own);
+  }
+
+  static void _put(Float64List r, int i, Turn t) => r
+    ..[4 * i] = t.x
+    ..[4 * i + 1] = t.y
+    ..[4 * i + 2] = t.z
+    ..[4 * i + 3] = t.w;
+
+  void snapWrite(SnapWriter w) => w.ref(_pose);
+  void snapRead(SnapReader r) => _pose = r.ref<JointPose?>();
+}
+
+/// The left arm with a shield, from its place at the side to the one in front.
+final class ShieldArm {
+  ShieldArm(this.values) {
+    // The hand holds the shield in front as the lower arm goes. The shield keeps
+    // to the hand by that everywhere.
+    final u = values.up;
+    _facing(_up, u.face);
+    _facing(_low, values.low.face);
+    _fold(1);
+    grip.setWithin(arm.hand, _up);
+  }
+  final ShieldValues values;
+  final arm = Arm(left: true);
+
+  /// The turn of the shield in the hand.
+  final grip = Turn();
+  final _low = Turn(), _up = Turn(), _now = Turn(), _back = Turn();
+
+  /// The front of the mesh is its -z side.
+  static void _facing(Turn t, List<double> d) {
+    final l = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    t.setFacing(-d[0] / l, -d[1] / l, -d[2] / l);
+  }
+
+  void _fold(double raised) {
+    final a = values.low, b = values.up, k = raised, j = 1 - raised;
+    double u(int i) => a.upper[i] * j + b.upper[i] * k;
+    double f(int i) => a.lower[i] * j + b.lower[i] * k;
+    arm.fold(u(0), u(1), u(2), f(0), f(1), f(2));
+  }
+
+  /// Holds the shield, [raised] from 0 to 1. A blow on it pushes the arm back by
+  /// [jolt], 0 to 1.
+  void hold(double raised, Turn chest, {double jolt = 0}) {
+    _fold(raised - 0.35 * jolt * raised);
+    _now.setMix(_low, _up, raised);
+    _back.set(-grip.x, -grip.y, -grip.z, grip.w);
+    arm
+      ..hand.setProduct(_now, _back)
+      ..lay(chest);
+  }
+}

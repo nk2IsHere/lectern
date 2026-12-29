@@ -96,6 +96,21 @@ final class SpaceGround implements Ground {
   }
 
   @override
+  double flight(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) {
+    final g = _space.grid;
+    return g.ray(ax, ay, az, bx, by, bz, _hit, mask: SpaceKind.body)
+        ? _hit.share
+        : 1;
+  }
+
+  @override
   double headroom(double x, double y, double z) =>
       _space.grid.headroom(x, y, z, 4);
 

@@ -69,6 +69,9 @@ final class Attack {
     null => false,
   };
 
+  /// Whether a blow is on its way.
+  bool get strikes => plays && _chore!.time < _clip.to + 0.05;
+
   /// The enemy that the player is busy with, or null.
   Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
 
@@ -120,7 +123,7 @@ final class Attack {
       }
     }
     _chore?.fadeOut(0.08);
-    _weapon = _find(s);
+    _weapon = swordOf(s);
     final c = _chore = s.playChore(
       clip.chore,
       priority: 9800,
@@ -143,7 +146,7 @@ final class Attack {
 
   // alloc-cold: once per swing
   /// The sword in the player's hand.
-  GameAgent? _find(GameSession s) {
+  GameAgent? swordOf(GameSession s) {
     final names = s.propsOf(fight.player).get(_weapons)?.value;
     if (names is! List || names.isEmpty) return null;
     return s.scenes.findAgent('${names.first}');

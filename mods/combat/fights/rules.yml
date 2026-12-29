@@ -88,6 +88,55 @@ jump:
   sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_Jesse_foot_jump_stone_01
   land: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_generic_jump_land
 
+# What Jesse has beside the sword, `shield` and `bow`. A place's file says it, as the story goes.
+holds: []
+
+# The shield. Directions are seen from Jesse, to the left, up and ahead: the ways of the upper and of the lower arm, and the
+# way that the shield faces, at the side and in front.
+shield:
+  mesh: obj_shieldRadar.d3dmesh
+  raise: 0.25         # the time until it is up and stops a blow
+  lower: 0.12
+  angle: 90           # to each side of the look
+  steps: 0.45         # the share of the speed
+  push: 1.2           # the way of an enemy that hits it, and the time for which that stops it
+  stop: 0.35
+  back: 0.25          # the way of Jesse
+  down: 2             # a tired Jesse has no shield for this time after a blow on it
+  grip: 0.33
+  sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Combat/sfx_hit_bookshelf_wood_body
+  low: {upper: [0.35, -0.93, 0.1], lower: [0.15, -0.55, 0.82], face: [0.85, 0.05, 0.5]}
+  up: {upper: [0.3, -0.8, 0.52], lower: [-0.6, 0.05, 0.8], face: [0.1, 0.05, 1]}
+
+# The bow. A button draws it and lets go, by Minecraft's curve of the power over the time.
+bow:
+  meshes: [obj_bowA201_default.d3dmesh, obj_bowA201_halfPulled.d3dmesh, obj_bowA201_pulled.d3dmesh]
+  low: skM1_idle_jesseHoldBowUntaut
+  aim: skM1_idle_jesseHoldBow
+  rest: [0.3, -0.6, 0.75] # the way that it points at the side
+  turn: -30           # the chest turns by this more, as the arrow of the clip points to the left
+  full: 1             # the time of a full draw
+  least: 0.15         # a shorter one shoots nothing
+  again: 0.3
+  steps: 0.4
+  slow: 14            # the speed of an arrow after the least and after the full draw
+  fast: 38
+  harm: 1             # of a full draw, and the share of it after the least one
+  part: 0.25
+  push: 0.8
+  shoots: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Arrows/sfx_JesseBow_Shoot
+
+# The arrows of the enemies and of Jesse.
+arrows:
+  mesh: obj_arrowA201.d3dmesh
+  falls: 9            # in units per second in a second
+  speed: 25           # those of the enemies
+  spread: 1.2         # up to this many degrees to a side
+  lies: 5             # the time for which one sticks where it landed
+  wide: 0.1
+  hits: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Arrows/sfx_arrow_hit_02
+  lands: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Whooshes/SFX_arrow_whiz_impact_dirt
+
 # A hit on Jesse.
 hurt:
   hearts: 10          # with which each fight begins
@@ -182,7 +231,8 @@ camera:
   change: 0.4         # the time from one view to another
   follow: 0.08
   back: 0.45
-  wall: 1.0           # how far past the edge of the floor the camera can go
+  wall: 1.0           # how far past the edge of the floor the camera can go in a scene without blocks
+  near: 1.7           # with less room behind Jesse's head the camera goes up over it and looks down
   close_at: 3         # an enemy within this distance brings the close view
   group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
   views:
@@ -190,3 +240,4 @@ camera:
     close: {distance: 2.7, height: 1.95, aside: 0.9}
     group: {distance: 5.5, height: 3.0, aside: 0.6}
     crowd: {distance: 7.0, height: 4.6, aside: 0.6}
+    bow: {distance: 2.2, height: 1.8, aside: 0.8}

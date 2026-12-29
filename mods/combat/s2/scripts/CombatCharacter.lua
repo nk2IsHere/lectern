@@ -30,6 +30,14 @@ local joins = guard(function(agent, on)
   if weapon and weapon.mProps["Weapon - Type"] == "melee" then
     -- The mod tests the way of the arm.
     weapon.EvalHit = nothing
+  elseif weapon and weapon.FireProjectile then
+    local fire = weapon.FireProjectile
+    weapon.FireProjectile = function(self)
+      -- The arrows are the mod's, where a fight has some.
+      if not FreeCombat.Shoots(self.owner) then
+        return fire(self)
+      end
+    end
   end
 end)
 local enabled = CombatCharacter_Enabled
@@ -150,16 +158,23 @@ FreeCombat.OnClear(guard(function()
   end
 end))
 
+-- An agent that goes with the fight.
+FreeCombat.Keep = function(agent)
+  table.insert(more, agent)
+end
+
 -- The copies leave with the end of the fight.
 FreeCombat.Leave = guard(function()
   held = nil
   local gone = more
   more = {}
   for _, agent in ipairs(gone) do
-    if agent.mProps[kEnabled] then
-      agent.mProps[kEnabled] = false
+    if AgentIsValid(agent) then
+      if agent.freeCombatMore and agent.mProps[kEnabled] then
+        agent.mProps[kEnabled] = false
+      end
+      AgentHide(agent, true)
     end
-    AgentHide(agent, true)
   end
   -- The game's threads of a fighter still use it for a moment.
   ThreadStart(function()

@@ -21,7 +21,7 @@ final class BodyLayers {
   BodyLayers(
     this.gait, {
     this.swings = const [],
-    this.tiredClip = '',
+    this.stances = const [],
     this.jumps = false,
   }) {
     for (final c in gait.values.clips) {
@@ -34,9 +34,9 @@ final class BodyLayers {
   final _armNames = <String>[];
 
   /// The swings that the body can make, whose clips the legs play while they
-  /// stand, and the clip in which a tired body stands.
+  /// stand, and its other stands. A later one covers the ones before it.
   final List<SwingClip> swings;
-  final String tiredClip;
+  final List<Stance> stances;
 
   /// Whether its legs show jumps, and how far they are drawn up and bent.
   final bool jumps;
@@ -53,9 +53,8 @@ final class BodyLayers {
   static const _thighR = 'c1d0fb156de6cf43', _kneeR = '90e35201c31d1903';
   static const _ankleL = '344b04ea5cadacbf', _ankleR = '0cc2150d8d5f7117';
 
-  /// The clips of the swings on the legs, and those of the tired stand on the
-  /// legs and on the trunk.
-  final _swingLegs = <Controller>[], _tired = <Controller>[];
+  /// The clips of the swings on the legs.
+  final _swingLegs = <Controller>[];
 
   /// The turn of the hips in the clips of the steps, in the stand and in the
   /// swings.
@@ -66,12 +65,19 @@ final class BodyLayers {
   int _swing = -1;
   double _swingShare = 0, _swingTime = 0;
 
-  /// The share of the tired stand.
-  double tired = 0;
+  /// The turn of the chest against the look in this frame.
+  double chest = 0;
+
+  /// The turn by which the head looks ahead from a turned stand.
+  double _headTurn = 0;
+
+  /// The turn of the chest down with the look, positive for a look down.
+  double pitch = 0;
+  JointTurn? _nod;
 
   /// The priorities, above the walk animator's clip at -549.
-  static const _legsAt = -540, _tiredLegsAt = -531, _swingsAt = -530;
-  static const _armsAt = -520, _tiredArmsAt = -510;
+  static const _legsAt = -560, _stancesAt = -544, _swingsAt = -534;
+  static const _armsAt = -528, _stanceArmsAt = -510;
   static const _turnsAt = -500, _levelAt = -499;
 
   bool get isOn => _twist != null;
@@ -106,10 +112,10 @@ final class BodyLayers {
     for (final (i, s) in swings.indexed) {
       _swingLegs.add(add(s.clip, _swingsAt + i, legGroups));
     }
-    if (tiredClip.isNotEmpty) {
-      _tired
-        ..add(add(tiredClip, _tiredLegsAt, legGroups))
-        ..add(add(tiredClip, _tiredArmsAt, trunkGroups));
+    for (final (i, s) in stances.indexed) {
+      s
+        .._legs = add(s.clip, _stancesAt + i, legGroups)
+        .._trunk = add(s.clip, _stanceArmsAt + i, trunkGroups);
     }
     _measure(engine, agent);
     JointTurn turn(
@@ -152,6 +158,7 @@ final class BodyLayers {
           ..axisX = 1
           ..axisY = 0;
       }
+      _nod = turn(const ['spine3', 'spine4'], const [0.5, 0.5], _levelAt);
     }
     return missing;
   }
@@ -168,6 +175,9 @@ final class BodyLayers {
       ..addAll([for (final s in swings) of(s.clip)]);
     final stand = gait.values.standClip;
     _standHips = stand.isEmpty ? 0 : of(stand).at(0);
+    for (final s in stances) {
+      s._hips = of(s.clip).at(0);
+    }
   }
 
   /// Reads the clips again after a restore.
@@ -190,8 +200,8 @@ final class BodyLayers {
       ..._legs,
       ..._arms,
       ..._swingLegs,
-      ..._tired,
-      for (final t in [_twist, _neck, _level, _arm, _tuck, _bend])
+      for (final s in stances) ...[?s._legs, ?s._trunk],
+      for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod])
         ?t?.controller,
     ]) {
       seconds > 0 ? c.fadeOut(seconds) : c.kill();
@@ -199,8 +209,10 @@ final class BodyLayers {
     _legs.clear();
     _arms.clear();
     _swingLegs.clear();
-    _tired.clear();
-    _twist = _neck = _level = _arm = _tuck = _bend = null;
+    for (final s in stances) {
+      s._legs = s._trunk = null;
+    }
+    _twist = _neck = _level = _arm = _tuck = _bend = _nod = null;
   }
 
   final _sums = Float64List(16);
@@ -219,13 +231,9 @@ final class BodyLayers {
       if (clips[i].clip == clips[i].arms) _arms[a].time = g.times[i];
     }
     _stack(_arms, _sums, g.moving);
-    if (_tired.isNotEmpty) {
-      _tired[0].ownContribution = tired * (1 - g.moving);
-      _tired[1].ownContribution = tired;
-    }
-    final t = g.twist;
-    _twist!.angle = clampDouble(t + _swingTurn(), -_mostTurn, _mostTurn);
-    _neck!.angle = g.neck;
+    final t = g.twist, all = clampDouble(t + _turns(), -_mostTurn, _mostTurn);
+    _twist!.angle = all;
+    _neck!.angle = g.neck + _headTurn;
     // Around the way of the trunk, seen from the hips.
     _level!
       ..axisX = -libm.sin(t)
@@ -247,23 +255,43 @@ final class BodyLayers {
   /// The most that the trunk turns against the legs.
   static const _mostTurn = 1.45;
 
-  /// Lets the legs swing as far as they stand, and returns the rest of the turn
-  /// for the trunk.
-  double _swingTurn() {
-    for (var i = 0; i < _swingLegs.length; i++) {
-      if (i != _swing) _swingLegs[i].ownContribution = 0;
-    }
-    if (_swing < 0) return 0;
-    final g = gait, legs = _swingShare * (1 - g.moving);
-    _swingLegs[_swing]
-      ..ownContribution = legs
-      ..time = _swingTime;
+  /// Lets the legs play the stances and the swing as far as they stand. Returns
+  /// the rest of their turn for the trunk.
+  double _turns() {
+    final g = gait, stands = 1 - g.moving;
     var steps = 0.0;
     for (var i = 0; i < _stepHips.length; i++) {
       steps += _stepHips[i] * g.weights[i];
     }
-    final own = _standHips + (steps - _standHips) * g.moving;
-    return (_swingHips[_swing].at(_swingTime) - own) * (_swingShare - legs);
+    _headTurn = 0;
+    // The hips as the legs turn them, and the chest as the clips have it.
+    var hips = _standHips + (steps - _standHips) * g.moving, want = hips;
+    for (var i = 0; i < stances.length; i++) {
+      final s = stances[i], w = s.share;
+      s._legs!.ownContribution = w * stands;
+      s._trunk!.ownContribution = w;
+      hips += (s._hips - hips) * w * stands;
+      want += (s._hips + s.turn - want) * w;
+      _headTurn -= s.turn * w;
+    }
+    for (var i = 0; i < _swingLegs.length; i++) {
+      if (i != _swing) _swingLegs[i].ownContribution = 0;
+    }
+    if (_swing >= 0) {
+      final to = _swingHips[_swing].at(_swingTime);
+      _swingLegs[_swing]
+        ..ownContribution = _swingShare * stands
+        ..time = _swingTime;
+      hips += (to - hips) * _swingShare * stands;
+      want += (to - want) * _swingShare;
+    }
+    chest = want - g.neck;
+    _nod
+      ?..axisX = libm.cos(chest)
+      ..axisY = 0
+      ..axisZ = libm.sin(chest)
+      ..angle = pitch;
+    return want - hips;
   }
 
   /// Gives each controller the weight with which it covers those below it, so
@@ -283,28 +311,55 @@ final class BodyLayers {
     ..list(_legs, w.ref)
     ..list(_arms, w.ref)
     ..list(_swingLegs, w.ref)
-    ..list(_tired, w.ref)
-    ..f64(tired)
+    ..list(stances, (s) {
+      w
+        ..ref(s._legs)
+        ..ref(s._trunk)
+        ..f64(s.share);
+    })
+    ..f64(pitch)
     ..ref(_twist)
     ..ref(_neck)
     ..ref(_level)
     ..ref(_arm)
     ..ref(_tuck)
-    ..ref(_bend);
+    ..ref(_bend)
+    ..ref(_nod);
 
   void snapRead(SnapReader r) {
     r.listInto(_legs, r.ref<Controller>);
     r.listInto(_arms, r.ref<Controller>);
     r.listInto(_swingLegs, r.ref<Controller>);
-    r.listInto(_tired, r.ref<Controller>);
-    tired = r.f64();
+    for (var i = 0, n = r.uint(); i < n; i++) {
+      stances[i]
+        .._legs = r.ref<Controller?>()
+        .._trunk = r.ref<Controller?>()
+        ..share = r.f64();
+    }
+    pitch = r.f64();
     _twist = r.ref<JointTurn?>();
     _neck = r.ref<JointTurn?>();
     _level = r.ref<JointTurn?>();
     _arm = r.ref<JointTurn?>();
     _tuck = r.ref<JointTurn?>();
     _bend = r.ref<JointTurn?>();
+    _nod = r.ref<JointTurn?>();
   }
+}
+
+/// Another stand of the body, such as that of a tired one. While the legs step
+/// the trunk alone has it.
+final class Stance {
+  Stance(this.clip, {this.turn = 0});
+  final String clip;
+
+  /// The turn of the chest beside that of the clip.
+  final double turn;
+  Controller? _legs, _trunk;
+  double _hips = 0;
+
+  /// Its share of the pose, 0 to 1.
+  double share = 0;
 }
 
 /// The turn of the hips in a clip around the height, over its time.

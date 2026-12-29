@@ -21,16 +21,65 @@ local begin = guard(function(player)
   end
 end)
 
+-- Makes the shield, the bow and the arrows, which the mod's code holds and moves. A thing takes the light of the sword.
+-- Those of the last fight can still be there, thus each fight has names of its own.
+local kGroup = "Render EnvLight Group"
+local fights = 0
+local function make(player)
+  local names, meshes = FreeCombat.Things()
+  repeat
+    fights = fights + 1
+  until not names[1] or not AgentExists("freeCombat_" .. fights .. names[1] .. 1)
+  local weapon = player.currentWeapon
+  for i, name in ipairs(names) do
+    if ResourceExists(meshes[i]) then
+      local thing = AgentCreate("freeCombat_" .. fights .. name .. i, "obj_arrowA201.prop", nil, nil, AgentGetScene(player), false, true)
+      AgentSetProperty(thing, "D3D Mesh", meshes[i])
+      if weapon and weapon.mProps[kGroup] then
+        AgentSetProperty(thing, kGroup, weapon.mProps[kGroup])
+      end
+      if name == "shield" or name == "bow" then
+        AgentAttachToNode(thing, player, "wrist_L")
+      end
+      FreeCombat.Keep(thing)
+      FreeCombat.Thing(name, thing)
+    end
+  end
+end
+
 local begun = guard(function(player)
   if FreeCombat.Active() then
+    make(player)
     -- The steps have clips of their own, and the hearts a screen of their own.
     player.mProps[kWalkAnimator] = false
     player.mProps["Health - Enabled"] = false
   end
 end)
 
+-- The game's row of hearts comes some frames after the start of a fight, also when it was turned off by then.
+local hearts = {}
+for i = 1, 10 do
+  hearts[i] = "ui_health_heart" .. i
+end
+local function hideHearts(hide)
+  for _, name in ipairs(hearts) do
+    if AgentExists(name) and AgentIsHidden(name) ~= hide then
+      AgentHide(name, hide)
+    end
+  end
+end
+
 local finish = guard(function(player)
   if FreeCombat.Active() then
+    -- The game takes its row away only after a change of this value, and the row is on by now.
+    player.mProps["Health - Enabled"] = true
+    player.mProps["Health - Enabled"] = false
+    ThreadStart(function()
+      Sleep(1.5)
+      if not FreeCombat.Active() then
+        hideHearts(false)
+      end
+    end)
     FreeCombat.End()
     FreeCombat.Leave()
     PropertyRemove(player.mProps, kStamina)
@@ -54,6 +103,7 @@ local function frame(player)
   local anchor = AgentFind("obj_" .. AgentGetName(player) .. "_combatAnchor")
   AgentSetWorldPos(anchor, AgentGetWorldPos(player))
   AgentSetWorldRot(anchor, AgentGetWorldRot(player))
+  hideHearts(true)
   -- The game's own signs of the weapon. The mod's screen has them.
   for _, name in ipairs({ "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse", "ui_combat_weaponSwapController" }) do
     if AgentExists(name) and not AgentIsHidden(name) then
@@ -114,6 +164,10 @@ end))
 
 -- A hit on Jesse. The game takes the health, and the push and the time without harm are the mod's.
 local hurt = guard(function(player, weapon)
+  -- An arrow slows Jesse with a cloud of frost, which would cover the enemies for half a second.
+  if player.slownessController then
+    ControllerSetTimeScale(player.slownessController, 3)
+  end
   if not FreeCombat.Struck(weapon.owner) then
     return
   end
@@ -151,8 +205,9 @@ _G.CombatPlayer_AttackPrimary = function(event, ...)
   if not FreeCombat.Active() then
     return attack(event, ...)
   end
-  -- The first button of a pad jumps.
-  if not Game_IsPaused() and not (event and event.code == kEventCodeButtonA) then
+  -- The first button of a pad jumps, and its left trigger raises the shield.
+  local code = event and event.code
+  if not Game_IsPaused() and code ~= kEventCodeButtonA and code ~= kEventCodeTriggerL then
     FreeCombat.Swing()
   end
 end

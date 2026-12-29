@@ -13,6 +13,10 @@ abstract final class FightKeys {
   static const forward = [0x57, 0x26], back = [0x53, 0x28];
   static const left = [0x41, 0x25], right = [0x44, 0x27];
   static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20];
+
+  /// The left and the right button of the mouse as held keys.
+  static const attack = [1], guard = [2];
+  static const slots = [0x31, 0x32];
 }
 
 /// The input of one frame.
@@ -31,6 +35,19 @@ final class FightControls {
   /// Whether the player pressed the jump in this frame.
   bool jump = false;
   bool _jumpHeld = false;
+
+  /// Whether the buttons of the attack and of the shield or the draw are down.
+  bool attackHeld = false, guard = false;
+
+  /// Whether the pad's trigger of the attack went down in this frame. The game
+  /// has events for the other keys of it.
+  bool trigger = false;
+  bool _triggerHeld = false;
+
+  /// The slot that the player chose in this frame, 1 for the sword and 2 for the
+  /// bow, or 0 for none. A pad changes to the other one with [swaps].
+  int slot = 0;
+  bool swaps = false, _swapHeld = false;
 
   /// The speed of the look by the stick, which builds up.
   double _stickRight = 0, _stickDown = 0;
@@ -59,11 +76,27 @@ final class FightControls {
     lookRight = travel.right * look.mouse;
     lookDown = travel.down * look.mouse;
     if (lookRight != 0 || lookDown != 0) byPad = false;
-    var jumps = down(FightKeys.jump);
+    attackHeld = down(FightKeys.attack);
+    guard = down(FightKeys.guard);
+    slot = 0;
+    for (var i = 0; i < FightKeys.slots.length; i++) {
+      if (keys.contains(FightKeys.slots[i])) slot = i + 1;
+    }
+    var jumps = down(FightKeys.jump), swap = false, shoots = false;
     if (s.controls.pad case final pad?) {
       _readPad(pad, look, dt);
       if (pad.pressed(PadState.buttonA)) jumps = true;
+      swap = pad.pressed(PadState.buttonLB) || pad.pressed(PadState.buttonRB);
+      // One axis has both triggers, the left one up and the right one down.
+      const half = 32767.5;
+      final both = (pad.z + 0.5) / half - 1;
+      if (both > 0.35) guard = true;
+      if (both < -0.35) attackHeld = shoots = true;
     }
+    trigger = shoots && !_triggerHeld;
+    _triggerHeld = shoots;
+    swaps = swap && !_swapHeld;
+    _swapHeld = swap;
     jump = jumps && !_jumpHeld;
     _jumpHeld = jumps;
     final length = math.sqrt(right * right + forward * forward);
@@ -112,7 +145,9 @@ final class FightControls {
       ..f64(_stickRight)
       ..f64(_stickDown)
       ..boolean(byPad)
-      ..boolean(_jumpHeld);
+      ..boolean(_jumpHeld)
+      ..boolean(_swapHeld)
+      ..boolean(_triggerHeld);
   }
 
   void snapRead(SnapReader r) {
@@ -121,5 +156,7 @@ final class FightControls {
     _stickDown = r.f64();
     byPad = r.boolean();
     _jumpHeld = r.boolean();
+    _swapHeld = r.boolean();
+    _triggerHeld = r.boolean();
   }
 }

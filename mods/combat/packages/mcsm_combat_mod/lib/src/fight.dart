@@ -19,6 +19,7 @@ import 'feet.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'hands.dart';
 import 'jump.dart';
 import 'push.dart';
 import 'space_ground.dart';
@@ -34,6 +35,7 @@ final _health = symbolOfLua('Health - Current');
 final _maxStamina = symbolOfLua('Combat Player - Stamina Max');
 final _stamina = symbolOfLua('Combat Player - Current Stamina');
 final _exhausted = symbolOfLua('Combat Player - Is Exhausted');
+final _colour = symbolOfLua('Render Diffuse Color');
 
 /// What a fight tells the game's scripts.
 abstract interface class FightTells {
@@ -76,7 +78,11 @@ final class Fight {
     body = BodyLayers(
       gait,
       swings: [...values.sword.swings, values.sword.tired.swing],
-      tiredClip: values.sword.tired.idle,
+      stances: [
+        Stance(values.sword.tired.idle),
+        Stance(values.bow.low),
+        Stance(values.bow.aim, turn: values.bow.turn),
+      ],
       jumps: true,
     );
     eyes
@@ -114,6 +120,7 @@ final class Fight {
   final Stamina stamina;
   late final attack = Attack(this);
   late final jump = Jump(values.jump);
+  late final hands = Hands(this);
 
   /// The critical hits so far and the place of the last one.
   int criticals = 0;
@@ -209,6 +216,7 @@ final class Fight {
     for (final m in missing) {
       s.log('Free Combat: the game has no clip $m');
     }
+    hands.start(s);
     veils.begin(player);
     eyes.crowd.begin(player);
     follow.yaw = look;
@@ -273,6 +281,9 @@ final class Fight {
   /// Gives the player and the camera back to the game.
   void end(GameSession s) {
     body.stop(0.15);
+    hands.end(s);
+    sinceHurt = 99;
+    _redden(s);
     for (final f in foes) {
       f.end();
     }
@@ -298,17 +309,20 @@ final class Fight {
     if (_setIn > 0 && --_setIn == 0) _takeSpace(s, _set!);
     controls.read(s, values.look, dt);
     follow.turn(-controls.lookRight, controls.lookDown);
+    if (controls.trigger) press();
     for (var i = 0; i < foes.length; i++) {
       foes[i].look(s);
     }
     _heal(s, dt);
+    _redden(s);
     _tire(s, dt);
     final a = aim;
+    hands.update(s, dt);
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
     _walk(s, dt);
     _jump(dt);
-    target = attack.find(a);
+    target = hands.bowOut ? null : attack.find(a);
     gait.update(
       dt,
       _gx,
@@ -324,13 +338,18 @@ final class Fight {
       ..apply();
     final half = gait.hips / 2;
     player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
+    hands.pose(s);
     _enemies(s, dt);
+    hands.arrows.update(dt);
     final v = _choose();
     // The camera goes up with a jump in part.
     final eye = y - feet.height * 0.55;
     follow.update(dt, x, eye, z, v.distance, v.height, v.aside, ground);
     _show();
-    veils.update(s, dt, follow.x, follow.z, x, z, _fights);
+    // A third of the player is enough where the head would cover the aim.
+    veils
+      ..update(s, dt, follow.x, follow.z, x, z, _fights)
+      ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
   }
 
   /// The bytes of the set and the state of the ways from a snapshot.
@@ -358,6 +377,7 @@ final class Fight {
       }
     }
     body.restored(s.runtime.engine, player.name);
+    hands.restored(s);
     for (final (i, c) in [..._upper].indexed) {
       _playOn(s, c, _upperOf[i]);
     }
@@ -431,9 +451,52 @@ final class Fight {
         ..update(dt, eyes)
         ..write();
       if (f.begins) tells.attacks(f);
-      if (f.reaches) tells.reached(f);
+      if (f.reaches) _reached(f);
     }
     if (fell) _forget();
+  }
+
+  /// The blow of [f] got to the player or to the shield.
+  void _reached(Foe f) => hands.stops(f.x - x, f.z - z)
+      ? hands.block(f, x - f.x, z - f.z)
+      : tells.reached(f);
+
+  /// An enemy lets an arrow fly from its bow.
+  void shoots(Foe f) {
+    final k = values.arrows, to = f.gait.trunk;
+    final ax = f.x + libm.sin(to) * 0.5, az = f.z + libm.cos(to) * 0.5;
+    final ay = f.y + 1.35, dx = x - ax, dz = z - az;
+    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final off = eyes.dice.between(-k.spread, k.spread);
+    final sn = libm.sin(off), cs = libm.cos(off), v = k.speed / flat;
+    hands.arrows.shoot(
+      ax,
+      ay,
+      az,
+      (dx * cs + dz * sn) * v,
+      hands.arrows.risesTo(flat, y + 1.15 - ay, k.speed),
+      (dz * cs - dx * sn) * v,
+      from: f,
+    );
+  }
+
+  // alloc-cold: once per fight
+  /// The names and the meshes of the things that the scripts make for the fight.
+  List<(String, String)> get things => [
+    if (values.holds.contains('shield') && values.shield.mesh.isNotEmpty)
+      ('shield', values.shield.mesh),
+    if (values.holds.contains('bow'))
+      for (final m in values.bow.meshes) ('bow', m),
+    if (values.arrows.mesh case final m when m.isNotEmpty) ...[
+      if (values.holds.contains('bow')) ('nock', m),
+      for (var i = 0; i < _arrows; i++) ('arrow', m),
+    ],
+  ];
+  static const _arrows = 14;
+
+  /// The player presses the attack. With the bow the held button draws it.
+  void press() {
+    if (!hands.bowOut) attack.sword.press();
   }
 
   /// The seconds since the last enemy died, while the story waits for it.
@@ -519,6 +582,7 @@ final class Fight {
   /// The view for the enemies around the player.
   ViewValues _choose() {
     final k = values.camera;
+    if (hands.aims > 0.4) return k.bow;
     var close = false, around = 0;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
@@ -610,12 +674,31 @@ final class Fight {
     if (sprinting) k.use(k.values.sprint * dt);
     k.update(dt);
     if (k.tired) sprinting = false;
-    body.tired += ((k.tired ? 1 : 0) - body.tired) * easeShare(dt, 0.15);
-    if (body.tired < 0.001) body.tired = 0;
+    final slump = body.stances.first;
+    slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);
+    if (slump.share < 0.001) slump.share = 0;
     // alloc: a changed value only
     if (k.left != had) s.propsOf(player).set(_stamina, k.left);
     if (k.tired != was) s.propsOf(player).set(_exhausted, k.tired);
   }
+
+  /// Colours the player red for a moment after a hit.
+  void _redden(GameSession s) {
+    const time = 0.45, most = 0.5;
+    final red = sinceHurt < time;
+    if (!red && !_isRed) return;
+    final p = s.runtime.agentTransientSet(player.name, entry: player.data);
+    _isRed = red;
+    if (!red) {
+      p.remove(_colour);
+      return;
+    }
+    final left = 1 - most * libm.sin(math.pi * sinceHurt / time);
+    // alloc: some frames after a hit
+    p.setLocal(_colour, 'Color', [1.0, left, left, 1.0]);
+  }
+
+  bool _isRed = false;
 
   /// Gives a half of a heart back at a time after some time without a hit, as
   /// the game plays each change.
@@ -645,6 +728,7 @@ final class Fight {
       final away = c.forward < 0 && c.forward.abs() * 2.2 > c.right.abs();
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
       if (sprinting && feet.inAir) top *= values.jump.sprint;
+      top *= hands.steps;
       final snow = _number(s, _speed, _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
@@ -722,6 +806,7 @@ final class Fight {
       ..boolean(sprinting)
       ..boolean(_forward)
       ..boolean(_near)
+      ..boolean(_isRed)
       ..list(foes, (f) {
         w.str(values.foes.keys.firstWhere((k) => values.foes[k] == f.values));
         f.snapWrite(w);
@@ -741,6 +826,7 @@ final class Fight {
     waves.snapWrite(w);
     feet.snapWrite(w);
     jump.snapWrite(w);
+    hands.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -778,6 +864,7 @@ final class Fight {
     sprinting = r.boolean();
     _forward = r.boolean();
     _near = r.boolean();
+    _isRed = r.boolean();
     r.listInto(foes, () => Foe.snapMake(r, values.foes[r.str()]!));
     r.listInto(_upper, r.ref<Controller>);
     _upperOf
@@ -797,6 +884,7 @@ final class Fight {
     waves.snapRead(r);
     feet.snapRead(r);
     jump.snapRead(r);
+    hands.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();

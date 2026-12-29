@@ -2,22 +2,31 @@
 // the cooldown in the middle and the warnings around it.
 import 'dart:math' as math;
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'pixels.dart';
 
-/// The facts that the screen draws, from the UI model's screen `fight`.
+/// The facts that the screen draws, from the UI model's screen `fight`. The ages
+/// are in seconds and 1 for a sign that is over.
 @immutable
 final class FightFacts {
   const FightFacts({
     this.hearts = 10,
     this.most = 10,
+    this.lost = 1,
     this.stamina = 1,
+    this.spent = 1,
     this.tired = false,
+    this.beat = 0,
     this.ready = 1,
     this.near = false,
+    this.hit = 1,
+    this.slot = 0,
+    this.shield = false,
+    this.bow = false,
+    this.up = 0,
+    this.draw = 0,
     this.warnings = const [],
     this.draws = const [],
     this.critical,
@@ -26,12 +35,25 @@ final class FightFacts {
   factory FightFacts.of(UiScreenContext c) => FightFacts(
     hearts: c.number('player', 'hearts', 10),
     most: c.number('player', 'most', 10),
+    lost: c.number('player', 'lost', 1),
     stamina: c.number('player', 'stamina', 1),
+    spent: c.number('player', 'spent'),
     tired: c.flag('player', 'tired'),
+    beat: c.number('player', 'beat'),
     ready: c.number('aim', 'ready', 1),
     near: c.flag('aim', 'near'),
-    critical: switch (c.value('crit', 'right')) {
-      final double right => (right: right, up: c.number('crit', 'up')),
+    hit: c.number('aim', 'hit', 1),
+    slot: c.number('hand', 'slot').round(),
+    shield: c.flag('hand', 'shield'),
+    bow: c.flag('hand', 'bow'),
+    up: c.number('hand', 'up'),
+    draw: c.number('hand', 'draw'),
+    critical: switch (c.value('crit', 'age')) {
+      final double age => (
+        right: c.number('crit', 'right'),
+        up: c.number('crit', 'up'),
+        age: age,
+      ),
       _ => null,
     },
     draws: [
@@ -46,17 +68,29 @@ final class FightFacts {
     ],
   );
 
-  final double hearts, most;
+  /// The hearts, the most of them and the age of the last loss.
+  final double hearts, most, lost;
 
-  /// The share of the stamina that is left, and whether all of it was used.
-  final double stamina;
+  /// The share of the stamina that is left, the share up to which the bar shows
+  /// the last use, whether all of it was used and the seconds since then.
+  final double stamina, spent;
   final bool tired;
+  final double beat;
 
   /// The share of the cooldown that has passed.
   final double ready;
 
-  /// Whether a swing would hit an enemy.
+  /// Whether a swing would hit an enemy, and the age of the last hit.
   final bool near;
+  final double hit;
+
+  /// The slot in the hand, 0 for the sword and 1 for the bow, and whether the
+  /// player has a shield and a bow.
+  final int slot;
+  final bool shield, bow;
+
+  /// How far the shield is up and the power of the draw, 0 to 1.
+  final double up, draw;
 
   /// The attacks from outside the frame, each by its angle clockwise from ahead
   /// and by the share of its time.
@@ -66,135 +100,26 @@ final class FightFacts {
   /// to the right and up and by the share of its time.
   final List<({double right, double up, double close})> draws;
 
-  /// The place of the last critical hit in the same shares, or null.
-  final ({double right, double up})? critical;
+  /// The place of the last critical hit in the same shares and its age, or null.
+  final ({double right, double up, double age})? critical;
 }
 
 /// The widget of the screen `fight`.
-class FightScreen extends StatefulWidget {
+class FightScreen extends StatelessWidget {
   const FightScreen(this.context, {super.key});
   final UiScreenContext context;
 
   @override
-  State<FightScreen> createState() => _FightScreenState();
-}
-
-class _FightScreenState extends State<FightScreen>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker(_tick);
-  final _repaint = ValueNotifier(0);
-
-  /// The seconds since the last hit and since the last loss of a heart.
-  double _sinceHit = 9, _sinceLoss = 9;
-  Duration _last = Duration.zero;
-  double _hits = -1, _hearts = -1;
-
-  /// The critical hits so far and the seconds since the last one.
-  double _criticals = -1, _sinceCritical = 9;
-
-  /// The share of the stamina that the bar still shows as spent, and the seconds
-  /// since the last use.
-  double _spent = 1, _sinceUse = 9, _stamina = 1, _clock = 0;
-  bool _tired = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _notice();
-  }
-
-  @override
-  void didUpdateWidget(FightScreen old) {
-    super.didUpdateWidget(old);
-    _notice();
-  }
-
-  void _notice() {
-    final hits = widget.context.number('aim', 'hit');
-    final hearts = widget.context.number('player', 'hearts', 10);
-    final criticals = widget.context.number('crit', 'count');
-    if (_criticals >= 0 && criticals > _criticals) _sinceCritical = 0;
-    _criticals = criticals;
-    if (_hits >= 0 && hits > _hits) _sinceHit = 0;
-    if (_hearts >= 0 && hearts < _hearts) _sinceLoss = 0;
-    _hits = hits;
-    _hearts = hearts;
-    final stamina = widget.context.number('player', 'stamina', 1);
-    if (stamina < _stamina) _sinceUse = 0;
-    _stamina = stamina;
-    if (stamina > _spent) _spent = stamina;
-    _tired = widget.context.flag('player', 'tired');
-    if (_moves && !_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    }
-  }
-
-  bool get _moves =>
-      _sinceHit <= 1 ||
-      _sinceLoss <= 1 ||
-      _sinceCritical <= 1 ||
-      _spent > _stamina ||
-      _tired;
-
-  void _tick(Duration t) {
-    final dt = (t - _last).inMicroseconds / 1e6;
-    _last = t;
-    _sinceHit += dt;
-    _sinceLoss += dt;
-    _sinceUse += dt;
-    _sinceCritical += dt;
-    _clock += dt;
-    // The spent part stays for a moment and then goes.
-    if (_sinceUse > 0.35) _spent = math.max(_stamina, _spent - dt * 0.9);
-    _repaint.value++;
-    if (!_moves) _ticker.stop();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _repaint.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
+  Widget build(BuildContext _) => CustomPaint(
     size: Size.infinite,
-    painter: FightPainter(
-      FightFacts.of(widget.context),
-      sinceHit: () => _sinceHit,
-      sinceLoss: () => _sinceLoss,
-      sinceCritical: () => _sinceCritical,
-      spent: () => _spent,
-      clock: () => _clock,
-      repaint: _repaint,
-    ),
+    painter: FightPainter(FightFacts.of(context)),
   );
 }
 
 /// Draws [facts] in lengths of a view of 1080 lines.
 class FightPainter extends CustomPainter {
-  FightPainter(
-    this.facts, {
-    this.sinceHit = _never,
-    this.sinceLoss = _never,
-    this.sinceCritical = _never,
-    this.spent = _nothing,
-    this.clock = _nothing,
-    super.repaint,
-  });
+  FightPainter(this.facts);
   final FightFacts facts;
-
-  /// The seconds since the last hit of the player, on the player and since the
-  /// last critical one.
-  final double Function() sinceHit, sinceLoss, sinceCritical;
-  static double _never() => 9;
-
-  /// The share of the stamina until which the bar shows it as spent, and the
-  /// seconds of the screen.
-  final double Function() spent, clock;
-  static double _nothing() => 0;
 
   static const _slot = 92.0, _pixel = 4.0;
 
@@ -215,26 +140,38 @@ class FightPainter extends CustomPainter {
   }
 
   void _bottom(Canvas canvas, double w) {
-    const top = 1080 - 120.0;
-    final slot = Rect.fromLTWH(w / 2 - _slot / 2, top, _slot, _slot);
-    canvas
-      ..drawRect(slot, Paint()..color = const Color(0x96141418))
-      ..drawRect(
-        slot.inflate(2),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 6
-          ..color = const Color(0xffffffff),
-      );
-    const inset = (_slot - 16 * _pixel) / 2;
-    swordArt.paint(canvas, slot.topLeft + const Offset(inset, inset), _pixel);
+    const top = 1080 - 120.0, inset = (_slot - 16 * _pixel) / 2;
+    void slot(double left, PixelArt art, {bool on = false, double lift = 0}) {
+      final r = Rect.fromLTWH(left, top - lift, _slot, _slot);
+      canvas
+        ..drawRect(r, Paint()..color = const Color(0x96141418))
+        ..drawRect(
+          r.inflate(on ? 2 : 0),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = on ? 6 : 4
+            ..color = on ? const Color(0xffffffff) : const Color(0xa0707078),
+        );
+      art.paint(canvas, r.topLeft + const Offset(inset, inset), _pixel);
+    }
+
+    // The sword and the bow beside each other, the shield on the left as in the
+    // other hand.
+    final f = facts, count = f.bow ? 2 : 1;
+    final x = w / 2 - count * _slot / 2;
+    if (f.shield) {
+      slot(x - _slot - 26, shieldArt, on: f.up > 0.5, lift: 8 * f.up);
+    }
+    if (f.bow && f.slot == 0) slot(x + _slot, bowArt);
+    slot(x, swordArt, on: f.slot == 0);
+    if (f.bow && f.slot == 1) slot(x + _slot, bowArt, on: true);
     final n = math.max(1, facts.most.ceil());
     const step = 7 * _pixel + 1;
-    final x0 = w / 2 - n * step / 2, since = sinceLoss();
+    final x0 = w / 2 - n * step / 2, since = facts.lost;
     for (var i = 0; i < n; i++) {
       final left = facts.hearts - i;
       var at = Offset(x0 + i * step, top - 64);
-      // The hearts shake after a loss, and the last two at all times.
+      // The hearts shake after a loss.
       if (since < 0.4) {
         at += Offset(0, math.sin((since * 9 + i * 0.37) * 2 * math.pi) * 4);
       }
@@ -251,9 +188,9 @@ class FightPainter extends CustomPainter {
   }
 
   /// The bar of the stamina. It gets red with the last half, the part of the
-  /// last use stays in it for a moment, and it shakes while Jesse is tired.
+  /// last use goes out of it slowly, and it shakes while Jesse is tired.
   void _stamina(Canvas canvas, Rect bar) {
-    final t = clock();
+    final t = facts.beat;
     var at = bar;
     if (facts.tired) at = at.translate(math.sin(t * 40) * 2, 0);
     final low = math.min(1.0, facts.stamina * 2);
@@ -264,13 +201,12 @@ class FightPainter extends CustomPainter {
         Paint()
           ..color = blinks ? const Color(0xffff2814) : const Color(0xc8101010),
       )
-      ..drawRect(at, Paint()..color = const Color(0xff30281c));
+      ..drawRect(at, Paint()..color = const Color(0xff1c1a20));
     void part(double share, Color c) => canvas.drawRect(
       Rect.fromLTWH(at.left, at.top, at.width * share, at.height),
       Paint()..color = c,
     );
-    final was = spent();
-    if (was > facts.stamina) part(was, const Color(0xfffff4d0));
+    if (facts.spent > facts.stamina) part(facts.spent, const Color(0xff8a6a34));
     part(
       facts.stamina,
       Color.lerp(const Color(0xffe03018), const Color(0xffe8b828), low)!,
@@ -291,7 +227,7 @@ class FightPainter extends CustomPainter {
 
   /// Little crosses fly from the place of a critical hit, as in Minecraft.
   void _critical(Canvas canvas, double w) {
-    final since = sinceCritical(), at = facts.critical;
+    final at = facts.critical, since = at?.age ?? 1;
     if (at == null || since > 0.55) return;
     final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
     final t = since / 0.55, size = 7.0 * (1 - t * 0.6);
@@ -359,7 +295,7 @@ class FightPainter extends CustomPainter {
   }
 
   void _aim(Canvas canvas, double w) {
-    final m = Offset(w / 2, 540), since = sinceHit();
+    final m = Offset(w / 2, 540), since = facts.hit;
     final shade = Paint()..color = const Color(0x90101010);
     final light = Paint()
       ..color = facts.near ? const Color(0xffffffff) : const Color(0xb4ffffff);
@@ -385,13 +321,18 @@ class FightPainter extends CustomPainter {
         canvas.drawLine(m + d * from, m + d * (from + 13), p);
       }
     }
-    if (facts.ready >= 1) return;
+    // With the bow the bar shows the power of the draw.
+    final bow = facts.slot == 1, share = bow ? facts.draw : facts.ready;
+    if (bow ? share <= 0 : share >= 1) return;
     final bar = Rect.fromLTWH(m.dx - 34, m.dy + 34, 68, 10);
     canvas
       ..drawRect(bar.inflate(2), shade)
       ..drawRect(
-        Rect.fromLTWH(bar.left, bar.top, bar.width * facts.ready, bar.height),
-        Paint()..color = const Color(0xebffffff),
+        Rect.fromLTWH(bar.left, bar.top, bar.width * share, bar.height),
+        Paint()
+          ..color = bow && share >= 1
+              ? const Color(0xffffd060)
+              : const Color(0xebffffff),
       );
   }
 
