@@ -48,6 +48,19 @@ void main() {
     },
   );
 
+  test('a container of the copy is its own', () {
+    f.run('''
+      local h = AgentGetSceneProperties("Hero")
+      PropertyCreate(h, "Names", "DCArray<String>")
+      ContainerInsertElement(PropertyGet(h, "Names"), "one")
+      local c = AgentDuplicate("H3", "Hero", false, false, true)
+      local own = PropertyGet(AgentGetSceneProperties(c), "Names")
+      ContainerInsertElement(own, "two")
+      rec(ContainerGetNumElements(own), ContainerGetNumElements(PropertyGet(h, "Names")))
+    ''');
+    expect(f.out, ['2 1']);
+  });
+
   test(
     'nil for a taken name or an inactive scene; an empty name without a renamer is "_" .. src',
     () {
