@@ -1,0 +1,31 @@
+# The first fights of the game, at night in the wilderness (Season One, Episode 1). Jesse has a wooden sword.
+- scene: adv_wilderness
+  camera: cam_choredMovement_zombieCombat
+  names: &names {weapons: Combat Player - Hurt Box Agent}
+  stage: {chore: env_wilderness_choredMovement_combatFirstWave_1.chore, at: 5}
+  start: [196.53, 0, 5.09, -114]
+  at: {Zombie01: [189, 2.3]}
+  # The clearing with its trees. The wood around it has no way for the camera.
+  limits: &clearing
+    corners: [[186, -3], [199, -5.5], [208, -2], [212, 4], [212, 14], [208, 20], [200, 20], [190, 15]]
+    soft: 3
+  # The chores of the hits have their sounds in this episode, the wood of the sword and the voices too.
+  impact: &impact {blade: {wood: []}}
+  # A blow takes two of ten hearts in the game. Here more of them get to Jesse.
+  enemies: &enemies {ZombieSpawn: {struck: [], harm: 0.5}}
+- scene: adv_wilderness
+  camera: cam_choredMovement_zombieCombat
+  names: *names
+  stage: {chore: env_wilderness_choredMovement_combatSecondWave_1.chore, at: 0}
+  start: [209.21, 0, 10.65, -116]
+  at: {Zombie02: [196, 6.5], Zombie03: [200.6, 4.3]}
+  limits: *clearing
+  impact: *impact
+  enemies: *enemies
+  come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
+  # The game shows each death as a scene of its own. Here only the scene after the last one comes.
+  goal: {dead: {easy: 2, normal: 6, hard: 8}, runs: cs_zombieDeathBlow2, passes: 1}
+  more:
+    cs_youDieNow:
+      - {left: 1, add: {ZombieSpawn: 2}}
+      - {left: 1, add: {ZombieSpawn: 2}}

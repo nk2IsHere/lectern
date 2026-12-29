@@ -15,6 +15,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
 import 'idles.dart';
+import 'place.dart';
 import 'values.dart';
 import 'values_fight.dart';
 
@@ -67,11 +68,18 @@ final class CombatState extends GameExtensionState implements FightTells {
   LuaFunction? _more, _clear;
 
   // alloc-cold: once per fight
-  /// Begins the fight of [player] with the setting [difficulty]. False in a
-  /// place that the mod does not know.
-  bool begin(GameAgent player, String difficulty, {bool signs = true}) {
+  /// Begins the fight of [player] with the setting [difficulty], for which the
+  /// game has the chore [rail] and with [starts] a start on it. False in a place
+  /// that the mod does not know.
+  bool begin(
+    GameAgent player,
+    String difficulty, {
+    bool signs = true,
+    String rail = '',
+    bool starts = true,
+  }) {
     if (fight != null) return true;
-    final values = _placeOf(player);
+    final values = _placeOf(player, rail);
     if (values == null) return false;
     final view = session.scenes.findAgent(values.cameraAgent);
     if (view == null) return false;
@@ -81,23 +89,45 @@ final class CombatState extends GameExtensionState implements FightTells {
       final String n when n.isNotEmpty => n,
       _ => values.place.lost,
     };
-    if (values.place.hasStart) {
-      final [x, y, z, look] = values.place.start;
-      final half = look * math.pi / 360;
-      player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
-    }
-    final f = fight = _new(values, player, view);
+    final atStart = _toStart(player, values.place, starts);
+    final f = fight = _new(values, player, view)..starts = atStart;
     _idles.look();
     f.begin(session, _firstLook(player));
     return true;
   }
 
   // alloc-cold: once per fight
-  /// The values of the place in which [player] is.
-  FightValues? _placeOf(GameAgent player) {
+  /// Puts [player] to the start of the [place] as the game does with [starts],
+  /// or if the scene before left the player far from the fight. False for one
+  /// who goes on from the place of that scene.
+  bool _toStart(GameAgent player, PlaceValues place, bool starts) {
+    if (!place.hasStart) return true;
+    final [x, y, z, look] = place.start;
+    final (at, turn) = player.world;
+    if (!starts) {
+      if (place.limits.near(at.x, at.z) case (final nx, final nz)) {
+        player.placeWorld(nx, at.y, nz, turn.x, turn.y, turn.z, turn.w);
+        return false;
+      }
+    }
+    final half = look * math.pi / 360;
+    player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    return true;
+  }
+
+  // alloc-cold: once per fight
+  /// The values of the place in which [player] is. A scene with several fights
+  /// has them by the chore [rail] of the game.
+  FightValues? _placeOf(GameAgent player, [String rail = '']) {
     final file = player.scene.nameLower, dot = file.lastIndexOf('.');
     final scene = dot < 0 ? file : file.substring(0, dot);
-    return places.where((p) => p.scene == scene).lastOrNull;
+    final own = rail.toLowerCase();
+    bool fits(FightValues p) {
+      final chore = p.place.stage.chore.toLowerCase();
+      return p.scene == scene && (own.isEmpty || chore.isEmpty || chore == own);
+    }
+
+    return places.where(fits).lastOrNull;
   }
 
   /// The idles under the bodies of the fight, from the first fight on.
@@ -215,7 +245,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     fn('Begin', (L) {
       final a = ctx.toAgent(L.arg(1));
       L.push(
-        a != null && begin(a, L.toStr(2) ?? 'normal', signs: L.arg(3) != false),
+        a != null &&
+            begin(
+              a,
+              L.toStr(2) ?? 'normal',
+              signs: L.arg(3) != false,
+              rail: L.toStr(4) ?? '',
+              starts: L.arg(5) != false,
+            ),
       );
       return 1;
     });
@@ -338,6 +375,16 @@ final class CombatState extends GameExtensionState implements FightTells {
       final own = fight?.values.sword.points ?? 0;
       L.push(own > 0 ? own : L.toNumber(1) ?? 1.0);
       return 1;
+    });
+    // The enemies that have to die, 0 where the game counts them, the dialog
+    // that runs then and how many of its runs pass unseen before.
+    fn('Goal', (L) {
+      final f = fight, k = f?.values.place.goal;
+      L
+        ..push((f?.stage.goal ?? 0).toDouble())
+        ..push(k?.runs ?? '')
+        ..push((k?.passes ?? 0).toDouble());
+      return 3;
     });
     // The dialog that runs as the player loses the fight.
     fn('Lost', (L) {

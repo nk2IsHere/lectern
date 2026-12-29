@@ -73,14 +73,17 @@ final class StageValues {
   final double at;
 }
 
-/// The end of a fight that the game ends by a clock.
+/// The end of a fight by the number of the dead, where the game has a clock or
+/// a scene for each death.
 final class GoalValues {
   GoalValues(ValueMap v)
     : dead = {
         for (final d in const ['easy', 'normal', 'hard'])
           d: v.part('dead').number(d, 0).round(),
       },
-      holds = v.text('holds').toLowerCase() {
+      holds = v.text('holds').toLowerCase(),
+      runs = v.text('runs'),
+      passes = v.number('passes', 0).round() {
     v.check();
   }
 
@@ -90,6 +93,11 @@ final class GoalValues {
 
   /// The chore that is the clock of the game. It waits at its end.
   final String holds;
+
+  /// The dialog that runs as the goal is reached, and how many of its runs pass
+  /// unseen before. The game counts by them where each death has one.
+  final String runs;
+  final int passes;
 }
 
 /// The limits of a fight, a shape with corners on the ground.
@@ -172,6 +180,15 @@ final class LimitValues {
     v
       ..[0] -= _outX * less
       ..[1] -= _outZ * less;
+  }
+
+  // alloc-cold: once per fighter and fight
+  /// The place within the limits for one who begins at [x], [z]. Null for a
+  /// place that is far from them.
+  (double, double)? near(double x, double z) {
+    if (isEmpty || holds(x, z)) return (x, z);
+    final d = toSide(x, z);
+    return d > 4 ? null : (x + _outX * d, z + _outZ * d);
   }
 
   // alloc-cold: once per fight

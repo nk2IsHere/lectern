@@ -202,6 +202,9 @@ final class Foe {
       dying = died && !agent.hidden ? 0 : -1;
       turn = begins = reaches = false;
       if (body.isOn) body.stop(0.1);
+    } else if (lives && !body.isOn) {
+      // The end of the scene before can hide one in the first frame.
+      body.start(s.runtime.engine, agent.name, agent.scene.name);
     }
     alive = lives;
     if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);
@@ -753,8 +756,8 @@ final class Foe {
         // The pose of this frame comes later and goes on from the last one.
         final now = _joint.storage[13] - _rest, next = 2 * now - _rise;
         _rise = now;
-        final up = math.max(0.0, next);
-        low = math.max(_flies ? 0 : up / 2, up - values.highest);
+        final up = math.max(0.0, next), over = up + push.height;
+        low = math.max(_flies ? 0 : up / 2, over - values.highest);
       }
     }
     final h = _yaw / 2;

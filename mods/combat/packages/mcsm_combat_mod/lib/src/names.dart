@@ -31,7 +31,7 @@ final class GameNames {
   /// The dialog that the game runs as the player loses the fight.
   final int lost;
 
-  /// The agents of the player's weapons.
+  /// The agents of the player's weapons, or the one of the only weapon.
   final int weapons;
 
   /// Whether the player may move, and the game's factor of the speed.

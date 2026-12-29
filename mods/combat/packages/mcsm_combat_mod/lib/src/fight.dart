@@ -51,7 +51,8 @@ abstract interface class FightTells {
   /// Another enemy of [kind] comes to [x], [y], [z].
   void comes(String kind, double x, double y, double z);
 
-  /// All the enemies that came beside those of the story are dead.
+  /// All the enemies that came beside those of the story are dead, or as many as
+  /// the goal of the place asks for.
   void cleared();
 
   /// A sound event plays, or none for an empty name.
@@ -186,6 +187,10 @@ final class Fight {
 
   /// The hits of the sword so far.
   int hits = 0;
+
+  /// Whether the fight began at the start of its place. It goes on where a scene
+  /// in its middle left everybody else.
+  bool starts = true;
 
   /// The enemy that a swing would hit now, or null.
   Foe? target;
@@ -359,7 +364,9 @@ final class Fight {
       f.look(s, _names);
       if (f.died) stage.dead++;
     }
-    stage.update(s, dt);
+    if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
+      tells.cleared();
+    }
     _heal(s, dt);
     _redden(s);
     _tire(s, dt);
@@ -452,7 +459,8 @@ final class Fight {
     final v = values.foes[kind];
     if (v == null) return false;
     foes.removeWhere((f) => identical(f.agent, a));
-    if (values.place.at[a.name.toLowerCase()] case [final px, final pz]) {
+    final own = starts && !added ? values.place.at[a.name.toLowerCase()] : null;
+    if (own case [final px, final pz]) {
       final half = libm.atan2(x - px, z - pz) / 2;
       a.placeWorld(px, y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
@@ -595,6 +603,7 @@ final class Fight {
       if (foes[i].alive) alive++;
     }
     final kind = waves.update(dt, alive);
+    stage.counts(dt, some: alive > 0 || waves.open);
     if (kind != null && _findPlace()) {
       waves.came(eyes.dice.between(0.3, 0.8));
       tells.comes(kind, _at[0], _at[1], _at[2]);
@@ -880,6 +889,7 @@ final class Fight {
       ..f64(_clear)
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
+      ..boolean(starts)
       ..doubles(_viewWas)
       ..boolean(sprinting)
       ..boolean(_forward)
@@ -940,6 +950,7 @@ final class Fight {
     critX = c[0];
     critY = c[1];
     critZ = c[2];
+    starts = r.boolean();
     _viewWas.setAll(0, r.doubles());
     sprinting = r.boolean();
     _forward = r.boolean();

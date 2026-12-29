@@ -179,8 +179,12 @@ final class Attack {
         .propsOf(fight.player)
         .get(fight.values.names.weapons)
         ?.value;
-    if (names is! List || names.isEmpty) return null;
-    return s.scenes.findAgent('${names.first}');
+    // The game has a list of weapons or the name of one.
+    return switch (names) {
+      final String n when n.isNotEmpty => s.scenes.findAgent(n),
+      [final n, ...] => s.scenes.findAgent('$n'),
+      _ => null,
+    };
   }
 
   /// After the blow the arm comes back to the ready pose as the cooldown ends.

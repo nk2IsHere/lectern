@@ -42,8 +42,18 @@ final class Stage {
     return goal <= 0 || dead >= goal ? 0 : 1 - dead / goal;
   }
 
-  /// The seconds between the last death and the next scene.
-  static const _rest = 1.2;
+  /// The seconds between the last death and the next scene, and those without
+  /// any enemy after which the fight is over in any case.
+  static const _rest = 1.2, _alone = 4.0;
+  double _empty = 0;
+
+  /// Goes on by [dt] seconds of the fight, in which somebody lives or has still
+  /// to come with [some]. A scene can take an enemy away, and the goal would then
+  /// be out of reach.
+  void counts(double dt, {required bool some}) {
+    _empty = some || goal <= 0 ? 0 : _empty + dt;
+    if (_empty > _alone) dead = goal;
+  }
 
   // alloc-cold: once per fight
   void begin(
@@ -93,13 +103,21 @@ final class Stage {
   }
 
   /// Goes on by [dt] seconds. The clock of the game stands shortly before its
-  /// end until the goal is reached.
-  void update(GameSession s, double dt) {
+  /// end until the goal is reached. True in the frame in which the next scene
+  /// may begin.
+  bool update(GameSession s, double dt) {
     _hide(s);
-    if (goal <= 0) return;
+    if (goal <= 0) return false;
     if (_over < 0 && dead >= goal) _over = 0;
+    final was = _over;
     if (_over >= 0) _over += dt;
-    final c = _clock ??= _find(s, values.goal.holds);
+    final k = values.goal.holds;
+    if (k.isNotEmpty) _time(s, k);
+    return was <= _rest && _over > _rest;
+  }
+
+  void _time(GameSession s, String chore) {
+    final c = _clock ??= _find(s, chore);
     if (c == null) return;
     if (_over > _rest) {
       if (c.time < c.length) c.time = c.length;
@@ -142,6 +160,7 @@ final class Stage {
     ..ref(_clock)
     ..uint(dead)
     ..f64(_over)
+    ..f64(_empty)
     ..list(_away, w.ref)
     ..list(_shown, w.boolean);
 
@@ -150,6 +169,7 @@ final class Stage {
     _clock = r.ref<Controller?>();
     dead = r.uint();
     _over = r.f64();
+    _empty = r.f64();
     r.listInto(_away, r.ref<GameAgent>);
     r.listInto(_shown, r.boolean);
   }

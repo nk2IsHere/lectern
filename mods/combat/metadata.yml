@@ -5,10 +5,10 @@
 title: Free Combat
 author: Lectern
 version: "0.1"
-description: Fight by Minecraft's rules. Walk and look anywhere, time your swings and keep your distance. A first part, for the street fights of Season Two, Episode 2 and the horde before the fortress in Season One, Episode 5.
+description: Fight by Minecraft's rules. Walk and look anywhere, time your swings and keep your distance. A first part, for the first night and the horde before the fortress in Season One, Episodes 1 and 5, and the street fights of Season Two, Episode 2.
 api: 1
 on: false
-dependencies: [ep105, s2]
+dependencies: [ep101, ep105, s2]
 # The packages of the mod's code and the packages whose extension points they use: a commit that changed one of them
 # after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
 packages: [mcsm_combat_mod, mcsm_combat_mod_screens, mcsm_game, mcsm_chore, mcsm_ui]
