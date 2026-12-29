@@ -5,11 +5,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_audio/mcsm_audio.dart' show SliceAudio;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
+
+import 'values.dart';
 
 /// The fight against the zombies in the street of Ep202, played by a hand that
 /// goes to the nearest one and swings.
@@ -217,6 +220,59 @@ void main() {
     expect(f.follow.yaw, isNot(yaw), reason: 'the mouse');
     expect(g.scenes.findAgent('ui_health_heart10')?.hidden, isFalse);
     expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('a hit stops the swing and the enemy and sounds at once', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    final heard = <String>[];
+    while (fightOf(g) == null || fightOf(g)!.hits == 0 && g.clock < 40) {
+      play(g);
+      heard.clear();
+      g.extensions.stateOf(combatMod)!.takeSounds((e, _) => heard.add(e));
+    }
+    final f = fightOf(g)!, k = f.values.impact;
+    final foe = f.foes.firstWhere((o) => o.held > 0), x = foe.x, z = foe.z;
+    expect(f.impact.held, closeTo(k.stop, 1e-9));
+    expect(heard.where((e) => e.startsWith(k.folder)).length, greaterThan(2));
+    final yaw = f.follow.yaw;
+    play(g);
+    play(g);
+    expect((foe.x, foe.z), (x, z), reason: 'it holds still');
+    expect(f.impact.push, greaterThan(0), reason: 'the camera goes to it');
+    for (var i = 0; i < 10; i++) {
+      play(g);
+    }
+    expect(f.impact.held, 0);
+    expect((foe.x, foe.z), isNot((x, z)), reason: 'and then goes back');
+    expect(f.follow.yaw, isNot(yaw));
+  }, skip: skip);
+
+  test('the episode has each sound of the fight', () {
+    final has = {
+      for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
+    };
+    final v = FightValues.read(
+      fightsFile('rules.yml'),
+      fightsFile('ep202.yml'),
+      [],
+    ).single;
+    final k = v.impact;
+    final picks = [
+      ...k.swish, ...k.hit, ...k.critical, ...k.last, //
+      for (final b in k.blade.values) ...b,
+      for (final f in v.foes.values) ...f.struck,
+    ];
+    expect(picks, hasLength(greaterThan(8)));
+    for (final event in [
+      for (final p in picks)
+        for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
+      v.shield.sound, v.bow.draws, v.bow.shoots, //
+      v.arrows.hits, v.arrows.lands, v.jump.sound, v.jump.land,
+    ]) {
+      expect(has, contains(event));
+    }
   }, skip: skip);
 
   test('without the mod the session has no part of it', () {

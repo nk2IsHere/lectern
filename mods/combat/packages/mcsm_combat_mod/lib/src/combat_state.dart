@@ -25,6 +25,7 @@ const combatTable = 'FreeCombat';
 
 final _kind = symbolOfLua('Combat Character - Enabled Function');
 final _lost = symbolOfLua('Combat Character - Death Dialog');
+final _health = symbolOfLua('Health - Current');
 
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
@@ -120,17 +121,19 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per hit
   @override
   void hit(FoeHit hit) {
-    if (hit.critical) sound(fight?.values.sword.critical.sound ?? '', 1);
-    final f = _hit;
-    if (f == null) return;
+    final f = _hit, now = fight;
+    if (f == null || now == null) return;
     final lua = session.lua;
     lua.sm.start(f, [
       lua.agentTable(hit.foe.agent),
       hit.harm,
       hit.swing + 1.0,
       hit.stops,
-      hit.weak ? fight?.values.sword.weak.sound ?? '' : '',
+      // Whether the mod has sounds in the place of the game's.
+      now.values.impact.hit.isNotEmpty,
     ]);
+    final left = session.propsOf(hit.foe.agent).get(_health)?.value;
+    now.impact.hit(session, hit, last: left is num && left <= 0);
   }
 
   // alloc-cold: once per attack
@@ -272,6 +275,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
       final c = ctx.toController(L.arg(2));
       if (f == null || c == null) return 0;
+      c.ownSoundVolume = fight!.values.impact.hurt;
       f.flinch(c, fight!.values.sword.stop);
       if (L.arg(3) == true) fight!.playOnUpperOf(ctx.session, c, f);
       return 0;

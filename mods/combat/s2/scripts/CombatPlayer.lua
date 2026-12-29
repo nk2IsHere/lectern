@@ -173,7 +173,7 @@ _G.CombatPlayer_Update = function(player, ...)
 end
 
 -- A hit of the sword. The blade of the mod's code found the enemy, and the game takes the health and plays the death.
-FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, sound)
+FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, quiet)
   local player = Game_GetPlayer()
   local weapon = player.currentWeapon
   if not weapon then
@@ -182,8 +182,8 @@ FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, sound)
   local props = weapon.mProps
   local damage, way, hit = props[kDamage], props[kKnockback], props[kHitSound]
   props[kDamage], props[kKnockback] = damage * harm, 0
-  if sound ~= "" then
-    props[kHitSound] = sound
+  if quiet then
+    props[kHitSound] = ""
   end
   weapon.attackIndex = swing
   weapon:HitTarget(player, enemy)

@@ -49,11 +49,9 @@ sword:
   stop: 0.35          # a whole hit stops an enemy and its attack for this time
   stop_again: 2       # and can do so again after this one
   # A whole swing that hits while Jesse falls, and not in a sprint. In the air it hits one enemy alone.
-  critical:
-    harm: 1.5
-    sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Swords/EnchantedSword/EnchantedSword_Hit_3
+  critical: {harm: 1.5}
   # A swing before the end of the cooldown has a part of the pose, less sound and hardly a push.
-  weak: {part: 0.7, rate: 1.6, volume: 0.5, push: 0.3, sound: adv_sfx_zombie_hit.chore}
+  weak: {part: 0.7, rate: 1.6, volume: 0.5, push: 0.3}
   # The game's own swing without stamina.
   tired:
     cooldown: 2
@@ -64,6 +62,31 @@ sword:
   swings:
     - {chore: skM1_jesseHoldSwordReady_quickAttackA.chore, from: 0.13, to: 0.3, rate: 1.3}
     - {chore: skM1_jesseHoldSwordReady_quickAttackB.chore, from: 0.12, to: 0.24, rate: 1.3, full: 0.07, ends: 0.9}
+
+# The weight of a hit. Sounds are lists: each entry is one sound, taken by chance from `any`, with its `volume`, and all
+# entries of a list play at once. A name without `event:` lies in `folder`. A place or a season can have lists of its own.
+impact:
+  folder: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/
+  swing: 0.55         # the volume of the sounds in the game's chore of a swing, and of the same from a hit on
+  met: 0.08
+  hurt: 0.3           # that of the sounds in the game's chore of an enemy that is hit
+  swish: []           # additional sounds of a swing
+  hit:                # in place of the game's own sound of a hit. An empty list leaves that one.
+    - {any: [Damage/SFX_hit_Jesse_Damage_multi], volume: 0.4}
+  blade:              # by a word in the name of the sword
+    wood: [{any: [Swords/Wood Sword/sfx_sword_Wood_Hit_multi], volume: 0.7}]
+    stone: [{any: [Swords/Stone Sword/sfx_sword_stone_hit_stone_01, Swords/Stone Sword/sfx_sword_stone_hit_stone_02, Swords/Stone Sword/sfx_sword_stone_hit_stone_03], volume: 0.5}]
+    diamond: [{any: [Swords/EnchantedSword/Sword_Enchanted_Hit_003, Swords/EnchantedSword/Sword_Enchanted_Hit_005], volume: 0.35}]
+  critical:
+    - {any: [Combat/imp_fight_heavy_hit_blunt_06], volume: 1.1}
+    - {any: [Swords/EnchantedSword/Sword_Enchanted_Hit_001], volume: 0.6}
+  last: [{any: [Body Falls/SFX_Hit_Bodyfall_Rocky2_03, Combat/imp_fight_heavy_hit_blunt_06], volume: 0.7}]
+  weak: 0.55          # the volume of the hit of a weak swing
+  apart: 0.025        # the least time between the sounds of two hits
+  stop: 0.06          # the time for which the swing and the enemy hold still
+  stop_hard: 0.1      # the same for a critical hit and for the last one of an enemy
+  push: 0.01          # the way of the camera to the hit
+  push_hard: 0.02
 
 # The stamina in points. Without any Jesse is tired until `again` points are back, without a sprint or a jump and with the
 # slow swing. A whole swing in each cooldown costs less than what comes back in it. Swings before its end, and sprints and
@@ -155,6 +178,7 @@ hurt:
 enemies:
   CombatZombie_Enabled:
     manner: press
+    struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07, Body Falls/Bodyfall_dirty_MULTI], volume: 1.35}]
     begin: 2          # it begins an attack at this distance, in the step
     near: 0.95        # and comes on to this one
     from: 2.4         # it goes around Jesse between these distances while another one attacks
@@ -184,6 +208,7 @@ enemies:
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
   CombatStray_Enabled:
     manner: shoot
+    struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 1.2}]
     from: 6.5
     to: 11
     flee: 5           # nearer than this it goes away once, and shoots then
