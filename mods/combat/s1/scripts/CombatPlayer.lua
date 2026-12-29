@@ -12,7 +12,6 @@ end
 local kEnabled = "Combat Player - Enabled"
 local kEnemyEnabled = "Combat Enemy - Enabled"
 local kHealth = "Health - Current"
-local kHearts = "Health - Enabled"
 local kWalkAnimator = "Walk Animator - Enabled"
 local kInputMap = "Combat.imap"
 local kReticle = "ui_reticle.scene"
@@ -36,24 +35,33 @@ local join = guard(function(agent, on)
   PathAgentStop(agent)
 end)
 
-local hearts = {}
-for i = 1, 10 do
-  hearts[i] = "ui_health_heart" .. i
-end
--- The mod's screen has the hearts.
-local function hideHearts(hide)
-  for _, name in ipairs(hearts) do
-    if AgentExists(name) and AgentIsHidden(name) ~= hide then
-      AgentHide(name, hide)
-    end
+-- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
+-- the others.
+local kIcons = "ui_combat.scene"
+local kIcon, kMouse = "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse"
+local others = {
+  "ui_combat_arrowLeft",
+  "ui_combat_arrowRight",
+  "ui_combat_weaponIcon2",
+  "ui_combat_weaponSwapArrows",
+  "ui_combat_weaponSwapController",
+  "ui_combat_weaponSwapController2",
+  "ui_combat_weaponSwapMouse2",
+  "ui_combat_weaponSwapTouch",
+  "ui_combat_weaponSwapTouch2",
+}
+local function hide(name, on)
+  if AgentExists(name) and AgentIsHidden(name) ~= on then
+    AgentHide(name, on)
   end
 end
-
-local function frame(player)
-  if player.mProps[kHearts] then
-    player.mProps[kHearts] = false
+local function frame()
+  hide(kIcon, false)
+  -- The button that the icon shows for a pad jumps in a free fight.
+  hide(kMouse, not Input_UseCursor())
+  for _, name in ipairs(others) do
+    hide(name, true)
   end
-  hideHearts(true)
 end
 
 local begin = guard(function(player)
@@ -71,8 +79,14 @@ local begin = guard(function(player)
   player.mProps[kWalkAnimator] = false
   SceneHide(kReticle, true)
   InputMapperActivate(kInputMap, true)
-  -- The weapon comes into Jesse's hand by the game's own chore.
-  ThreadStart(initializeWeapons, player)
+  -- The weapon comes into Jesse's hand by the game's own chore, and its icon needs the scene.
+  ThreadStart(function()
+    SceneAdd(kIcons)
+    Yield()
+    if mine == player then
+      initializeWeapons(player)
+    end
+  end)
   for _, enemy in ipairs(Combat_GetAllEnemies(true)) do
     join(enemy, true)
   end
@@ -80,7 +94,7 @@ local begin = guard(function(player)
   ThreadStart(function()
     while mine == player do
       if not Game_IsPaused() then
-        each(player)
+        each()
       end
       Yield()
     end
@@ -101,12 +115,7 @@ local finish = guard(function(player)
   InputMapperActivate(kInputMap, false)
   SceneHide(kReticle, false)
   PropertyRemove(AgentGetRuntimeProperties(player), "Chored Movement - Start Time")
-  ThreadStart(function()
-    Sleep(1.5)
-    if not mine then
-      hideHearts(false)
-    end
-  end)
+  ThreadStart(SceneRemove, kIcons)
 end)
 
 local enabled = CombatPlayer_Enabled

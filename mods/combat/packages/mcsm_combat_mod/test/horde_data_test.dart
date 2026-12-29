@@ -173,7 +173,9 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    expect((taken, most, dead), (2, 20, 16));
+    expect((taken, most), (2, 20));
+    // The last swing can kill two.
+    expect(dead, inInclusiveRange(16, 18));
     expect(crowded, lessThan(60));
     expect(a.clock - from, inInclusiveRange(22, 180));
     // The next scene of the story, with the friends that the fight hid.
@@ -203,6 +205,10 @@ void main() {
     }
     final first = fightOf(g);
     expect(first, isNotNull);
+    // The game's row of hearts comes in the first frames.
+    for (var i = 0; i < 30; i++) {
+      hold(0x44, false);
+    }
     g.propsOf(first!.player).set(symbolOfLua('Health - Current'), 0.1);
     while (fightOf(g) != null && g.clock < 80) {
       hold(0x44, false);

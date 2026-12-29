@@ -242,8 +242,10 @@ final class Fight {
     follow.yaw = look;
     _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
-    most = hearts = math.max(values.hurt.hearts, _number(s, _health, 0));
-    s.propsOf(player).set(_health, hearts);
+    final had = _number(s, _health, 0);
+    most = hearts = math.max(values.hurt.hearts, had);
+    // The game's row of hearts answers each write, also while it comes.
+    if (hearts != had) s.propsOf(player).set(_health, hearts);
     _give(s, _names.most, values.stamina.most);
     _give(s, _names.stamina, stamina.left);
     _give(s, _names.tired, false);
