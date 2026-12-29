@@ -1153,6 +1153,10 @@ frames after the cut are up to a quarter shorter until the game's clock is back 
 cut can come up to a frame before it, and the bridge runs after each of these frames. `GetAverageFrameTime` counts them
 as the one frame that shows (`RenderGate.shown`). The game's CameraCutDetector.lua divides the way of the camera by it,
 and would take a fast camera for a cut. The option has four parts:
+With the option Quick Cuts of Original Game Fixes, on by default, the player runs these frames in the frame of the cut
+(`QuickCuts.follow`, called by `SimHost.tick`), each 1 ms long. It stops after 12 ms of work and goes on in the next
+frame. The frames after the cut are up to a quarter shorter until the game's clock is back in time. A sound at a cut can
+come up to 5 ms before its frame, and the bridge runs after each of these frames. The option has three parts:
 
 - `RenderGate.quick` lets a hold count frames alone, two at most, when the scene stays the same. A hold at a change of
   the scene lasts as in the game. The same goes for a hold that no camera cut asks for. A cut asks for four frames and
