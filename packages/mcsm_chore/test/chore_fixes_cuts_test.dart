@@ -293,6 +293,41 @@ void main() {
     expect(with_.cuts, [0]);
   });
 
+  test('the shot before that ends under the new one ends with the cut', () {
+    Map<String, Object?> shot(
+      int priority,
+      List<Map<String, Object?>> weight,
+    ) => resource(
+      file: 'shot.chore',
+      typeCrc: TypeCrc.chore,
+      priority: priority,
+      values: [kv('float', 'contribution', weight)],
+    );
+    ChoreData c(int last) => ChoreData.fromJson(
+      chore(
+        'c.chore',
+        5,
+        [
+          shot(last, [sample(0.0, 1.0, 1), sample(2.0625, 0.0, 1)]),
+          shot(2, [sample(0.0, 0.0, 1), sample(2.0, 1.0, 1)]),
+        ],
+        [
+          ('cam_cutsceneChore', [0, 1]),
+        ],
+      ),
+    );
+    final under = c(1);
+    expect(settleAtCuts(under), 1);
+    expect(_keys(under, 'contribution', 0), [(0, 1.0, 1), (_at2, 0.0, 1)]);
+    expect(_keys(under, 'contribution'), [(0, 0.0, 1), (2, 1.0, 1)]);
+    // No frame waits for a second cut.
+    expect([...under.cuts, ...under.switches], [2]);
+    // The end of the one that counts more is a cut of its own.
+    final over = c(3);
+    expect(settleAtCuts(over), 0);
+    expect(over.cuts, [2.0625]);
+  });
+
   test('sounds and the interface stay', () {
     final line = resource(
       resName: '00000000000000aa',

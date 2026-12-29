@@ -70,9 +70,25 @@ Iterable<double> _cutsBetween(ChoreData chore) sync* {
     final r = chore.resources[i];
     if (r.kind != ResourceKind.chore || !r.enabled) continue;
     for (final e in _edgesOf(r, i)) {
-      yield e.time;
+      if (!inside.any(
+        (o) => o != i && _covers(chore.resources[o], r, e.time),
+      )) {
+        yield e.time;
+      }
     }
   }
+}
+
+/// Whether the chore [over] counts more than [r] just before and just after the
+/// time [t]. A shot that goes on under the next one for a while ends unseen.
+bool _covers(ResourceData over, ResourceData r, double t) {
+  final weight = over.controls[_weight]?.floats;
+  return over.kind == ResourceKind.chore &&
+      over.enabled &&
+      over.priority > r.priority &&
+      weight != null &&
+      weight.evalFloat(t - _switch) > 0.5 &&
+      weight.evalFloat(t + _switch) > 0.5;
 }
 
 /// The times at which the clock of [r] starts its clip's next cycle.
