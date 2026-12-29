@@ -55,7 +55,7 @@ void main() {
   });
 
   test('the bar of the stamina is as long as what is left', () async {
-    final at = await draw(const FightFacts(stamina: 0.55));
+    final at = await draw(const FightFacts(stamina: 0.55, spent: 0.55));
     const row = 480 - 14 + 3;
     int red(int x) => at(x, row) >>> 24;
     expect(red(480 - 60), greaterThan(150));
@@ -72,30 +72,41 @@ void main() {
     expect(at(960 - x, y), 0);
   });
 
+  test('the last use of the stamina shows dark in the bar', () async {
+    final at = await draw(const FightFacts(stamina: 0.3, spent: 0.7));
+    const row = 480 - 14 + 3;
+    final used = at(480 + 10, row) >>> 24, left = at(480 - 60, row) >>> 24;
+    expect(used, inInclusiveRange(100, 170));
+    expect(left, greaterThan(190));
+  });
+
+  test('each thing of the player has a slot', () async {
+    final at = await draw(const FightFacts(shield: true, bow: true, slot: 1));
+    // The sword and the bow from the middle, and the shield on the left.
+    bool filled(int x) => at(x, 500) & 0xff > 0;
+    expect([filled(457), filled(503), filled(398)], everyElement(isTrue));
+    expect(at(480 + 46 + 1, 500), 0xffffffff);
+  });
+
   testWidgets('the screen reads the facts of the model', (tester) async {
     final model = UiModel()
       ..open('fight')
       ..set('fight', 'player', 'hearts', 7.0)
       ..set('fight', 'player', 'stamina', 0.5)
       ..set('fight', 'aim', 'ready', 0.25)
-      ..set('fight', 'aim', 'hit', 1.0)
+      ..set('fight', 'aim', 'hit', 0.1)
+      ..set('fight', 'hand', 'slot', 1.0)
+      ..set('fight', 'crit', 'right', 0.1)
+      ..set('fight', 'crit', 'age', 0.2)
       ..set('fight', 'warn1', 'way', 2.0);
-    Widget screen() => Directionality(
-      textDirection: TextDirection.ltr,
-      child: FightScreen(UiScreenContext(model.screens['fight']!, (_) {})),
-    );
-    await tester.pumpWidget(screen());
-    final facts = FightFacts.of(
-      UiScreenContext(model.screens['fight']!, (_) {}),
-    );
+    final c = UiScreenContext(model.screens['fight']!, (_) {});
+    final facts = FightFacts.of(c);
     expect((facts.hearts, facts.ready, facts.warnings.length), (7, 0.25, 1));
-    expect((facts.stamina, facts.tired), (0.5, false));
-    model
-      ..set('fight', 'aim', 'hit', 2.0)
-      ..set('fight', 'player', 'stamina', 0.3);
-    await tester.pumpWidget(screen());
-    // The sign of the hit goes, and the screen rests.
-    await tester.pumpAndSettle();
+    expect((facts.stamina, facts.tired, facts.slot), (0.5, false, 1));
+    expect((facts.hit, facts.critical?.age), (0.1, 0.2));
+    await tester.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
+    );
     expect(find.byType(CustomPaint), findsOneWidget);
   });
 }

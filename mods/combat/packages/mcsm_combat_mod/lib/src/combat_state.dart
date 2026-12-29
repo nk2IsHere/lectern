@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -52,6 +53,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// The fight that runs, or null.
   Fight? fight;
 
+  /// The blocks of the scenes in which a fight ran.
+  final spaces = SceneSpaces();
+
   /// The functions of the mod's Lua that give a hit, an attack and the blow of
   /// an enemy to the game.
   LuaFunction? _hit, _attack, _reach;
@@ -91,6 +95,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     view,
     this,
     seed: session.time(),
+    spaces: spaces,
     difficulty: _setting,
     name: _name,
   );
@@ -110,6 +115,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per hit
   @override
   void hit(FoeHit hit) {
+    if (hit.critical) sound(fight?.values.sword.critical.sound ?? '', 1);
     final f = _hit;
     if (f == null) return;
     final lua = session.lua;
@@ -125,12 +131,15 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per attack
   @override
   void attacks(Foe foe) {
-    final sound = foe.values.sound;
-    if (sound.isNotEmpty) {
-      // It is as loud as the enemy is near.
-      _sounds.add((sound, math.max(0.25, 1 - foe.away / 24)));
-    }
+    // It is as loud as the enemy is near.
+    sound(foe.values.sound, math.max(0.25, 1 - foe.away / 24));
     _tell(_attack, foe);
+  }
+
+  // alloc-cold: once per sound
+  @override
+  void sound(String event, double volume) {
+    if (event.isNotEmpty) _sounds.add((event, volume));
   }
 
   // alloc-cold: once per blow
@@ -198,6 +207,35 @@ final class CombatState extends GameExtensionState implements FightTells {
       L.push(joined);
       return 1;
     });
+    // The things that the player holds and the arrows, for the scripts to make.
+    // The first list has their names and the second one their meshes.
+    fn('Things', (L) {
+      final names = LuaTable(), meshes = LuaTable();
+      var n = 0;
+      for (final (name, mesh) in fight?.things ?? const <(String, String)>[]) {
+        names.setInt(++n, name);
+        meshes.setInt(n, mesh);
+      }
+      L
+        ..push(names)
+        ..push(meshes);
+      return 2;
+    });
+    fn('Thing', (L) {
+      final a = ctx.toAgent(L.arg(2)), f = fight;
+      if (a != null && f != null) {
+        f.hands.take(ctx.session, L.toStr(1) ?? '', a);
+      }
+      return 0;
+    });
+    // Whether the arrows of an enemy are the mod's. It lets one fly then.
+    fn('Shoots', (L) {
+      final f = fight, by = f?.foeOf(ctx.toAgent(L.arg(1)));
+      final own = by != null && f!.hands.arrows.all.isNotEmpty;
+      if (own) f.shoots(by);
+      L.push(own);
+      return 1;
+    });
     // Whether the story has to wait with the death of an enemy.
     fn('Holds', (L) {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
@@ -233,7 +271,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 1;
     });
     fn('Swing', (L) {
-      fight?.attack.sword.press();
+      fight?.press();
       return 0;
     });
     fn('CanBeHurt', (L) {

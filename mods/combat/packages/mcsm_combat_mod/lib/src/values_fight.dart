@@ -60,6 +60,7 @@ final class SwordValues {
       noHarm = v.number('no_harm', 0.5),
       stop = v.number('stop', 0.35),
       stopAgain = v.number('stop_again', 2),
+      critical = CriticalValues(v.part('critical')),
       weak = WeakValues(v.part('weak')),
       tired = TiredValues(v.part('tired')),
       swings = [for (final c in v.list('swings')) SwingClip(c)] {
@@ -94,9 +95,50 @@ final class SwordValues {
   /// hit stops it and those until it can be stopped again.
   final double noHarm, stop, stopAgain;
 
+  /// A whole swing that hits while the player falls, and not in a sprint.
+  final CriticalValues critical;
   final WeakValues weak;
   final TiredValues tired;
   final List<SwingClip> swings;
+}
+
+/// The values of a jump.
+final class JumpValues {
+  JumpValues(ValueMap v)
+    : height = v.number('height', 1.25),
+      early = v.number('early', 0.12),
+      steer = v.number('steer', 0.3),
+      sprint = v.number('sprint', 1.15),
+      sound = v.text('sound'),
+      land = v.text('land') {
+    v.check();
+  }
+  final double height;
+
+  /// The sound events of the jump and of the landing.
+  final String sound, land;
+
+  /// The seconds before a landing in which a press waits for it.
+  final double early;
+
+  /// The time to most of a new speed in the air, and the factor of the speed in
+  /// a jump of a sprint.
+  final double steer, sprint;
+}
+
+/// The values of a hit from above.
+final class CriticalValues {
+  CriticalValues(ValueMap v)
+    : harm = v.number('harm', 1.5),
+      sound = v.text('sound') {
+    v.check();
+  }
+
+  /// The factor of the harm.
+  final double harm;
+
+  /// The sound event, or empty for none.
+  final String sound;
 }
 
 /// The values of a swing before the end of the cooldown.

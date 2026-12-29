@@ -8,18 +8,71 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'gait.dart' show wrapAngle;
 
+/// A straight line between two ends.
+base class Line {
+  double ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
+
+  /// The share of the line at which it was nearest to the last body.
+  double share = 0;
+
+  void set(
+    double fromX,
+    double fromY,
+    double fromZ,
+    double toX,
+    double toY,
+    double toZ,
+  ) {
+    ax = fromX;
+    ay = fromY;
+    az = fromZ;
+    bx = toX;
+    by = toY;
+    bz = toZ;
+  }
+
+  /// Whether it touches an upright body at [x], [y], [z] that is [radius] wide
+  /// to each side and [height] high.
+  bool touches(double x, double y, double z, double radius, double height) =>
+      _between(x, y + radius, z, math.max(0, height - 2 * radius)) <=
+      radius * radius;
+
+  /// The square of the distance to an upright line of [length] from [x], [y],
+  /// [z].
+  double _between(double x, double y, double z, double length) {
+    final dx = bx - ax, dy = by - ay, dz = bz - az;
+    final rx = ax - x, ry = ay - y, rz = az - z;
+    final a = dx * dx + dy * dy + dz * dz, e = length * length;
+    final c = dx * rx + dy * ry + dz * rz;
+    double s = 0, t = 0;
+    if (e < 1e-9) {
+      if (a > 1e-9) s = clampDouble(-c / a, 0, 1);
+    } else if (a < 1e-9) {
+      t = clampDouble(ry / length, 0, 1);
+    } else {
+      final b = dy * length, f = length * ry, denom = a * e - b * b;
+      if (denom > 1e-9) s = clampDouble((b * f - c * e) / denom, 0, 1);
+      t = (b * s + f) / e;
+      if (t < 0 || t > 1) {
+        t = clampDouble(t, 0, 1);
+        s = clampDouble((b * t - c) / a, 0, 1);
+      }
+    }
+    share = s;
+    final ox = rx + dx * s, oy = ry + dy * s - length * t, oz = rz + dz * s;
+    return ox * ox + oy * oy + oz * oz;
+  }
+}
+
 /// A straight edge that a body moves, such as a blade. It is known once in each
 /// frame, and between two frames it turns around the body, so that what it
 /// touches does not depend on their number.
-final class MovingEdge {
+final class MovingEdge extends Line {
   /// The last two places. Each has the middle of the body as x and z, the two
   /// ends as the angle around it, the distance from it and the height, and the
   /// time.
   final _was = Float64List(9), _is = Float64List(9);
   int _known = 0;
-
-  /// The ends in the step of [next].
-  double ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
 
   int _step = 0, _steps = -1;
   double _from = 0, _to = 0;
@@ -82,7 +135,7 @@ final class MovingEdge {
   double _at(int i, double k) => _was[i] + (_is[i] - _was[i]) * k;
   double _turned(int i, double k) => _was[i] + wrapAngle(_is[i] - _was[i]) * k;
 
-  /// Sets the ends of the next step. False after the last one.
+  /// Sets the line to the next step. False after the last one.
   bool next() {
     if (_step > _steps) return false;
     final k = _from + (_to - _from) * _step / _steps;
@@ -96,37 +149,6 @@ final class MovingEdge {
     bz = z + libm.cos(b) * rb;
     by = _at(7, k);
     return true;
-  }
-
-  /// Whether the edge of this step touches an upright body at [x], [y], [z]
-  /// that is [radius] wide to each side and [height] high.
-  bool touches(double x, double y, double z, double radius, double height) =>
-      _between(x, y + radius, z, math.max(0, height - 2 * radius)) <=
-      radius * radius;
-
-  /// The square of the distance from the edge to an upright line of [length]
-  /// from [x], [y], [z].
-  double _between(double x, double y, double z, double length) {
-    final dx = bx - ax, dy = by - ay, dz = bz - az;
-    final rx = ax - x, ry = ay - y, rz = az - z;
-    final a = dx * dx + dy * dy + dz * dz, e = length * length;
-    final c = dx * rx + dy * ry + dz * rz;
-    double s = 0, t = 0;
-    if (e < 1e-9) {
-      if (a > 1e-9) s = clampDouble(-c / a, 0, 1);
-    } else if (a < 1e-9) {
-      t = clampDouble(ry / length, 0, 1);
-    } else {
-      final b = dy * length, f = length * ry, denom = a * e - b * b;
-      if (denom > 1e-9) s = clampDouble((b * f - c * e) / denom, 0, 1);
-      t = (b * s + f) / e;
-      if (t < 0 || t > 1) {
-        t = clampDouble(t, 0, 1);
-        s = clampDouble((b * t - c) / a, 0, 1);
-      }
-    }
-    final ox = rx + dx * s, oy = ry + dy * s - length * t, oz = rz + dz * s;
-    return ox * ox + oy * oy + oz * oz;
   }
 
   void snapWrite(SnapWriter w) => w

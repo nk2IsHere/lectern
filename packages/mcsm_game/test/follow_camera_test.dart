@@ -17,7 +17,7 @@ final class _Wall implements CameraRoom {
     double bx,
     double by,
     double bz,
-  ) => bx <= at ? 1 : math.max(0, (at - ax) / (bx - ax));
+  ) => bx <= at + 1e-6 ? 1 : math.max(0, (at - ax) / (bx - ax));
 }
 
 void main() {
@@ -91,10 +91,30 @@ void main() {
       last = c.x;
     }
     expect(c.x, closeTo(4.27, 0.05));
-    // A wall right behind the character leaves the least distance.
+    // Before a wall right behind the character it goes up and looks down.
+    final tilt = c.tilt;
     wall.at = 0.1;
     c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
     expect(c.away, closeTo(c.values.near, 1e-6));
+    expect(c.x, closeTo(0.1, 1e-6));
+    expect(c.y, greaterThan(c.values.head + 0.8));
+    expect(c.lift, greaterThan(0.7));
+    expect(c.tilt, greaterThan(tilt + 0.1));
+  });
+
+  test('the way up over the character begins without a jump', () {
+    final c = camera()..yaw = -math.pi / 2, wall = _Wall(4);
+    double? y, tilt;
+    for (; wall.at > 0.05; wall.at -= 0.02) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
+      if (y != null) {
+        expect((c.y - y).abs(), lessThan(0.12), reason: '${wall.at}');
+        expect((c.tilt - tilt!).abs(), lessThan(0.05), reason: '${wall.at}');
+      }
+      y = c.y;
+      tilt = c.tilt;
+    }
+    expect(c.lift, greaterThan(0.7));
   });
 
   test('a snapshot goes on in the same way', () {

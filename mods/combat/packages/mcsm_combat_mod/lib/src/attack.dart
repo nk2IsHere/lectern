@@ -19,7 +19,14 @@ import 'values_fight.dart';
 final _weapons = symbolOfLua('Combat Character - Weapon Agents');
 
 /// A hit of the player on [foe] for the game's scripts.
-typedef FoeHit = ({Foe foe, double harm, int swing, bool weak, bool stops});
+typedef FoeHit = ({
+  Foe foe,
+  double harm,
+  int swing,
+  bool weak,
+  bool stops,
+  bool critical,
+});
 
 /// The attack of a fight's player.
 final class Attack {
@@ -61,6 +68,9 @@ final class Attack {
     final c? => c.active && !c.finished,
     null => false,
   };
+
+  /// Whether a blow is on its way.
+  bool get strikes => plays && _chore!.time < _clip.to + 0.05;
 
   /// The enemy that the player is busy with, or null.
   Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
@@ -113,7 +123,7 @@ final class Attack {
       }
     }
     _chore?.fadeOut(0.08);
-    _weapon = _find(s);
+    _weapon = swordOf(s);
     final c = _chore = s.playChore(
       clip.chore,
       priority: 9800,
@@ -136,7 +146,7 @@ final class Attack {
 
   // alloc-cold: once per swing
   /// The sword in the player's hand.
-  GameAgent? _find(GameSession s) {
+  GameAgent? swordOf(GameSession s) {
     final names = s.propsOf(fight.player).get(_weapons)?.value;
     if (names is! List || names.isEmpty) return null;
     return s.scenes.findAgent('${names.first}');
@@ -217,6 +227,8 @@ final class Attack {
       for (var i = 0; i < f.foes.length; i++) {
         final o = f.foes[i];
         if (!o.alive || _touched.contains(o)) continue;
+        // In a jump the blow is for one alone.
+        if (f.feet.inAir && _touched.isNotEmpty) continue;
         final k = o.values;
         if (!blade.touches(o.x, o.y, o.z, k.body + values.wide, k.height)) {
           continue;
@@ -234,6 +246,8 @@ final class Attack {
     // Without an enemy that is meant, the first one gets the whole harm.
     final first = aimed == null ? _touched.length == 1 : identical(o, aimed);
     final whole = sword.kind == SwingKind.whole;
+    final critical =
+        whole && first && !_run && f.feet.inAir && f.feet.rises < 0;
     final dx = o.x - f.x, dz = o.z - f.z;
     final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
     var way = whole ? (_run && first ? k.sprintPush : k.push) : k.weak.push;
@@ -244,14 +258,23 @@ final class Attack {
       way,
       k,
       stops: whole && first,
-      flies: _run && first,
+      flies: _run && first || critical,
     );
+    if (critical) {
+      f
+        ..criticals += 1
+        ..critX = o.x
+        ..critY = o.y + 1.2
+        ..critZ = o.z;
+    }
+    final harm = critical ? sword.harm * k.critical.harm : sword.harm;
     f.tells.hit((
       foe: o,
-      harm: first ? sword.harm : sword.harm * k.share,
+      harm: first ? harm : harm * k.share,
       swing: math.max(0, sword.swing),
       weak: !whole,
       stops: stops,
+      critical: critical,
     ));
     f.hits++;
     if (_run && first) f.endSprint();

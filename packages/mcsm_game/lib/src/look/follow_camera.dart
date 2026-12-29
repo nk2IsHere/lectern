@@ -95,7 +95,8 @@ final class FollowValues {
   /// The time in which the camera goes back behind a wall that ended.
   final double back;
 
-  /// The least distance to the character.
+  /// The least distance to the character's head. With less room behind the
+  /// camera goes up over the character and looks down.
   final double near;
 
   /// The least height over the character's ground.
@@ -125,8 +126,9 @@ final class FollowCamera {
   /// The place and the pitch of the camera in this frame. Its yaw is [yaw].
   double x = 0, y = 0, z = 0, tilt = 0;
 
-  /// The distance from the character's head to the camera.
-  double away = 0;
+  /// The distance from the character's head to the camera, and how far the
+  /// camera went up for want of room behind.
+  double away = 0, lift = 0;
 
   Quat get rotation => Quat.fromEuler(tilt, yaw, 0);
 
@@ -211,12 +213,23 @@ final class FollowCamera {
       _free.to(share, v.back, dt);
     }
     final wx = tx - px, wy = ty - py - v.head, wz = tz - pz;
-    final whole = math.sqrt(wx * wx + wy * wy + wz * wz);
-    final k = math.max(_free.value, math.min(1, v.near / math.max(whole, 0.1)));
+    final k = _free.value;
     x = px + wx * k;
     y = py + v.head + wy * k;
     z = pz + wz * k;
-    away = whole * k;
+    away = math.sqrt(wx * wx + wy * wy + wz * wz) * k;
+    lift = 0;
+    if (away >= v.near) return;
+    // Up to the least distance, as far as the room over the head goes.
+    final back = (wx * wx + wz * wz) * k * k;
+    final up = math.sqrt(math.max(0, v.near * v.near - back)) - wy * k;
+    if (up <= 0) return;
+    lift = up * room.free(x, y, z, x, y + up, z);
+    y += lift;
+    // The same place before the character stays in the frame.
+    tilt += libm.atan2(lift, v.look / 2);
+    final rises = wy * k + lift;
+    away = math.sqrt(back + rises * rises);
   }
 
   static double _wrap(double a) {
@@ -236,7 +249,7 @@ final class FollowCamera {
       ..f64(yaw)
       ..f64(pitch)
       // The place counts until the next update.
-      ..doubles([x, y, z, tilt, away]);
+      ..doubles([x, y, z, tilt, away, lift]);
     for (final e in _all) {
       e.snapWrite(w);
     }
@@ -251,6 +264,7 @@ final class FollowCamera {
     z = d[2];
     tilt = d[3];
     away = d[4];
+    lift = d[5];
     for (final e in _all) {
       e.snapRead(r);
     }

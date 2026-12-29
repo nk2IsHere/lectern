@@ -4,6 +4,8 @@
 /// isolate.
 library;
 
+export 'src/arms.dart';
+export 'src/arrows.dart';
 export 'src/attack.dart';
 export 'src/body.dart';
 export 'src/combat_extension.dart';
@@ -11,16 +13,22 @@ export 'src/combat_state.dart';
 export 'src/controls.dart';
 export 'src/crowd.dart';
 export 'src/dice.dart';
+export 'src/feet.dart';
 export 'src/fight.dart';
 export 'src/foe.dart';
 export 'src/gait.dart';
 export 'src/ground.dart';
+export 'src/hands.dart';
 export 'src/hud.dart';
+export 'src/jump.dart';
 export 'src/push.dart';
 export 'src/reach.dart';
+export 'src/space_ground.dart';
 export 'src/stamina.dart';
 export 'src/sword.dart';
+export 'src/turn.dart';
 export 'src/values.dart';
 export 'src/values_fight.dart';
+export 'src/values_hold.dart';
 export 'src/veil.dart';
 export 'src/waves.dart';

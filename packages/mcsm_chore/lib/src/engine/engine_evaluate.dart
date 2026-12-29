@@ -366,6 +366,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   _Parts? _clipLayerParts(ClipLayer l) {
     if (l.blend case final b?) return _blendLayerParts(l, b);
     if (l is JointTurn) return _turnParts(l);
+    if (l is JointPose) return _poseParts(l);
     final c = l.controller;
     final w = c.contribution;
     // The kept records hold while the layer adds something or nothing as

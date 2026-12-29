@@ -76,3 +76,54 @@ const swordArt = PixelArt(
     'b': Color(0xff7a542e),
   },
 );
+
+const shieldArt = PixelArt(
+  [
+    '................',
+    '..############..',
+    '..#gwwwbbwwwg#..',
+    '..#gwwwbbwwwg#..',
+    '..#gwwwbbwwwg#..',
+    '..#gbbbssbbbg#..',
+    '..#gwwssssdwg#..',
+    '..#gwwssssdwg#..',
+    '..#gwwwssdwwg#..',
+    '..#gwwwbbwwwg#..',
+    '..#gwwwbbwwwg#..',
+    '...#gwwbbwwg#...',
+    '...#gwwbbwwg#...',
+    '....#ggggggg....',
+    '.....######.....',
+    '................',
+  ],
+  {
+    '#': _edge,
+    'g': Color(0xff8c8c94),
+    'w': Color(0xff9a6a3a),
+    'b': Color(0xff70481f),
+    's': Color(0xffd0d0d8),
+    'd': Color(0xff9a9aa4),
+  },
+);
+
+const bowArt = PixelArt(
+  [
+    '......######....',
+    '.....#bbbbbb##..',
+    '......####bbb#..',
+    '..........s#bb#.',
+    '.........s.#bb#.',
+    '........s...#b#.',
+    '.......s....#b#.',
+    '......s.....#b#.',
+    '.....s......#b#.',
+    '....s.......#b#.',
+    '#..s.......#bb#.',
+    'b#s.......#bb#..',
+    'b#.......#bb#...',
+    'bb#.####bbb#....',
+    '#bbbbbbbb##.....',
+    '.########.......',
+  ],
+  {'#': _edge, 'b': Color(0xff8a5a2c), 's': Color(0xffd8d8d8)},
+);

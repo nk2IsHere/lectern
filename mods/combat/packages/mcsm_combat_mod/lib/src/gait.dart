@@ -81,7 +81,8 @@ final class Gait {
   /// Goes on by [dt] seconds. The body moved by the speed [vx], [vz] over the
   /// ground and looks along [look]. The way against [front] decides between steps
   /// forward and backward. The body wants to go at the speed [wants], thus a turn
-  /// of the way does not stop its steps.
+  /// of the way does not stop its steps. In the air the legs go on with the share
+  /// [steps] of their speed.
   void update(
     double dt,
     double vx,
@@ -89,6 +90,7 @@ final class Gait {
     double look,
     double front, {
     double wants = 0,
+    double steps = 1,
   }) {
     final v = values;
     trunk = wrapAngle(trunk + wrapAngle(look - trunk) * easeShare(dt, 0.05));
@@ -122,7 +124,8 @@ final class Gait {
     final want = _turning ? 0.7 : clampDouble(speed / 1.1, least, 1);
     moving += clampDouble(want - moving, -dt / 0.2, dt / 0.15);
     final paced = _turning ? 1.5 * stride * moving : speed;
-    phase += dt * paced / math.max(stride * math.max(moving, 0.15), 0.1);
+    phase +=
+        steps * dt * paced / math.max(stride * math.max(moving, 0.15), 0.1);
     phase -= 12 * (phase / 12).floorToDouble();
     final clips = v.clips;
     _lean = 0;

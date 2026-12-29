@@ -6,6 +6,7 @@ import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'values_fight.dart';
+import 'values_hold.dart';
 
 const _rad = math.pi / 180;
 
@@ -49,6 +50,17 @@ final class ValueMap {
   double angle(String key, double otherwise) => number(key, otherwise) * _rad;
 
   bool flag(String key) => _get(key) == true;
+
+  /// As many numbers as [otherwise] has.
+  List<double> numbers(String key, List<double> otherwise) {
+    final v = _get(key);
+    if (v == null) return otherwise;
+    if (v is List && v.length == otherwise.length && v.every((e) => e is num)) {
+      return [for (final e in v) (e as num).toDouble()];
+    }
+    notes.add('$_path$key is not a list of ${otherwise.length} numbers');
+    return otherwise;
+  }
 
   List<String> texts(String key) => [
     if (_get(key) case final List l)
@@ -196,6 +208,7 @@ final class CameraValues {
       follow = v.number('follow', 0.08),
       back = v.number('back', 0.45),
       wall = v.number('wall', 1),
+      near = v.number('near', 1.7),
       closeAt = v.number('close_at', 3),
       groupIn = v.number('group_in', 10) {
     final views = v.part('views');
@@ -203,15 +216,19 @@ final class CameraValues {
     close = ViewValues(views.part('close'), 2.7, 1.95, 0.9);
     group = ViewValues(views.part('group'), 5.5, 3, 0.6);
     crowd = ViewValues(views.part('crowd'), 7, 4.6, 0.6);
+    bow = ViewValues(views.part('bow'), 2.2, 1.8, 0.8);
     views.check();
     v.check();
   }
   final double change, follow, back, wall;
 
+  /// The least distance to the head. With less room behind the camera goes up.
+  final double near;
+
   /// The distance of an enemy for the close view, and the one within which the
   /// enemies count for the views of a group.
   final double closeAt, groupIn;
-  late final ViewValues usual, close, group, crowd;
+  late final ViewValues usual, close, group, crowd, bow;
 
   FollowValues followOf(LookValues look) => FollowValues(
     up: -look.up,
@@ -219,7 +236,26 @@ final class CameraValues {
     change: change,
     follow: follow,
     back: back,
+    near: near,
   );
+}
+
+/// The values of the scene's blocks around a fight.
+final class SpaceValues {
+  SpaceValues(ValueMap v)
+    : around = v.number('around', 35),
+      leave = [for (final n in v.texts('leave')) n.toLowerCase()],
+      take = [for (final n in v.texts('take')) n.toLowerCase()] {
+    v.check();
+  }
+
+  /// The way to each side of the player that is cut in a scene without walk
+  /// boxes.
+  final double around;
+
+  /// The beginnings of the names of agents that are not in it, and those of
+  /// agents that are in it although the scene hides or moves them.
+  final List<String> leave, take;
 }
 
 /// The rules of one place with a fight.
@@ -229,8 +265,14 @@ final class FightValues {
       cameraAgent = v.text('camera', 'cam_combat'),
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
+      space = SpaceValues(v.part('space')),
       sword = SwordValues(v.part('sword')),
       stamina = StaminaValues(v.part('stamina')),
+      jump = JumpValues(v.part('jump')),
+      shield = ShieldValues(v.part('shield')),
+      bow = BowValues(v.part('bow')),
+      arrows = ArrowValues(v.part('arrows')),
+      holds = v.texts('holds'),
       hurt = HurtValues(v.part('hurt')),
       difficulties = {
         for (final d in const ['easy', 'normal', 'hard'])
@@ -264,8 +306,16 @@ final class FightValues {
   final String cameraAgent;
   final StepValues steps;
   final LookValues look;
+  final SpaceValues space;
   final SwordValues sword;
   final StaminaValues stamina;
+  final JumpValues jump;
+  final ShieldValues shield;
+  final BowValues bow;
+  final ArrowValues arrows;
+
+  /// What the player has beside the sword, `shield` and `bow`.
+  final List<String> holds;
   final HurtValues hurt;
 
   /// The steps of the setting by their names in lower case.

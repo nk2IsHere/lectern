@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show BodyPart, Controller;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
+import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -13,10 +15,14 @@ import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dice.dart';
+import 'feet.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'hands.dart';
+import 'jump.dart';
 import 'push.dart';
+import 'space_ground.dart';
 import 'stamina.dart';
 import 'values.dart';
 import 'values_fight.dart';
@@ -29,6 +35,7 @@ final _health = symbolOfLua('Health - Current');
 final _maxStamina = symbolOfLua('Combat Player - Stamina Max');
 final _stamina = symbolOfLua('Combat Player - Current Stamina');
 final _exhausted = symbolOfLua('Combat Player - Is Exhausted');
+final _colour = symbolOfLua('Render Diffuse Color');
 
 /// What a fight tells the game's scripts.
 abstract interface class FightTells {
@@ -46,6 +53,9 @@ abstract interface class FightTells {
 
   /// All the enemies that came beside those of the story are dead.
   void cleared();
+
+  /// A sound event plays, or none for an empty name.
+  void sound(String event, double volume);
 }
 
 /// The fight of [player] at a place with [values].
@@ -56,6 +66,7 @@ final class Fight {
     this.view,
     this.tells, {
     required int seed,
+    required this.spaces,
     String difficulty = 'normal',
     this.name = '',
   }) : setting =
@@ -67,7 +78,12 @@ final class Fight {
     body = BodyLayers(
       gait,
       swings: [...values.sword.swings, values.sword.tired.swing],
-      tiredClip: values.sword.tired.idle,
+      stances: [
+        Stance(values.sword.tired.idle),
+        Stance(values.bow.low),
+        Stance(values.bow.aim, turn: values.bow.turn),
+      ],
+      jumps: true,
     );
     eyes
       ..foes = foes
@@ -103,6 +119,12 @@ final class Fight {
   final Gait gait;
   final Stamina stamina;
   late final attack = Attack(this);
+  late final jump = Jump(values.jump);
+  late final hands = Hands(this);
+
+  /// The critical hits so far and the place of the last one.
+  int criticals = 0;
+  double critX = 0, critY = 0, critZ = 0;
   final foes = <Foe>[];
   final FollowCamera follow;
   late final BodyLayers body;
@@ -110,7 +132,11 @@ final class Fight {
   final veils = Veils();
 
   /// The place of the player and the speed over the ground.
-  double x = 0, y = 0, z = 0, vx = 0, vz = 0;
+  final feet = Feet();
+  double get x => feet.x;
+  double get y => feet.y;
+  double get z => feet.z;
+  double vx = 0, vz = 0;
 
   /// The speed of the steps, also of the one of a swing.
   double _gx = 0, _gz = 0;
@@ -154,6 +180,14 @@ final class Fight {
 
   Ground get ground => eyes.ground;
   bool _placed = false;
+
+  /// The spaces of the session's scenes, what that of this one is cut from and
+  /// the frames until the fight has it. It loads for that time, and each
+  /// computer has it in the same frame.
+  final SceneSpaces spaces;
+  SpaceSet? _set;
+  int _setIn = 0;
+  static const _loads = 45;
   final _at = Float64List(7);
 
   /// The local places of the carrier and of the camera before the fight.
@@ -163,13 +197,16 @@ final class Fight {
   /// Takes the player and the camera over, looking along [look] in radians.
   void begin(GameSession s, double look) {
     player.worldInto(_at, 0);
-    x = _at[0];
-    y = _at[1];
-    z = _at[2];
+    feet.place(_at[0], _at[1], _at[2]);
     _viewWas
       ..setAll(0, _carrier.localTransform)
       ..setAll(7, view.localTransform);
     _place(s);
+    _set = SpaceGround.setOf(s, values.space, s.walkBoxesOf(player), x, y, z);
+    if (_set case final set?) {
+      _setIn = _loads;
+      spaces.prepare(set);
+    }
     gait.stand(look);
     final missing = body.start(
       s.runtime.engine,
@@ -179,6 +216,7 @@ final class Fight {
     for (final m in missing) {
       s.log('Free Combat: the game has no clip $m');
     }
+    hands.start(s);
     veils.begin(player);
     eyes.crowd.begin(player);
     follow.yaw = look;
@@ -206,8 +244,30 @@ final class Fight {
   // alloc-cold: once per fight and restore
   void _place(GameSession s) {
     _placed = true;
-    if (s.walkBoxesOf(player) case final b?) {
-      eyes.ground = WalkGround(b, margin: values.camera.wall);
+    eyes.ground = switch (s.walkBoxesOf(player)) {
+      final b? => WalkGround(b, margin: values.camera.wall),
+      null => OpenGround(y),
+    };
+  }
+
+  // alloc-cold: once per fight and restore
+  /// Takes the blocks of the scene for the ground.
+  void _takeSpace(GameSession s, SpaceSet set) {
+    final space = spaces.take(set);
+    if (space == null) return;
+    eyes.ground = SpaceGround(set, space, s.walkBoxesOf(player));
+  }
+
+  void _jump(double dt) {
+    if (controls.jump) jump.press();
+    jump.update(dt, feet, may: !stamina.tired);
+    final k = values.jump;
+    if (jump.jumped) {
+      stamina.use(values.stamina.jump);
+      tells.sound(k.sound, 0.7);
+    }
+    if (feet.landed > 3) {
+      tells.sound(k.land, math.min(1, feet.landed / 9));
     }
   }
 
@@ -221,6 +281,9 @@ final class Fight {
   /// Gives the player and the camera back to the game.
   void end(GameSession s) {
     body.stop(0.15);
+    hands.end(s);
+    sinceHurt = 99;
+    _redden(s);
     for (final f in foes) {
       f.end();
     }
@@ -243,33 +306,78 @@ final class Fight {
     if (_restored) _again(s);
     if (!(dt > 0) || !player.alive) return;
     if (!_placed) _place(s);
+    if (_setIn > 0 && --_setIn == 0) _takeSpace(s, _set!);
     controls.read(s, values.look, dt);
     follow.turn(-controls.lookRight, controls.lookDown);
+    if (controls.trigger) press();
     for (var i = 0; i < foes.length; i++) {
       foes[i].look(s);
     }
     _heal(s, dt);
+    _redden(s);
     _tire(s, dt);
     final a = aim;
+    hands.update(s, dt);
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
     _walk(s, dt);
-    target = attack.find(a);
-    gait.update(dt, _gx, _gz, a + attack.help, follow.yaw, wants: _wants);
-    body.apply();
+    _jump(dt);
+    target = hands.bowOut ? null : attack.find(a);
+    gait.update(
+      dt,
+      _gx,
+      _gz,
+      a + attack.help,
+      follow.yaw,
+      wants: _wants,
+      steps: feet.inAir ? 0.25 : 1,
+    );
+    body
+      ..tuck = jump.tuck
+      ..bend = jump.bend
+      ..apply();
     final half = gait.hips / 2;
-    player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
+    hands.pose(s);
     _enemies(s, dt);
+    hands.arrows.update(dt);
     final v = _choose();
-    follow.update(dt, x, y, z, v.distance, v.height, v.aside, ground);
+    // The camera goes up with a jump in part.
+    final eye = y - feet.height * 0.55;
+    follow.update(dt, x, eye, z, v.distance, v.height, v.aside, ground);
     _show();
-    veils.update(s, dt, follow.x, follow.z, x, z, _fights);
+    // A third of the player is enough where the head would cover the aim.
+    veils
+      ..update(s, dt, follow.x, follow.z, x, z, _fights)
+      ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
   }
+
+  /// The bytes of the set and the state of the ways from a snapshot.
+  Uint8List? _setBytes;
+  List<double> _ways = const [];
 
   // alloc-cold: once per restore
   void _again(GameSession s) {
     _restored = false;
+    _place(s);
+    if (_setBytes case final bytes?) {
+      _set = spaceSetFromBytes(
+        bytes,
+        folder: s.runtime.slice.root,
+        rules: declaredSpaceRules(gameDeclarations()),
+      );
+      _setBytes = null;
+      if (_setIn > 0) {
+        spaces.prepare(_set!);
+      } else {
+        _takeSpace(s, _set!);
+        if (ground case final SpaceGround g when _ways.isNotEmpty) {
+          g.restore(_ways);
+        }
+      }
+    }
     body.restored(s.runtime.engine, player.name);
+    hands.restored(s);
     for (final (i, c) in [..._upper].indexed) {
       _playOn(s, c, _upperOf[i]);
     }
@@ -343,9 +451,52 @@ final class Fight {
         ..update(dt, eyes)
         ..write();
       if (f.begins) tells.attacks(f);
-      if (f.reaches) tells.reached(f);
+      if (f.reaches) _reached(f);
     }
     if (fell) _forget();
+  }
+
+  /// The blow of [f] got to the player or to the shield.
+  void _reached(Foe f) => hands.stops(f.x - x, f.z - z)
+      ? hands.block(f, x - f.x, z - f.z)
+      : tells.reached(f);
+
+  /// An enemy lets an arrow fly from its bow.
+  void shoots(Foe f) {
+    final k = values.arrows, to = f.gait.trunk;
+    final ax = f.x + libm.sin(to) * 0.5, az = f.z + libm.cos(to) * 0.5;
+    final ay = f.y + 1.35, dx = x - ax, dz = z - az;
+    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final off = eyes.dice.between(-k.spread, k.spread);
+    final sn = libm.sin(off), cs = libm.cos(off), v = k.speed / flat;
+    hands.arrows.shoot(
+      ax,
+      ay,
+      az,
+      (dx * cs + dz * sn) * v,
+      hands.arrows.risesTo(flat, y + 1.15 - ay, k.speed),
+      (dz * cs - dx * sn) * v,
+      from: f,
+    );
+  }
+
+  // alloc-cold: once per fight
+  /// The names and the meshes of the things that the scripts make for the fight.
+  List<(String, String)> get things => [
+    if (values.holds.contains('shield') && values.shield.mesh.isNotEmpty)
+      ('shield', values.shield.mesh),
+    if (values.holds.contains('bow'))
+      for (final m in values.bow.meshes) ('bow', m),
+    if (values.arrows.mesh case final m when m.isNotEmpty) ...[
+      if (values.holds.contains('bow')) ('nock', m),
+      for (var i = 0; i < _arrows; i++) ('arrow', m),
+    ],
+  ];
+  static const _arrows = 14;
+
+  /// The player presses the attack. With the bow the held button draws it.
+  void press() {
+    if (!hands.bowOut) attack.sword.press();
   }
 
   /// The seconds since the last enemy died, while the story waits for it.
@@ -431,6 +582,7 @@ final class Fight {
   /// The view for the enemies around the player.
   ViewValues _choose() {
     final k = values.camera;
+    if (hands.aims > 0.4) return k.bow;
     var close = false, around = 0;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
@@ -522,12 +674,31 @@ final class Fight {
     if (sprinting) k.use(k.values.sprint * dt);
     k.update(dt);
     if (k.tired) sprinting = false;
-    body.tired += ((k.tired ? 1 : 0) - body.tired) * easeShare(dt, 0.15);
-    if (body.tired < 0.001) body.tired = 0;
+    final slump = body.stances.first;
+    slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);
+    if (slump.share < 0.001) slump.share = 0;
     // alloc: a changed value only
     if (k.left != had) s.propsOf(player).set(_stamina, k.left);
     if (k.tired != was) s.propsOf(player).set(_exhausted, k.tired);
   }
+
+  /// Colours the player red for a moment after a hit.
+  void _redden(GameSession s) {
+    const time = 0.45, most = 0.5;
+    final red = sinceHurt < time;
+    if (!red && !_isRed) return;
+    final p = s.runtime.agentTransientSet(player.name, entry: player.data);
+    _isRed = red;
+    if (!red) {
+      p.remove(_colour);
+      return;
+    }
+    final left = 1 - most * libm.sin(math.pi * sinceHurt / time);
+    // alloc: some frames after a hit
+    p.setLocal(_colour, 'Color', [1.0, left, left, 1.0]);
+  }
+
+  bool _isRed = false;
 
   /// Gives a half of a heart back at a time after some time without a hit, as
   /// the game plays each change.
@@ -556,14 +727,17 @@ final class Fight {
       // The way against the trunk decides the speed, as it decides the steps.
       final away = c.forward < 0 && c.forward.abs() * 2.2 > c.right.abs();
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
-      final slow = _number(s, _speed, _factor) / _factor;
+      if (sprinting && feet.inAir) top *= values.jump.sprint;
+      top *= hands.steps;
+      final snow = _number(s, _speed, _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
-      top *= slow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
+      top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
     final wx = (c.forward * sn - c.right * cs) * top;
     final wz = (c.forward * cs + c.right * sn) * top;
     _wants = math.sqrt(wx * wx + wz * wz);
-    final share = easeShare(dt, wx == 0 && wz == 0 ? k.stop : k.start);
+    final slow = wx == 0 && wz == 0 ? k.stop : k.start;
+    final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
     vx += (wx - vx) * share;
     vz += (wz - vz) * share;
     if (vx * vx + vz * vz < 1e-4) vx = vz = 0;
@@ -584,18 +758,13 @@ final class Fight {
       nx = f.x + dx / d * _body;
       nz = f.z + dz / d * _body;
     }
-    if (ground.nearest(nx, y, nz, _at).isFinite) {
-      nx = _at[0];
-      nz = _at[2];
-      y = _at[1];
-    }
+    final fromX = x, fromZ = z;
+    feet.move(ground, nx - x, nz - z, dt);
     // The steps follow the way that a wall leaves, without the push of a hit.
-    _gx = (nx - x - px) / dt;
-    _gz = (nz - z - pz) / dt;
+    _gx = (x - fromX - px) / dt;
+    _gz = (z - fromZ - pz) / dt;
     vx = _gx - sx / dt;
     vz = _gz - sz / dt;
-    x = nx;
-    z = nz;
   }
 
   /// The least distance between the middles of two bodies.
@@ -626,15 +795,18 @@ final class Fight {
 
   void snapWrite(SnapWriter w) {
     w
-      ..doubles([x, y, z, vx, vz, _sinceForward])
+      ..doubles([vx, vz, _sinceForward])
       ..doubles([eyes.sinceAttack, eyes.sinceShot])
       ..doubles([sinceHurt, _spent, _factor, most, _healing])
       ..int_(hits)
       ..f64(_clear)
+      ..int_(criticals)
+      ..doubles([critX, critY, critZ])
       ..doubles(_viewWas)
       ..boolean(sprinting)
       ..boolean(_forward)
       ..boolean(_near)
+      ..boolean(_isRed)
       ..list(foes, (f) {
         w.str(values.foes.keys.firstWhere((k) => values.foes[k] == f.values));
         f.snapWrite(w);
@@ -652,16 +824,25 @@ final class Fight {
     controls.snapWrite(w);
     veils.snapWrite(w);
     waves.snapWrite(w);
+    feet.snapWrite(w);
+    jump.snapWrite(w);
+    hands.snapWrite(w);
+    final set = _set;
+    w
+      ..boolean(set != null)
+      ..uint(_setIn);
+    if (set != null) w.bytes(spaceSetToBytes(set));
+    w.doubles(switch (ground) {
+      final SpaceGround g => g.state,
+      _ => const [],
+    });
   }
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
-    x = d[0];
-    y = d[1];
-    z = d[2];
-    vx = d[3];
-    vz = d[4];
-    _sinceForward = d[5];
+    vx = d[0];
+    vz = d[1];
+    _sinceForward = d[2];
     final n = r.doubles();
     eyes
       ..sinceAttack = n[0]
@@ -674,10 +855,16 @@ final class Fight {
     _healing = e[4];
     hits = r.int_();
     _clear = r.f64();
+    criticals = r.int_();
+    final c = r.doubles();
+    critX = c[0];
+    critY = c[1];
+    critZ = c[2];
     _viewWas.setAll(0, r.doubles());
     sprinting = r.boolean();
     _forward = r.boolean();
     _near = r.boolean();
+    _isRed = r.boolean();
     r.listInto(foes, () => Foe.snapMake(r, values.foes[r.str()]!));
     r.listInto(_upper, r.ref<Controller>);
     _upperOf
@@ -695,5 +882,12 @@ final class Fight {
     controls.snapRead(r);
     veils.snapRead(r);
     waves.snapRead(r);
+    feet.snapRead(r);
+    jump.snapRead(r);
+    hands.snapRead(r);
+    final had = r.boolean();
+    _setIn = r.uint();
+    if (had) _setBytes = r.bytes();
+    _ways = r.doubles();
   }
 }
