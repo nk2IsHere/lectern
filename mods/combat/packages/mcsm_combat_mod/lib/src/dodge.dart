@@ -12,12 +12,9 @@ import 'values_fight.dart' show Manner;
 
 /// The dodge of a fight's player.
 final class Dodge {
-  Dodge(this.fight) : rolls = fight.values.dodge.style == 'roll';
+  Dodge(this.fight);
   final Fight fight;
   DodgeValues get values => fight.values.dodge;
-
-  /// Whether a dodge to a side is a roll over the ground.
-  bool rolls;
 
   /// The seconds since the last one began, and those since a press that waits,
   /// or -1.
@@ -29,16 +26,17 @@ final class Dodge {
   /// The dodges so far.
   int count = 0;
 
-  /// The clip of the last one, and whether that was a roll.
+  /// The clip of the last one.
   int _move = 0;
-  bool _rolled = false;
   DodgeMove get _clip => values.moves[_move];
-
-  /// The seconds in which the last one goes its way.
-  double get time => _rolled ? values.rollTime : values.time;
+  double get time => values.time;
 
   /// The direction of the last one, and the way in which the body stands in it.
   double _dx = 0, _dz = 1, _yaw = 0;
+
+  /// How far the last one went to a side, from 0 to 1, and to the camera or away
+  /// from it, from -1 to 1.
+  double aside = 0, ahead = 1;
 
   /// The step of this frame, and the height of the body over the ground.
   double stepX = 0, stepZ = 0, height = 0;
@@ -52,12 +50,6 @@ final class Dodge {
   /// Whether the player moves, and whether nothing harms the player.
   bool get moves => since < time;
   bool get isSafe => since < values.safe;
-
-  /// Whether the player lies on the ground in a roll.
-  bool get lies => _rolled && (moves || _share > 0.3);
-
-  /// The share of the pose of a roll.
-  double get rolling => _rolled ? share : 0;
 
   /// Set in the first frame after the way.
   bool ends = false;
@@ -113,7 +105,7 @@ final class Dodge {
     _open();
     stepX = stepZ = 0;
     if (since - dt < time) {
-      final way = k.way * (_done(since) - _done(since - dt));
+      final way = _clip.way * (_done(since) - _done(since - dt));
       stepX = _dx * way;
       stepZ = _dz * way;
     }
@@ -161,8 +153,9 @@ final class Dodge {
     final way = f.follow.yaw + off;
     _dx = libm.sin(way);
     _dz = libm.cos(way);
-    _move = k.moveFor(off, rolls: rolls);
-    _rolled = _clip.rolls;
+    aside = libm.sin(off).abs();
+    ahead = libm.cos(off);
+    _move = k.moveFor(off);
     _yaw = wrapAngle(way - _clip.goes);
     f
       ..stamina.use(f.values.stamina.dodge)
@@ -207,11 +200,9 @@ final class Dodge {
 
   void snapWrite(SnapWriter w) => w
     ..doubles([since, _press, _dx, _dz, _yaw, _share])
-    ..doubles([height, landX, landZ, sinceLand])
+    ..doubles([height, landX, landZ, sinceLand, aside, ahead])
     ..int_(count)
     ..int_(_move)
-    ..boolean(_rolled)
-    ..boolean(rolls)
     ..boolean(_dashes)
     ..list(_missed, (o) => w.int_(fight.foes.indexOf(o)));
 
@@ -229,10 +220,10 @@ final class Dodge {
     landX = l[1];
     landZ = l[2];
     sinceLand = l[3];
+    aside = l[4];
+    ahead = l[5];
     count = r.int_();
     _move = r.int_();
-    _rolled = r.boolean();
-    rolls = r.boolean();
     _dashes = r.boolean();
     final at = <int>[];
     r.listInto(at, r.int_);

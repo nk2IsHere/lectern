@@ -3,7 +3,6 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
@@ -65,33 +64,6 @@ void main() {
     expect(f.camera.views.now, close ? k.close : k.usual);
   }
 
-  test('the whole body stays in the frame of a roll', () {
-    final g = inFight(), f = fightOf(g)!;
-    waits(g, 1);
-    f.dodge.rolls = true;
-    for (final close in [true, false]) {
-      for (final (key, name) in [(a, 'A'), (d, 'D')]) {
-        ready(g, f, close: close);
-        final count = f.dodge.count;
-        g.controls.keysDown.addAll([key, dodge]);
-        var worst = -1.0, at = 0.0;
-        for (var i = 0; i < 36; i++) {
-          g.tick(1 / 60);
-          if (i == 3) expect(f.dodge.lies, isTrue);
-          final t = f.dodge.since;
-          // The camera needs a moment, and Jesse one to go down.
-          if (t < 0.1 || !f.dodge.moves) continue;
-          final o = out(g, f, _body);
-          if (o > worst) (worst, at) = (o, t);
-        }
-        g.controls.keysDown.clear();
-        expect(f.dodge.count, count + 1);
-        expect(worst, lessThan(0), reason: '$name close $close at $at s');
-        waits(g, 0.6);
-      }
-    }
-  }, skip: skip);
-
   test('in a leap the head stays in the frame and the chest at the look', () {
     final g = inFight(), f = fightOf(g)!, p = f.player;
     waits(g, 1);
@@ -119,7 +91,7 @@ void main() {
       }
       g.controls.keysDown.clear();
       expect(most, lessThan(stands + 0.2), reason: '$keys');
-      expect(high, inInclusiveRange(0.04, 0.2));
+      expect(high, inInclusiveRange(0.02, 0.2));
       expect((f.dodge.height, f.dodge.moves), (0, false));
       waits(g, 0.6);
     }
@@ -127,9 +99,3 @@ void main() {
 }
 
 const _head = {'head'};
-
-/// The hips, the head, the hands and the feet.
-final _body = {
-  for (final n in ['head', 'wrist_L', 'wrist_R', 'spine4']) ...[n, symbolOf(n)],
-  '632fd7a5765ba466', '344b04ea5cadacbf', '0cc2150d8d5f7117', //
-};

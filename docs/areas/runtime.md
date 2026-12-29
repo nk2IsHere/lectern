@@ -339,8 +339,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
-  - A dodge (`Dodge`) is a roll of the game's over the whole body (`BodyLayers.cover`), turned so that its own way fits the
-    keys. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
+  - The camera (`FollowCamera`) goes softly before a wall, sooner as it looks ahead of its own turn and way, and before
+    leaves and vines, which are the kind `veil` in the space. Without room behind it stands over the shoulder that has
+    room, 1.2 m from the head, or above it, and always keeps the head in the frame. `Views` changes the view only when
+    another one is wanted for a moment, and `Shoulder` goes to the other side when something covers Jesse or the enemy.
+  - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
+    between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
+    place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
     (`SwordArm`). Both open the enemy, whose next hit is a critical one (`Openings`). A blow lands about 0.1 s after its
     `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
@@ -760,10 +765,11 @@ mods whose Dart is compiled in. The Lua of a mod has none.
   height. A side of a wall that is not on the edge of a cell moves by less than a cell. Bricks of 8 x 8 x 8 cells without a
   surface take no memory. The inside of a closed thing counts as free.
 - **Walls and floors.** `mods/base/surfaces.yml` gives the kind of a surface by its base texture: solid, glass, leaves,
-  lava, water or nothing. Solid, glass and leaves stop a body, a look goes through glass, and lava and water stop nobody
-  and mark the floors. A surface without a record is solid when it is opaque and nothing when it blends. Crossed planes
-  with holes are plants. Rails, torches, banners, signs and pictures stop nobody. A mesh under 0.6 units on all sides is a
-  thing that somebody dropped and is left out. A mod's own `surfaces.yml` comes before the base's.
+  lava, water, veil or nothing. Solid, glass and leaves stop a body, a look goes through glass, and lava and water stop
+  nobody and mark the floors. A surface without a record is solid when it is opaque and nothing when it blends. A veil,
+  such as hanging vines, stops nobody and covers the view of a camera (`SpaceKind.cover`). Crossed planes with holes are
+  plants. Rails, torches, banners, signs and pictures stop nobody. A mesh under 0.6 units on all sides is a thing that
+  somebody dropped and is left out. A mod's own `surfaces.yml` comes before the base's.
 - **The set of a tick.** A set has the visible meshes without a skeleton that no character holds. `counts` decides for
   other agents: a part of the scene that the story shows later, or a chest or a cart, whose skeleton counts as it was
   built. A thing that moves or breaks stays in the grid as it was, and a thing that comes is missing. The mod then

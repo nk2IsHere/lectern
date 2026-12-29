@@ -57,7 +57,7 @@ final class BodyLayers {
   double tuck = 0, bend = 0;
 
   /// The clips that can cover the pose for a moment, that of the legs alone or
-  /// of the whole body, whose trunk keeps to the look but in a roll.
+  /// of the whole body, whose trunk keeps to the look.
   final List<BodyCover> covers;
   final _covers = <Controller>[];
 
@@ -328,7 +328,7 @@ final class BodyLayers {
     // A clip of the whole body has its own bends, and its trunk faces ahead.
     final own = c == null || c.legs ? 1.0 : 1 - s;
     var all = (t + _turns() - turned) * own;
-    if (c != null && !c.legs && !c.rolls) {
+    if (c != null && !c.legs) {
       all -= wrapAngle(yaw + turned - g.trunk) * s;
     }
     _twist!.angle = clampDouble(all, -_mostTurn, _mostTurn);
@@ -482,7 +482,7 @@ final class Stance {
 }
 
 /// A clip that covers the pose of a body.
-typedef BodyCover = ({String clip, bool legs, bool rolls});
+typedef BodyCover = ({String clip, bool legs});
 
 /// The turn of the hips in a clip around the height and their way over the
 /// ground, over its time.

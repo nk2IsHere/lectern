@@ -309,9 +309,6 @@ final class Hands {
       _chest
         ..setYaw(f.body.yaw + f.body.turned - f.gait.trunk)
         ..setProduct(_chest, _turn);
-      // In a roll the arm keeps to the chest, however that turns.
-      final rolls = f.dodge.rolling;
-      if (rolls > 0) _chest.setMix(_chest, _upright, rolls);
     }
     if (crosses > 0) {
       // alloc: in a parry with the sword only
@@ -327,7 +324,6 @@ final class Hands {
   }
 
   final _joint = Matrix4.zero();
-  final _upright = Turn();
   final _chest = Turn(), _hand = Turn(), _to = Turn(), _low = Turn();
 
   /// Turns the bow in the hand to the aim, or to its rest at the side.

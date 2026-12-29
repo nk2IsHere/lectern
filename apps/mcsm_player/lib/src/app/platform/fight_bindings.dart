@@ -41,7 +41,7 @@ final fightActions = [
     'sprint',
     'Dodge and Sprint',
     _k(LogicalKeyboardKey.shiftLeft),
-    'A press rolls in the direction that you hold while an enemy is near, and '
+    'A press leaps in the direction that you hold while an enemy is near, and '
         'backward without one. Held, it runs forward. Both use stamina.',
   ),
   GameAction(
@@ -49,7 +49,7 @@ final fightActions = [
     'Dodge Only',
     // The game's code of it. The first key is another one, see [FightBindings].
     _k(LogicalKeyboardKey.keyC),
-    'Rolls like the key above and never runs.',
+    'Leaps like the key above and never runs.',
   ),
   GameAction(
     'sword',

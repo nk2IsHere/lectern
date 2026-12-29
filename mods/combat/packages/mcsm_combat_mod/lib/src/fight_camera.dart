@@ -40,9 +40,8 @@ final class FightCamera {
   /// looked around by hand.
   double _run = 0, _still = 0;
 
-  /// How far the camera is back for a dodge, and whether that is a roll.
-  final _low = Eased(0);
-  bool _lies = false;
+  /// How far the camera is back for a dodge.
+  final _dodges = Eased(0);
 
   /// The agent that gets the place of the camera. The game's shake of a hit
   /// sets the camera itself back to its place on its carrier.
@@ -160,11 +159,10 @@ final class FightCamera {
     views.update(dt);
     final v = views.now;
     shoulder.update(dt, v, _goal);
-    final k = values, d = f.dodge, on = d.moves || d.lies;
-    if (on) _lies = d.lies;
-    _low.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
-    final part = _low.value < 1e-3 ? 0.0 : clampDouble(_low.value, 0, 1);
-    final low = _lies ? part : 0.0, leap = part - low;
+    final k = values, d = f.dodge, on = d.moves;
+    _dodges.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
+    final leap = _dodges.value < 1e-3 ? 0.0 : clampDouble(_dodges.value, 0, 1);
+    final toIt = leap * math.max(0, -d.ahead);
     // The camera goes up with a jump in part.
     final over = f.feet.height * 0.55;
     follow.update(
@@ -177,14 +175,12 @@ final class FightCamera {
       v.aside * shoulder.side,
       f.ground,
       over: over,
-      // An aim has no weight. The camera comes after a leap later, so that one
-      // sees it, and after a roll sooner, so that the body stays in the frame.
+      // An aim has no weight. The camera comes after a leap to the side later, so
+      // that one sees it, and sooner after one back, which goes to it.
       after:
-          k.follow * (1 - math.max(f.hands.aims, 0.7 * low)) + k.later * leap,
+          k.follow * (1 - math.max(f.hands.aims, 0.7 * toIt)) +
+          k.later * leap * d.aside,
       back: k.dodgeBack * leap,
-      low: low,
-      lowTilt: k.rollDown,
-      lowBack: k.rollBack,
     );
     _run += ((f.sprinting ? 1 : 0) - _run) * easeShare(dt, 0.25);
     if (_run < 1e-3) _run = 0;
@@ -237,8 +233,7 @@ final class FightCamera {
       ..int_(_turn == null ? -1 : fight.foes.indexOf(_turn!));
     follow.snapWrite(w);
     lens.snapWrite(w);
-    w.boolean(_lies);
-    _low.snapWrite(w);
+    _dodges.snapWrite(w);
     pull.snapWrite(w);
     views.snapWrite(w);
     shoulder.snapWrite(w);
@@ -255,8 +250,7 @@ final class FightCamera {
     _turn = turn < 0 ? null : fight.foes[turn];
     follow.snapRead(r);
     lens.snapRead(r);
-    _lies = r.boolean();
-    _low.snapRead(r);
+    _dodges.snapRead(r);
     pull.snapRead(r);
     views.snapRead(r);
     shoulder.snapRead(r);

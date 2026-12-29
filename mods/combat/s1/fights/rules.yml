@@ -60,10 +60,7 @@ jump:
   sound: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_Jesse_foot_jump_stone_04
   land: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land
 
-# The season has one roll, a dive ahead.
 dodge:
-  roll_left: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, keys: [[0, 0.76], [0.55, 1.4], [0.73, 1.6]]}
-  roll_right: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, keys: [[0, 0.76], [0.55, 1.4], [0.73, 1.6]]}
   sounds: [{any: [Fol_clothMovement_Multi], volume: 0.8}]
 
 parry:

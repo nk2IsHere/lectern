@@ -115,8 +115,7 @@ final class Fight {
       ],
       jumps: true,
       covers: [
-        for (final m in values.dodge.moves)
-          (clip: m.clip, legs: m.legs, rolls: m.rolls),
+        for (final m in values.dodge.moves) (clip: m.clip, legs: m.legs),
       ],
     );
     controls.taps = options.taps;
@@ -442,10 +441,7 @@ final class Fight {
     }
     hands.arrows.update(dt);
     camera.update(s, dt);
-    // A third of the player is enough where the head would cover the aim.
-    veils
-      ..update(s, dt, follow.x, follow.z, x, z, enemies.fights)
-      ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
+    veils.update(s, dt, follow.x, follow.z, x, z, enemies.fights);
     effects.update(s, follow.away);
   }
 

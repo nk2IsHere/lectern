@@ -167,7 +167,8 @@ void main() {
         for (final p in alive) {
           if (identical(o, p) || o.push.on || p.push.on) continue;
           final dx = o.x - p.x, dz = o.z - p.z;
-          if (dx * dx + dz * dz < 0.7 * 0.7) crowded++;
+          // A body is 0.6 wide. Two at a wall can stand shoulder to shoulder.
+          if (dx * dx + dz * dz < 0.6 * 0.6) crowded++;
         }
       }
       dead = f.stage.dead;

@@ -19,7 +19,7 @@ void main() {
       for (final n in ['ep202.yml', 'ep101.yml', 'ep105.yml']) {
         for (final p in FightValues.read(rulesOf(n), fightsFile(n), [])) {
           final d = p.dodge;
-          expect((d.moves.length, d.hasRolls), (6, true));
+          expect(d.moves.length, 4);
           for (final m in d.moves) {
             expect(m.clip, isNotEmpty, reason: n);
             expect(m.rate, inInclusiveRange(0.3, 2), reason: '$n ${m.clip}');
@@ -34,11 +34,11 @@ void main() {
     final d = rules().dodge;
     for (var a = -180; a <= 180; a += 15) {
       final way = a * math.pi / 180;
-      final m = d.moves[d.moveFor(way, rolls: false)];
+      final m = d.moves[d.moveFor(way)];
       final off = wrapAngle(way - m.goes).abs() * 180 / math.pi;
       expect(off, lessThanOrEqualTo(45.1), reason: '$a');
     }
     // A diagonal goes with the clip ahead or back.
-    expect(d.moveFor(math.pi / 4, rolls: true), d.moveFor(0, rolls: false));
+    expect(d.moveFor(math.pi / 4), d.moveFor(0));
   });
 }

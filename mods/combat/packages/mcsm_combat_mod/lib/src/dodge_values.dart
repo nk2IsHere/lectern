@@ -7,9 +7,10 @@ import 'values.dart';
 
 /// A clip for a dodge.
 final class DodgeMove {
-  DodgeMove(ValueMap v, {this.rolls = false})
+  DodgeMove(ValueMap v, double way)
     : clip = v.text('clip'),
       goes = v.angle('goes', 0),
+      way = v.number('way', way),
       legs = v.flag('legs'),
       hop = v.number('hop', 0),
       lands = v.number('lands', 0.3),
@@ -19,11 +20,11 @@ final class DodgeMove {
   }
   final String clip;
 
-  /// Whether the player rolls over the ground.
-  final bool rolls;
-
   /// The way of the clip as the body sees it, to the left of its front.
   final double goes;
+
+  /// How far it goes.
+  final double way;
 
   /// Whether the legs alone play it, under a trunk that stays as it is.
   final bool legs;
@@ -64,10 +65,7 @@ final class DodgeMove {
 /// The values of a dodge.
 final class DodgeValues {
   DodgeValues(ValueMap v)
-    : style = v.text('style', 'step'),
-      way = v.number('way', 2.2),
-      time = v.number('time', 0.38),
-      rollTime = v.number('roll_time', 0.55),
+    : time = v.number('time', 0.38),
       safe = v.number('safe', 0.22),
       again = v.number('again', 0.5),
       early = v.number('early', 0.15),
@@ -77,23 +75,18 @@ final class DodgeValues {
       begins = v.number('begins', 0.04),
       fades = v.number('fades', 0.18),
       moves = [
-        for (final n in _steps) DodgeMove(v.part(n)),
-        for (final n in _rolls) DodgeMove(v.part(n), rolls: true),
+        for (final n in _names) DodgeMove(v.part(n), v.number('way', 2.2)),
       ],
       sounds = SoundPick.list(v, 'sounds') {
     v.check();
   }
 
   /// The places of the clips in [moves] and their names in the files.
-  static const _steps = ['left', 'right', 'back', 'ahead'];
-  static const _rolls = ['roll_left', 'roll_right'];
+  static const _names = ['left', 'right', 'back', 'ahead'];
 
-  /// Whether a dodge to a side is a step or a roll, `step` or `roll`.
-  final String style;
-
-  /// The way, the seconds that it takes in a leap and in a roll, those of them
-  /// without harm and those from one dodge to the next.
-  final double way, time, rollTime, safe, again;
+  /// The seconds of the way, those of them without harm and those from one dodge
+  /// to the next.
+  final double time, safe, again;
 
   /// The seconds for which a press waits until the player can dodge.
   final double early;
@@ -109,21 +102,17 @@ final class DodgeValues {
   /// way in which it leaves it.
   final double begins, fades;
 
-  /// The clips, those of a leap to the left, to the right, back and ahead and
-  /// those of a roll to the left and to the right.
+  /// The clips to the left, to the right, back and ahead.
   final List<DodgeMove> moves;
   final List<SoundPick> sounds;
 
-  /// Whether the game has the clips of the rolls here.
-  bool get hasRolls => moves[4].clip.isNotEmpty;
-
   /// The clip for the way [off] from the look, to the left. In a way between two
   /// of them the hips turn by the rest, by 45 degrees at most.
-  int moveFor(double off, {required bool rolls}) {
+  int moveFor(double off) {
     const wide = 0.9;
     final a = wrapAngle(off).abs();
     if (a <= wide) return 3;
     if (a >= math.pi - wide) return 2;
-    return (off > 0 ? 0 : 1) + (rolls && hasRolls ? 4 : 0);
+    return off > 0 ? 0 : 1;
   }
 }

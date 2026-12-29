@@ -124,15 +124,13 @@ jump:
   sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_Jesse_foot_jump_stone_01
   land: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_generic_jump_land
 
-# The dodge, a quick leap in the direction that is held, and back without one. `style` is `step`, or `roll` for a roll over
-# the ground to the sides. Each way has a clip that goes `goes` degrees to the left of the body's front. In a way between two
-# of them the hips turn by the rest, and the trunk keeps to the look. With `legs` the legs alone play the clip. The `keys`
-# are times of the dodge with the times of the clip that they show. Jesse leaps `hop` metres up until the foot `lands`.
+# The dodge, a quick leap in the direction that is held, and back without one. Each way has a clip that goes `goes` degrees
+# to the left of the body's front. In a way between two of them the hips turn by the rest, and the trunk keeps to the look.
+# With `legs` the legs alone play the clip. The `keys` are times of the dodge with the times of the clip that they show.
+# Jesse leaps `hop` metres up until the foot `lands`, and the trunk leans ahead by `lean`. A clip can have a `way` of its own.
 dodge:
-  style: step
   way: 2.2
   time: 0.38
-  roll_time: 0.55
   safe: 0.22          # no harm for this time from its start
   again: 0.5          # from one to the next
   early: 0.15         # a press this long before that waits for it
@@ -143,10 +141,8 @@ dodge:
   fades: 0.18
   left: {clip: skM1_mineCraftGMHoldSword_dodgeLeft, goes: 90, keys: [[0, 0.24], [0.3, 0.38], [0.5, 0.52]], hop: 0.12, lands: 0.3}
   right: {clip: skM1_mineCraftGMHoldSword_dodgeRight, goes: -90, keys: [[0, 0.24], [0.3, 0.38], [0.5, 0.52]], hop: 0.12, lands: 0.3}
-  back: {clip: skM1_minecraftGMStandAction_jumpBack, legs: true, goes: 180, keys: [[0, 0.5], [0.3, 0.8], [0.42, 0.9], [0.56, 1]], hop: 0.05, lands: 0.3}
-  ahead: {clip: skM1_minecraftGMRun_dodgeLeftToRunLeft, legs: true, keys: [[0, 0.48], [0.3, 0.7], [0.56, 0.86]], hop: 0.08, lands: 0.3, lean: 16}
-  roll_left: {clip: skM1_petraHoldSwordCombat_rollLeft, goes: 90, keys: [[0, 0.18], [0.55, 0.95], [0.73, 1.1]], lands: 0.5}
-  roll_right: {clip: skM1_petraHoldSwordCombat_rollRightma, goes: -90, keys: [[0, 0.18], [0.55, 0.95], [0.73, 1.1]], lands: 0.5}
+  back: {clip: skM1_minecraftGMStandAction_jumpBack, goes: 180, keys: [[0, 0.52], [0.32, 0.8], [0.44, 0.9], [0.58, 1]], hop: 0.18, lands: 0.32}
+  ahead: {clip: skM1_minecraftGMRun_dodgeLeftToRunLeft, legs: true, way: 2.8, keys: [[0, 0.48], [0.3, 0.7], [0.56, 0.86]], hop: 0.03, lands: 0.3, lean: 34}
   sounds:             # as those of a hit, see `impact`
     - {any: [Body Falls/SFX_Bodyfall_ClothQuick_multi], volume: 0.5}
 
@@ -383,7 +379,7 @@ camera:
   back: 0.45
   wall: 1.0           # how far past the edge of the floor the camera can go in a scene without blocks
   lens: 50            # the field of view as the game counts it, 4/3 of the degrees from the top to the bottom of the frame
-  near: 1.7           # with less room behind Jesse's head the camera goes up over it and looks down
+  near: 1.2           # the nearest to Jesse's head, over the shoulder with room for it. Without any it goes up there
   close_at: 3         # an enemy within this distance brings the close view
   group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
   asks: 0.6           # another view has to be wanted for this time, but that of the bow
@@ -395,10 +391,9 @@ camera:
   # `speed` degrees a second. An enemy within `from` metres keeps it where it is.
   behind: {after: 1.5, speed: 50, from: 8}
   run: 0.07           # a sprint widens the view by this share
-  # For a leap the camera goes `back` and comes after it `later` by this time, so that one sees it. In a roll Jesse is on
-  # the ground. The camera goes back by `roll_back` or more, so that the whole body is in the frame, and looks down by
-  # `roll_down` degrees more. It goes there in the time `in` and comes again in the time `out`.
-  dodge: {back: 0.4, later: 0.1, roll_back: 0.7, roll_down: 8, in: 0.08, out: 0.35}
+  # For a dodge the camera goes `back` in the time `in` and comes again in the time `out`. It comes after one to a side
+  # `later` by this time, so that one sees it.
+  dodge: {back: 0.4, later: 0.1, in: 0.08, out: 0.35}
   views:
     usual: {distance: 4.8, height: 2.4, aside: 1.05}
     close: {distance: 2.7, height: 1.95, aside: 0.9}

@@ -267,8 +267,6 @@ final class CameraValues {
     behindFrom = behind.number('from', 8);
     dodgeBack = dodge.number('back', 0.4);
     later = dodge.number('later', 0.1);
-    rollBack = dodge.number('roll_back', 0.7);
-    rollDown = dodge.angle('roll_down', 8);
     dodgeIn = dodge.number('in', 0.08);
     dodgeOut = dodge.number('out', 0.35);
     for (final p in [crowds, shoulder, behind, dodge]) {
@@ -317,10 +315,9 @@ final class CameraValues {
   /// walking player, its speed, and the distance of an enemy that keeps it.
   late final double behindAfter, behindSpeed, behindFrom;
 
-  /// The way back for a leap and the seconds by which the camera comes after it
-  /// later, the least way back and the turn down for a roll, and the seconds in
-  /// which the camera goes there and comes again.
-  late final double dodgeBack, later, rollBack, rollDown, dodgeIn, dodgeOut;
+  /// The way back for a dodge, the seconds by which the camera comes after one to
+  /// a side later, and those in which it goes there and comes again.
+  late final double dodgeBack, later, dodgeIn, dodgeOut;
 
   /// The turn to the enemy that the player fights.
   final PullValues pull;
