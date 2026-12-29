@@ -299,6 +299,7 @@ final class FoeValues {
       waits = v.number('waits', 0),
       leaps = v.number('leaps', 0),
       size = v.number('size', 1),
+      eager = v.number('eager', 0),
       hint = v.text('hint'),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
@@ -353,6 +354,10 @@ final class FoeValues {
   /// The speed of its steps in a blow against the usual one, the time of the
   /// attack until which it stands and the height of a leap that begins then.
   final double lunge, waits, leaps;
+
+  /// How much more a turn of it is worth, for one that the player shall meet
+  /// before the others.
+  final double eager;
 
   /// Its size against that of the model.
   final double size;

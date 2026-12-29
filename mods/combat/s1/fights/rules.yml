@@ -142,6 +142,7 @@ enemies:
   # above, a parry or a blast breaks it, and then it is a zombie as the others.
   ArmouredZombie:
     like: ZombieSpawn
+    eager: 4
     steps: {walk: 2.6}
     armour:
       shows: [skM1_jesse_torso, skM1_jesse_legs, skM1_jesse_helmetIvor]
@@ -167,6 +168,7 @@ enemies:
   # much shorter as it is.
   SmallZombie:
     like: ZombieSpawn
+    eager: 3
     size: 0.56
     height: 1.05
     body: 0.22
@@ -201,6 +203,7 @@ enemies:
   # Its bow is the game's, and its chore has an arrow that flies straight on, thus the mod has arrows of its own.
   SkeletonSpawn:
     manner: shoot
+    eager: 3
     struck:
       - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
       - any: ["event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_hurt1",
