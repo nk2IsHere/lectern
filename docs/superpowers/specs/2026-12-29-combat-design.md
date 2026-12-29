@@ -154,7 +154,22 @@ The game's scripts keep their attacks, their clips and their deaths. The mod tak
   and the fight ends when all are dead.
 - **Nobody is lost.** An enemy that has not been near Jesse for 15 s comes to a place in reach out of the frame. The story
   waits for its death.
-- **Friends** fight in fixed scenes. Enemies of the fight keep out of their places.
+- **Friends** fight in fixed scenes. Enemies of the fight keep out of their places. Where a place has friends of the
+  mod, the next section holds.
+
+## More than clicking
+
+These are parts of the core with values for each place, for both seasons.
+
+- **Rescue.** A friend stands in a ring of enemies and calls. Who beats the ring sets the friend free, in any order, and
+  the friend fights along from then on. This is the goal of the fight in place of a number of dead. Friends use the
+  game's own clips, battle sounds and short lines, never kill the fight for the player and never die.
+- **Creepers as bombs.** A hit lights a creeper for 1.5 s, and a push sends it into the crowd. The blast throws enemies
+  and hurts Jesse. Going away in time stops it.
+- **Special enemies.** Archers at the edge ask for the shield or a parry. An armoured one opens to a critical hit, a parry
+  or a blast alone. A small fast one is to be dodged. At most two kinds at once.
+- **Building** comes after these, in all fights: a wall that enemies go around, a step to jump from, blocks from the
+  ground. The ways and floors of the space take new blocks while the fight runs.
 
 ## The story
 
