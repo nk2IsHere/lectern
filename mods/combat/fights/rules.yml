@@ -79,6 +79,7 @@ stamina:
   wait: 0.35          # the time after the last use before it comes back
   back: 40            # in a second
   again: 25
+  bar: game           # its bar on the screen. `own` is one of the mod in the same look, for a season without one
 
 # A jump. In the air the speed changes slowly, over the time `steer`.
 jump:

@@ -207,7 +207,8 @@ final class StaminaValues {
       draw = v.number('draw', 10),
       wait = v.number('wait', 0.35),
       back = v.number('back', 40),
-      again = v.number('again', 25) {
+      again = v.number('again', 25),
+      ownBar = v.text('bar') == 'own' {
     v.check();
   }
   final double most;
@@ -219,6 +220,9 @@ final class StaminaValues {
   /// The seconds after the last use from which it comes back, the points in a
   /// second and those at which the player is no longer tired.
   final double wait, back, again;
+
+  /// Whether the screen of the mod draws the bar, for a game without one.
+  final bool ownBar;
 }
 
 /// The values of a hit on the player.

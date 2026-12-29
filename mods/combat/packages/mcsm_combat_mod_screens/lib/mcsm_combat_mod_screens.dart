@@ -8,7 +8,6 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'src/fight_screen.dart';
 
 export 'src/fight_screen.dart';
-export 'src/pixels.dart';
 
 /// Registers the screen of a fight.
 void registerCombatModScreens() =>

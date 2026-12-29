@@ -1,32 +1,27 @@
-// The screen of a fight: hearts, stamina and slots at the bottom, the aim with
-// the cooldown in the middle and the warnings around it.
+// The screen of a fight: the aim with the cooldown in the middle and the signs
+// of attacks and hits. The game draws the hearts, the stamina and the weapon.
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import 'pixels.dart';
+/// The bar of the stamina where the game has none: the share that is `left`, the
+/// share up to which it shows the last use, whether all of it was used and the
+/// seconds since then.
+typedef StaminaBar = ({double left, double spent, bool tired, double beat});
 
 /// The facts that the screen draws, from the UI model's screen `fight`. The ages
 /// are in seconds and 1 for a sign that is over.
 @immutable
 final class FightFacts {
   const FightFacts({
-    this.hearts = 10,
-    this.most = 10,
-    this.lost = 1,
-    this.stamina = 1,
-    this.spent = 1,
-    this.tired = false,
-    this.beat = 0,
     this.ready = 1,
     this.near = false,
     this.hit = 1,
-    this.slot = 0,
-    this.shield = false,
     this.bow = false,
-    this.up = 0,
     this.draw = 0,
+    this.bar,
     this.signs = 1,
     this.warnings = const [],
     this.draws = const [],
@@ -34,21 +29,20 @@ final class FightFacts {
   });
 
   factory FightFacts.of(UiScreenContext c) => FightFacts(
-    hearts: c.number('player', 'hearts', 10),
-    most: c.number('player', 'most', 10),
-    lost: c.number('player', 'lost', 1),
-    stamina: c.number('player', 'stamina', 1),
-    spent: c.number('player', 'spent'),
-    tired: c.flag('player', 'tired'),
-    beat: c.number('player', 'beat'),
     ready: c.number('aim', 'ready', 1),
     near: c.flag('aim', 'near'),
     hit: c.number('aim', 'hit', 1),
-    slot: c.number('hand', 'slot').round(),
-    shield: c.flag('hand', 'shield'),
     bow: c.flag('hand', 'bow'),
-    up: c.number('hand', 'up'),
     draw: c.number('hand', 'draw'),
+    bar: switch (c.value('bar', 'left')) {
+      final double left => (
+        left: left,
+        spent: c.number('bar', 'spent'),
+        tired: c.flag('bar', 'tired'),
+        beat: c.number('bar', 'beat'),
+      ),
+      _ => null,
+    },
     critical: switch (c.value('crit', 'age')) {
       final double age => (
         right: c.number('crit', 'right'),
@@ -70,15 +64,6 @@ final class FightFacts {
     ],
   );
 
-  /// The hearts, the most of them and the age of the last loss.
-  final double hearts, most, lost;
-
-  /// The share of the stamina that is left, the share up to which the bar shows
-  /// the last use, whether all of it was used and the seconds since then.
-  final double stamina, spent;
-  final bool tired;
-  final double beat;
-
   /// The share of the cooldown that has passed.
   final double ready;
 
@@ -86,13 +71,10 @@ final class FightFacts {
   final bool near;
   final double hit;
 
-  /// The slot in the hand, 0 for the sword and 1 for the bow, and whether the
-  /// player has a shield and a bow.
-  final int slot;
-  final bool shield, bow;
-
-  /// How far the shield is up and the power of the draw, 0 to 1.
-  final double up, draw;
+  /// Whether the bow is in the hand, and the power of its draw, 0 to 1.
+  final bool bow;
+  final double draw;
+  final StaminaBar? bar;
 
   /// The strength of the signs of an attack, 0 to 2.
   final double signs;
@@ -115,28 +97,57 @@ class FightScreen extends StatelessWidget {
   final UiScreenContext context;
 
   @override
-  Widget build(BuildContext _) => CustomPaint(
-    size: Size.infinite,
-    painter: FightPainter(FightFacts.of(context)),
-  );
+  Widget build(BuildContext context) {
+    final facts = FightFacts.of(this.context);
+    return CustomPaint(
+      size: Size.infinite,
+      painter: FightPainter(
+        facts,
+        bar: facts.bar == null
+            ? const []
+            : _textures(UiTheme.of(context).assets),
+      ),
+    );
+  }
+
+  /// The textures of the bar that are there by now. The screen is built again in
+  /// each frame of a fight, and one that is on its way comes with a later one.
+  static List<ui.Image?> _textures(UiAssets assets) => [
+    for (final t in barTextures) _texture(assets, t),
+  ];
+
+  static ui.Image? _texture(UiAssets assets, String name) {
+    final image = assets.image(name);
+    if (image == null) assets.loadImage(name);
+    return image;
+  }
 }
 
-/// Draws [facts] in lengths of a view of 1080 lines.
-class FightPainter extends CustomPainter {
-  FightPainter(this.facts);
-  final FightFacts facts;
+/// The textures of the bar: its frame, the part that is left, the last use and
+/// the sign beside it.
+const barTextures = [
+  'ui_combat_staminaBarBackground',
+  'ui_combat_staminaBarFill',
+  'ui_combat_staminaBarFillSpent',
+  'ui_combat_staminaBarIcon',
+];
 
-  static const _slot = 92.0, _pixel = 4.0;
+/// Draws [facts] in lengths of a view of 1080 lines. The bar takes the textures
+/// [bar], in the order of [barTextures].
+class FightPainter extends CustomPainter {
+  FightPainter(this.facts, {this.bar = const []});
+  final FightFacts facts;
+  final List<ui.Image?> bar;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    if (facts.bar case final b?) _bar(canvas, size, b);
     final k = size.height / 1080;
     canvas
       ..save()
       ..scale(k);
     final w = size.width / k;
-    _bottom(canvas, w);
     _draws(canvas, w);
     _critical(canvas, w);
     _aim(canvas, w);
@@ -144,86 +155,68 @@ class FightPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _bottom(Canvas canvas, double w) {
-    const top = 1080 - 120.0, inset = (_slot - 16 * _pixel) / 2;
-    void slot(double left, PixelArt art, {bool on = false, double lift = 0}) {
-      final r = Rect.fromLTWH(left, top - lift, _slot, _slot);
-      canvas
-        ..drawRect(r, Paint()..color = const Color(0x96141418))
-        ..drawRect(
-          r.inflate(on ? 2 : 0),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = on ? 6 : 4
-            ..color = on ? const Color(0xffffffff) : const Color(0xa0707078),
-        );
-      art.paint(canvas, r.topLeft + const Offset(inset, inset), _pixel);
-    }
-
-    // The sword and the bow beside each other, the shield on the left as in the
-    // other hand.
-    final f = facts, count = f.bow ? 2 : 1;
-    final x = w / 2 - count * _slot / 2;
-    if (f.shield) {
-      slot(x - _slot - 26, shieldArt, on: f.up > 0.5, lift: 8 * f.up);
-    }
-    if (f.bow && f.slot == 0) slot(x + _slot, bowArt);
-    slot(x, swordArt, on: f.slot == 0);
-    if (f.bow && f.slot == 1) slot(x + _slot, bowArt, on: true);
-    final n = math.max(1, facts.most.ceil());
-    const step = 7 * _pixel + 1;
-    final x0 = w / 2 - n * step / 2, since = facts.lost;
-    for (var i = 0; i < n; i++) {
-      final left = facts.hearts - i;
-      var at = Offset(x0 + i * step, top - 64);
-      // The hearts shake after a loss.
-      if (since < 0.4) {
-        at += Offset(0, math.sin((since * 9 + i * 0.37) * 2 * math.pi) * 4);
-      }
-      heartArt.paint(canvas, at, _pixel, dark: const Color(0xff3c2828));
-      if (left <= 0) continue;
-      canvas.save();
-      if (left < 1) {
-        canvas.clipRect(at & const Size(3.5 * _pixel, 7 * _pixel));
-      }
-      heartArt.paint(canvas, at, _pixel);
-      canvas.restore();
-    }
-    _stamina(canvas, Rect.fromLTWH(x0, top - 28, n * step - 1, 12));
-  }
-
-  /// The bar of the stamina. It gets red with the last half, the part of the
-  /// last use goes out of it slowly, and it shakes while Jesse is tired.
-  void _stamina(Canvas canvas, Rect bar) {
-    final t = facts.beat;
-    var at = bar;
-    if (facts.tired) at = at.translate(math.sin(t * 40) * 2, 0);
-    final low = math.min(1.0, facts.stamina * 2);
-    final blinks = facts.tired && t * 3 % 1 < 0.5;
-    canvas
-      ..drawRect(
-        at.inflate(3),
+  /// The bar of Season Two at its place there [LOCAL S2 ui_combat.scene and the
+  /// ui_combat_staminaBar meshes]. The part that is left gets red with its last
+  /// half and blinks while the player is tired.
+  void _bar(Canvas canvas, Size size, StaminaBar b) {
+    if (bar.length < barTextures.length) return;
+    final units = UiUnits(Offset.zero & size);
+    void part(
+      ui.Image? image,
+      Rect box,
+      double low,
+      double high, {
+      double share = 1,
+      Color tint = const Color(0xffffffff),
+    }) {
+      if (image == null || share <= 0) return;
+      final w = image.width.toDouble(), h = image.height.toDouble();
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(0, low * h, w * share, high * h),
+        Rect.fromPoints(
+          units.at(box.left, box.top),
+          units.at(box.left + box.width * share, box.bottom),
+        ),
         Paint()
-          ..color = blinks ? const Color(0xffff2814) : const Color(0xc8101010),
-      )
-      ..drawRect(at, Paint()..color = const Color(0xff1c1a20));
-    void part(double share, Color c) => canvas.drawRect(
-      Rect.fromLTWH(at.left, at.top, at.width * share, at.height),
-      Paint()..color = c,
-    );
-    if (facts.spent > facts.stamina) part(facts.spent, const Color(0xff8a6a34));
-    part(
-      facts.stamina,
-      Color.lerp(const Color(0xffe03018), const Color(0xffe8b828), low)!,
-    );
-    // Notches as in the row of hearts.
-    final notch = Paint()..color = const Color(0x60101010);
-    for (var i = 1; i < 10; i++) {
-      canvas.drawRect(
-        Rect.fromLTWH(at.left + at.width * i / 10 - 1, at.top, 2, at.height),
-        notch,
+          ..filterQuality = FilterQuality.none
+          ..colorFilter = ColorFilter.mode(tint, BlendMode.modulate),
       );
     }
+
+    const white = Color(0xffffffff), red = Color(0xffff0000);
+    final low = math.min(1.0, b.left * 2);
+    final frame = b.tired && b.beat % 0.45 < 0.3 ? red : white;
+    // Boxes in units of the screen, whose y goes up.
+    part(
+      bar[0],
+      const Rect.fromLTRB(-7.86, 3.51, -2.74, 3.188),
+      0.4688,
+      0.5316,
+      tint: frame,
+    );
+    part(
+      bar[2],
+      const Rect.fromLTRB(-7.85, 3.463, -2.73, 3.235),
+      0.478,
+      0.5225,
+      share: b.spent,
+    );
+    part(
+      bar[1],
+      const Rect.fromLTRB(-7.838, 3.437, -2.718, 3.229),
+      0.4816,
+      0.5191,
+      share: b.left,
+      tint: Color.lerp(red, white, low)!,
+    );
+    part(
+      bar[3],
+      const Rect.fromLTRB(-9.04, 3.681, -7.76, 3.04),
+      0.2363,
+      0.7374,
+      tint: frame,
+    );
   }
 
   /// The length of a way of 1 for each metre of depth, by the view of 45
@@ -318,7 +311,7 @@ class FightPainter extends CustomPainter {
       }
     }
     // With the bow the bar shows the power of the draw.
-    final bow = facts.slot == 1, share = bow ? facts.draw : facts.ready;
+    final bow = facts.bow, share = bow ? facts.draw : facts.ready;
     if (bow ? share <= 0 : share >= 1) return;
     final bar = Rect.fromLTWH(m.dx - 34, m.dy + 34, 68, 10);
     canvas
@@ -353,5 +346,6 @@ class FightPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FightPainter old) => !identical(old.facts, facts);
+  bool shouldRepaint(FightPainter old) =>
+      !identical(old.facts, facts) || !identical(old.bar, bar);
 }

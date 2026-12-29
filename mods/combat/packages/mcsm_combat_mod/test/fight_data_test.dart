@@ -201,13 +201,21 @@ void main() {
     if (h.hasBow) {
       press([0x32], () => h.bowOut, '2');
       press([2], () => h.power > 0.3, 'the right button draws the bow');
+      bool shows(String icon) => switch (g.scenes.findAgent(icon)) {
+        final a? => !a.hidden,
+        null => false,
+      };
+      expect(shows('ui_combat_weaponItem'), isTrue, reason: 'its picture');
       press([0x31], () => !h.bowOut, '1');
+      expect(shows('ui_combat_weaponItem'), isFalse);
+      expect(shows('ui_combat_weaponIcon'), isTrue);
     }
     final yaw = f.follow.yaw;
     g
       ..controls.hostCursor = (x: 0.6, y: 0.5)
       ..tick(1 / 60);
     expect(f.follow.yaw, isNot(yaw), reason: 'the mouse');
+    expect(g.scenes.findAgent('ui_health_heart10')?.hidden, isFalse);
     expect(errors, isEmpty);
   }, skip: skip);
 

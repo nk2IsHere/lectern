@@ -9,7 +9,10 @@ if not FreeCombat then
 end
 
 local kWalkAnimator = "Walk Animator - Enabled"
-local kStamina = "Combat Player - Use Stamina"
+local kUseStamina = "Combat Player - Use Stamina"
+local kStamina = "Combat Player - Current Stamina"
+local kStaminaBack = "Combat Player - Stamina Recharge Rate"
+local kTired = "Combat Player - Is Exhausted"
 local kDamage = "Weapon - Damage"
 local kKnockback = "Weapon - Knockback Distance"
 local kHitSound = "Weapon - Hit SFx Chore"
@@ -17,7 +20,9 @@ local kDamagedChores = "Combat Character - Damaged Chores"
 
 local begin = guard(function(player)
   if FreeCombat.Begin(player, Mod.Option("difficulty"), Mod.Option("signs")) then
-    player.mProps[kStamina] = false
+    -- The game's bar shows the stamina of the mod, which comes back by the mod's rules.
+    player.mProps[kUseStamina] = true
+    player.mProps[kStaminaBack] = 0
   end
 end)
 
@@ -50,39 +55,83 @@ end
 local begun = guard(function(player)
   if FreeCombat.Active() then
     make(player)
-    -- The steps have clips of their own, and the hearts a screen of their own.
+    -- The steps have clips of their own.
     player.mProps[kWalkAnimator] = false
-    player.mProps["Health - Enabled"] = false
   end
 end)
 
--- The game's row of hearts comes some frames after the start of a fight, also when it was turned off by then.
-local hearts = {}
-for i = 1, 10 do
-  hearts[i] = "ui_health_heart" .. i
-end
-local function hideHearts(hide)
-  for _, name in ipairs(hearts) do
-    if AgentExists(name) and AgentIsHidden(name) ~= hide then
-      AgentHide(name, hide)
+-- The game's icon of the weapon in the hand. A bow has none, and its picture lies on a cell of the inventory then.
+-- Lectern's screen draws the item too.
+local kIcon, kBow = "ui_combat_weaponIcon", "ui_combat_weaponItem"
+local shown
+local function icon(player)
+  if not AgentExists(kIcon) then
+    return
+  end
+  local hand = FreeCombat.Hand()
+  local bow = hand == "bow"
+  if hand ~= shown then
+    if bow and not AgentExists(kBow) then
+      local agent = AgentCreate(kBow, "ui_combat_weaponIcon.prop", AgentGetWorldPos(kIcon), nil, "ui_combat.scene", false, true)
+      AgentSetProperty(agent, "Render Global Scale", 0.69)
+      AgentSetProperty(agent, "Render Layer", 3)
+      ShaderOverrideAllTextures(agent, "ui_icon_bow.d3dtx")
+      FreeCombat.Keep(agent)
     end
+    if bow then
+      ShaderOverrideAllTextures(AgentFind(kIcon), "ui_inventory_cell.d3dtx")
+    elseif shown and player.currentWeapon then
+      ShaderOverrideAllTextures(AgentFind(kIcon), player.currentWeapon:GetUITexture())
+    end
+    shown = hand
+  end
+  if AgentExists(kBow) and AgentIsHidden(kBow) == bow then
+    AgentHide(kBow, not bow)
+  end
+  -- The game's picture beside it has the mouse button of the sword. The button that it shows for a pad jumps in a free fight.
+  AgentHide(kIcon, false)
+  AgentHide("ui_combat_weaponSwapMouse", bow or not Input_UseCursor())
+  AgentHide("ui_combat_weaponSwapController", true)
+end
+
+-- Gives the game's bar the stamina of the mod, with the part of the last use that goes out of it.
+local had, empty
+local function stamina(player)
+  local props = player.mProps
+  local now, tired = props[kStamina], props[kTired]
+  if had and now < had then
+    props[kStamina] = had
+    CombatPlayer_DrainStamina(had - now)
+    props[kStamina] = now
+  end
+  had = now
+  if tired then
+    -- The game gives a tired Jesse other poses as this changes. The mod has its own.
+    props[kTired] = now <= 0
+    CombatPlayer_UpdateStamina(player)
+    props[kTired] = true
+  else
+    CombatPlayer_UpdateStamina(player)
+  end
+  if tired and not empty then
+    empty = ChorePlay("ui_combat_staminaBarEmpty")
+    ControllerSetLooping(empty, true)
+  elseif empty and not tired then
+    ControllerKill(empty)
+    empty = nil
   end
 end
 
 local finish = guard(function(player)
   if FreeCombat.Active() then
-    -- The game takes its row away only after a change of this value, and the row is on by now.
-    player.mProps["Health - Enabled"] = true
-    player.mProps["Health - Enabled"] = false
-    ThreadStart(function()
-      Sleep(1.5)
-      if not FreeCombat.Active() then
-        hideHearts(false)
-      end
-    end)
     FreeCombat.End()
     FreeCombat.Leave()
-    PropertyRemove(player.mProps, kStamina)
+    PropertyRemove(player.mProps, kUseStamina)
+    PropertyRemove(player.mProps, kStaminaBack)
+    if empty then
+      ControllerKill(empty)
+    end
+    shown, had, empty = nil, nil, nil
   end
 end)
 
@@ -103,13 +152,8 @@ local function frame(player)
   local anchor = AgentFind("obj_" .. AgentGetName(player) .. "_combatAnchor")
   AgentSetWorldPos(anchor, AgentGetWorldPos(player))
   AgentSetWorldRot(anchor, AgentGetWorldRot(player))
-  hideHearts(true)
-  -- The game's own signs of the weapon. The mod's screen has them.
-  for _, name in ipairs({ "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse", "ui_combat_weaponSwapController" }) do
-    if AgentExists(name) and not AgentIsHidden(name) then
-      AgentHide(name, true)
-    end
-  end
+  icon(player)
+  stamina(player)
 end
 
 local update = CombatPlayer_Update
@@ -222,6 +266,7 @@ for _, name in ipairs({
   "CombatPlayer_OnLeftStick",
   "CombatPlayer_OnRightStick",
   "CombatPlayer_AttackRelease",
+  "CombatPlayer_SwitchWeapon",
 }) do
   local own = _G[name]
   _G[name] = function(...)

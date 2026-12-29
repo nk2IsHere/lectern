@@ -223,6 +223,11 @@ final class CombatState extends GameExtensionState implements FightTells {
       L.push(fight != null);
       return 1;
     });
+    // What the player holds, for the game's icon of it.
+    fn('Hand', (L) {
+      L.push(fight?.hands.bowOut ?? false ? 'bow' : 'sword');
+      return 1;
+    });
     // Adds an enemy to the fight or takes it out. True for an enemy whose
     // steps are the mod's.
     fn('Foe', (L) {
