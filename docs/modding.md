@@ -82,6 +82,7 @@ the speed and larger subtitles. Copy one of them as a start.
 | `chores.yml` | Changes to the game's scenes, see [Chores](#chores) |
 | `borrow.yml` | Sounds and lines of another episode, see [Borrow](#borrow) |
 | `restore.yml` | Shots and clips that the converted game lacks, see [Restore](#restore) |
+| `mouths.yml` | Lip sync for voice lines that have none, see [Mouths](#mouths) |
 | `s1/`, `s2/`, `ep101/` … | The same files for one season or one episode, used before the mod's own |
 
 The folder's name is the mod's id. It has lower-case letters, digits and `_`. Other `.lua`, `.json`, `.txt` and `.md`
@@ -646,6 +647,28 @@ player's own copy of the game. Put it into the mod's folder of the episode, such
 
 Lectern converts the files once in the main menu. The episode's own file of the same name stays. When the player's copy
 of the game is gone or lacks a file, the log has a line and the episode plays without it.
+
+## Mouths
+
+The game has no lip sync for some voice lines, and the speaker's mouth stays still. `mouths.yml` gives such a line the
+shapes of the mouth and their times:
+
+```yaml
+- line: 367176410
+  length: 1.933
+  mouth: 0 EE, 0.20 U, 0.25 EE, 0.68 AA, 0.75 EE, 1.08 MM, 1.23 EE, 1.43 Default
+```
+
+| Key | Value |
+|---|---|
+| `line` | The number of the voice line, the name of its file in `audio/voice`. Required |
+| `length` | The length of the voice in seconds. Required |
+| `mouth` | The shapes with the seconds at which each one starts, up to the next one. Required |
+| `reason` | A text for the readers of the file |
+
+The shapes are `Default` (closed), `AA`, `EE`, `I`, `O`, `U`, `FV`, `LL`, `MM` and `SH`. Season Two also has `AH`, `NN`,
+`SS` and `TH`. A line with lip sync of its own keeps it. The log of a run lists a line without any as `no lipsync` with
+its number.
 
 ## Limits
 

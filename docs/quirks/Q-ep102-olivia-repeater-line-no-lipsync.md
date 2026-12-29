@@ -17,6 +17,10 @@ The port logs `no lipsync 367176410 for skM1_olivia` when the cutscene starts.
 The catalog of the shipped archives lists the voice file and no animation of that name.
 The owner's dump of 0.4.7 (`$MCSM_DATA/evidence/owner-dumps-1213/dump-9`) shows the line with a still mouth.
 Not checked against the exe in Wine.
+543 of the 19,767 voiced lines of S1 and 79 of the 9,473 of S2 have no lip sync, most of them of speakers without a face.
 
 **Patch idea.**
-None needed.
+The mod Original Game Fixes gives this line and 132 others the shapes of a mouth (`mods/fixes/mouths.yml`), made from the
+words and the loudness of the voice (`research/2026-12-29/mouths`).
+On lines with lip sync, such a mouth opens and closes with the shipped one at a correlation of 0.59 in S1 and 0.49 in S2.
+The mouth of the line of the same season that fits best by loudness reaches 0.30 and 0.29.

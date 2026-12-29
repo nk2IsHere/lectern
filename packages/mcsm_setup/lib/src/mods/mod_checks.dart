@@ -47,6 +47,12 @@ void checkModContent(String path, Uint8List bytes, ModScreenCheck? screen) {
       } on ModRestoresError catch (e) {
         throw ModRefused(e.message);
       }
+    case '.yml' when baseNameOf(path) == PlayerMods.mouthsFile:
+      try {
+        readModMouths(_utf8(path, bytes));
+      } on ModMouthsError catch (e) {
+        throw ModRefused(e.message);
+      }
   }
 }
 
