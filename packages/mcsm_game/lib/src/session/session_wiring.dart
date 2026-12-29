@@ -417,14 +417,10 @@ extension GameSessionCuts on GameSession {
       }
     }
 
-    final scene = scenes.bottomScene?.name.toLowerCase();
-    if (scene == null) return 0;
+    if (within <= 0) return 0;
     for (final i in runtime.engine.playing) {
       final now = i.controller.time;
-      if (now <= render.waited + 1e-4) {
-        // The clock of a chore that begins stands still for a frame.
-        visit(i, now, render.hides, render.hides - now);
-      } else if (GameSession._bindsAgent(i, scene, 0)) {
+      if (now <= render.waited + 1e-4 || _hasCamera(i)) {
         visit(i, now, now + within, within);
       }
     }

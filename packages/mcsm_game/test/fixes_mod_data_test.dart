@@ -457,6 +457,8 @@ void main() {
     final before = place();
     do {
       frame();
+      // Also a chore that begins later never holds longer than asked.
+      expect(g.render.lateSwitch!(1e-3), lessThan(1.1e-3));
     } while (!g.render.drawn || run.controller.time < 19.0505);
     final shown = place();
     for (var i = 0; i < 12; i++) {
