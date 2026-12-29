@@ -25,8 +25,7 @@ void main() {
     'ep105_male', 'ep105_female', 'ep106_male', 'ep106_female',
     'ep107_male', 'ep107_female', 'ep108_male', 'ep108_female',
     'ep201_male', 'ep201_female', 'ep202_male', 'ep202_female',
-    'ep203_male', 'ep203_female', 'ep204_male', 'ep204_female',
-    'ep205_male', 'ep205_female',
+    'ep203_male', 'ep203_female', 'ep205_male', 'ep205_female',
   ];
   String slice(String name) =>
       convertedSlice(name, season: name.startsWith('ep1') ? 's1' : 's2');

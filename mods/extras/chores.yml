@@ -21,3 +21,22 @@
     - at: 25.03017
       was: false
       now: true
+- chore: env_labMesaInterior_use_frameGreeter3_1.chore
+  option: torch_glow
+  agent: obj_redstoneLineLabInterior
+  track: 786546452476a474 # Mesh obj_redstoneLineLabInterior_redstonePurpleOn - Visible
+  reason: torch_line.lua lights a second line from one end to the other. The scene shows its own one at the end again.
+  keys:
+    - {at: 1.54604, was: true, now: false}
+    - {at: 6.4512, now: true, tangent: stepped}
+- chore: env_labMesaInterior_use_frameGreeter3_1.chore
+  option: torch_glow
+  agent: adv_labMesaInterior_meshesB
+  track: 14d339d778446173 # tile_glassStainedPurpleB - Light Intensity
+  reason: The purple glass gets brighter twice, as the light leaves the torch and as it reaches the screen.
+  keys:
+    - {at: 1.93461, was: 3, now: 5}
+    - {at: 3.3, now: 3.4, tangent: linear}
+    - {at: 4.2, now: 3.4, tangent: linear}
+    - {at: 4.7, now: 6.5, tangent: linear}
+    - {at: 6.2, now: 3, tangent: linear}

@@ -18,3 +18,5 @@ scenes.starts({ ["env_labMesaInterior_use_pressurePlate_3.chore"] = sounds }, "h
     SoundPlayEventByName(folder .. sound[2])
   end
 end)
+
+Mod.Require("torch_line.lua")

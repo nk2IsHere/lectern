@@ -425,6 +425,7 @@ void main() {
       function ThreadStart(f, ...) f(...) end
       function SoundPlayEventByName(name) rec(time, name:match("[^/]*\$")) end
       Callback_DialogOnExchangeBegin = { Add = function(_, f) begin = f end }
+      Callback_OnPostUpdate = { Add = function() end }
     ''');
     extra('s1/scripts/LabMesaInterior.lua');
     expect(run('time = 0 begin()'), isEmpty);

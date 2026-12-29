@@ -616,4 +616,60 @@ void main() {
       }
     }
   }, skip: skip(ride));
+
+  final lab = convertedSlice('ep107_male', season: 's1');
+  test('Torch Glow lights the line from the torch to the screen', () {
+    const chore = 'env_labMesaInterior_use_frameGreeter3_1.chore';
+    final seen = <String>{};
+    final rows = <List<double>>[];
+    var placed = false;
+    final run = playScene(
+      lab,
+      'LabMesaInterior',
+      command: 'LogicSet("2 - Debug Lab Interior Freewalk", true)',
+      option: 'torch_glow',
+      until: 9,
+      each: (g) {
+        if (g.clock < 1) return;
+        if (!placed) {
+          g.lua.sm.doString('ChorePlay("$chore", 9900)');
+          placed = true;
+        }
+        final v = g.lua.sm.doString('''
+          local own, line = "obj_redstoneLineLabInterior", "obj_extraRedstoneLine"
+          local mesh = "Mesh " .. own .. "_redstonePurple"
+          local out = {
+            tostring(AgentGetProperty(own, mesh .. "Off - Visible")),
+            tostring(AgentGetProperty(own, mesh .. "On - Visible")),
+            tostring(AgentExists(line) and not AgentIsHidden(line)),
+          }
+          if AgentExists(line) then
+            for _, part in ipairs{ "quartzRedstone_glow", "quartzRedstone_glowB", "redstoneT_GlowB", "redstoneT_Glow" } do
+              out[#out + 1] = AgentGetProperty(line, "tile_" .. part .. " - Light Intensity Emissive")
+            end
+          end
+          return unpack(out)
+        ''');
+        seen.add(v.take(3).join(' '));
+        if (v.length > 3) {
+          rows.add([for (final x in v.skip(3)) double.parse(x)]);
+        }
+      },
+    );
+    expect(run.errors, isEmpty);
+    // One of the three shows in every frame.
+    expect(seen, {'true false false', 'false false true', 'false true false'});
+    // Each part starts after the one before it, and ends as in the game.
+    final starts = [
+      for (var i = 0; i < 4; i++) rows.indexWhere((r) => r[i] > 0.1),
+    ];
+    expect(starts.first, inInclusiveRange(0, 3));
+    for (var i = 1; i < 4; i++) {
+      expect(starts[i], greaterThan(starts[i - 1] + 3));
+    }
+    for (var i = 0; i < 4; i++) {
+      expect(rows.map((r) => r[i]).reduce(math.max), greaterThan(2.5));
+      expect(rows.last[i], closeTo(1, 0.05));
+    }
+  }, skip: skip(lab));
 }
