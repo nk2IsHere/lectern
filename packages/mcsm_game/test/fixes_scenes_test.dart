@@ -239,4 +239,29 @@ void main() {
       'save 0.30000001192093',
     ]);
   });
+
+  test('the focus of a quick cut goes at once to somebody who comes in', () {
+    h.run('''
+      function GetTotalTime() return time end
+      function CutDetector_GetCamera() return camera end
+      function LensKit_ResetAutoFocus() rec("reset") end
+      function LensKit_DoAutofocus(_, _, _, slowly) rec(time, tostring(slowly)) end
+      function Mod.Option() return quick end
+      function cut(to, at) camera, time = to, at LensKit_ResetAutoFocus() end
+      function look(at) time = at LensKit_DoAutofocus(camera, 1, 2, true) end
+    ''');
+    fix('s1/scripts/CameraLens.lua');
+    // The game shows the shot of another camera a twelfth of a second later.
+    expect(run('quick = true cut("cam_b", 10) look(10.0625) look(10.125)'), [
+      'reset',
+      '10.0625 false',
+      '10.125 true',
+    ]);
+    // It looks at once after a cut within the camera, and without the option.
+    expect(run('cut("cam_b", 11) look(11.0625)'), ['reset', '11.0625 true']);
+    expect(run('quick = false cut("cam_c", 12) look(12.0625)'), [
+      'reset',
+      '12.0625 true',
+    ]);
+  });
 }
