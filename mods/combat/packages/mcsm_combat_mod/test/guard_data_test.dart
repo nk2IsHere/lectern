@@ -106,7 +106,7 @@ void main() {
     final dx = f.x - x, dz = f.z - z;
     expect(f.dodge.count, 1);
     expect(least, closeTo(stamina - f.values.stamina.dodge, 1.5));
-    expect(math.sqrt(dx * dx + dz * dz), closeTo(k.way, 0.35));
+    expect(math.sqrt(dx * dx + dz * dz), closeTo(k.moves[2].way, 0.35));
     final way = wrapAngle(math.atan2(dx, dz) - yaw).abs();
     expect(way, greaterThan(math.pi - 0.3), reason: 'backward');
     waits(g, 0.1);
@@ -187,7 +187,7 @@ void main() {
     }
     expect((f.dodge.count, f.sprinting), (1, true), reason: 'one press');
     expect(slowest, greaterThan(f.values.steps.walk), reason: 'without a stop');
-    // Without a way it rolls back.
+    // Without a way it goes back.
     g.controls.keysDown.clear();
     waits(g, 0.6);
     put(4);

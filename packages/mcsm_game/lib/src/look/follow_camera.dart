@@ -204,9 +204,7 @@ final class FollowCamera {
   /// view [distance] behind it, [height] over its ground and [aside] of it. The
   /// character is [over] its place in a jump. The camera then goes up by as much
   /// of it as keeps the head in the frame. It comes after a step in the time
-  /// [after] in place of the usual one, and goes [back] at once. For a character
-  /// that lies on the ground by the share [low], it looks down by [lowTilt] more
-  /// and goes back by [lowBack] or more, so that the body stays in the frame.
+  /// [after] in place of the usual one, and goes [back] at once.
   void update(
     double dt,
     double px,
@@ -219,9 +217,6 @@ final class FollowCamera {
     double over = 0,
     double? after,
     double back = 0,
-    double low = 0,
-    double lowTilt = 0.15,
-    double lowBack = 0.7,
   }) {
     final v = values, time = after ?? v.follow;
     _x.to(px, time, dt);
@@ -233,35 +228,6 @@ final class FollowCamera {
     _place(px, py, pz, room, dt);
     if (over > 0) _keepHead(px, py, pz, over, room);
     if (back > 0) _goBack(back, room);
-    if (low > 0) _keepLow(px, py, pz, low, lowTilt, lowBack, room);
-  }
-
-  /// Keeps a character in the frame that lies on the ground, by the share [low].
-  /// The camera looks down by [down] more and goes back by [back] at least, and
-  /// farther if the body needs that.
-  void _keepLow(
-    double px,
-    double py,
-    double pz,
-    double low,
-    double down,
-    double back,
-    CameraRoom room,
-  ) {
-    const wide = 1.1, edge = 0.02;
-    final v = values, to = tilt + down;
-    final s = libm.sin(yaw), c = libm.cos(yaw);
-    final dx = px - x, dz = pz - z;
-    final ahead = dx * s + dz * c, aside = (dx * c - dz * s).abs();
-    // The way down to the lower edge of the frame, and to its sides of 16 to 9.
-    final deep = math.max(0.05, libm.tan(to + v.half - edge));
-    final side = libm.tan(v.half) * 16 / 9 - edge;
-    final need = math.max(
-      math.max(0.0, y - py) / deep + wide - ahead,
-      (aside + wide) / side - ahead,
-    );
-    _goBack(math.max(back, need) * low, room);
-    tilt += down * low;
   }
 
   void _goBack(double by, CameraRoom room) {

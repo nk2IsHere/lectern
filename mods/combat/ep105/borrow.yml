@@ -14,11 +14,6 @@
     - meshes/obj_shieldSlabA.glb
     - textures/obj_shieldSlabA.ktx2
   reason: The shield of a fight.
-- from: ep107
-  files:
-    - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.glb
-    - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.json
-  reason: The dodge of a fight.
 - from: ep103
   files:
     - animations/skM1_jesse/skM1_mineCraftGMHoldSword_dodgeLeft.glb

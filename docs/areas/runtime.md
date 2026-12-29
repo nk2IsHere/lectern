@@ -339,8 +339,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
-  - A dodge (`Dodge`) is a roll of the game's over the whole body (`BodyLayers.cover`), turned so that its own way fits the
-    keys. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
+  - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
+    between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
+    place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
     (`SwordArm`). Both open the enemy, whose next hit is a critical one (`Openings`). A blow lands about 0.1 s after its
     `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the

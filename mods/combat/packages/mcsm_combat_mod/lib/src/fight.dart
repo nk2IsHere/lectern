@@ -114,8 +114,7 @@ final class Fight {
       ],
       jumps: true,
       covers: [
-        for (final m in values.dodge.moves)
-          (clip: m.clip, legs: m.legs, rolls: m.rolls),
+        for (final m in values.dodge.moves) (clip: m.clip, legs: m.legs),
       ],
     );
     controls.taps = options.taps;

@@ -205,8 +205,8 @@ void main() {
     expect(c.x, closeTo(4.27, 0.1));
   });
 
-  test('a body on the ground and a leap move the camera back', () {
-    double back({double low = 0, double back = 0}) {
+  test('a leap moves the camera back at once', () {
+    double z(double back) {
       final c = camera();
       for (var i = 0; i < 30; i++) {
         c.update(
@@ -218,18 +218,13 @@ void main() {
           1.95,
           0.9,
           const OpenRoom(), //
-          low: low,
-          lowTilt: 0.14,
-          lowBack: 0.7,
           back: back,
         );
       }
-      return -c.z;
+      return c.z;
     }
 
-    final usual = back();
-    expect(back(back: 0.4) - usual, closeTo(0.4, 1e-6));
-    expect(back(low: 1) - usual, greaterThan(0.69));
+    expect(z(0) - z(0.4), closeTo(0.4, 1e-6));
   });
 
   test('the way up over the character begins without a jump', () {
