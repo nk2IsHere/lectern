@@ -66,16 +66,17 @@ sword:
     - {chore: skM1_jesseHoldSwordReady_quickAttackB.chore, from: 0.12, to: 0.24, rate: 1.3, full: 0.07, ends: 0.9}
 
 # The stamina in points. Without any Jesse is tired until `again` points are back, without a sprint or a jump and with the
-# slow swing.
+# slow swing. A whole swing in each cooldown costs less than what comes back in it. Swings before its end, and sprints and
+# jumps in a chain, use it up.
 stamina:
   most: 100
-  swing: 12
-  weak: 8
-  sprint: 8           # in a second
-  jump: 6
-  block: 15           # a hit on the shield
+  swing: 7
+  weak: 10
+  sprint: 4           # in a second
+  jump: 3
+  block: 10           # a hit on the shield
   draw: 10            # a second with a drawn bow, after the first one
-  wait: 0.8           # the time after the last use before it comes back
+  wait: 0.35          # the time after the last use before it comes back
   back: 40            # in a second
   again: 25
 
@@ -95,11 +96,11 @@ holds: []
 # way that the shield faces, at the side and in front.
 shield:
   mesh: obj_shieldRadar.d3dmesh
-  raise: 0.25         # the time until it is up and stops a blow
+  raise: 0.15         # the time until it is up and stops a blow
   lower: 0.12
   angle: 90           # to each side of the look
   steps: 0.45         # the share of the speed
-  push: 1.2           # the way of an enemy that hits it, and the time for which that stops it
+  push: 0.9           # the way of an enemy that hits it, and the time for which that stops it
   stop: 0.6
   back: 0.25          # the way of Jesse
   down: 2             # a tired Jesse has no shield for this time after a blow on it
@@ -207,8 +208,13 @@ enemies:
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
         - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
 
-# The strength of the signs of an attack around the aim and at a bow, 0 for none. The option Attack Signs turns them off.
+# The strength of the signs of an attack around the aim and at a bow, 0 for none and up to 2. The option Attack Signs turns them off.
 signs: 1.0
+
+# The effects of a scene, such as smoke, while a fight runs. A particle fades `from` this many metres before the camera and
+# is `gone` at the second number, both up to its far side. `change` can have effects by the names of their agents, with the
+# factor `size` of their particles and the metres `back` by which they lie farther from the camera.
+effects: {from: 4.5, gone: 2.2}
 
 # The setting Difficulty: the enemies that attack at the same time, the least time between the beginnings of two attacks,
 # the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The second one attacks

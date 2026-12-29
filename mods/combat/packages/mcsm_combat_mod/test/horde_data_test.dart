@@ -204,7 +204,8 @@ void main() {
     expect(shown, isTrue);
     expect(again, isNotNull);
     expect(again!.foes, hasLength(20));
-    expect((again.x, again.z), (closeTo(1.35, 0.1), closeTo(38.46, 0.1)));
+    expect(again.x, closeTo(1.35, 0.1));
+    expect(again.z, closeTo(38.46, 0.1));
     expect((again.stage.dead, health(g)), (0, 10));
     expect(errors, isEmpty);
   }, skip: skip);

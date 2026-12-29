@@ -13,6 +13,7 @@ export 'src/combat_state.dart';
 export 'src/controls.dart';
 export 'src/crowd.dart';
 export 'src/dice.dart';
+export 'src/effects.dart';
 export 'src/feet.dart';
 export 'src/fight.dart';
 export 'src/foe.dart';

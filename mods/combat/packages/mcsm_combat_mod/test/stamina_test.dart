@@ -17,7 +17,7 @@ void main() {
     for (final dt in [1 / 30, 1 / 60, 1 / 120]) {
       final s = Stamina(values)..use(60);
       rest(s, values.wait, dt);
-      expect(s.left, closeTo(values.most - 60, 0.5));
+      expect(s.left, closeTo(values.most - 60, 0.7));
       rest(s, 1, dt);
       expect(s.left, closeTo(values.most - 60 + values.back, 1));
       rest(s, 5, dt);
@@ -36,14 +36,59 @@ void main() {
     expect(s.tired, isFalse);
   });
 
-  test('a whole swing in each cooldown lasts some seconds', () {
-    final k = rules().sword, s = Stamina(values);
-    var swings = 0;
-    while (!s.tired) {
-      s.use(values.swing);
-      swings++;
-      rest(s, k.cooldown);
+  /// Plays [seconds] in rounds of [round] seconds: a sprint for the first
+  /// [sprint] of them, then a jump at [jump] and swings at [swings]. Returns the
+  /// share of the time below a quarter and the time after which the player was
+  /// tired.
+  (double, double) play(
+    double seconds,
+    double round, {
+    double sprint = 0,
+    double jump = -1,
+    List<double> swings = const [],
+    double? cost,
+  }) {
+    const dt = 1 / 60;
+    int frame(double x) => (x / dt).round();
+    final s = Stamina(values), last = frame(round);
+    var low = 0.0, tired = double.infinity;
+    for (var i = 0; i < seconds / dt; i++) {
+      final t = i * dt, at = i % last;
+      bool now(double x) => x >= 0 && at == frame(x);
+      if (at < frame(sprint)) s.use(values.sprint * dt);
+      if (now(jump)) s.use(values.jump);
+      if (swings.any(now)) s.use(cost ?? values.swing);
+      s.update(dt);
+      if (s.share < 0.25) low += dt;
+      if (s.tired && tired.isInfinite) tired = t;
     }
-    expect(swings * k.cooldown, inInclusiveRange(6, 12));
+    return (low / seconds, tired);
+  }
+
+  final cooldown = rules().sword.cooldown, again = rules().sword.again;
+
+  test('swings in the rhythm of the bar do not tire', () {
+    // Three hits on an enemy, a sprint to the next one and a jump there.
+    final (low, tired) = play(
+      60,
+      4.5,
+      sprint: 1,
+      jump: 1.1,
+      swings: [1.5, 1.6 + cooldown, 1.7 + 2 * cooldown],
+    );
+    expect((low, tired), (0, double.infinity));
+    // A jump for each swing.
+    final (often, _) = play(30, cooldown + 0.1, jump: 0, swings: [0.45]);
+    expect(often, lessThan(0.4));
+  });
+
+  test('swings before the end of the bar tire in some seconds', () {
+    final (_, tired) = play(20, again, swings: [0], cost: values.weak);
+    expect(tired, inInclusiveRange(5.5, 8.5));
+  });
+
+  test('a sprint, a jump and a swing without a pause tire later', () {
+    final (_, tired) = play(40, 1.6, sprint: 0.9, jump: 0.9, swings: [1.35]);
+    expect(tired, inInclusiveRange(11, 19));
   });
 }

@@ -94,7 +94,7 @@ final class FightFacts {
   /// How far the shield is up and the power of the draw, 0 to 1.
   final double up, draw;
 
-  /// The strength of the signs of an attack, 0 to 1.
+  /// The strength of the signs of an attack, 0 to 2.
   final double signs;
 
   /// The attacks from outside the frame, each by its angle clockwise from ahead
