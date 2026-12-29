@@ -69,9 +69,10 @@ Values are those of Minecraft's Java Edition. A block is a metre.
 | Walk, sprint, sneak | 4.3, 5.6 and 1.3 m/s. The clips' own speeds decide the last tenth, so that no foot slides |
 | Jump | 1.25 m high, 0.6 s. A sprint jump is longer |
 | Cooldown of a sword | 0.85 s from full swing to full swing. An earlier swing is weak: harm by `0.2 + 0.8 t²` for the share t, hardly a push and no stop of the enemy |
-| Stamina | Season Two's bar, in both seasons: 100 points. A swing takes 12, a sprint 8 a second, a jump 6, a blocked hit 15. It comes back 0.8 s after the last use, 40 a second. Empty means slow swings and no sprint until 25 are back |
-| Critical hit | 1.5 times the harm, while falling, from 85 % of the cooldown on and not in a sprint |
-| Sweep | On the ground, without a sprint and with a full cooldown the swing also hits those beside the target |
+| Stamina | Season Two's bar, in both seasons: 100 points. A full swing takes 7, an early one 10, a sprint 4 a second, a jump 3, a blocked hit 10. It comes back 0.35 s after the last use, 40 a second. Empty means slow swings and no sprint until 25 are back. Who swings in rhythm is never tired, wild clicking tires after about 10 s |
+| Critical hit | 1.5 times the harm to one enemy, while falling, from 85 % of the cooldown on and not in a sprint |
+| Sweep | On the ground, without a sprint and with a full cooldown the swing hits everyone within the reach and 130 degrees before Jesse: full harm for the first three, half for more, a push for all |
+| Weight of a hit | The impact is louder than the swish, and heavier for a critical and a last hit. Jesse's swing and the enemy hold still for 0.05 to 0.07 s, 0.1 s for the heavy ones |
 | Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
 | After a hit | Half a second without harm, for both sides |
 | Shield | Raised after 0.25 s, stops everything from the front half. Slow steps while it is up. An axe takes it away for 5 s |
@@ -166,7 +167,7 @@ The game's scripts keep their attacks, their clips and their deaths. The mod tak
 | Control axes | player and runtime | Mouse travel, sticks, held keys and buttons for a mod, recorded in the route |
 | Rules | `mods/combat/packages/mcsm_combat_mod` | Fighters, hits, cooldown, shield, bow, jump, enemies |
 | Fights | `mods/combat/fights/*.yml` | One entry for each fight: weapons, enemies, camera, places, limits |
-| Screen | `mods/combat/packages/mcsm_combat_mod_screens` | Hearts, slots, aim, cooldown, warnings from outside the frame |
+| Screen | The game's own scenes of Season Two (`Health`, `ui_combat`) in both seasons, and `mods/combat/packages/mcsm_combat_mod_screens` | Hearts, stamina and the weapon where the game has them. The aim, the cooldown and faint warnings from outside the frame |
 
 The rules hold their state in the extension's part of a snapshot. They allocate nothing in a frame. Their time step is the
 game's. Chance comes from the session's seed.
