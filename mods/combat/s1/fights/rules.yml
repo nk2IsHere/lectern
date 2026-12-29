@@ -161,6 +161,41 @@ enemies:
       pieces: {earth: obj_blockIron.d3dmesh, count: 10, size: [0.08, 0.17], up: [2, 5], out: [0.7, 2.2], stay: 1.5}
       tint: [1, 0.78, 0.25]
 
+  # A small zombie that runs around Jesse and leaps from some metres away. It stands for half a second before it, and it
+  # flies on in the same way, thus a dodge is the answer. One blow is enough for it. Its steps are those of the others, as
+  # much shorter as it is.
+  SmallZombie:
+    like: ZombieSpawn
+    size: 0.56
+    height: 1.05
+    body: 0.22
+    rows: false
+    from: 3.8
+    to: 5
+    begin: 5.4
+    near: 0.45
+    room: 0.7
+    waits: 0.33
+    follow: 0.33
+    lunge: 3
+    leaps: 0.5
+    strike_end: 0.76
+    again: 2.2
+    goes_on: 1.8
+    harm: 0.8
+    hint: small
+    sound: "event:/Common/Com SFX/Mojang source SFX/mob/zombiepig/source_zombiepig_zpigangry2"
+    pretend: {circles: 0.8, feint: 0.2, away: 3.4}
+    steps:
+      walk: 4.6
+      start: 0.1
+      stop: 0.08
+      turn: 0.1
+      clips:
+        - {clip: skM1_minecraftGM_walk, at: 0.9, stride: 0.734, cycle: 0.8, middle: 0.7, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_jog, at: 2.75, stride: 1.656, cycle: 0.6, middle: 0.12, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.45, stride: 0.534, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
+
   # A creeper is a bomb. A hit throws it and lights its fuse, and so does Jesse's nearness. Its blast hits everybody.
   CreeperSpawn:
     manner: blast

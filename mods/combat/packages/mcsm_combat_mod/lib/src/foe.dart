@@ -485,8 +485,9 @@ final class Foe {
   double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
-    final k = values;
+    final k = values, had = striking;
     striking += dt * (striking < k.strike ? _windRate : k.rate);
+    if (k.leaps > 0 && had < k.waits && striking >= k.waits) feet.jump(k.leaps);
     if (striking >= k.strike) _attack?.timeScale = k.rate;
     if (striking < k.strikeEnd && k.manner == Manner.press) {
       // It comes on with the blow, straight ahead from the time on at which it
@@ -494,7 +495,7 @@ final class Foe {
       final on = striking < k.follow;
       final sx = on ? (v.x - x) / away : libm.sin(_yaw);
       final sz = on ? (v.z - z) / away : libm.cos(_yaw);
-      if (away > k.near) {
+      if (away > k.near && striking >= k.waits) {
         _toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
       }
       if (!_reached && _reaches(v)) reaches = _reached = true;
@@ -539,9 +540,9 @@ final class Foe {
       if (w.jointLocal(agent.name, names[i + 1], into: _joint) == null) return;
       // The agent stands upright, thus only its turn counts.
       final sn = 2 * a[4] * a[6], cs = 1 - 2 * a[4] * a[4];
-      final jx = m[12], jz = m[14];
+      final size = values.size, jx = m[12] * size, jz = m[14] * size;
       final gx = a[0] + jx * cs + jz * sn, gz = a[2] - jx * sn + jz * cs;
-      final gy = a[1] + m[13];
+      final gy = a[1] + m[13] * size;
       if (i == 0) {
         px = gx;
         py = gy;
@@ -572,7 +573,10 @@ final class Foe {
   void _press(double dt, FoeView v) {
     final k = values;
     if (turn) {
-      if (away <= k.begin) {
+      if (k.leaps > 0 && away < k.from && turnTime < 0.8) {
+        // It needs some room for its leap.
+        _toward((x - v.x) / away, (z - v.z) / away, k.steps.walk);
+      } else if (away <= k.begin) {
         _begin(v);
       } else {
         _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1));
@@ -865,7 +869,8 @@ final class Foe {
       final w = s.runtime.world;
       if (w.jointLocal(agent.name, names.first, into: _joint) != null) {
         // The pose of this frame comes later and goes on from the last one.
-        final now = _joint.storage[13] - _rest, next = 2 * now - _rise;
+        final now = (_joint.storage[13] - _rest) * values.size;
+        final next = 2 * now - _rise;
         _rise = now;
         final up = math.max(0.0, next), over = up + push.height;
         if (!_blown) {

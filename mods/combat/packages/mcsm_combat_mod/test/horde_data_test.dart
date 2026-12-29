@@ -100,9 +100,12 @@ void main() {
       for (final o in alive) {
         for (final p in alive) {
           if (identical(o, p) || o.push.on || p.push.on) continue;
+          // The small ones run through between the others.
+          if (o.values.size < 1 || p.values.size < 1) continue;
           final dx = o.x - p.x, dz = o.z - p.z;
-          // A body is 0.6 wide. Two at a wall can stand shoulder to shoulder.
-          if (dx * dx + dz * dz < 0.6 * 0.6) crowded++;
+          // A body is 0.6 wide. Those at a wall have no room to give way.
+          if (dx * dx + dz * dz >= 0.6 * 0.6) continue;
+          if (limits.toSide(o.x, o.z) > 1) crowded++;
         }
       }
       dead = f.stage.dead;

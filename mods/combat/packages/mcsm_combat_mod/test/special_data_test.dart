@@ -116,4 +116,66 @@ void main() {
     expect(o.alive, isFalse);
     expect(errors, isEmpty);
   }, skip: skip);
+
+  test('a small one stands before it leaps, and a dodge lets it pass', () {
+    final g = inHorde(), f = fightOf(g)!;
+    for (var i = 0; i < 60; i++) {
+      frame(g);
+    }
+    final o = comes(g, 'SmallZombie', 2);
+    expect(
+      g.propsOf(o.agent).get(symbolOfLua('Render Global Scale'))!.value,
+      closeTo(0.56, 1e-6),
+    );
+    final kHearts = symbolOfLua('Health - Current');
+    double hearts() =>
+        (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
+
+    /// Lets it attack from 4.4 m before Jesse, who does [each] frame something.
+    /// Returns the way that it stood and the way of its leap.
+    (double, double) attack(void Function(double left) each) {
+      do {
+        frame(g, one: o, away: 4.4);
+        o.pause = 3;
+      } while (f.sinceHurt < 1.5 || o.striking >= 0 || o.stagger > 0);
+      o
+        ..pause = 0
+        ..takeTurn(f.eyes);
+      for (var i = 0; i < 120 && o.striking < 0; i++) {
+        g.tick(1 / 60);
+      }
+      expect(o.striking, greaterThanOrEqualTo(0));
+      var x = o.x, z = o.z, stood = 0.0, way = 0.0;
+      while (o.striking >= 0) {
+        each(o.landsIn);
+        for (final p in f.foes) {
+          if (!identical(p, o)) p.pause = 3;
+        }
+        g.tick(1 / 60);
+        final went = math.sqrt(math.pow(o.x - x, 2) + math.pow(o.z - z, 2));
+        o.striking < o.values.waits && o.striking >= 0
+            ? stood += went
+            : way += went;
+        x = o.x;
+        z = o.z;
+      }
+      return (stood, way);
+    }
+
+    final had = hearts();
+    final (stood, way) = attack((_) {});
+    expect(stood, lessThan(0.5));
+    expect(way, greaterThan(2.5));
+    expect(hearts(), lessThan(had));
+    // A dodge to the side as it leaves the ground.
+    final left = hearts(), dodges = f.dodge.count;
+    attack((to) {
+      final now = to >= 0 && to < 0.08 && f.dodge.count == dodges;
+      final keys = g.controls.keysDown;
+      now ? keys.addAll([0x41, 0x43]) : keys.clear();
+    });
+    expect(f.dodge.count, dodges + 1);
+    expect(hearts(), greaterThanOrEqualTo(left));
+    expect(errors, isEmpty);
+  }, skip: skip);
 }

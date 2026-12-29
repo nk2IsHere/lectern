@@ -294,6 +294,10 @@ final class FoeValues {
       begin = v.number('begin', 2),
       near = v.number('near', 1.1),
       lunge = v.number('lunge', 1),
+      waits = v.number('waits', 0),
+      leaps = v.number('leaps', 0),
+      size = v.number('size', 1),
+      hint = v.text('hint'),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
       rows = v.flag('rows'),
@@ -342,8 +346,15 @@ final class FoeValues {
   /// which it still comes during it.
   final double begin, near;
 
-  /// The speed of its steps in a blow against the usual one.
-  final double lunge;
+  /// The speed of its steps in a blow against the usual one, the time of the
+  /// attack until which it stands and the height of a leap that begins then.
+  final double lunge, waits, leaps;
+
+  /// Its size against that of the model.
+  final double size;
+
+  /// The hint that comes with its first attack, or empty.
+  final String hint;
 
   /// The distances between which it waits or shoots.
   final double from, to;
