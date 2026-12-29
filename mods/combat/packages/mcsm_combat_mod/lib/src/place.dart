@@ -86,6 +86,7 @@ final class GoalValues {
         for (final d in const ['easy', 'normal', 'hard'])
           d: v.part('dead').number(d, 0).round(),
       },
+      after = v.number('after', 8),
       holds = v.text('holds').toLowerCase(),
       runs = v.text('runs'),
       passes = v.number('passes', 0).round() {
@@ -95,6 +96,10 @@ final class GoalValues {
   /// The enemies that have to die, by the setting. It is 0 where the game counts
   /// them.
   final Map<String, int> dead;
+
+  /// With friends in need the end comes so many seconds after all of them are free,
+  /// in place of the number of the dead.
+  final double after;
 
   /// The chore that is the clock of the game. It waits at its end.
   final String holds;

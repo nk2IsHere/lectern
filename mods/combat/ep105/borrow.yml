@@ -98,3 +98,8 @@
     - animations/skM1_petra/skM1_mineCraftGMHoldSwordOpen_blockB.glb
     - animations/skM1_petra/skM1_mineCraftGMHoldSwordOpen_blockB.json
   reason: The guard of a friend with a sword.
+- from: ep104
+  files:
+    - animations/skM1_olivia/skM1_action_jesseShovesEnderman.glb
+    - animations/skM1_olivia/skM1_action_jesseShovesEnderman.json
+  reason: The push of a friend with a bow and of one without a weapon.

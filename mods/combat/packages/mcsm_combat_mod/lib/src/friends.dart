@@ -10,8 +10,6 @@ import 'foe.dart';
 import 'friend.dart';
 import 'friend_values.dart';
 
-final _health = symbolOfLua('Health - Current');
-
 /// The friends of [fight].
 final class Friends {
   Friends(this.fight, this.values, int seed) {
@@ -40,6 +38,9 @@ final class Friends {
   /// player's.
   bool get mayKill => kills < values.share * (fight.stage.dead + 1);
 
+  /// Whether somebody needed help at the beginning.
+  late final bool _begins = all.any((f) => f.values.ring > 0);
+
   /// How many still need help.
   int get inNeed {
     var n = 0;
@@ -67,11 +68,6 @@ final class Friends {
       bad += 2 * math.max(0, 2 - math.sqrt(dx * dx + dz * dz));
     }
     return bad;
-  }
-
-  bool isDead(GameSession s, Foe o) {
-    final left = s.propsOf(o.agent).get(_health)?.value;
-    return left is num && left <= 0;
   }
 
   // alloc-cold: once per fight
@@ -110,6 +106,7 @@ final class Friends {
       _draw();
     }
     if (_quiet >= values.quiet) _warn(s);
+    fight.stage.inNeed = _begins ? inNeed : -1;
     for (var i = 0; i < all.length; i++) {
       all[i].update(s, dt);
     }

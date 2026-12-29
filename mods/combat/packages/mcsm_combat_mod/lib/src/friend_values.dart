@@ -11,7 +11,9 @@ final class FriendBlow {
       at = v.number('at', 0.4),
       ends = v.number('ends', 0.8),
       rate = v.number('rate', 1.3),
+      least = v.number('least', 0),
       reach = v.number('reach', 2),
+      arrow = v.number('arrow', 0),
       wide = v.angle('wide', 50),
       most = v.number('most', 1).toInt(),
       push = v.number('push', 0.8),
@@ -24,14 +26,17 @@ final class FriendBlow {
   /// from which on the body goes back to its steps, and the speed of the clip.
   final double begin, at, ends, rate;
 
-  /// How far it reaches, the angle to each side, and the most enemies that it
-  /// hits.
-  final double reach, wide;
+  /// The distance to the enemy for this blow, the angle to each side, and the
+  /// most enemies that it hits.
+  final double least, reach, wide;
   final int most;
 
   /// The way over which it pushes an enemy, and its harm in whole swings of the
   /// player.
   final double push, harm;
+
+  /// The speed of the arrow that it lets fly, or 0 for a blow of the hands.
+  final double arrow;
 }
 
 /// What a friend does with the whole body beside the blows.
@@ -57,21 +62,28 @@ final class FriendWay {
     : steps = v.has('steps') ? StepValues(v.part('steps')) : steps,
       blows = [for (final b in v.list('blows')) FriendBlow(b)],
       acts = [for (final a in FriendAct.values) ActClip(v.part(a.name))],
+      stand = v.text('stand'),
+      aims = v.flag('aims'),
       near = v.number('near', 1.4),
       far = v.number('far', 1.9),
+      keeps = v.number('keeps', 1.1),
       from = v.number('from', 0.7),
       to = v.number('to', 1.8),
       guards = v.number('guards', 0.5) {
     v.check();
   }
   final StepValues steps;
+
+  /// The clip in which it stands, and whether the arms keep it in the steps too.
+  final String stand;
+  final bool aims;
   final List<FriendBlow> blows;
 
   /// The clips of the acts in the order of [FriendAct].
   final List<ActClip> acts;
 
-  /// The distance to the enemy that it fights.
-  final double near, far;
+  /// The distance to the enemy that it fights, and the least one to any other.
+  final double near, far, keeps;
 
   /// The seconds between two blows, and the share of the blows of enemies that it
   /// stops.

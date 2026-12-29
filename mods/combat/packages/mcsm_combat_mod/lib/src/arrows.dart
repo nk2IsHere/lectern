@@ -7,6 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
+import 'friend.dart';
 import 'reach.dart';
 import 'turn.dart';
 
@@ -29,6 +30,9 @@ final class Arrow {
 
   /// The enemy that shot it, or null for the player.
   Foe? from;
+
+  /// The friend of the player who shot it, or null.
+  Friend? by;
 
   /// The harm of the player's arrow and the way of an enemy that it hits.
   double harm = 0, push = 0;
@@ -82,6 +86,7 @@ final class Arrows {
       ..age = 0
       ..flies = a.harms = true
       ..from = from
+      ..by = null
       ..harm = a.push = 0;
     _show(a);
     return a;
@@ -203,13 +208,18 @@ final class Arrows {
   // alloc-cold: once per hit
   void _hit(Arrow a, Foe o) {
     final f = fight, flat = math.sqrt(a.vx * a.vx + a.vz * a.vz);
+    final by = a.by;
     if (o.armour case final k? when k.isWhole) {
-      f.attack.bounces(o, k.values);
+      if (by == null) f.attack.bounces(o, k.values);
       return _bounce(a);
     }
     _park(a);
     if (o.noHarm > 0) return;
-    f.tells.sound(f.values.arrows.hits, 1);
+    f.tells.sound(f.values.arrows.hits, by == null ? 1 : 0.6);
+    if (by != null && flat > 0) {
+      final dx = a.vx / flat, dz = a.vz / flat;
+      return by.lands(o, dx, dz, push: a.push, harm: a.harm);
+    }
     final stops = o.hit(
       flat > 0 ? a.vx / flat : 0,
       flat > 0 ? a.vz / flat : 0,
@@ -236,7 +246,7 @@ final class Arrows {
     final dx = foe.x - a.x, dz = foe.z - a.z;
     final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
     a
-      ..from = null
+      ..from = a.by = null
       ..age = 0
       ..harm = k.bow.harm
       ..push = k.bow.push
@@ -294,7 +304,8 @@ final class Arrows {
         ..boolean(a.flies)
         ..boolean(a.harms)
         ..boolean(a.shows)
-        ..int_(a.from == null ? -1 : fight.foes.indexOf(a.from!));
+        ..int_(a.from == null ? -1 : fight.foes.indexOf(a.from!))
+        ..int_(a.by == null ? -1 : fight.friends.all.indexOf(a.by!));
     });
 
   // alloc-cold: once per restore
@@ -315,8 +326,9 @@ final class Arrows {
         ..flies = r.boolean()
         ..harms = r.boolean()
         ..shows = r.boolean();
-      final from = r.int_();
+      final from = r.int_(), by = r.int_();
       if (from >= 0) a.from = fight.foes[from];
+      if (by >= 0) a.by = fight.friends.all[by];
       return a;
     });
   }

@@ -333,8 +333,10 @@ friends:
   down: 5
   quiet: 6
   ways:
-    # With a sword, in the steps of Jesse. The clips play from `begin` on and hit at the time `at`.
+    # With a sword, in the steps of Jesse. The clips play from `begin` on and hit at the time `at`, for a distance between
+    # `least` and `reach`. `stand` is the clip in which one stands, and with `aims` the arms keep it in the steps too.
     sword:
+      stand: skM1_idle_mineCraftGMHoldSwordOpen
       near: 1.3
       far: 1.8
       from: 0.7
@@ -345,8 +347,50 @@ friends:
         - {clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, at: 0.52, ends: 0.8, rate: 1.4, reach: 2.1, most: 2}
         - {clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastC, begin: 0.32, at: 0.57, ends: 0.8, rate: 1.2, reach: 2.1, most: 2}
       guard: {clip: skM1_mineCraftGMHoldSwordOpen_blockB, rate: 1.4, ends: 0.6}
-      hurt: {clip: skM1_jesseStandAction_genericHitReact, rate: 1.5, ends: 0.8}
-      calls: {clip: skM1_minecraftGM_armsUpWave}
-      thanks: {clip: skM1_minecraftGMStandA_cheerB, rate: 1.2, ends: 1.5}
-      falls: {clip: skM1_minecraftGMStandActionHitBack_toLayOnBack}
-      rises: {clip: skM1_minecraftGMLayOnBack_toStandAction, rate: 1.2}
+      hurt: &hurt {clip: skM1_jesseStandAction_genericHitReact, rate: 1.5, ends: 0.8}
+      calls: &calls {clip: skM1_minecraftGM_armsUpWave}
+      thanks: &thanks {clip: skM1_minecraftGMStandA_cheerB, rate: 1.2, ends: 1.5}
+      falls: &falls {clip: skM1_minecraftGMStandActionHitBack_toLayOnBack}
+      rises: &rises {clip: skM1_minecraftGMLayOnBack_toStandAction, rate: 1.2}
+    # With a bow from some metres away. One who comes too near gets a push.
+    bow:
+      stand: skM1_idle_jesseHoldBow
+      aims: true
+      steps: &free
+        stand_clip: skM1_idle_mineCraftGMStandAction
+        clips:
+          - {clip: skM1_move_minecraftGMWalkFast, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.72}
+          - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.12, lean: 9}
+          - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.72}
+      near: 4.5
+      far: 9
+      keeps: 3.2
+      from: 1.2
+      to: 2.4
+      guards: 0
+      blows:
+        - {clip: skM1_jesseHoldBow_shootArrow, at: 0.2, ends: 0.9, least: 1.8, reach: 13, push: 0.7, harm: 0.7, arrow: 26}
+        - {clip: skM1_action_jesseShovesEnderman, begin: 0.3, at: 0.6, ends: 0.8, rate: 1.2, reach: 1.8, most: 2, push: 1.9, harm: 0.25}
+      hurt: *hurt
+      calls: *calls
+      thanks: *thanks
+      falls: *falls
+      rises: *rises
+    # With the hands: two punches, and a push that throws those before it back.
+    hands:
+      stand: skM1_idle_mineCraftGMStandAction
+      steps: *free
+      near: 1.2
+      far: 1.7
+      from: 0.6
+      to: 1.7
+      guards: 0
+      blows:
+        - {clip: skM1_action_axelPunchesZombieOffPlatform, begin: 0.32, at: 0.62, ends: 0.95, rate: 1.3, reach: 2.3, push: 2.4, harm: 1}
+        - {clip: skM1_action_jessePunchesAiden, begin: 0.5, at: 0.84, ends: 1.1, rate: 1.4, reach: 2, push: 1.4, harm: 1}
+        - {clip: skM1_action_jesseShovesEnderman, begin: 0.3, at: 0.6, ends: 0.8, rate: 1.2, reach: 2, wide: 70, most: 3, push: 2.8, harm: 0.25}
+      hurt: *hurt
+      calls: *calls
+      thanks: *thanks
+      falls: *falls
+      rises: *rises

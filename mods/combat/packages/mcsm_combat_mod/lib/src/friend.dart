@@ -17,6 +17,7 @@ import 'friend_values.dart';
 import 'friends.dart';
 import 'gait.dart';
 import 'impact.dart' show SoundPick;
+import 'reach.dart';
 import 'shown.dart';
 import 'target.dart';
 
@@ -29,7 +30,7 @@ final class Friend extends Target {
     : gait = Gait(way.steps),
       _dice = Dice(seed),
       super(fight.enemies.view) {
-    body = BodyLayers(gait, covers: way.covers);
+    body = BodyLayers(gait, stances: [_stand], covers: way.covers);
     if (values.ring == 0) state = FriendState.fights;
   }
   final Fight fight;
@@ -39,6 +40,7 @@ final class Friend extends Target {
   final Gait gait;
   final Dice _dice;
   late final BodyLayers body;
+  late final _stand = Stance(way.stand);
 
   /// The agent, or null while it is not in the scene, and the things that it
   /// holds.
@@ -57,6 +59,14 @@ final class Friend extends Target {
 
   /// The seconds in this state.
   double since = 0;
+
+  /// The enemies of its ring at the beginning, by the setting.
+  int get size => math.max(
+    0,
+    values.ring +
+        (fight.options.difficulty == 'easy' ? -1 : 0) +
+        (fight.options.difficulty == 'hard' ? 1 : 0),
+  );
 
   /// The enemies around it who keep it, until all of them are dead.
   final ring = <Foe>[];
@@ -193,6 +203,8 @@ final class Friend extends Target {
           friends.say(s, this, 'thanks', now: true);
         } else if (_calls <= 0 && !isBusy && _left > 0.8) {
           _calls = _dice.between(9, 14);
+          // The player is on the way or there already.
+          if (_long(fight.x - x, fight.z - z) < _heard) return;
           friends.say(s, this, 'call');
           _play(FriendAct.calls);
         }
@@ -201,6 +213,10 @@ final class Friend extends Target {
         _to(FriendState.fights);
         health = k.health;
       case FriendState.fights:
+        if (_cheers) {
+          _cheers = false;
+          friends.say(s, this, 'fights');
+        }
         if (since < k.heals) return;
         since = 0;
         health = math.min(k.health, health + 1);
@@ -214,6 +230,9 @@ final class Friend extends Target {
         }
     }
   }
+
+  /// The distance to the player within which it does not call.
+  static const _heard = 7.0;
 
   void _to(FriendState next) {
     state = next;
@@ -229,10 +248,10 @@ final class Friend extends Target {
         for (final o in fight.foes)
           if (o.alive && o.attacks && o.target == null) o,
       ];
-      if (since < 0.3 || all.length < values.ring) return;
+      if (since < 0.3 || all.length < size) return;
       double way(Foe o) => _long(o.x - x, o.z - z);
       all.sort((a, b) => way(a).compareTo(way(b)));
-      for (final o in all.take(values.ring)) {
+      for (final o in all.take(size)) {
         ring.add(o);
         fight.enemies.turnTo(o, this);
       }
@@ -266,11 +285,36 @@ final class Friend extends Target {
     _pick();
     final o = goal;
     if (o == null || _rest > 0 || o.noHarm > 0) return;
-    final dx = o.x - x, dz = o.z - z;
-    if (_long(dx, dz) > way.far + 0.2) return;
+    final dx = o.x - x, dz = o.z - z, d = _long(dx, dz);
     if (wrapAngle(libm.atan2(dx, dz) - gait.trunk).abs() > 0.6) return;
-    _swing((_dice.roll() * _blows).floor());
+    final first = (_dice.roll() * _blows).floor();
+    for (var n = 0; n < _blows; n++) {
+      final i = (first + n) % _blows, b = way.blows[i];
+      if (d < b.least || d > b.reach - 0.1) continue;
+      if (b.arrow > 0 && !_isFree(o)) continue;
+      return _swing(i);
+    }
   }
+
+  /// Whether an arrow to [o] meets no wall, and neither the player nor another
+  /// friend.
+  bool _isFree(Foe o) {
+    final y = feet.y + _hand;
+    if (fight.ground.flight(x, y, z, o.x, o.y + 1.1, o.z) < 0.97) return false;
+    _line.set(x, y, z, o.x, o.y + 1.1, o.z);
+    if (_line.touches(fight.x, fight.y, fight.z, 0.6, 2)) return false;
+    for (var i = 0; i < friends.all.length; i++) {
+      final f = friends.all[i];
+      if (identical(f, this) || f.agent == null) continue;
+      if (_line.touches(f.x, f.feet.y, f.z, 0.6, 2)) return false;
+    }
+    return true;
+  }
+
+  final _line = Line();
+
+  /// The height from which an arrow flies.
+  static const _hand = 1.3;
 
   void _pick() {
     var best = double.infinity;
@@ -347,7 +391,7 @@ final class Friend extends Target {
       final b = way.blows[_act];
       if (_time >= b.at) {
         _struck = true;
-        _strikes(s, b);
+        b.arrow > 0 ? _shoots(b) : _strikes(b);
       }
     }
     final over = _time >= _ends;
@@ -356,17 +400,40 @@ final class Friend extends Target {
     if (over && _share == 0) _act = -1;
   }
 
+  /// Lets the arrow of [b] fly to where the enemy will be.
+  void _shoots(FriendBlow b) {
+    final o = goal;
+    if (o == null) return;
+    final sn = libm.sin(gait.trunk), cs = libm.cos(gait.trunk);
+    final ax = x + sn * 0.6, az = z + cs * 0.6, ay = feet.y + _hand;
+    final fly = _long(o.x - ax, o.z - az) / b.arrow;
+    final dx = o.x + o.vx * fly - ax, dz = o.z + o.vz * fly - az;
+    final flat = math.max(0.1, _long(dx, dz)), v = b.arrow / flat;
+    final arrows = fight.hands.arrows;
+    arrows.shoot(
+        ax,
+        ay,
+        az,
+        dx * v,
+        arrows.risesTo(flat, o.y + 1.15 - ay, b.arrow),
+        dz * v,
+      )
+      ?..by = this
+      ..harm = b.harm
+      ..push = b.push;
+  }
+
   /// The blow [b] hits those before it.
-  void _strikes(GameSession s, FriendBlow b) {
+  void _strikes(FriendBlow b) {
     var left = b.most;
     if (goal case final o? when o.alive && _reaches(o, b)) {
-      _hit(s, o, b);
+      _hit(o, b);
       left--;
     }
     for (var i = 0; i < fight.foes.length && left > 0; i++) {
       final o = fight.foes[i];
       if (!o.alive || identical(o, goal) || !_reaches(o, b)) continue;
-      _hit(s, o, b);
+      _hit(o, b);
       left--;
     }
   }
@@ -377,25 +444,36 @@ final class Friend extends Target {
     return wrapAngle(libm.atan2(dx, dz) - gait.trunk).abs() < b.wide;
   }
 
-  // alloc-cold: once per hit
-  void _hit(GameSession s, Foe o, FriendBlow b) {
-    final f = fight, k = f.values.sword;
+  void _hit(Foe o, FriendBlow b) {
     final dx = o.x - x, dz = o.z - z, d = math.max(1e-3, _long(dx, dz));
+    fight.impact.says(fight.values.impact.hit, 0.8 * _loud);
+    lands(o, dx / d, dz / d, push: b.push, harm: b.harm);
+  }
+
+  // alloc-cold: once per hit
+  /// A blow or an arrow of this friend gets to [o] along [dx], [dz].
+  void lands(
+    Foe o,
+    double dx,
+    double dz, {
+    required double push,
+    required double harm,
+  }) {
+    final f = fight, k = f.values.sword;
     if (o.armour case final a? when a.isWhole) {
-      o.push.start(dx / d, dz / d, a.values.push, 0.2, 0);
-      return;
+      return o.push.start(dx, dz, a.values.push, 0.2, 0);
     }
-    final stops = o.hit(dx / d, dz / d, b.push, k, stops: true, flies: false);
-    f.impact
-      ..says(f.values.impact.hit, 0.8 * _loud)
-      ..says(o.values.struck, 0.8 * _loud);
+    final stops = o.hit(dx, dz, push, k, stops: true, flies: false);
+    f.impact.says(o.values.struck, 0.8 * _loud);
     // One in need only holds them off, and the most of the dead are the player's.
     if (state != FriendState.fights || !friends.mayKill) return;
-    f.tells.strikes(o, b.harm, stops: stops);
-    if (!friends.isDead(s, o)) return;
+    if (!f.tells.strikes(o, harm, stops: stops)) return;
     friends.kills++;
-    if (_dice.roll() < 0.5) friends.say(s, this, 'fights');
+    _cheers = _dice.roll() < 0.5;
   }
+
+  /// Whether it has something to say about its last blow.
+  bool _cheers = false;
 
   @override
   void reached(Foe o) {
@@ -458,6 +536,9 @@ final class Friend extends Target {
       _yaw = wrapAngle(_yaw + clampDouble(turned, -_turns * dt, _turns * dt));
     }
     gait.update(dt, _vx, _vz, _yaw, _yaw, wants: speed);
+    _stand
+      ..time += dt
+      ..share = way.stand.isEmpty ? 0 : (way.aims ? 1 : 1 - gait.moving);
   }
 
   static const _turns = 6.0;
@@ -499,17 +580,18 @@ final class Friend extends Target {
     final f = fight, k = friends.values, limits = f.values.place.limits;
     var bad = 0.0;
     if (goal case final o?) {
-      final d = _long(o.x - px, o.z - pz);
-      bad += math.max(0, d - (way.near + way.far) / 2);
+      final d = _long(o.x - px, o.z - pz), middle = (way.near + way.far) / 2;
+      bad += math.max(0, d - way.far) + 0.4 * math.max(0, d - middle);
       bad += 2 * math.max(0, way.near - d);
     }
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
-      if (o.alive) bad += 2 * math.max(0, 1.1 - _long(o.x - px, o.z - pz));
+      if (!o.alive) continue;
+      bad += 2 * math.max(0, way.keeps - _long(o.x - px, o.z - pz));
     }
     if (state == FriendState.needs) {
       final home = _long(values.at[0] - px, values.at[1] - pz);
-      bad += 2 * math.max(0, home - 0.9);
+      bad += 5 * math.max(0, home - 1);
     }
     bad += 3 * math.max(0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
@@ -555,6 +637,8 @@ final class Friend extends Target {
       ..boolean(_ringed)
       ..boolean(_struck)
       ..boolean(_guards)
+      ..boolean(_cheers)
+      ..f64(_stand.time)
       ..int_(of(goal))
       ..int_(_act)
       ..doubles([since, health, _noHarm, _time, _rate, _ends, _share])
@@ -579,6 +663,8 @@ final class Friend extends Target {
     _ringed = r.boolean();
     _struck = r.boolean();
     _guards = r.boolean();
+    _cheers = r.boolean();
+    _stand.time = r.f64();
     goal = at(r.int_());
     _act = r.int_();
     final d = r.doubles(), e = r.doubles();

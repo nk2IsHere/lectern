@@ -305,10 +305,12 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   // alloc-cold: once per hit of a friend
   @override
-  void strikes(Foe foe, double harm, {required bool stops}) {
+  bool strikes(Foe foe, double harm, {required bool stops}) {
     final f = _hit, lua = session.lua;
-    if (f == null) return;
+    if (f == null) return false;
     lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, stops, true]);
+    final left = session.propsOf(foe.agent).get(_health)?.value;
+    return left is num && left <= 0;
   }
 
   // alloc-cold: once per fight

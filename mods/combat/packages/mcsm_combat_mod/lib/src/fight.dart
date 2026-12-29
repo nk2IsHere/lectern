@@ -80,8 +80,8 @@ abstract interface class FightTells {
   void blasted(Foe foe, double harm);
 
   /// A friend of the player hits an enemy with [harm] in whole swings. The hit
-  /// [stops] its attack.
-  void strikes(Foe foe, double harm, {required bool stops});
+  /// [stops] its attack. Returns whether the enemy died.
+  bool strikes(Foe foe, double harm, {required bool stops});
 
   /// All the enemies that came beside those of the story are dead, or as many as
   /// the goal of the place asks for.

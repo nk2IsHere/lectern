@@ -34,6 +34,14 @@ final class Stage {
   /// The enemies that died so far.
   int dead = 0;
 
+  /// The friends who still need help, or -1 in a fight without friends, and the
+  /// seconds since all of them are free.
+  int inNeed = -1;
+  double _freed = 0;
+
+  bool get _isReached =>
+      inNeed < 0 ? dead >= goal : inNeed == 0 && _freed >= values.goal.after;
+
   /// The seconds since the last of them that the goal asks for died, or -1.
   double _over = -1;
   bool get isOver => _over >= 0;
@@ -99,7 +107,8 @@ final class Stage {
   bool update(GameSession s, double dt) {
     _hide(s);
     if (goal <= 0) return false;
-    if (_over < 0 && dead >= goal) _over = 0;
+    if (inNeed == 0) _freed += dt;
+    if (_over < 0 && _isReached) _over = 0;
     final was = _over;
     if (_over >= 0) _over += dt;
     final k = values.goal.holds;
@@ -148,6 +157,8 @@ final class Stage {
     ..uint(dead)
     ..f64(_over)
     ..f64(_empty)
+    ..f64(_freed)
+    ..int_(inNeed)
     ..list(_away, w.ref)
     ..list(_shown, w.boolean);
 
@@ -157,6 +168,8 @@ final class Stage {
     dead = r.uint();
     _over = r.f64();
     _empty = r.f64();
+    _freed = r.f64();
+    inNeed = r.int_();
     r.listInto(_away, r.ref<GameAgent>);
     r.listInto(_shown, r.boolean);
   }
