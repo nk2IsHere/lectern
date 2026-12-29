@@ -111,9 +111,9 @@ attack at once and the pause between their attacks.
 | Attack | left button | right trigger |
 | Shield, or draw the bow | right button | left trigger |
 | Jump | Space | A |
-| Sprint | Shift | left stick pressed |
+| Sprint | Shift held | B held, or the left stick pressed |
 | Sword, bow | 1, 2 | bumpers |
-| Dodge | C | B |
+| Dodge | Shift pressed, or Left Alt | B pressed |
 | Pause | Escape | Start |
 
 Space pauses the game today. It jumps while a fight runs. The keys are rows on the Controls page.
@@ -168,8 +168,36 @@ These are parts of the core with values for each place, for both seasons.
   and hurts Jesse. Going away in time stops it.
 - **Special enemies.** Archers at the edge ask for the shield or a parry. An armoured one opens to a critical hit, a parry
   or a blast alone. A small fast one is to be dodged. At most two kinds at once.
-- **Building** comes after these, in all fights: a wall that enemies go around, a step to jump from, blocks from the
-  ground. The ways and floors of the space take new blocks while the fight runs.
+- **Building** comes after these, in all fights ("Building in a fight").
+
+### Building in a fight
+
+Blocks change the ground of a fight, they do no harm themselves. One key places a block, thus it fits between two swings.
+
+| Rule | Value |
+|---|---|
+| Key | E, and X on a gamepad. A press places one block, held it places one every 0.2 s |
+| Place | The cell before Jesse where the look meets the ground or a block, up to 3 m away. Its outline shows while the key is held |
+| Under the feet | In a jump with the look down, the block comes under Jesse. This is the way up onto a wall or a pillar |
+| Number | 8 at the start of a fight. The count stands at the weapon's icon. A blast and a beaten armoured enemy leave some more, 12 at most |
+| Hold | A block takes 4 blows of a zombie. Its cracks show how many are left. A creeper's blast breaks all within 2.5 m |
+| End | All blocks break when the fight ends, thus no later shot has them |
+| Material | By the place: dirt in the first night, cobblestone from the fortress and the street |
+
+- **A wall** is two blocks high. Enemies go around it, thus it turns a ring into a front. Archers cannot shoot through.
+- **A funnel** is two walls with a gap. The sweep then hits everyone who comes through.
+- **A step** is one block. A jump from it falls longer, thus the critical hit is easier.
+- **A pillar** saves Jesse for a moment only. Zombies break it from below, archers shoot at it, and a creeper at its foot
+  sends Jesse down.
+
+Enemies without a way to Jesse go to the block that is nearest on the way and break it, at most three at a time. The
+director counts them as attackers, so building never makes a fight stand still.
+
+The grid of a scene is shared and stays as it is. A fight has a small set of placed cells above it, at most 32. The rays,
+the bodies and the floors ask both. The ways know of a placed cell by a mark at the places around it, and the field of
+distances is computed again within the next 0.5 s as today. Sight and arrows ask the same cells.
+
+The blocks use the block meshes of the season, lit as the scene. Sounds are those of the material.
 
 ## The story
 
