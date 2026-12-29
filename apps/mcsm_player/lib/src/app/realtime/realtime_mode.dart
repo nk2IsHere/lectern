@@ -73,6 +73,7 @@ import '../mods/scripts/player_scripts.dart' show PlayerScripts, ScriptControls;
 import '../mods/scripts/script_screens.dart';
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
+import '../platform/fight_bindings.dart' show fightScreen;
 import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
 import '../platform/input_map.dart';
@@ -479,7 +480,10 @@ class _PlayerAppState extends State<PlayerApp>
     // The run's events.jsonl has every line of the log (RunTrace).
     widget.session.runtime.log.window = EventLog.realTimeWindow;
     // The prompts show the inputs that the run applies.
-    if (widget.bindings case final b?) UiActiveInput.bound.value = b.shown;
+    if (widget.bindings case final b?) {
+      UiActiveInput.fight = b.shownInFight;
+      UiActiveInput.bound.value = b.shown;
+    }
     _ticker = createTicker(_tick)..start();
     if (_catcher case final c?) {
       WindowSurfaceReader.start(c.windowFrame).then((r) {
@@ -694,6 +698,9 @@ class _PlayerAppState extends State<PlayerApp>
   /// The game's input of each key held down, as the bindings gave it at
   /// its press.
   final _keyInputs = <int, UiInput?>{};
+
+  /// The same of each mouse button that is down.
+  final _buttonInputs = <UiInput, UiInput?>{};
 
   /// The keys a screen of the UI took on their way down, whose way up the
   /// game does not receive either.
@@ -916,6 +923,7 @@ class _PlayerAppState extends State<PlayerApp>
     _scriptPlay?.dispose();
     if (!widget.backdrop) WindowModes.shared.watchGame(null);
     if (widget.bindings != null) {
+      UiActiveInput.fight = UiBoundInputs.none;
       UiActiveInput.bound.value = UiBoundInputs.none;
     }
     _savePreviews.dispose();

@@ -1498,7 +1498,9 @@ its own inputs again and the panel says what changed. The in-play settings, the 
 
 The bindings are kept in `launcher.json` (`bindings`) and apply to the player's own starts (`plainStart`): `PlayerApp`
 turns a pressed key or mouse button into the game's input of its action before the game receives it
-(`InputBindings.gameInput`) and `padStateOf` builds the game's pad from the bound buttons. The game's maps and the main
+(`InputBindings.gameInput`) and `padStateOf` builds the game's pad from the bound buttons. The fights of the mod Free
+Combat have inputs of their own (`FightBindings`), which count while the mod's screen `fight` is open. The page shows
+their rows only with the mod on. The game's maps and the main
 menu's keys stay as shipped. Scripted, captured and unattended runs keep the game's inputs and a route records what the
 game received. The prompts in play show the bound inputs (`UiActiveInput.bound`); a capture or a replay keeps the game's
 inputs and the Xbox glyphs unless `MCSM_PROMPT_BINDINGS=launcher` asks for the launcher's.

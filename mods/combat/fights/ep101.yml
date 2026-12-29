@@ -14,6 +14,7 @@
   # Every player meets this fight first, with a wooden sword and without a shield. A blow takes two of ten hearts in the
   # game, and here more of them get to Jesse. On Normal one zombie attacks at a time.
   enemies: &enemies {ZombieSpawn: {struck: [], harm: 0.4}}
+  hints: {fights: [cs_youDieNow], names: [attack, step], from: 0.8}
   difficulty: &difficulty {normal: {turns: 1, pause: 2, harm: 0.3}}
 - scene: adv_wilderness
   camera: cam_choredMovement_zombieCombat
@@ -24,6 +25,7 @@
   limits: *clearing
   impact: *impact
   enemies: *enemies
+  hints: {fights: [cs_youDieNow], names: [sweep, sprint, jump]}
   difficulty: *difficulty
   come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
   # The game shows each death as a scene of its own. Here only the scene after the last one comes.

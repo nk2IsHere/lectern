@@ -399,13 +399,19 @@ extension _PlayerInput on _PlayerAppState {
   /// render area as the plain path posts it.
   void _boundPointer(PointerEvent e, InputBindings b) {
     final sim = widget.session.sim;
+    _noteFight(b);
     final at = _cursorAt(e);
     final changes = e is PointerDownEvent || e is PointerUpEvent
         ? _buttons.updateButtons(e.buttons)
         : const <({UiInput input, bool down})>[];
     final posts = <({int vk, int code, bool mouse, bool down})>[];
     for (final c in changes) {
-      final game = b.gameInput(c.input);
+      // A release has the input of its press, also after the end of a fight.
+      final game = c.down
+          ? _buttonInputs[c.input] = b.gameInput(c.input)
+          : _buttonInputs.containsKey(c.input)
+          ? _buttonInputs.remove(c.input)
+          : b.gameInput(c.input);
       if (game == null) continue;
       if (postedOf(game) case final p?) {
         posts.add((vk: p.vk, code: p.code, mouse: p.mouse, down: c.down));
@@ -435,10 +441,20 @@ extension _PlayerInput on _PlayerAppState {
     }
   }
 
+  /// Tells [b] whether a free fight runs, whose keys are others.
+  void _noteFight(InputBindings b) {
+    var runs = false;
+    for (final (_, ui) in widget.session.view.shownUis) {
+      if (ui.isOpen(fightScreen)) runs = true;
+    }
+    b.fight.running = runs;
+  }
+
   /// Posts [e] as the game's input that [b] binds to it, a key's VK or a
   /// mouse button's press at the game's cursor.
   KeyEventResult _boundKey(KeyEvent e, InputBindings b) {
     final id = e.logicalKey.keyId;
+    _noteFight(b);
     final game = switch (e) {
       KeyDownEvent() => _keyInputs[id] = b.gameInput(UiInput.key(id)),
       KeyUpEvent() => _keyInputs.remove(id),

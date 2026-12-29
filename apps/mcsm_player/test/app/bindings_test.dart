@@ -1,8 +1,10 @@
-import 'package:flutter/gestures.dart' show kBackMouseButton, kPrimaryButton;
+import 'package:flutter/gestures.dart'
+    show kBackMouseButton, kPrimaryButton, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
 import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_player/src/app/platform/fight_bindings.dart';
 import 'package:mcsm_player/src/app/platform/input_map.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show UiBoundInputs, UiInput;
@@ -31,6 +33,32 @@ void main() {
     expect(b.gameInput(const UiInput.mouse(kBackMouseButton)), isNotNull);
     expect(postedOf(const UiInput.mouse(kBackMouseButton)), isNull);
     expect(b.padIdentity, isTrue);
+  });
+
+  test('a free fight has keys of its own while it runs', () {
+    final b = InputBindings.defaults();
+    final space = _k(LogicalKeyboardKey.space), j = _k(LogicalKeyboardKey.keyJ);
+    const right = UiInput.mouse(kSecondaryButton);
+    b.fight.running = true;
+    // The first keys give the game what it gets without a fight.
+    for (final a in fightActions) {
+      expect(b.gameInput(a.game), a.game, reason: a.id);
+    }
+    expect(b.toJson().containsKey('fight'), isFalse);
+    // J jumps, and Space does nothing in a fight.
+    expect(b.bindFight('jump', 0, j).note, contains('Jump'));
+    expect((b.gameInput(j), b.gameInput(space)), (space, null));
+    // Another action that has the key takes the old one.
+    final r = b.bindFight('guard', 0, j);
+    expect(r.moved, 'jump');
+    expect((b.gameInput(j), b.gameInput(right)), (right, space));
+    // The steps keep their keys.
+    expect(b.bindFight('bow', 0, _k(LogicalKeyboardKey.keyW)).refused, isTrue);
+    final kept = InputBindings.fromJson(b.toJson());
+    expect(kept.fight.running, isFalse);
+    expect((kept.gameInput(j), kept.gameInput(space)), (j, space));
+    kept.fight.running = true;
+    expect((kept.gameInput(j), kept.gameInput(right)), (right, space));
   });
 
   test('a new key swaps with the action that had it', () {

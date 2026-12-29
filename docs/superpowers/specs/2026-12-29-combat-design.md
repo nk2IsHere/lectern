@@ -13,8 +13,9 @@ stay as they are. The original fights stay in the game: it is a mod with a switc
 
 1. "A mix, minecraft rules with adaptable camera behind jesse" (the owner, 2026-12-29).
 2. Both seasons count the same (the owner, 2026-12-29).
-3. The weapons follow the story (default, the owner can change it): Jesse fights with what Jesse has at that point. The
-   shield and the bow come where they fit.
+3. The weapons follow the story: Jesse fights with what Jesse has at that point. In Season One's Episodes 1 to 4 the
+   friends are a ragtag team, so there is no shield. It comes with the adventurers' gear of Episode 5 and stays from then
+   on, also in Season Two. The bow comes where the game gives Jesse one.
 4. The mod is Dart that is compiled into Lectern, with values in files that can be edited while the game runs. The rules
    need each frame, tests and a state in the snapshots. The Lua of a mod has none of the three at this price.
 5. New abilities of the engine carry no names of the game and are open to every mod.

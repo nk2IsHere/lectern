@@ -45,6 +45,9 @@ abstract final class UiActiveInput {
   /// [UiBoundInputs.none].
   static final bound = ValueNotifier(UiBoundInputs.none);
 
+  /// The same for the fights of a mod that have keys of their own.
+  static var fight = UiBoundInputs.none;
+
   /// The pad was used last.
   static bool get pad => glyphs.value.pad;
 

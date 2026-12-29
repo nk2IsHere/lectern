@@ -178,6 +178,17 @@ void main() {
     expect(at(960 - x, y), 0);
   });
 
+  test('each hint of the rules has a text with its keys', () {
+    const plain = ['sweep', 'step'];
+    const names = [...plain, 'attack', 'guard', 'jump', 'bow', 'sprint'];
+    for (final n in names) {
+      final text = hintText(n, (a) => '<$a>');
+      expect(text, isNotNull, reason: n);
+      if (!plain.contains(n)) expect(text, contains('<$n>'));
+    }
+    expect(hintText('other', (_) => ''), isNull);
+  });
+
   testWidgets('the screen reads the facts of the model', (tester) async {
     final model = UiModel()
       ..open('fight')

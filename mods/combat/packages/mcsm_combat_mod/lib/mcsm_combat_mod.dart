@@ -21,6 +21,7 @@ export 'src/foe.dart';
 export 'src/gait.dart';
 export 'src/ground.dart';
 export 'src/hands.dart';
+export 'src/hints.dart';
 export 'src/hud.dart';
 export 'src/idles.dart';
 export 'src/impact.dart';

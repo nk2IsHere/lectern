@@ -227,6 +227,57 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('each button of a gamepad does something in the street', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    while (fightOf(g) == null && g.clock < 30) {
+      g.tick(1 / 60);
+    }
+    final f = fightOf(g)!, h = f.hands;
+
+    /// Holds [pad] until [did] is true, or fails after half a second.
+    void press(PadState pad, bool Function() did, String what) {
+      g.controls.pad = pad;
+      var works = false;
+      for (var i = 0; i < 30 && !works; i++) {
+        g.tick(1 / 60);
+        works = did();
+      }
+      g.controls.pad = PadState.idle;
+      expect(works, isTrue, reason: what);
+      for (var i = 0; i < 40; i++) {
+        g.tick(1 / 60);
+      }
+    }
+
+    PadState button(int b) => PadState.of(buttons: 1 << b);
+    double speed() => math.sqrt(f.vx * f.vx + f.vz * f.vz);
+    press(
+      PadState.of(leftStick: (0, 1), buttons: 1 << PadState.buttonL3),
+      () => speed() > f.values.steps.walk * 1.1,
+      'the left stick pressed',
+    );
+    press(PadState.of(leftStick: (0, -1)), () => speed() > 1, 'the left stick');
+    final yaw = f.follow.yaw;
+    press(
+      PadState.of(rightStick: (1, 0)),
+      () => (f.follow.yaw - yaw).abs() > 0.05,
+      'the right stick',
+    );
+    press(button(PadState.buttonA), () => f.feet.inAir, 'A');
+    press(PadState.of(rt: 1), () => f.attack.sword.since < 0.1, 'RT');
+    if (h.hasShield) {
+      press(PadState.of(lt: 1), () => h.raised >= 1, 'LT raises the shield');
+    }
+    if (h.hasBow) {
+      press(button(PadState.buttonRB), () => h.bowOut, 'RB');
+      press(PadState.of(lt: 1), () => h.power > 0.3, 'LT draws the bow');
+      press(button(PadState.buttonLB), () => !h.bowOut, 'LB');
+    }
+    expect(errors, isEmpty);
+  }, skip: skip);
+
   test('a hit stops the swing and the enemy and sounds at once', () {
     mods(on: true);
     final g = street();
