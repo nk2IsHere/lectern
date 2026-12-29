@@ -24,6 +24,10 @@ Mod.Require("s1/fight.lua")({
       ShaderOverrideAllTextures("ui_combat_weaponIcon", player.mProps["Combat Jesse - Weapon UI Texture"])
     end
   end,
+  sword = function(player)
+    local name = player.mProps["Combat Player - Hurt Box Agent"]
+    return AgentExists(name) and AgentFind(name)
+  end,
   points = function(player)
     return player.mProps["Combat Player - Damage Infliction"]
   end,

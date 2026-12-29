@@ -11,8 +11,10 @@
     soft: 3
   # The chores of the hits have their sounds in this episode, the wood of the sword and the voices too.
   impact: &impact {blade: {wood: []}}
-  # A blow takes two of ten hearts in the game. Here more of them get to Jesse.
-  enemies: &enemies {ZombieSpawn: {struck: [], harm: 0.5}}
+  # Every player meets this fight first, with a wooden sword and without a shield. A blow takes two of ten hearts in the
+  # game, and here more of them get to Jesse. On Normal one zombie attacks at a time.
+  enemies: &enemies {ZombieSpawn: {struck: [], harm: 0.4}}
+  difficulty: &difficulty {normal: {turns: 1, pause: 2, harm: 0.3}}
 - scene: adv_wilderness
   camera: cam_choredMovement_zombieCombat
   names: *names
@@ -22,10 +24,11 @@
   limits: *clearing
   impact: *impact
   enemies: *enemies
+  difficulty: *difficulty
   come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
   # The game shows each death as a scene of its own. Here only the scene after the last one comes.
-  goal: {dead: {easy: 2, normal: 6, hard: 8}, runs: cs_zombieDeathBlow2, passes: 1}
+  goal: {dead: {easy: 2, normal: 5, hard: 7}, runs: cs_zombieDeathBlow2, passes: 1}
   more:
     cs_youDieNow:
       - {left: 1, add: {ZombieSpawn: 2}}
-      - {left: 1, add: {ZombieSpawn: 2}}
+      - {left: 1, add: {ZombieSpawn: 1}}

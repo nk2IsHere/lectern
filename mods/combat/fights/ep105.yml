@@ -21,6 +21,7 @@
   lost: cs_failFightHorde
   # The dialog of the fight. It gets a checkpoint, as the game has none for the two minutes before and after it.
   node: cs_fightSetup
+  holds: [shield]
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   enemies: {ZombieSpawn: {harm: 0.8}}

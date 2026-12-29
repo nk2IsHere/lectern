@@ -8,6 +8,11 @@ end
 
 local kPoints = "Weapon - Melee Damage Infliction"
 
+local function sword(player)
+  local name = (ContainerToTable(player.mProps["Combat Player - Weapon Agents"]) or {})[1]
+  return name and AgentFind(name)
+end
+
 Mod.Require("s1/fight.lua")({
   enabled = "CombatPlayer_Enabled",
   attack = "CombatPlayer_AttackPrimary",
@@ -26,8 +31,9 @@ Mod.Require("s1/fight.lua")({
   weapon = function(player)
     initializeWeapons(player)
   end,
+  sword = sword,
   points = function(player)
-    local name = (ContainerToTable(player.mProps["Combat Player - Weapon Agents"]) or {})[1]
-    return name and AgentGetProperty(AgentFind(name), kPoints) or 1
+    local weapon = sword(player)
+    return weapon and AgentGetProperty(weapon, kPoints) or 1
   end,
 })

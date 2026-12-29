@@ -9,7 +9,8 @@
 --   quiet     the functions of the other keys
 --   hurt      the property with the chore of a hit on Jesse
 --   weapon    a function that gives the weapon and its picture to Jesse as a fight begins
---   points    a function that gives the harm of the weapon
+--   sword     a function that returns the agent of the weapon
+--   points    a function that returns the harm of the weapon
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
 
@@ -22,6 +23,7 @@ local kStartTime = "Chored Movement - Start Time"
 local kWalkAnimator = "Walk Animator - Enabled"
 local kInputMap = "Combat.imap"
 local kReticle = "ui_reticle.scene"
+local kLight = "Render EnvLight Group"
 
 -- The kinds of enemies with values, by the functions with which the game starts them.
 local kKinds = { "ZombieSpawn" }
@@ -52,8 +54,33 @@ local function hide(name, on)
 end
 
 return function(game)
-  -- The player of the free fight that runs, and what takes its copies of enemies away.
+  -- The player of the free fight that runs, and what takes its copies of enemies and its things away.
   local mine, leave
+  local things, fights = {}, 0
+
+  -- Makes what the place gives to Jesse beside the sword, such as a shield. The mod's code holds and moves it. A thing
+  -- takes the light of the sword. Those of the last fight can still be there, thus each fight has names of its own.
+  local make = guard(function(player)
+    local names, meshes = FreeCombat.Things()
+    local sword = game.sword(player)
+    local light = sword and sword.mProps[kLight]
+    fights = fights + 1
+    for i, name in ipairs(names) do
+      local own = "freeCombat_" .. fights .. name .. i
+      if ResourceExists(meshes[i]) and not AgentExists(own) then
+        local thing = AgentCreate(own, "module_renderable.prop", nil, nil, AgentGetScene(player), false, true)
+        AgentSetProperty(thing, "D3D Mesh", meshes[i])
+        if light then
+          AgentSetProperty(thing, kLight, light)
+        end
+        if name == "shield" or name == "bow" then
+          AgentAttachToNode(thing, player, "wrist_L")
+        end
+        table.insert(things, thing)
+        FreeCombat.Thing(name, thing)
+      end
+    end
+  end)
 
   -- The game holds the frame at each death and at each new enemy, which hides a cut of its own camera. A camera that the
   -- player turns would stand still with it.
@@ -118,6 +145,7 @@ return function(game)
       Yield()
       if mine == player then
         game.weapon(player)
+        make(player)
       end
     end)
     for _, enemy in ipairs(Combat_GetAllEnemies(true)) do
@@ -311,8 +339,13 @@ return function(game)
     enemy.mProps[kEnemyEnabled] = true
   end))
   leave = guard(function()
-    local gone = copies
-    copies = {}
+    local gone, held = copies, things
+    copies, things = {}, {}
+    for _, thing in ipairs(held) do
+      if AgentIsValid(thing) then
+        AgentHide(thing, true)
+      end
+    end
     for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
       enemy.freeCombatMore, enemy.freeCombatDied = nil, nil
     end
@@ -331,6 +364,11 @@ return function(game)
             AgentDestroy(child)
           end
           AgentDestroy(agent)
+        end
+      end
+      for _, thing in ipairs(held) do
+        if AgentIsValid(thing) then
+          AgentDestroy(thing)
         end
       end
     end)
