@@ -136,7 +136,7 @@ final class SpaceStore {
 
   /// The form of the files and of what is in them. Another one leaves the files
   /// of the last behind, which the next space that is kept deletes.
-  static const version = 1;
+  static const version = 2;
 
   /// The bytes of all files at most. A space takes 0.2 to 0.6 MB.
   static const most = 256 * 1024 * 1024;

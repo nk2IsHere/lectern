@@ -222,7 +222,7 @@ final class _Scan {
             if ((SpaceKind.body >> kind) & 1 != 0) {
               final top = cy + SpaceGrid.topOf(v);
               if (top > _tops[cy]) _tops[cy] = top;
-            } else {
+            } else if ((SpaceKind.liquid >> kind) & 1 != 0) {
               _liquids[cy] |= kind == SpaceKind.lava
                   ? PlaceMark.lava
                   : PlaceMark.water;

@@ -4,7 +4,8 @@
 # nobody when what is behind it shows through. Crossed planes with holes are plants and stop nobody in any case.
 #
 # kind    solid stops bodies and looks, glass bodies alone. leaves stop both, and a question can leave them out. lava
-#         and water stop neither and are known to the floors.
+#         and water stop neither and are known to the floors. A veil stops nobody either. It covers the view of a camera
+#         that comes behind it.
 - name: water
   kind: water
   textures: ['fx_water*', 'tile_water*', obj_water, 'obj_ocean*']
@@ -31,7 +32,10 @@
   textures: ['obj_grass*', 'obj_flower*', 'flower_*', 'poppyFlower*', 'obj_plant*', 'obj_stalks*', 'obj_brush*',
              'obj_mushroom*', 'obj_potatoes*', 'obj_carrot*', 'obj_netherWart*', 'obj_treeSapling*', 'obj_pumpkinStem*',
              'obj_coral*', 'obj_waterLily*', 'obj_sunflower*', 'obj_web*', 'env_wheat*', 'tile_lilypad*',
-             'tile_sugarCane*', 'tile_vines*', 'tile_flowerRow*', 'tile_grassFarlandsPlant*']
+             'tile_sugarCane*', 'tile_flowerRow*', 'tile_grassFarlandsPlant*']
+- name: vines
+  kind: veil
+  textures: ['tile_vines*']
 - # Torches, rails, dust and wires, and what hangs on a wall or over a street.
   name: thin
   textures: ['obj_torch*', 'obj_redstoneTorch*', 'obj_redstoneDust*', 'obj_circuitRedstone*', 'tile_tripwire*',

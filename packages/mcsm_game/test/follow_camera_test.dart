@@ -18,6 +18,16 @@ final class _Wall implements CameraRoom {
     double by,
     double bz,
   ) => bx <= at + 1e-6 ? 1 : math.max(0, (at - ax) / (bx - ax));
+
+  @override
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
 }
 
 void main() {

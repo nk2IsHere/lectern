@@ -51,4 +51,14 @@ final class WalkRoom implements CameraRoom {
     }
     return 1;
   }
+
+  @override
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
 }

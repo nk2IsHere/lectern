@@ -249,7 +249,7 @@ final class DeclaredSurface {
   /// The patterns of the base textures' names, `*` for any text.
   final List<String> textures;
 
-  static const kinds = ['solid', 'glass', 'leaves', 'lava', 'water'];
+  static const kinds = ['solid', 'glass', 'leaves', 'lava', 'water', 'veil'];
 }
 
 List<String> _texts(Object? v) => v == null ? const [] : v as List<String>;

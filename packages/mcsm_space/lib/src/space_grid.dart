@@ -9,13 +9,17 @@ import 'space_body.dart';
 /// of them.
 abstract final class SpaceKind {
   static const free = 0, solid = 1, glass = 2, leaves = 3, lava = 4, water = 5;
+  static const veil = 6;
 
   /// The sets of kinds that a question asks for, one bit each. [body] stops a
-  /// body, [sight] a look and [any] has liquids too.
+  /// body, [sight] a look and [any] has liquids too. [cover] is what covers the
+  /// view of a camera beside walls. A [veil], such as hanging vines, is in none
+  /// of the others.
   static const body = 1 << solid | 1 << glass | 1 << leaves;
   static const sight = 1 << solid | 1 << leaves;
   static const liquid = 1 << lava | 1 << water;
   static const any = body | liquid;
+  static const cover = 1 << leaves | 1 << veil;
 }
 
 /// The answer of a ray or of a moving sphere, filled in place.

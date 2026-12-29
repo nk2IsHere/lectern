@@ -60,6 +60,7 @@ final class SpaceRules {
     'leaves': SpaceKind.leaves,
     'lava': SpaceKind.lava,
     'water': SpaceKind.water,
+    'veil': SpaceKind.veil,
   };
   final List<(int, List<RegExp>)> _rules;
   final _byTexture = <String, int?>{};

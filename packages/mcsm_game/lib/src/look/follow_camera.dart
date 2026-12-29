@@ -44,6 +44,17 @@ final class Eased {
 abstract interface class CameraRoom {
   /// Returns the share of the way from a to b that a camera can go, 0 to 1.
   double free(double ax, double ay, double az, double bx, double by, double bz);
+
+  /// Returns the share of the way from a to b up to something that covers the
+  /// view and through which a camera can go, such as leaves, or 1.
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  );
 }
 
 /// A room without walls.
@@ -51,6 +62,15 @@ final class OpenRoom implements CameraRoom {
   const OpenRoom();
   @override
   double free(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
+  @override
+  double clear(
     double ax,
     double ay,
     double az,
@@ -71,6 +91,7 @@ final class FollowValues {
     this.change = 0.4,
     this.follow = 0.08,
     this.back = 0.45,
+    this.yields = 0.18,
     this.near = 0.9,
     this.ground = 0.35,
     this.look = 9,
@@ -98,8 +119,9 @@ final class FollowValues {
   /// The time in which the camera comes after a step of the character.
   final double follow;
 
-  /// The time in which the camera goes back behind a wall that ended.
-  final double back;
+  /// The time in which the camera goes back behind a wall that ended, and the
+  /// one in which it goes before something that covers the view.
+  final double back, yields;
 
   /// The least distance to the character's head. With less room behind the
   /// camera goes up over the character and looks down.
@@ -126,8 +148,14 @@ final class FollowCamera {
   final _distance = Eased(4), _height = Eased(2), _aside = Eased(1);
   final _x = Eased(0), _y = Eased(0), _z = Eased(0);
 
-  /// The share of the way from the character that is free of walls.
-  final _free = Eased(1);
+  /// The share of the way from the character that is free of walls, and the one
+  /// without anything that covers the view.
+  final _free = Eased(1), _clear = Eased(1);
+
+  /// The yaw of the last frame, and the seconds by which the camera looks ahead
+  /// of its way and of its turn, the latter up to the angle [_most].
+  double _was = 0;
+  static const _soon = 0.18, _most = 0.45;
 
   /// The place and the pitch of the camera in this frame. Its yaw is [yaw].
   double x = 0, y = 0, z = 0, tilt = 0;
@@ -165,7 +193,10 @@ final class FollowCamera {
   /// Goes on by [dt] seconds behind the character at [px], [py], [pz], to the
   /// view [distance] behind it, [height] over its ground and [aside] of it. The
   /// character is [over] its place in a jump. The camera then goes up by as much
-  /// of it as keeps the head in the frame.
+  /// of it as keeps the head in the frame. It comes after a step in the time
+  /// [after] in place of the usual one, and goes [back] at once. For a character
+  /// that lies on the ground by the share [low], it looks down by [lowTilt] more
+  /// and goes back by [lowBack] or more, so that the body stays in the frame.
   void update(
     double dt,
     double px,
@@ -176,16 +207,58 @@ final class FollowCamera {
     double aside,
     CameraRoom room, {
     double over = 0,
+    double? after,
+    double back = 0,
+    double low = 0,
+    double lowTilt = 0.15,
+    double lowBack = 0.7,
   }) {
-    final v = values;
-    _x.to(px, v.follow, dt);
-    _y.to(py, v.follow * 2, dt);
-    _z.to(pz, v.follow, dt);
+    final v = values, time = after ?? v.follow;
+    _x.to(px, time, dt);
+    _y.to(py, math.min(time, v.follow) * 2, dt);
+    _z.to(pz, time, dt);
     _distance.to(distance, v.change, dt);
     _height.to(height, v.change, dt);
     _aside.to(aside, v.change, dt);
     _place(px, py, pz, room, dt);
     if (over > 0) _keepHead(px, py, pz, over, room);
+    if (back > 0) _goBack(back, room);
+    if (low > 0) _keepLow(px, py, pz, low, lowTilt, lowBack, room);
+  }
+
+  /// Keeps a character in the frame that lies on the ground, by the share [low].
+  /// The camera looks down by [down] more and goes back by [back] at least, and
+  /// farther if the body needs that.
+  void _keepLow(
+    double px,
+    double py,
+    double pz,
+    double low,
+    double down,
+    double back,
+    CameraRoom room,
+  ) {
+    const wide = 1.1, edge = 0.02;
+    final v = values, to = tilt + down;
+    final s = libm.sin(yaw), c = libm.cos(yaw);
+    final dx = px - x, dz = pz - z;
+    final ahead = dx * s + dz * c, aside = (dx * c - dz * s).abs();
+    // The way down to the lower edge of the frame, and to its sides of 16 to 9.
+    final deep = math.max(0.05, libm.tan(to + v.half - edge));
+    final side = libm.tan(v.half) * 16 / 9 - edge;
+    final need = math.max(
+      math.max(0.0, y - py) / deep + wide - ahead,
+      (aside + wide) / side - ahead,
+    );
+    _goBack(math.max(back, need) * low, room);
+    tilt += down * low;
+  }
+
+  void _goBack(double by, CameraRoom room) {
+    final dx = -libm.sin(yaw) * by, dz = -libm.cos(yaw) * by;
+    final share = room.free(x, y, z, x + dx, y, z + dz);
+    x += dx * share;
+    z += dz * share;
   }
 
   void _keepHead(
@@ -236,13 +309,40 @@ final class FollowCamera {
     }
     // The character itself is the start, which no smoothing takes into a wall.
     final share = room.free(px, py + v.head, pz, tx, ty, tz);
-    if (dt < 0 || share < _free.value) {
+    if (dt < 0) {
       _free.set(share);
+    } else if (share < _free.value) {
+      // Behind an edge that comes between, it can glide before it. In a wall it
+      // cannot.
+      _free.to(share, v.yields / 2, dt);
+      final k = _free.value, cx = px + (tx - px) * k, cz = pz + (tz - pz) * k;
+      final cy = py + v.head + (ty - py - v.head) * k;
+      if (room.free(cx, cy, cz, cx, cy + 0.05, cz) == 0) _free.set(share);
     } else {
       _free.to(share, v.back, dt);
     }
+    // It can be in leaves for a moment, thus it goes before them softly.
+    var clear = room.clear(px, py + v.head, pz, tx, ty, tz);
+    if (dt < 0) {
+      _clear.set(clear);
+    } else {
+      // A wall to which it turns or goes now stops it softly too, before it is
+      // there.
+      final by = _wrap(yaw - _was) / dt * _soon;
+      final gx = _x.speed * _soon, gz = _z.speed * _soon;
+      if (by.abs() > 0.02 || gx * gx + gz * gz > 0.01) {
+        final a = clampDouble(by, -_most, _most);
+        final cs = libm.cos(a), sn = libm.sin(a);
+        final ox = tx - px, oz = tz - pz;
+        final nx = px + ox * cs + oz * sn + gx;
+        final nz = pz + oz * cs - ox * sn + gz;
+        clear = math.min(clear, room.free(px, py + v.head, pz, nx, ty, nz));
+      }
+      _clear.to(clear, clear < _clear.value ? v.yields : v.back, dt);
+    }
+    _was = yaw;
     final wx = tx - px, wy = ty - py - v.head, wz = tz - pz;
-    final k = _free.value;
+    final k = math.min(_free.value, clampDouble(_clear.value, 0, 1));
     x = px + wx * k;
     y = py + v.head + wy * k;
     z = pz + wz * k;
@@ -271,14 +371,16 @@ final class FollowCamera {
   }
 
   // alloc-cold: a snapshot
-  List<Eased> get _all => [_distance, _height, _aside, _x, _y, _z, _free];
+  List<Eased> get _all => [
+    _distance, _height, _aside, _x, _y, _z, _free, _clear, //
+  ];
 
   void snapWrite(SnapWriter w) {
     w
       ..f64(yaw)
       ..f64(pitch)
       // The place counts until the next update.
-      ..doubles([x, y, z, tilt, away, lift]);
+      ..doubles([x, y, z, tilt, away, lift, _was]);
     for (final e in _all) {
       e.snapWrite(w);
     }
@@ -294,6 +396,7 @@ final class FollowCamera {
     tilt = d[3];
     away = d[4];
     lift = d[5];
+    _was = d[6];
     for (final e in _all) {
       e.snapRead(r);
     }
