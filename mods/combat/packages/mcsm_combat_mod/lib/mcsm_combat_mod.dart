@@ -23,6 +23,7 @@ export 'src/hands.dart';
 export 'src/hud.dart';
 export 'src/impact.dart';
 export 'src/jump.dart';
+export 'src/lens.dart';
 export 'src/push.dart';
 export 'src/reach.dart';
 export 'src/space_ground.dart';

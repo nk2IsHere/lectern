@@ -135,10 +135,16 @@ shield:
   stop: 0.6
   back: 0.25          # the way of Jesse
   down: 2             # a tired Jesse has no shield for this time after a blow on it
-  grip: 0.33
-  sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Combat/sfx_hit_bookshelf_wood_body
+  open: 45            # the chest turns to the left by this, which brings the shield beside the head
+  grip: -0.05         # the way of the mesh ahead from the hand
+  room: 1.7           # an enemy is thrown back to this distance at least
+  hold: 0.04          # and holds still for this time first
+  gives: 0.07         # the shield goes back by this and comes again
+  sounds:             # as those of a hit, see `impact`
+    - {any: [Swords/Wood Sword/sfx_sword_Wood_Hit_multi], volume: 1.2}
+    - {any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 0.9}
   low: {upper: [0.35, -0.93, 0.1], lower: [0.15, -0.55, 0.82], face: [0.85, 0.05, 0.5]}
-  up: {upper: [0.3, -0.8, 0.52], lower: [-0.6, 0.05, 0.8], face: [0.1, 0.05, 1]}
+  up: {upper: [0.95, -0.2, 0.35], lower: [0.45, 0.15, 0.85], face: [0.2, 0.05, 1]}
 
 # The bow. A button draws it and lets go, by Minecraft's curve of the power over the time.
 bow:
@@ -147,6 +153,8 @@ bow:
   aim: skM1_idle_jesseHoldBow
   rest: [0.3, -0.6, 0.75] # the way that it points at the side
   turn: -30           # the chest turns by this more, as the arrow of the clip points to the left
+  tilt: 25            # the upper end of the drawn bow goes to the right by this
+  closer: 0.1         # the view gets closer by this share with the whole draw
   full: 1             # the time of a full draw
   least: 0.15         # a shorter one shoots nothing
   again: 0.3
@@ -276,6 +284,7 @@ camera:
   follow: 0.08
   back: 0.45
   wall: 1.0           # how far past the edge of the floor the camera can go in a scene without blocks
+  lens: 50            # the field of view as the game counts it, 4/3 of the degrees from the top to the bottom of the frame
   near: 1.7           # with less room behind Jesse's head the camera goes up over it and looks down
   close_at: 3         # an enemy within this distance brings the close view
   group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
@@ -284,4 +293,4 @@ camera:
     close: {distance: 2.7, height: 1.95, aside: 0.9}
     group: {distance: 5.5, height: 3.0, aside: 0.6}
     crowd: {distance: 7.0, height: 4.6, aside: 0.6}
-    bow: {distance: 2.2, height: 1.8, aside: 0.8}
+    bow: {distance: 3.3, height: 2.0, aside: 1.25}

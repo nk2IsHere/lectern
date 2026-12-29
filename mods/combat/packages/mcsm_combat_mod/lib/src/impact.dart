@@ -8,7 +8,9 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'attack.dart' show FoeHit;
 import 'dice.dart';
 import 'fight.dart';
+import 'foe.dart';
 import 'values.dart';
+import 'values_hold.dart' show ShieldValues;
 
 /// Some sounds of which one plays by chance, with its volume.
 final class SoundPick {
@@ -144,6 +146,16 @@ final class Impact {
     _play(hit.foe.values.struck, part, at);
     if (hit.critical) _play(k.critical, 1, at);
     if (last) _play(k.last, 1, at);
+  }
+
+  // alloc-cold: once per block
+  /// The shield [k] stopped the blow of [by] or an arrow.
+  void block(Foe? by, ShieldValues k) {
+    by?.held = k.hold;
+    // The camera goes back a little with it.
+    _way = -values.push;
+    _since = 0;
+    _play(k.sounds, by == null ? values.weak : 1, 0);
   }
 
   // alloc-cold: once per swing and hit

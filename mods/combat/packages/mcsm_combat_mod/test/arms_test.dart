@@ -49,7 +49,7 @@ void main() {
     for (final (raised, face) in [(0.0, v.low.face), (1.0, v.up.face)]) {
       s.hold(raised, Turn());
       final now = Turn()..setProduct(s.arm.hand, s.grip);
-      now.rotate(0, 0, -1);
+      now.rotate(0, 0, 1);
       final l = math.sqrt(face.fold(0, (a, b) => a + b * b));
       near(now, face[0] / l, face[1] / l, face[2] / l);
       // It stands upright.

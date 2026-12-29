@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 
 import 'effects.dart';
 import 'impact.dart' show ImpactValues;
+import 'lens.dart';
 import 'values_fight.dart';
 import 'values_hold.dart';
 
@@ -210,6 +211,7 @@ final class CameraValues {
       follow = v.number('follow', 0.08),
       back = v.number('back', 0.45),
       wall = v.number('wall', 1),
+      lens = v.number('lens', 60),
       near = v.number('near', 1.7),
       closeAt = v.number('close_at', 3),
       groupIn = v.number('group_in', 10) {
@@ -223,6 +225,9 @@ final class CameraValues {
     v.check();
   }
   final double change, follow, back, wall;
+
+  /// The field of view as the game counts it.
+  final double lens;
 
   /// The least distance to the head. With less room behind the camera goes up.
   final double near;
@@ -239,6 +244,7 @@ final class CameraValues {
     follow: follow,
     back: back,
     near: near,
+    half: Lens.halfOf(lens),
   );
 }
 

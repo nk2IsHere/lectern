@@ -23,6 +23,7 @@ import 'ground.dart';
 import 'hands.dart';
 import 'impact.dart';
 import 'jump.dart';
+import 'lens.dart';
 import 'push.dart';
 import 'space_ground.dart';
 import 'stamina.dart';
@@ -140,6 +141,7 @@ final class Fight {
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
+  late final lens = Lens(values.camera.lens);
   late final effects = Effects(values.effects);
 
   /// The place of the player and the speed over the ground.
@@ -230,6 +232,7 @@ final class Fight {
     hands.start(s);
     veils.begin(player);
     effects.begin(s, player);
+    lens.begin(s, view);
     eyes.crowd.begin(player);
     follow.yaw = look;
     _factor = _number(s, _speed, 1);
@@ -305,6 +308,7 @@ final class Fight {
     effects.end(s, player);
     final v = _viewWas;
     if (view.alive) {
+      lens.end(s, view);
       view.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
       _carrier.setLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
     }
@@ -375,6 +379,7 @@ final class Fight {
       ..update(s, dt, follow.x, follow.z, x, z, _fights)
       ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
     effects.update(s, follow.away);
+    lens.update(s, view, dt, values.bow.closer * hands.power);
   }
 
   /// The bytes of the set and the state of the ways from a snapshot.
@@ -855,6 +860,7 @@ final class Fight {
     stamina.snapWrite(w);
     attack.snapWrite(w);
     impact.snapWrite(w);
+    lens.snapWrite(w);
     eyes.crowd.snapWrite(w);
     eyes.dice.snapWrite(w);
     gait.snapWrite(w);
@@ -913,6 +919,7 @@ final class Fight {
     stamina.snapRead(r);
     attack.snapRead(r);
     impact.snapRead(r);
+    lens.snapRead(r);
     eyes.crowd.snapRead(r);
     eyes.dice.snapRead(r);
     _restored = true;

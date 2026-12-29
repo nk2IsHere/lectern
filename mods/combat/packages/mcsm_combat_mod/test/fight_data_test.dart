@@ -308,7 +308,12 @@ void main() {
     ).single;
     final k = v.impact;
     final picks = [
-      ...k.swish, ...v.sword.sweep.sound, ...k.hit, ...k.critical, ...k.last, //
+      ...v.shield.sounds,
+      ...k.swish,
+      ...v.sword.sweep.sound,
+      ...k.hit,
+      ...k.critical,
+      ...k.last, //
       for (final b in k.blade.values) ...b,
       for (final f in v.foes.values) ...f.struck,
     ];
@@ -316,7 +321,7 @@ void main() {
     for (final event in [
       for (final p in picks)
         for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
-      v.shield.sound, v.bow.draws, v.bow.shoots, //
+      v.bow.draws, v.bow.shoots, //
       v.arrows.hits, v.arrows.lands, v.jump.sound, v.jump.land,
     ]) {
       expect(has, contains(event));
