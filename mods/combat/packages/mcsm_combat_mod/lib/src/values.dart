@@ -11,6 +11,7 @@ import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;
 import 'guests.dart' show GuestValues;
 import 'hints.dart';
+import 'hunt.dart' show HuntValues;
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'names.dart';
@@ -410,6 +411,7 @@ final class FightValues {
           k: FoeValues(v.part('enemies').partLike(k)),
       },
       beside = [for (final b in v.list('beside')) BesideValues(b)],
+      hunted = HuntValues(v.part('hunted')),
       guests = [
         for (final k in v.part('guests').keys)
           GuestValues(k, v.part('guests').part(k)),
@@ -480,6 +482,9 @@ final class FightValues {
 
   /// The characters who stay beside the fight.
   final List<BesideValues> beside;
+
+  /// The moment in which an enemy goes for one of them.
+  final HuntValues hunted;
 
   /// The enemies of other kinds that come now and then.
   final List<GuestValues> guests;

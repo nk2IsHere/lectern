@@ -74,6 +74,9 @@ void main() {
   Fight? fightOf(GameSession g) =>
       (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
 
+  List<FightValues> fightsOf(GameSession g) =>
+      (g.extensions.stateOf(combatMod)! as CombatState).places;
+
   bool plays(GameSession g, String chore) => g.runtime.engine.playing.any(
     (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),
   );
@@ -261,6 +264,98 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  for (final helps in [true, false]) {
+    test('a zombie goes for Reuben once, and he comes to no harm '
+        '${helps ? 'with' : 'without'} help', () {
+      final g = night('cs_combatBegins'), reg = gameSnapRegistry();
+      bool second() =>
+          fightOf(g)?.values.place.stage.chore.contains('SecondWave') ?? false;
+      until(g, second, 60, 'the second fight');
+      final f = fightOf(g)!, b = f.beside.single, h = b.hunt!;
+
+      /// One frame in which Jesse stands, and nobody but the hunter comes near.
+      void waits(GameSession g) {
+        final f = fightOf(g)!;
+        for (final o in f.foes) {
+          if (o.target == null) o.pause = 3;
+        }
+        g.tick(1 / 60);
+      }
+
+      for (var i = 0; i < 90; i++) {
+        waits(g);
+      }
+      expect(h.phase, HuntPhase.waits);
+      expect(f.stage.dead, 0);
+      // Two dead of the five that the goal asks for.
+      for (var n = 0; n < 2; n++) {
+        for (var i = 0; i < 300 && !f.foes.any((o) => o.alive); i++) {
+          waits(g);
+        }
+        f.tells.blasted(f.foes.firstWhere((o) => o.alive), 9);
+        waits(g);
+      }
+      for (var i = 0; i < 900 && !h.isOn; i++) {
+        waits(g);
+      }
+      expect(h.isOn, isTrue);
+      final o = h.hunter!, from = g.clock;
+      expect((f.hints.now, f.marked), ('reuben', o));
+      final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
+      final kHearts = symbolOfLua('Health - Current');
+      final hearts = g.propsOf(f.player).get(kHearts)!.value;
+      var least = 99.0, blows = 0, was = false;
+      while (h.isOn && g.clock < from + 12) {
+        waits(g);
+        if (g.clock < from + 3) {
+          waits(c);
+          final d = fightOf(c)!.beside.single;
+          expect((d.x, d.z, d.hunt!.phase), (b.x, b.z, h.phase));
+        }
+        if (o.striking >= 0 && !was) blows++;
+        was = o.striking >= 0;
+        if (g.clock > from + 3) {
+          final dx = o.x - b.x, dz = o.z - b.z;
+          least = math.min(least, math.sqrt(dx * dx + dz * dz));
+        }
+        // He is before the tree.
+        if (g.clock > from + 3 && b.feet.height == 0) {
+          expect((b.x - 206.2).abs() + (b.z - 5.2).abs(), lessThan(3.5));
+        }
+        if (helps && g.clock > from + 6) f.tells.blasted(o, 1);
+      }
+      expect(least, inInclusiveRange(0.7, 3));
+      expect(blows, greaterThan(0));
+      expect(g.propsOf(f.player).get(kHearts)!.value, hearts);
+      expect(f.marked, isNull);
+      if (helps) {
+        expect((h.phase, o.alive), (HuntPhase.saved, false));
+        expect(g.clock - from, closeTo(6, 0.2));
+        // He is glad and comes to Jesse.
+        var high = 0.0, near = 99.0;
+        for (var i = 0; i < 300; i++) {
+          waits(g);
+          high = math.max(high, b.feet.height);
+          final dx = f.x - b.x, dz = f.z - b.z;
+          near = math.min(near, math.sqrt(dx * dx + dz * dz));
+        }
+        expect(high, greaterThan(0.4));
+        expect(near, lessThan(2.4));
+      } else {
+        expect((h.phase, o.alive), (HuntPhase.bolts, true));
+        expect(g.clock - from, closeTo(9, 0.2));
+        waits(g);
+        expect((o.target, o.health), (null, 3));
+      }
+      // Once in a fight.
+      for (var i = 0; i < 600 && fightOf(g) != null; i++) {
+        waits(g);
+      }
+      expect(h.phase, HuntPhase.over);
+      expect(errors, isEmpty);
+    }, skip: skip);
+  }
+
   test('the episode has each sound of the fight', () {
     final g = night('cs_combatBegins');
     until(g, () => fightOf(g) != null, 30, 'the first fight');
@@ -273,6 +368,7 @@ void main() {
         ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
         ...zombie.pretend.voices, ...v.sword.sweep.sound,
         ...v.beside.single.voices, ...v.beside.single.scared,
+        for (final p in fightsOf(g)) ...[...p.hunted.cries, ...p.hunted.glad],
         for (final b in k.blade.values) ...b,
       ])
         for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,

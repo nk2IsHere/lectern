@@ -132,6 +132,9 @@ final class Fight {
     );
     controls.taps = options.taps;
     friends = Friends(this, values.friends, _seed ^ 0x3c6ef372);
+    for (final b in beside) {
+      if (b.hunt case final h?) enemies.targets.add(h);
+    }
   }
 
   final FightValues values;
@@ -177,10 +180,10 @@ final class Fight {
     return null;
   }
 
-  /// Those who are with the player and do not fight.
   /// The friends who fight along.
   late final Friends friends;
 
+  /// Those who are with the player and do not fight.
   late final beside = [
     for (final (i, b) in values.beside.indexed) Beside(this, b, _seed + i + 1),
   ];
@@ -188,6 +191,15 @@ final class Fight {
   late final hands = Hands(this);
   late final dodge = Dodge(this);
   late final thrown = Thrown(this);
+
+  /// The enemy that has a mark, as it hunts somebody who needs help, or null.
+  Foe? get marked {
+    for (var i = 0; i < beside.length; i++) {
+      final h = beside[i].hunt;
+      if (h != null && h.isOn) return h.hunter;
+    }
+    return null;
+  }
 
   /// Whether something else than the keys moves the player, who then makes no
   /// step and no swing.

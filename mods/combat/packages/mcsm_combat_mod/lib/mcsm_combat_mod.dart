@@ -37,6 +37,7 @@ export 'src/guests.dart';
 export 'src/hands.dart';
 export 'src/hints.dart';
 export 'src/hud.dart';
+export 'src/hunt.dart';
 export 'src/idles.dart';
 export 'src/impact.dart';
 export 'src/jump.dart';
