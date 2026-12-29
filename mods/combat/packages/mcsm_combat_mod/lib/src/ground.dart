@@ -50,6 +50,9 @@ abstract interface class Ground implements CameraRoom {
   /// around what is between them, into [out] as x and z of length 1 and the
   /// height of a block to jump on, or 0. Returns the length of the way.
   double way(double x, double y, double z, Float64List out);
+
+  /// The same ground with a [lead] of its own.
+  Ground twin();
 }
 
 /// The height above the ground up to which a body stands on it.
@@ -81,10 +84,15 @@ base mixin StraightWay {
 /// The ground that the walk boxes of a scene give. The way goes straight, as a
 /// body slides along the edge of the boxes.
 final class WalkGround with StraightWay implements Ground {
-  WalkGround(this.boxes, {double margin = 1})
+  WalkGround(this.boxes, {this.margin = 1})
     : _room = WalkRoom(boxes, margin: margin);
+  final double margin;
   final WalkBoxes boxes;
   final WalkRoom _room;
+
+  // alloc-cold: once per target
+  @override
+  Ground twin() => WalkGround(boxes, margin: margin);
 
   @override
   bool step(
@@ -154,6 +162,10 @@ final class WalkGround with StraightWay implements Ground {
 final class OpenGround with StraightWay implements Ground {
   OpenGround([this.height = 0]);
   final double height;
+
+  // alloc-cold: once per target
+  @override
+  Ground twin() => OpenGround(height);
 
   @override
   bool step(

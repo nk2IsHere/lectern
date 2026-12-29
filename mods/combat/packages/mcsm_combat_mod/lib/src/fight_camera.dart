@@ -109,7 +109,7 @@ final class FightCamera {
     final speed = math.sqrt(f.vx * f.vx + f.vz * f.vz);
     if (speed < 1) return;
     for (var i = 0; i < f.foes.length; i++) {
-      if (f.foes[i].alive && f.foes[i].away < k.behindFrom) return;
+      if (f.foes[i].alive && f.foes[i].fromPlayer < k.behindFrom) return;
     }
     final off = wrapAngle(libm.atan2(f.vx, f.vz) - follow.yaw);
     // It begins softly, and a way straight to the camera turns nothing.
@@ -137,7 +137,7 @@ final class FightCamera {
     Foe? turn;
     for (var i = 0; i < fight.foes.length; i++) {
       final f = fight.foes[i];
-      if (f.alive && f.turn && f.away < 8) turn = f;
+      if (f.alive && f.turn && f.target == null && f.away < 8) turn = f;
     }
     if (turn != null && (!identical(turn, _turn) || wakes)) {
       _pullTo(turn, pull.values.waits);

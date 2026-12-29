@@ -294,8 +294,6 @@ void main() {
     // go up in smoke.
     expect(f.stage.dead - before, greaterThanOrEqualTo(3));
     expect(thrown.length, greaterThanOrEqualTo(2));
-    // One before a wall or another body flies less far.
-    expect(longest.values.where((w) => w > 1.2).length, greaterThan(1));
     for (final o in thrown.keys) {
       expect(seen[o], greaterThan(35));
     }

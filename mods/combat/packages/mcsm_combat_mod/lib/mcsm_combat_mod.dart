@@ -53,6 +53,7 @@ export 'src/stage.dart';
 export 'src/stamina.dart';
 export 'src/sweep.dart';
 export 'src/sword.dart';
+export 'src/target.dart';
 export 'src/thrown.dart';
 export 'src/turn.dart';
 export 'src/values.dart';

@@ -10,53 +10,20 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
-import 'arc.dart';
 import 'archer.dart';
 import 'armour.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
-import 'crowd.dart';
-import 'dice.dart';
 import 'feet.dart';
 import 'gait.dart';
-import 'ground.dart';
 import 'names.dart';
 import 'pretend.dart';
 import 'push.dart';
 import 'reach.dart';
+import 'target.dart';
 import 'values_fight.dart';
 
 final _health = symbolOfLua('Health - Current');
-
-/// The facts of the fight that an enemy decides by.
-final class FoeView {
-  FoeView(this.ground, this.dice);
-  Ground ground;
-  final Dice dice;
-  final crowd = Crowd();
-
-  /// The places of those who wait in a crowd.
-  final arc = Arc();
-
-  /// The place of the player and the way along which the player looks.
-  double x = 0, y = 0, z = 0, look = 0;
-
-  /// The enemy at which the player swings now, or null.
-  Foe? busyWith;
-
-  /// The factor of the setting on the pauses, and the least seconds from the
-  /// beginning of an attack to its blow.
-  double pause = 1, windup = 0;
-
-  /// The seconds since the last attack of an enemy began, and since the last
-  /// shot.
-  double sinceAttack = 9, sinceShot = 9;
-
-  List<Foe> foes = const [];
-
-  /// Kept room for the questions to the ground.
-  final at = Float64List(7);
-}
 
 /// An enemy.
 final class Foe {
@@ -81,8 +48,10 @@ final class Foe {
   double get z => feet.z;
   double vx = 0, vz = 0;
 
-  /// The distance to the player in this frame.
-  double away = 0;
+  /// Whom it fights, null for the player, and its distance to that one in this
+  /// frame. The other one is always to the player.
+  Target? target;
+  double away = 0, fromPlayer = 0;
 
   /// The push of the last hit.
   final push = Push();

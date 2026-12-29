@@ -340,7 +340,7 @@ final class Attack {
     return a == null ||
         identical(a, o) ||
         !a.alive ||
-        a.away > values.sweep.reach;
+        a.fromPlayer > values.sweep.reach;
   }
 
   /// Hits the enemies that the blade reached since the last frame, in the order

@@ -38,9 +38,9 @@ String? hintText(String name, String Function(String action) input) =>
       'guard' => 'Hold ${input('guard')} to raise the shield.',
       'parry' => '${input('guard')} just before a blow lands: parry.',
       'jump' => '${input('jump')} jumps. A swing on the way down hits harder.',
-      'small' => 'The small ones leap. ${input('sprint')}: dodge.',
+      'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
-      'armour' => 'Armour holds a blow. Strike from above or parry.',
+      'armour' => 'Armour breaks from above, by a parry or a blast.',
       'bow' =>
         '${input('bow')}: the bow. Hold ${input('guard')}, let go to shoot.',
       _ => null,
