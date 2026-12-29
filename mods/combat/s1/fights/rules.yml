@@ -203,7 +203,8 @@ enemies:
   # Its bow is the game's, and its chore has an arrow that flies straight on, thus the mod has arrows of its own.
   SkeletonSpawn:
     manner: shoot
-    eager: 3
+    # Its shots are beside the turns of the crowd, one at a time and this far apart.
+    alone: true
     struck:
       - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
       - any: ["event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_hurt1",
@@ -213,9 +214,9 @@ enemies:
     from: 8
     to: 12
     flee: 5
-    again: 2.6
-    goes_on: 2.6
-    gap: 1.5
+    again: 3
+    goes_on: 3
+    gap: 2.4
     room: 0.7
     flat: true
     highest: 0.25
