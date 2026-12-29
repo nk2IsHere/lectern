@@ -364,7 +364,15 @@ final class FollowCamera {
     if (near > 0) {
       final flat = (_sx * _sx + _sz * _sz) * wall * wall, high = _sy * wall;
       final up = math.sqrt(math.max(0, v.near * v.near - flat)) - high;
-      lift = up <= 0.01 ? 0 : up * room.free(ax, ay, az, ax, ay + up, az);
+      // Not into something that hangs there.
+      final to = ay + up;
+      lift = up <= 0.01
+          ? 0
+          : up *
+                math.min(
+                  room.free(ax, ay, az, ax, to, az),
+                  room.clear(ax, ay, az, ax, to, az),
+                );
       _go(ax, ay + lift, az, near);
       lift *= clampDouble(near, 0, 1);
     }
