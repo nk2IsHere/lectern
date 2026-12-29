@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'fight_hint.dart';
+
 /// The bar of the stamina where the game has none: the share that is `left`, the
 /// share up to which it shows the last use, whether all of it was used and the
 /// seconds since then.
@@ -134,7 +136,7 @@ class FightScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final facts = FightFacts.of(this.context);
-    return CustomPaint(
+    final view = CustomPaint(
       size: Size.infinite,
       painter: FightPainter(
         facts,
@@ -143,6 +145,9 @@ class FightScreen extends StatelessWidget {
             : _textures(UiTheme.of(context).assets),
       ),
     );
+    final hint = fightHint(this.context);
+    if (hint == null) return view;
+    return IgnorePointer(child: Stack(children: [view, hint]));
   }
 
   /// The textures of the bar that are there by now. The screen is built again in

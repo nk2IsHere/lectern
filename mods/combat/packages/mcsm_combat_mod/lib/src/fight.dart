@@ -21,6 +21,7 @@ import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'hands.dart';
+import 'hints.dart';
 import 'impact.dart';
 import 'jump.dart';
 import 'lens.dart';
@@ -141,6 +142,16 @@ final class Fight {
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
+
+  /// The hints of the keys. One of a thing that the player lacks is left out.
+  late final hints = Hints(values.hints, name, (n) {
+    final things = values.holds;
+    return switch (n) {
+      'guard' => things.contains('shield'),
+      'bow' => things.contains('bow'),
+      _ => true,
+    };
+  });
   late final lens = Lens(values.camera.lens);
   late final effects = Effects(values.effects);
 
@@ -335,6 +346,7 @@ final class Fight {
     _tire(s, dt);
     final a = aim;
     impact.update(dt);
+    hints.update(dt);
     hands.update(s, dt);
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
@@ -861,6 +873,7 @@ final class Fight {
     attack.snapWrite(w);
     impact.snapWrite(w);
     lens.snapWrite(w);
+    hints.snapWrite(w);
     eyes.crowd.snapWrite(w);
     eyes.dice.snapWrite(w);
     gait.snapWrite(w);
@@ -920,6 +933,7 @@ final class Fight {
     attack.snapRead(r);
     impact.snapRead(r);
     lens.snapRead(r);
+    hints.snapRead(r);
     eyes.crowd.snapRead(r);
     eyes.dice.snapRead(r);
     _restored = true;

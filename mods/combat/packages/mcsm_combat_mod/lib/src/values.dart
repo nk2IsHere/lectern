@@ -6,6 +6,7 @@ import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'effects.dart';
+import 'hints.dart';
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'values_fight.dart';
@@ -283,6 +284,7 @@ final class FightValues {
       holds = v.texts('holds'),
       signs = v.number('signs', 1).clamp(0, 2),
       effects = EffectValues(v.part('effects')),
+      hints = HintValues(v.part('hints')),
       impact = ImpactValues(v.part('impact')),
       hurt = HurtValues(v.part('hurt')),
       difficulties = {
@@ -328,6 +330,7 @@ final class FightValues {
   /// The strength of the signs of an attack on the screen, 0 for none and at most 2.
   final double signs;
   final EffectValues effects;
+  final HintValues hints;
   final ImpactValues impact;
 
   /// What the player has beside the sword, `shield` and `bow`.

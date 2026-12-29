@@ -8,6 +8,8 @@ dependencies:
     sdk: flutter
   mcsm_ui:
     path: ../../../../packages/mcsm_ui
+  mcsm_ui_mod_screens:
+    path: ../../../ui/packages/mcsm_ui_mod_screens
   prismarine_ui:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

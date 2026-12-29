@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show UiBindResult, UiBoundInputs, UiInput, UiInputKind, uiInputLabel;
 
+import 'fight_bindings.dart';
 import 'mod_actions.dart';
 
 /// A game action, the input the game expects for it and its text.
@@ -320,7 +321,13 @@ GameAction _action(String id) => keyActions.firstWhere(
 /// has two slots, each of the game's pad buttons the physical button that
 /// drives it. The pad's bindings are a permutation of its buttons.
 final class InputBindings {
-  InputBindings._(this.keys, this.pad, this.developer, this.mods) {
+  InputBindings._(
+    this.keys,
+    this.pad,
+    this.developer,
+    this.mods, [
+    FightBindings? fight,
+  ]) : fight = fight ?? FightBindings() {
     _index();
   }
 
@@ -349,6 +356,7 @@ final class InputBindings {
     for (final (field, actions, into) in [
       ('keys', keyActions, b.keys),
       ('developer', developerActions, b.developer),
+      ('fight', fightActions, b.fight.keys),
     ]) {
       if (json[field] case final Map keys) {
         for (final a in actions) {
@@ -371,13 +379,13 @@ final class InputBindings {
       for (final a in padActions) {
         final v = _input(pad[a.id]);
         if (v == null || v.kind != UiInputKind.pad || !used.add(v.code)) {
-          return InputBindings._(b.keys, b.pad, b.developer, b.mods);
+          return InputBindings._(b.keys, b.pad, b.developer, b.mods, b.fight);
         }
         source[a.game.code] = v.code;
       }
-      return InputBindings._(b.keys, source, b.developer, b.mods);
+      return InputBindings._(b.keys, source, b.developer, b.mods, b.fight);
     }
-    return InputBindings._(b.keys, b.pad, b.developer, b.mods);
+    return InputBindings._(b.keys, b.pad, b.developer, b.mods, b.fight);
   }
 
   static UiInput? _input(Object? v) {
@@ -408,6 +416,11 @@ final class InputBindings {
         for (final MapEntry(:key, :value) in mods.entries)
           key: [for (final i in value) i?.toString()],
       },
+    if (!fight.isDefault)
+      'fight': {
+        for (final MapEntry(:key, :value) in fight.keys.entries)
+          key: [for (final i in value) i?.toString()],
+      },
   };
 
   /// Each action's two inputs by action id.
@@ -424,12 +437,20 @@ final class InputBindings {
   /// bound, by [ModAction.name]. It keeps those of a mod that is off.
   final Map<String, List<UiInput?>> mods;
 
+  /// The inputs of a free fight.
+  final FightBindings fight;
+
   /// The developer action of each bound key, by key id.
   final _developerKeys = <int, String>{};
 
   /// The inputs that the prompts in play show for the game's inputs.
   UiBoundInputs get shown =>
       UiBoundInputs({for (final a in keyActions) a.game: keys[a.id]!}, pad);
+
+  /// The same for the inputs of a free fight.
+  UiBoundInputs get shownInFight => UiBoundInputs({
+    for (final a in fightActions) a.game: fight.keys[a.id]!,
+  }, pad);
 
   /// The developer action that the key [keyId] is bound to, or null.
   String? developerAction(int keyId) => _developerKeys[keyId];
@@ -580,7 +601,11 @@ final class InputBindings {
   /// The input that the game receives for the pressed [input]. A bound
   /// input gives its action's, an action's default input that the player
   /// moved away gives none and an input of no action gives itself.
-  UiInput? gameInput(UiInput input) {
+  UiInput? gameInput(UiInput input) => fight.running
+      ? fight.gameInput(input, _usualInput(input))
+      : _usualInput(input);
+
+  UiInput? _usualInput(UiInput input) {
     if (_bound[input] case final g?) return g;
     for (final a in keyActions) {
       if (a.game == input) return null;
@@ -655,6 +680,31 @@ final class InputBindings {
     _index();
     return UiBindResult(note, moved: moved);
   }
+
+  // alloc-cold: once per press in the Controls tab.
+  /// Binds [input] to the [slot] of the [action] of a free fight, or clears the
+  /// slot for null. The game's keys for the steps and for its menu stay.
+  UiBindResult bindFight(String action, int slot, UiInput? input) {
+    if (input?.kind == UiInputKind.pad) {
+      return const UiBindResult(
+        'Set controller buttons in the Controller rows.',
+        refused: true,
+      );
+    }
+    String? taken;
+    for (final a in keyActions) {
+      if (_fightKeeps.contains(a.id) && keys[a.id]!.contains(input)) {
+        taken = a.label;
+      }
+    }
+    return fight.bind(action, slot, input, taken: input == null ? null : taken);
+  }
+
+  /// The game's actions that a free fight has as well.
+  static const _fightKeeps = {
+    'forward', 'backward', 'left', 'right', //
+    'up', 'down', 'arrowLeft', 'arrowRight', 'menu',
+  };
 
   /// Gives the developer action [action] its default keys again.
   UiBindResult? resetDeveloper(String action) {

@@ -6,6 +6,7 @@
 // write them (SettingsHost.setPref).
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show keepVerbGapsPref;
+import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../brightness.dart';
@@ -15,6 +16,7 @@ import '../launch/graphics_options.dart' show graphicsOptions;
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../mods/mods_rows.dart';
 import '../platform/bindings.dart';
+import '../platform/fight_bindings.dart';
 import '../platform/frame_delivery.dart';
 import '../platform/frame_rate_limit.dart';
 import '../platform/mod_actions.dart';
@@ -577,7 +579,8 @@ List<UiSetting> bindingRows(SettingsHost m) {
   }
 
   final keys = <UiSettingBinding>[];
-  final pads = <UiSettingBinding>[];
+  final pads = <UiSettingBinding>[], fights = <UiSettingBinding>[];
+  final fighting = PlayerMods.all().any((m) => m.id == fightMod && m.on);
   Widget overview(List<UiSettingBinding> rows, String id) =>
       UiBindingsOverview(rows, focus: id);
   for (final a in keyActions) {
@@ -618,9 +621,47 @@ List<UiSetting> bindingRows(SettingsHost m) {
           return reset(a.label, [to], b.bindPad(a.id, to), pad: true);
         },
         description:
-            '${a.description}\nDefault: '
+            '${a.description}'
+            '${fighting && fightPad[a.id] != null ? ' ${fightPad[a.id]}' : ''}'
+            '\nDefault: '
             '${uiInputLabel(UiInput.pad(own.pad[a.game.code]))}.',
         example: (_) => overview(pads, 'pad:${a.id}'),
+      ),
+    );
+  }
+  for (final a in fighting ? fightActions : const <GameAction>[]) {
+    UiBindResult bind(int slot, UiInput? input) {
+      final r = b.bindFight(a.id, slot, input);
+      if (!r.refused) o.onBindings(b);
+      return UiBindResult(
+        r.note,
+        moved: r.moved == null ? null : 'fight:${r.moved}',
+        refused: r.refused,
+      );
+    }
+
+    fights.add(
+      UiSettingBinding(
+        'fight:${a.id}',
+        a.label,
+        slots: b.fight.keys[a.id]!,
+        onBind: bind,
+        defaults: own.fight.keys[a.id],
+        onReset: () {
+          final to = own.fight.keys[a.id]!;
+          UiBindResult? last;
+          for (var i = 0; i < to.length; i++) {
+            if (b.fight.keys[a.id]![i] != to[i]) last = bind(i, to[i]);
+          }
+          return UiBindResult(
+            '${a.label} is back to ${named(to)}.',
+            moved: last?.moved,
+          );
+        },
+        description:
+            '${a.description} It counts only while a free fight runs.\n'
+            'Default: ${named(own.fight.keys[a.id]!)}.',
+        example: (_) => overview(fights, 'fight:${a.id}'),
       ),
     );
   }
@@ -682,6 +723,10 @@ List<UiSetting> bindingRows(SettingsHost m) {
     ),
     const UiSettingHeading('keysHeading', 'Keyboard and Mouse'),
     ...keys,
+    if (fights.isNotEmpty) ...[
+      const UiSettingHeading('fightHeading', 'Free Combat'),
+      ...fights,
+    ],
     const UiSettingHeading('padHeading', 'Controller'),
     ...pads,
     if (modKeys.isNotEmpty) ...[

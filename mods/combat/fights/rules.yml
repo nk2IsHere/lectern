@@ -249,6 +249,15 @@ enemies:
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
         - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
 
+# The hints of the keys at the top left. A place lists the `fights` that show them, by the dialogs that the game runs as Jesse
+# loses one. The screen has the texts, with the keys that the player set. `guard` and `bow` need the things.
+hints:
+  names: [attack, sweep, guard, jump, bow, sprint]
+  fights: []
+  from: 1.5           # the time until the first one
+  seconds: 6
+  gap: 1.5
+
 # The strength of the signs of an attack around the aim and at a bow, 0 for none and up to 2. The option Attack Signs turns them off.
 signs: 1.0
 
