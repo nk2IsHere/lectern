@@ -69,6 +69,7 @@ Values are those of Minecraft's Java Edition. A block is a metre.
 | Walk, sprint, sneak | 4.3, 5.6 and 1.3 m/s. The clips' own speeds decide the last tenth, so that no foot slides |
 | Jump | 1.25 m high, 0.6 s. A sprint jump is longer |
 | Cooldown of a sword | 0.85 s from full swing to full swing. An earlier swing is weak: harm by `0.2 + 0.8 t²` for the share t, hardly a push and no stop of the enemy |
+| Stamina | Season Two's bar, in both seasons: 100 points. A swing takes 12, a sprint 8 a second, a jump 6, a blocked hit 15. It comes back 0.8 s after the last use, 40 a second. Empty means slow swings and no sprint until 25 are back |
 | Critical hit | 1.5 times the harm, while falling, from 85 % of the cooldown on and not in a sprint |
 | Sweep | On the ground, without a sprint and with a full cooldown the swing also hits those beside the target |
 | Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
