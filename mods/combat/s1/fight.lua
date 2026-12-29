@@ -84,11 +84,12 @@ return function(game)
     end
   end)
 
-  -- The game holds the frame at each death and at each new enemy, which hides a cut of its own camera. A camera that the
-  -- player turns would stand still with it.
+  -- The game holds the frame at each death, with its smoke and at each new enemy, which hides a cut of its own camera. A
+  -- camera that the player turns would stand still with it. This is the time until which the frame goes on.
   local flows = -1
+  local kSmoke = 0.7
   local goesOn = guard(function()
-    return flows == GetTotalTime()
+    return GetTotalTime() <= flows
   end)
   local hold = RenderDelay
   _G.RenderDelay = function(...)
@@ -224,7 +225,7 @@ return function(game)
           local enemy = AgentFind(name)
           join(enemy, true)
           if enemy.freeCombatMore then
-            flows = GetTotalTime()
+            flows = math.max(flows, GetTotalTime())
           end
           -- The game's own creeper goes off by a thread of its own.
           if kind == kCreeper and enemy.freeCombat then
@@ -272,7 +273,7 @@ return function(game)
     end
     local dialog = props[kDeathDialog]
     props[kDeathDialog] = ""
-    flows = GetTotalTime()
+    flows = GetTotalTime() + kSmoke
     Combat_DoDeath(enemy)
     props[kDeathDialog] = dialog
     enemy.freeCombatDied = GetTotalTime()

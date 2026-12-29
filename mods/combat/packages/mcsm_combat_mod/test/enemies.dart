@@ -24,7 +24,7 @@ final class EnemyWatch {
   final _hands = <GameAgent, (double, double)>{};
 
   void see(Fight f, double dt) {
-    final d = f.director;
+    final d = f.enemies.director;
     var given = 0, outside = 0, before = 0, served = false;
     for (final o in f.foes) {
       if (!o.alive) continue;

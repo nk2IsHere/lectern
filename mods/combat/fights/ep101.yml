@@ -17,6 +17,39 @@
   enemies: &enemies {ZombieSpawn: {struck: [], harm: 0.4}}
   hints: {fights: [cs_youDieNow], names: [attack, dodge, parry], from: 0.8}
   difficulty: &difficulty {normal: {turns: 1, pause: 2, harm: 0.3}}
+  # The game takes Reuben out of its fights. Here he waits at the burning tree, behind Jesse in the first fight and before
+  # Jesse in the second one. He looks at the nearest zombie and goes out of its way.
+  beside: &beside
+    - agent: Reuben
+      at: [207.9, 5.9]
+      keeps: 3
+      fear: skM5_reubenStandA_shakeInFear
+      steps:
+        walk: 3
+        back: 0.9
+        start: 0.12
+        stop: 0.1
+        turn: 0.1
+        twist: 0
+        stand: 25
+        stand_clip: skM5_idle_reubenStandA
+        clips:
+          - {clip: skM5_move_reubenWalk, at: 0.8, stride: 0.55, cycle: 0.7, middle: 0.17}
+          - {clip: skM5_move_reubenRun, at: 3, stride: 1.2, cycle: 0.4, middle: 0.5}
+          - {clip: skM5_reuben_walkBackwards, back: true, at: 0.9, stride: 0.6, cycle: 0.66667, middle: 0.2}
+      voices:
+        - any: ["event:/Common/Com NV's/Reuben/NV_Reuben_AnxiouslyOinking_01",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_AnxiouslyOinking_02",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_CautiouslyPeeringOink_01",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_CautiouslyPeeringOink_02"]
+          volume: 0.6
+      scared:
+        - any: ["event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_01",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_02",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_03",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_04",
+                "event:/Common/Com NV's/Reuben/NV_Reuben_AnxiouslyOinking_01"]
+          volume: 0.7
 - scene: adv_wilderness
   camera: cam_choredMovement_zombieCombat
   names: *names
@@ -28,6 +61,7 @@
   enemies: *enemies
   hints: {fights: [cs_youDieNow], names: [sweep, jump]}
   difficulty: *difficulty
+  beside: *beside
   come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
   # The game shows each death as a scene of its own. Here only the scene after the last one comes.
   goal: {dead: {easy: 2, normal: 5, hard: 7}, runs: cs_zombieDeathBlow2, passes: 1}

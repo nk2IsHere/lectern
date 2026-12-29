@@ -368,8 +368,12 @@ final class BodyLayers {
     var hips = _clipHips, want = hips;
     for (var i = 0; i < stances.length; i++) {
       final s = stances[i], w = s.share;
-      s._legs!.ownContribution = w * stands;
-      s._trunk!.ownContribution = w;
+      s._legs!
+        ..ownContribution = w * stands
+        ..time = s.time % s._legs!.length;
+      s._trunk!
+        ..ownContribution = w
+        ..time = s.time % s._trunk!.length;
       hips += (s._hips - hips) * w * stands;
       want += (s._hips + s.turn - want) * w;
       _headTurn -= s.turn * w;
@@ -473,8 +477,8 @@ final class Stance {
   Controller? _legs, _trunk;
   double _hips = 0;
 
-  /// Its share of the pose, 0 to 1.
-  double share = 0;
+  /// Its share of the pose, 0 to 1, and the time in its clip.
+  double share = 0, time = 0;
 }
 
 /// A clip that covers the pose of a body.
