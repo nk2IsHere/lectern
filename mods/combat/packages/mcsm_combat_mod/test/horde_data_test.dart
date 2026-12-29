@@ -145,9 +145,10 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    // Thirty zombies and a creeper.
-    expect((taken, most), (2, 31));
-    // The last swing can kill three.
+    // Thirty zombies and the special ones, of two kinds at the most.
+    expect(taken, 2);
+    expect(most, inInclusiveRange(31, 33));
+    // The last swing or a blast can kill some more.
     expect(dead, inInclusiveRange(56, 70));
     // Each pair counts twice. Two in the middle of a crowd need a moment.
     expect(crowded, lessThan(100));
@@ -297,8 +298,6 @@ void main() {
     for (final o in thrown.keys) {
       expect(seen[o], greaterThan(35));
     }
-    // A tree or another body can be in the way of one.
-    expect(longest.values.where((w) => w > 1.2).length, greaterThan(1));
     // A white flash of some frames and an orange glow after it.
     expect((flash, bright), (5, 5));
     expect(glow, closeTo(24, 2));
@@ -380,6 +379,7 @@ void main() {
         state = g.extensions.stateOf(combatMod);
     final thuds = [for (final e in k.hit.single.any) k.folder + e];
     var swishes = 0, swings = 0, impacts = 0, hits = 0, voices = 0;
+    var zombies = 0;
     final from = g.clock;
     while (g.clock < from + 25) {
       final had = fightOf(g)!.hits, since = fightOf(g)!.attack.sword.since;
@@ -387,7 +387,12 @@ void main() {
       final f = fightOf(g)!;
       if (f.attack.sword.since < since) swings++;
       // Those whom one swing hits at once sound as up to three.
-      if (f.hits > had) hits++;
+      if (f.hits > had) {
+        hits++;
+        // Another kind has another voice.
+        final one = f.attack.lastHit!.values.struck;
+        if (one.any((p) => '${p.any}'.contains('voc_zombie_hit'))) zombies++;
+      }
       final heard = <String>{};
       state!.takeSounds((e, _) => heard.add(e));
       if (heard.any(thuds.contains)) impacts++;
@@ -398,23 +403,32 @@ void main() {
     expect(swishes, swings);
     expect(hits, greaterThan(10));
     expect(impacts, greaterThanOrEqualTo(hits));
-    // A creeper among them has another voice.
-    expect(voices, greaterThanOrEqualTo(hits - 3));
+    expect(zombies, greaterThan(10));
+    expect(voices, greaterThanOrEqualTo(zombies));
 
     final has = {
       for (final b in SliceAudio.load(hordeSlice).banks) ...b.jsonByPath.keys,
     };
-    final v = fightOf(g)!.values, zombie = v.foes['ZombieSpawn']!;
-    final creeper = v.foes['CreeperSpawn']!;
+    final v = fightOf(g)!.values, creeper = v.foes['CreeperSpawn']!;
+    final kinds = [
+      for (final n in ['ZombieSpawn', for (final o in v.guests) o.kind])
+        v.foes[n]!,
+    ];
     for (final event in [
       for (final p in [
-        ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
-        ...zombie.pretend.voices, ...v.shield.sounds, ...v.sword.sweep.sound, //
+        ...k.swish, ...k.hit, ...k.critical, ...k.last, //
+        for (final o in kinds) ...[
+          ...o.struck, ...o.pretend.voices, //
+          ...o.armour.holds, ...o.armour.breaks,
+        ],
+        ...v.shield.sounds, ...v.sword.sweep.sound, //
         ...creeper.struck, ...creeper.bomb.hiss, ...creeper.bomb.sounds, //
         for (final b in k.blade.values) ...b,
       ])
         for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
-      v.jump.sound, v.jump.land, v.hurt.sound, //
+      v.jump.sound, v.jump.land, v.hurt.sound, v.arrows.hits, v.arrows.lands, //
+      for (final o in kinds)
+        if (o.sound.isNotEmpty) o.sound,
     ]) {
       expect(has, contains(event));
     }

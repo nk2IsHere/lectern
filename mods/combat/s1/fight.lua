@@ -27,8 +27,8 @@ local kReticle = "ui_reticle.scene"
 local kLight = "Render EnvLight Group"
 
 -- The kinds of enemies with values, by the functions with which the game starts them.
-local kCreeper = "CreeperSpawn"
-local kKinds = { "ZombieSpawn", kCreeper }
+local kCreeper, kSkeleton = "CreeperSpawn", "SkeletonSpawn"
+local kKinds = { "ZombieSpawn", kCreeper, kSkeleton }
 
 -- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
 -- the others.
@@ -231,8 +231,8 @@ return function(game)
           if enemy.freeCombatMore then
             flows = math.max(flows, GetTotalTime())
           end
-          -- The game's own creeper goes off by a thread of its own.
-          if kind == kCreeper and enemy.freeCombat then
+          -- The game's own creeper goes off by a thread of its own, and its skeleton stands in the way of its scenes.
+          if kind ~= "ZombieSpawn" and enemy.freeCombat then
             return
           end
         end
@@ -384,23 +384,27 @@ return function(game)
     if copy then
       copy.freeCombatCopy, copy.freeCombatKind = true, own
       copy.mProps[kDeathDialog] = ""
+      -- The skeleton of the game has no death of its own in a fight.
+      copy.mProps["Combat Enemy - Death Function"] = "ZombieDeath"
       table.insert(copies, copy)
     end
     return copy
   end
 
-  -- The armour of an enemy is a copy of Jesse that shows some meshes alone, in the pose of the enemy.
+  -- The armour of an enemy is a copy of Jesse that shows some meshes alone, in the pose of the enemy. Not every episode has
+  -- all of them in Jesse's model. One that it lacks, such as the helmet, is a thing on the head.
   local kMeshes, kShares = "D3D Mesh List", "Render Share Skeleton With Agent"
   local function dress(enemy, own)
     local shows, texture = FreeCombat.Suit(own)
     if not shows then
       return
     end
-    local suit = enemy.freeCombatSuit
-    if not suit then
+    local suits = enemy.freeCombatSuit
+    if not suits then
       count = count + 1
-      suit = AgentDuplicate("freeCombat_suit_" .. count, mine, false, false, false, true)
-      enemy.freeCombatSuit = suit
+      local suit = AgentDuplicate("freeCombat_suit_" .. count, mine, false, false, false, true)
+      suits = { suit }
+      enemy.freeCombatSuit = suits
       table.insert(things, suit)
       local wanted = {}
       for _, name in ipairs(shows) do
@@ -408,7 +412,9 @@ return function(game)
       end
       for _, mesh in ipairs(ContainerToTable(mine.mProps[kMeshes])) do
         local name = string.gsub(ResourceGetName(mesh), "%.d3dmesh$", "")
-        AgentSetProperty(suit, "Mesh " .. name .. " - Visible", wanted[string.lower(name)] == true)
+        local low = string.lower(name)
+        AgentSetProperty(suit, "Mesh " .. name .. " - Visible", wanted[low] == true)
+        wanted[low] = nil
       end
       ShaderOverrideAllTextures(suit, texture .. ".d3dtx")
       suit.mProps[kWalkAnimator] = false
@@ -416,8 +422,45 @@ return function(game)
       AgentAttach(suit, enemy)
       AgentSetPos(suit, kVecZero)
       AgentSetRot(suit, kVecZero)
+      for _, name in ipairs(shows) do
+        local mesh = name .. ".d3dmesh"
+        if wanted[string.lower(name)] and ResourceExists(mesh) then
+          local own = "freeCombat_suit_" .. count .. "_" .. #suits
+          local part = AgentCreate(own, "module_renderable.prop", nil, nil, AgentGetScene(enemy), false, true)
+          AgentSetProperty(part, "D3D Mesh", mesh)
+          ShaderOverrideAllTextures(part, texture .. ".d3dtx")
+          AgentAttachToNode(part, enemy, "head")
+          table.insert(things, part)
+          table.insert(suits, part)
+        end
+      end
     end
-    FreeCombat.Wears(enemy, suit)
+    FreeCombat.Wears(enemy, unpack(suits))
+  end
+
+  -- An archer gets a bow and an arrow at the wrists. The mod's code shows, moves and shoots them.
+  local function arm(enemy)
+    local bow, arrow = FreeCombat.Bow(enemy)
+    if not bow then
+      return
+    end
+    local both = enemy.freeCombatBow
+    if not both then
+      local name = AgentGetName(enemy)
+      both = {}
+      for i, wrist in ipairs({ "wrist_L", "wrist_R" }) do
+        local thing = AgentCreate(name .. "_thing" .. i, i == 1 and bow or arrow, nil, nil, AgentGetScene(enemy), false, true)
+        AgentAttachToNode(thing, enemy, wrist)
+        table.insert(things, thing)
+        both[i] = thing
+      end
+      enemy.freeCombatBow = both
+      -- The stand below the steps of the mod. The things of the scene have no part in it.
+      local none = "__skip"
+      local stand = ChorePlay("skM1_idle_skeletonHoldBow.chore", -600, "Skeleton", name, "obj_bowA", none, "obj_arrowA", none)
+      ControllerSetLooping(stand, true)
+    end
+    FreeCombat.Bow(enemy, both[1], both[2])
   end
 
   FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
@@ -433,12 +476,13 @@ return function(game)
     enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
     enemy.mProps[kEnemyEnabled] = true
-    if own then
+    if own or kind == kSkeleton then
       -- The game starts the enemy in a thread of its own.
       ThreadStart(function()
         WaitForNextFrame()
         if mine and enemy.freeCombat then
           dress(enemy, own)
+          arm(enemy)
         end
       end)
     end

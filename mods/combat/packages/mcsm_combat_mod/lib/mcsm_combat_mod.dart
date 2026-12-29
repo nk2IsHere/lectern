@@ -5,6 +5,7 @@
 library;
 
 export 'src/arc.dart';
+export 'src/archer.dart';
 export 'src/armour.dart';
 export 'src/arms.dart';
 export 'src/arrows.dart';

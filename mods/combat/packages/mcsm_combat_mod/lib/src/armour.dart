@@ -14,6 +14,7 @@ final class ArmourValues {
     : shows = v.texts('shows'),
       hides = v.texts('hides'),
       texture = v.text('texture'),
+      head = v.numbers('head', const [0, 0, 0]),
       push = v.number('push', 0.25),
       hint = v.text('hint'),
       holds = SoundPick.list(v, 'holds'),
@@ -27,6 +28,10 @@ final class ArmourValues {
   /// them and the meshes of the enemy in whose place they are.
   final List<String> shows, hides;
   final String texture;
+
+  /// The place of the joint of the head in the model. A mesh that the model of
+  /// an episode does not have is a thing on this joint, such as a helmet.
+  final List<double> head;
 
   /// The way by which a blade pushes one whose armour holds.
   final double push;
@@ -52,19 +57,25 @@ final class Armour {
   /// Whether it is whole.
   bool isWhole = true;
 
-  /// The agent that shows it. It is in the pose of the enemy.
-  GameAgent? _suit;
+  /// The agents that show it. The first one is in the pose of the enemy.
+  final _suit = <GameAgent>[];
 
   late final _hides = [
     for (final n in values.hides) symbolOfLua('Mesh $n - Visible'),
   ];
 
   // alloc-cold: once per enemy with an armour
-  /// Puts the armour [suit] on the enemy [of].
-  void wear(GameSession s, GameAgent suit, GameAgent of) {
-    _suit = suit;
+  /// Puts the armour [parts] on the enemy [of].
+  void wear(GameSession s, List<GameAgent> parts, GameAgent of) {
+    final [x, y, z] = values.head;
+    _suit
+      ..clear()
+      ..addAll(parts);
     isWhole = true;
-    show(s, suit, true);
+    for (final (i, a) in parts.indexed) {
+      show(s, a, true);
+      if (i > 0) a.setLocal(-x, -y, -z, 0, 0, 0, 1);
+    }
     _bare(s, of, false);
   }
 
@@ -72,8 +83,10 @@ final class Armour {
   /// The armour breaks, and the enemy is one without it.
   void breaks(GameSession s, GameAgent of) {
     isWhole = false;
-    if (_suit case final a?) show(s, a, false);
-    _suit = null;
+    for (final a in _suit) {
+      show(s, a, false);
+    }
+    _suit.clear();
     _bare(s, of, true);
   }
 
@@ -88,10 +101,10 @@ final class Armour {
 
   void snapWrite(SnapWriter w) => w
     ..boolean(isWhole)
-    ..ref(_suit);
+    ..list(_suit, w.ref);
 
   void snapRead(SnapReader r) {
     isWhole = r.boolean();
-    _suit = r.ref<GameAgent?>();
+    r.listInto(_suit, r.ref<GameAgent>);
   }
 }

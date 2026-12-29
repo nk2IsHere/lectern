@@ -182,6 +182,7 @@ final class Enemies {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive) {
+        if (o.archer?.bow != null) o.archer!.ends(s);
         if (o.dying < 0) continue;
         o.fall(dt, view, s);
         if (o.dying < 0) fell = true;
@@ -197,6 +198,7 @@ final class Enemies {
         if (o.target == null) f.hints.asks(o.values.hint, f.did);
       }
       if (o.fuse case final u?) _burns(s, o, u);
+      if (o.archer?.update(s, o.striking, o.values.strike) ?? false) shoots(o);
       if (!o.reaches) continue;
       final t = o.target;
       t == null ? _reached(o) : t.reached(o);

@@ -142,11 +142,13 @@ enemies:
   # above, a parry or a blast breaks it, and then it is a zombie as the others.
   ArmouredZombie:
     like: ZombieSpawn
+    eager: 4
     steps: {walk: 2.6}
     armour:
       shows: [skM1_jesse_torso, skM1_jesse_legs, skM1_jesse_helmetIvor]
       hides: [skM1_zombie_torso, skM1_zombie_legs]
       texture: skM1_jesseArmoredIvor
+      head: [0, 1.54171, 0.01478]   # the joint of the head in the model
       hint: armour
       holds:
         - any: ["event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_metal1",
@@ -166,6 +168,7 @@ enemies:
   # much shorter as it is.
   SmallZombie:
     like: ZombieSpawn
+    eager: 3
     size: 0.56
     height: 1.05
     body: 0.22
@@ -195,6 +198,68 @@ enemies:
         - {clip: skM1_minecraftGM_walk, at: 0.9, stride: 0.734, cycle: 0.8, middle: 0.7, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_jog, at: 2.75, stride: 1.656, cycle: 0.6, middle: 0.12, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.45, stride: 0.534, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
+
+  # An archer of the night. It shoots from the edge of the crowd, and a guard that goes up in time sends the arrow back.
+  # Its bow is the game's, and its chore has an arrow that flies straight on, thus the mod has arrows of its own.
+  SkeletonSpawn:
+    manner: shoot
+    eager: 3
+    struck:
+      - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
+      - any: ["event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_hurt1",
+              "event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_hurt2",
+              "event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_hurt3"]
+        volume: 0.8
+    from: 8
+    to: 12
+    flee: 5
+    again: 2.6
+    goes_on: 2.6
+    gap: 1.5
+    room: 0.7
+    flat: true
+    highest: 0.25
+    harm: 1
+    hint: archer
+    chore: skM1_skeletonHoldBow_shootArrow.chore
+    role: Skeleton
+    length: 1.1
+    strike: 0.22
+    strike_end: 0.25
+    follow: 0.2
+    rate: 1
+    archer:
+      bow: obj_bowA.prop
+      arrow: obj_arrowA.prop
+      plays: obj_bowA_Skeleton
+      drawn: obj_bowA_pulled
+      at: [-0.00707, -0.07736, 0.06739, -0.15996, 0.19887, 0.68518, 0.6822]
+      nock: [-0.2134, -0.01292, 0.54437, -0.03659, -0.17764, 0.0351, 0.98279]
+      again: 0.65
+    pretend:
+      from: 2.5
+      to: 5
+      voices:
+        - any: ["event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_say1",
+                "event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_say2",
+                "event:/Common/Com SFX/Mojang source SFX/mob/skeleton/source_skeleton_say3"]
+          volume: 0.5
+    stumble: skM1_action_zombieHitReactNoMover.chore
+    steps:
+      walk: 2.4
+      back: 2
+      start: 0.15
+      stop: 0.1
+      turn: 0.12
+      twist: 72
+      backward: 95
+      stand_clip: skM1_idle_skeletonHoldBow
+      side_ahead: true
+      clips:
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.7, arms: ""}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: ""}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
+        - {clip: skM1_minecraftGM_walk, back: true, turned: true, at: 2.4, stride: 1.31, cycle: 0.8, middle: 0.7, arms: ""}
 
   # A creeper is a bomb. A hit throws it and lights its fuse, and so does Jesse's nearness. Its blast hits everybody.
   CreeperSpawn:

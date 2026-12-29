@@ -1,4 +1,5 @@
 // The values of the weapons, of the hits and of the enemies.
+import 'archer.dart' show ArcherValues;
 import 'armour.dart' show ArmourValues;
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
@@ -289,6 +290,7 @@ final class FoeValues {
       },
       like = v.text('like'),
       armour = ArmourValues(v.part('armour')),
+      archer = ArcherValues(v.part('archer')),
       bomb = BombValues(v.part('bomb')),
       steps = StepValues(v.part('steps')),
       begin = v.number('begin', 2),
@@ -297,6 +299,7 @@ final class FoeValues {
       waits = v.number('waits', 0),
       leaps = v.number('leaps', 0),
       size = v.number('size', 1),
+      eager = v.number('eager', 0),
       hint = v.text('hint'),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
@@ -317,6 +320,7 @@ final class FoeValues {
       pretend = PretendValues(v.part('pretend')),
       stumble = v.text('stumble'),
       chore = v.text('chore'),
+      role = v.text('role', 'default'),
       length = v.number('length', 0.94),
       rate = v.number('rate', 1),
       follow = v.number('follow', 0.2),
@@ -335,8 +339,9 @@ final class FoeValues {
   /// The kind of the game that this one is like, or empty for one of the game.
   final String like;
 
-  /// The armour that it wears.
+  /// The armour that it wears, and the bow of one whose scripts have no shot.
   final ArmourValues armour;
+  final ArcherValues archer;
 
   /// The additional sounds of a hit on it.
   final List<SoundPick> struck;
@@ -349,6 +354,10 @@ final class FoeValues {
   /// The speed of its steps in a blow against the usual one, the time of the
   /// attack until which it stands and the height of a leap that begins then.
   final double lunge, waits, leaps;
+
+  /// How much more a turn of it is worth, for one that the player shall meet
+  /// before the others.
+  final double eager;
 
   /// Its size against that of the model.
   final double size;
@@ -401,6 +410,9 @@ final class FoeValues {
   /// The chore of its attack, for an enemy whose script does not begin one by
   /// itself.
   final String chore;
+
+  /// The name of the one in that chore whose part it plays.
+  final String role;
 
   /// The values of its blast, for a bomb.
   final BombValues bomb;

@@ -17,6 +17,7 @@ import 'hud.dart';
 import 'idles.dart';
 import 'options.dart';
 import 'place.dart';
+import 'shown.dart';
 import 'values.dart';
 
 /// The mod's id, the name of its folder.
@@ -190,24 +191,31 @@ final class CombatState extends GameExtensionState implements FightTells {
     final k = foe.values;
     sound(k.sound, math.max(0.25, 1 - foe.fromPlayer / 24));
     if (k.chore.isEmpty) return _tell(_attack, foe);
-    final c = session.playChore(
-      k.chore,
-      priority: 300,
-      remap: {'default': foe.agent.name},
-    );
+    final c = session.playChore(k.chore, priority: 300, remap: _roles(foe));
     foe.attackBegan(c, fight!.eyes);
     if (c != null) fight?.playOnUpperOf(session, c, foe);
+  }
+
+  // alloc-cold: once per attack and feint
+  /// Who plays which part in the chore of an attack of [foe]. An archer has the
+  /// name of the game's one there, and its arrow is the fight's.
+  Map<String, String> _roles(Foe foe) {
+    final name = foe.agent.name, a = foe.archer;
+    if (a == null) return {'default': name};
+    return {
+      'default': name,
+      foe.values.role: name,
+      a.values.plays: a.bow ?? '__skip',
+      'obj_arrowA': '__skip',
+    };
   }
 
   // alloc-cold: once per feint
   @override
   void feints(Foe foe) {
     final k = foe.values.pretend;
-    final c = session.playChore(
-      k.chore,
-      priority: 290,
-      remap: {'default': foe.agent.name},
-    )?..ownSoundVolume = 0;
+    final c = session.playChore(k.chore, priority: 290, remap: _roles(foe))
+      ?..ownSoundVolume = 0;
     foe.pretence.plays(c);
     if (c != null) fight?.playOnUpperOf(session, c, foe);
   }
@@ -392,14 +400,33 @@ final class CombatState extends GameExtensionState implements FightTells {
         ..push(k.texture);
       return 2;
     });
-    // The second agent is the armour of the first one.
+    // The agents after the first one are its armour.
     fn('Wears', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
-      final suit = ctx.toAgent(L.arg(2));
-      if (f != null && suit != null) {
-        f.armour?.wear(ctx.session, suit, f.agent);
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), s = ctx.session;
+      final parts = [
+        for (var i = 2; i <= L.getTop(); i++) ?ctx.toAgent(L.arg(i)),
+      ];
+      if (f == null) return 0;
+      for (final a in parts.skip(1)) {
+        lightAs(s, fight!.player, a);
       }
+      f.armour?.wear(s, parts, f.agent);
       return 0;
+    });
+    // The files of the bow and the arrow of an enemy that the mod shoots with,
+    // or nothing. With two agents they are its bow and its arrow.
+    fn('Bow', (L) {
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), a = f?.archer;
+      if (a == null) return 0;
+      final bow = ctx.toAgent(L.arg(2)), arrow = ctx.toAgent(L.arg(3));
+      if (bow != null && arrow != null) {
+        a.take(ctx.session, bow, arrow);
+        return 0;
+      }
+      L
+        ..push(a.values.bow)
+        ..push(a.values.arrow);
+      return 2;
     });
     // The things that the player holds and the arrows, for the scripts to make.
     // The first list has their names and the second one their meshes.
@@ -419,7 +446,10 @@ final class CombatState extends GameExtensionState implements FightTells {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
-        if (!f.blasts.take(s, name, a)) f.hands.take(s, name, a);
+        if (!f.blasts.take(s, name, a)) {
+          lightAs(s, f.attack.swordOf(s) ?? f.player, a);
+          f.hands.take(s, name, a);
+        }
       }
       return 0;
     });
