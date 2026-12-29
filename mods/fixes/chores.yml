@@ -999,3 +999,12 @@
   reason: The sword comes back with Jesse. This copy does not hide her.
   keys:
     - {at: 0, now: true, tangent: stepped}
+
+# Q-ep201-freewalk-music-loud, with s2/scripts/BeaconTown.lua
+- chore: env_beaconTown_cs_beginFreewalk_3.chore
+  agent: audioScene_musicInterfaceaudio
+  track: "Sound Music - Volume"
+  reason: The music of the free walk is 13 dB louder than the one before it at the same volume.
+  keys:
+    - {at: 9.64, now: 0.3, tangent: stepped}
+    - {at: 9.6408, now: 0.067, tangent: stepped}

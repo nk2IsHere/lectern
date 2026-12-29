@@ -203,4 +203,40 @@ void main() {
       ]);
     });
   });
+
+  test("the free walk's music rises from the level of the piece before", () {
+    const volume = 'Sound Music - Volume';
+    h.run('''
+      props = { ["$volume"] = 0.3 }
+      function AgentExists() return true end
+      function AgentGetRuntimeProperties() return props end
+      function PropertyExists(p, k) return p[k] ~= nil end
+      function PropertyGet(p, k) return p[k] end
+      function PropertySet(p, k, v) p[k] = v end
+      function GetFrameTime() return 0.5 end
+      function SaveGameToBundle() rec("save", props["$volume"]) end
+      function play(frames)
+        for _ = 1, frames do tick() end
+        rec(string.format("%.2f", props["$volume"]))
+      end
+    ''');
+    fix('s2/scripts/BeaconTown.lua');
+    // The game's own volume stays.
+    expect(run('play(9)'), ['0.30']);
+    expect(run('props["$volume"] = 0.067 play(1) play(20) play(20) play(9)'), [
+      '0.07',
+      '0.14',
+      '0.30',
+      '0.30',
+    ]);
+    // Another volume of the game in between, and a save.
+    expect(run('props["$volume"] = 0.067 play(9) props["$volume"] = 0.4'), [
+      '0.09',
+    ]);
+    expect(run('play(9)'), ['0.40']);
+    expect(run('props["$volume"] = 0.067 play(9) SaveGameToBundle()'), [
+      '0.09',
+      'save 0.30000001192093',
+    ]);
+  });
 }

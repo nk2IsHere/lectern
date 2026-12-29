@@ -16,4 +16,5 @@ The exe starts the same track at the same chore time and steps the same volumes 
 FMOD 1.09 renders the port's music commands for the playtest's moment within 0.5 dB of the port's mixer per 2 s window, and sample for sample (−81 dB residual) without the mix events [ORACLE fmod109 data/evidence/audio201/oracle/cut6_music*].
 
 **Patch idea.**
-A music-volume slider, or a gentler free-walk music level.
+The mod Original Game Fixes starts the track at 0.067, 13 dB lower, and lets it rise in even steps to its 0.3 within 20 s (`mods/fixes/chores.yml` and `s2/scripts/BeaconTown.lua`).
+It is a fault of the mix and no choice of the scene: the game gives both tracks nearly the same volume, and only the recording of the second one is louder.
