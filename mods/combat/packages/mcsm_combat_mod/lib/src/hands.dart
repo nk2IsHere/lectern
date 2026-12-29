@@ -58,6 +58,9 @@ final class Hands {
   /// after a shot.
   double aims = 0, _after = 0;
 
+  /// How far the body bends down for a blow from above.
+  double _bend = 0;
+
   /// The weight of the arm with the shield and that of the stand with the bow.
   double _holds = 0, _stands = 0;
   final _at = Float64List(7);
@@ -180,7 +183,9 @@ final class Hands {
     if (_holds < 1e-3) _holds = 0;
     f.body.stances[1].share = _stands;
     f.body.stances[2].share = aims;
-    f.body.pitch = aims * clampDouble(f.follow.tilt, -0.7, 0.7);
+    _bend += (f.attack.bends - _bend) * easeShare(dt, 0.05);
+    if (_bend < 1e-3) _bend = 0;
+    f.body.pitch = aims * clampDouble(f.follow.tilt, -0.7, 0.7) + _bend;
   }
 
   void _raise(double dt, bool held) {
@@ -363,7 +368,7 @@ final class Hands {
       ..boolean(_waits)
       ..int_(blocks)
       ..doubles([raised, _down, sinceBlock, drawn, _again])
-      ..doubles([aims, _after, _holds, _stands])
+      ..doubles([aims, _after, _holds, _stands, _bend])
       ..doubles([_grip.x, _grip.y, _grip.z, _grip.w]);
     shield.arm.snapWrite(w);
     arrows.snapWrite(w);
@@ -388,6 +393,7 @@ final class Hands {
     _after = b[1];
     _holds = b[2];
     _stands = b[3];
+    _bend = b[4];
     shield.arm.snapRead(r);
     arrows.snapRead(r);
   }

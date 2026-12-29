@@ -25,7 +25,7 @@ final class ShieldValues {
       angle = v.angle('angle', 90),
       steps = v.number('steps', 0.45),
       push = v.number('push', 1.2),
-      stop = v.number('stop', 0.35),
+      stop = v.number('stop', 0.6),
       back = v.number('back', 0.25),
       down = v.number('down', 2),
       grip = v.number('grip', 0.33),

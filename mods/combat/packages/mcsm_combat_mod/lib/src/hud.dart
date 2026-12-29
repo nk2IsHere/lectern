@@ -21,16 +21,19 @@ const fightScreenName = 'fight';
 /// | `player` | `hearts` that are left, the `most` that there can be, `lost`, the age of the last loss, the share `stamina` that is left, `spent`, the share up to which the bar shows the last use, `tired` and `beat`, the age of that |
 /// | `aim` | `ready`, the share of the cooldown, `near`, whether an enemy is in the reach, and `hit`, the age of the last hit |
 /// | `hand` | `slot`, 0 for the sword and 1 for the bow, `shield` and `bow`, whether the player has them, `up`, the share by which the shield is up, and `draw`, the power of the draw |
-/// | `draw1` to `draw4` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
+/// | `signs` | `strength` of the signs of an attack, 0 to 1 |
+/// | `draw1` and `draw2` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
-/// | `warn1` to `warn4` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `close`, 0 to 1 as its hit comes nearer |
+/// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
   final model = UiModel();
 
   /// The most warnings at once.
-  static const warnings = 4;
-  static const _names = ['warn1', 'warn2', 'warn3', 'warn4'];
-  static const _draws = ['draw1', 'draw2', 'draw3', 'draw4'];
+  static const warnings = 2;
+  static const _names = ['warn1', 'warn2'], _draws = ['draw1', 'draw2'];
+
+  /// The seconds before a shot in which its star shows.
+  static const _glint = 0.3;
 
   /// Half of the angle that the frame shows to each side.
   static const _side = 0.62;
@@ -84,23 +87,25 @@ final class FightHud {
     } else if (model.get(fightScreenName, 'crit', 'age') != null) {
       model.removeItem(fightScreenName, 'crit');
     }
+    final signs = f.signs;
+    _number('signs', 'strength', signs);
     var n = 0, m = 0;
-    for (var i = 0; i < f.foes.length; i++) {
-      final foe = f.foes[i];
+    for (var i = 0; i < f.foes.length && signs > 0; i++) {
+      final foe = f.foes[i], k = foe.values;
       if (!foe.alive || foe.striking < 0) continue;
-      final shoots = foe.values.manner == Manner.shoot;
-      final t = foe.striking / foe.values.strike;
-      if (t > (shoots ? 1.5 : 1.2)) continue;
+      // The seconds until the blow or the shot.
+      final left = (k.strike - foe.striking) / k.rate;
+      if (left < 0) continue;
       final way = wrapAngle(
         f.follow.yaw - libm.atan2(foe.x - f.follow.x, foe.z - f.follow.z),
       );
       if (way.abs() >= _side) {
         if (n == warnings) continue;
         _number(_names[n], 'way', way);
-        _number(_names[n], 'close', math.min(1, t));
+        _number(_names[n], 'age', foe.striking / k.rate);
         n++;
-      } else if (shoots && t <= 1.1 && m < warnings) {
-        _draw(f, foe, _draws[m], math.min(1, t));
+      } else if (k.manner == Manner.shoot && left <= _glint && m < warnings) {
+        _draw(f, foe, _draws[m], 1 - left / _glint);
         m++;
       }
     }

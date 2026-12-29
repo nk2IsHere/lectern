@@ -16,7 +16,7 @@ local kHitSound = "Weapon - Hit SFx Chore"
 local kDamagedChores = "Combat Character - Damaged Chores"
 
 local begin = guard(function(player)
-  if FreeCombat.Begin(player, Mod.Option("difficulty")) then
+  if FreeCombat.Begin(player, Mod.Option("difficulty"), Mod.Option("signs")) then
     player.mProps[kStamina] = false
   end
 end)

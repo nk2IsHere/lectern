@@ -145,6 +145,55 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('each key does something in the street', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    while (fightOf(g) == null && g.clock < 30) {
+      g.tick(1 / 60);
+    }
+    final f = fightOf(g)!;
+
+    /// Holds [keys] until [did] is true, or fails after half a second. Then
+    /// lets go and waits for the feet and the arms to be still.
+    void press(List<int> keys, bool Function() did, String what) {
+      g.controls.keysDown.addAll(keys);
+      var works = false;
+      for (var i = 0; i < 30 && !works; i++) {
+        g.tick(1 / 60);
+        works = did();
+      }
+      g.controls.keysDown.clear();
+      expect(works, isTrue, reason: what);
+      for (var i = 0; i < 40; i++) {
+        g.tick(1 / 60);
+      }
+    }
+
+    // The speed forward and to the right, seen from the camera.
+    double ahead() =>
+        f.vx * math.sin(f.follow.yaw) + f.vz * math.cos(f.follow.yaw);
+    double right() =>
+        f.vz * math.sin(f.follow.yaw) - f.vx * math.cos(f.follow.yaw);
+    // First, before an enemy stands in the way.
+    press([0x57, 0x10], () => ahead() > f.values.steps.walk * 1.1, 'Shift');
+    press([0x57], () => ahead() > 1, 'W');
+    press([0x53], () => ahead() < -1, 'S');
+    press([0x41], () => right() < -1, 'A');
+    press([0x44], () => right() > 1, 'D');
+    press([0x20], () => f.feet.inAir && f.y > 0.3, 'Space');
+    expect(f.feet.inAir, isFalse, reason: 'and lands');
+    // The click comes as an event of the game.
+    g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
+    press([1], () => f.attack.sword.since < 0.1, 'the left button');
+    final yaw = f.follow.yaw;
+    g
+      ..controls.hostCursor = (x: 0.6, y: 0.5)
+      ..tick(1 / 60);
+    expect(f.follow.yaw, isNot(yaw), reason: 'the mouse');
+    expect(errors, isEmpty);
+  }, skip: skip);
+
   test('without the mod the session has no part of it', () {
     mods(on: false);
     final g = street();

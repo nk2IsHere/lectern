@@ -27,6 +27,7 @@ final class FightFacts {
     this.bow = false,
     this.up = 0,
     this.draw = 0,
+    this.signs = 1,
     this.warnings = const [],
     this.draws = const [],
     this.critical,
@@ -56,15 +57,16 @@ final class FightFacts {
       ),
       _ => null,
     },
+    signs: c.number('signs', 'strength', 1),
     draws: [
-      for (final d in const ['draw1', 'draw2', 'draw3', 'draw4'])
+      for (final d in const ['draw1', 'draw2'])
         if (c.value(d, 'right') case final double right)
           (right: right, up: c.number(d, 'up'), close: c.number(d, 'close')),
     ],
     warnings: [
-      for (final w in const ['warn1', 'warn2', 'warn3', 'warn4'])
+      for (final w in const ['warn1', 'warn2'])
         if (c.value(w, 'way') case final double way)
-          (way: way, close: c.number(w, 'close')),
+          (way: way, age: c.number(w, 'age')),
     ],
   );
 
@@ -92,12 +94,15 @@ final class FightFacts {
   /// How far the shield is up and the power of the draw, 0 to 1.
   final double up, draw;
 
-  /// The attacks from outside the frame, each by its angle clockwise from ahead
-  /// and by the share of its time.
-  final List<({double way, double close})> warnings;
+  /// The strength of the signs of an attack, 0 to 1.
+  final double signs;
 
-  /// The bows that are drawn in the frame, each by the shares of the way to it
-  /// to the right and up and by the share of its time.
+  /// The attacks from outside the frame, each by its angle clockwise from ahead
+  /// and by its age.
+  final List<({double way, double age})> warnings;
+
+  /// The bows in the frame that are about to shoot, each by the shares of the way
+  /// to it to the right and up and by the share of the last moment.
   final List<({double right, double up, double close})> draws;
 
   /// The place of the last critical hit in the same shares and its age, or null.
@@ -228,19 +233,19 @@ class FightPainter extends CustomPainter {
   /// Little crosses fly from the place of a critical hit, as in Minecraft.
   void _critical(Canvas canvas, double w) {
     final at = facts.critical, since = at?.age ?? 1;
-    if (at == null || since > 0.55) return;
+    if (at == null || since > 0.35) return;
     final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
-    final t = since / 0.55, size = 7.0 * (1 - t * 0.6);
-    final light = Paint()..color = Color.fromRGBO(255, 244, 190, 1 - t * t);
-    final dark = Paint()..color = Color.fromRGBO(60, 40, 10, (1 - t) * 0.8);
-    for (var i = 0; i < 14; i++) {
+    final t = since / 0.35, size = 3.5 * (1 - t * 0.5);
+    final light = Paint()..color = Color.fromRGBO(255, 248, 215, 0.8 * (1 - t));
+    final dark = Paint()..color = Color.fromRGBO(40, 30, 10, 0.35 * (1 - t));
+    for (var i = 0; i < 7; i++) {
       // The directions and the speeds of a fixed row of numbers.
-      final a = i * 2.39996, far = 60 + 95 * ((i * 0.618) % 1);
+      final a = i * 2.39996, far = 26 + 34 * ((i * 0.618) % 1);
       final d = Offset(
         math.cos(a) * far * (1 - (1 - t) * (1 - t)),
-        math.sin(a) * far * (1 - (1 - t) * (1 - t)) + 70 * t * t,
+        math.sin(a) * far * (1 - (1 - t) * (1 - t)) + 24 * t * t,
       );
-      for (final (grow, p) in [(3.0, dark), (0.0, light)]) {
+      for (final (grow, p) in [(2.0, dark), (0.0, light)]) {
         canvas
           ..drawRect(
             Rect.fromCenter(
@@ -262,35 +267,27 @@ class FightPainter extends CustomPainter {
     }
   }
 
-  /// A star at each drawn bow. It grows until the arrow leaves.
+  /// A small glint at each bow that is about to shoot.
   void _draws(Canvas canvas, double w) {
     for (final d in facts.draws) {
       final at = Offset(w / 2 + d.right * _lens, 540 - d.up * _lens);
-      final c = d.close, size = 10 + 26 * c * c;
-      final light = Color.lerp(
-        const Color(0x00ffe6a0),
-        c > 0.85 ? const Color(0xffff5030) : const Color(0xffffe6a0),
-        math.min(1, c * 2.5),
-      )!;
+      final c = d.close, long = 4 + 8 * c, thin = long * 0.2;
+      final star = Path()..moveTo(0, -long);
+      for (final (x, y) in [
+        (thin, -thin), (long, 0.0), (thin, thin), (0.0, long), //
+        (-thin, thin), (-long, 0.0), (-thin, -thin),
+      ]) {
+        star.lineTo(x, y);
+      }
       canvas
         ..save()
         ..translate(at.dx, at.dy)
-        ..rotate(c * math.pi / 2);
-      for (final (k, shade) in [
-        (1.35, Color.fromRGBO(16, 8, 8, light.a * 0.6)),
-        (1.0, light),
-      ]) {
-        final long = size * k, thin = size * 0.22 * k;
-        final star = Path()..moveTo(0, -long);
-        for (final (x, y) in [
-          (thin, -thin), (long, 0.0), (thin, thin), (0.0, long), //
-          (-thin, thin), (-long, 0.0), (-thin, -thin),
-        ]) {
-          star.lineTo(x, y);
-        }
-        canvas.drawPath(star..close(), Paint()..color = shade);
-      }
-      canvas.restore();
+        ..rotate(c * math.pi / 4)
+        ..drawPath(
+          star..close(),
+          Paint()..color = Color.fromRGBO(255, 246, 220, 0.5 * c * facts.signs),
+        )
+        ..restore();
     }
   }
 
@@ -310,15 +307,14 @@ class FightPainter extends CustomPainter {
       );
     cross(3, shade);
     cross(0, light);
-    // Four short lines at the corners show a hit.
-    if (since < 0.22) {
+    // Four short thin lines at the corners show a hit.
+    if (since < 0.1) {
       final p = Paint()
-        ..color = Color.fromRGBO(255, 255, 255, 1 - since / 0.22)
-        ..strokeWidth = 5;
-      final from = 20 + since * 40;
+        ..color = Color.fromRGBO(255, 255, 255, 0.8 * (1 - since / 0.1))
+        ..strokeWidth = 2;
       for (final (x, y) in const [(1, 1), (1, -1), (-1, 1), (-1, -1)]) {
         final d = Offset(x + 0.0, y + 0.0);
-        canvas.drawLine(m + d * from, m + d * (from + 13), p);
+        canvas.drawLine(m + d * 18, m + d * 24, p);
       }
     }
     // With the bow the bar shows the power of the draw.
@@ -336,43 +332,23 @@ class FightPainter extends CustomPainter {
       );
   }
 
+  /// A thin arc around the aim, on the side of each attack from outside the
+  /// frame.
   void _warnings(Canvas canvas, double w) {
+    const radius = 108.0, half = 0.2;
     for (final a in facts.warnings) {
-      // On an ellipse near the edges of the frame, behind is at the bottom,
-      // over the hearts.
-      final dx = math.sin(a.way) * (w / 2 - 120), up = math.cos(a.way);
-      final dy = -up * (up < 0 ? 290 : 400);
-      final at = Offset(w / 2 + dx, 540 + dy);
-      final size = 22 + 16 * a.close;
-      canvas
-        ..save()
-        ..translate(at.dx, at.dy)
-        ..rotate(math.atan2(dy, dx));
-      final path = Path()
-        ..moveTo(size, 0)
-        ..lineTo(-size * 0.7, -size * 1.5)
-        ..lineTo(-size * 0.1, 0)
-        ..lineTo(-size * 0.7, size * 1.5)
-        ..close();
-      canvas
-        ..drawPath(
-          path,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8
-            ..strokeJoin = StrokeJoin.miter
-            ..color = const Color(0xa0100808),
-        )
-        ..drawPath(
-          path,
-          Paint()
-            ..color = Color.lerp(
-              const Color(0xffffb428),
-              const Color(0xffff3020),
-              a.close,
-            )!,
-        )
-        ..restore();
+      final shown = math.min(1.0, a.age / 0.15) * 0.35 * facts.signs;
+      if (shown <= 0) continue;
+      canvas.drawArc(
+        Rect.fromCircle(center: Offset(w / 2, 540), radius: radius),
+        a.way - math.pi / 2 - half,
+        2 * half,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = Color.fromRGBO(255, 255, 255, shown),
+      );
     }
   }
 
