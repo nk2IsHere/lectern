@@ -173,6 +173,20 @@ _G.CombatPlayer_Update = function(player, ...)
   end)
 end
 
+-- Plays the clip of a hit on an enemy. One that the hit does not stop keeps its attack and its steps.
+local function reel(enemy, swing, stops)
+  local weapon = enemy.currentWeapon
+  if stops and weapon then
+    weapon:KillAnim()
+  end
+  local chores = ContainerToTable(enemy.mProps[kDamagedChores])
+  local chore = chores and (chores[swing] or chores[1])
+  if chore then
+    local controller = ChorePlay(chore, 70, "default", AgentGetName(enemy), "defaultWeapon", AgentGetName(weapon))
+    FreeCombat.Flinch(enemy, controller, not stops)
+  end
+end
+
 -- A hit of the sword. The blade of the mod's code found the enemy, and the game takes the health and plays the death.
 FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, quiet)
   local player = Game_GetPlayer()
@@ -194,17 +208,12 @@ FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, quiet)
   if enemy.mProps["Health - Current"] <= 0 then
     return
   end
-  if stops and enemy.currentWeapon then
-    enemy.currentWeapon:KillAnim()
-  end
-  local chores = ContainerToTable(enemy.mProps[kDamagedChores])
-  local chore = chores and (chores[swing] or chores[1])
-  if chore then
-    local controller =
-      ChorePlay(chore, 70, "default", AgentGetName(enemy), "defaultWeapon", AgentGetName(enemy.currentWeapon))
-    -- One that goes on keeps its steps.
-    FreeCombat.Flinch(enemy, controller, not stops)
-  end
+  reel(enemy, swing, stops)
+end))
+
+-- An enemy that stands open after a parry or a dodge.
+FreeCombat.OnOpen(guard(function(enemy)
+  reel(enemy, 1, true)
 end))
 
 -- A hit on Jesse. The game takes the health, and the push and the time without harm are the mod's.
@@ -244,15 +253,16 @@ _G.CombatPlayer_Damaged = function(player, weapon, ...)
 end
 
 -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
--- buttons for it.
+-- buttons for it. On a pad the first one jumps, the second one dodges and the left trigger raises the shield.
+local function isOther(code)
+  return code == kEventCodeButtonA or code == kEventCodeButtonB or code == kEventCodeTriggerL
+end
 local attack = CombatPlayer_AttackPrimary
 _G.CombatPlayer_AttackPrimary = function(event, ...)
   if not FreeCombat.Active() then
     return attack(event, ...)
   end
-  -- The first button of a pad jumps, and its left trigger raises the shield.
-  local code = event and event.code
-  if not Game_IsPaused() and code ~= kEventCodeButtonA and code ~= kEventCodeTriggerL then
+  if not Game_IsPaused() and not isOther(event and event.code) then
     FreeCombat.Swing()
   end
 end

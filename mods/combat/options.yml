@@ -15,3 +15,8 @@
   kind: choice
   values: ["Off", Light, Strong]
   default: Light
+- id: taps
+  label: Dodge by Double Tap
+  description: A step to the side or back that is pressed twice dodges, beside the key of the dodge.
+  kind: toggle
+  default: false

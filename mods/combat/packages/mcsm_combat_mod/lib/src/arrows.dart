@@ -168,6 +168,12 @@ final class Arrows {
       if (!_line.touches(f.x, f.y, f.z, Foe.playerBody + wide, 1.85)) {
         return false;
       }
+      if (f.dodge.isSafe) return false;
+      if (f.parry.stops(-a.vx, -a.vz)) {
+        f.parry.meets(null, a.vx, a.vz);
+        _sendBack(a, foe);
+        return true;
+      }
       if (f.hands.stops(-a.vx, -a.vz)) {
         f.hands.block(null, a.vx, a.vz);
         _bounce(a);
@@ -218,6 +224,22 @@ final class Arrows {
       critical: false,
       arrow: true,
     ));
+  }
+
+  /// It flies back to its archer [foe] and hits as one of the player.
+  void _sendBack(Arrow a, Foe foe) {
+    final k = fight.values, speed = k.arrows.speed;
+    final dx = foe.x - a.x, dz = foe.z - a.z;
+    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    a
+      ..from = null
+      ..age = 0
+      ..harm = k.bow.harm
+      ..push = k.bow.push
+      ..vx = dx / flat * speed
+      ..vz = dz / flat * speed
+      ..vy = risesTo(flat, foe.y + 1.15 - a.y, speed);
+    _show(a);
   }
 
   /// The shield throws it back. It harms nobody then.

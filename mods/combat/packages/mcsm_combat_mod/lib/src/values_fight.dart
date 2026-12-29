@@ -202,6 +202,7 @@ final class StaminaValues {
       swing = v.number('swing', 7),
       weak = v.number('weak', 10),
       sprint = v.number('sprint', 4),
+      dodge = v.number('dodge', 12),
       jump = v.number('jump', 3),
       block = v.number('block', 10),
       draw = v.number('draw', 10),
@@ -214,8 +215,8 @@ final class StaminaValues {
   final double most;
 
   /// The costs of a whole and of a weak swing, of a second of sprint, of a
-  /// jump, of a blocked hit and of a second with a drawn bow.
-  final double swing, weak, sprint, jump, block, draw;
+  /// dodge, of a jump, of a blocked hit and of a second with a drawn bow.
+  final double swing, weak, sprint, dodge, jump, block, draw;
 
   /// The seconds after the last use from which it comes back, the points in a
   /// second and those at which the player is no longer tired.
@@ -397,6 +398,7 @@ final class DifficultyValues {
       windup = v.number('windup', 0.45),
       harm = v.number('harm', 1),
       more = v.number('more', 1),
+      parry = v.number('parry', 0.2),
       pause = v.number('pause', 1) {
     v.check();
   }
@@ -416,6 +418,9 @@ final class DifficultyValues {
 
   /// The factor of the enemies that come beside those of the story.
   final double more;
+
+  /// The seconds before a blow in which a guard that goes up parries it.
+  final double parry;
 }
 
 /// A wave of enemies beside those of the story.

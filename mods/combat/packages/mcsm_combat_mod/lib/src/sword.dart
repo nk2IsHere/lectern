@@ -51,9 +51,10 @@ final class Sword {
   void press() => _press = 0;
 
   /// Goes on by [dt] seconds. True in the frame in which a swing begins, which
-  /// is a slow one for a [tired] player.
-  bool update(double dt, {bool tired = false}) {
+  /// is a slow one for a [tired] player. Without [may] a press waits.
+  bool update(double dt, {bool tired = false, bool may = true}) {
     since += dt;
+    if (!may) return false;
     // A pause begins with the first swing again.
     if (since > cooldown + 0.6) _last = -1;
     if (_press < 0) return false;

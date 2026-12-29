@@ -274,6 +274,12 @@ return function(game)
     join(enemy, false)
   end
 
+  -- Plays the clip of a hit on an enemy. One that the hit does not stop keeps its steps.
+  local function reel(enemy, stops)
+    local name = AgentGetName(enemy)
+    FreeCombat.Flinch(enemy, ChorePlay("skM1_action_zombieHitReactNoMover.chore", 70, "default", name), not stops)
+  end
+
   -- A hit of the sword. The blade of the mod's code found the enemy, and the game takes the health and plays the death.
   FreeCombat.OnHit(guard(function(enemy, harm, swing, stops)
     local props = enemy.mProps
@@ -294,9 +300,12 @@ return function(game)
       return
     end
     Health_DoDamageSplash(enemy)
-    local name = AgentGetName(enemy)
-    -- One that goes on keeps its steps.
-    FreeCombat.Flinch(enemy, ChorePlay("skM1_action_zombieHitReactNoMover.chore", 70, "default", name), not stops)
+    reel(enemy, stops)
+  end))
+
+  -- An enemy that stands open after a parry or a dodge.
+  FreeCombat.OnOpen(guard(function(enemy)
+    reel(enemy, true)
   end))
 
   -- More enemies than the scene has. One that is dead and whose smoke is gone comes again from another place. While all
@@ -422,14 +431,18 @@ return function(game)
 
   -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
   -- buttons for it.
+  -- On a pad the first one jumps, the second one dodges and the left trigger raises the shield. These are their codes, as
+  -- not every episode has the names of all.
+  local function isOther(code)
+    return code == 512 or code == 513 or code == 520
+  end
   local primary = _G[game.attack]
   _G[game.attack] = function(event, ...)
     if not mine then
       return primary(event, ...)
     end
-    -- The first button of a pad jumps, and its left trigger raises the shield. Some buttons come again as they go up.
-    local code = event and event.code
-    if not Game_IsPaused() and code ~= kEventCodeButtonA and code ~= 520 and (not event or Input_IsBegin(event)) then
+    -- Some buttons come again as they go up.
+    if not Game_IsPaused() and not isOther(event and event.code) and (not event or Input_IsBegin(event)) then
       FreeCombat.Swing()
     end
   end

@@ -118,7 +118,8 @@ final class Attack {
       f.impact.held > 0 ? 0 : dt,
       (_clip.to - _clip.from) / _clip.rate,
     );
-    if (sword.update(dt, tired: fight.stamina.tired)) _begin(s, aim);
+    final may = !f.dodge.moves;
+    if (sword.update(dt, tired: f.stamina.tired, may: may)) _begin(s, aim);
     final playing = plays;
     final back = !playing || _chore!.time > _clip.to;
     // The swing keeps its way while the look or the pull of the camera turns.
@@ -206,6 +207,15 @@ final class Attack {
   /// The speed of the chore of the swing until the blow is over.
   double get _rate =>
       sword.kind == SwingKind.weak ? values.weak.rate : _clip.rate;
+
+  /// Ends the swing that plays, for a dodge.
+  void cancel() {
+    if (!plays) return;
+    _chore!.fadeOut(0.06);
+    _chore = null;
+    _way = 0;
+    sweep.stop();
+  }
 
   /// The blade met an enemy, and its swish ends.
   void meets(GameSession s) {
@@ -383,7 +393,8 @@ final class Attack {
       if (aimed == null) events++;
     }
     final whole = sword.kind == SwingKind.whole;
-    final critical = whole && !_run && f.feet.inAir && f.feet.rises < 0;
+    final open = f.openings.take(o);
+    final critical = open || whole && !_run && f.feet.inAir && f.feet.rises < 0;
     final full = _touched.length <= k.sweep.most || identical(o, aimed);
     if (_wide) sweep.met = true;
     final dx = o.x - f.x, dz = o.z - f.z;
@@ -394,7 +405,7 @@ final class Attack {
       dz / d,
       way,
       k,
-      stops: whole,
+      stops: whole || open,
       flies: _run || critical,
     );
     if (critical) {

@@ -133,10 +133,8 @@ final class Foe {
   /// arm reaches the player. The fight tells the game's scripts.
   bool begins = false, reaches = false;
 
-  /// The seconds for which it is open after a parry, and whether that began in
-  /// this frame.
+  /// The seconds for which it is open after a parry.
   double opened = 0;
-  bool opens = false;
 
   /// What it does while another one attacks.
   late final pretence = Pretence(values.pretend);
@@ -299,9 +297,9 @@ final class Foe {
     return math.max(0, (k.strike - striking) / _windRate);
   }
 
-  /// The player parried its blow. It staggers back along [dx], [dz] and is open
-  /// for [seconds], without a guard and without an attack.
-  void open(double seconds, double dx, double dz) {
+  /// The player parried its blow. It staggers back along [dx], [dz] over [way]
+  /// and is open for [seconds], without a guard and without an attack.
+  void open(double seconds, double dx, double dz, double way) {
     _attack?.fadeOut(0.08);
     _attack = null;
     striking = -1;
@@ -309,8 +307,7 @@ final class Foe {
     pretence.stop();
     opened = stagger = seconds;
     pause = 0.2;
-    opens = true;
-    push.start(dx, dz, 0.8, 0.35, 0);
+    push.start(dx, dz, way, 0.35, 0);
   }
 
   bool get isOpen => opened > 0;
@@ -387,7 +384,7 @@ final class Foe {
 
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
-    begins = reaches = opens = false;
+    begins = reaches = false;
     opened = math.max(0, opened - dt);
     if (held > 0) {
       held -= dt;

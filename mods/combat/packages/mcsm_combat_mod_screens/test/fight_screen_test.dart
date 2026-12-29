@@ -179,12 +179,20 @@ void main() {
   });
 
   test('each hint of the rules has a text with its keys', () {
-    const plain = ['sweep', 'step'];
-    const names = [...plain, 'attack', 'guard', 'jump', 'bow', 'sprint'];
-    for (final n in names) {
-      final text = hintText(n, (a) => '<$a>');
-      expect(text, isNotNull, reason: n);
-      if (!plain.contains(n)) expect(text, contains('<$n>'));
+    const keys = {
+      'sweep': '',
+      'attack': 'attack',
+      'dodge': 'dodge',
+      'guard': 'guard',
+      'parry': 'guard',
+      'jump': 'jump',
+      'bow': 'bow',
+      'sprint': 'sprint',
+    };
+    for (final MapEntry(:key, :value) in keys.entries) {
+      final text = hintText(key, (a) => '<$a>');
+      expect(text, isNotNull, reason: key);
+      if (value.isNotEmpty) expect(text, contains('<$value>'));
     }
     expect(hintText('other', (_) => ''), isNull);
   });

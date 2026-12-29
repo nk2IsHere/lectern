@@ -34,6 +34,7 @@ final class FightFacts {
     this.draws = const [],
     this.critical,
     this.splinters,
+    this.parry = false,
     this.head = 0,
     this.trail = const [],
   });
@@ -69,6 +70,7 @@ final class FightFacts {
       ),
       _ => null,
     },
+    parry: c.flag('splinters', 'parry'),
     signs: c.number('signs', 'strength', 1),
     head: c.number('sweep', 'head'),
     trail: c.value('sweep', 'head') == null ? const [] : _trailOf(c),
@@ -126,6 +128,9 @@ final class FightFacts {
   /// The places of the last critical hit and of the last hit on the shield in the
   /// same shares and their ages, or null.
   final ({double right, double up, double age})? critical, splinters;
+
+  /// Whether the last hit on the guard was a parry.
+  final bool parry;
 }
 
 /// The widget of the screen `fight`.
@@ -427,11 +432,44 @@ class FightPainter extends CustomPainter {
     }
   }
 
+  /// Sparks fly from a parry, and a short star is in their middle.
+  void _sparks(Canvas canvas, Offset m, double since) {
+    final t = since / 0.4, light = 1 - t;
+    for (var i = 0; i < 9; i++) {
+      final a = i * 2.39996 + 0.4, fast = 260 + 260 * ((i * 0.618) % 1);
+      // They slow down on their way.
+      final far = fast * 0.4 * (1 - light * light * light);
+      final d = Offset(math.cos(a), math.sin(a) * 0.8);
+      final p = m + d * far + Offset(0, 60 * t * t);
+      canvas.drawLine(
+        p,
+        p + d * (16 * light + 2),
+        Paint()
+          ..strokeWidth = 3
+          ..color = i.isEven
+              ? Color.fromRGBO(255, 250, 228, 0.85 * light)
+              : Color.fromRGBO(255, 212, 128, 0.8 * light),
+      );
+    }
+    if (since > 0.12) return;
+    final star = 1 - since / 0.12;
+    for (final d in const [Offset(1, 0), Offset(0, 1)]) {
+      canvas.drawLine(
+        m - d * 34 * star,
+        m + d * 34 * star,
+        Paint()
+          ..strokeWidth = 5 * star
+          ..color = Color.fromRGBO(255, 253, 240, 0.7 * star),
+      );
+    }
+  }
+
   /// A few splinters of wood fly from a hit on the shield and fall.
   void _splinters(Canvas canvas, double w) {
     final at = facts.splinters, since = at?.age ?? 1;
     if (at == null || since > 0.4) return;
     final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
+    if (facts.parry) return _sparks(canvas, m, since);
     for (var i = 0; i < 6; i++) {
       final a = i * 2.39996 + 0.7, fast = 190 + 150 * ((i * 0.618) % 1);
       final p = Offset(

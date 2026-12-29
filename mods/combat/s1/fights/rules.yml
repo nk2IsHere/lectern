@@ -60,6 +60,17 @@ jump:
   sound: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_Jesse_foot_jump_stone_04
   land: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land
 
+# The season has one roll, a dive ahead.
+dodge:
+  left: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, from: 0.76, to: 1.24, ends: 1.6}
+  right: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, from: 0.76, to: 1.24, ends: 1.6}
+  sounds: [{any: [Fol_clothMovement_Multi], volume: 0.8}]
+
+parry:
+  sounds:
+    - {any: [Swords/SFX_metal_weapon_ring_short_1, Swords/SFX_metal_weapon_ring_short_2, Swords/SFX_metal_weapon_ring_short_3, Swords/SFX_metal_weapon_ring_short_4, Swords/SFX_metal_weapon_ring_short_5], volume: 1.2}
+    - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
+
 # The shield of the arena in the last episode, which is as large as that of Season Two. Before Episode 5 the story has none
 # for Jesse, so only a place that lists it under `holds` has one.
 shield:

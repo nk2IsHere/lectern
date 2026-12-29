@@ -27,8 +27,16 @@ final fightActions = [
     'guard',
     'Shield or Bow',
     UiInput.mouse(kSecondaryButton),
-    'Raises the shield while you hold it. With the bow in the hand it draws, '
-        'and letting go shoots.',
+    'Raises the shield while you hold it. A press just before a blow parries '
+        'it, with the sword too. With the bow in the hand it draws, and '
+        'letting go shoots.',
+  ),
+  GameAction(
+    'dodge',
+    'Dodge',
+    _k(LogicalKeyboardKey.keyC),
+    'Rolls out of a blow in the direction that you hold, and backward without '
+        'one. It uses stamina.',
   ),
   GameAction(
     'jump',
@@ -60,7 +68,7 @@ final fightActions = [
 /// pad actions.
 const fightPad = {
   'a': 'It jumps in a free fight.',
-  'b': 'It attacks in a free fight.',
+  'b': 'It dodges in a free fight.',
   'x': 'It attacks in a free fight.',
   'lb': 'It changes between sword and bow in a free fight.',
   'rb': 'It changes between sword and bow in a free fight.',

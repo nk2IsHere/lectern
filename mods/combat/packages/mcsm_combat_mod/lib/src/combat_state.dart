@@ -64,8 +64,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// an enemy to the game.
   LuaFunction? _hit, _attack, _reach;
 
-  /// Those that bring another enemy and that go on with the story.
-  LuaFunction? _more, _clear;
+  /// Those that bring another enemy, that go on with the story and that show an
+  /// enemy that stands open.
+  LuaFunction? _more, _clear, _open;
 
   // alloc-cold: once per fight
   /// Begins the fight of [player] with the player's [options], for which the game
@@ -211,23 +212,6 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (c != null) fight?.playOnUpperOf(session, c, foe);
   }
 
-  // alloc-cold: once per parry
-  @override
-  void opens(Foe foe) {
-    final name = foe.values.stumble;
-    if (name.isEmpty) return;
-    final c = session.playChore(
-      name,
-      priority: 300,
-      remap: {'default': foe.agent.name},
-    );
-    if (c == null) return;
-    c
-      ..timeScale = math.min(1, c.length / foe.opened)
-      ..ownSoundVolume = 0;
-    fight?.parts.play(session, c, foe.agent, legs: true);
-  }
-
   // alloc-cold: once per sound
   @override
   void sound(String event, double volume) {
@@ -237,6 +221,24 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per blow
   @override
   void reached(Foe foe) => _tell(_reach, foe);
+
+  // alloc-cold: once per parry and dodge
+  @override
+  void opened(Foe foe) {
+    final name = foe.values.stumble;
+    if (name.isEmpty) return _tell(_open, foe);
+    final c = session.playChore(
+      name,
+      priority: 300,
+      remap: {'default': foe.agent.name},
+    );
+    if (c == null) return;
+    // As long as it is open. The parry has the sounds.
+    c
+      ..timeScale = math.min(1, c.length / foe.opened)
+      ..ownSoundVolume = 0;
+    fight?.parts.play(session, c, foe.agent, legs: true);
+  }
 
   // alloc-cold: once per enemy
   @override
@@ -266,7 +268,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       session.log('ScriptError: Free Combat: fights: $n');
     }
     _notes.clear();
-    _hit = _attack = _reach = _more = _clear = null;
+    _hit = _attack = _reach = _more = _clear = _open = null;
     final t = LuaTable();
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
     fn('Begin', (L) {
@@ -369,7 +371,8 @@ final class CombatState extends GameExtensionState implements FightTells {
       final c = ctx.toController(L.arg(2));
       if (f == null || c == null) return 0;
       c.ownSoundVolume = fight!.values.impact.hurt;
-      f.flinch(c, fight!.values.sword.stop);
+      final stop = fight!.values.sword.stop;
+      f.flinch(c, math.max(stop, math.min(0.8, fight!.openings.left(f))));
       if (L.arg(3) == true) {
         fight!.playOnUpperOf(ctx.session, c, f);
       } else if (f.values.flat) {
@@ -440,6 +443,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     hook('OnReach', (f) => _reach = f);
     hook('OnMore', (f) => _more = f);
     hook('OnClear', (f) => _clear = f);
+    hook('OnOpen', (f) => _open = f);
     ctx.vm.globals.set(combatTable, t);
   }
 
@@ -498,6 +502,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..ref(_reach)
       ..ref(_more)
       ..ref(_clear)
+      ..ref(_open)
       ..boolean(f != null);
     if (f == null) return;
     w
@@ -516,6 +521,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     _reach = r.ref<LuaFunction?>();
     _more = r.ref<LuaFunction?>();
     _clear = r.ref<LuaFunction?>();
+    _open = r.ref<LuaFunction?>();
     if (!r.boolean()) return;
     _name = r.str();
     _isBack = true;

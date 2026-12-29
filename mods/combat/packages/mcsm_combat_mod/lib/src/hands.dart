@@ -22,9 +22,12 @@ final _visible = symbolOfLua('Runtime: Visible');
 
 /// The shield and the bow of a fight's player.
 final class Hands {
-  Hands(this.fight) : shield = ShieldArm(fight.values.shield);
+  Hands(this.fight)
+    : shield = ShieldArm(fight.values.shield),
+      cross = SwordArm(fight.values.parry);
   final Fight fight;
   final ShieldArm shield;
+  final SwordArm cross;
   late final arrows = Arrows(fight);
   ShieldValues get _s => fight.values.shield;
   BowValues get _b => fight.values.bow;
@@ -78,7 +81,9 @@ final class Hands {
   // alloc-cold: once per fight
   void start(GameSession s) {
     final p = fight.player, sk = _skeleton(s);
-    shield.arm.start(s.runtime.engine, sk, p.name, p.scene.name, s.animations);
+    for (final a in [shield.arm, cross.arm]) {
+      a.start(s.runtime.engine, sk, p.name, p.scene.name, s.animations);
+    }
     _measure(sk);
   }
 
@@ -92,6 +97,7 @@ final class Hands {
   void restored(GameSession s) {
     final sk = _skeleton(s);
     shield.arm.measure(sk, s.animations);
+    cross.arm.measure(sk, s.animations);
     _measure(sk);
   }
 
@@ -132,6 +138,7 @@ final class Hands {
   // alloc-cold: once per fight
   void end(GameSession s) {
     shield.arm.stop(0.15);
+    cross.arm.stop(0.15);
     if (fight.attack.swordOf(s) case final w?) _show(s, w, true);
   }
 
@@ -171,6 +178,10 @@ final class Hands {
       _after = 0;
       show(s);
     }
+    if (_shows) {
+      _shows = false;
+      show(s);
+    }
     _raise(dt, c.guard);
     if (bowOut) _draw(s, dt, c.guard || c.attackHeld);
     final up = drawn >= 0 || _after > 0;
@@ -190,14 +201,28 @@ final class Hands {
   }
 
   void _raise(double dt, bool held) {
-    // It lowers for a swing.
-    final up =
-        held && hasShield && !bowOut && _down == 0 && !fight.attack.strikes;
+    // It lowers for a swing and a dodge.
+    final can =
+        !bowOut && _down == 0 && !fight.attack.strikes && !fight.dodge.moves;
+    fight.parry.update(dt, held: held, can: can);
+    final up = held && hasShield && can;
     raised = up
         ? math.min(1, raised + dt / _s.raise)
         : math.max(0, raised - dt / _s.lower);
     if (raised > 0) fight.sprinting = false;
   }
+
+  /// A dodge lets go of the string.
+  void cancel() {
+    if (drawn < 0) return;
+    drawn = -1;
+    _again = _b.again;
+    _waits = true;
+    _shows = true;
+  }
+
+  /// Whether the things in the hands have to change in the next frame.
+  bool _shows = false;
 
   void _draw(GameSession s, double dt, bool held) {
     final f = fight;
@@ -278,14 +303,23 @@ final class Hands {
   /// own and its place.
   void pose(GameSession s) {
     final f = fight, p = f.player;
-    shield.arm.weight = _holds;
-    if (_holds > 0) {
+    // In a dodge the arm goes with the clip.
+    shield.arm.weight = _holds * (1 - f.dodge.share);
+    final crosses = f.parry.share;
+    cross.arm.weight = crosses;
+    if (_holds > 0 || crosses > 0) {
       // The chest as the look sees it. It leans in its stand and in its steps.
       final m = s.runtime.world.jointLocal(p.name, _chestJoint, into: _joint);
       if (m != null) _turn.setMatrix(_joint.storage);
       _chest
         ..setYaw(f.gait.hips - f.gait.trunk)
         ..setProduct(_chest, _turn);
+    }
+    if (crosses > 0) {
+      // alloc: in a parry with the sword only
+      if (f.attack.swordOf(s) case final w?) cross.hold(w, _chest);
+    }
+    if (_holds > 0) {
       final t = raised;
       shield.hold(t * t * (3 - 2 * t), _chest, jolt: _jolt);
       final g = shield.grip..rotate(0, 0, _s.grip - _s.gives * _jolt);
@@ -337,7 +371,13 @@ final class Hands {
   final _turn = Turn();
   late final _tilt = Turn()
     ..set(0, 0, libm.sin(_b.tilt / 2), libm.cos(_b.tilt / 2));
-  double get _jolt => sinceBlock > 0.25 ? 0 : 1 - sinceBlock / 0.25;
+
+  /// How far the shield is back from a blow, or ahead in a parry.
+  double get _jolt {
+    final p = fight.parry.sinceHit;
+    if (p < 0.3) return -1.4 * libm.sin(math.pi * p / 0.3);
+    return sinceBlock > 0.25 ? 0 : 1 - sinceBlock / 0.25;
+  }
 
   /// Whether the shield stops a blow from the way [dx], [dz].
   bool stops(double dx, double dz) {
@@ -372,11 +412,13 @@ final class Hands {
       ..list(_bows, w.ref)
       ..boolean(bowOut)
       ..boolean(_waits)
+      ..boolean(_shows)
       ..int_(blocks)
       ..doubles([raised, _down, sinceBlock, drawn, _again])
       ..doubles([aims, _after, _holds, _stands, _bend])
       ..doubles([_grip.x, _grip.y, _grip.z, _grip.w]);
     shield.arm.snapWrite(w);
+    cross.arm.snapWrite(w);
     arrows.snapWrite(w);
   }
 
@@ -387,6 +429,7 @@ final class Hands {
     r.listInto(_bows, r.ref<GameAgent>);
     bowOut = r.boolean();
     _waits = r.boolean();
+    _shows = r.boolean();
     blocks = r.int_();
     final a = r.doubles(), b = r.doubles(), g = r.doubles();
     _grip.set(g[0], g[1], g[2], g[3]);
@@ -401,6 +444,7 @@ final class Hands {
     _stands = b[3];
     _bend = b[4];
     shield.arm.snapRead(r);
+    cross.arm.snapRead(r);
     arrows.snapRead(r);
   }
 }

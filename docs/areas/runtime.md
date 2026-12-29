@@ -336,6 +336,13 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
     whose stand has one side ahead, as an archer's, has `side_ahead`: its hips keep near to that stand. The session moves
     the time of the mod's clips on as they fade out at the end (`letGo`), else they would stay on the body.
+  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
+    the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
+    to the enemy of the swing. A look by hand ends the pull at once.
+  - A dodge (`Dodge`) is a roll of the game's over the whole body (`BodyLayers.cover`), turned so that its own way fits the
+    keys. A parry (`Parry`) is a guard that goes up shortly before the blow, with the shield or with the sword alone
+    (`SwordArm`). Both open the enemy, whose next hit is a critical one (`Openings`). A blow lands about 0.1 s after its
+    `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that

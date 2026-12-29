@@ -24,7 +24,7 @@
   node: cs_fightSetup
   # The first shield of the season.
   holds: [shield]
-  hints: {fights: [cs_failFightHorde], names: [guard]}
+  hints: {fights: [cs_failFightHorde], names: [guard, parry]}
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   enemies: {ZombieSpawn: {harm: 1}}

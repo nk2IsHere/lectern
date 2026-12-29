@@ -12,7 +12,7 @@ import 'values.dart';
 abstract final class FightKeys {
   static const forward = [0x57, 0x26], back = [0x53, 0x28];
   static const left = [0x41, 0x25], right = [0x44, 0x27];
-  static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20];
+  static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20], dodge = [0x43];
 
   /// The left and the right button of the mouse as held keys.
   static const attack = [1], guard = [2];
@@ -35,6 +35,17 @@ final class FightControls {
   /// Whether the player pressed the jump in this frame.
   bool jump = false;
   bool _jumpHeld = false;
+
+  /// Whether the player pressed the dodge in this frame. With [taps] a second
+  /// press of a way to a side or back soon after the first one counts too.
+  bool dodge = false;
+  bool _dodgeHeld = false;
+  bool taps = false;
+
+  /// The way of the last press for the taps, 1 left, 2 right, 3 back and 0 none,
+  /// and the seconds since it.
+  int _tap = 0, _tapHeld = 0;
+  double _sinceTap = 9;
 
   /// Whether the buttons of the attack and of the shield or the draw are down.
   bool attackHeld = false, guard = false;
@@ -83,9 +94,12 @@ final class FightControls {
       if (keys.contains(FightKeys.slots[i])) slot = i + 1;
     }
     var jumps = down(FightKeys.jump), swap = false, shoots = false;
+    var dodges = down(FightKeys.dodge);
+    final twice = _twice(dt);
     if (s.controls.pad case final pad?) {
       _readPad(pad, look, dt);
       if (pad.pressed(PadState.buttonA)) jumps = true;
+      if (pad.pressed(PadState.buttonB)) dodges = true;
       swap = pad.pressed(PadState.buttonLB) || pad.pressed(PadState.buttonRB);
       // One axis has both triggers, the left one up and the right one down.
       const half = 32767.5;
@@ -99,11 +113,32 @@ final class FightControls {
     _swapHeld = swap;
     jump = jumps && !_jumpHeld;
     _jumpHeld = jumps;
+    dodge = dodges && !_dodgeHeld || twice;
+    _dodgeHeld = dodges;
     final length = math.sqrt(right * right + forward * forward);
     if (length > 1) {
       right /= length;
       forward /= length;
     }
+  }
+
+  /// Whether the player pressed a way of the keys twice.
+  bool _twice(double dt) {
+    _sinceTap = math.min(9, _sinceTap + dt);
+    final now = right < 0
+        ? 1
+        : right > 0
+        ? 2
+        : forward < 0
+        ? 3
+        : 0;
+    if (now == _tapHeld) return false;
+    _tapHeld = now;
+    if (now == 0) return false;
+    final again = now == _tap && _sinceTap < 0.28;
+    _tap = again ? 0 : now;
+    _sinceTap = 0;
+    return again && taps;
   }
 
   void _readPad(PadState pad, LookValues look, double dt) {
@@ -145,6 +180,10 @@ final class FightControls {
       ..f64(_stickRight)
       ..f64(_stickDown)
       ..boolean(byPad)
+      ..f64(_sinceTap)
+      ..int_(_tap)
+      ..int_(_tapHeld)
+      ..boolean(_dodgeHeld)
       ..boolean(_jumpHeld)
       ..boolean(_swapHeld)
       ..boolean(_triggerHeld);
@@ -155,6 +194,10 @@ final class FightControls {
     _stickRight = r.f64();
     _stickDown = r.f64();
     byPad = r.boolean();
+    _sinceTap = r.f64();
+    _tap = r.int_();
+    _tapHeld = r.int_();
+    _dodgeHeld = r.boolean();
     _jumpHeld = r.boolean();
     _swapHeld = r.boolean();
     _triggerHeld = r.boolean();

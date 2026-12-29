@@ -8,6 +8,7 @@ final class FightOptions {
     this.difficulty = 'normal',
     this.camera = 'light',
     this.signs = true,
+    this.taps = false,
   });
 
   // alloc-cold: once per fight
@@ -22,11 +23,16 @@ final class FightOptions {
       difficulty: text('difficulty', 'normal'),
       camera: text('camera', 'light'),
       signs: options.get('signs') != false,
+      taps: options.get('taps') == true,
     );
   }
 
-  factory FightOptions.snapMake(SnapReader r) =>
-      FightOptions(difficulty: r.str(), camera: r.str(), signs: r.boolean());
+  factory FightOptions.snapMake(SnapReader r) => FightOptions(
+    difficulty: r.str(),
+    camera: r.str(),
+    signs: r.boolean(),
+    taps: r.boolean(),
+  );
 
   /// The names of the difficulty and of the strength of the camera's pull, in
   /// small letters.
@@ -35,8 +41,12 @@ final class FightOptions {
   /// Whether the player wants the signs of an attack.
   final bool signs;
 
+  /// Whether a way that is pressed twice dodges.
+  final bool taps;
+
   void snapWrite(SnapWriter w) => w
     ..str(difficulty)
     ..str(camera)
-    ..boolean(signs);
+    ..boolean(signs)
+    ..boolean(taps);
 }
