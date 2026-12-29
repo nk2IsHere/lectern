@@ -77,6 +77,7 @@ final class Stage {
     if (sharp) set.setLocal(_blur, 'bool', false);
     for (final a in view.scene.agents) {
       if (!values.hides.any(a.nameLower.startsWith)) continue;
+      if (own.contains(a.name)) continue;
       _away.add(a);
       _shown.add(false);
     }

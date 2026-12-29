@@ -22,6 +22,7 @@ import 'enemies.dart';
 import 'feet.dart';
 import 'fight_camera.dart';
 import 'foe.dart';
+import 'friends.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'hands.dart';
@@ -78,6 +79,10 @@ abstract interface class FightTells {
   void bursts(Foe foe);
   void blasted(Foe foe, double harm);
 
+  /// A friend of the player hits an enemy with [harm] in whole swings. The hit
+  /// [stops] its attack.
+  void strikes(Foe foe, double harm, {required bool stops});
+
   /// All the enemies that came beside those of the story are dead, or as many as
   /// the goal of the place asks for.
   void cleared();
@@ -126,6 +131,7 @@ final class Fight {
       ],
     );
     controls.taps = options.taps;
+    friends = Friends(this, values.friends, _seed ^ 0x3c6ef372);
   }
 
   final FightValues values;
@@ -172,6 +178,9 @@ final class Fight {
   }
 
   /// Those who are with the player and do not fight.
+  /// The friends who fight along.
+  late final Friends friends;
+
   late final beside = [
     for (final (i, b) in values.beside.indexed) Beside(this, b, _seed + i + 1),
   ];
@@ -313,6 +322,7 @@ final class Fight {
       view.name,
       camera.carrier.name,
       for (final b in beside) b.values.agent,
+      for (final f in friends.all) f.values.agent,
     ]);
     veils.begin(player, values.space.thin);
     effects.begin(s, player);
@@ -320,6 +330,7 @@ final class Fight {
     for (final b in beside) {
       b.begin(s);
     }
+    friends.begin(s);
     _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     final had = _number(s, _health, 0);
@@ -408,6 +419,7 @@ final class Fight {
     for (final b in beside) {
       b.end(s);
     }
+    friends.end(s);
     controls.travel.release(s);
     veils.end(s);
     stage.end(s, view);
@@ -477,6 +489,7 @@ final class Fight {
     for (var i = 0; i < beside.length; i++) {
       beside[i].update(s, dt);
     }
+    friends.update(s, dt);
     hands.arrows.update(dt);
     camera.update(s, dt);
     veils.update(s, dt, this);
@@ -527,6 +540,7 @@ final class Fight {
     for (final b in beside) {
       b.restored(s);
     }
+    friends.restored(s);
     hands.restored(s);
     parts.again(s);
     effects.find(player);
@@ -740,6 +754,7 @@ final class Fight {
     for (final b in beside) {
       b.snapWrite(w);
     }
+    friends.snapWrite(w);
     parts.snapWrite(w);
     push.snapWrite(w);
     stamina.snapWrite(w);
@@ -804,6 +819,7 @@ final class Fight {
     for (final b in beside) {
       b.snapRead(r);
     }
+    friends.snapRead(r);
     parts.snapRead(r);
     push.snapRead(r);
     stamina.snapRead(r);

@@ -1,0 +1,605 @@
+// A friend who fights with the player. One stands in a ring of enemies and calls
+// for help. When nobody of the ring is left the friend is free and fights along.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'body.dart';
+import 'dice.dart';
+import 'feet.dart';
+import 'fight.dart';
+import 'foe.dart';
+import 'friend_values.dart';
+import 'friends.dart';
+import 'gait.dart';
+import 'impact.dart' show SoundPick;
+import 'shown.dart';
+import 'target.dart';
+
+/// What a friend is about.
+enum FriendState { needs, thanks, fights, down }
+
+/// One friend of [fight].
+final class Friend extends Target {
+  Friend(this.fight, this.friends, this.values, this.way, int seed)
+    : gait = Gait(way.steps),
+      _dice = Dice(seed),
+      super(fight.enemies.view) {
+    body = BodyLayers(gait, covers: way.covers);
+    if (values.ring == 0) state = FriendState.fights;
+  }
+  final Fight fight;
+  final Friends friends;
+  final FriendValues values;
+  final FriendWay way;
+  final Gait gait;
+  final Dice _dice;
+  late final BodyLayers body;
+
+  /// The agent, or null while it is not in the scene, and the things that it
+  /// holds.
+  GameAgent? agent;
+  final _things = <GameAgent>[];
+
+  /// Whether the game hides it, and the place where the game had it.
+  bool _hidden = false;
+  final _was = Float64List(7);
+
+  final feet = Feet();
+  double get x => feet.x;
+  double get z => feet.z;
+
+  FriendState state = FriendState.needs;
+
+  /// The seconds in this state.
+  double since = 0;
+
+  /// The enemies around it who keep it, until all of them are dead.
+  final ring = <Foe>[];
+  bool _ringed = false;
+
+  /// The blows that it can still take, and the seconds without harm.
+  late double health = friends.values.health;
+  double _noHarm = 2.5;
+
+  /// The enemy that it fights now.
+  Foe? goal;
+
+  /// The clip that plays on the whole body as its index in the covers, or -1, its
+  /// time, its speed, the time at which it begins to end, its share of the pose
+  /// and whether its blow is over.
+  int _act = -1;
+  double _time = 0, _rate = 1, _ends = 0, _share = 0;
+  bool _struck = false;
+
+  /// The seconds until the next blow, until it thinks of another way, and until
+  /// the next call.
+  double _rest = 1, _think = 0, _calls = 2;
+
+  /// Whether it stops the blow that comes now.
+  bool _guards = false;
+
+  double _vx = 0, _vz = 0, _yaw = 0, _dx = 0, _dz = 0;
+
+  int get _blows => way.blows.length;
+  bool get isBusy => _act >= 0;
+  bool does(FriendAct a) => _act == _blows + a.index;
+
+  /// Whether it is on its feet and can be fought.
+  bool get isUp => agent != null && state != FriendState.down;
+
+  @override
+  bool get mayBeHit => isUp && _noHarm <= 0;
+
+  @override
+  double get every => friends.values.every;
+
+  // alloc-cold: once per fight
+  void begin(GameSession s) {
+    final name = values.agent.toLowerCase();
+    for (final a in fight.player.scene.agents) {
+      if (a.nameLower == name) agent = a;
+      if (values.holds.contains(a.nameLower)) _things.add(a);
+    }
+    final a = agent;
+    if (a == null) return;
+    a.worldInto(_was, 0);
+    _hidden = !isShown(s, a);
+    final [hx, hz] = values.at;
+    fight.ground.nearest(hx, fight.y, hz, _at);
+    feet.place(hx, _at[1].isFinite ? _at[1] : fight.y, hz);
+    _yaw = libm.atan2(fight.x - hx, fight.z - hz);
+    gait.stand(_yaw);
+    _rest = _dice.between(0.5, 1.5);
+    _calls = _dice.between(1.5, 3);
+    final e = s.runtime.engine;
+    for (final m in body.start(e, a.name, a.scene.name, s.animations)) {
+      s.log('Free Combat: the game has no clip $m');
+    }
+    _show(s, a);
+    _tell();
+    _write(a);
+  }
+
+  final _at = Float64List(7);
+
+  void _show(GameSession s, GameAgent a) {
+    if (!isShown(s, a)) {
+      _hidden = true;
+      show(s, a, true);
+    }
+    for (var i = 0; i < _things.length; i++) {
+      if (!isShown(s, _things[i])) show(s, _things[i], true);
+    }
+  }
+
+  // alloc-cold: once per fight
+  /// Gives it back to the game, where the game had it.
+  void end(GameSession s) {
+    body.stop();
+    final a = agent, p = _was;
+    agent = null;
+    // The next scene can have it already, on a thing of its own.
+    if (a == null || !a.alive || a.parent != null) return;
+    a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
+    if (_hidden) show(s, a, false);
+  }
+
+  // alloc-cold: once per restore
+  void restored(GameSession s) {
+    if (agent case final a?) {
+      body.restored(s.runtime.engine, a.name, s.animations);
+    }
+  }
+
+  /// Goes on by [dt] seconds, after the enemies.
+  void update(GameSession s, double dt) {
+    final a = agent;
+    if (a == null || !a.alive) return;
+    _show(s, a);
+    since += dt;
+    _noHarm = math.max(0, _noHarm - dt);
+    _rest = math.max(0, _rest - dt);
+    _calls -= dt;
+    if (state == FriendState.needs) _lookAround();
+    _goOnState(s);
+    _choose();
+    _goOnClip(s, dt);
+    _step(dt);
+    body.apply();
+    _tell();
+    _write(a);
+  }
+
+  /// Tells its enemies where it is.
+  void _tell() => view
+    ..x = x
+    ..y = feet.y
+    ..z = z
+    ..look = gait.trunk
+    ..busyWith = isBusy && _act < _blows ? goal : null;
+
+  void _goOnState(GameSession s) {
+    final k = friends.values;
+    switch (state) {
+      case FriendState.needs:
+        if (_ringed && ring.isEmpty) {
+          _to(FriendState.thanks);
+          _play(FriendAct.thanks);
+          friends.say(s, this, 'thanks', now: true);
+        } else if (_calls <= 0 && !isBusy && _left > 0.8) {
+          _calls = _dice.between(9, 14);
+          friends.say(s, this, 'call');
+          _play(FriendAct.calls);
+        }
+      case FriendState.thanks:
+        if (since < 1.2 || isBusy) return;
+        _to(FriendState.fights);
+        health = k.health;
+      case FriendState.fights:
+        if (since < k.heals) return;
+        since = 0;
+        health = math.min(k.health, health + 1);
+      case FriendState.down:
+        if (since > k.down && !does(FriendAct.rises)) {
+          if (since < k.down + 0.3) _play(FriendAct.rises);
+          if (isBusy) return;
+          _to(FriendState.fights);
+          health = k.health;
+          _noHarm = 2;
+        }
+    }
+  }
+
+  void _to(FriendState next) {
+    state = next;
+    since = 0;
+  }
+
+  // alloc-cold: some frames of a fight
+  /// Takes those nearest to it into the ring, as soon as the enemies of the story
+  /// are there.
+  void _lookAround() {
+    if (!_ringed) {
+      final all = [
+        for (final o in fight.foes)
+          if (o.alive && o.attacks && o.target == null) o,
+      ];
+      if (since < 0.3 || all.length < values.ring) return;
+      double way(Foe o) => _long(o.x - x, o.z - z);
+      all.sort((a, b) => way(a).compareTo(way(b)));
+      for (final o in all.take(values.ring)) {
+        ring.add(o);
+        fight.enemies.turnTo(o, this);
+      }
+      _ringed = true;
+    }
+    for (var i = ring.length - 1; i >= 0; i--) {
+      if (!ring[i].alive) ring.removeAt(i);
+    }
+  }
+
+  /// The seconds until a blow at it can land, or 9 without one.
+  double get _left {
+    var out = 9.0;
+    for (var i = 0; i < fight.foes.length; i++) {
+      final o = fight.foes[i];
+      if (!o.alive || !identical(o.target, this) || o.striking < 0) continue;
+      final to = o.landsIn;
+      if (to >= 0) out = math.min(out, to);
+    }
+    return out;
+  }
+
+  static double _long(double x, double z) => math.sqrt(x * x + z * z);
+
+  /// Finds the enemy that it fights, and begins a blow or a guard.
+  void _choose() {
+    if (goal case final g? when !g.alive) goal = null;
+    if (!isUp || state == FriendState.thanks) return;
+    if (!isBusy || _act < _blows && _struck) _guard();
+    if (isBusy) return;
+    _pick();
+    final o = goal;
+    if (o == null || _rest > 0 || o.noHarm > 0) return;
+    final dx = o.x - x, dz = o.z - z;
+    if (_long(dx, dz) > way.far + 0.2) return;
+    if (wrapAngle(libm.atan2(dx, dz) - gait.trunk).abs() > 0.6) return;
+    _swing((_dice.roll() * _blows).floor());
+  }
+
+  void _pick() {
+    var best = double.infinity;
+    Foe? next;
+    final f = fight, needs = state == FriendState.needs;
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i];
+      if (!o.alive || !o.attacks) continue;
+      final own = identical(o.target, this);
+      if (needs && !own) continue;
+      var bad = _long(o.x - x, o.z - z);
+      if (!needs && bad > friends.values.sees) continue;
+      if (own) bad -= 2;
+      if (identical(o, goal)) bad -= 1;
+      // One that the player fights is the player's.
+      if (identical(o, f.attack.busyWith)) bad += 8;
+      if (!own && o.fromPlayer < friends.values.room) bad += 6;
+      if (friends.isTaken(this, o)) bad += 4;
+      if (bad >= best) continue;
+      best = bad;
+      next = o;
+    }
+    goal = next;
+  }
+
+  /// Raises the guard before a blow lands, or does not.
+  void _guard() {
+    if (_left > 0.35) {
+      _guards = _dice.roll() < way.guards;
+      return;
+    }
+    if (_guards) _play(FriendAct.guard);
+    _guards = false;
+  }
+
+  void _start(int i, double from, double rate, double ends) {
+    _act = i;
+    _time = from;
+    _rate = rate;
+    _ends = ends;
+    _struck = false;
+  }
+
+  void _swing(int i) {
+    final b = way.blows[i];
+    _start(i, b.begin, b.rate, b.ends);
+    _rest = _dice.between(way.from, way.to);
+    if (_dice.roll() < 0.6) _sound(values.attack);
+    fight.impact.says(fight.values.impact.swish, 0.7 * _loud);
+  }
+
+  void _play(FriendAct a) {
+    final i = _blows + a.index, c = way.acts[a.index];
+    if (c.clip.isEmpty) return;
+    // One who fell lies there until it gets up.
+    final last = body.coverLength(i) - 0.2;
+    final ends = a == FriendAct.falls ? double.infinity : last;
+    _start(i, c.begin, c.rate, math.min(c.ends, ends));
+  }
+
+  /// How loud it is where the player is.
+  double get _loud => math.max(0.25, 1 - _long(fight.x - x, fight.z - z) / 22);
+
+  void _sound(List<SoundPick> all) => fight.impact.says(all, _loud);
+
+  /// Goes on with the clip of the whole body.
+  void _goOnClip(GameSession s, double dt) {
+    if (_act < 0) {
+      _share = 0;
+      return;
+    }
+    _time = math.min(_time + dt * _rate, body.coverLength(_act));
+    if (_act < _blows && !_struck) {
+      final b = way.blows[_act];
+      if (_time >= b.at) {
+        _struck = true;
+        _strikes(s, b);
+      }
+    }
+    final over = _time >= _ends;
+    _share = clampDouble(_share + (over ? -dt / 0.16 : dt / 0.08), 0, 1);
+    body.cover(_act, _time, _share, 0);
+    if (over && _share == 0) _act = -1;
+  }
+
+  /// The blow [b] hits those before it.
+  void _strikes(GameSession s, FriendBlow b) {
+    var left = b.most;
+    if (goal case final o? when o.alive && _reaches(o, b)) {
+      _hit(s, o, b);
+      left--;
+    }
+    for (var i = 0; i < fight.foes.length && left > 0; i++) {
+      final o = fight.foes[i];
+      if (!o.alive || identical(o, goal) || !_reaches(o, b)) continue;
+      _hit(s, o, b);
+      left--;
+    }
+  }
+
+  bool _reaches(Foe o, FriendBlow b) {
+    final dx = o.x - x, dz = o.z - z;
+    if (_long(dx, dz) > b.reach || o.noHarm > 0) return false;
+    return wrapAngle(libm.atan2(dx, dz) - gait.trunk).abs() < b.wide;
+  }
+
+  // alloc-cold: once per hit
+  void _hit(GameSession s, Foe o, FriendBlow b) {
+    final f = fight, k = f.values.sword;
+    final dx = o.x - x, dz = o.z - z, d = math.max(1e-3, _long(dx, dz));
+    if (o.armour case final a? when a.isWhole) {
+      o.push.start(dx / d, dz / d, a.values.push, 0.2, 0);
+      return;
+    }
+    final stops = o.hit(dx / d, dz / d, b.push, k, stops: true, flies: false);
+    f.impact
+      ..says(f.values.impact.hit, 0.8 * _loud)
+      ..says(o.values.struck, 0.8 * _loud);
+    // One in need only holds them off, and the most of the dead are the player's.
+    if (state != FriendState.fights || !friends.mayKill) return;
+    f.tells.strikes(o, b.harm, stops: stops);
+    if (!friends.isDead(s, o)) return;
+    friends.kills++;
+    if (_dice.roll() < 0.5) friends.say(s, this, 'fights');
+  }
+
+  @override
+  void reached(Foe o) {
+    if (_noHarm > 0 || !isUp) return;
+    final dx = x - o.x, dz = z - o.z, d = math.max(1e-3, _long(dx, dz));
+    _noHarm = 0.6;
+    if (does(FriendAct.guard)) {
+      o.repel(-dx / d, -dz / d, 0.7, 0.5);
+      fight.impact.says(fight.values.parry.sounds, 0.6 * _loud);
+      _rest = math.min(_rest, 0.25);
+      return;
+    }
+    _sound(values.hurt);
+    _vx += dx / d * 3;
+    _vz += dz / d * 3;
+    if (state == FriendState.fights) {
+      health--;
+      since = 0;
+    }
+    if (health > 0) return _play(FriendAct.hurt);
+    _to(FriendState.down);
+    _play(FriendAct.falls);
+    friends.leaves(this);
+  }
+
+  /// Moves it by its own steps.
+  void _step(double dt) {
+    final k = way.steps, f = fight;
+    _think -= dt;
+    if (_think <= 0) {
+      _think = 0.15;
+      _travels() ? _comes() : _findWay();
+    }
+    final o = goal, stays = isBusy || !isUp || state == FriendState.thanks;
+    final far = o == null
+        ? _long(f.x - x, f.z - z) - friends.values.near
+        : _long(o.x - x, o.z - z) - way.far;
+    final goes = !stays && (_dx != 0 || _dz != 0);
+    // It runs to a far enemy and steps around a near one.
+    final speed = !goes ? 0.0 : (far > 1.5 ? k.walk : k.back * 0.9);
+    final share = easeShare(dt, goes ? k.start : k.stop);
+    _vx += (_dx * speed - _vx) * share;
+    _vz += (_dz * speed - _vz) * share;
+    if (_vx * _vx + _vz * _vz < 1e-3) _vx = _vz = 0;
+    final fromX = x, fromZ = z;
+    feet.move(f.ground, _vx * dt, _vz * dt, dt);
+    if (!feet.free) _think = 0;
+    _vx = (x - fromX) / dt;
+    _vz = (z - fromZ) / dt;
+    if (isUp) {
+      final double look;
+      if (goes && far > (o == null ? 0 : 3)) {
+        look = libm.atan2(_dx, _dz);
+      } else if (state == FriendState.thanks || o == null) {
+        look = libm.atan2(f.x - x, f.z - z);
+      } else {
+        look = libm.atan2(o.x - x, o.z - z);
+      }
+      final turned = wrapAngle(look - _yaw);
+      _yaw = wrapAngle(_yaw + clampDouble(turned, -_turns * dt, _turns * dt));
+    }
+    gait.update(dt, _vx, _vz, _yaw, _yaw, wants: speed);
+  }
+
+  static const _turns = 6.0;
+
+  /// Whether it goes to the player, as it has nobody to fight.
+  bool _travels() =>
+      goal == null &&
+      state == FriendState.fights &&
+      _long(fight.x - x, fight.z - z) > friends.values.near;
+
+  /// Takes the way of the ground to the player.
+  void _comes() {
+    fight.ground.way(x, feet.y, z, _at);
+    _dx = _at[0];
+    _dz = _at[1];
+  }
+
+  /// Chooses the best of some ways, one of which is to stay.
+  void _findWay() {
+    const step = 0.7;
+    var best = _bad(x, z) - 0.12;
+    final hadX = _dx, hadZ = _dz;
+    _dx = _dz = 0;
+    for (var i = 0; i < 16; i++) {
+      final a = i * math.pi / 8, dx = libm.sin(a), dz = libm.cos(a);
+      if (!fight.ground.step(x, feet.y, z, dx * step, dz * step, _at)) continue;
+      // It does not turn back without a reason.
+      final bad =
+          _bad(x + dx * step, z + dz * step) - (dx * hadX + dz * hadZ) * 0.1;
+      if (bad >= best) continue;
+      best = bad;
+      _dx = dx;
+      _dz = dz;
+    }
+  }
+
+  /// How bad the place [px], [pz] is for it.
+  double _bad(double px, double pz) {
+    final f = fight, k = friends.values, limits = f.values.place.limits;
+    var bad = 0.0;
+    if (goal case final o?) {
+      final d = _long(o.x - px, o.z - pz);
+      bad += math.max(0, d - (way.near + way.far) / 2);
+      bad += 2 * math.max(0, way.near - d);
+    }
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i];
+      if (o.alive) bad += 2 * math.max(0, 1.1 - _long(o.x - px, o.z - pz));
+    }
+    if (state == FriendState.needs) {
+      final home = _long(values.at[0] - px, values.at[1] - pz);
+      bad += 2 * math.max(0, home - 0.9);
+    }
+    bad += 3 * math.max(0, k.room - _long(f.x - px, f.z - pz));
+    bad += _before(px, pz) + friends.crowds(this, px, pz);
+    if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
+    return bad;
+  }
+
+  /// How far the place [px], [pz] is in the view of the player, between the camera
+  /// and a place some metres before the player.
+  double _before(double px, double pz) {
+    final c = fight.follow;
+    final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
+    final dx = px - c.x, dz = pz - c.z, ahead = dx * sn + dz * cs;
+    if (ahead < -0.5 || ahead > c.away + 4) return 0;
+    return 2 * math.max(0, 1 - (dx * cs - dz * sn).abs());
+  }
+
+  void _write(GameAgent a) {
+    final b = body, to = b.yaw, h = to / 2;
+    final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
+    a.placeWorld(
+      x - sx * cs - sz * sn,
+      feet.shown,
+      z + sx * sn - sz * cs,
+      0,
+      libm.sin(h),
+      0,
+      libm.cos(h),
+    );
+  }
+
+  @override
+  void snapWrite(SnapWriter w) {
+    super.snapWrite(w);
+    int of(Foe? o) => o == null ? -1 : fight.foes.indexOf(o);
+    w
+      ..ref(agent)
+      ..list(_things, w.ref)
+      ..boolean(_hidden)
+      ..doubles(_was)
+      ..uint(state.index)
+      ..list(ring, (o) => w.int_(of(o)))
+      ..boolean(_ringed)
+      ..boolean(_struck)
+      ..boolean(_guards)
+      ..int_(of(goal))
+      ..int_(_act)
+      ..doubles([since, health, _noHarm, _time, _rate, _ends, _share])
+      ..doubles([_rest, _think, _calls, _vx, _vz, _yaw, _dx, _dz]);
+    _dice.snapWrite(w);
+    feet.snapWrite(w);
+    gait.snapWrite(w);
+    body.snapWrite(w);
+  }
+
+  /// Reads after the enemies of the fight.
+  @override
+  void snapRead(SnapReader r) {
+    super.snapRead(r);
+    Foe? at(int i) => i < 0 ? null : fight.foes[i];
+    agent = r.ref<GameAgent?>();
+    r.listInto(_things, r.ref<GameAgent>);
+    _hidden = r.boolean();
+    _was.setAll(0, r.doubles());
+    state = FriendState.values[r.uint()];
+    r.listInto(ring, () => at(r.int_())!);
+    _ringed = r.boolean();
+    _struck = r.boolean();
+    _guards = r.boolean();
+    goal = at(r.int_());
+    _act = r.int_();
+    final d = r.doubles(), e = r.doubles();
+    since = d[0];
+    health = d[1];
+    _noHarm = d[2];
+    _time = d[3];
+    _rate = d[4];
+    _ends = d[5];
+    _share = d[6];
+    _rest = e[0];
+    _think = e[1];
+    _calls = e[2];
+    _vx = e[3];
+    _vz = e[4];
+    _yaw = e[5];
+    _dx = e[6];
+    _dz = e[7];
+    _dice.snapRead(r);
+    feet.snapRead(r);
+    gait.snapRead(r);
+    body.snapRead(r);
+  }
+}

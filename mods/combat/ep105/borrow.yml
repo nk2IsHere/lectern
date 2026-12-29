@@ -31,3 +31,70 @@
     - animations/skM1_jesse/skM1_minecraftGMStandAction_jumpBack.glb
     - animations/skM1_jesse/skM1_minecraftGMStandAction_jumpBack.json
   reason: The dodge back.
+- from: ep101
+  files:
+    - json/landb/env_townfairdestroyed_english.landb.json
+    - json/landb/env_wildernesstile_english.landb.json
+    - audio/voice/367120832.mp3
+    - animations/skM1_petra/367120832.glb
+    - animations/skM1_petra/367120832.json
+    - audio/voice/367120847.mp3
+    - animations/skM1_petra/367120847.glb
+    - animations/skM1_petra/367120847.json
+    - audio/voice/367120848.mp3
+    - animations/skM1_petra/367120848.glb
+    - animations/skM1_petra/367120848.json
+    - audio/voice/367133400.mp3
+    - animations/skM1_petra/367133400.glb
+    - animations/skM1_petra/367133400.json
+  reason: What Petra says in the fight, with the movements of the mouth.
+- from: ep104
+  files:
+    - json/landb/env_farlandsswamp_english.landb.json
+    - audio/voice/367285675.mp3
+    - animations/skM1_petra/367285675.glb
+    - animations/skM1_petra/367285675.json
+    - audio/voice/367285668.mp3
+    - animations/skM1_petra/367285668.glb
+    - animations/skM1_petra/367285668.json
+  reason: What Petra says in the fight, with the movements of the mouth.
+- from: ep104
+  files:
+    - json/landb/env_sorenvalley104_end_english.landb.json
+    - audio/voice/367363783.mp3
+    - animations/skM1_axel/367363783.glb
+    - animations/skM1_axel/367363783.json
+  reason: What Axel says in the fight, with the movements of the mouth.
+- from: ep103
+  files:
+    - json/landb/env_sorenportalroom_english.landb.json
+    - audio/voice/367218478.mp3
+    - animations/skM1_axel/367218478.glb
+    - animations/skM1_axel/367218478.json
+    - audio/voice/367218649.mp3
+    - animations/skM1_axel/367218649.glb
+    - animations/skM1_axel/367218649.json
+  reason: What Axel says in the fight, with the movements of the mouth.
+- from: ep101
+  files:
+    - json/landb/env_townfairhall_english.landb.json
+    - json/landb/env_templehubinterior_english.landb.json
+    - audio/voice/367095920.mp3
+    - animations/skM1_olivia/367095920.glb
+    - animations/skM1_olivia/367095920.json
+    - audio/voice/367064061.mp3
+    - animations/skM1_olivia/367064061.glb
+    - animations/skM1_olivia/367064061.json
+  reason: What Olivia says in the fight, with the movements of the mouth.
+- from: ep104
+  files:
+    - json/landb/env_sorencourtyard104destroyed_english.landb.json
+    - audio/voice/367323046.mp3
+    - animations/skM1_olivia/367323046.glb
+    - animations/skM1_olivia/367323046.json
+  reason: What Olivia says in the fight, with the movements of the mouth.
+- from: ep108
+  files:
+    - animations/skM1_petra/skM1_mineCraftGMHoldSwordOpen_blockB.glb
+    - animations/skM1_petra/skM1_mineCraftGMHoldSwordOpen_blockB.json
+  reason: The guard of a friend with a sword.
