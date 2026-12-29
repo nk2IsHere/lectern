@@ -466,6 +466,7 @@ class LookLayers {
           ..remove('like')
           ..remove('while')
           ..remove('within')
+          ..remove('fight')
           ..remove('camera')
           ..remove('at')
           ..remove('toward'));

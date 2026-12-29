@@ -94,6 +94,17 @@ adv_a/3: {camera: cam, at: [40, 0, 0], toward: [0, 0, 1], fog: {density: 8}}
     expect(LookShots.caseOf(cases, [], null), isNull);
   });
 
+  test('a case of a fight holds in a free fight alone', () {
+    String text(String file) =>
+        'adv_a: {mood: m}\n'
+        'adv_a/fight: {fight: true, fog: {density: 1}}\n'
+        'adv_a/yard: {within: [-10, 0, 10, 20], fog: {density: 1}}\n';
+    final cases = LookLayers.casesOf(text, 'adv_a');
+    const at = [0.0, 5.0, 10.0];
+    expect(LookShots.caseOf(cases, [], at, fight: true), 'adv_a/fight');
+    expect(LookShots.caseOf(cases, [], at), 'adv_a/yard');
+  });
+
   test('a case that shows another place has the values of that place', () {
     String read(String file) => switch (file) {
       'scenes.yml' =>

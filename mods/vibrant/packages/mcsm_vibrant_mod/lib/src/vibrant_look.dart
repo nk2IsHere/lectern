@@ -168,12 +168,20 @@ class VibrantPasses extends FrameLookPasses {
   var _shots = const <String, ShotStart>{};
   var _cases = const <String, LookCase>{};
 
+  /// Whether the camera of the last frame was that of a free fight.
+  bool _fight = false;
+
   @override
   void beforeFrame(String scene, CameraState camera, FrameSource source) {
     // alloc: once per scene
     final watch = _watches[scene] ??= ShotWatch();
-    final cut = watch.nextOf(scene, camera.game ?? camera);
-    if (cut || scene != _shotsOf) _findShot(scene, watch, source);
+    final own = camera.game ?? camera;
+    final cut = watch.nextOf(scene, own);
+    // A fight can begin and end within a shot.
+    final fight = keyFloat(own.keys, LookCase.fightKey, 0) > 0;
+    final turned = fight != _fight;
+    _fight = fight;
+    if (cut || turned || scene != _shotsOf) _findShot(scene, watch, source);
   }
 
   // alloc-cold: a cut, another scene or a change of an option.
@@ -198,7 +206,12 @@ class VibrantPasses extends FrameLookPasses {
         ? null
         : LookShots.find(_shots, start.camera, [...start.at, ...start.toward]);
     if (_cases.isNotEmpty) {
-      shot ??= LookShots.caseOf(_cases, source.agents, start?.at);
+      shot ??= LookShots.caseOf(
+        _cases,
+        source.agents,
+        start?.at,
+        fight: _fight,
+      );
     }
     LookShots.shown = shot;
     if (shot == _shot) return;
