@@ -53,9 +53,12 @@ void main() {
     }
     final o = comes(g, 'ArmouredZombie', 4), a = o.armour!;
     expect(f.foes, hasLength(greaterThan(20)));
-    final suit = o.agent.children.singleWhere(
-      (c) => c.name.startsWith('freeCombat_suit'),
-    );
+    final parts = [
+      for (final c in o.agent.children)
+        if (c.name.startsWith('freeCombat_suit')) c,
+    ]..sort((p, q) => p.name.length - q.name.length);
+    expect(parts, hasLength(2));
+    final [suit, helmet] = parts;
     expect(a.isWhole, isTrue);
     expect(isShown(g, suit), isTrue);
     expect(
@@ -67,7 +70,6 @@ void main() {
     );
     for (final (m, on) in [
       ('skM1_jesse_torso', true),
-      ('skM1_jesse_helmetIvor', true),
       ('skM1_jesse_head', false),
       ('skM1_jesse_armLeft', false),
     ]) {
@@ -75,6 +77,17 @@ void main() {
     }
     expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isFalse);
     expect(meshShown(g, o.agent, 'skM1_zombie_head'), isTrue);
+
+    // The model of this episode has no helmet, which is a thing on the head. Its
+    // mesh is around the head of the model, 1.5 to 2 units over the ground.
+    expect(isShown(g, helmet), isTrue);
+    final mesh = g.propsOf(helmet).get(symbolOfLua('D3D Mesh'))!.value;
+    expect('$mesh', contains('skM1_jesse_helmetIvor'));
+    final (at, turn) = helmet.world;
+    final middle = turn.rotate(const Vec(0, 1.79, 0));
+    expect(at.x + middle.x, closeTo(o.x, 0.25));
+    expect(at.y + middle.y, closeTo(o.y + 1.75, 0.15));
+    expect(at.z + middle.z, closeTo(o.z, 0.25));
 
     /// One whole swing at it, in a jump or not.
     void swing({bool jump = false}) {
@@ -105,7 +118,7 @@ void main() {
     expect(f.criticals, 1);
     expect((o.alive, a.isWhole), (true, false));
     expect(o.health, lessThan(4));
-    expect(isShown(g, suit), isFalse);
+    expect(isShown(g, suit) || isShown(g, helmet), isFalse);
     expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isTrue);
     final shards = [
       for (final p in f.player.scene.agents)

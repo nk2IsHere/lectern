@@ -391,18 +391,20 @@ return function(game)
     return copy
   end
 
-  -- The armour of an enemy is a copy of Jesse that shows some meshes alone, in the pose of the enemy.
+  -- The armour of an enemy is a copy of Jesse that shows some meshes alone, in the pose of the enemy. Not every episode has
+  -- all of them in Jesse's model. One that it lacks, such as the helmet, is a thing on the head.
   local kMeshes, kShares = "D3D Mesh List", "Render Share Skeleton With Agent"
   local function dress(enemy, own)
     local shows, texture = FreeCombat.Suit(own)
     if not shows then
       return
     end
-    local suit = enemy.freeCombatSuit
-    if not suit then
+    local suits = enemy.freeCombatSuit
+    if not suits then
       count = count + 1
-      suit = AgentDuplicate("freeCombat_suit_" .. count, mine, false, false, false, true)
-      enemy.freeCombatSuit = suit
+      local suit = AgentDuplicate("freeCombat_suit_" .. count, mine, false, false, false, true)
+      suits = { suit }
+      enemy.freeCombatSuit = suits
       table.insert(things, suit)
       local wanted = {}
       for _, name in ipairs(shows) do
@@ -410,7 +412,9 @@ return function(game)
       end
       for _, mesh in ipairs(ContainerToTable(mine.mProps[kMeshes])) do
         local name = string.gsub(ResourceGetName(mesh), "%.d3dmesh$", "")
-        AgentSetProperty(suit, "Mesh " .. name .. " - Visible", wanted[string.lower(name)] == true)
+        local low = string.lower(name)
+        AgentSetProperty(suit, "Mesh " .. name .. " - Visible", wanted[low] == true)
+        wanted[low] = nil
       end
       ShaderOverrideAllTextures(suit, texture .. ".d3dtx")
       suit.mProps[kWalkAnimator] = false
@@ -418,8 +422,20 @@ return function(game)
       AgentAttach(suit, enemy)
       AgentSetPos(suit, kVecZero)
       AgentSetRot(suit, kVecZero)
+      for _, name in ipairs(shows) do
+        local mesh = name .. ".d3dmesh"
+        if wanted[string.lower(name)] and ResourceExists(mesh) then
+          local own = "freeCombat_suit_" .. count .. "_" .. #suits
+          local part = AgentCreate(own, "module_renderable.prop", nil, nil, AgentGetScene(enemy), false, true)
+          AgentSetProperty(part, "D3D Mesh", mesh)
+          ShaderOverrideAllTextures(part, texture .. ".d3dtx")
+          AgentAttachToNode(part, enemy, "head")
+          table.insert(things, part)
+          table.insert(suits, part)
+        end
+      end
     end
-    FreeCombat.Wears(enemy, suit)
+    FreeCombat.Wears(enemy, unpack(suits))
   end
 
   -- An archer gets a bow and an arrow at the wrists. The mod's code shows, moves and shoots them.

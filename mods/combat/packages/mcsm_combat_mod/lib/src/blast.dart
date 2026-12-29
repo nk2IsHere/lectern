@@ -102,7 +102,6 @@ final _whole = symbolOfLua('Light Min Distance');
 final _baked = symbolOfLua('Dynamic on LightMap');
 final _lamp = symbolOfLua('Light Look Lamp');
 final _groups = symbolOfLua('Light Groups');
-final _lit = symbolOfLua('Render Lighting Groups');
 final _size = symbolOfLua('Render Global Scale');
 final _colourOf = symbolOfLua('Render Diffuse Color');
 final _tint = symbolOfLua('Emitter - Global Tint');
@@ -184,7 +183,7 @@ final class Blasts {
         _joinGroups(s, a);
       case 'earth' || 'shard':
         _pieces.add(_Piece(a, isShard: name == 'shard'));
-        _lightAs(s, a);
+        lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
         show(s, a, false);
       default:
         return false;
@@ -219,17 +218,6 @@ final class Blasts {
 
   /// The parts of the names of lights that light the sky or a page.
   static const _above = ['sky', 'moon', 'star', 'cloud', 'logo', 'ui_', 'lens'];
-
-  // alloc-cold: once per piece and fight
-  /// Lets the lights of the player's weapon reach [a].
-  void _lightAs(GameSession s, GameAgent a) {
-    final like = fight.attack.swordOf(s) ?? fight.player;
-    final v = s.propsOf(like).get(_lit);
-    if (v == null) return;
-    s.runtime
-        .agentTransientSet(a.name, entry: a.data)
-        .setLocal(_lit, v.type, v.value);
-  }
 
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from

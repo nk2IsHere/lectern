@@ -17,6 +17,7 @@ import 'hud.dart';
 import 'idles.dart';
 import 'options.dart';
 import 'place.dart';
+import 'shown.dart';
 import 'values.dart';
 
 /// The mod's id, the name of its folder.
@@ -391,13 +392,17 @@ final class CombatState extends GameExtensionState implements FightTells {
         ..push(k.texture);
       return 2;
     });
-    // The second agent is the armour of the first one.
+    // The agents after the first one are its armour.
     fn('Wears', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
-      final suit = ctx.toAgent(L.arg(2));
-      if (f != null && suit != null) {
-        f.armour?.wear(ctx.session, suit, f.agent);
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), s = ctx.session;
+      final parts = [
+        for (var i = 2; i <= L.getTop(); i++) ?ctx.toAgent(L.arg(i)),
+      ];
+      if (f == null) return 0;
+      for (final a in parts.skip(1)) {
+        lightAs(s, fight!.player, a);
       }
+      f.armour?.wear(s, parts, f.agent);
       return 0;
     });
     // The files of the bow and the arrow of an enemy that the mod shoots with,
@@ -433,7 +438,10 @@ final class CombatState extends GameExtensionState implements FightTells {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
-        if (!f.blasts.take(s, name, a)) f.hands.take(s, name, a);
+        if (!f.blasts.take(s, name, a)) {
+          lightAs(s, f.attack.swordOf(s) ?? f.player, a);
+          f.hands.take(s, name, a);
+        }
       }
       return 0;
     });

@@ -147,6 +147,7 @@ enemies:
       shows: [skM1_jesse_torso, skM1_jesse_legs, skM1_jesse_helmetIvor]
       hides: [skM1_zombie_torso, skM1_zombie_legs]
       texture: skM1_jesseArmoredIvor
+      head: [0, 1.54171, 0.01478]   # the joint of the head in the model
       hint: armour
       holds:
         - any: ["event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_metal1",
