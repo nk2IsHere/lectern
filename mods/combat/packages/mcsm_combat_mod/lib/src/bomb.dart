@@ -153,7 +153,8 @@ void burst(Fight f, Foe o) {
   double power(double d) => d <= k.whole
       ? 1
       : math.max(0, 1 - (d - k.whole) / (k.radius - k.whole + 0.01)) * 0.7;
-  for (final e in f.foes) {
+  // The scripts take the dead out of the list.
+  for (final e in [...f.foes]) {
     if (identical(e, o) || !e.alive) continue;
     final dx = e.x - o.x, dz = e.z - o.z, d = math.sqrt(dx * dx + dz * dz);
     final p = power(d);
