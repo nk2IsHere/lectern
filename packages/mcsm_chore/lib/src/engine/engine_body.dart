@@ -61,10 +61,12 @@ extension ChoreEngineBody on ChoreEngine {
     layer.controller.onRemoved.add(stopClipFn(layer.controller));
   }
 
-  /// The joints that the pose of the root chore [r] reaches.
-  GroupMask _rootMask(ChoreInst r, SkeletonData? sk) {
-    final g = r.groups;
-    return g == null ? ChoreEngine._noMask : _groupMask(g, sk);
+  /// The joints of [agent] that the pose of the root chore [r] reaches.
+  GroupMask _rootMask(ChoreInst r, String agent, SkeletonData? sk) {
+    final p = r.part;
+    return p == null || p.agent != agent
+        ? ChoreEngine._noMask
+        : _groupMask(p.groups, sk);
   }
 
   /// The parts of the turn [l] in this frame, or null when it adds nothing.

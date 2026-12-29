@@ -70,7 +70,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         (perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
           parts,
           priority: r.controller.priority,
-          mask: _rootMask(r, sk),
+          mask: _rootMask(r, ai.sceneAgent, sk),
           mergePath: true,
         );
       }
@@ -228,7 +228,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
         (perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
           parts,
           priority: r.controller.priority,
-          mask: _rootMask(r, sk),
+          mask: _rootMask(r, ai.sceneAgent, sk),
           mergePath: true,
         );
       }
@@ -266,7 +266,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
       (_perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
         parts,
         priority: r.controller.priority,
-        mask: _rootMask(r, sk),
+        mask: _rootMask(r, ai.sceneAgent, sk),
         mergePath: true,
       );
     } finally {
@@ -470,7 +470,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
             layer.addParts(
               _gather(ai, sk).parts(),
               priority: r.controller.priority,
-              mask: _rootMask(r, sk),
+              mask: _rootMask(r, ai.sceneAgent, sk),
               mergePath: true,
             );
           }

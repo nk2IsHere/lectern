@@ -10,9 +10,11 @@ end
 
 local kWalkAnimator = "Walk Animator - Enabled"
 local kStamina = "Combat Player - Use Stamina"
+local kDamage = "Weapon - Damage"
+local kKnockback = "Weapon - Knockback Distance"
 
 local begin = guard(function(player)
-  if FreeCombat.Begin(player) then
+  if FreeCombat.Begin(player, Mod.Option("difficulty")) then
     player.mProps[kStamina] = false
   end
 end)
@@ -66,7 +68,67 @@ _G.CombatPlayer_Update = function(player, ...)
   end)
 end
 
--- The keys and the pad of the fight are read by the mod's code, in each frame.
+-- A hit of the sword. The mod's code found the enemy, and the game takes the health, plays the hit and the death.
+FreeCombat.OnHit(guard(function(enemy, harm, swing)
+  local player = Game_GetPlayer()
+  local weapon = player.currentWeapon
+  if not weapon then
+    return
+  end
+  local props = weapon.mProps
+  local damage, way = props[kDamage], props[kKnockback]
+  props[kDamage], props[kKnockback] = damage * harm, 0
+  weapon.attackIndex = swing
+  weapon:HitTarget(player, enemy)
+  -- The push of the hit is the mod's.
+  PhysicsStopMovingAgent(enemy)
+  props[kDamage], props[kKnockback] = damage, way
+end))
+
+-- A hit on Jesse. The game takes the health, and the push and the time without harm are the mod's.
+local hurt = guard(function(player, weapon)
+  if not FreeCombat.Struck(weapon.owner) then
+    return
+  end
+  local props = weapon.mProps
+  local damage = props[kDamage]
+  props[kDamage] = damage * FreeCombat.Harm()
+  weapon:DealDamage(player)
+  props[kDamage] = damage
+  local chores = ContainerToTable(player.mProps["Combat Character - Damaged Chores"])
+  if chores and chores[1] and FreeCombat.Active() then
+    local controller =
+      ChorePlay(chores[1], 70, "default", AgentGetName(player), "defaultWeapon", AgentGetName(player.currentWeapon))
+    FreeCombat.Upper(controller)
+  end
+end)
+
+local damaged = CombatPlayer_Damaged
+_G.CombatPlayer_Damaged = function(player, weapon, ...)
+  if not FreeCombat.Active() then
+    return damaged(player, weapon, ...)
+  end
+  -- As in the game, there is no harm after some deaths at one place.
+  local easy = Combat_GetNumDeaths() >= AgentGetProperty(player, "Combat Player - Suck Mode Num Deaths")
+  if easy or PropertyGet(GetPreferences(), "Enable God Mode") then
+    Health_DoDamageSplash(player)
+  else
+    hurt(player, weapon)
+  end
+end
+
+-- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
+-- buttons for it.
+local attack = CombatPlayer_AttackPrimary
+_G.CombatPlayer_AttackPrimary = function(...)
+  if not FreeCombat.Active() then
+    return attack(...)
+  end
+  if not Game_IsPaused() then
+    FreeCombat.Swing()
+  end
+end
+
 for _, name in ipairs({
   "CombatPlayer_MoveForward",
   "CombatPlayer_MoveReverse",
@@ -76,7 +138,6 @@ for _, name in ipairs({
   "CombatPlayer_TargetRight",
   "CombatPlayer_OnLeftStick",
   "CombatPlayer_OnRightStick",
-  "CombatPlayer_AttackPrimary",
   "CombatPlayer_AttackRelease",
 }) do
   local own = _G[name]

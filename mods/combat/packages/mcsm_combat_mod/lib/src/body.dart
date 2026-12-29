@@ -17,7 +17,8 @@ const trunkGroups = {'AG_BodyUpper': 1.0};
 final class BodyLayers {
   BodyLayers(this.gait) {
     for (final c in gait.values.clips) {
-      if (!_armNames.contains(c.arms)) _armNames.add(c.arms);
+      if (c.arms.isEmpty || _armNames.contains(c.arms)) continue;
+      _armNames.add(c.arms);
     }
   }
 
@@ -107,6 +108,7 @@ final class BodyLayers {
     for (var i = 0; i < clips.length; i++) {
       _legs[i].time = g.times[i];
       final a = _armNames.indexOf(clips[i].arms);
+      if (a < 0) continue;
       _sums[a] += g.weights[i];
       // The arms go with the legs of their own clip.
       if (clips[i].clip == clips[i].arms) _arms[a].time = g.times[i];

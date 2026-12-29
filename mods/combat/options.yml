@@ -1,0 +1,6 @@
+- id: difficulty
+  label: Difficulty
+  description: How many enemies attack at the same time, how long they wait and how much a hit takes from Jesse.
+  kind: choice
+  values: [Easy, Normal, Hard]
+  default: Normal

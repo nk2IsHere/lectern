@@ -54,7 +54,7 @@ void main() {
     final e = engine();
     e.playClip('Jesse', 'walk.anm', playing(priority: 1));
     e.play('swing.chore', priority: 9);
-    e.playing.last.groups = const {'AG_Face': 1};
+    e.playing.last.part = const BodyPart('Jesse', {'AG_Face': 1});
     e.advance(1 / 60);
     expect(x(e, 'root'), 1);
     expect(x(e, 'head'), 3);

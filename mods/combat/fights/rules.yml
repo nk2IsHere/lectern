@@ -21,6 +21,90 @@ steps:
     - {clip: skM1_jesseHoldSwordReady_walkBack, back: true, at: 1.6, stride: 1.039, cycle: 0.63333, middle: 0.87}
     - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: skM1_jesseHoldSwordReady_walkBack}
 
+# The sword. A swing at the share t of the cooldown does `least + (1 - least) t²` of its harm, and a whole one takes one
+# point of an enemy's health.
+sword:
+  cooldown: 0.625
+  least: 0.2
+  early: 0.15         # a press this long before the end of the cooldown waits for it
+  again: 0.25         # the least time between two swings
+  reach: 3.0
+  cone: 60            # to each side of the aim
+  push: 1.4           # the way of an enemy that is hit
+  sprint_push: 2.8    # and by a hit in a sprint, which ends the sprint
+  hop: 0.2
+  sweep: 0.25         # the harm to others within `sweep_around` of the enemy that a whole swing on the ground hits
+  sweep_around: 1.4
+  no_harm: 0.5        # after a hit an enemy takes no harm for this time
+  stagger: 0.45       # and makes no step
+  # The game's own swings, on the upper body. `hit` is the time of the hit in the chore.
+  swings:
+    - {chore: skM1_jesseHoldSwordReady_quickAttackA.chore, hit: 0.18, rate: 1.3}
+    - {chore: skM1_jesseHoldSwordReady_quickAttackB.chore, hit: 0.14, rate: 1.3}
+
+# A hit on Jesse.
+hurt:
+  no_harm: 0.5
+  push: 1.1
+  steps: 0.35         # the share of the speed right after a hit
+  wait: 4             # hearts come back after this time without a hit
+  heal: 0.35          # hearts in a second
+
+# The kinds of enemies by the function of the game that starts them. The game's own scripts have their attacks, in which
+# `length` is the time that counts, `strike` the time of the hit and `rate` the speed, so that each attack shows itself
+# for 0.4 s or more before it hits. Until `follow` the enemy turns to Jesse, and then a step aside is enough.
+enemies:
+  CombatZombie_Enabled:
+    manner: press
+    near: 1.25
+    from: 2.8         # it waits for its turn between these distances
+    to: 4.2
+    pause: 1.3
+    length: 0.8
+    strike: 0.35
+    follow: 0.2
+    rate: 0.85
+    steps:
+      walk: 2.3
+      back: 1.2
+      start: 0.2
+      stop: 0.12
+      turn: 0.15
+      twist: 50
+      clips:
+        - {clip: skM1_move_zombieWalk, at: 0.7, stride: 1.31, cycle: 1.86667, middle: 0.65}
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
+  CombatStray_Enabled:
+    manner: shoot
+    from: 6
+    to: 11
+    flee: 4.5         # nearer than this it goes away
+    pause: 1.8
+    length: 1.1
+    strike: 0.5
+    follow: 0.45
+    rate: 0.8
+    steps:
+      walk: 2.1
+      back: 1.6
+      start: 0.15
+      stop: 0.1
+      turn: 0.12
+      twist: 60
+      clips:            # the arms keep the bow as they hold it standing
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: ""}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: ""}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
+        - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
+
+# The setting Difficulty: the enemies that attack at the same time, the harm to Jesse and the enemies' pauses.
+difficulty:
+  easy: {turns: 1, harm: 0.5, pause: 1.6}
+  normal: {turns: 2, harm: 1, pause: 1}
+  hard: {turns: 3, harm: 1.5, pause: 0.7}
+
 look:
   mouse: 180          # the turn for a way of the mouse over the whole width of the view
   stick: 210          # the turn of the full stick in a second
@@ -33,6 +117,8 @@ camera:
   follow: 0.08
   back: 0.45
   wall: 1.0           # how far past the edge of the floor the camera can go
+  close_at: 3         # an enemy within this distance brings the close view
+  group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
   views:
     usual: {distance: 4.3, height: 2.3, aside: 0.95}
     close: {distance: 2.7, height: 1.95, aside: 0.9}
