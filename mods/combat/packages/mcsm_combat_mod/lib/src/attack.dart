@@ -72,6 +72,10 @@ final class Attack {
   /// Whether a blow is on its way.
   bool get strikes => plays && _chore!.time < _clip.to + 0.05;
 
+  /// How far the body bends down for a blow from above, in radians.
+  double get bends =>
+      strikes && fight.feet.inAir ? math.min(0.6, fight.feet.height * 0.55) : 0;
+
   /// The enemy that the player is busy with, or null.
   Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
 
@@ -211,15 +215,18 @@ final class Attack {
     final dx = 2 * (x * z + q * y), dy = 2 * (y * z - q * x);
     final dz = 1 - 2 * (x * x + y * y);
     final from = values.bladeFrom, to = values.bladeTo;
+    // In a jump the body bends down to the enemy, and the blade counts as from
+    // the ground.
+    final h = a[1] - f.feet.height;
     blade.move(
       _chore!.time,
       f.x,
       f.z,
       a[0] + dx * from,
-      a[1] + dy * from,
+      h + dy * from,
       a[2] + dz * from,
       a[0] + dx * to,
-      a[1] + dy * to,
+      h + dy * to,
       a[2] + dz * to,
     );
     if (!blade.begin(clip.from, clip.to)) return;

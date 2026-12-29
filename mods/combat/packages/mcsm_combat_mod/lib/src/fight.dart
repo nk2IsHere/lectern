@@ -69,7 +69,9 @@ final class Fight {
     required this.spaces,
     String difficulty = 'normal',
     this.name = '',
-  }) : setting =
+    bool signs = true,
+  }) : signs = signs ? values.signs : 0,
+       setting =
            values.difficulties[difficulty] ?? values.difficulties['normal']!,
        eyes = FoeView(OpenGround(), Dice(seed)),
        gait = Gait(values.steps),
@@ -91,6 +93,9 @@ final class Fight {
   }
 
   final FightValues values;
+
+  /// The strength of the signs of an attack on the screen.
+  final double signs;
 
   /// The dialog that the game runs as the player loses the fight, by which the
   /// values know it.

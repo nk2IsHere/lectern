@@ -274,13 +274,13 @@ final class Foe {
   }
 
   /// A shield throws it back along [dx], [dz] over [way] and stops it for [stop]
-  /// seconds.
+  /// seconds. It needs as long again to come back, which is the time to strike.
   void repel(double dx, double dz, double way, double stop) {
     if (canStop) stagger = stop;
     _attack?.fadeOut(0.12);
     _attack = null;
     striking = -1;
-    if (turn) pause = 0.6;
+    if (turn) pause = 2 * stop;
     turn = begins = false;
     push.start(dx, dz, way, 0.35, 0.1);
   }

@@ -4,3 +4,8 @@
   kind: choice
   values: [Easy, Normal, Hard]
   default: Normal
+- id: signs
+  label: Attack Signs
+  description: A thin arc around the aim shows an attack from outside the frame, and a glint a bow that is about to shoot.
+  kind: toggle
+  default: true

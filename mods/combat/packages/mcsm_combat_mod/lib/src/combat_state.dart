@@ -66,7 +66,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per fight
   /// Begins the fight of [player] with the setting [difficulty]. False in a
   /// place that the mod does not know.
-  bool begin(GameAgent player, String difficulty) {
+  bool begin(GameAgent player, String difficulty, {bool signs = true}) {
     if (fight != null) return true;
     final file = player.scene.nameLower, dot = file.lastIndexOf('.');
     final scene = dot < 0 ? file : file.substring(0, dot);
@@ -78,6 +78,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     final view = session.scenes.findAgent(values.cameraAgent);
     if (view == null) return false;
     _setting = difficulty.toLowerCase();
+    _signs = signs;
     _name = switch (session.propsOf(player).get(_lost)?.value) {
       final String n => n,
       _ => '',
@@ -89,6 +90,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// The setting and the name of the fight that runs.
   String _setting = 'normal', _name = '';
 
+  /// Whether the player wants the signs of an attack.
+  bool _signs = true;
+
   Fight _new(FightValues values, GameAgent player, GameAgent view) => Fight(
     values,
     player,
@@ -98,6 +102,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     spaces: spaces,
     difficulty: _setting,
     name: _name,
+    signs: _signs,
   );
 
   /// The way that [player] faces as a fight begins.
@@ -175,7 +180,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
     fn('Begin', (L) {
       final a = ctx.toAgent(L.arg(1));
-      L.push(a != null && begin(a, L.toStr(2) ?? 'normal'));
+      L.push(
+        a != null && begin(a, L.toStr(2) ?? 'normal', signs: L.arg(3) != false),
+      );
       return 1;
     });
     fn('End', (L) {
@@ -357,6 +364,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     w
       ..str(_setting)
       ..str(_name)
+      ..boolean(_signs)
       ..uint(places.indexOf(f.values))
       ..ref(f.player)
       ..ref(f.view);
@@ -373,6 +381,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (!r.boolean()) return;
     _setting = r.str();
     _name = r.str();
+    _signs = r.boolean();
     final v = places[r.uint()];
     fight = _new(v, r.ref<GameAgent>(), r.ref<GameAgent>())..snapRead(r);
   }

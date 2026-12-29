@@ -39,19 +39,34 @@ void main() {
     expect(at(480 - 14, 270 + 19), 0);
   });
 
-  test('a warning is on the side of the attack', () async {
+  test('a warning is a pale thin arc on the side of the attack', () async {
     final at = await draw(
-      const FightFacts(warnings: [(way: math.pi / 2, close: 1)]),
+      const FightFacts(warnings: [(way: math.pi / 2, age: 0.5)]),
     );
-    var left = 0, right = 0;
-    for (var y = 200; y < 340; y++) {
-      for (var x = 0; x < 100; x++) {
-        if (at(x, y) != 0) left++;
-        if (at(959 - x, y) != 0) right++;
+    var left = 0, right = 0, most = 0;
+    for (var y = 230; y < 310; y++) {
+      for (var x = 500; x < 560; x++) {
+        final a = at(x, y) & 0xff;
+        most = math.max(most, a);
+        if (a > 40) right++;
+        if (at(959 - x, y) & 0xff > 40) left++;
       }
     }
     expect(left, 0);
-    expect(right, greaterThan(300));
+    expect(right, inInclusiveRange(10, 60));
+    expect(most, lessThan(0.4 * 255));
+  });
+
+  test('without the signs an attack shows nothing', () async {
+    final at = await draw(
+      const FightFacts(
+        signs: 0,
+        warnings: [(way: math.pi / 2, age: 0.5)],
+        draws: [(right: 0.2, up: 0.1, close: 1)],
+      ),
+    );
+    expect(at(480 + 54, 270), 0);
+    expect(at((480 + 0.2 * 651.8).round(), (270 - 0.1 * 651.8).round()), 0);
   });
 
   test('the bar of the stamina is as long as what is left', () async {
@@ -63,12 +78,12 @@ void main() {
     expect(red(480 + 20), lessThan(90));
   });
 
-  test('a drawn bow has a star at its place', () async {
+  test('a bow that is about to shoot has a glint at its place', () async {
     final at = await draw(
-      const FightFacts(draws: [(right: 0.2, up: 0.1, close: 0.8)]),
+      const FightFacts(draws: [(right: 0.2, up: 0.1, close: 1)]),
     );
     final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
-    expect(at(x, y) & 0xff, greaterThan(200));
+    expect(at(x, y) & 0xff, inInclusiveRange(90, 140));
     expect(at(960 - x, y), 0);
   });
 

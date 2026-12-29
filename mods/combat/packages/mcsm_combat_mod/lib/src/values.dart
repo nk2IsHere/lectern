@@ -273,6 +273,7 @@ final class FightValues {
       bow = BowValues(v.part('bow')),
       arrows = ArrowValues(v.part('arrows')),
       holds = v.texts('holds'),
+      signs = v.number('signs', 1),
       hurt = HurtValues(v.part('hurt')),
       difficulties = {
         for (final d in const ['easy', 'normal', 'hard'])
@@ -313,6 +314,9 @@ final class FightValues {
   final ShieldValues shield;
   final BowValues bow;
   final ArrowValues arrows;
+
+  /// The strength of the signs of an attack on the screen, 0 for none.
+  final double signs;
 
   /// What the player has beside the sword, `shield` and `bow`.
   final List<String> holds;

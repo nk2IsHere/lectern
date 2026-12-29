@@ -100,7 +100,7 @@ shield:
   angle: 90           # to each side of the look
   steps: 0.45         # the share of the speed
   push: 1.2           # the way of an enemy that hits it, and the time for which that stops it
-  stop: 0.35
+  stop: 0.6
   back: 0.25          # the way of Jesse
   down: 2             # a tired Jesse has no shield for this time after a blow on it
   grip: 0.33
@@ -206,6 +206,9 @@ enemies:
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: ""}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
         - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
+
+# The strength of the signs of an attack around the aim and at a bow, 0 for none. The option Attack Signs turns them off.
+signs: 1.0
 
 # The setting Difficulty: the enemies that attack at the same time, the least time between the beginnings of two attacks,
 # the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The second one attacks

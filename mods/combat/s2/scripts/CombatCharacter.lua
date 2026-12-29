@@ -84,12 +84,18 @@ local more, count = {}, 0
 -- The last death that the story counts. It waits until the others are dead.
 local held
 
+-- One that has fought comes first, as the others of its kind only walk about in the scene.
 local function fighter(kind)
+  local other
   for _, agent in ipairs(Combat_GetAllCharacters()) do
     if agent.mProps["Combat Character - Enabled Function"] == kind and not agent.freeCombatMore then
-      return agent
+      if agent.currentWeapon then
+        return agent
+      end
+      other = other or agent
     end
   end
+  return other
 end
 
 -- Gives the copy weapons of its own. Those that a kind makes for itself are left to it.

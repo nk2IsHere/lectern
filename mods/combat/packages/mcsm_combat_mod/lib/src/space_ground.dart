@@ -84,7 +84,7 @@ final class SpaceGround implements Ground {
   ) {
     final b = _body
       ..x = x
-      ..y = y
+      ..y = _outOfFloor(x, y, z)
       ..z = z;
     final free = b.walk(_space.grid, dx, dz);
     out
@@ -93,6 +93,18 @@ final class SpaceGround implements Ground {
       ..[2] = b.z
       ..[3] = b.ground;
     return free;
+  }
+
+  /// The height [y] of the feet, or that of the floor around them. The walk boxes
+  /// of the game can lie some hundredths under the blocks, and feet in a block
+  /// neither step nor jump.
+  double _outOfFloor(double x, double y, double z) {
+    final grid = _space.grid;
+    if (grid.groundAt(x, y, z, half: SpaceBody.halfWidth) != double.infinity) {
+      return y;
+    }
+    final f = _space.floors, p = f.at(x, y, z, around: 0.8);
+    return p >= 0 && f.heights[p] > y ? f.heights[p] : y;
   }
 
   @override
