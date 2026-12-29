@@ -87,6 +87,9 @@ final class Foe {
   /// a hit stopped it.
   double noHarm = 0, stagger = 0, sinceStop = 9;
 
+  /// The seconds for which a hit still holds it, with the chore of the hit.
+  double held = 0;
+
   /// The place as the fight wrote it last.
   final _wrote = Float64List(7);
   final _now = Float64List(7);
@@ -310,6 +313,12 @@ final class Foe {
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
     begins = reaches = false;
+    if (held > 0) {
+      held -= dt;
+      _flinch?.timeScale = held > 0 ? 0 : 1;
+      if (held > 0) return;
+      held = 0;
+    }
     if (_flinch case final c?) {
       _flinches -= dt;
       if (_flinches <= 0) {
@@ -765,7 +774,7 @@ final class Foe {
       ..ref(agent)
       ..boolean(canStop)
       ..boolean(added)
-      ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health])
+      ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health, held])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..uint(row)
@@ -802,6 +811,7 @@ final class Foe {
     noHarm = a[3];
     stagger = a[4];
     sinceStop = a[5];
+    held = a[7];
     health = a[6];
     turnTime = b[0];
     waited = b[1];

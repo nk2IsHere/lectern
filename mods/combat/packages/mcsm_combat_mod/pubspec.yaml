@@ -34,6 +34,8 @@ dependencies:
   yaml: ^3.1.2
 dev_dependencies:
   lints: ^6.1.0
+  mcsm_audio:
+    path: ../../../../packages/mcsm_audio
   mcsm_ui_mod:
     path: ../../../ui/packages/mcsm_ui_mod
   test: ^1.33.0

@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -235,6 +236,54 @@ void main() {
     expect(again.x, closeTo(1.35, 0.1));
     expect(again.z, closeTo(38.46, 0.1));
     expect((again.stage.dead, health(g)), (0, 10));
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('each hit has an impact, and the episode has each sound', () {
+    mods(on: true);
+    final g = night();
+    boot(g);
+    while (fightOf(g) == null && g.clock < 10) {
+      play(g);
+    }
+    final k = fightOf(g)!.values.impact,
+        state = g.extensions.stateOf(combatMod);
+    final thuds = [for (final e in k.hit.single.any) k.folder + e];
+    var swishes = 0, swings = 0, impacts = 0, hits = 0, voices = 0;
+    final from = g.clock;
+    while (g.clock < from + 25) {
+      final had = fightOf(g)!.hits, since = fightOf(g)!.attack.sword.since;
+      play(g);
+      final f = fightOf(g)!;
+      if (f.attack.sword.since < since) swings++;
+      // Those whom one swing hits at once sound as up to three.
+      if (f.hits > had) hits++;
+      final heard = <String>{};
+      state!.takeSounds((e, _) => heard.add(e));
+      if (heard.any(thuds.contains)) impacts++;
+      if (heard.any((e) => e.contains('voc_zombie_hit'))) voices++;
+      if (heard.any((e) => e.contains('Swish'))) swishes++;
+    }
+    expect(swings, greaterThan(15));
+    expect(swishes, swings);
+    expect(hits, greaterThan(10));
+    expect(impacts, greaterThanOrEqualTo(hits));
+    expect(voices, greaterThanOrEqualTo(hits));
+
+    final has = {
+      for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
+    };
+    final v = fightOf(g)!.values, zombie = v.foes['ZombieSpawn']!;
+    for (final event in [
+      for (final p in [
+        ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
+        for (final b in k.blade.values) ...b,
+      ])
+        for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
+      v.jump.sound, v.jump.land, v.hurt.sound, //
+    ]) {
+      expect(has, contains(event));
+    }
     expect(errors, isEmpty);
   }, skip: skip);
 

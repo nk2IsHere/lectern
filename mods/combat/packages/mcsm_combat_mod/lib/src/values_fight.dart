@@ -1,4 +1,5 @@
 // The values of the weapons, of the hits and of the enemies.
+import 'impact.dart' show SoundPick;
 import 'values.dart';
 
 /// A swing of the sword, a chore of the game. Its times are those of the chore.
@@ -144,17 +145,12 @@ final class JumpValues {
 
 /// The values of a hit from above.
 final class CriticalValues {
-  CriticalValues(ValueMap v)
-    : harm = v.number('harm', 1.5),
-      sound = v.text('sound') {
+  CriticalValues(ValueMap v) : harm = v.number('harm', 1.5) {
     v.check();
   }
 
   /// The factor of the harm.
   final double harm;
-
-  /// The sound event, or empty for none.
-  final String sound;
 }
 
 /// The values of a swing before the end of the cooldown.
@@ -163,8 +159,7 @@ final class WeakValues {
     : part = v.number('part', 0.7),
       rate = v.number('rate', 1.6),
       volume = v.number('volume', 0.5),
-      push = v.number('push', 0.3),
-      sound = v.text('sound') {
+      push = v.number('push', 0.3) {
     v.check();
   }
 
@@ -174,9 +169,6 @@ final class WeakValues {
 
   /// The way of an enemy that is hit.
   final double push;
-
-  /// The chore with the sound of the hit, or empty for that of the sword.
-  final String sound;
 }
 
 /// The values of the swing without stamina.
@@ -229,6 +221,7 @@ final class StaminaValues {
 final class HurtValues {
   HurtValues(ValueMap v)
     : hearts = v.number('hearts', 10),
+      sound = v.text('sound'),
       noHarm = v.number('no_harm', 0.5),
       push = v.number('push', 1.1),
       hop = v.number('hop', 0),
@@ -240,6 +233,9 @@ final class HurtValues {
 
   /// The hearts with which a fight begins, or more where the game gives more.
   final double hearts;
+
+  /// The sound event of the blow beside those of the game's chore, or empty.
+  final String sound;
 
   /// The seconds without harm after a hit.
   final double noHarm;
@@ -298,10 +294,14 @@ final class FoeValues {
       height = v.number('height', 1.9),
       arm = v.texts('arm'),
       armLonger = v.number('arm_longer', 0.2),
-      wide = v.number('wide', 0.15) {
+      wide = v.number('wide', 0.15),
+      struck = SoundPick.list(v, 'struck') {
     v.check();
   }
   final Manner manner;
+
+  /// The additional sounds of a hit on it.
+  final List<SoundPick> struck;
   final StepValues steps;
 
   /// The distance to the player at which it begins an attack, and the one to

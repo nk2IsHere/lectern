@@ -24,6 +24,21 @@
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   enemies: {ZombieSpawn: {harm: 0.8}}
+  impact:
+    blade:
+      diamond:
+        - any:
+            - event:/105/105 Common/Com SFX/EnchantedSword/Sword_Enchanted_Hit_002
+            - event:/105/105 Common/Com SFX/EnchantedSword/Sword_Enchanted_Hit_003
+            - event:/105/105 Common/Com SFX/EnchantedSword/Sword_Enchanted_Hit_005
+            - event:/105/105 Common/Com SFX/EnchantedSword/Sword_Enchanted_Hit_007
+            - event:/105/105 Common/Com SFX/EnchantedSword/Sword_Enchanted_Hit_008
+          volume: 0.5
+    critical:
+      - {any: [Body/imp_fight_heavy_hit_blunt_06], volume: 1}
+      - {any: ["event:/105/105 Common/Com SFX/EnchantedSword/EnchantedSword_Hit_2"], volume: 0.6}
+  # The game's chore of a hit on Jesse has the voice alone in this episode.
+  hurt: {sound: "event:/Common/Com SFX/Telltale custom SFX/Damage/SFX_hit_Jesse_Damage_multi"}
   most: 30
   more:
     cs_failFightHorde:

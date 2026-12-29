@@ -209,6 +209,7 @@ final class Arrows {
       weak: true,
       stops: stops,
       critical: false,
+      arrow: true,
     ));
   }
 

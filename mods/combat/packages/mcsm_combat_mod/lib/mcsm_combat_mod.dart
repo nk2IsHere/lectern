@@ -23,6 +23,7 @@ export 'src/ground.dart';
 export 'src/hands.dart';
 export 'src/hud.dart';
 export 'src/idles.dart';
+export 'src/impact.dart';
 export 'src/jump.dart';
 export 'src/names.dart';
 export 'src/part_chores.dart';

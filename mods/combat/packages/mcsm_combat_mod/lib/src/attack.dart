@@ -24,6 +24,7 @@ typedef FoeHit = ({
   bool weak,
   bool stops,
   bool critical,
+  bool arrow,
 });
 
 /// The attack of a fight's player.
@@ -79,16 +80,22 @@ final class Attack {
 
   /// Goes on by [dt] seconds. The view looks along [aim].
   void update(GameSession s, double dt, double aim) {
+    final f = fight;
     if (plays) {
       _reach();
-      _pace();
+      if (f.impact.held > 0) {
+        _chore!.timeScale = 0;
+      } else {
+        if (_chore!.timeScale == 0) _chore!.timeScale = _rate;
+        _pace();
+      }
     }
     if (sword.update(dt, tired: fight.stamina.tired)) _begin(s, aim);
     final playing = plays;
     if (!playing || _chore!.time > _clip.to) _helpTo = 0;
     help += (_helpTo - help) * easeShare(dt, _helpTo == 0 ? 0.12 : 0.04);
     if (help.abs() < 1e-4) help = 0;
-    _step(dt);
+    _step(f.impact.held > 0 ? 0 : dt);
     playing
         ? fight.body.swing(_clip, _chore!.time, _chore!.ownContribution)
         : fight.body.swing(null, 0, 0);
@@ -138,13 +145,11 @@ final class Attack {
       },
     );
     if (c == null) return;
-    c.timeScale = clip.rate;
-    if (sword.kind == SwingKind.weak) {
-      c
-        ..timeScale = k.weak.rate
-        ..ownContribution = k.weak.part
-        ..ownSoundVolume = k.weak.volume;
-    }
+    final weak = sword.kind == SwingKind.weak;
+    c
+      ..timeScale = _rate
+      ..ownSoundVolume = f.values.impact.swing * (weak ? k.weak.volume : 1);
+    if (weak) c.ownContribution = k.weak.part;
     if (clip.begin > 0) {
       final part = c.ownContribution;
       c
@@ -152,7 +157,19 @@ final class Attack {
         ..ownContribution = 0
         ..fadeTo(part, clip.full);
     }
-    f.playOnUpper(s, c);
+    f
+      ..playOnUpper(s, c)
+      ..impact.swings(weak ? k.weak.volume : 1);
+  }
+
+  /// The speed of the chore of the swing until the blow is over.
+  double get _rate =>
+      sword.kind == SwingKind.weak ? values.weak.rate : _clip.rate;
+
+  /// The blade met an enemy, and its swish ends.
+  void meets(GameSession s) {
+    final c = _chore, k = fight.values.impact;
+    if (c != null) c.ownSoundVolume = math.min(c.ownSoundVolume, k.met);
   }
 
   // alloc-cold: once per swing
@@ -292,6 +309,7 @@ final class Attack {
       weak: !whole,
       stops: stops,
       critical: critical,
+      arrow: false,
     ));
     f.hits++;
     if (_run && first) f.endSprint();

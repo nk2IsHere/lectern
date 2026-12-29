@@ -24,8 +24,6 @@ steps:
     - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkBackwardsHoldSword}
 
 sword:
-  critical: {sound: ""}
-  weak: {sound: ""}
   tired:
     cooldown: 1.6
     harm: 0.75
@@ -37,10 +35,28 @@ sword:
     - {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, from: 0.46, to: 0.64, rate: 1.8, ends: 0.8}
     - {chore: skM1_mineCraftGMHoldSword_swingSwordFastCCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastC, begin: 0.32, from: 0.51, to: 0.69, rate: 1.4, ends: 0.8}
 
+# The sounds of the hits. The chores of the swings have a swish that is loudest a quarter of a second after their start,
+# thus the mod has one of its own that comes before the blow. A hit in the game has no sound at all in some episodes. The
+# sounds of an enchanted sword are in the banks of its episodes.
+impact:
+  folder: event:/Common/Com SFX/Telltale custom SFX/
+  swing: 0
+  met: 0
+  swish: [{any: [Whooshes/SFX_WEP_Sword_Swish_Mid_01, Whooshes/SFX_WEP_Sword_Swish_Mid_02, Whooshes/SFX_WEP_Sword_Swish_Mid_03], volume: 0.7}]
+  hit: [{any: [Body/imp_Body_Hits_01, Body/imp_Body_Hits_03], volume: 0.8}]
+  blade:
+    wood: [{any: [Sword/sfx_sword_Wood_Hit_multi], volume: 0.7}]
+    stone: [{any: [Sword/sfx_sword_hit_stone_multi], volume: 0.7}]
+    diamond: []
+  critical: [{any: [Body/imp_fight_heavy_hit_blunt_06], volume: 1}]
+  last: [{any: [Body/imp_fight_heavy_hit_blunt_06], volume: 0.8}]
+
 # The season has no stamina, thus the mod draws the bar in the look of Season Two's.
 stamina: {bar: own}
 
-jump: {sound: "", land: ""}
+jump:
+  sound: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_Jesse_foot_jump_stone_04
+  land: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land
 
 shield: {mesh: ""}
 
@@ -52,6 +68,9 @@ arrows: {mesh: "", hits: "", lands: ""}
 enemies:
   ZombieSpawn:
     manner: press
+    struck:
+      - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
+      - {any: [Zombies/voc_zombie_hit_multi], volume: 0.7}
     begin: 2
     near: 0.95
     from: 2.4

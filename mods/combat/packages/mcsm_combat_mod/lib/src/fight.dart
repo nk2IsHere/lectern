@@ -21,6 +21,7 @@ import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'hands.dart';
+import 'impact.dart';
 import 'jump.dart';
 import 'names.dart';
 import 'part_chores.dart';
@@ -69,7 +70,8 @@ final class Fight {
     String difficulty = 'normal',
     this.name = '',
     bool signs = true,
-  }) : signs = signs ? values.signs : 0,
+  }) : _seed = seed,
+       signs = signs ? values.signs : 0,
        setting =
            values.difficulties[difficulty] ?? values.difficulties['normal']!,
        stage = Stage(
@@ -97,6 +99,7 @@ final class Fight {
   }
 
   final FightValues values;
+  final int _seed;
 
   /// The strength of the signs of an attack on the screen.
   final double signs;
@@ -132,6 +135,7 @@ final class Fight {
   final Gait gait;
   final Stamina stamina;
   late final attack = Attack(this);
+  late final impact = Impact(this, _seed);
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
 
@@ -360,6 +364,7 @@ final class Fight {
     _redden(s);
     _tire(s, dt);
     final a = aim;
+    impact.update(dt);
     hands.update(s, dt);
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
@@ -693,6 +698,7 @@ final class Fight {
   bool struck(GameAgent? by) {
     if (!canBeHurt) return false;
     sinceHurt = 0;
+    tells.sound(values.hurt.sound, 0.8);
     sprinting = false;
     foeOf(by)?.landed();
     if (by != null) {
@@ -853,7 +859,16 @@ final class Fight {
     final sy = libm.sin(w), cy = libm.cos(w);
     // A shake would else leave its last place on the camera.
     view.placeLocal(0, 0, 0, 0, 0, 0, 1);
-    _carrier.placeWorld(f.x, f.y, f.z, sp * cy, cp * sy, -sp * sy, cp * cy);
+    final on = impact.push, flat = on * libm.cos(f.tilt);
+    _carrier.placeWorld(
+      f.x + libm.sin(f.yaw) * flat,
+      f.y - libm.sin(f.tilt) * on,
+      f.z + libm.cos(f.yaw) * flat,
+      sp * cy,
+      cp * sy,
+      -sp * sy,
+      cp * cy,
+    );
   }
 
   void snapWrite(SnapWriter w) {
@@ -878,6 +893,7 @@ final class Fight {
     push.snapWrite(w);
     stamina.snapWrite(w);
     attack.snapWrite(w);
+    impact.snapWrite(w);
     eyes.crowd.snapWrite(w);
     eyes.arc.snapWrite(w);
     eyes.dice.snapWrite(w);
@@ -934,6 +950,7 @@ final class Fight {
     push.snapRead(r);
     stamina.snapRead(r);
     attack.snapRead(r);
+    impact.snapRead(r);
     eyes.crowd.snapRead(r);
     eyes.arc.snapRead(r);
     eyes.dice.snapRead(r);
