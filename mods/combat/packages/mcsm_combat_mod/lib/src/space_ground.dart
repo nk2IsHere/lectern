@@ -282,6 +282,16 @@ final class SpaceGround implements Ground {
       ) ??
       1;
 
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => _thin?.ray(ax, ay, az, bx, by, bz, _hit, mask: _any) ?? false;
+
   /// All that is before a view.
   static const _any = 1 << SpaceKind.solid | SpaceKind.cover;
 
@@ -296,10 +306,7 @@ final class SpaceGround implements Ground {
     double bz,
     Float64List out,
   ) {
-    final g = _thin;
-    if (g == null || !g.ray(ax, ay, az, bx, by, bz, _hit, mask: _any)) {
-      return false;
-    }
+    if (!veiled(ax, ay, az, bx, by, bz)) return false;
     out
       ..[0] = _hit.x
       ..[1] = _hit.y

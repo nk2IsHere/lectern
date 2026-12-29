@@ -61,4 +61,14 @@ final class WalkRoom implements CameraRoom {
     double by,
     double bz,
   ) => 1;
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }

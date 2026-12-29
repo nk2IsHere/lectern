@@ -73,7 +73,7 @@ final class Veils {
   }
 
   /// The least share of the player and of a tree that shows.
-  static const _least = 0.35, _tree = 0.2;
+  static const _least = 0.35, _tree = 0.1;
 
   /// Fades the bodies at the camera and on the way from it to the player. An enemy
   /// on the way keeps a part of itself, as it may be about to strike.
@@ -100,16 +100,22 @@ final class Veils {
     }
   }
 
-  /// Fades the trees before the player and before the camera.
+  /// Fades the trees before the player, before the enemy that attacks and before
+  /// the camera.
   void _fadeThings(GameSession s, double dt, Fight f) {
     for (var i = 0; i < _things.length; i++) {
       _things[i].holds -= dt;
     }
     if (f.ground case final SpaceGround g) {
-      final c = f.follow;
-      for (var i = 0; i < 4; i++) {
+      final c = f.follow, by = f.camera.watched;
+      for (var i = 0; i < 5; i++) {
         var tx = f.x, ty = f.y + 1.6 - 0.5 * i, tz = f.z;
-        if (i == 3) {
+        if (i == 4) {
+          if (by == null) break;
+          tx = by.x;
+          ty = by.y + 1.2;
+          tz = by.z;
+        } else if (i == 3) {
           final flat = libm.cos(c.tilt) * 1.5;
           tx = c.x + libm.sin(c.yaw) * flat;
           ty = c.y - libm.sin(c.tilt) * 1.5;

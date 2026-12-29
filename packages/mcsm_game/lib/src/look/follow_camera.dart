@@ -64,6 +64,10 @@ abstract interface class CameraRoom {
     double by,
     double bz,
   );
+
+  /// Whether something is on the way from a to b that stops no camera and that
+  /// the game can veil, such as a tree.
+  bool veiled(double ax, double ay, double az, double bx, double by, double bz);
 }
 
 /// A room without walls.
@@ -87,6 +91,15 @@ final class OpenRoom implements CameraRoom {
     double by,
     double bz,
   ) => 1;
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }
 
 /// The fixed values of a [FollowCamera], lengths in the game's units, times
@@ -276,6 +289,7 @@ final class FollowCamera {
       // The view goes over to the other shoulder.
       _own = -_own;
       _way ^= 1;
+      _pace = _around;
     }
     _place(px, py, pz, room, dt, keeps: keeps);
     if (over > 0) _keepHead(px, py, pz, over, room);
@@ -400,10 +414,51 @@ final class FollowCamera {
     final flat = libm.cos(_tilt) * _at, to = cy - libm.sin(_tilt) * _at;
     final ax = cx + libm.sin(yaw) * flat, az = cz + libm.cos(yaw) * flat;
     if (room.clear(cx, cy, cz, ax, to, az) < 1) bad += 0.3;
-    _bad[way] = bad;
+    _bad[way] = bad + _veils(cx, cy, cz, px, ey, pz, room);
     final gx = _tx - px, gy = _ty - qy, gz = _tz - pz;
     _rooms[way] = k * math.sqrt(gx * gx + gy * gy + gz * gz);
   }
+
+  /// How bad the things with a veil are that are before the view from [cx], [cy],
+  /// [cz]: before the character, before what [watch] has and in the middle of the
+  /// frame. The other side is worth it for each of them.
+  double _veils(
+    double cx,
+    double cy,
+    double cz,
+    double px,
+    double ey,
+    double pz,
+    CameraRoom room,
+  ) {
+    var bad = 0.0;
+    if (room.veiled(cx, cy, cz, px, ey, pz) ||
+        room.veiled(cx, cy, cz, px, ey - 0.7, pz)) {
+      bad += 0.45;
+    }
+    if (_watches && room.veiled(cx, cy, cz, _wx, _wy, _wz)) bad += 0.45;
+    if (bad > 0) return bad;
+    final flat = libm.cos(_tilt) * _middle, to = cy - libm.sin(_tilt) * _middle;
+    final ax = cx + libm.sin(yaw) * flat, az = cz + libm.cos(yaw) * flat;
+    return room.veiled(cx, cy, cz, ax, to, az) ? 0.45 : 0;
+  }
+
+  /// The metres of the middle of the frame that have to be free.
+  static const _middle = 5.0;
+
+  /// The place that the player has to see beside the character.
+  bool _watches = false;
+  double _wx = 0, _wy = 0, _wz = 0;
+
+  /// Lets the camera keep the way to [x], [y], [z] free too, until [rest].
+  void watch(double x, double y, double z) {
+    _watches = true;
+    _wx = x;
+    _wy = y;
+    _wz = z;
+  }
+
+  void rest() => _watches = false;
 
   /// The least height of a way that goes lower, and the metres before the camera
   /// in which a leaf covers much of the frame.
@@ -444,10 +499,11 @@ final class FollowCamera {
       return;
     }
     _wants += dt;
-    // A wall lets it go soon. The way back to the usual place has time.
-    final hurry = gain > 0.5;
-    if (_wants < (hurry ? 0.06 : 0.6) || _since < (hurry ? 0.5 : 1.2)) return;
+    // A wall lets it go soon. For a veil and the way back it has time.
+    final hurry = gain > 0.5 && _rooms[_way] < 0.9 * _distance.value;
+    if (_wants < (hurry ? 0.06 : 0.7) || _since < (hurry ? 0.5 : 2)) return;
     _way = best;
+    _pace = hurry ? _around : _slow;
     _wants = _since = 0;
   }
 
@@ -475,8 +531,8 @@ final class FollowCamera {
       _side.set(side);
       _up.set(up);
     } else {
-      _side.within(side, _around, dt, v.nearer, v.nearer);
-      _up.within(up, _around, dt, v.farther, v.nearer);
+      _side.within(side, _pace, dt, v.nearer, v.nearer);
+      _up.within(up, _pace, dt, v.farther, v.nearer);
     }
     _aim(_side.value, _up.value);
     tilt = _tilt;
@@ -549,9 +605,12 @@ final class FollowCamera {
     away = math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  /// The time in which the camera goes around and the one in which it comes
-  /// before a wall.
-  static const _around = 0.3, _yields = 0.26;
+  /// The time in which the camera goes around a wall, the one for another side
+  /// without a hurry and the one in which it comes before a wall.
+  static const _around = 0.3, _slow = 1.0, _yields = 0.26;
+
+  /// The time of the change of now.
+  double _pace = _around;
 
   /// The angle that keeps the head from the edge of the frame, and the steepest
   /// look down for it.
@@ -590,7 +649,7 @@ final class FollowCamera {
         _calm,
         _wants,
         _since,
-        _tight, _own, //
+        _tight, _own, _pace, //
       ])
       ..doubles(_bad)
       ..doubles(_rooms)
@@ -617,6 +676,7 @@ final class FollowCamera {
     _since = d[9];
     _tight = d[10];
     _own = d[11];
+    _pace = d[12];
     _bad.setAll(0, r.doubles());
     _rooms.setAll(0, r.doubles());
     _way = r.uint();

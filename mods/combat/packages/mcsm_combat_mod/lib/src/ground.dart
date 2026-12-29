@@ -156,6 +156,16 @@ final class WalkGround with StraightWay implements Ground {
     double by,
     double bz,
   ) => 1;
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }
 
 /// A flat place without edges, for a scene that has no walk boxes.
@@ -225,4 +235,14 @@ final class OpenGround with StraightWay implements Ground {
     double by,
     double bz,
   ) => 1;
+
+  @override
+  bool veiled(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => false;
 }
