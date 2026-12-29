@@ -70,6 +70,39 @@ void main() {
     expect(c.switches, isEmpty);
   });
 
+  test('a track that begins after the cut keeps its first value before it', () {
+    // A walk that ends in a stand after the camera's cut.
+    final c = _chore([
+      _clip([sample(2.03, 0.0), sample(2.0301, 1.0), sample(4.0, 1.0)]),
+    ]);
+    expect(settleAtCuts(c), 1);
+    final w = c.resources[1].controls['contribution']!.floats!;
+    expect(
+      [
+        for (final t in [0.0, 1.0, 1.999]) w.evalFloat(t),
+      ],
+      [0, 0, 0],
+    );
+    expect(
+      [
+        for (final t in [2.0, 2.02, 3.0, 5.0]) w.evalFloat(t),
+      ],
+      [1, 1, 1, 1],
+    );
+  });
+
+  test('a way that starts after the cut keeps its time', () {
+    final c = _chore([
+      _clip([sample(0.0, 0.2, 1), sample(2.05, 0.6), sample(3.05, 1.0)]),
+    ]);
+    expect(settleAtCuts(c), 1);
+    final w = c.resources[1].controls['contribution']!.floats!;
+    expect(w.evalFloat(1.9), closeTo(0.2, 1e-6));
+    expect(w.evalFloat(2), closeTo(0.6, 1e-6));
+    expect(w.evalFloat(2.05), closeTo(0.6, 1e-6));
+    expect(w.evalFloat(2.55), closeTo(0.8, 1e-3));
+  });
+
   test('a switch before the cut and one a tenth of a second after it stay', () {
     for (final t in [1.98, 2.11]) {
       final c = _chore([
