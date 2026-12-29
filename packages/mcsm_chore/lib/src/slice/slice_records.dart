@@ -53,6 +53,24 @@ extension SliceIndexRecords on SliceIndex {
     );
   }
 
+  // alloc-cold: once per line.
+  /// The chore named `say_<id>.chore`, in which somebody says the voice line [id]
+  /// of any scene. No file of the game has such a name.
+  ChoreData? _choreOfLine(String file) {
+    final id = _sayForm.firstMatch(file)?.group(1);
+    final line = id == null ? null : lineById(int.parse(id));
+    if (line == null) return null;
+    final voice = _voiceOf(line);
+    final seconds = voice == null ? null : voiceSeconds(voice);
+    return ChoreData.ofLine(file, line.nameCrc, seconds ?? 1.5);
+  }
+
+  static final _sayForm = RegExp(r'^say_(\d+)\.chore$');
+
+  GameFile? _voiceOf(VoiceLine line) =>
+      sliceGameFile(root, 'audio/voice/${line.voice}.mp3') ??
+      sliceGameFile(root, 'audio/voice/${line.voice}.ogg');
+
   // alloc-cold: once per line of a chore that loads with the mod.
   /// The seconds of the recording of the line [nameCrc]. Null for a line with
   /// stage directions alone, such as a laugh, or without a recording.
@@ -61,9 +79,7 @@ extension SliceIndexRecords on SliceIndex {
     if (line == null || line.text.replaceAll(_directions, '').trim().isEmpty) {
       return null;
     }
-    final file =
-        sliceGameFile(root, 'audio/voice/${line.voice}.mp3') ??
-        sliceGameFile(root, 'audio/voice/${line.voice}.ogg');
+    final file = _voiceOf(line);
     return file == null ? null : voiceSeconds(file);
   }
 

@@ -836,6 +836,39 @@ class ChoreData {
   /// `SetLength(-1)`, the computed length, 0 with no resources).
   factory ChoreData.empty(String name) => ChoreData._(name, 0, 0, [], []);
 
+  // alloc-cold: once per line.
+  /// A chore of [seconds] in which its one agent `speaker` says the voice line
+  /// whose resource is named [line], with its lip sync.
+  factory ChoreData.ofLine(String name, String line, double seconds) =>
+      ChoreData._(
+        name,
+        0,
+        seconds,
+        [
+          ResourceData(
+            nameCrc: line,
+            name: null,
+            file: null,
+            handleCrc: line,
+            typeCrc: TypeCrc.languageRes,
+            kind: ResourceKind.languageRes,
+            resLength: seconds,
+            priority: 1,
+            flags: 0,
+            enabled: true,
+            embedded: false,
+            embeddedChore: null,
+            groupInclude: const {},
+            controls: const {},
+            properties: const {},
+            blocks: [(0, seconds)],
+          ),
+        ],
+        [
+          AgentData('speaker', const [0], null),
+        ],
+      );
+
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it. [changes] are those of the mods for this chore. With [fixes]
   /// the rules of Original Game Fixes apply ([fixChore]), and with [quickCuts]

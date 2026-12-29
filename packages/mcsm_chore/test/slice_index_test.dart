@@ -639,4 +639,32 @@ void _tests({required bool packed}) {
     expect(s.chore('idle_crowd.chore'), isNotNull);
     expect(s.fileNamed('M_Block.d3dmesh'), 'm_block.d3dmesh');
   });
+
+  test('a chore named after a voice line has that line alone', () {
+    slice();
+    write('json/landb/x_english.landb.json', {
+      'root': {
+        'mLanguageResources': {
+          r'$map': [
+            [
+              7,
+              {
+                'mResName': {r'$sym': 'bbbb000000000007'},
+                'mID': 7,
+                'mResolvedLocalData': {'mPrefix': 'JESSE', 'mText': 'Hi.'},
+              },
+            ],
+          ],
+        },
+      },
+    });
+    final i = open(), c = i.chore('say_7.chore')!;
+    expect(c.agents.single.name, 'speaker');
+    final r = c.resources.single;
+    expect((r.kind, r.nameCrc), (ResourceKind.languageRes, 'bbbb000000000007'));
+    // Without a recording it takes a moment.
+    expect((c.length, r.resLength), (1.5, 1.5));
+    expect(i.chore('say_8.chore'), isNull);
+    expect(i.chore('say_x.chore'), isNull);
+  });
 }

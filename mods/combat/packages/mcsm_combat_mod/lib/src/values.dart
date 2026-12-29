@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 import 'beside.dart' show BesideValues;
 import 'dodge_values.dart';
 import 'effects.dart';
+import 'friend_values.dart' show FriendsValues;
 import 'guests.dart' show GuestValues;
 import 'hints.dart';
 import 'impact.dart' show ImpactValues;
@@ -427,6 +428,7 @@ final class FightValues {
         v.notes,
       ),
     );
+    friends = FriendsValues(v.part('friends'), steps);
     v.check();
   }
 
@@ -472,6 +474,9 @@ final class FightValues {
   /// The kinds of enemies by the function of the game that starts them, or by a
   /// name of the mod's own for a kind that is like another one.
   final Map<String, FoeValues> foes;
+
+  /// The friends who fight with the player.
+  late final FriendsValues friends;
 
   /// The characters who stay beside the fight.
   final List<BesideValues> beside;

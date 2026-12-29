@@ -1,0 +1,170 @@
+// The values of the friends who fight with the player.
+import 'body.dart' show BodyCover;
+import 'impact.dart' show SoundPick;
+import 'values.dart';
+
+/// A blow of a friend.
+final class FriendBlow {
+  FriendBlow(ValueMap v)
+    : clip = v.text('clip'),
+      begin = v.number('begin', 0),
+      at = v.number('at', 0.4),
+      ends = v.number('ends', 0.8),
+      rate = v.number('rate', 1.3),
+      reach = v.number('reach', 2),
+      wide = v.angle('wide', 50),
+      most = v.number('most', 1).toInt(),
+      push = v.number('push', 0.8),
+      harm = v.number('harm', 1) {
+    v.check();
+  }
+  final String clip;
+
+  /// The time from which the clip plays, the time of the blow in it and the one
+  /// from which on the body goes back to its steps, and the speed of the clip.
+  final double begin, at, ends, rate;
+
+  /// How far it reaches, the angle to each side, and the most enemies that it
+  /// hits.
+  final double reach, wide;
+  final int most;
+
+  /// The way over which it pushes an enemy, and its harm in whole swings of the
+  /// player.
+  final double push, harm;
+}
+
+/// What a friend does with the whole body beside the blows.
+enum FriendAct { guard, hurt, calls, thanks, falls, rises }
+
+/// The clip of an act, from [begin] on until it begins to end at [ends], at the
+/// speed [rate].
+final class ActClip {
+  ActClip(ValueMap v)
+    : clip = v.text('clip'),
+      begin = v.number('begin', 0),
+      rate = v.number('rate', 1),
+      ends = v.number('ends', 99) {
+    v.check();
+  }
+  final String clip;
+  final double begin, rate, ends;
+}
+
+/// How a friend with some weapon fights.
+final class FriendWay {
+  FriendWay(ValueMap v, StepValues steps)
+    : steps = v.has('steps') ? StepValues(v.part('steps')) : steps,
+      blows = [for (final b in v.list('blows')) FriendBlow(b)],
+      acts = [for (final a in FriendAct.values) ActClip(v.part(a.name))],
+      near = v.number('near', 1.4),
+      far = v.number('far', 1.9),
+      from = v.number('from', 0.7),
+      to = v.number('to', 1.8),
+      guards = v.number('guards', 0.5) {
+    v.check();
+  }
+  final StepValues steps;
+  final List<FriendBlow> blows;
+
+  /// The clips of the acts in the order of [FriendAct].
+  final List<ActClip> acts;
+
+  /// The distance to the enemy that it fights.
+  final double near, far;
+
+  /// The seconds between two blows, and the share of the blows of enemies that it
+  /// stops.
+  final double from, to, guards;
+
+  /// All clips of the whole body, first the blows and then the acts.
+  late final List<BodyCover> covers = [
+    for (final b in blows) (clip: b.clip, legs: false),
+    for (final a in acts) (clip: a.clip, legs: false),
+  ];
+}
+
+/// The values of one friend at one place.
+final class FriendValues {
+  FriendValues(ValueMap v, Map<String, FriendWay> ways)
+    : agent = v.text('agent'),
+      holds = [for (final n in v.texts('holds')) n.toLowerCase()],
+      at = v.numbers('at', const [0, 0]),
+      ring = v.number('ring', 4).toInt(),
+      way = ways[v.text('way', 'sword')],
+      lines = {
+        for (final k in v.part('says').keys)
+          k: [for (final t in v.part('says').texts(k)) int.tryParse(t) ?? 0],
+      } {
+    final s = v.part('voices');
+    attack = SoundPick.list(s, 'attack');
+    hurt = SoundPick.list(s, 'hurt');
+    s.check();
+    v.check();
+  }
+
+  /// Its name, the things that it holds, and the x and the z of its place.
+  final String agent;
+  final List<String> holds;
+  final List<double> at;
+
+  /// The enemies around it at the beginning, 0 for one who needs no help.
+  final int ring;
+
+  /// How it fights. Null for a way that the rules do not have.
+  final FriendWay? way;
+
+  /// The numbers of the voice lines by what they are for: `call`, `thanks`,
+  /// `fights` and `warns`.
+  final Map<String, List<int>> lines;
+
+  /// The sounds of its blows and of the hits that it takes.
+  late final List<SoundPick> attack, hurt;
+}
+
+/// The values of all friends of a fight.
+final class FriendsValues {
+  FriendsValues(ValueMap v, StepValues steps)
+    : on = v.flag('on') || tried,
+      room = v.number('room', 2.2),
+      near = v.number('near', 5),
+      sees = v.number('sees', 7),
+      share = v.number('share', 0.2),
+      draws = v.number('draws', 0.33),
+      each = v.number('each', 3).toInt(),
+      quiet = v.number('quiet', 6),
+      health = v.number('health', 5),
+      heals = v.number('heals', 6),
+      down = v.number('down', 5),
+      every = v.number('every', 1.6) {
+    final w = v.part('ways');
+    final ways = {for (final k in w.keys) k: FriendWay(w.part(k), steps)};
+    all = [for (final f in v.list('all')) FriendValues(f, ways)];
+    v.check();
+  }
+
+  /// Whether the fight has them. A test can try those of a place that does not
+  /// have them on yet.
+  final bool on;
+  static bool tried = false;
+
+  /// The distance that they keep to the player, the one to which they come when
+  /// they have nobody to fight, and the one within which they see an enemy.
+  final double room, near, sees;
+
+  /// The most of the dead that are theirs, the most of the enemies who fight them,
+  /// and the most who fight one of them.
+  final double share, draws;
+  final int each;
+
+  /// The least seconds between two of their lines.
+  final double quiet;
+
+  /// The blows that one takes until it falls, the seconds without one after which
+  /// it can take one more, and those for which it lies.
+  final double health, heals, down;
+
+  /// The least seconds between two blows at one of them.
+  final double every;
+  late final List<FriendValues> all;
+}

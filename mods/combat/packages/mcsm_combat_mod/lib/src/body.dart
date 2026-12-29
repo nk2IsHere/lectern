@@ -289,6 +289,9 @@ final class BodyLayers {
       ..ownContribution = part;
   }
 
+  /// The length of the clip [i] of [covers].
+  double coverLength(int i) => i < _covers.length ? _covers[i].length : 1;
+
   // alloc-cold: once per fight
   /// Takes the clips off. They fade out over [seconds].
   void stop([double seconds = 0]) {

@@ -659,7 +659,7 @@ class SliceIndex {
       return value;
     }
     final f = _find('json/chore', '$file.json');
-    if (f == null) return null;
+    if (f == null) return _choreOfLine(file);
     final chore = ChoreData.load(
       f,
       changes: _changes[key],

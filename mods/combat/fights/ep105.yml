@@ -64,3 +64,24 @@
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.
   hides: [Petra, Axel, Olivia, Skeleton, Creeper, SpiderCave]
+  # The friends in the crowd. Each one stands in a ring of so many zombies until all of them are dead, and then fights along.
+  friends:
+    on: false
+    all:
+      - agent: Petra
+        way: sword
+        holds: [obj_swordGoldPetra]
+        at: [-5, 9]
+        ring: 4
+        says:
+          call: [367120832, 367285675]
+          thanks: [367120847, 367133400]
+          fights: [367285668, 367408156]
+          warns: [367408053, 367120848]
+        voices:
+          attack:
+            - any: ["event:/Common/Com NV's/Petra/NV_Petra_Attack_Light", "event:/Common/Com NV's/Petra/NV_Petra_Attack_Light_alt",
+                    "event:/Common/Com NV's/Petra/NV_Petra_Attack_Medium", "event:/Common/Com NV's/Petra/NV_Petra_Effort_Medium"]
+          hurt:
+            - any: ["event:/Common/Com NV's/Petra/NV_Petra_Pain_light", "event:/Common/Com NV's/Petra/NV_Petra_Pain_Oof",
+                    "event:/Common/Com NV's/Petra/NV_Petra_Pain_medium"]
