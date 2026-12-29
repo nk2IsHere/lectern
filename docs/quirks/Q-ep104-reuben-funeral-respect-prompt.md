@@ -15,4 +15,4 @@ The shipped dialog data.
 
 **Patch idea.**
 One respect prompt per character who dies.
-Also restore Soren's unused scene about using the command block; find the unused scene's data first.
+The scene in which Soren tells how he used the command block is in the game, as `cs_theCakeIsALie` of Ep104 [LOCAL].
