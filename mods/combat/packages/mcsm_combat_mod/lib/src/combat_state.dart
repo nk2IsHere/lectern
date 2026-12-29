@@ -299,7 +299,11 @@ final class CombatState extends GameExtensionState implements FightTells {
       final c = ctx.toController(L.arg(2));
       if (f == null || c == null) return 0;
       f.flinch(c, fight!.values.sword.stop);
-      if (L.arg(3) == true) fight!.playOnUpperOf(ctx.session, c, f);
+      if (L.arg(3) == true) {
+        fight!.playOnUpperOf(ctx.session, c, f);
+      } else if (f.values.flat) {
+        fight!.parts.play(ctx.session, c, f.agent, legs: true);
+      }
       return 0;
     });
     // The factor of the harm of an enemy's blow to the player.

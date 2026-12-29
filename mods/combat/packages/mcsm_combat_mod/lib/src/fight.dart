@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show BodyPart, Controller;
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_space/mcsm_space.dart';
@@ -23,6 +23,7 @@ import 'ground.dart';
 import 'hands.dart';
 import 'jump.dart';
 import 'names.dart';
+import 'part_chores.dart';
 import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
@@ -71,6 +72,11 @@ final class Fight {
   }) : signs = signs ? values.signs : 0,
        setting =
            values.difficulties[difficulty] ?? values.difficulties['normal']!,
+       stage = Stage(
+         values.place,
+         values.camera.lens,
+         values.place.goal.dead[difficulty] ?? 0,
+       ),
        eyes = FoeView(OpenGround(), Dice(seed)),
        gait = Gait(values.steps),
        stamina = Stamina(values.stamina),
@@ -133,7 +139,7 @@ final class Fight {
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
-  late final stage = Stage(values.place, values.camera.lens);
+  final Stage stage;
   GameNames get _names => values.names;
 
   /// The place of the player and the speed over the ground.
@@ -179,9 +185,8 @@ final class Fight {
   /// The seconds since a half of a heart came back.
   double _healing = 0;
 
-  /// The chores that play on an upper body alone and the names of the agents,
-  /// for a snapshot.
-  final _upper = <Controller>[], _upperOf = <String>[];
+  /// The chores that play on a part of a body alone.
+  final parts = PartChores();
 
   Ground get ground => eyes.ground;
   bool _placed = false;
@@ -420,9 +425,7 @@ final class Fight {
     }
     body.restored(s.runtime.engine, player.name);
     hands.restored(s);
-    for (final (i, c) in [..._upper].indexed) {
-      _playOn(s, c, _upperOf[i]);
-    }
+    parts.again(s);
   }
 
   // alloc-cold: once per enemy and fight
@@ -491,6 +494,7 @@ final class Fight {
       ..sinceAttack += dt
       ..sinceShot += dt;
     ground.lead(x, y, z);
+    eyes.arc.update(dt, foes, x, z);
     _wave(dt);
     _turns();
     var fell = false;
@@ -574,6 +578,7 @@ final class Fight {
 
   /// Lets the enemies of the next wave come.
   void _wave(double dt) {
+    if (stage.isOver) return;
     var alive = 0;
     for (var i = 0; i < foes.length; i++) {
       if (foes[i].alive) alive++;
@@ -596,10 +601,19 @@ final class Fight {
   /// far away in the view, and then any.
   bool _findPlace() {
     final dice = eyes.dice, late = waves.waited, c = follow;
+    final come = values.place.come;
     for (var i = 0; i < 6; i++) {
-      final a = dice.between(-math.pi, math.pi);
-      final r = dice.between(9, late > 1.5 ? 24 : 17);
-      final px = x + libm.sin(a) * r, pz = z + libm.cos(a) * r;
+      final double px, pz;
+      if (come.isEmpty) {
+        final a = dice.between(-math.pi, math.pi);
+        final r = dice.between(9, late > 1.5 ? 24 : 17);
+        px = x + libm.sin(a) * r;
+        pz = z + libm.cos(a) * r;
+      } else {
+        final p = come[(dice.roll() * come.length).floor()];
+        px = p[0];
+        pz = p[1];
+      }
       if (!ground.nearest(px, y, pz, _at).isFinite) continue;
       final tx = _at[0], ty = _at[1] + 1.2, tz = _at[2];
       final dx = tx - x, dz = tz - z, away = math.sqrt(dx * dx + dz * dz);
@@ -616,6 +630,7 @@ final class Fight {
   /// Gives a free turn. The first one goes to the one that waited the longest,
   /// and more of them go to those whom the player does not see or watch.
   void _turns() {
+    if (stage.isOver) return;
     var taken = 0;
     for (var i = 0; i < foes.length; i++) {
       if (foes[i].alive && foes[i].turn) taken++;
@@ -687,32 +702,12 @@ final class Fight {
 
   // alloc-cold: once per swing and per hit
   /// Lets the chore of [c] reach the upper body of the player alone.
-  void playOnUpper(GameSession s, Controller c) => _playOnUpper(s, c, player);
+  void playOnUpper(GameSession s, Controller c) => parts.play(s, c, player);
 
   // alloc-cold: once per attack and per hit
   /// The same for the enemy [f], whose legs go on.
   void playOnUpperOf(GameSession s, Controller c, Foe f) =>
-      _playOnUpper(s, c, f.agent);
-
-  void _playOnUpper(GameSession s, Controller c, GameAgent a) {
-    for (var i = _upper.length - 1; i >= 0; i--) {
-      if (!_upper[i].finished) continue;
-      _upper.removeAt(i);
-      _upperOf.removeAt(i);
-    }
-    _upper.add(c);
-    _upperOf.add(a.name);
-    _playOn(s, c, a.name);
-  }
-
-  void _playOn(GameSession s, Controller c, String agent) {
-    for (final i in s.runtime.engine.playing) {
-      if (!identical(i.controller, c)) continue;
-      i
-        ..part = BodyPart(agent, trunkGroups)
-        ..dropsMovers = true;
-    }
-  }
+      parts.play(s, c, f.agent);
 
   /// A sprint ends after its hit, and a held key does not begin another at once.
   void endSprint() {
@@ -792,8 +787,11 @@ final class Fight {
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
-    final wx = (c.forward * sn - c.right * cs) * top;
-    final wz = (c.forward * cs + c.right * sn) * top;
+    _at
+      ..[0] = (c.forward * sn - c.right * cs) * top
+      ..[1] = (c.forward * cs + c.right * sn) * top;
+    values.place.limits.slow(x, z, _at);
+    final wx = _at[0], wz = _at[1];
     _wants = math.sqrt(wx * wx + wz * wz);
     final slow = wx == 0 && wz == 0 ? k.stop : k.start;
     final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
@@ -869,13 +867,13 @@ final class Fight {
       ..list(foes, (f) {
         w.str(values.foes.keys.firstWhere((k) => values.foes[k] == f.values));
         f.snapWrite(w);
-      })
-      ..list(_upper, w.ref)
-      ..strs(_upperOf);
+      });
+    parts.snapWrite(w);
     push.snapWrite(w);
     stamina.snapWrite(w);
     attack.snapWrite(w);
     eyes.crowd.snapWrite(w);
+    eyes.arc.snapWrite(w);
     eyes.dice.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
@@ -926,14 +924,12 @@ final class Fight {
     _near = r.boolean();
     _isRed = r.boolean();
     r.listInto(foes, () => Foe.snapMake(r, values.foes[r.str()]!));
-    r.listInto(_upper, r.ref<Controller>);
-    _upperOf
-      ..clear()
-      ..addAll(r.strs());
+    parts.snapRead(r);
     push.snapRead(r);
     stamina.snapRead(r);
     attack.snapRead(r);
     eyes.crowd.snapRead(r);
+    eyes.arc.snapRead(r);
     eyes.dice.snapRead(r);
     _restored = true;
     gait.snapRead(r);

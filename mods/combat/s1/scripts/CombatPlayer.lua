@@ -30,7 +30,7 @@ local join = guard(function(agent, on)
     end
     return
   end
-  agent.freeCombat = true
+  agent.freeCombat, agent.freeCombatHealth = true, props[kHealth]
   -- The steps have clips of their own. The game looks for a way of its own else.
   props[kWalkAnimator] = false
   PathAgentStop(agent)
@@ -193,7 +193,27 @@ FreeCombat.OnHit(guard(function(enemy, harm, swing, stops)
   props[kHealth] = 0
   Combat_DoDeath(enemy)
   props["Combat Enemy - Death Dialog"] = dialog
+  enemy.freeCombatDied = GetTotalTime()
   join(enemy, false)
+end))
+
+-- More enemies than the scene has at once. One that is dead and whose smoke is gone comes again from another place.
+FreeCombat.OnMore(guard(function(kind, x, y, z)
+  for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
+    local props = enemy.mProps
+    local dead = props[kHealth] <= 0 and not props[kEnemyEnabled]
+    if dead and enemy.freeCombatDied and GetTotalTime() - enemy.freeCombatDied > 2 then
+      if props["Combat Enemy - Spawn Function"] == kind then
+        enemy.freeCombatDied = nil
+        AgentSetWorldPos(enemy, Vector(x, y, z))
+        AgentFacePos(enemy, AgentGetWorldPos(mine))
+        props[kHealth] = enemy.freeCombatHealth
+        AgentHide(enemy, false)
+        props[kEnemyEnabled] = true
+        return
+      end
+    end
+  end
 end))
 
 -- The blow of an enemy got to Jesse.

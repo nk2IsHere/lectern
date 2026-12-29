@@ -270,8 +270,14 @@ final class FoeValues {
       near = v.number('near', 1.1),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
-      inRow = v.number('in_row', 0).round(),
+      rows = v.flag('rows'),
       apart = v.number('apart', 2),
+      between = v.number('between', 1.7),
+      arc = v.angle('arc', 180),
+      paces = v.number('paces', 0),
+      room = v.number('room', 0),
+      flat = v.flag('flat'),
+      highest = v.number('highest', 9),
       flee = v.number('flee', 0),
       again = v.number('again', 1.2),
       goesOn = v.number('goes_on', 0.5),
@@ -301,10 +307,26 @@ final class FoeValues {
   /// The distances between which it waits or shoots.
   final double from, to;
 
-  /// The most enemies that wait in the first row around the player and in each
-  /// one behind it, or 0 for any number, and the distance between two rows.
-  final int inRow;
+  /// Whether they wait in rows around the player, and the distance between two
+  /// rows.
+  final bool rows;
   final double apart;
+
+  /// The least distance between two places of a row, and the angle of the arc
+  /// around the player on which the rows are.
+  final double between, arc;
+
+  /// The share by which the speeds of single ones differ.
+  final double paces;
+
+  /// The least distance between the middles of two bodies, or 0 where they only
+  /// give way.
+  final double room;
+
+  /// Whether the clip of a hit leaves the body on the ground, and the most by
+  /// which the clip of the death lifts it.
+  final bool flat;
+  final double highest;
 
   /// The distance under which a shooter goes away.
   final double flee;

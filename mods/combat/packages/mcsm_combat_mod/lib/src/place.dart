@@ -1,6 +1,9 @@
 // The values of the place of a fight, which the story gives to it. They say
 // where the fight begins, how far it goes and when it is over.
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:prismarine_math/clamp.dart';
 
 import 'values.dart';
 
@@ -10,6 +13,7 @@ final class PlaceValues {
     : start = v.numbers('start', const [0, 0, 0, 0]),
       hasStart = v.has('start'),
       limits = LimitValues(v.part('limits')),
+      come = v.points('come'),
       stage = StageValues(v.part('stage')),
       goal = GoalValues(v.part('goal')),
       lost = v.text('lost'),
@@ -28,6 +32,10 @@ final class PlaceValues {
   /// How far the fight goes. Without a corner it goes as far as the walk boxes
   /// of the game.
   final LimitValues limits;
+
+  /// The x and the z of the places from which more enemies come. Without one
+  /// they come from anywhere out of the view.
+  final List<List<double>> come;
   final StageValues stage;
   final GoalValues goal;
 
@@ -64,26 +72,27 @@ final class StageValues {
 /// The end of a fight that the game ends by a clock.
 final class GoalValues {
   GoalValues(ValueMap v)
-    : dead = v.number('dead', 0).round(),
-      holds = v.text('holds').toLowerCase(),
-      then = v.text('then') {
+    : dead = {
+        for (final d in const ['easy', 'normal', 'hard'])
+          d: v.part('dead').number(d, 0).round(),
+      },
+      holds = v.text('holds').toLowerCase() {
     v.check();
   }
 
-  /// The enemies that have to die, or 0 where the game counts them.
-  final int dead;
+  /// The enemies that have to die, by the setting. It is 0 where the game counts
+  /// them.
+  final Map<String, int> dead;
 
   /// The chore that is the clock of the game. It waits at its end.
   final String holds;
-
-  /// The dialog with which the story goes on.
-  final String then;
 }
 
 /// The limits of a fight, a shape with corners on the ground.
 final class LimitValues {
   LimitValues(ValueMap v)
     : corners = [for (final p in v.points('corners')) (p[0], p[1])],
+      soft = v.number('soft', 3),
       margin = v.number('margin', 16) {
     v.check();
   }
@@ -91,11 +100,24 @@ final class LimitValues {
   /// The x and the z of the corners, one after the other.
   final List<(double, double)> corners;
 
+  /// The distance to the limits from which on the way out gets harder, thus the
+  /// player does not meet a wall there.
+  final double soft;
+
   /// The way past the limits that the blocks of the scene are known for, as the
   /// camera goes there.
   final double margin;
 
   bool get isEmpty => corners.length < 3;
+
+  /// 1 or -1, by the way in which the corners go around the place.
+  late final double _turn = () {
+    var all = 0.0;
+    for (var i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+      all += corners[j].$1 * corners[i].$2 - corners[i].$1 * corners[j].$2;
+    }
+    return all < 0 ? -1.0 : 1.0;
+  }();
 
   /// Whether the place [x], [z] is within the limits.
   bool holds(double x, double z) {
@@ -107,6 +129,45 @@ final class LimitValues {
       if (x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
     }
     return inside;
+  }
+
+  /// The way out from [x], [z] to the nearest side, for [slow].
+  double _outX = 0, _outZ = 0;
+
+  /// The distance from [x], [z] to the nearest side.
+  double toSide(double x, double z) {
+    var least = double.infinity;
+    for (var i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+      final (ax, az) = corners[i];
+      final (bx, bz) = corners[j];
+      final ex = bx - ax, ez = bz - az, all = ex * ex + ez * ez;
+      final t = all < 1e-9
+          ? 0.0
+          : clampDouble(((x - ax) * ex + (z - az) * ez) / all, 0, 1);
+      final dx = ax + ex * t - x, dz = az + ez * t - z;
+      final d = math.sqrt(dx * dx + dz * dz);
+      if (d >= least) continue;
+      least = d;
+      // On the side itself the way out is across it.
+      final long = math.sqrt(all) * _turn;
+      _outX = d < 1e-6 ? -ez / long : dx / d;
+      _outZ = d < 1e-6 ? ex / long : dz / d;
+    }
+    return least;
+  }
+
+  /// Makes the speed in [v], an x and a z, slower toward a side that is near to
+  /// the place [x], [z].
+  void slow(double x, double z, Float64List v) {
+    if (isEmpty || soft <= 0) return;
+    final d = toSide(x, z);
+    if (d >= soft) return;
+    final out = v[0] * _outX + v[1] * _outZ;
+    if (out <= 0) return;
+    final less = out * (1 - d / soft);
+    v
+      ..[0] -= _outX * less
+      ..[1] -= _outZ * less;
   }
 
   // alloc-cold: once per fight

@@ -53,8 +53,17 @@ enemies:
     near: 0.95
     from: 2.4
     to: 3.4
-    in_row: 6         # the most that wait in a row around Jesse
-    apart: 2.2        # the distance of the rows
+    # A crowd waits in rows on an arc around Jesse, the rows this far behind each other and with this distance between two
+    # places. The speed of each one differs by up to `paces`, and two bodies keep `room` between their middles.
+    rows: true
+    apart: 1.9
+    between: 1.7
+    arc: 190
+    paces: 0.15
+    room: 0.85
+    # The clip of a hit does not lift the body, as `hop` of the sword does, and that of the death lifts it by this at most.
+    flat: true
+    highest: 0.25
     again: 1.2
     goes_on: 0.8
     chore: env_wilderness_cs_zombieHitJesse_1.chore

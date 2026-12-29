@@ -9,10 +9,17 @@ import 'place.dart';
 final _lens = symbolOfLua('Field of View');
 final _blur = symbolOfLua('Depth Of Field Enabled');
 
+/// A property of the camera's agent, 1 while a free fight runs. The look of the
+/// scene can ask for it.
+final _free = symbolOfLua('Free Combat');
+
 /// The scene of a fight in the place of [values].
 final class Stage {
-  Stage(this.values, this.lens);
+  Stage(this.values, this.lens, this.goal);
   final PlaceValues values;
+
+  /// The enemies that have to die, or 0 where the game counts them.
+  final int goal;
 
   /// The game's field of view for the camera, or 0 for the camera's own one.
   final double lens;
@@ -32,8 +39,7 @@ final class Stage {
 
   /// The part of the goal that is left, 1 to 0, and 0 without a goal.
   double get left {
-    final n = values.goal.dead;
-    return n <= 0 || dead >= n ? 0 : 1 - dead / n;
+    return goal <= 0 || dead >= goal ? 0 : 1 - dead / goal;
   }
 
   /// The seconds between the last death and the next scene.
@@ -62,8 +68,10 @@ final class Stage {
             ?..timeScale = 0
             ..time = k.at;
     }
+    final own = s.runtime.agentTransientSet(view.name, entry: view.data)
+      ..setLocal(_free, 'float', 1.0);
     if (lens > 0) {
-      s.runtime.agentTransientSet(view.name, entry: view.data)
+      own
         ..setLocal(_lens, 'float', lens)
         ..setLocal(_blur, 'bool', false);
     }
@@ -88,11 +96,10 @@ final class Stage {
   /// end until the goal is reached.
   void update(GameSession s, double dt) {
     _hide(s);
-    final goal = values.goal;
-    if (goal.dead <= 0) return;
-    if (_over < 0 && dead >= goal.dead) _over = 0;
+    if (goal <= 0) return;
+    if (_over < 0 && dead >= goal) _over = 0;
     if (_over >= 0) _over += dt;
-    final c = _clock ??= _find(s, goal.holds);
+    final c = _clock ??= _find(s, values.goal.holds);
     if (c == null) return;
     if (_over > _rest) {
       if (c.time < c.length) c.time = c.length;
@@ -116,8 +123,10 @@ final class Stage {
     _chore?.kill();
     _clock?.timeScale = 1;
     _chore = _clock = null;
+    final own = s.runtime.agentTransientSet(view.name, entry: view.data)
+      ..remove(_free);
     if (lens > 0) {
-      s.runtime.agentTransientSet(view.name, entry: view.data)
+      own
         ..remove(_lens)
         ..remove(_blur);
     }

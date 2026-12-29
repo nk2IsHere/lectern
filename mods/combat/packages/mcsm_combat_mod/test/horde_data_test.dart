@@ -127,7 +127,7 @@ void main() {
     for (final o in f.foes) ...[o.x, o.z, o.health, o.striking],
   ];
 
-  test('twenty zombies come, the story waits for the last one, and a snapshot '
+  test('twenty zombies come, the story waits for the goal, and a snapshot '
       'plays on as the fight', () {
     mods(on: true, difficulty: 'Easy');
     final a = night(), reg = gameSnapRegistry();
@@ -137,18 +137,32 @@ void main() {
     }
     final limits = fightOf(a)!.values.place.limits, from = a.clock;
     GameSession? b;
-    var taken = 0, left = 0, most = 0, dead = 0;
+    var taken = 0, left = 0, most = 0, dead = 0, crowded = 0;
     while (fightOf(a) != null && a.clock < from + 180) {
       play(a);
       final f = fightOf(a);
       if (f == null) break;
       expect(body(a), (f.x, f.z));
-      expect(limits.holds(f.x, f.z), isTrue, reason: '${f.x} ${f.z}');
-      most = math.max(most, f.foes.where((o) => o.alive).length);
+      // The places of the ground are half a metre apart.
+      final inside = limits.holds(f.x, f.z) || limits.toSide(f.x, f.z) < 0.5;
+      expect(inside, isTrue, reason: '${f.x} ${f.z}');
+      final alive = [
+        for (final o in f.foes)
+          if (o.alive) o,
+      ];
+      most = math.max(most, alive.length);
+      // Nobody stands in another one, but for those whom a hit throws.
+      for (final o in alive) {
+        for (final p in alive) {
+          if (identical(o, p) || o.push.on || p.push.on) continue;
+          final dx = o.x - p.x, dz = o.z - p.z;
+          if (dx * dx + dz * dz < 0.7 * 0.7) crowded++;
+        }
+      }
       dead = f.stage.dead;
       // As the crowd is around the player, and past the clock of the game.
       final at = a.clock - from;
-      if (taken == 0 && at > 8 || taken == 1 && at > 24) {
+      if (taken == 0 && at > 8 || taken == 1 && at > 22.5) {
         taken++;
         b = night()..readSnapshot(reg, a.writeSnapshot(reg));
         left = 120;
@@ -159,8 +173,9 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    expect((taken, most, dead), (2, 20, 20));
-    expect(a.clock - from, inInclusiveRange(24, 180));
+    expect((taken, most, dead), (2, 20, 16));
+    expect(crowded, lessThan(60));
+    expect(a.clock - from, inInclusiveRange(22, 180));
     // The next scene of the story, with the friends that the fight hid.
     for (var i = 0; i < 60; i++) {
       play(a);
