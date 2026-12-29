@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'blast.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'impact.dart' show SoundPick;
@@ -21,13 +22,18 @@ final class BombValues {
       radius = v.number('radius', 3),
       whole = v.number('whole', 2),
       points = v.number('points', 3),
+      takes = v.number('takes', 3),
+      staggers = v.number('staggers', 5),
       push = v.number('push', 2.8),
+      throws = v.number('throws', 4.2),
+      hop = v.number('hop', 0.5),
       swells = v.number('swells', 0.25),
       flash = v.text('flash'),
       effect = v.text('effect'),
       at = v.text('at'),
       hiss = SoundPick.list(v, 'hiss'),
-      sounds = SoundPick.list(v, 'sounds') {
+      sounds = SoundPick.list(v, 'sounds'),
+      blast = BlastValues(v.part('blast')) {
     v.check();
   }
 
@@ -42,13 +48,17 @@ final class BombValues {
   /// way by which a hit throws it.
   final double creeps, thrown;
 
-  /// The distance within which the blast hits, and the one up to which it does so
-  /// with its whole power.
+  /// The distance within which the blast hits the player, and the one up to which
+  /// it does so with its whole power.
   final double radius, whole;
 
-  /// The harm to an enemy in whole swings of the player, and the way by which
-  /// the blast throws.
-  final double points, push;
+  /// The harm to an enemy in whole swings of the player, the distance within
+  /// which one takes it and the one up to which it staggers.
+  final double points, takes, staggers;
+
+  /// The way by which the blast pushes the player, the one by which it throws an
+  /// enemy beside it and the height of that.
+  final double push, throws, hop;
 
   /// The share by which it swells.
   final double swells;
@@ -57,6 +67,9 @@ final class BombValues {
   /// has to be at the place of it.
   final String flash, effect, at;
   final List<SoundPick> hiss, sounds;
+
+  /// Its light and what flies out of the ground.
+  final BlastValues blast;
 }
 
 /// The fuse of one bomb.
@@ -115,17 +128,21 @@ final class Fuse {
     }
     since += dt;
     if (!_byHit && away > values.stops) return stop();
+    _flash?.timeScale = 1 + 3 * _late;
     if (since < values.time) return;
     stop();
     bursts = isOver = true;
   }
 
-  /// The size of the body, which swells in beats that get faster.
+  /// The share of the last half of a second that is over.
+  double get _late => math.max(0, 1 - (values.time - since) / 0.5);
+
+  /// The size of the body. It beats a little, and at the end it swells.
   double get size {
     if (!burns) return 1;
-    final t = since / values.time;
+    final t = since / values.time, late = _late;
     final beat = 0.5 + 0.5 * math.sin(t * t * 26);
-    return 1 + values.swells * t * (0.7 + 0.3 * beat);
+    return 1 + values.swells * (0.25 * t * beat * (1 - late) + late);
   }
 
   void snapWrite(SnapWriter w) => w
@@ -157,15 +174,25 @@ void burst(Fight f, Foe o) {
   for (final e in [...f.foes]) {
     if (identical(e, o) || !e.alive) continue;
     final dx = e.x - o.x, dz = e.z - o.z, d = math.sqrt(dx * dx + dz * dz);
-    final p = power(d);
-    if (p <= 0) continue;
-    final way = math.max(d, 0.1);
-    e.blast(dx / way, dz / way, k.push * p);
-    e.fuse != null ? e.fuse!.chain() : f.tells.blasted(e, k.points * p);
+    if (d > k.staggers) continue;
+    final way = math.max(d, 0.1), ex = dx / way, ez = dz / way;
+    if (d > k.takes) {
+      if (e.fuse != null) continue;
+      e.open(0.7, ex, ez, 0.4 + 0.9 * (1 - d / k.staggers));
+      f.tells.opened(e);
+      continue;
+    }
+    // One beside it flies farther.
+    final near = 1 - 0.4 * d / k.takes;
+    e.blast(ex, ez, k.throws * near, k.hop * near);
+    e.fuse != null ? e.fuse!.chain() : f.tells.blasted(e, k.points);
   }
   final fuse = o.fuse!..part = power(o.away);
   final dx = f.x - o.x, dz = f.z - o.z;
-  f.impact.shakes(math.max(0.25, 1 - o.away / 12));
+  final cx = f.follow.x - o.x, cz = f.follow.z - o.z;
+  final far = math.max(0.1, math.sqrt(cx * cx + cz * cz)), see = k.blast;
+  final push = see.camera * math.max(0, 1 - o.away / see.far);
+  f.impact.away(cx / far, cz / far, push);
   if (fuse.part > 0 && f.canBeHurt) {
     // A shield before it takes the most of it.
     if (f.hands.stops(-dx, -dz)) {

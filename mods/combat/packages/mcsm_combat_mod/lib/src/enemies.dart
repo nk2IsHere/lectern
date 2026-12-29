@@ -187,7 +187,10 @@ final class Enemies {
       final p = s.runtime.agentTransientSet(a.name, entry: a.data);
       u.isOver ? p.remove(_size) : p.setLocal(_size, 'float', size);
     }
-    if (u.bursts) burst(fight, o);
+    if (!u.bursts) return;
+    burst(fight, o);
+    final k = o.values.bomb;
+    fight.blasts.start(s, k.blast, o.x, o.y, o.z, s.scenes.findAgent(k.at));
   }
 
   // alloc-cold: once per act

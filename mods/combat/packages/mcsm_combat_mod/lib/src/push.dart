@@ -4,7 +4,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 /// The push of a hit. It is fast at first and ends on the ground after a small
 /// hop.
 final class Push {
-  double _x = 0, _z = 0, _time = 0, _length = 0, _hop = 0;
+  double _x = 0, _z = 0, _time = 0, _length = 0, _hop = 0, _slows = _usual;
 
   /// The step of this frame and the height over the ground.
   double stepX = 0, stepZ = 0, height = 0;
@@ -12,11 +12,20 @@ final class Push {
   bool get on => _time < _length;
 
   /// The share of a second in which most of the way is done.
-  static const _slows = 0.11;
+  static const _usual = 0.11;
 
   /// Begins a push over [way] metres along [dx], [dz], a direction of length 1,
-  /// in [seconds], with a hop of [hop] metres.
-  void start(double dx, double dz, double way, double seconds, double hop) {
+  /// in [seconds], with a hop of [hop] metres. A body that [flies] is slower in
+  /// the end only by a little.
+  void start(
+    double dx,
+    double dz,
+    double way,
+    double seconds,
+    double hop, {
+    bool flies = false,
+  }) {
+    _slows = flies ? seconds : _usual;
     final all = 1 - libm.exp(-seconds / _slows);
     _x = dx * way / all;
     _z = dz * way / all;
@@ -43,7 +52,7 @@ final class Push {
   }
 
   void snapWrite(SnapWriter w) =>
-      w.doubles([_x, _z, _time, _length, _hop, height]);
+      w.doubles([_x, _z, _time, _length, _hop, height, _slows]);
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
@@ -53,5 +62,6 @@ final class Push {
     _length = d[3];
     _hop = d[4];
     height = d[5];
+    _slows = d[6];
   }
 }

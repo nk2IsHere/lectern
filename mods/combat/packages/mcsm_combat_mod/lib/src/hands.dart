@@ -15,10 +15,9 @@ import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'reach.dart';
+import 'shown.dart' as shown;
 import 'turn.dart';
 import 'values_hold.dart';
-
-final _visible = symbolOfLua('Runtime: Visible');
 
 /// The shield and the bow of a fight's player.
 final class Hands {
@@ -143,11 +142,7 @@ final class Hands {
   }
 
   static void _show(GameSession s, GameAgent a, bool on) {
-    if (!a.alive || a.hidden != on) return;
-    s.setVisible(a, on);
-    s.runtime
-        .agentRuntimeSet(a.name, entry: a.data)
-        .setLocal(_visible, 'bool', on);
+    if (a.hidden == on) shown.show(s, a, on);
   }
 
   /// Shows what the player holds now.

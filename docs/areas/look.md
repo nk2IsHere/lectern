@@ -599,6 +599,11 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   (`builder/look_glow_lamps.dart`, `lighting/lamp_halo.dart`). The gems of the amulet have such a halo (`fx_glowWhite`).
   Its puffs give the lamp their colour, and their area times their alpha gives its strength. Halos within 0.8 units are
   one lamp. Characters keep the game's own light for the glow where it has one.
+- **Lights that ask for a lamp.** The four lights of a mesh in S1 are light at its corners alone, and a large piece of
+  ground has few of them. A light agent that a mod makes can have the property `Light Look Lamp`. In a relit scene it is
+  a lamp of the look as well, with its own colour, strength and reach, and without a shadow. Characters keep the light
+  itself. The flash of a blast in a free fight is one (`mods/combat`, `blast.dart`). No light of the game has the
+  property.
 - **Beams** (`beam` in `materials.yml`, `lighting/lamp_beam.dart`, `bodies/lamp_beam.glsl`). A beacon's beam shines along
   its whole length. A place takes the light of the nearest point of the beam, a floor that of a point as high above it as
   the beam is away. The colour is the one that the agent gives the beam now. A beam is one lamp of the budget, where it

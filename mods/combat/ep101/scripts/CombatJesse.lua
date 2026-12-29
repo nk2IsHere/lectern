@@ -42,6 +42,11 @@ _G.ZombieDeath = function(name)
     return death(name)
   end
   PathAgentStop(name)
+  -- A body that a blast threw lies already.
+  if AgentFind(name).freeCombatThrown then
+    ChorePlayOnAgent("skM1_action_zombieDies.chore", name, 9998)
+    return
+  end
   ControllerSetTime(PlayAnimation(name, "skM1_action_zombieHitAndDies.anm", 9999), 0.4)
   Sleep(0.55)
   ChorePlayOnAgent("skM1_action_zombieDies.chore", name, 9998)

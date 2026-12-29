@@ -157,11 +157,28 @@ enemies:
       stops: 5
       creeps: 0.3     # its speed with a burning fuse
       thrown: 1.6     # the factor of the way by which a hit throws it
-      radius: 3.2     # the blast hits up to here, with its whole power up to the next one
+      radius: 3.2     # the blast hits Jesse up to here, with its whole power up to the next one
       whole: 2
-      points: 3       # the harm to an enemy, in whole swings
       push: 2.8
+      points: 3       # the harm to an enemy up to `takes`, in whole swings. One up to `staggers` only staggers.
+      takes: 3
+      staggers: 5
+      throws: 4.2     # the way of the body of one that dies, and its height beside that of the clip
+      hop: 0.5
       swells: 0.25
+      # What one sees of it: a white flash, a glow, the fire in the smoke and pieces of the ground.
+      blast:
+        flash: 0.08
+        glow: 0.4
+        bright: 5
+        warm: 2.4
+        reach: 9
+        whole: 3
+        smoke: 3
+        camera: 0.5
+        far: 14
+        earth: obj_blockDirtA.d3dmesh
+        count: 14
       flash: skM0_idle_creeperFlashingWhite.chore
       effect: fx_explosionCreeper_explode.chore
       at: fx_explosion

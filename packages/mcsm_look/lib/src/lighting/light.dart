@@ -49,6 +49,7 @@ class TtLight {
     this.shadowBias = 0.2,
     this.shadowMaxDistance = 100,
     this.shadowCascades = 1,
+    this.lamp = false,
     this.spotTexture,
     this.spotOuterRadius = 0.9,
     this.spotAlpha = 1,
@@ -82,6 +83,11 @@ class TtLight {
   /// light's cascade count.
   int shadowCascades;
   bool on, dynamicOnLightmap, keyLight;
+
+  /// Whether a look with lamps of its own has one in the place of this light,
+  /// such as for the flash of a blast. The key is a mod's. No light of the game
+  /// has it.
+  bool lamp;
 
   /// `Light Spot Texture`'s file (`x.d3dtx`), null when the handle names no
   /// file of the install (the slice's `file`; every Ep101 Gobo Color light's

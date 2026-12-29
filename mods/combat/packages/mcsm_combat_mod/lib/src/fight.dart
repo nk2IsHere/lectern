@@ -13,6 +13,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'attack.dart';
 import 'beside.dart';
+import 'blast.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dodge.dart';
@@ -151,6 +152,17 @@ final class Fight {
   final Stamina stamina;
   late final attack = Attack(this);
   late final impact = Impact(this, _seed);
+
+  late final blasts = Blasts(this, _seed);
+
+  /// The values of the bombs that can come into the fight.
+  BlastValues? get _bombs {
+    for (final g in values.guests) {
+      final v = values.foes[g.kind];
+      if (v != null && v.manner == Manner.blast) return v.bomb.blast;
+    }
+    return null;
+  }
 
   /// Those who are with the player and do not fight.
   late final beside = [
@@ -360,6 +372,7 @@ final class Fight {
     sinceHurt = 99;
     _redden(s);
     enemies.end();
+    blasts.end(s);
     for (final b in beside) {
       b.end(s);
     }
@@ -422,6 +435,7 @@ final class Fight {
     _stand();
     hands.pose(s);
     enemies.update(s, dt);
+    blasts.update(s, dt);
     for (var i = 0; i < beside.length; i++) {
       beside[i].update(s, dt);
     }
@@ -491,6 +505,7 @@ final class Fight {
       if (values.holds.contains('bow')) ('nock', m),
       for (var i = 0; i < _arrows; i++) ('arrow', m),
     ],
+    if (_bombs case final k?) ...Blasts.things(k),
   ];
   static const _arrows = 14;
 
@@ -678,6 +693,7 @@ final class Fight {
       ..boolean(_forward)
       ..boolean(_isRed);
     enemies.snapWrite(w);
+    blasts.snapWrite(w);
     for (final b in beside) {
       b.snapWrite(w);
     }
@@ -735,6 +751,7 @@ final class Fight {
     _forward = r.boolean();
     _isRed = r.boolean();
     enemies.snapRead(r);
+    blasts.snapRead(r);
     for (final b in beside) {
       b.snapRead(r);
     }

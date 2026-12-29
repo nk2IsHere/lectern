@@ -60,8 +60,8 @@ return function(game)
   local mine, leave
   local things, fights = {}, 0
 
-  -- Makes what the place gives to Jesse beside the sword, such as a shield. The mod's code holds and moves it. A thing
-  -- takes the light of the sword. Those of the last fight can still be there, thus each fight has names of its own.
+  -- Makes what the place gives to Jesse beside the sword, such as a shield, and what a blast shows. The mod's code holds
+  -- and moves it. A thing takes the light of the sword. Those of the last fight can still be there, thus each fight has names of its own.
   local make = guard(function(player)
     local names, meshes = FreeCombat.Things()
     local sword = game.sword(player)
@@ -69,9 +69,13 @@ return function(game)
     fights = fights + 1
     for i, name in ipairs(names) do
       local own = "freeCombat_" .. fights .. name .. i
-      if ResourceExists(meshes[i]) and not AgentExists(own) then
-        local thing = AgentCreate(own, "module_renderable.prop", nil, nil, AgentGetScene(player), false, true)
-        AgentSetProperty(thing, "D3D Mesh", meshes[i])
+      local isLight = name == "light"
+      if (isLight or ResourceExists(meshes[i])) and not AgentExists(own) then
+        local prop = isLight and "light.prop" or "module_renderable.prop"
+        local thing = AgentCreate(own, prop, nil, nil, AgentGetScene(player), false, true)
+        if not isLight then
+          AgentSetProperty(thing, "D3D Mesh", meshes[i])
+        end
         if light then
           AgentSetProperty(thing, kLight, light)
         end
@@ -264,9 +268,35 @@ return function(game)
 
   -- The death of an enemy. The game goes on with the story by a dialog of the enemy, which shows the last blow as a scene.
   -- Where the mod has a goal, the enemy goes up in smoke, and the mod counts the dead.
-  local function dies(enemy)
+  -- A blast throws the body first, by the clip of the death from the second in which it leaves the ground.
+  local kThrown, kLeaves, kRate, kLies = "skM1_action_zombieHitAndDies.anm", 0.36, 0.8, 0.65
+  local function flies(enemy)
+    local body = PlayAnimation(enemy, kThrown, 9999)
+    ControllerSetTime(body, kLeaves)
+    ControllerSetTimeScale(body, kRate)
+    Sleep(kLies)
+    if AgentIsValid(enemy) then
+      flows = GetTotalTime() + kSmoke
+      Combat_DoDeath(enemy)
+      Sleep(0.6)
+    end
+    if AgentIsValid(enemy) then
+      AgentHide(enemy, true)
+    end
+    enemy.freeCombatThrown = nil
+    ControllerKill(body)
+  end
+
+  local function dies(enemy, thrown)
     local props = enemy.mProps
     props[kHealth] = 0
+    if thrown and FreeCombat.Goal() > 0 then
+      props[kDeathDialog] = ""
+      enemy.freeCombatDied, enemy.freeCombatThrown = GetTotalTime(), true
+      join(enemy, false)
+      ThreadStart(flies, enemy)
+      return
+    end
     if FreeCombat.Goal() == 0 then
       ThreadStart(Combat_DoDeath, enemy)
       return
@@ -287,7 +317,7 @@ return function(game)
   end
 
   -- A hit of the sword. The blade of the mod's code found the enemy, and the game takes the health and plays the death.
-  FreeCombat.OnHit(guard(function(enemy, harm, swing, stops)
+  FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, _, thrown)
     local props = enemy.mProps
     if not mine or props[kHealth] <= 0 then
       return
@@ -295,7 +325,7 @@ return function(game)
     local left = props[kHealth] - FreeCombat.Points(game.points(mine)) * harm
     if left <= 0.001 then
       Health_DoDamageSplash(enemy)
-      return dies(enemy)
+      return dies(enemy, thrown)
     end
     props[kHealth] = left
     local scene = props[kDamageDialog]

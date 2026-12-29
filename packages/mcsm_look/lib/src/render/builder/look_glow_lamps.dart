@@ -1,8 +1,8 @@
 part of 'look_passes.dart';
 
 // The lamps of a relit scene that follow the game: the halo of puffs around a
-// thing that the story makes glow and the beams with the colour that their
-// agent gives them.
+// thing that the story makes glow, the beams with the colour that their agent
+// gives them and the lights that ask for a lamp.
 
 /// The halos closer than this are one lamp with the sum of their light, such as
 /// the gems of an amulet.
@@ -24,6 +24,9 @@ final class _Halos {
 
   /// The scratch of [sumPuffs].
   final sum = Float64List(7);
+
+  /// The lamps of the lights that ask for one.
+  final ofLights = Expando<_Lamp>();
 }
 
 extension _TtGlowLamps on LookPasses {
@@ -112,6 +115,47 @@ extension _TtGlowLamps on LookPasses {
       l.all.add(lamp);
     }
   }
+
+  /// Adds a lamp for each light that asks for one. The four lights of a mesh are
+  /// light at its corners alone, and a large piece of ground has few of them.
+  void _addLights(_Lamps l, List<TtLight> lights) {
+    for (var i = 0; i < lights.length; i++) {
+      final s = lights[i];
+      if (!s.lamp || !s.on) continue;
+      final glow = s.intensity * s.dimmer;
+      if (!(glow > 0)) continue;
+      var lamp = l.halos.ofLights[s];
+      if (lamp == null || lamp.values.reach != s.maxDistance) {
+        l.halos.ofLights[s] = lamp = _newLight(s);
+      }
+      final p = s.position, c = s.color;
+      lamp.place
+        ..[0] = p.x
+        ..[1] = p.y
+        ..[2] = p.z;
+      lamp.hue
+        ..[0] = c.x
+        ..[1] = c.y
+        ..[2] = c.z;
+      lamp
+        ..glow = glow
+        // The light itself is on the characters.
+        ..beside = true;
+      l.all.add(lamp);
+    }
+  }
+
+  // alloc-cold: once per light that asks for a lamp.
+  static _Lamp _newLight(TtLight s) => _Lamp(
+    LampValues(
+      colour: const [1, 1, 1],
+      strength: 2.5,
+      reach: s.maxDistance,
+      glow: true,
+    ),
+    Float32List(lampStride)..[7] = 1,
+    0,
+  )..placed = true;
 
   /// Whether the game has a light of its own for the glow of [lamp], which
   /// lights the characters around it already. One that reaches less lights the

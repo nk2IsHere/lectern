@@ -286,6 +286,7 @@ extension _TtLamps on LookPasses {
         }
       }
       _addHalos(l, frame);
+      _addLights(l, frame.lights);
     }
     if (moved || all.length != l.last || ++l.sinceCheck > 15) {
       _checkLamps(l, frame);

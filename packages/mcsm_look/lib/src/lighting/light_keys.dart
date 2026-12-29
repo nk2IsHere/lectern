@@ -64,6 +64,7 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
     // The key's setter clamps it to 1..10 (formats/telltale/visual/
     // shadows.md "Casters and keys").
     shadowCascades: keyNum(k('Light Shadow Cascades'), 1).toInt().clamp(1, 10),
+    lamp: keyBool(k('Light Look Lamp'), false),
     // A handle the slice resolved carries its `file`; one naming no file of
     // the install has none (the exe's load finds nothing either).
     spotTexture: switch (k('Light Spot Texture')) {
@@ -114,6 +115,7 @@ void refreshLight(TtLight l, Object? Function(String key) k) {
     ..shadowBias = f.shadowBias
     ..shadowMaxDistance = f.shadowMaxDistance
     ..shadowCascades = f.shadowCascades
+    ..lamp = f.lamp
     ..spotTexture = f.spotTexture
     ..spotOuterRadius = f.spotOuterRadius
     ..spotAlpha = f.spotAlpha

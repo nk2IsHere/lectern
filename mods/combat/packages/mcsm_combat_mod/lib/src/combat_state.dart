@@ -273,7 +273,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   void blasted(Foe foe, double harm) {
     final f = _hit, lua = session.lua;
     if (f == null) return;
-    lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, true, true]);
+    lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, true, true, true]);
   }
 
   // alloc-cold: once per fight
@@ -365,7 +365,8 @@ final class CombatState extends GameExtensionState implements FightTells {
     fn('Thing', (L) {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
-        f.hands.take(ctx.session, L.toStr(1) ?? '', a);
+        final name = L.toStr(1) ?? '', s = ctx.session;
+        if (!f.blasts.take(s, name, a)) f.hands.take(s, name, a);
       }
       return 0;
     });
