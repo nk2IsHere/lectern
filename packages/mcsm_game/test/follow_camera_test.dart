@@ -117,6 +117,44 @@ void main() {
     expect(c.lift, greaterThan(0.7));
   });
 
+  test('the head of a character that jumps stays in the frame', () {
+    // The share of the way from the middle to the top edge at which the top of
+    // the head is, and the height of the camera, for a jump seen from [away].
+    (double, double) jump(double away, double most) {
+      final c = FollowCamera()
+        ..cut(0, 0, 0, distance: away, height: 2.1, aside: 0.7);
+      final v = c.values, low = c.y;
+      var top = 0.0, up = 0.0, was = c.y;
+      for (var t = 0.0; t < 0.6; t += 1 / 60) {
+        final h = most * 4 * t * (0.6 - t) / 0.36;
+        c.update(
+          1 / 60,
+          0,
+          h * 0.45,
+          0,
+          away,
+          2.1,
+          0.7,
+          const OpenRoom(), //
+          over: h * 0.55,
+        );
+        final flat = math.sqrt(c.x * c.x + c.z * c.z);
+        final at = math.atan2(h + v.crown - c.y, flat) + c.tilt;
+        top = math.max(top, math.tan(at) / math.tan(v.half));
+        up = math.max(up, c.y - low);
+        expect((c.y - was).abs(), lessThan(0.12), reason: 'without a jerk');
+        was = c.y;
+      }
+      return (top, up);
+    }
+
+    final (near, _) = jump(2.4, 1.25);
+    expect(near, lessThan(1));
+    final (far, calm) = jump(4.9, 1.25);
+    expect(far, lessThan(1));
+    expect(calm, lessThan(0.6));
+  });
+
   test('a snapshot goes on in the same way', () {
     final c = camera()..turn(1, 0.2);
     go(c, 0.2);

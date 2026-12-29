@@ -351,8 +351,18 @@ final class Fight {
     hands.arrows.update(dt);
     final v = _choose();
     // The camera goes up with a jump in part.
-    final eye = y - feet.height * 0.55;
-    follow.update(dt, x, eye, z, v.distance, v.height, v.aside, ground);
+    final over = feet.height * 0.55, eye = y - over;
+    follow.update(
+      dt,
+      x,
+      eye,
+      z,
+      v.distance,
+      v.height,
+      v.aside,
+      ground,
+      over: over,
+    );
     _show();
     // A third of the player is enough where the head would cover the aim.
     veils

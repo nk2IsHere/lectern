@@ -74,11 +74,17 @@ final class FollowValues {
     this.near = 0.9,
     this.ground = 0.35,
     this.look = 9,
+    this.crown = 1.95,
+    this.half = math.pi / 8,
   });
 
   /// The height of the character's head, from which the way to the camera is
   /// tested.
   final double head;
+
+  /// The height of the top of the head, and half of the angle that the frame
+  /// shows from its top to its bottom.
+  final double crown, half;
 
   /// The pitch for which the heights of the views count.
   final double rest;
@@ -157,7 +163,9 @@ final class FollowCamera {
   }
 
   /// Goes on by [dt] seconds behind the character at [px], [py], [pz], to the
-  /// view [distance] behind it, [height] over its ground and [aside] of it.
+  /// view [distance] behind it, [height] over its ground and [aside] of it. The
+  /// character is [over] its place in a jump. The camera then goes up by as much
+  /// of it as keeps the head in the frame.
   void update(
     double dt,
     double px,
@@ -166,8 +174,9 @@ final class FollowCamera {
     double distance,
     double height,
     double aside,
-    CameraRoom room,
-  ) {
+    CameraRoom room, {
+    double over = 0,
+  }) {
     final v = values;
     _x.to(px, v.follow, dt);
     _y.to(py, v.follow * 2, dt);
@@ -176,6 +185,26 @@ final class FollowCamera {
     _height.to(height, v.change, dt);
     _aside.to(aside, v.change, dt);
     _place(px, py, pz, room, dt);
+    if (over > 0) _keepHead(px, py, pz, over, room);
+  }
+
+  void _keepHead(
+    double px,
+    double py,
+    double pz,
+    double over,
+    CameraRoom room,
+  ) {
+    final v = values, dx = x - px, dz = z - pz;
+    final flat = math.sqrt(dx * dx + dz * dz);
+    final edge = y + flat * libm.tan(v.half - tilt);
+    // It begins softly before the head is at the edge.
+    const soft = 0.2;
+    final out = py + v.crown + over - edge + soft / 2;
+    if (out <= -soft) return;
+    final need = out >= soft ? out : (out + soft) * (out + soft) / (4 * soft);
+    final up = math.min(need, over);
+    y += up * room.free(x, y, z, x, y + up, z);
   }
 
   /// Sets the place of this frame. A negative [dt] is a cut.
