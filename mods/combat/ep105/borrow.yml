@@ -12,4 +12,5 @@
 - from: ep108
   files:
     - meshes/obj_shieldSlabA.glb
+    - textures/obj_shieldSlabA.ktx2
   reason: The shield of a fight.

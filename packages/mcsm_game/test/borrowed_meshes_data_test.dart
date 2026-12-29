@@ -16,7 +16,7 @@ void main() {
   Set<String> texturesOf(GameFile f) {
     final head = f.range(0, 20);
     final size = ByteData.sublistView(head).getUint32(12, Endian.little);
-    final json = jsonDecode(utf8.decode(f.range(20, 20 + size))) as Map;
+    final json = jsonDecode(utf8.decode(f.range(20, size))) as Map;
     return {
       for (final i in json['images'] as List? ?? const [])
         if ((i as Map)['uri'] case final String uri)
