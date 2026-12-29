@@ -272,11 +272,8 @@ void main() {
     Object with_(Map<String, Object?> options) => [
       {'id': 'fixes', 'options': options},
     ];
-    // The option is on from the start, and a recording's header has it.
-    final fresh = session();
-    expect(fresh.slice.quickCuts, isTrue);
-    final header = (fresh.extensions.routeHeader['mods']! as List).cast<Map>();
-    expect(route(header).quickCuts, isTrue);
+    // The option is off from the start.
+    expect(session().slice.quickCuts, isFalse);
     for (final (mods, quick) in [
       (null, false),
       (with_({}), false),
@@ -294,7 +291,9 @@ void main() {
     final off = session()..quickCuts = false;
     off.bootDebugEntry(off.bootEpisodeSet, 'LabMesaUnderground', null);
     off.tick();
-    final r = session()..readSnapshot(reg, off.writeSnapshot(reg));
+    final r = session()
+      ..quickCuts = true
+      ..readSnapshot(reg, off.writeSnapshot(reg));
     expect(r.slice.quickCuts, isFalse);
     // Without the mod a recording with the option gives none.
     PlayerMods.root = null;
@@ -306,12 +305,15 @@ void main() {
 
   test('a quick cut waits for a switch of the chore with the camera', () {
     PlayerMods.root = player.path;
-    final g = GameSession(
-      slice('ep108_male'),
-      timeSeed: fixedTimeSeed,
-      dt: 1 / 30,
-      log: (_) {},
-    )..controls.focused = true;
+    final g =
+        GameSession(
+            slice('ep108_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 30,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
     g.bootDebugEntry(g.bootEpisodeSet, 'arenaSpleef', null);
     while (g.runtime.time < 2) {
       g.tick();
