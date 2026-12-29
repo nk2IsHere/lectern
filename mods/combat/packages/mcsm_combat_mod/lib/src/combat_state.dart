@@ -18,7 +18,6 @@ import 'idles.dart';
 import 'options.dart';
 import 'place.dart';
 import 'values.dart';
-import 'values_fight.dart';
 
 /// The mod's id, the name of its folder.
 const combatMod = 'combat';
@@ -197,9 +196,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       remap: {'default': foe.agent.name},
     );
     foe.attackBegan(c);
-    if (c != null && k.manner == Manner.press) {
-      fight?.playOnUpperOf(session, c, foe);
-    }
+    if (c != null) fight?.playOnUpperOf(session, c, foe);
   }
 
   // alloc-cold: once per sound
@@ -330,16 +327,14 @@ final class CombatState extends GameExtensionState implements FightTells {
       L.push(f != null && fight!.holds(f));
       return 1;
     });
-    // The attack of an enemy plays by a controller. One that presses on goes on
-    // with its steps.
+    // The attack of an enemy plays by a controller. Its legs go on with their
+    // steps.
     fn('Attacks', (L) {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
       if (f == null) return 0;
       final c = ctx.toController(L.arg(2));
       f.attackBegan(c);
-      if (c != null && f.values.manner == Manner.press) {
-        fight!.playOnUpperOf(ctx.session, c, f);
-      }
+      if (c != null) fight!.playOnUpperOf(ctx.session, c, f);
       return 0;
     });
     // The clip of a hit plays by a controller for some seconds, on the upper

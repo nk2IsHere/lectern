@@ -3,8 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreEngine, Controller, symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller, symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -59,7 +58,7 @@ final class Foe {
   Foe(this.agent, this.values, {this.canStop = true, this.added = false})
     : gait = Gait(values.steps) {
     body = BodyLayers(gait);
-    _adopt();
+    _adopt(first: true);
   }
 
   final GameAgent agent;
@@ -160,8 +159,8 @@ final class Foe {
   double _stands = 0;
 
   // alloc-cold: once per fight
-  void begin(ChoreEngine engine, FoeView view) {
-    body.start(engine, agent.name, agent.scene.name);
+  void begin(GameSession s, FoeView view) {
+    _dress(s);
     gait.stand(_yaw);
     pause = view.dice.between(0, 0.5);
     _ring = view.dice.between(values.from, values.to);
@@ -171,6 +170,15 @@ final class Foe {
     _off = view.dice.between(-0.3, 0.3);
     _offAside = view.dice.between(-0.25, 0.25);
   }
+
+  // alloc-cold: once per fight
+  /// Puts the clips of its steps on it.
+  void _dress(GameSession s) =>
+      body.start(s.runtime.engine, agent.name, agent.scene.name, s.animations);
+
+  // alloc-cold: once per restore
+  void restored(GameSession s) =>
+      body.restored(s.runtime.engine, agent.name, s.animations);
 
   // alloc-cold: once per fight
   void end() {
@@ -204,20 +212,27 @@ final class Foe {
       if (body.isOn) body.stop(0.1);
     } else if (lives && !body.isOn) {
       // The end of the scene before can hide one in the first frame.
-      body.start(s.runtime.engine, agent.name, agent.scene.name);
+      _dress(s);
     }
     alive = lives;
     if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);
   }
 
+  /// The way of its look.
   double _yaw = 0;
 
-  /// Takes the place that the game gave the agent.
-  void _adopt() {
-    final a = _now;
+  /// The speed of a turn in radians per second, a quarter of a circle in a
+  /// quarter of a second.
+  static const _turns = 6.5;
+
+  /// Takes the place that the game gave the agent. Its look turns by as much as
+  /// the game turned it.
+  void _adopt({bool first = false}) {
+    final a = _now, b = _wrote;
     agent.worldInto(a, 0);
     feet.place(a[0], a[1], a[2]);
-    _yaw = 2 * libm.atan2(a[4], a[6]);
+    final to = 2 * libm.atan2(a[4], a[6]);
+    _yaw = first ? to : wrapAngle(_yaw + to - 2 * libm.atan2(b[4], b[6]));
     _wrote.setAll(0, a);
   }
 
@@ -341,13 +356,13 @@ final class Foe {
     if (ready) waited += dt;
     _wx = _wz = 0;
     _climbs = false;
+    // It looks at the player in every state, so its steps go to all sides.
     var look = libm.atan2(dx, dz);
     if (striking >= 0) {
       look = _strike(dt, look, v);
     } else if (stagger <= 0) {
       values.manner == Manner.press ? _press(dt, v) : _shoot(dt, v);
       _keepApart(v);
-      if (_moves && away > values.flee + 1) look = libm.atan2(_wx, _wz);
     }
     _go(dt, v, look);
   }
@@ -386,7 +401,8 @@ final class Foe {
       _moves = false;
       _think = 0;
     }
-    return striking >= 0 && striking < k.follow ? look : _yaw;
+    // The blow itself keeps its way.
+    return striking < k.follow || striking > k.strikeEnd ? look : _yaw;
   }
 
   final _joint = Matrix4.zero();
@@ -681,7 +697,7 @@ final class Foe {
     _move(dt, v);
     // It turns with some weight.
     final turned = wrapAngle(look - _yaw);
-    _yaw = wrapAngle(_yaw + clampDouble(turned, -8 * dt, 8 * dt));
+    _yaw = wrapAngle(_yaw + clampDouble(turned, -_turns * dt, _turns * dt));
     gait.update(dt, vx, vz, _yaw, _yaw, wants: _way(_wx, _wz));
     body.apply();
   }
@@ -721,7 +737,7 @@ final class Foe {
 
   /// Gives the agent its place, with the hop of a push.
   void write() {
-    final h = gait.hips / 2;
+    final h = body.yaw / 2;
     agent
       ..placeWorld(
         x,

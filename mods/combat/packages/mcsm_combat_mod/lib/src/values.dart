@@ -192,6 +192,7 @@ final class StepValues {
       leanAside = v.number('lean_aside', 0.35),
       arm = v.number('arm', 0),
       standClip = v.text('stand_clip'),
+      sideAhead = v.flag('side_ahead'),
       clips = [for (final c in v.list('clips')) StepClip(c)] {
     v.check();
   }
@@ -207,6 +208,10 @@ final class StepValues {
 
   /// The clip of the stand, whose hips the swings start from.
   final String standClip;
+
+  /// Whether the trunk keeps the pose of [standClip] over the steps, which has
+  /// one side ahead, as with a bow.
+  final bool sideAhead;
   final List<StepClip> clips;
 }
 

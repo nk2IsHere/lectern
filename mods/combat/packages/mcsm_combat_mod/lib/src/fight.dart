@@ -11,6 +11,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'arrivals.dart';
 import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
@@ -143,6 +144,7 @@ final class Fight {
   final Gait gait;
   final Stamina stamina;
   late final attack = Attack(this);
+  late final _arrivals = Arrivals(this);
   late final impact = Impact(this, _seed);
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
@@ -257,6 +259,7 @@ final class Fight {
       s.runtime.engine,
       player.name,
       player.scene.name,
+      s.animations,
     );
     for (final m in missing) {
       s.log('Free Combat: the game has no clip $m');
@@ -394,7 +397,7 @@ final class Fight {
       ..tuck = jump.tuck
       ..bend = jump.bend
       ..apply();
-    final half = dodge.turned(gait.hips) / 2;
+    final half = dodge.turned(body.yaw) / 2;
     player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
     hands.pose(s);
     _enemies(s, dt);
@@ -431,7 +434,10 @@ final class Fight {
         }
       }
     }
-    body.restored(s.runtime.engine, player.name);
+    body.restored(s.runtime.engine, player.name, s.animations);
+    for (final f in foes) {
+      f.restored(s);
+    }
     hands.restored(s);
     parts.again(s);
     effects.find(player);
@@ -456,7 +462,7 @@ final class Fight {
       a.placeWorld(px, y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
     final f = Foe(a, v, canStop: canStop, added: added);
-    foes.add(f..begin(s.runtime.engine, eyes));
+    foes.add(f..begin(s, eyes));
     veils.take(a);
     return true;
   }
@@ -599,9 +605,10 @@ final class Fight {
     }
     final kind = waves.update(dt, alive);
     stage.counts(dt, some: alive > 0 || waves.open);
-    if (kind != null && _findPlace()) {
+    if (kind != null && _arrivals.find()) {
       waves.came(eyes.dice.between(0.3, 0.8));
-      tells.comes(kind, _at[0], _at[1], _at[2]);
+      final at = _arrivals.at;
+      tells.comes(kind, at[0], at[1], at[2]);
       return;
     }
     if (_clear < 0) return;
@@ -609,37 +616,6 @@ final class Fight {
     if (_clear < 1.2) return;
     _clear = -1;
     tells.cleared();
-  }
-
-  /// Looks for a place on the ground that the player does not see, into [_at].
-  /// After some seconds without one, as at the end of a street, it takes one
-  /// far away in the view, and then any.
-  bool _findPlace() {
-    final dice = eyes.dice, late = waves.waited, c = follow;
-    final come = values.place.come;
-    for (var i = 0; i < 6; i++) {
-      final double px, pz;
-      if (come.isEmpty) {
-        final a = dice.between(-math.pi, math.pi);
-        final r = dice.between(9, late > 1.5 ? 24 : 17);
-        px = x + libm.sin(a) * r;
-        pz = z + libm.cos(a) * r;
-      } else {
-        final p = come[(dice.roll() * come.length).floor()];
-        px = p[0];
-        pz = p[1];
-      }
-      if (!ground.nearest(px, y, pz, _at).isFinite) continue;
-      final tx = _at[0], ty = _at[1] + 1.2, tz = _at[2];
-      final dx = tx - x, dz = tz - z, away = math.sqrt(dx * dx + dz * dz);
-      if (away < 8.5 || eyes.crowd.clear(tx, tz, 1.5)) continue;
-      if (late > 4 || late > 1.5 && away > 15) return true;
-      final off = wrapAngle(libm.atan2(tx - c.x, tz - c.z) - c.yaw).abs();
-      if (off > 0.9 || ground.flight(c.x, c.y, c.z, tx, ty, tz) < 1) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /// Gives a free turn. The first one goes to the one that waited the longest,

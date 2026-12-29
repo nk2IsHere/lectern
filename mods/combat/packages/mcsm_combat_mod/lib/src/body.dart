@@ -16,6 +16,18 @@ const legGroups = {'AG_Root': 1.0, 'AG_BodyLower': 1.0};
 const trunkGroups = {'AG_BodyUpper': 1.0};
 const _bodyGroups = {...legGroups, ...trunkGroups};
 
+// alloc-cold: once per layer and fight
+/// Takes the layer of [c] off over [seconds]. The fight has moved its time, which
+/// the session goes on with among the clips that it [runs].
+void letGo(Controller c, double seconds, List<Controller> runs) {
+  if (seconds <= 0 || c.ownContribution <= 0) return c.kill();
+  c
+    ..manualTime = false
+    ..looping = true
+    ..fadeOut(seconds);
+  runs.add(c);
+}
+
 /// The clips of a [Gait] on an agent. They count above the game's own walk and
 /// below its chores.
 final class BodyLayers {
@@ -82,6 +94,14 @@ final class BodyLayers {
   /// shield.
   double open = 0;
 
+  /// The turn of the hips that the clips of the legs have in this frame.
+  double _clipHips = 0;
+
+  /// The way in which the agent stands, so that its hips have the way of the
+  /// gait. The clips of a body with a side ahead turn the hips themselves.
+  double get yaw =>
+      gait.lead == 0 ? gait.hips : wrapAngle(gait.hips - _clipHips);
+
   /// The turn by which the head looks ahead from a turned stand.
   double _headTurn = 0;
 
@@ -101,8 +121,14 @@ final class BodyLayers {
 
   // alloc-cold: once per fight
   /// Puts the clips on [agent] of [scene]. Returns the names of the clips that
-  /// the game lacks.
-  List<String> start(ChoreEngine engine, String agent, String scene) {
+  /// the game lacks. The session goes on with the clips that it [runs].
+  List<String> start(
+    ChoreEngine engine,
+    String agent,
+    String scene,
+    List<Controller> runs,
+  ) {
+    _runs = runs;
     final missing = <String>[];
     Controller add(String clip, int priority, Map<String, double> groups) {
       final file = '$clip.anm', found = engine.clipFor(agent, file);
@@ -195,13 +221,19 @@ final class BodyLayers {
       ..addAll([for (final s in swings) of(s.clip)]);
     final stand = gait.values.standClip;
     _standHips = stand.isEmpty ? 0 : of(stand).at(0);
+    gait.lead = gait.values.sideAhead ? _standHips : 0;
     for (final s in stances) {
       s._hips = of(s.clip).at(0);
     }
   }
 
   /// Reads the clips again after a restore.
-  void restored(ChoreEngine engine, String agent) => _measure(engine, agent);
+  void restored(ChoreEngine engine, String agent, List<Controller> runs) {
+    _runs = runs;
+    _measure(engine, agent);
+  }
+
+  List<Controller> _runs = [];
 
   /// The body swings by [clip] at [time] with the share [part] of the pose, or
   /// it does not with null. The trunk turns as the hips of the clip do, as far
@@ -233,7 +265,7 @@ final class BodyLayers {
       for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod])
         ?t?.controller,
     ]) {
-      seconds > 0 ? c.fadeOut(seconds) : c.kill();
+      letGo(c, seconds, _runs);
     }
     _legs.clear();
     _arms.clear();
@@ -296,7 +328,8 @@ final class BodyLayers {
     }
     _headTurn = 0;
     // The hips as the legs turn them, and the chest as the clips have it.
-    var hips = _standHips + (steps - _standHips) * g.moving, want = hips;
+    _clipHips = _standHips + (steps - _standHips) * g.moving;
+    var hips = _clipHips, want = hips;
     for (var i = 0; i < stances.length; i++) {
       final s = stances[i], w = s.share;
       s._legs!.ownContribution = w * stands;

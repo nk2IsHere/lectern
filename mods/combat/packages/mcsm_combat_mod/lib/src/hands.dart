@@ -82,7 +82,7 @@ final class Hands {
   void start(GameSession s) {
     final p = fight.player, sk = _skeleton(s);
     for (final a in [shield.arm, cross.arm]) {
-      a.start(s.runtime.engine, sk, p.name, p.scene.name);
+      a.start(s.runtime.engine, sk, p.name, p.scene.name, s.animations);
     }
     _measure(sk);
   }
@@ -96,8 +96,8 @@ final class Hands {
   // alloc-cold: once per restore
   void restored(GameSession s) {
     final sk = _skeleton(s);
-    shield.arm.measure(sk);
-    cross.arm.measure(sk);
+    shield.arm.measure(sk, s.animations);
+    cross.arm.measure(sk, s.animations);
     _measure(sk);
   }
 

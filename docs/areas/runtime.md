@@ -311,7 +311,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     them. As the game starts from an earlier save, the entries after that save go.
 - The mod Free Combat (`mods/combat`) comes with Lectern too and is off until the player turns it on. It plays fights by
   Minecraft's rules, with free steps and a camera behind Jesse
-  ([design](../superpowers/specs/2026-12-29-combat-design.md)). It knows the three fights in the street of Ep202:
+  ([design](../superpowers/specs/2026-12-29-combat-design.md)). It knows the three fights in the street of Ep202, the
+  first night in the wilderness of Ep101 and the horde before the fortress in Ep105:
   - `fights/rules.yml` has every value of the rules with its meaning, a season's or an episode's file only what it
     changes. A part that nothing reads gets a note in the log. Reload Mods reads the files again.
   - The Dart is compiled in (`packages/mcsm_combat_mod`). `Fight` moves Jesse, the enemies and the camera in each tick,
@@ -330,6 +331,21 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that
     the UI mod's screen binds for the mod, for the picture of the bow. The screen `fight` has the aim, the signs and the
     hints (`packages/mcsm_combat_mod_screens`).
+  - Season One's part is `s1/fight.lua`. Ep101 has another script for its player than the later episodes, so
+    `ep101/scripts/CombatJesse.lua` and `s1/scripts/CombatPlayer.lua` give it the names of the game's functions. The free
+    walk of the game is on under its fights and gets no direction for their time (`Navigate_SetEventOverrides`). The
+    game holds the frame at each death and each new enemy, and the script leaves these holds out, as a camera that the
+    player turns would stand still.
+  - The game carries Jesse along a line in a chore there. `Stage` plays this chore still and without Jesse and the
+    camera, as it also has the light of the place. A scene with several fights has them by the name of that chore. The
+    fight begins at `start` where the game puts Jesse on the line, and goes on at Jesse's place after a scene in its
+    middle. `limits` are corners on the ground, `come` the places from which more enemies come.
+  - A `goal` counts the dead where the game has a clock or a scene for each death. The chore `holds` waits shortly before
+    its end, or the dialog `runs` goes on with the story. A dialog that counts the deaths by its own runs passes some of
+    them unseen (`passes`). Without a goal the last blow starts the game's scene, as in the first fight of Ep101.
+  - The idles of Season One have a key for the place of a body in the middle of the scene. `Idles` keeps it from those who
+    fight. The camera's agent has the property `Free Combat` during a fight, which the look asks for.
+  - Before Ep105 the story has no shield for Jesse. `holds` of a place says who has one.
   - A recording of a fight holds only as long as the files of the mod stay the same. The mod's tests in
     `fight_data_test.dart` play the second fight, press each key once and look for each sound in the episode's banks.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the

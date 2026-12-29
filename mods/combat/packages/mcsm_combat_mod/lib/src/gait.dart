@@ -59,15 +59,32 @@ final class Gait {
   /// The time of each clip.
   final Float64List times;
 
+  /// The turn of the hips against the look in which the trunk's clip is made, as
+  /// that of an archer, who stands with one side ahead. The steps keep near it.
+  double lead = 0;
+
   /// The turn of the trunk against the hips, and the turn of the head against
   /// the trunk.
   double get twist => clampDouble(-_offset, -values.twist, values.twist);
   double get neck => clampDouble(-_offset - twist, -0.6, 0.6);
-  double get _offset => wrapAngle(hips - trunk);
+  double get _offset => wrapAngle(hips - trunk - lead);
+
+  /// The speeds from which on the steps forward and back have no part of the
+  /// stand, that of the slowest clip or less.
+  late final _whole = _slowest(false), _wholeBack = _slowest(true);
+
+  double _slowest(bool back) {
+    var least = 1.1;
+    for (final c in values.clips) {
+      if (c.back == back) least = math.min(least, c.at);
+    }
+    return least;
+  }
 
   /// Stands at once, looking along [yaw].
   void stand(double yaw) {
-    hips = trunk = yaw;
+    trunk = yaw;
+    hips = wrapAngle(yaw + lead);
     phase = moving = back = _pace = 0;
     _backwards = _turning = false;
     _spread(0);
@@ -80,7 +97,8 @@ final class Gait {
 
   /// Goes on by [dt] seconds. The body moved by the speed [vx], [vz] over the
   /// ground and looks along [look]. The way against [front] decides between steps
-  /// forward and backward. The body wants to go at the speed [wants], thus a turn
+  /// forward and backward, for which a body with a [lead] has its natural way of
+  /// the hips. The body wants to go at the speed [wants], thus a turn
   /// of the way does not stop its steps. In the air the legs go on with the share
   /// [steps] of their speed.
   void update(
@@ -97,19 +115,19 @@ final class Gait {
     final speed = math.sqrt(vx * vx + vz * vz);
     if (speed > 0.25) {
       _turning = false;
-      final course = libm.atan2(vx, vz), way = wrapAngle(course - trunk);
+      final course = libm.atan2(vx, vz);
+      final way = wrapAngle(course - trunk - lead);
       // The change of the direction of the steps has some room, in which it
       // stays as it is.
-      final side = wrapAngle(course - front).abs();
+      final side = wrapAngle(course - front - lead).abs();
       _backwards = side > (_backwards ? v.backward - 0.2 : v.backward);
       const most = 1.75;
       final to = _backwards
           ? clampDouble(wrapAngle(way + math.pi), -most, most)
           : clampDouble(way, -most, most);
       final off = _offset;
-      hips = wrapAngle(
-        trunk + off + (to - off) * easeShare(dt, moving < 0.2 ? 0.02 : v.turn),
-      );
+      final share = easeShare(dt, moving < 0.2 ? 0.02 : v.turn);
+      hips = wrapAngle(trunk + lead + off + (to - off) * share);
     } else {
       _stand(dt);
     }
@@ -120,8 +138,9 @@ final class Gait {
     _pace += (to - _pace) * easeShare(dt, to > _pace ? 0.04 : 0.15);
     final stride = _spread(_pace);
     // A stand that counts in part makes the steps shorter by its share.
-    final least = wants > 0 ? clampDouble(wants / 1.1, 0, 0.9) : 0.0;
-    final want = _turning ? 0.7 : clampDouble(speed / 1.1, least, 1);
+    final whole = back > 0.5 ? _wholeBack : _whole;
+    final least = wants > 0 ? clampDouble(wants / whole, 0, 0.9) : 0.0;
+    final want = _turning ? 0.7 : clampDouble(speed / whole, least, 1);
     moving += clampDouble(want - moving, -dt / 0.2, dt / 0.15);
     final paced = _turning ? 1.5 * stride * moving : speed;
     phase +=

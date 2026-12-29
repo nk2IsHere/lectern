@@ -86,9 +86,12 @@ return function(game)
   -- The game holds the frame at each death and at each new enemy, which hides a cut of its own camera. A camera that the
   -- player turns would stand still with it.
   local flows = -1
+  local goesOn = guard(function()
+    return flows == GetTotalTime()
+  end)
   local hold = RenderDelay
   _G.RenderDelay = function(...)
-    if flows ~= GetTotalTime() then
+    if not goesOn() then
       return hold(...)
     end
   end
@@ -118,7 +121,8 @@ return function(game)
     end
   end
 
-  local begin = guard(function(player)
+  local begin = guard(function()
+    local player = Game_GetPlayer()
     -- The line of the scene before has Jesse on a thing of its own.
     if AgentGetParent(player) then
       AgentDetach(player)
@@ -164,7 +168,8 @@ return function(game)
     return true
   end)
 
-  local finish = guard(function(player)
+  local finish = guard(function()
+    local player = mine
     mine = nil
     FreeCombat.End()
     leave()
@@ -184,13 +189,12 @@ return function(game)
 
   local enabled = _G[game.enabled]
   _G[game.enabled] = function(on, ...)
-    local player = Game_GetPlayer()
     if on and not mine then
-      if begin(player) then
+      if begin() then
         return
       end
     elseif mine and not on then
-      return finish(player)
+      return finish()
     end
     return enabled(on, ...)
   end
@@ -230,7 +234,8 @@ return function(game)
   -- The enemies' own way and attacks.
   local path = _G[game.path]
   _G[game.path] = function(enemy, ...)
-    if not enemy.freeCombat then
+    -- The thread of a zombie looks for a way once more after its end, and the game makes a thing for a new one then.
+    if enemy.freeCombat ~= true and enemy.freeCombatCopy ~= true then
       return path(enemy, ...)
     end
   end
