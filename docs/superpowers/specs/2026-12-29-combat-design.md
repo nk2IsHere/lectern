@@ -68,7 +68,7 @@ Values are those of Minecraft's Java Edition. A block is a metre.
 |---|---|
 | Walk, sprint, sneak | 4.3, 5.6 and 1.3 m/s. The clips' own speeds decide the last tenth, so that no foot slides |
 | Jump | 1.25 m high, 0.6 s. A sprint jump is longer |
-| Cooldown of a sword | 0.625 s from swing to swing. A swing at the share t of it does `0.2 + 0.8 t²` of its harm |
+| Cooldown of a sword | 0.85 s from full swing to full swing. An earlier swing is weak: harm by `0.2 + 0.8 t²` for the share t, hardly a push and no stop of the enemy |
 | Critical hit | 1.5 times the harm, while falling, from 85 % of the cooldown on and not in a sprint |
 | Sweep | On the ground, without a sprint and with a full cooldown the swing also hits those beside the target |
 | Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
@@ -135,6 +135,8 @@ The game's scripts keep their attacks, their clips and their deaths. The mod tak
 - **Turns.** Two enemies attack at the same time on Normal (one, two and three by the setting). The others circle at 3 to
   5 m and come when a turn is free.
 - **Warning.** Each attack shows itself for 0.4 s or more before it hits.
+- **Pressure.** The first attack comes within 2 s. A full hit stops an enemy for 0.35 s and not twice within 2 s, so
+  nobody is held by hits. They attack when Jesse turns away or swings at another one.
 - **Zombies** press on. **Strays and skeletons** keep 6 to 12 m away, step aside and shoot with a visible draw. **Spiders**
   leap at the place where Jesse was. **Creepers** hiss, and going back stops them.
 - **Nobody is lost.** An enemy that has not been near Jesse for 15 s comes to a place in reach out of the frame. The story
