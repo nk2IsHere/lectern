@@ -109,6 +109,9 @@ final class MovingEdge extends Line {
     if (_known < 2) _known++;
   }
 
+  /// The turn of the far end around the body since the last frame.
+  double get turned => _known < 2 ? 0 : wrapAngle(_is[5] - _was[5]);
+
   /// The most that an end moves in one step.
   static const _stride = 0.1;
 

@@ -105,10 +105,12 @@ final class Impact {
       : _way * math.max(0, 1 - (_since - _in) / _out);
   static const _in = 0.03, _out = 0.13;
 
-  /// A swing begins with the share [part] of its loudness.
-  void swings(double part) {
+  /// A swing begins with the share [part] of its loudness, as a sweep if it is
+  /// [wide].
+  void swings(double part, {bool wide = false}) {
     _count = 0;
     _play(values.swish, part, 0);
+    if (wide) _play(fight.values.sword.sweep.sound, part, 0);
   }
 
   /// The game counted [hit], which was the [last] one of the enemy or not.

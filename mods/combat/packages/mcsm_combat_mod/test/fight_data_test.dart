@@ -118,6 +118,7 @@ void main() {
         .get(symbolOfLua('Emitter - Fade Near Start'))
         ?.value;
     Object? smoke;
+    var behind = 0.0;
     GameSession? b;
     var taken = 0, left = 0, most = 0, added = 0, last = '';
     while (fightOf(a) != null && a.clock < from + 120) {
@@ -128,6 +129,8 @@ void main() {
       added = math.max(added, f.foes.where((o) => o.alive && o.added).length);
       last = f.name;
       smoke = smokeOf(a);
+      final e = f.values.effects;
+      behind = f.follow.away + e.after + e.over;
       // In the first wave, and with those who came beside the story.
       if (taken == 0 && a.clock > from + 3 || taken == 1 && added > 1) {
         taken++;
@@ -141,10 +144,10 @@ void main() {
       }
     }
     expect(taken, 2);
-    expect(smoke, 4.5, reason: 'fades from farther away in a fight');
+    expect(smoke, closeTo(behind, 0.06), reason: 'gone up to Jesse');
     expect(smokeOf(a), 1, reason: 'as the game has it after the fight');
     expect(last, 'cs_failZombieFight');
-    expect((most, added), (3, 3));
+    expect((most, added), (5, 5));
     // The story's next scene began, and the copies are gone with the fight.
     for (var i = 0; i < 240; i++) {
       play(a);
@@ -249,6 +252,51 @@ void main() {
     expect(f.follow.yaw, isNot(yaw));
   }, skip: skip);
 
+  test('three zombies side by side fall in as many swings as one', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    while (fightOf(g) == null || fightOf(g)!.foes.length < 3) {
+      play(g);
+    }
+    final f = fightOf(g)!;
+    while (f.foes.where((o) => o.alive).length < 3) {
+      play(g);
+    }
+    final row = [
+      for (final o in f.foes)
+        if (o.alive) o,
+    ];
+    final order = <Foe>[];
+    // The whole harm needs the whole cooldown.
+    for (var i = 0; i < 60; i++) {
+      g.tick(1 / 60);
+    }
+    var swings = 0;
+    for (; row.any((o) => o.alive) && swings < 5; swings++) {
+      final a = f.follow.yaw;
+      for (final (i, o) in row.indexed) {
+        final to = a + (i - 1) * 0.6;
+        if (!o.alive) continue;
+        o.feet.place(f.x + math.sin(to) * 1.6, f.y, f.z + math.cos(to) * 1.6);
+        o.write();
+      }
+      g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
+      final had = {for (final o in row) o: o.health};
+      for (var i = 0; i < 60; i++) {
+        g.tick(1 / 60);
+        for (final o in row) {
+          if (swings == 0 && o.health < had[o]! && !order.contains(o)) {
+            order.add(o);
+          }
+        }
+      }
+    }
+    expect(swings, 3);
+    // The blade reaches them one after another.
+    expect(order, anyOf([row, row.reversed.toList()]));
+  }, skip: skip);
+
   test('the episode has each sound of the fight', () {
     final has = {
       for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
@@ -260,7 +308,7 @@ void main() {
     ).single;
     final k = v.impact;
     final picks = [
-      ...k.swish, ...k.hit, ...k.critical, ...k.last, //
+      ...k.swish, ...v.sword.sweep.sound, ...k.hit, ...k.critical, ...k.last, //
       for (final b in k.blade.values) ...b,
       for (final f in v.foes.values) ...f.struck,
     ];

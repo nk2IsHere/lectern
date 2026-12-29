@@ -9,15 +9,17 @@
       struck:
         - {any: ["event:/202/240_wonderlandRideB/sfx/Target Sounds/Skeleton_hit_multi"], volume: 1.1}
         - {any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 0.9}
-  # The frost at the hit of an arrow.
-  effects: {change: {fx_straysHit_combat: {size: 0.5, back: 0.8}}}
+  # The columns of smoke in the street, and the frost at the hit of an arrow.
+  effects: {behind: [fx_smokePlume], change: {fx_straysHit_combat: {size: 0.5, back: 0.8}}}
   # Enemies beside those of the story, in waves. Each fight has the name of the dialog that the game runs as Jesse loses it.
   # A wave comes `after` this many seconds or as this many enemies are `left`, from places that the player does not see.
   more:
     cs_failStrayFight1:   # two strays
       - {left: 1, add: {CombatStray_Enabled: 1}}
+      - {left: 0, add: {CombatZombie_Enabled: 1}}
     cs_failZombieFight:   # two zombies
       - {left: 0, add: {CombatZombie_Enabled: 3}}
+      - {left: 1, add: {CombatZombie_Enabled: 3, CombatStray_Enabled: 1}}
     cs_failStrayFight2:   # three strays
       - {after: 3, add: {CombatZombie_Enabled: 2}}
       - {left: 3, add: {CombatStray_Enabled: 1, CombatZombie_Enabled: 1}}

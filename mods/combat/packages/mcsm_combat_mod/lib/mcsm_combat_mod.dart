@@ -27,6 +27,7 @@ export 'src/push.dart';
 export 'src/reach.dart';
 export 'src/space_ground.dart';
 export 'src/stamina.dart';
+export 'src/sweep.dart';
 export 'src/sword.dart';
 export 'src/turn.dart';
 export 'src/values.dart';
