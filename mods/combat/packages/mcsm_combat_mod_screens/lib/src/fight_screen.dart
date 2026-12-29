@@ -20,6 +20,7 @@ final class FightFacts {
     this.near = false,
     this.warnings = const [],
     this.draws = const [],
+    this.critical,
   });
 
   factory FightFacts.of(UiScreenContext c) => FightFacts(
@@ -29,6 +30,10 @@ final class FightFacts {
     tired: c.flag('player', 'tired'),
     ready: c.number('aim', 'ready', 1),
     near: c.flag('aim', 'near'),
+    critical: switch (c.value('crit', 'right')) {
+      final double right => (right: right, up: c.number('crit', 'up')),
+      _ => null,
+    },
     draws: [
       for (final d in const ['draw1', 'draw2', 'draw3', 'draw4'])
         if (c.value(d, 'right') case final double right)
@@ -60,6 +65,9 @@ final class FightFacts {
   /// The bows that are drawn in the frame, each by the shares of the way to it
   /// to the right and up and by the share of its time.
   final List<({double right, double up, double close})> draws;
+
+  /// The place of the last critical hit in the same shares, or null.
+  final ({double right, double up})? critical;
 }
 
 /// The widget of the screen `fight`.
@@ -81,6 +89,9 @@ class _FightScreenState extends State<FightScreen>
   Duration _last = Duration.zero;
   double _hits = -1, _hearts = -1;
 
+  /// The critical hits so far and the seconds since the last one.
+  double _criticals = -1, _sinceCritical = 9;
+
   /// The share of the stamina that the bar still shows as spent, and the seconds
   /// since the last use.
   double _spent = 1, _sinceUse = 9, _stamina = 1, _clock = 0;
@@ -101,6 +112,9 @@ class _FightScreenState extends State<FightScreen>
   void _notice() {
     final hits = widget.context.number('aim', 'hit');
     final hearts = widget.context.number('player', 'hearts', 10);
+    final criticals = widget.context.number('crit', 'count');
+    if (_criticals >= 0 && criticals > _criticals) _sinceCritical = 0;
+    _criticals = criticals;
     if (_hits >= 0 && hits > _hits) _sinceHit = 0;
     if (_hearts >= 0 && hearts < _hearts) _sinceLoss = 0;
     _hits = hits;
@@ -117,7 +131,11 @@ class _FightScreenState extends State<FightScreen>
   }
 
   bool get _moves =>
-      _sinceHit <= 1 || _sinceLoss <= 1 || _spent > _stamina || _tired;
+      _sinceHit <= 1 ||
+      _sinceLoss <= 1 ||
+      _sinceCritical <= 1 ||
+      _spent > _stamina ||
+      _tired;
 
   void _tick(Duration t) {
     final dt = (t - _last).inMicroseconds / 1e6;
@@ -125,6 +143,7 @@ class _FightScreenState extends State<FightScreen>
     _sinceHit += dt;
     _sinceLoss += dt;
     _sinceUse += dt;
+    _sinceCritical += dt;
     _clock += dt;
     // The spent part stays for a moment and then goes.
     if (_sinceUse > 0.35) _spent = math.max(_stamina, _spent - dt * 0.9);
@@ -146,6 +165,7 @@ class _FightScreenState extends State<FightScreen>
       FightFacts.of(widget.context),
       sinceHit: () => _sinceHit,
       sinceLoss: () => _sinceLoss,
+      sinceCritical: () => _sinceCritical,
       spent: () => _spent,
       clock: () => _clock,
       repaint: _repaint,
@@ -159,14 +179,16 @@ class FightPainter extends CustomPainter {
     this.facts, {
     this.sinceHit = _never,
     this.sinceLoss = _never,
+    this.sinceCritical = _never,
     this.spent = _nothing,
     this.clock = _nothing,
     super.repaint,
   });
   final FightFacts facts;
 
-  /// The seconds since the last hit of the player and on the player.
-  final double Function() sinceHit, sinceLoss;
+  /// The seconds since the last hit of the player, on the player and since the
+  /// last critical one.
+  final double Function() sinceHit, sinceLoss, sinceCritical;
   static double _never() => 9;
 
   /// The share of the stamina until which the bar shows it as spent, and the
@@ -186,6 +208,7 @@ class FightPainter extends CustomPainter {
     final w = size.width / k;
     _bottom(canvas, w);
     _draws(canvas, w);
+    _critical(canvas, w);
     _aim(canvas, w);
     _warnings(canvas, w);
     canvas.restore();
@@ -265,6 +288,43 @@ class FightPainter extends CustomPainter {
   /// The length of a way of 1 for each metre of depth, by the view of 45
   /// degrees from top to bottom.
   static const _lens = 540 / 0.41421356;
+
+  /// Little crosses fly from the place of a critical hit, as in Minecraft.
+  void _critical(Canvas canvas, double w) {
+    final since = sinceCritical(), at = facts.critical;
+    if (at == null || since > 0.55) return;
+    final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
+    final t = since / 0.55, size = 7.0 * (1 - t * 0.6);
+    final light = Paint()..color = Color.fromRGBO(255, 244, 190, 1 - t * t);
+    final dark = Paint()..color = Color.fromRGBO(60, 40, 10, (1 - t) * 0.8);
+    for (var i = 0; i < 14; i++) {
+      // The directions and the speeds of a fixed row of numbers.
+      final a = i * 2.39996, far = 60 + 95 * ((i * 0.618) % 1);
+      final d = Offset(
+        math.cos(a) * far * (1 - (1 - t) * (1 - t)),
+        math.sin(a) * far * (1 - (1 - t) * (1 - t)) + 70 * t * t,
+      );
+      for (final (grow, p) in [(3.0, dark), (0.0, light)]) {
+        canvas
+          ..drawRect(
+            Rect.fromCenter(
+              center: m + d,
+              width: size * 3 + grow,
+              height: size + grow,
+            ),
+            p,
+          )
+          ..drawRect(
+            Rect.fromCenter(
+              center: m + d,
+              width: size + grow,
+              height: size * 3 + grow,
+            ),
+            p,
+          );
+      }
+    }
+  }
 
   /// A star at each drawn bow. It grows until the arrow leaves.
   void _draws(Canvas canvas, double w) {

@@ -17,6 +17,7 @@ export 'src/foe.dart';
 export 'src/gait.dart';
 export 'src/ground.dart';
 export 'src/hud.dart';
+export 'src/jump.dart';
 export 'src/push.dart';
 export 'src/reach.dart';
 export 'src/space_ground.dart';

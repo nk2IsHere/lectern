@@ -115,6 +115,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per hit
   @override
   void hit(FoeHit hit) {
+    if (hit.critical) sound(fight?.values.sword.critical.sound ?? '', 1);
     final f = _hit;
     if (f == null) return;
     final lua = session.lua;
@@ -130,12 +131,15 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per attack
   @override
   void attacks(Foe foe) {
-    final sound = foe.values.sound;
-    if (sound.isNotEmpty) {
-      // It is as loud as the enemy is near.
-      _sounds.add((sound, math.max(0.25, 1 - foe.away / 24)));
-    }
+    // It is as loud as the enemy is near.
+    sound(foe.values.sound, math.max(0.25, 1 - foe.away / 24));
     _tell(_attack, foe);
+  }
+
+  // alloc-cold: once per sound
+  @override
+  void sound(String event, double volume) {
+    if (event.isNotEmpty) _sounds.add((event, volume));
   }
 
   // alloc-cold: once per blow

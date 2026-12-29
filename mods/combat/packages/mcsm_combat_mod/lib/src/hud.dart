@@ -19,6 +19,7 @@ const fightScreenName = 'fight';
 /// | `player` | `hearts` that are left, the `most` that there can be, the share `stamina` that is left and `tired` |
 /// | `aim` | `ready`, the share of the cooldown, `near`, whether an enemy is in the reach, and `hit`, the count of the hits |
 /// | `draw1` to `draw4` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
+/// | `crit` | `right` and `up` as above, the place of the last critical hit, and `count` of them |
 /// | `warn1` to `warn4` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `close`, 0 to 1 as its hit comes nearer |
 final class FightHud {
   final model = UiModel();
@@ -42,6 +43,9 @@ final class FightHud {
     _number('aim', 'ready', f.attack.sword.ready);
     _number('aim', 'hit', f.hits + 0.0);
     _flag('aim', 'near', f.target != null);
+    if (f.criticals > 0 && _see(f, 'crit', f.critX, f.critY, f.critZ)) {
+      _number('crit', 'count', f.criticals + 0.0);
+    }
     var n = 0, m = 0;
     for (var i = 0; i < f.foes.length; i++) {
       final foe = f.foes[i];
@@ -68,19 +72,24 @@ final class FightHud {
 
   /// Notes where the frame shows the bow of [foe].
   void _draw(Fight f, Foe foe, String item, double close) {
-    final c = f.follow, to = foe.gait.trunk;
-    final dx = foe.x + libm.sin(to) * 0.45 - c.x;
-    final dy = foe.y + 1.35 - c.y;
-    final dz = foe.z + libm.cos(to) * 0.45 - c.z;
+    final to = foe.gait.trunk;
+    final x = foe.x + libm.sin(to) * 0.45, z = foe.z + libm.cos(to) * 0.45;
+    if (_see(f, item, x, foe.y + 1.35, z)) _number(item, 'close', close);
+  }
+
+  /// Notes where the frame shows the place [x], [y], [z]. False for one behind
+  /// the camera.
+  bool _see(Fight f, String item, double x, double y, double z) {
+    final c = f.follow, dx = x - c.x, dy = y - c.y, dz = z - c.z;
     final sy = libm.sin(c.yaw), cy = libm.cos(c.yaw);
     final sp = libm.sin(c.tilt), cp = libm.cos(c.tilt);
     // The right side is -x for a view along +z, and a tilt looks down.
     final ahead = dx * sy + dz * cy, right = dz * sy - dx * cy;
     final depth = ahead * cp - dy * sp, up = ahead * sp + dy * cp;
-    if (depth < 0.5) return;
+    if (depth < 0.5) return false;
     _number(item, 'right', right / depth);
     _number(item, 'up', up / depth);
-    _number(item, 'close', close);
+    return true;
   }
 
   void _drop(List<String> names, String key, int from) {

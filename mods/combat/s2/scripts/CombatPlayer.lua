@@ -147,11 +147,12 @@ end
 -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
 -- buttons for it.
 local attack = CombatPlayer_AttackPrimary
-_G.CombatPlayer_AttackPrimary = function(...)
+_G.CombatPlayer_AttackPrimary = function(event, ...)
   if not FreeCombat.Active() then
-    return attack(...)
+    return attack(event, ...)
   end
-  if not Game_IsPaused() then
+  -- The first button of a pad jumps.
+  if not Game_IsPaused() and not (event and event.code == kEventCodeButtonA) then
     FreeCombat.Swing()
   end
 end

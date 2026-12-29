@@ -92,7 +92,10 @@ void main() {
     expect((facts.stamina, facts.tired), (0.5, false));
     model
       ..set('fight', 'aim', 'hit', 2.0)
-      ..set('fight', 'player', 'stamina', 0.3);
+      ..set('fight', 'player', 'stamina', 0.3)
+      ..set('fight', 'crit', 'right', 0.1)
+      ..set('fight', 'crit', 'up', 0.0)
+      ..set('fight', 'crit', 'count', 1.0);
     await tester.pumpWidget(screen());
     // The sign of the hit goes, and the screen rests.
     await tester.pumpAndSettle();

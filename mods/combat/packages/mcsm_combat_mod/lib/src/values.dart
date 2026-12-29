@@ -250,6 +250,7 @@ final class FightValues {
       space = SpaceValues(v.part('space')),
       sword = SwordValues(v.part('sword')),
       stamina = StaminaValues(v.part('stamina')),
+      jump = JumpValues(v.part('jump')),
       hurt = HurtValues(v.part('hurt')),
       difficulties = {
         for (final d in const ['easy', 'normal', 'hard'])
@@ -286,6 +287,7 @@ final class FightValues {
   final SpaceValues space;
   final SwordValues sword;
   final StaminaValues stamina;
+  final JumpValues jump;
   final HurtValues hurt;
 
   /// The steps of the setting by their names in lower case.

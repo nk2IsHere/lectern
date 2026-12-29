@@ -12,7 +12,7 @@ import 'values.dart';
 abstract final class FightKeys {
   static const forward = [0x57, 0x26], back = [0x53, 0x28];
   static const left = [0x41, 0x25], right = [0x44, 0x27];
-  static const sprint = [0x10, 0xa0, 0xa1];
+  static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20];
 }
 
 /// The input of one frame.
@@ -27,6 +27,10 @@ final class FightControls {
   double lookRight = 0, lookDown = 0;
 
   bool sprint = false;
+
+  /// Whether the player pressed the jump in this frame.
+  bool jump = false;
+  bool _jumpHeld = false;
 
   /// The speed of the look by the stick, which builds up.
   double _stickRight = 0, _stickDown = 0;
@@ -55,7 +59,13 @@ final class FightControls {
     lookRight = travel.right * look.mouse;
     lookDown = travel.down * look.mouse;
     if (lookRight != 0 || lookDown != 0) byPad = false;
-    if (s.controls.pad case final pad?) _readPad(pad, look, dt);
+    var jumps = down(FightKeys.jump);
+    if (s.controls.pad case final pad?) {
+      _readPad(pad, look, dt);
+      if (pad.pressed(PadState.buttonA)) jumps = true;
+    }
+    jump = jumps && !_jumpHeld;
+    _jumpHeld = jumps;
     final length = math.sqrt(right * right + forward * forward);
     if (length > 1) {
       right /= length;
@@ -101,7 +111,8 @@ final class FightControls {
     w
       ..f64(_stickRight)
       ..f64(_stickDown)
-      ..boolean(byPad);
+      ..boolean(byPad)
+      ..boolean(_jumpHeld);
   }
 
   void snapRead(SnapReader r) {
@@ -109,5 +120,6 @@ final class FightControls {
     _stickRight = r.f64();
     _stickDown = r.f64();
     byPad = r.boolean();
+    _jumpHeld = r.boolean();
   }
 }

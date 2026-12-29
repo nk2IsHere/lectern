@@ -18,7 +18,12 @@ const trunkGroups = {'AG_BodyUpper': 1.0};
 /// The clips of a [Gait] on an agent. They count above the game's own walk and
 /// below its chores.
 final class BodyLayers {
-  BodyLayers(this.gait, {this.swings = const [], this.tiredClip = ''}) {
+  BodyLayers(
+    this.gait, {
+    this.swings = const [],
+    this.tiredClip = '',
+    this.jumps = false,
+  }) {
     for (final c in gait.values.clips) {
       if (c.arms.isEmpty || _armNames.contains(c.arms)) continue;
       _armNames.add(c.arms);
@@ -33,10 +38,20 @@ final class BodyLayers {
   final List<SwingClip> swings;
   final String tiredClip;
 
+  /// Whether its legs show jumps, and how far they are drawn up and bent.
+  final bool jumps;
+  double tuck = 0, bend = 0;
+
   /// The controllers of the clips of the legs in the order of the gait, those
   /// of the arms, and the turns of the trunk and of the neck.
   final _legs = <Controller>[], _arms = <Controller>[];
-  JointTurn? _twist, _neck, _level, _arm;
+  JointTurn? _twist, _neck, _level, _arm, _tuck, _bend;
+
+  /// The joints of the legs. The game's tools gave no name to the first two of
+  /// a side.
+  static const _thighL = 'f959eaf2bc1412eb', _kneeL = 'a86a43e612efc4ab';
+  static const _thighR = 'c1d0fb156de6cf43', _kneeR = '90e35201c31d1903';
+  static const _ankleL = '344b04ea5cadacbf', _ankleR = '0cc2150d8d5f7117';
 
   /// The clips of the swings on the legs, and those of the tired stand on the
   /// legs and on the trunk.
@@ -121,6 +136,23 @@ final class BodyLayers {
     _neck = turn(const ['neck', 'neck2', 'head'], const [0.4, 0.3, 0.3]);
     _level = turn(const ['spine0'], const [1], _levelAt);
     _arm = turn(const ['shoulder_R'], const [1]);
+    if (jumps) {
+      // Thighs forward and knees back, one leg more than the other in the air.
+      _tuck = turn(
+        const [_thighL, _kneeL, _thighR, _kneeR],
+        const [-0.85, 1.15, -0.4, 0.95],
+      );
+      _bend = turn(
+        const [_thighL, _kneeL, _ankleL, _thighR, _kneeR, _ankleR],
+        const [-1, 2, -1, -1, 2, -1],
+        _levelAt,
+      );
+      for (final t in [_tuck!, _bend!]) {
+        t
+          ..axisX = 1
+          ..axisY = 0;
+      }
+    }
     return missing;
   }
 
@@ -159,7 +191,8 @@ final class BodyLayers {
       ..._arms,
       ..._swingLegs,
       ..._tired,
-      for (final t in [_twist, _neck, _level, _arm]) ?t?.controller,
+      for (final t in [_twist, _neck, _level, _arm, _tuck, _bend])
+        ?t?.controller,
     ]) {
       seconds > 0 ? c.fadeOut(seconds) : c.kill();
     }
@@ -167,7 +200,7 @@ final class BodyLayers {
     _arms.clear();
     _swingLegs.clear();
     _tired.clear();
-    _twist = _neck = _level = _arm = null;
+    _twist = _neck = _level = _arm = _tuck = _bend = null;
   }
 
   final _sums = Float64List(16);
@@ -200,7 +233,16 @@ final class BodyLayers {
       ..axisZ = -libm.cos(t)
       ..angle = g.level;
     _arm!.angle = math.min(0, g.neck) * g.values.arm;
+    _tuck?.angle = tuck;
+    _bend?.angle = bend * _mostBend;
   }
+
+  /// The turn of the thighs in the deepest bend.
+  static const _mostBend = 0.6;
+
+  /// The way by which the bent legs bring the hips down.
+  double get sinks => _legLength * (1 - libm.cos(bend * _mostBend));
+  static const _legLength = 0.63;
 
   /// The most that the trunk turns against the legs.
   static const _mostTurn = 1.45;
@@ -246,7 +288,9 @@ final class BodyLayers {
     ..ref(_twist)
     ..ref(_neck)
     ..ref(_level)
-    ..ref(_arm);
+    ..ref(_arm)
+    ..ref(_tuck)
+    ..ref(_bend);
 
   void snapRead(SnapReader r) {
     r.listInto(_legs, r.ref<Controller>);
@@ -258,6 +302,8 @@ final class BodyLayers {
     _neck = r.ref<JointTurn?>();
     _level = r.ref<JointTurn?>();
     _arm = r.ref<JointTurn?>();
+    _tuck = r.ref<JointTurn?>();
+    _bend = r.ref<JointTurn?>();
   }
 }
 

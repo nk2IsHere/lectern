@@ -19,6 +19,7 @@ import 'feet.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'jump.dart';
 import 'push.dart';
 import 'space_ground.dart';
 import 'stamina.dart';
@@ -50,6 +51,9 @@ abstract interface class FightTells {
 
   /// All the enemies that came beside those of the story are dead.
   void cleared();
+
+  /// A sound event plays, or none for an empty name.
+  void sound(String event, double volume);
 }
 
 /// The fight of [player] at a place with [values].
@@ -73,6 +77,7 @@ final class Fight {
       gait,
       swings: [...values.sword.swings, values.sword.tired.swing],
       tiredClip: values.sword.tired.idle,
+      jumps: true,
     );
     eyes
       ..foes = foes
@@ -108,6 +113,11 @@ final class Fight {
   final Gait gait;
   final Stamina stamina;
   late final attack = Attack(this);
+  late final jump = Jump(values.jump);
+
+  /// The critical hits so far and the place of the last one.
+  int criticals = 0;
+  double critX = 0, critY = 0, critZ = 0;
   final foes = <Foe>[];
   final FollowCamera follow;
   late final BodyLayers body;
@@ -240,6 +250,19 @@ final class Fight {
     eyes.ground = SpaceGround(set, space, s.walkBoxesOf(player));
   }
 
+  void _jump(double dt) {
+    if (controls.jump) jump.press();
+    jump.update(dt, feet, may: !stamina.tired);
+    final k = values.jump;
+    if (jump.jumped) {
+      stamina.use(values.stamina.jump);
+      tells.sound(k.sound, 0.7);
+    }
+    if (feet.landed > 3) {
+      tells.sound(k.land, math.min(1, feet.landed / 9));
+    }
+  }
+
   double _number(GameSession s, int key, double otherwise) =>
       switch (s.propsOf(player).get(key)?.value) {
         final num n => n.toDouble(),
@@ -284,14 +307,28 @@ final class Fight {
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
     _walk(s, dt);
+    _jump(dt);
     target = attack.find(a);
-    gait.update(dt, _gx, _gz, a + attack.help, follow.yaw, wants: _wants);
-    body.apply();
+    gait.update(
+      dt,
+      _gx,
+      _gz,
+      a + attack.help,
+      follow.yaw,
+      wants: _wants,
+      steps: feet.inAir ? 0.25 : 1,
+    );
+    body
+      ..tuck = jump.tuck
+      ..bend = jump.bend
+      ..apply();
     final half = gait.hips / 2;
     player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
     _enemies(s, dt);
     final v = _choose();
-    follow.update(dt, x, y, z, v.distance, v.height, v.aside, ground);
+    // The camera goes up with a jump in part.
+    final eye = y - feet.height * 0.55;
+    follow.update(dt, x, eye, z, v.distance, v.height, v.aside, ground);
     _show();
     veils.update(s, dt, follow.x, follow.z, x, z, _fights);
   }
@@ -607,14 +644,16 @@ final class Fight {
       // The way against the trunk decides the speed, as it decides the steps.
       final away = c.forward < 0 && c.forward.abs() * 2.2 > c.right.abs();
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
-      final slow = _number(s, _speed, _factor) / _factor;
+      if (sprinting && feet.inAir) top *= values.jump.sprint;
+      final snow = _number(s, _speed, _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
-      top *= slow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
+      top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
     final wx = (c.forward * sn - c.right * cs) * top;
     final wz = (c.forward * cs + c.right * sn) * top;
     _wants = math.sqrt(wx * wx + wz * wz);
-    final share = easeShare(dt, wx == 0 && wz == 0 ? k.stop : k.start);
+    final slow = wx == 0 && wz == 0 ? k.stop : k.start;
+    final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
     vx += (wx - vx) * share;
     vz += (wz - vz) * share;
     if (vx * vx + vz * vz < 1e-4) vx = vz = 0;
@@ -677,6 +716,8 @@ final class Fight {
       ..doubles([sinceHurt, _spent, _factor, most, _healing])
       ..int_(hits)
       ..f64(_clear)
+      ..int_(criticals)
+      ..doubles([critX, critY, critZ])
       ..doubles(_viewWas)
       ..boolean(sprinting)
       ..boolean(_forward)
@@ -699,6 +740,7 @@ final class Fight {
     veils.snapWrite(w);
     waves.snapWrite(w);
     feet.snapWrite(w);
+    jump.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -727,6 +769,11 @@ final class Fight {
     _healing = e[4];
     hits = r.int_();
     _clear = r.f64();
+    criticals = r.int_();
+    final c = r.doubles();
+    critX = c[0];
+    critY = c[1];
+    critZ = c[2];
     _viewWas.setAll(0, r.doubles());
     sprinting = r.boolean();
     _forward = r.boolean();
@@ -749,6 +796,7 @@ final class Fight {
     veils.snapRead(r);
     waves.snapRead(r);
     feet.snapRead(r);
+    jump.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();

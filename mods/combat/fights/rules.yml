@@ -48,6 +48,10 @@ sword:
   no_harm: 0.4        # after a hit an enemy takes no harm for this time
   stop: 0.35          # a whole hit stops an enemy and its attack for this time
   stop_again: 2       # and can do so again after this one
+  # A whole swing that hits while Jesse falls, and not in a sprint. In the air it hits one enemy alone.
+  critical:
+    harm: 1.5
+    sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Swords/EnchantedSword/EnchantedSword_Hit_3
   # A swing before the end of the cooldown has a part of the pose, less sound and hardly a push.
   weak: {part: 0.7, rate: 1.6, volume: 0.5, push: 0.3, sound: adv_sfx_zombie_hit.chore}
   # The game's own swing without stamina.
@@ -74,6 +78,15 @@ stamina:
   wait: 0.8           # the time after the last use before it comes back
   back: 40            # in a second
   again: 25
+
+# A jump. In the air the speed changes slowly, over the time `steer`.
+jump:
+  height: 1.25        # with 0.6 seconds in the air
+  early: 0.12         # a press this long before the landing waits for it
+  steer: 0.3
+  sprint: 1.15        # the factor of the speed in a jump of a sprint
+  sound: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_Jesse_foot_jump_stone_01
+  land: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Footsteps/Jump and Land/fol_generic_jump_land
 
 # A hit on Jesse.
 hurt:
