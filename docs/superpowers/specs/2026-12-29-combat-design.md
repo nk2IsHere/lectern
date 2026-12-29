@@ -141,6 +141,9 @@ The game's scripts keep their attacks, their clips and their deaths. The mod tak
   nobody is held by hits. They attack when Jesse turns away or swings at another one.
 - **Zombies** press on. **Strays and skeletons** keep 6 to 12 m away, step aside and shoot with a visible draw. **Spiders**
   leap at the place where Jesse was. **Creepers** hiss, and going back stops them.
+- **More of them.** A fight has further enemies in waves, by the setting: about twice the original on Normal, the original
+  on Easy, three times on Hard, at most 8 alive. They come from out of the frame. The story counts its own enemies only,
+  and the fight ends when all are dead.
 - **Nobody is lost.** An enemy that has not been near Jesse for 15 s comes to a place in reach out of the frame. The story
   waits for its death.
 - **Friends** fight in fixed scenes. Enemies of the fight keep out of their places.
