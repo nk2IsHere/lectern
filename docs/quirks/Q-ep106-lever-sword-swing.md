@@ -14,5 +14,10 @@ Swords don't cut levers.
 **Evidence.**
 Shipped animation data in the chore.
 
+The blow is the cause of the rest of the scene: from 7.0 to 7.7 s the lever flies in an arc 1.5 m above its place, the camera of the next shot follows it up and down, and Jesse catches it with the left hand.
+Jesse stands 2 m from the lever before the blow and as it breaks and also has the sword in the next scene, in which it goes away at 6.45 s [LOCAL].
+
 **Patch idea.**
-Re-animate the beat with Jesse breaking the lever off by hand (or pulling it), without the sword swing.
+None with the game's own movements.
+Breaking the lever off by hand would need another place for Jesse, a movement that ends with the lever in the hand and a new shot in place of the one that follows the flight.
+The movements for levers in the game pull one that stays where it is.
