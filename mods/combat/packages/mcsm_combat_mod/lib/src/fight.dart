@@ -17,6 +17,7 @@ import 'controls.dart';
 import 'dice.dart';
 import 'effects.dart';
 import 'feet.dart';
+import 'fight_camera.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
@@ -26,6 +27,7 @@ import 'impact.dart';
 import 'jump.dart';
 import 'lens.dart';
 import 'names.dart';
+import 'options.dart';
 import 'part_chores.dart';
 import 'push.dart';
 import 'space_ground.dart';
@@ -66,26 +68,26 @@ final class Fight {
   Fight(
     this.values,
     this.player,
-    this.view,
+    GameAgent view,
     this.tells, {
     required int seed,
     required this.spaces,
-    String difficulty = 'normal',
+    this.options = const FightOptions(),
     this.name = '',
-    bool signs = true,
   }) : _seed = seed,
-       signs = signs ? values.signs : 0,
+       signs = options.signs ? values.signs : 0,
        setting =
-           values.difficulties[difficulty] ?? values.difficulties['normal']!,
+           values.difficulties[options.difficulty] ??
+           values.difficulties['normal']!,
        stage = Stage(
          values.place,
-         values.place.goal.dead[difficulty] ?? 0,
+         values.place.goal.dead[options.difficulty] ?? 0,
          sharp: values.camera.sharp,
        ),
        eyes = FoeView(OpenGround(), Dice(seed)),
        gait = Gait(values.steps),
-       stamina = Stamina(values.stamina),
-       follow = FollowCamera(values.camera.followOf(values.look)) {
+       stamina = Stamina(values.stamina) {
+    camera = FightCamera(this, view);
     body = BodyLayers(
       gait,
       swings: [...values.sword.swings, values.sword.tired.swing],
@@ -102,6 +104,7 @@ final class Fight {
   }
 
   final FightValues values;
+  final FightOptions options;
   final int _seed;
 
   /// The strength of the signs of an attack on the screen.
@@ -123,15 +126,10 @@ final class Fight {
   final FoeView eyes;
   final GameAgent player;
 
-  /// The camera of the fight, which the story shows and takes away.
-  final GameAgent view;
-
-  /// The agent that gets the place of the camera. The game's shake of a hit
-  /// sets the camera itself back to its place on its carrier.
-  GameAgent get _carrier => switch (view.parent) {
-    final p? when p.alive && !identical(p, player) => p,
-    _ => view,
-  };
+  late final FightCamera camera;
+  GameAgent get view => camera.agent;
+  FollowCamera get follow => camera.follow;
+  Lens get lens => camera.lens;
 
   final FightTells tells;
 
@@ -146,7 +144,6 @@ final class Fight {
   int criticals = 0;
   double critX = 0, critY = 0, critZ = 0;
   final foes = <Foe>[];
-  final FollowCamera follow;
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
@@ -162,7 +159,6 @@ final class Fight {
       _ => true,
     };
   });
-  late final lens = Lens(values.camera.lens);
   late final effects = Effects(values.effects);
 
   /// The place of the player and the speed over the ground.
@@ -227,17 +223,11 @@ final class Fight {
   static const _loads = 45;
   final _at = Float64List(7);
 
-  /// The local places of the carrier and of the camera before the fight.
-  final _viewWas = Float64List(14);
-
   // alloc-cold: once per fight
   /// Takes the player and the camera over, looking along [look] in radians.
   void begin(GameSession s, double look) {
     player.worldInto(_at, 0);
     feet.place(_at[0], _at[1], _at[2]);
-    _viewWas
-      ..setAll(0, _carrier.localTransform)
-      ..setAll(7, view.localTransform);
     _place(s);
     _set = SpaceGround.setOf(
       s,
@@ -262,12 +252,10 @@ final class Fight {
       s.log('Free Combat: the game has no clip $m');
     }
     hands.start(s);
-    stage.begin(s, player, view, _carrier);
+    stage.begin(s, player, view, camera.carrier);
     veils.begin(player);
     effects.begin(s, player);
-    lens.begin(s, view);
     eyes.crowd.begin(player);
-    follow.yaw = look;
     _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     final had = _number(s, _health, 0);
@@ -277,17 +265,7 @@ final class Fight {
     _give(s, _names.most, values.stamina.most);
     _give(s, _names.stamina, stamina.left);
     _give(s, _names.tired, false);
-    final v = values.camera.usual;
-    follow.cut(
-      x,
-      y,
-      z,
-      distance: v.distance,
-      height: v.height,
-      aside: v.aside,
-      room: ground,
-    );
-    _show();
+    camera.begin(s, look);
   }
 
   // alloc-cold: once per fight and restore
@@ -354,12 +332,7 @@ final class Fight {
     veils.end(s);
     stage.end(s, view);
     effects.end(s, player);
-    final v = _viewWas;
-    if (view.alive) {
-      lens.end(s, view);
-      view.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
-      _carrier.setLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
-    }
+    camera.end(s);
   }
 
   /// Set after a restore, as a snapshot does not hold the parts of the chores.
@@ -373,7 +346,7 @@ final class Fight {
     if (!_placed) _place(s);
     if (_setIn > 0 && --_setIn == 0) _takeSpace(s, _set!);
     controls.read(s, values.look, dt);
-    follow.turn(-controls.lookRight, controls.lookDown);
+    camera.turn(dt);
     if (controls.trigger) press();
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
@@ -386,7 +359,7 @@ final class Fight {
     _heal(s, dt);
     _redden(s);
     _tire(s, dt);
-    final a = aim;
+    final a = camera.aim;
     impact.update(dt);
     hints.update(dt);
     hands.update(s, dt);
@@ -394,13 +367,13 @@ final class Fight {
     eyes.crowd.look(y, _fights);
     _walk(s, dt);
     _jump(dt);
-    target = hands.bowOut ? null : attack.find(a);
+    target = hands.bowOut ? null : attack.choose(a);
     gait.update(
       dt,
       _gx,
       _gz,
       a + attack.help,
-      follow.yaw,
+      follow.yaw + attack.front,
       wants: _wants,
       steps: feet.inAir ? 0.25 : 1,
     );
@@ -413,27 +386,12 @@ final class Fight {
     hands.pose(s);
     _enemies(s, dt);
     hands.arrows.update(dt);
-    final v = _choose();
-    // The camera goes up with a jump in part.
-    final over = feet.height * 0.55, eye = y - over;
-    follow.update(
-      dt,
-      x,
-      eye,
-      z,
-      v.distance,
-      v.height,
-      v.aside,
-      ground,
-      over: over,
-    );
-    _show();
+    camera.update(s, dt);
     // A third of the player is enough where the head would cover the aim.
     veils
       ..update(s, dt, follow.x, follow.z, x, z, _fights)
       ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
     effects.update(s, follow.away);
-    lens.update(s, view, dt, values.bow.closer * hands.power);
   }
 
   /// The bytes of the set and the state of the ways from a snapshot.
@@ -692,35 +650,6 @@ final class Fight {
     next?.takeTurn(eyes);
   }
 
-  bool _near = false;
-
-  /// The view for the enemies around the player.
-  ViewValues _choose() {
-    final k = values.camera;
-    if (hands.aims > 0.4) return k.bow;
-    var close = false, around = 0;
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      if (!f.alive) continue;
-      if (f.away < (_near ? k.closeAt + 0.8 : k.closeAt)) close = true;
-      if (f.away < k.groupIn) around++;
-    }
-    _near = close;
-    if (around >= 5) return k.crowd;
-    if (around >= 3) return k.group;
-    return close ? k.close : k.usual;
-  }
-
-  /// The way from the player to the place that the middle of the frame shows
-  /// some metres in front.
-  double get aim {
-    const reach = 8.0;
-    final s = libm.sin(follow.yaw), c = libm.cos(follow.yaw);
-    final ax = follow.x + s * (follow.away + reach) - x;
-    final az = follow.z + c * (follow.away + reach) - z;
-    return libm.atan2(ax, az);
-  }
-
   /// Whether an enemy can harm the player now.
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm;
 
@@ -882,25 +811,6 @@ final class Fight {
     if (ahead && c.sprint && _spent == 0 && !stamina.tired) sprinting = true;
   }
 
-  /// Puts the camera of the game where the follow camera is.
-  void _show() {
-    final f = follow, p = f.tilt / 2, w = f.yaw / 2;
-    final sp = libm.sin(p), cp = libm.cos(p);
-    final sy = libm.sin(w), cy = libm.cos(w);
-    // A shake would else leave its last place on the camera.
-    view.placeLocal(0, 0, 0, 0, 0, 0, 1);
-    final on = impact.push, flat = on * libm.cos(f.tilt);
-    _carrier.placeWorld(
-      f.x + libm.sin(f.yaw) * flat,
-      f.y - libm.sin(f.tilt) * on,
-      f.z + libm.cos(f.yaw) * flat,
-      sp * cy,
-      cp * sy,
-      -sp * sy,
-      cp * cy,
-    );
-  }
-
   void snapWrite(SnapWriter w) {
     w
       ..doubles([vx, vz, _sinceForward])
@@ -911,10 +821,8 @@ final class Fight {
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
       ..boolean(starts)
-      ..doubles(_viewWas)
       ..boolean(sprinting)
       ..boolean(_forward)
-      ..boolean(_near)
       ..boolean(_isRed)
       ..list(foes, (f) {
         w.str(values.foes.keys.firstWhere((k) => values.foes[k] == f.values));
@@ -925,14 +833,13 @@ final class Fight {
     stamina.snapWrite(w);
     attack.snapWrite(w);
     impact.snapWrite(w);
-    lens.snapWrite(w);
     hints.snapWrite(w);
     eyes.crowd.snapWrite(w);
     eyes.arc.snapWrite(w);
     eyes.dice.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
-    follow.snapWrite(w);
+    camera.snapWrite(w);
     controls.snapWrite(w);
     veils.snapWrite(w);
     waves.snapWrite(w);
@@ -974,10 +881,8 @@ final class Fight {
     critY = c[1];
     critZ = c[2];
     starts = r.boolean();
-    _viewWas.setAll(0, r.doubles());
     sprinting = r.boolean();
     _forward = r.boolean();
-    _near = r.boolean();
     _isRed = r.boolean();
     r.listInto(foes, () => Foe.snapMake(r, values.foes[r.str()]!));
     parts.snapRead(r);
@@ -985,7 +890,6 @@ final class Fight {
     stamina.snapRead(r);
     attack.snapRead(r);
     impact.snapRead(r);
-    lens.snapRead(r);
     hints.snapRead(r);
     eyes.crowd.snapRead(r);
     eyes.arc.snapRead(r);
@@ -993,7 +897,7 @@ final class Fight {
     _restored = true;
     gait.snapRead(r);
     body.snapRead(r);
-    follow.snapRead(r);
+    camera.snapRead(r);
     controls.snapRead(r);
     veils.snapRead(r);
     waves.snapRead(r);

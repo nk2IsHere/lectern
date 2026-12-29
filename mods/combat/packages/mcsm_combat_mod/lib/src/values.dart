@@ -11,6 +11,7 @@ import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'names.dart';
 import 'place.dart';
+import 'pull.dart';
 import 'values_fight.dart';
 import 'values_hold.dart';
 
@@ -241,7 +242,8 @@ final class CameraValues {
       sharp = v.flag('sharp'),
       near = v.number('near', 1.7),
       closeAt = v.number('close_at', 3),
-      groupIn = v.number('group_in', 10) {
+      groupIn = v.number('group_in', 10),
+      pull = PullValues(v.part('pull')) {
     final views = v.part('views');
     usual = ViewValues(views.part('usual'), 4.3, 2.3, 0.95);
     close = ViewValues(views.part('close'), 2.7, 1.95, 0.9);
@@ -266,6 +268,9 @@ final class CameraValues {
   /// enemies count for the views of a group.
   final double closeAt, groupIn;
   late final ViewValues usual, close, group, crowd, bow;
+
+  /// The turn to the enemy that the player fights.
+  final PullValues pull;
 
   FollowValues followOf(LookValues look) => FollowValues(
     up: -look.up,

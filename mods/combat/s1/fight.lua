@@ -13,6 +13,7 @@
 --   points    a function that returns the harm of the weapon
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
+local options = Mod.Require("options.lua")
 
 local kEnabled = "Combat Player - Enabled"
 local kEnemyEnabled = "Combat Enemy - Enabled"
@@ -129,7 +130,7 @@ return function(game)
     rail = rail and ResourceGetName(rail) or ""
     -- The game puts Jesse to a time of the line or leaves him at his place.
     local starts = PropertyIsLocal(AgentGetRuntimeProperties(player), kStartTime)
-    if not FreeCombat.Begin(player, Mod.Option("difficulty"), Mod.Option("signs"), rail, starts) then
+    if not FreeCombat.Begin(player, options(), rail, starts) then
       return false
     end
     mine = player

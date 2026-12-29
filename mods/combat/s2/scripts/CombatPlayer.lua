@@ -2,6 +2,7 @@
 -- The game's script keeps the start and the end of the fight, the weapon, the health and the death.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")
+local options = Mod.Require("options.lua")
 
 -- Without the code of the mod, as in a tool that does not have it, the fights stay as they are.
 if not FreeCombat then
@@ -19,7 +20,7 @@ local kHitSound = "Weapon - Hit SFx Chore"
 local kDamagedChores = "Combat Character - Damaged Chores"
 
 local begin = guard(function(player)
-  if FreeCombat.Begin(player, Mod.Option("difficulty"), Mod.Option("signs")) then
+  if FreeCombat.Begin(player, options()) then
     -- The game's bar shows the stamina of the mod, which comes back by the mod's rules.
     player.mProps[kUseStamina] = true
     player.mProps[kStaminaBack] = 0

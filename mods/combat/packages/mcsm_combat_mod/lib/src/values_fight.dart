@@ -60,6 +60,8 @@ final class SwordValues {
       again = v.number('again', 0.45),
       reach = v.number('reach', 3),
       cone = v.angle('cone', 40),
+      side = v.angle('side', 20),
+      sideCone = v.angle('side_cone', 50),
       bladeFrom = v.number('blade_from', 0.1),
       bladeTo = v.number('blade_to', 1.15),
       wide = v.number('wide', 0.3),
@@ -93,6 +95,10 @@ final class SwordValues {
   /// The distance and the angle from the middle of the view within which an
   /// enemy can be the one that is meant.
   final double reach, cone;
+
+  /// The angle between the way of the keys and the look from which on a swing
+  /// goes along the keys, and the angle around it for the enemy that is meant.
+  final double side, sideCone;
 
   /// The ends of the blade along the sword, and the length by which the bodies
   /// are wider for it than they look.

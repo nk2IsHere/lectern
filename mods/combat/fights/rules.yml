@@ -34,6 +34,8 @@ sword:
   again: 0.45         # the least time between two swings
   reach: 3.0          # a swing means the enemy near the middle of the view within this distance
   cone: 40            # and within this angle to each side
+  side: 20            # keys that go this far from the look send the swing along their way, to the side or behind Jesse
+  side_cone: 50       # to an enemy within this angle around it
   blade_from: 0.1     # the blade along the sword
   blade_to: 1.15
   wide: 0.3           # the bodies are wider for the blade by this
@@ -174,6 +176,7 @@ arrows:
   spread: 1.2         # up to this many degrees to a side
   lies: 5             # the time for which one sticks where it landed
   wide: 0.1
+  clear: 1.2          # none is in the frame within this distance of the camera
   hits: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Arrows/sfx_arrow_hit_02
   lands: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Whooshes/SFX_arrow_whiz_impact_dirt
 
@@ -303,3 +306,9 @@ camera:
     group: {distance: 5.5, height: 3.0, aside: 0.6}
     crowd: {distance: 7.0, height: 4.6, aside: 0.6}
     bow: {distance: 3.3, height: 2.0, aside: 1.25}
+  # The soft pull to the enemy that Jesse hits, by a part of the angle to it: `mouse` for a look by the mouse and `stick`
+  # for one by the stick, times `strong` with the option Strong. An enemy that gets its turn counts by the share `waits`.
+  # The pull has at most `speed` degrees a second and `most` degrees in one swing. It leaves out an enemy within `from`
+  # degrees of the middle and one beyond `to`. A hit enemy counts for the seconds `holds`. A look by hand ends the pull,
+  # and it comes back `rest` seconds after it.
+  pull: {mouse: 0.25, stick: 0.5, strong: 1.7, waits: 0.33, speed: 50, most: 25, from: 10, to: 75, holds: 1.2, rest: 0.4, time: 0.35}

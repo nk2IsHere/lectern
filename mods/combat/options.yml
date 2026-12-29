@@ -9,3 +9,9 @@
   description: A thin arc around the aim shows an attack from outside the frame, and a glint a bow that is about to shoot.
   kind: toggle
   default: true
+- id: camera
+  label: Camera Help
+  description: The camera turns a little to the enemy that Jesse hits. A look by hand always comes first.
+  kind: choice
+  values: ["Off", Light, Strong]
+  default: Light

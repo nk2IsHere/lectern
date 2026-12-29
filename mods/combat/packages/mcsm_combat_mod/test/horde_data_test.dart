@@ -176,8 +176,17 @@ void main() {
         final p = a.runtime.agentTransientSet(o.agent.name);
         expect(p.get(kAlpha)?.value, 0, reason: o.agent.name);
       }
-      // As the crowd is around the player, and past the clock of the game.
       final at = a.clock - from;
+      // The hand can keep all of them away from the camera, thus one is put
+      // there for a moment.
+      if (at > 12 && at < 12.4 && alive.isNotEmpty) {
+        alive.last.feet.place(
+          f.follow.x + sn * 0.9 + cs * 0.3,
+          f.y,
+          f.follow.z + cs * 0.9 - sn * 0.3,
+        );
+      }
+      // As the crowd is around the player, and past the clock of the game.
       if (taken == 0 && at > 8 || taken == 1 && at > 22.5) {
         taken++;
         b = night()..readSnapshot(reg, a.writeSnapshot(reg));
