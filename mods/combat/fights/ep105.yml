@@ -54,6 +54,11 @@
     CreeperSpawn: {from: 14, every: 13, most: 1, health: 5}
     ArmouredZombie: {from: 5, every: 16, most: 2, health: 4}
     SmallZombie: {from: 24, every: 12, most: 2, health: 2}
+    SkeletonSpawn: {from: 34, every: 18, most: 2, health: 3}
+  arrows:
+    mesh: obj_arrowA.d3dmesh
+    hits: "event:/105/105 SFX/01_env_jungleFortressNight/SFX_arrow_imp_flesh_1"
+    lands: "event:/105/105 SFX/01_env_jungleFortressNight/SFX_arrow_whizHit_01"
   difficulty: {easy: {more: 0.5}, normal: {harm: 0.4}}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.

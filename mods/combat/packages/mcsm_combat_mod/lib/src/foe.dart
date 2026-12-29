@@ -11,6 +11,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arc.dart';
+import 'archer.dart';
 import 'armour.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
@@ -149,9 +150,10 @@ final class Foe {
       : null;
 
   /// The armour of one that wears it.
-  late final Armour? armour = values.armour.isEmpty
-      ? null
-      : Armour(values.armour);
+  late final armour = values.armour.isEmpty ? null : Armour(values.armour);
+
+  /// The bow that the fight moves for it.
+  late final archer = values.archer.isEmpty ? null : Archer(values.archer);
 
   /// Whether it gets turns to attack.
   bool get attacks => values.manner != Manner.blast;
@@ -921,6 +923,7 @@ final class Foe {
     pretence.snapWrite(w);
     fuse?.snapWrite(w);
     armour?.snapWrite(w);
+    archer?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -985,6 +988,7 @@ final class Foe {
     pretence.snapRead(r);
     fuse?.snapRead(r);
     armour?.snapRead(r);
+    archer?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

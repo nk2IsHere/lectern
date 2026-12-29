@@ -27,8 +27,8 @@ local kReticle = "ui_reticle.scene"
 local kLight = "Render EnvLight Group"
 
 -- The kinds of enemies with values, by the functions with which the game starts them.
-local kCreeper = "CreeperSpawn"
-local kKinds = { "ZombieSpawn", kCreeper }
+local kCreeper, kSkeleton = "CreeperSpawn", "SkeletonSpawn"
+local kKinds = { "ZombieSpawn", kCreeper, kSkeleton }
 
 -- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
 -- the others.
@@ -231,8 +231,8 @@ return function(game)
           if enemy.freeCombatMore then
             flows = math.max(flows, GetTotalTime())
           end
-          -- The game's own creeper goes off by a thread of its own.
-          if kind == kCreeper and enemy.freeCombat then
+          -- The game's own creeper goes off by a thread of its own, and its skeleton stands in the way of its scenes.
+          if kind ~= "ZombieSpawn" and enemy.freeCombat then
             return
           end
         end
@@ -384,6 +384,8 @@ return function(game)
     if copy then
       copy.freeCombatCopy, copy.freeCombatKind = true, own
       copy.mProps[kDeathDialog] = ""
+      -- The skeleton of the game has no death of its own in a fight.
+      copy.mProps["Combat Enemy - Death Function"] = "ZombieDeath"
       table.insert(copies, copy)
     end
     return copy
@@ -420,6 +422,31 @@ return function(game)
     FreeCombat.Wears(enemy, suit)
   end
 
+  -- An archer gets a bow and an arrow at the wrists. The mod's code shows, moves and shoots them.
+  local function arm(enemy)
+    local bow, arrow = FreeCombat.Bow(enemy)
+    if not bow then
+      return
+    end
+    local both = enemy.freeCombatBow
+    if not both then
+      local name = AgentGetName(enemy)
+      both = {}
+      for i, wrist in ipairs({ "wrist_L", "wrist_R" }) do
+        local thing = AgentCreate(name .. "_thing" .. i, i == 1 and bow or arrow, nil, nil, AgentGetScene(enemy), false, true)
+        AgentAttachToNode(thing, enemy, wrist)
+        table.insert(things, thing)
+        both[i] = thing
+      end
+      enemy.freeCombatBow = both
+      -- The stand below the steps of the mod. The things of the scene have no part in it.
+      local none = "__skip"
+      local stand = ChorePlay("skM1_idle_skeletonHoldBow.chore", -600, "Skeleton", name, "obj_bowA", none, "obj_arrowA", none)
+      ControllerSetLooping(stand, true)
+    end
+    FreeCombat.Bow(enemy, both[1], both[2])
+  end
+
   FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
     own = own ~= "" and own or nil
     local enemy = mine and free(kind, health > 0, own)
@@ -433,12 +460,13 @@ return function(game)
     enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
     enemy.mProps[kEnemyEnabled] = true
-    if own then
+    if own or kind == kSkeleton then
       -- The game starts the enemy in a thread of its own.
       ThreadStart(function()
         WaitForNextFrame()
         if mine and enemy.freeCombat then
           dress(enemy, own)
+          arm(enemy)
         end
       end)
     end
