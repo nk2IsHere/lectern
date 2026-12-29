@@ -2,4 +2,4 @@
   label: Quick Cuts
   description: Shows each new shot at once. The original holds the last frame of the shot before for a moment. At a few cuts something can jump then.
   kind: toggle
-  default: true
+  default: false
