@@ -24,6 +24,9 @@ final class Arrow {
   /// Whether it flies, and whether it still harms.
   bool flies = false, harms = false;
 
+  /// Whether it is in the frame. Near the camera an arrow would be a beam.
+  bool shows = true;
+
   /// The enemy that shot it, or null for the player.
   Foe? from;
 
@@ -98,7 +101,11 @@ final class Arrows {
       if (a.age < 0) continue;
       a.age += dt;
       if (!a.flies) {
-        if (a.age > k.lies) _park(a);
+        if (a.age > k.lies) {
+          _park(a);
+        } else if (a.shows != _clear(a)) {
+          _show(a);
+        }
         continue;
       }
       if (a.age > 6) {
@@ -225,7 +232,19 @@ final class Arrows {
     _show(a);
   }
 
+  /// Whether the arrow is far enough from the camera.
+  bool _clear(Arrow a) {
+    final c = fight.follow, least = fight.values.arrows.clear;
+    final dx = a.x - c.x, dy = a.y - c.y, dz = a.z - c.z;
+    return dx * dx + dy * dy + dz * dz > least * least;
+  }
+
   void _show(Arrow a) {
+    a.shows = _clear(a);
+    if (!a.shows) {
+      a.agent.placeWorld(0, -500, 0, 0, 0, 0, 1);
+      return;
+    }
     final l = math.sqrt(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
     if (l < 1e-3) {
       _turn.setFacing(0, 0, 1);
@@ -248,6 +267,7 @@ final class Arrows {
         ..doubles([a.x, a.y, a.z, a.vx, a.vy, a.vz, a.age, a.harm, a.push])
         ..boolean(a.flies)
         ..boolean(a.harms)
+        ..boolean(a.shows)
         ..int_(a.from == null ? -1 : fight.foes.indexOf(a.from!));
     });
 
@@ -267,7 +287,8 @@ final class Arrows {
         ..harm = d[7]
         ..push = d[8]
         ..flies = r.boolean()
-        ..harms = r.boolean();
+        ..harms = r.boolean()
+        ..shows = r.boolean();
       final from = r.int_();
       if (from >= 0) a.from = fight.foes[from];
       return a;

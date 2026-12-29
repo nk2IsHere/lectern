@@ -618,7 +618,7 @@ the episode that needs them, such as `ep106/borrow.yml`:
 | `from` | The other episode of the same season. Its half for the player's Jesse comes first. Required |
 | `bank` | A folder in `audio/banks` of that episode |
 | `events` | The sounds of the bank that the episode gets. The log of a run lists a missing one as `no event` with its name. Required with `bank` |
-| `files` | Files of that episode in the game folder. The episode's own file of the same name stays |
+| `files` | Files of that episode in the game folder. The episode's own file of the same name stays. A mesh needs its textures in the list too, such as `textures/obj_shieldRadar.ktx2`, else it is black |
 | `textures` | Names of textures that take the place of the episode's own. A texture pack of the player comes before them. One that the episode does not have is left out |
 | `lines` | The numbers of voice lines that take their text from the language files in `files`. The episode does not get these files then |
 | `reason` | A text for the readers of the file |

@@ -9,6 +9,7 @@
 - from: ep203
   files:
     - meshes/obj_shieldRadar.glb
+    - textures/obj_shieldRadar.ktx2
   reason: The shield of a fight.
 - from: ep205
   files:

@@ -1,103 +1,24 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_audio/mcsm_audio.dart' show SliceAudio;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
+import 'street.dart';
 import 'values.dart';
 
 /// The fight against the zombies in the street of Ep202, played by a hand that
 /// goes to the nearest one and swings.
 void main() {
-  final slice = convertedSlice('ep202_male', season: 's2');
-  final skip = Directory(slice).existsSync() ? false : 'no slice at $slice';
+  final slice = streetSlice, skip = noStreet;
 
-  // The part of the UI mod runs the Lua of the player's mods.
-  setUpAll(() {
-    registerUiMod();
-    registerCombatMod();
-  });
+  setUpAll(registerStreet);
 
-  /// Turns the mod on or off for the sessions that start.
-  void mods({required bool on}) {
-    final dir = Directory.systemTemp.createTempSync('combat');
-    addTearDown(() {
-      PlayerMods.root = null;
-      dir.deleteSync(recursive: true);
-    });
-    File('${dir.path}/${PlayerMods.stateFile}').writeAsStringSync(
-      jsonEncode({
-        'mods': [
-          {'id': combatMod, 'on': on},
-        ],
-      }),
-    );
-    PlayerMods.root = dir.path;
-  }
-
-  final errors = <String>[];
   setUp(errors.clear);
-
-  GameSession street() =>
-      GameSession(
-          slice,
-          timeSeed: fixedTimeSeed,
-          log: (m) {
-            if (m.contains('ScriptError')) errors.add(m);
-          },
-        )
-        ..setDevice(1920, 1080)
-        ..controls.focused = true;
-
-  void boot(GameSession g) {
-    g
-      ..bootDebugEntry(g.bootEpisodeSet, 'BeaconTownRebuilt', null)
-      ..drive = DriveScript([
-        DriveStep(
-          'GetTotalTime() > 8',
-          'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
-              "Game_SetSceneDialog('env_beaconTownRebuilt.dlog') "
-              "Dialog_Run('env_beaconTownRebuilt.dlog', 'cs_fightZombies', "
-              'false)',
-        ),
-      ]);
-  }
-
-  Fight? fightOf(GameSession g) =>
-      (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
-
-  /// One frame of the hand. The mouse turns to the nearest enemy, W goes there
-  /// and the button swings with the bar.
-  void play(GameSession g, {double dt = 1 / 60}) {
-    final keys = g.controls.keysDown..clear();
-    if (fightOf(g) case final f?) {
-      Foe? near;
-      for (final o in f.foes) {
-        if (o.alive && (near == null || o.away < near.away)) near = o;
-      }
-      var turn = 0.0;
-      if (near != null) {
-        final way = math.atan2(near.x - f.follow.x, near.z - f.follow.z);
-        turn = wrapAngle(way - f.follow.yaw) * 0.1 / math.pi;
-        if (near.away > 2.4) keys.add(0x57);
-        if (near.away < 2.8 && f.attack.sword.ready >= 1) {
-          g
-            ..post(InputEvent(0x1080, 0, x: 0.5, y: 0.5))
-            ..post(InputEvent(0x1080, 1, x: 0.5, y: 0.5));
-        }
-      }
-      g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
-    }
-    g.tick(dt);
-  }
 
   List<double> places(Fight f) => [
     f.x, f.z, f.follow.x, f.follow.yaw, f.hearts, f.stamina.left, //
@@ -162,12 +83,7 @@ void main() {
   }, skip: skip);
 
   test('each key does something in the street', () {
-    mods(on: true);
-    final g = street();
-    boot(g);
-    while (fightOf(g) == null && g.clock < 30) {
-      g.tick(1 / 60);
-    }
+    final g = inFight();
     final f = fightOf(g)!;
 
     /// Holds [keys] until [did] is true, or fails after half a second. Then
@@ -228,12 +144,7 @@ void main() {
   }, skip: skip);
 
   test('each button of a gamepad does something in the street', () {
-    mods(on: true);
-    final g = street();
-    boot(g);
-    while (fightOf(g) == null && g.clock < 30) {
-      g.tick(1 / 60);
-    }
+    final g = inFight();
     final f = fightOf(g)!, h = f.hands;
 
     /// Holds [pad] until [did] is true, or fails after half a second.

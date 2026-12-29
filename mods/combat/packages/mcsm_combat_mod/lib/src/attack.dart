@@ -49,9 +49,28 @@ final class Attack {
   Controller? _chore;
   GameAgent? _weapon;
 
-  /// The turn of the trunk to the enemy that is meant.
+  /// The way of the last swing in the world, and whether it goes where the
+  /// player steps and not where the player looks.
+  double _face = 0;
+  bool _aside = false;
+
+  /// The same for a swing of now, from [choose].
+  double _next = 0;
+  bool _nextAside = false;
+
+  /// Goes up with each enemy that a swing means or hits first, for the pull of
+  /// the camera. The last one that was hit counts for some seconds after it.
+  int events = 0;
+  double sinceHit = 99;
+  Foe? lastHit;
+
+  /// The turn of the trunk from the look to the way of the swing.
   double help = 0;
   double _helpTo = 0;
+
+  /// The turn of the front of the steps, which goes along with a swing to the
+  /// side.
+  double get front => _aside ? help : 0;
 
   /// The step to it. Its direction, its length and its share that is done.
   double _dx = 0, _dz = 0, _way = 0, _done = 0;
@@ -85,6 +104,7 @@ final class Attack {
   /// Goes on by [dt] seconds. The view looks along [aim].
   void update(GameSession s, double dt, double aim) {
     final f = fight;
+    sinceHit = math.min(99, sinceHit + dt);
     if (plays) {
       _reach();
       if (f.impact.held > 0) {
@@ -100,9 +120,16 @@ final class Attack {
     );
     if (sword.update(dt, tired: fight.stamina.tired)) _begin(s, aim);
     final playing = plays;
-    if (!playing || _chore!.time > _clip.to) _helpTo = 0;
-    help += (_helpTo - help) * easeShare(dt, _helpTo == 0 ? 0.12 : 0.04);
+    final back = !playing || _chore!.time > _clip.to;
+    // The swing keeps its way while the look or the pull of the camera turns.
+    if (back) {
+      _helpTo = 0;
+    } else if (_aside || aimed != null) {
+      _helpTo = _turnTo(aim);
+    }
+    help += (_helpTo - help) * easeShare(dt, back ? 0.12 : 0.04);
     if (help.abs() < 1e-4) help = 0;
+    if (help == 0 && back) _aside = false;
     _step(f.impact.held > 0 ? 0 : dt);
     playing
         ? fight.body.swing(_clip, _chore!.time, _chore!.ownContribution)
@@ -121,15 +148,16 @@ final class Attack {
       case SwingKind.tired:
         f.stamina.hold();
     }
-    aimed = find(aim);
+    aimed = choose(aim);
+    _face = _next;
+    _aside = _nextAside;
+    if (aimed != null) events++;
     _touched.clear();
     blade.forget();
     _run = f.sprinting && sword.kind == whole;
-    _helpTo = _way = _done = 0;
+    _way = _done = 0;
     if (aimed case final o?) {
       final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
-      final off = wrapAngle(libm.atan2(dx, dz) - aim);
-      _helpTo = clampDouble(off, -k.help, k.help);
       if (d > 1e-3) {
         _dx = dx / d;
         _dz = dz / d;
@@ -139,6 +167,7 @@ final class Attack {
         if (f.goesTo(_dx, _dz) < -0.3) _way = 0;
       }
     }
+    _helpTo = _turnTo(aim);
     sword.kind == whole && !_run ? sweep.begin(aim + _helpTo) : sweep.stop();
     _chore?.fadeOut(0.08);
     _weapon = swordOf(s);
@@ -225,8 +254,42 @@ final class Attack {
     stepZ = _dz * way;
   }
 
-  /// The enemy near the middle of the view along [aim] and within the reach.
-  Foe? find(double aim) {
+  /// The turn from [aim] to the way of the swing. A swing where the player looks
+  /// turns a little alone.
+  double _turnTo(double aim) {
+    final off = wrapAngle(_face - aim), most = values.help;
+    return _aside ? off : clampDouble(off, -most, most);
+  }
+
+  /// The way of the keys from the look, to the left. It is 0 without keys, with
+  /// those that go ahead and in a jump, whose hit is for the one that the player
+  /// looks at.
+  double get _side {
+    final c = fight.controls;
+    if (fight.feet.inAir) return 0;
+    if (c.right * c.right + c.forward * c.forward < 0.1) return 0;
+    final off = libm.atan2(-c.right, c.forward);
+    return off.abs() < values.side ? 0 : off;
+  }
+
+  /// The enemy that a swing of now means. It is the one in the way of the keys,
+  /// else the one that the player looks at, so that a player who goes around an
+  /// enemy or back from it hits it. Without any the swing goes along the keys.
+  Foe? choose(double aim) {
+    final side = _side;
+    final way = side == 0 ? aim : fight.follow.yaw + side;
+    var o = find(way, side == 0 ? values.cone : values.sideCone);
+    _nextAside = side != 0;
+    if (o == null && _nextAside) {
+      o = find(aim, values.cone);
+      if (o != null) _nextAside = false;
+    }
+    _next = o == null ? way : libm.atan2(o.x - fight.x, o.z - fight.z);
+    return o;
+  }
+
+  /// The enemy within the reach and within the angle [cone] around [aim].
+  Foe? find(double aim, double cone) {
     final f = fight;
     Foe? best;
     var least = double.infinity;
@@ -236,7 +299,7 @@ final class Attack {
       final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
       if (d > values.reach) continue;
       final off = wrapAngle(libm.atan2(dx, dz) - aim).abs();
-      if (off > values.cone && d > 0.9) continue;
+      if (off > cone && d > 0.9) continue;
       // One near the middle counts before one that is nearer.
       final score = d + off * 2;
       if (score >= least) continue;
@@ -314,6 +377,11 @@ final class Attack {
     final f = fight, k = values;
     _touched.add(o);
     if (o.noHarm > 0) return;
+    if (_touched.length == 1 || identical(o, aimed)) {
+      lastHit = o;
+      sinceHit = 0;
+      if (aimed == null) events++;
+    }
     final whole = sword.kind == SwingKind.whole;
     final critical = whole && !_run && f.feet.inAir && f.feet.rises < 0;
     final full = _touched.length <= k.sweep.most || identical(o, aimed);
@@ -356,7 +424,10 @@ final class Attack {
       ..ref(_weapon)
       ..int_(aimed == null ? -1 : fight.foes.indexOf(aimed!))
       ..list(_touched, (o) => w.int_(fight.foes.indexOf(o)))
-      ..doubles([help, _helpTo, _dx, _dz, _way, _done])
+      ..int_(lastHit == null ? -1 : fight.foes.indexOf(lastHit!))
+      ..int_(events)
+      ..doubles([help, _helpTo, _dx, _dz, _way, _done, _face, sinceHit])
+      ..boolean(_aside)
       ..boolean(_run);
     sword.snapWrite(w);
     sweep.snapWrite(w);
@@ -376,6 +447,9 @@ final class Attack {
         for (final i in touched)
           if (i >= 0) foes[i],
       ]);
+    final hit = r.int_();
+    lastHit = hit < 0 ? null : foes[hit];
+    events = r.int_();
     final d = r.doubles();
     help = d[0];
     _helpTo = d[1];
@@ -383,6 +457,9 @@ final class Attack {
     _dz = d[3];
     _way = d[4];
     _done = d[5];
+    _face = d[6];
+    sinceHit = d[7];
+    _aside = r.boolean();
     _run = r.boolean();
     sword.snapRead(r);
     sweep.snapRead(r);

@@ -15,6 +15,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
 import 'idles.dart';
+import 'options.dart';
 import 'place.dart';
 import 'values.dart';
 
@@ -67,13 +68,12 @@ final class CombatState extends GameExtensionState implements FightTells {
   LuaFunction? _more, _clear;
 
   // alloc-cold: once per fight
-  /// Begins the fight of [player] with the setting [difficulty], for which the
-  /// game has the chore [rail] and with [starts] a start on it. False in a place
-  /// that the mod does not know.
+  /// Begins the fight of [player] with the player's [options], for which the game
+  /// has the chore [rail] and with [starts] a start on it. False in a place that
+  /// the mod does not know.
   bool begin(
     GameAgent player,
-    String difficulty, {
-    bool signs = true,
+    FightOptions options, {
     String rail = '',
     bool starts = true,
   }) {
@@ -82,8 +82,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (values == null) return false;
     final view = session.scenes.findAgent(values.cameraAgent);
     if (view == null) return false;
-    _setting = difficulty.toLowerCase();
-    _signs = signs;
+    _options = options;
     _name = switch (session.propsOf(player).get(values.names.lost)?.value) {
       final String n when n.isNotEmpty => n,
       _ => values.place.lost,
@@ -135,11 +134,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     return f != null && (agent == f.player.name || f.hasFoe(agent));
   });
 
-  /// The setting and the name of the fight that runs.
-  String _setting = 'normal', _name = '';
-
-  /// Whether the player wants the signs of an attack.
-  bool _signs = true;
+  /// The player's options and the name of the fight that runs.
+  FightOptions _options = const FightOptions();
+  String _name = '';
 
   Fight _new(FightValues values, GameAgent player, GameAgent view) => Fight(
     values,
@@ -148,9 +145,8 @@ final class CombatState extends GameExtensionState implements FightTells {
     this,
     seed: session.time(),
     spaces: spaces,
-    difficulty: _setting,
+    options: _options,
     name: _name,
-    signs: _signs,
   );
 
   /// The way that [player] faces as a fight begins.
@@ -249,10 +245,9 @@ final class CombatState extends GameExtensionState implements FightTells {
         a != null &&
             begin(
               a,
-              L.toStr(2) ?? 'normal',
-              signs: L.arg(3) != false,
-              rail: L.toStr(4) ?? '',
-              starts: L.arg(5) != false,
+              FightOptions.of(L.arg(2)),
+              rail: L.toStr(3) ?? '',
+              starts: L.arg(4) != false,
             ),
       );
       return 1;
@@ -476,12 +471,11 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..boolean(f != null);
     if (f == null) return;
     w
-      ..str(_setting)
       ..str(_name)
-      ..boolean(_signs)
       ..uint(places.indexOf(f.values))
       ..ref(f.player)
       ..ref(f.view);
+    _options.snapWrite(w);
     f.snapWrite(w);
   }
 
@@ -493,11 +487,11 @@ final class CombatState extends GameExtensionState implements FightTells {
     _more = r.ref<LuaFunction?>();
     _clear = r.ref<LuaFunction?>();
     if (!r.boolean()) return;
-    _setting = r.str();
     _name = r.str();
-    _signs = r.boolean();
     _isBack = true;
     final v = places[r.uint()];
-    fight = _new(v, r.ref<GameAgent>(), r.ref<GameAgent>())..snapRead(r);
+    final player = r.ref<GameAgent>(), view = r.ref<GameAgent>();
+    _options = FightOptions.snapMake(r);
+    fight = _new(v, player, view)..snapRead(r);
   }
 }
