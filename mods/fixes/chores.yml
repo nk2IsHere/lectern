@@ -999,3 +999,35 @@
   reason: The sword comes back with Jesse. This copy does not hide her.
   keys:
     - {at: 0, now: true, tangent: stepped}
+
+# Q-ep201-freewalk-music-loud, with s2/scripts/BeaconTown.lua
+- chore: env_beaconTown_cs_beginFreewalk_3.chore
+  agent: audioScene_musicInterfaceaudio
+  track: "Sound Music - Volume"
+  reason: The music of the free walk is 13 dB louder than the one before it at the same volume.
+  keys:
+    - {at: 9.64, now: 0.3, tangent: stepped}
+    - {at: 9.6408, now: 0.067, tangent: stepped}
+
+# Q-ep204-next-time-on-temple-mix
+- chore: env_nextTimeOn_cs_nextTimeOn_1.chore
+  for: ep204
+  agent: audio_reverbInterface_nextTimeOnMC204
+  track: 30d9eac9de332413 # Sound Reverb - Intensity
+  reason: The reverb of a temple muffles the trailer. Those of the other episodes play without one.
+  keys:
+    - {at: 1.76721, was: 1, now: 0}
+- chore: env_nextTimeOn_cs_nextTimeOn_1.chore
+  for: ep204
+  agent: audio_mixEvent_SFX
+  track: cfed93ead1e0dc06 # Snap Reverb
+  reason: As above, the part of the sounds that goes into the reverb.
+  keys:
+    - {at: 1.79016, was: -10, now: -80}
+- chore: env_nextTimeOn_cs_nextTimeOn_1.chore
+  for: ep204
+  agent: audio_mixEvent_Langs
+  track: cfed93ead1e0dc06 # Snap Reverb
+  reason: As above, the part of the voices.
+  keys:
+    - {at: 3.64918, was: -20, now: -80}
