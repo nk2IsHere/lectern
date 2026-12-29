@@ -2,11 +2,29 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show SkeletonData, symbolOf;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'gait.dart' show wrapAngle;
+
+// alloc-cold: once per body
+/// The hips of [sk] and the first and the last joint of [arm], as the skeleton
+/// names them.
+List<String> armJoints(SkeletonData sk, List<String> arm) {
+  String? named(String n) {
+    for (final j in sk.joints) {
+      if (j.name == n || j.name == symbolOf(n)) return j.name;
+    }
+    return null;
+  }
+
+  return [
+    sk.joints.first.name,
+    if (arm.isNotEmpty) ...[?named(arm.first), ?named(arm.last)],
+  ];
+}
 
 /// A straight line between two ends.
 base class Line {

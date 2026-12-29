@@ -105,7 +105,7 @@ return function(game)
   -- Every enemy comes through here as it begins to fight and as it dies.
   local join = guard(function(agent, on)
     local props = agent.mProps
-    if not FreeCombat.Foe(agent, on, true, agent.freeCombatMore == true) then
+    if not FreeCombat.Foe(agent, on, true, agent.freeCombatMore == true, agent.freeCombatKind) then
       if agent.freeCombat then
         agent.freeCombat = nil
         props[kWalkAnimator] = true
@@ -358,13 +358,14 @@ return function(game)
   -- of them live it is a copy of one, which leaves with the end of the fight. A guest is of a kind that has no part in the
   -- game's fight. It is always a copy, as chores of the scene hold the others.
   local copies, count = {}, 0
-  local function free(kind, guest)
+  local function free(kind, guest, own)
     local from
     for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
       local props, copy = enemy.mProps, enemy.freeCombatCopy
       if props["Combat Enemy - Spawn Function"] == kind and (guest or enemy.freeCombat or enemy.freeCombatDied) then
         from = from or not copy and enemy or nil
-        local died = (copy or not guest) and enemy.freeCombatDied
+        -- One of a kind of the mod's own comes again as this kind alone.
+        local died = (copy or not guest) and enemy.freeCombatKind == own and enemy.freeCombatDied
         if died and not props[kEnemyEnabled] and GetTotalTime() - died > 2 then
           return enemy
         end
@@ -381,14 +382,47 @@ return function(game)
     until not AgentExists(name) and not AgentExists(name .. "_hurtBox")
     local copy = AgentDuplicate(name, from, false, false, true, true)
     if copy then
-      copy.freeCombatCopy = true
+      copy.freeCombatCopy, copy.freeCombatKind = true, own
       copy.mProps[kDeathDialog] = ""
       table.insert(copies, copy)
     end
     return copy
   end
-  FreeCombat.OnMore(guard(function(kind, x, y, z, health)
-    local enemy = mine and free(kind, health > 0)
+
+  -- The armour of an enemy is a copy of Jesse that shows some meshes alone, in the pose of the enemy.
+  local kMeshes, kShares = "D3D Mesh List", "Render Share Skeleton With Agent"
+  local function dress(enemy, own)
+    local shows, texture = FreeCombat.Suit(own)
+    if not shows then
+      return
+    end
+    local suit = enemy.freeCombatSuit
+    if not suit then
+      count = count + 1
+      suit = AgentDuplicate("freeCombat_suit_" .. count, mine, false, false, false, true)
+      enemy.freeCombatSuit = suit
+      table.insert(things, suit)
+      local wanted = {}
+      for _, name in ipairs(shows) do
+        wanted[string.lower(name)] = true
+      end
+      for _, mesh in ipairs(ContainerToTable(mine.mProps[kMeshes])) do
+        local name = string.gsub(ResourceGetName(mesh), "%.d3dmesh$", "")
+        AgentSetProperty(suit, "Mesh " .. name .. " - Visible", wanted[string.lower(name)] == true)
+      end
+      ShaderOverrideAllTextures(suit, texture .. ".d3dtx")
+      suit.mProps[kWalkAnimator] = false
+      AgentSetProperty(suit, kShares, AgentGetName(enemy))
+      AgentAttach(suit, enemy)
+      AgentSetPos(suit, kVecZero)
+      AgentSetRot(suit, kVecZero)
+    end
+    FreeCombat.Wears(enemy, suit)
+  end
+
+  FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
+    own = own ~= "" and own or nil
+    local enemy = mine and free(kind, health > 0, own)
     if not enemy then
       return
     end
@@ -399,6 +433,15 @@ return function(game)
     enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
     enemy.mProps[kEnemyEnabled] = true
+    if own then
+      -- The game starts the enemy in a thread of its own.
+      ThreadStart(function()
+        WaitForNextFrame()
+        if mine and enemy.freeCombat then
+          dress(enemy, own)
+        end
+      end)
+    end
   end))
   leave = guard(function()
     local gone, held = copies, things

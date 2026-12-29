@@ -1,4 +1,5 @@
 // The values of the weapons, of the hits and of the enemies.
+import 'armour.dart' show ArmourValues;
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
 import 'pretend.dart' show PretendValues;
@@ -286,6 +287,8 @@ final class FoeValues {
         'blast' => Manner.blast,
         _ => Manner.press,
       },
+      like = v.text('like'),
+      armour = ArmourValues(v.part('armour')),
       bomb = BombValues(v.part('bomb')),
       steps = StepValues(v.part('steps')),
       begin = v.number('begin', 2),
@@ -324,6 +327,12 @@ final class FoeValues {
     v.check();
   }
   final Manner manner;
+
+  /// The kind of the game that this one is like, or empty for one of the game.
+  final String like;
+
+  /// The armour that it wears.
+  final ArmourValues armour;
 
   /// The additional sounds of a hit on it.
   final List<SoundPick> struck;

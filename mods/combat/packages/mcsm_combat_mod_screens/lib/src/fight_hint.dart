@@ -42,6 +42,9 @@ String? hintText(
     'Press ${input('guard')} just before a blow lands. The enemy is open then.',
   'jump' =>
     '${input('jump')} jumps. A full swing on the way down is a critical hit.',
+  'armour' =>
+    'Its armour holds a blow. Strike from above, parry it or let a creeper '
+        'break it.',
   'bow' =>
     '${input('bow')} takes the bow. Hold ${input('guard')} to draw and let '
         'go to shoot.',

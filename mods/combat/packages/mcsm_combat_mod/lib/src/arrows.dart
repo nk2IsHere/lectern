@@ -203,6 +203,10 @@ final class Arrows {
   // alloc-cold: once per hit
   void _hit(Arrow a, Foe o) {
     final f = fight, flat = math.sqrt(a.vx * a.vx + a.vz * a.vz);
+    if (o.armour case final k? when k.isWhole) {
+      f.attack.bounces(o, k.values);
+      return _bounce(a);
+    }
     _park(a);
     if (o.noHarm > 0) return;
     f.tells.sound(f.values.arrows.hits, 1);

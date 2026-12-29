@@ -172,6 +172,7 @@ void burst(Fight f, Foe o) {
       f.tells.opened(e);
       continue;
     }
+    if (e.armour?.isWhole ?? false) f.tells.breaks(e);
     // One beside it flies farther.
     final near = 1 - 0.4 * d / k.takes;
     e.blast(ex, ez, k.throws * near, k.hop * near);

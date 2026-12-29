@@ -138,6 +138,29 @@ enemies:
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
 
+  # A zombie in the golden armour that Jesse can wear in the last episodes of the story. A blade bounces off it. A hit from
+  # above, a parry or a blast breaks it, and then it is a zombie as the others.
+  ArmouredZombie:
+    like: ZombieSpawn
+    steps: {walk: 2.6}
+    armour:
+      shows: [skM1_jesse_torso, skM1_jesse_legs, skM1_jesse_helmetIvor]
+      hides: [skM1_zombie_torso, skM1_zombie_legs]
+      texture: skM1_jesseArmoredIvor
+      hint: armour
+      holds:
+        - any: ["event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_metal1",
+                "event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_metal2",
+                "event:/Common/Com SFX/Mojang source SFX/mob/zombie/source_zombie_metal3"]
+          volume: 0.9
+        - {any: [Swords/SFX_metal_weapon_ring_short_1, Swords/SFX_metal_weapon_ring_short_3, Swords/SFX_metal_weapon_ring_short_5], volume: 0.7}
+      breaks:
+        - any: ["event:/Common/Com SFX/Mojang source SFX/random/source_random_anvil_break (1)",
+                "event:/Common/Com SFX/Mojang source SFX/random/source_random_anvil_break (3)"]
+          volume: 0.8
+      pieces: {earth: obj_blockIron.d3dmesh, count: 10, size: [0.08, 0.17], up: [2, 5], out: [0.7, 2.2], stay: 1.5}
+      tint: [1, 0.78, 0.25]
+
   # A creeper is a bomb. A hit throws it and lights its fuse, and so does Jesse's nearness. Its blast hits everybody.
   CreeperSpawn:
     manner: blast

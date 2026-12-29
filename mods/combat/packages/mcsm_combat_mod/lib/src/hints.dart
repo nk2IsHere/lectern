@@ -48,6 +48,20 @@ final class Hints {
   /// The time in which it goes.
   static const _goes = 0.5;
 
+  /// The hints that something in the fight asked for.
+  final _asked = <String>{};
+
+  // alloc-cold: some times in a fight
+  /// Something happens for the first time that the hint [name] is about, which
+  /// shows at once. An empty name has none.
+  void asks(String name, Set<String> did) {
+    if (name.isEmpty || did.contains(name) || !_asked.add(name)) return;
+    if (left > 0) _next++;
+    names.insert(math.min(_next, names.length), name);
+    age = _wait = 0;
+    left = values.seconds;
+  }
+
   /// The hint that shows now, or null.
   String? get now => left > 0 ? names[_next] : null;
 
@@ -74,10 +88,18 @@ final class Hints {
   }
 
   void snapWrite(SnapWriter w) => w
+    ..strs([..._asked])
+    ..strs(names)
     ..int_(_next)
     ..doubles([_wait, age, left]);
 
   void snapRead(SnapReader r) {
+    _asked
+      ..clear()
+      ..addAll(r.strs());
+    names
+      ..clear()
+      ..addAll(r.strs());
     _next = r.int_();
     final d = r.doubles();
     _wait = d[0];

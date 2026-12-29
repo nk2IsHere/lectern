@@ -243,8 +243,27 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per enemy
   @override
   void comes(String kind, double x, double y, double z, {double health = 0}) {
-    final f = _more;
-    if (f != null) session.lua.sm.start(f, [kind, x, y, z, health]);
+    final f = _more, like = fight?.values.foes[kind]?.like ?? '';
+    if (f == null) return;
+    // A kind of the mod's own is made of one of the game's.
+    session.lua.sm.start(f, [
+      like.isEmpty ? kind : like,
+      x,
+      y,
+      z,
+      health,
+      like.isEmpty ? '' : kind,
+    ]);
+  }
+
+  // alloc-cold: once per armour
+  @override
+  void breaks(Foe foe) {
+    final f = fight, a = foe.armour;
+    if (f == null || a == null || !a.isWhole) return;
+    a.breaks(session, foe.agent);
+    f.impact.says(a.values.breaks, 1);
+    f.blasts.shatter(session, a.values, foe.x, foe.y, foe.z);
   }
 
   // alloc-cold: once per fuse
@@ -333,7 +352,10 @@ final class CombatState extends GameExtensionState implements FightTells {
       var joined = false;
       if (a != null && f != null && !identical(a, f.player)) {
         f.enemies.leave(ctx.session, a);
-        final kind = ctx.session.propsOf(a).get(f.values.names.kind)?.value;
+        final own = L.toStr(5) ?? '';
+        final kind = own.isNotEmpty
+            ? own
+            : ctx.session.propsOf(a).get(f.values.names.kind)?.value;
         if (L.arg(2) == true && kind is String) {
           joined = f.enemies.join(
             ctx.session,
@@ -347,6 +369,29 @@ final class CombatState extends GameExtensionState implements FightTells {
       }
       L.push(joined);
       return 1;
+    });
+    // The meshes of the armour of a kind, those of the enemy that it hides and
+    // its texture. Nothing for a kind without one.
+    fn('Suit', (L) {
+      final k = fight?.values.foes[L.toStr(1) ?? '']?.armour;
+      if (k == null || k.isEmpty) return 0;
+      final shows = LuaTable();
+      for (final (i, n) in k.shows.indexed) {
+        shows.setInt(i + 1, n);
+      }
+      L
+        ..push(shows)
+        ..push(k.texture);
+      return 2;
+    });
+    // The second agent is the armour of the first one.
+    fn('Wears', (L) {
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      final suit = ctx.toAgent(L.arg(2));
+      if (f != null && suit != null) {
+        f.armour?.wear(ctx.session, suit, f.agent);
+      }
+      return 0;
     });
     // The things that the player holds and the arrows, for the scripts to make.
     // The first list has their names and the second one their meshes.

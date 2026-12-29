@@ -1,0 +1,119 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:math' as math;
+
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'horde.dart';
+
+/// The enemies of the mod's own kinds, before the fortress of Ep105.
+void main() {
+  final skip = noHorde;
+  setUpAll(registerHorde);
+  setUp(errors.clear);
+
+  /// One frame in which [one] stands [away] in front of the look and the others
+  /// far away.
+  void frame(GameSession g, {Foe? one, double away = 2}) {
+    final f = fightOf(g)!, to = f.follow.yaw;
+    for (final (i, o) in f.foes.indexed) {
+      if (!o.alive) continue;
+      if (identical(o, one)) {
+        o.feet.place(f.x + math.sin(to) * away, f.y, f.z + math.cos(to) * away);
+      } else {
+        o
+          ..feet.place(f.x + 25 + i, f.y, f.z)
+          ..pause = 3;
+      }
+      o.write();
+    }
+    g.tick(1 / 60);
+  }
+
+  /// Lets one of [kind] come and waits until it is there.
+  Foe comes(GameSession g, String kind, double health) {
+    final f = fightOf(g)!;
+    f.tells.comes(kind, f.x, f.y, f.z - 9, health: health);
+    for (var i = 0; i < 6; i++) {
+      frame(g);
+    }
+    return f.foes.lastWhere((o) => identical(o.values, f.values.foes[kind]));
+  }
+
+  bool meshShown(GameSession g, GameAgent a, String mesh) =>
+      g.propsOf(a).get(symbolOfLua('Mesh $mesh - Visible'))?.value != false;
+
+  test('a blade bounces off an armour until a hit from above breaks it', () {
+    final g = inHorde(), f = fightOf(g)!;
+    for (var i = 0; i < 60; i++) {
+      frame(g);
+    }
+    final o = comes(g, 'ArmouredZombie', 4), a = o.armour!;
+    expect(f.foes, hasLength(greaterThan(20)));
+    final suit = o.agent.children.singleWhere(
+      (c) => c.name.startsWith('freeCombat_suit'),
+    );
+    expect(a.isWhole, isTrue);
+    expect(isShown(g, suit), isTrue);
+    expect(
+      g
+          .propsOf(suit)
+          .get(symbolOfLua('Render Share Skeleton With Agent'))!
+          .value,
+      o.agent.name,
+    );
+    for (final (m, on) in [
+      ('skM1_jesse_torso', true),
+      ('skM1_jesse_helmetIvor', true),
+      ('skM1_jesse_head', false),
+      ('skM1_jesse_armLeft', false),
+    ]) {
+      expect(meshShown(g, suit, m), on, reason: m);
+    }
+    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isFalse);
+    expect(meshShown(g, o.agent, 'skM1_zombie_head'), isTrue);
+
+    /// One whole swing at it, in a jump or not.
+    void swing({bool jump = false}) {
+      while (f.attack.sword.ready < 1 || o.noHarm > 0) {
+        o.pause = 3;
+        frame(g, one: o, away: 1.6);
+      }
+      if (jump) {
+        g.controls.keysDown.add(0x20);
+        for (var i = 0; i < 16; i++) {
+          frame(g, one: o, away: 1.6);
+        }
+        g.controls.keysDown.clear();
+      }
+      click(g);
+      for (var i = 0; i < 30; i++) {
+        o.pause = 3;
+        frame(g, one: o, away: 1.6);
+      }
+    }
+
+    for (var i = 0; i < 3; i++) {
+      swing();
+    }
+    expect((o.health, a.isWhole, f.criticals), (4, true, 0));
+    expect(f.hints.now, 'armour');
+    swing(jump: true);
+    expect(f.criticals, 1);
+    expect((o.alive, a.isWhole), (true, false));
+    expect(o.health, lessThan(4));
+    expect(isShown(g, suit), isFalse);
+    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isTrue);
+    final shards = [
+      for (final p in f.player.scene.agents)
+        if (p.name.contains('shard') && isShown(g, p)) p,
+    ];
+    expect(shards, hasLength(10));
+    swing();
+    expect(o.alive, isFalse);
+    expect(errors, isEmpty);
+  }, skip: skip);
+}

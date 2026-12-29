@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller, symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -11,6 +11,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arc.dart';
+import 'armour.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
 import 'crowd.dart';
@@ -146,6 +147,11 @@ final class Foe {
   late final Fuse? fuse = values.manner == Manner.blast
       ? Fuse(values.bomb)
       : null;
+
+  /// The armour of one that wears it.
+  late final Armour? armour = values.armour.isEmpty
+      ? null
+      : Armour(values.armour);
 
   /// Whether it gets turns to attack.
   bool get attacks => values.manner != Manner.blast;
@@ -516,21 +522,8 @@ final class Foe {
     final file = agent.data.skeleton;
     final sk = file == null ? null : s.slice.skeleton(file);
     if (sk == null) return const [];
-    String? named(String n) {
-      for (final j in sk.joints) {
-        if (j.name == n || j.name == symbolOf(n)) return j.name;
-      }
-      return null;
-    }
-
     _rest = sk.joints.first.rest.translation.y;
-    return [
-      sk.joints.first.name,
-      if (values.arm.isNotEmpty) ...[
-        ?named(values.arm.first),
-        ?named(values.arm.last),
-      ],
-    ];
+    return armJoints(sk, values.arm);
   }
 
   /// The height of the hips at rest.
@@ -906,9 +899,8 @@ final class Foe {
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..uint(row)
       ..doubles([aside, _pace, _off, _offAside, _rise, opened, _windRate])
-      ..f64(_blownFrom)
       ..boolean(_blown)
-      ..doubles([..._wrote])
+      ..doubles([..._wrote, _blownFrom])
       ..boolean(alive)
       ..boolean(turn)
       ..boolean(_moves)
@@ -923,6 +915,7 @@ final class Foe {
     _arm.snapWrite(w);
     pretence.snapWrite(w);
     fuse?.snapWrite(w);
+    armour?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -968,9 +961,10 @@ final class Foe {
     _rise = own[4];
     opened = own[5];
     _windRate = own[6];
-    _blownFrom = r.f64();
     _blown = r.boolean();
-    _wrote.setAll(0, r.doubles());
+    final to = r.doubles();
+    _wrote.setRange(0, 7, to);
+    _blownFrom = to[7];
     alive = r.boolean();
     turn = r.boolean();
     _moves = r.boolean();
@@ -985,6 +979,7 @@ final class Foe {
     _arm.snapRead(r);
     pretence.snapRead(r);
     fuse?.snapRead(r);
+    armour?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

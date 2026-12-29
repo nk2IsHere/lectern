@@ -47,17 +47,29 @@ final class Guests {
   GuestValues? update(double dt, List<Foe> foes, Map<String, FoeValues> kinds) {
     if (factor <= 0) return null;
     GuestValues? next;
+    var here = 0;
     for (var i = 0; i < all.length; i++) {
-      final g = all[i], v = kinds[g.kind];
-      var there = 0;
-      for (var n = 0; n < foes.length; n++) {
-        if (foes[n].alive && identical(foes[n].values, v)) there++;
-      }
-      if (there >= g.most) continue;
+      if (_countOf(kinds[all[i].kind], foes) > 0) here++;
+    }
+    for (var i = 0; i < all.length; i++) {
+      final g = all[i], there = _countOf(kinds[g.kind], foes);
+      if (there >= g.most || there == 0 && here >= _mostKinds) continue;
       _wait[i] -= dt * factor;
       if (_wait[i] <= 0) next ??= g;
     }
     return next;
+  }
+
+  /// The kinds that can be there at the same time. The player has another answer
+  /// to each of them.
+  static const _mostKinds = 2;
+
+  static int _countOf(FoeValues? v, List<Foe> foes) {
+    var n = 0;
+    for (var i = 0; i < foes.length; i++) {
+      if (foes[i].alive && identical(foes[i].values, v)) n++;
+    }
+    return n;
   }
 
   void came(GuestValues g) => _wait[all.indexOf(g)] = g.every;

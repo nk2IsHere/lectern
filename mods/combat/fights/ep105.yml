@@ -49,7 +49,9 @@
       - {after: 0, add: {ZombieSpawn: 10}}
       - {left: 26, add: {ZombieSpawn: 36}}
   # Creepers in the crowd, from this many seconds on and every so many seconds.
-  guests: {CreeperSpawn: {from: 14, every: 13, most: 1, health: 5}}
+  guests:
+    CreeperSpawn: {from: 14, every: 13, most: 1, health: 5}
+    ArmouredZombie: {from: 5, every: 16, most: 2, health: 4}
   difficulty: {easy: {more: 0.5}, normal: {harm: 0.4}}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.

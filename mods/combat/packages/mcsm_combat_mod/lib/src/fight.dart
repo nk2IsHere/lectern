@@ -62,6 +62,9 @@ abstract interface class FightTells {
   /// An enemy stands open after a parry or a dodge.
   void opened(Foe foe);
 
+  /// The armour of an enemy breaks.
+  void breaks(Foe foe);
+
   /// Another enemy of [kind] comes to [x], [y], [z], with [health] or that of
   /// the game for 0.
   void comes(String kind, double x, double y, double z, {double health = 0});
@@ -188,6 +191,9 @@ final class Fight {
   /// The critical hits so far and the place of the last one.
   int criticals = 0;
   double critX = 0, critY = 0, critZ = 0;
+
+  /// The place where the blade last bounced off, and the seconds since then.
+  double clankX = 0, clankY = 0, clankZ = 0, sinceClank = 9;
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
@@ -411,6 +417,7 @@ final class Fight {
     if (controls.dodge) dodge.press();
     dodge.update(dt);
     thrown.update(dt);
+    sinceClank = math.min(9, sinceClank + dt);
     openings.update(dt);
     enemies.look(s);
     if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
@@ -522,6 +529,9 @@ final class Fight {
       for (var i = 0; i < _arrows; i++) ('arrow', m),
     ],
     if (_bombs case final k?) ...Blasts.things(k),
+    for (final g in values.guests)
+      if (values.foes[g.kind]?.armour case final k? when !k.isEmpty)
+        ...Blasts.shards(k),
   ];
   static const _arrows = 14;
 
@@ -704,6 +714,7 @@ final class Fight {
       ..int_(hits)
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
+      ..doubles([clankX, clankY, clankZ, sinceClank])
       ..strs([...did])
       ..boolean(starts)
       ..boolean(sprinting)
@@ -761,6 +772,11 @@ final class Fight {
     critX = c[0];
     critY = c[1];
     critZ = c[2];
+    final b = r.doubles();
+    clankX = b[0];
+    clankY = b[1];
+    clankZ = b[2];
+    sinceClank = b[3];
     did
       ..clear()
       ..addAll(r.strs());

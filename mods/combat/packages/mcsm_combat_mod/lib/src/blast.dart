@@ -8,6 +8,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'armour.dart' show ArmourValues;
 import 'dice.dart';
 import 'fight.dart';
 import 'gait.dart' show wrapAngle;
@@ -88,6 +89,7 @@ final _lamp = symbolOfLua('Light Look Lamp');
 final _groups = symbolOfLua('Light Groups');
 final _lit = symbolOfLua('Render Lighting Groups');
 final _size = symbolOfLua('Render Global Scale');
+final _colourOf = symbolOfLua('Render Diffuse Color');
 final _tint = symbolOfLua('Emitter - Global Tint');
 final _rate = symbolOfLua('Emitter - Spawn Rate');
 
@@ -103,8 +105,11 @@ final class _Light {
 /// A piece of the ground. Its whole way is known as it starts: a flight and two
 /// bounces to its place, where it lies on a face.
 final class _Piece {
-  _Piece(this.agent);
+  _Piece(this.agent, {this.isShard = false});
   final GameAgent agent;
+
+  /// Whether it is a piece of an armour.
+  final bool isShard;
   double since = -1;
 
   /// Its size, the place of its start, the way over the ground, the way of its
@@ -145,6 +150,12 @@ final class Blasts {
       for (var i = 0; i < _most * k.count + k.past; i++) ('earth', k.earth),
   ];
 
+  // alloc-cold: once per fight
+  /// The same for the pieces of the armour [k].
+  static List<(String, String)> shards(ArmourValues k) => [
+    for (var i = 0; i < k.pieces.count; i++) ('shard', k.pieces.earth),
+  ];
+
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
   bool take(GameSession s, String name, GameAgent a) {
@@ -152,8 +163,8 @@ final class Blasts {
       case 'light':
         _shines.add(_Light(a));
         _joinGroups(s, a);
-      case 'earth':
-        _pieces.add(_Piece(a));
+      case 'earth' || 'shard':
+        _pieces.add(_Piece(a, isShard: name == 'shard'));
         _lightAs(s, a);
         show(s, a, false);
       default:
@@ -239,8 +250,25 @@ final class Blasts {
     for (final p in _pieces) {
       if (left == 0) break;
       if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
+      if (p.isShard) continue;
       left--;
       left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
+    }
+  }
+
+  // alloc-cold: once per armour
+  /// Lets the armour [k] break into pieces at [x], [y], [z].
+  void shatter(GameSession s, ArmourValues k, double x, double y, double z) {
+    _now ??= k.pieces;
+    var i = 0;
+    for (final p in _pieces) {
+      if (!p.isShard || !p.agent.alive) continue;
+      s.runtime.agentTransientSet(p.agent.name, entry: p.agent.data).setLocal(
+        _colourOf,
+        'Color',
+        [...k.tint, 1.0],
+      );
+      _fly(s, p, k.pieces, x, y, z, i++, from: 1.1);
     }
   }
 
@@ -300,8 +328,9 @@ final class Blasts {
     double x,
     double y,
     double z,
-    int i,
-  ) {
+    int i, {
+    double from = 0.3,
+  }) {
     final d = _dice, w = p.way, a = p.agent;
     final to = 2 * math.pi * (i + d.between(-0.4, 0.4)) / k.count;
     final far = d.between(k.out[0], k.out[1]);
@@ -319,7 +348,7 @@ final class Blasts {
     final quarters = 3 + (d.roll() * 4).floor();
     w
       ..[0] = 0
-      ..[1] = y + 0.3
+      ..[1] = y + from
       ..[2] = 0
       ..[3] = d.between(k.up[0], k.up[1]);
     for (var n = 1; n < 4; n++) {
@@ -493,6 +522,7 @@ final class Blasts {
       ..list(_pieces, (p) {
         w
           ..ref(p.agent)
+          ..boolean(p.isShard)
           ..doubles([p.since, p.size, p.x, p.z, p.dx, p.dz, p.heading, p.stay])
           ..doubles(p.way);
       })
@@ -516,7 +546,8 @@ final class Blasts {
     r
       ..listInto(_shines, () => _Light(r.ref<GameAgent>())..since = r.f64())
       ..listInto(_pieces, () {
-        final p = _Piece(r.ref<GameAgent>()), d = r.doubles();
+        final p = _Piece(r.ref<GameAgent>(), isShard: r.boolean());
+        final d = r.doubles();
         p
           ..since = d[0]
           ..size = d[1]
