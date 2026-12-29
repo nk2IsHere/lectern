@@ -199,9 +199,15 @@ final class FightCamera {
     return libm.atan2(ax, az);
   }
 
+  /// A shake of this frame, the turn to the left, the turn down and the way up. It
+  /// comes on top of the place of the camera and moves nothing else. Who shakes the
+  /// camera sets it in each frame before [update], and it is gone after that.
+  double shakeTurn = 0, shakeTilt = 0, shakeUp = 0;
+
   /// Puts the camera of the game where the follow camera is.
   void _show() {
-    final f = follow, p = f.tilt / 2, w = f.yaw / 2;
+    final f = follow;
+    final p = (f.tilt + shakeTilt) / 2, w = (f.yaw + shakeTurn) / 2;
     final sp = libm.sin(p), cp = libm.cos(p);
     final sy = libm.sin(w), cy = libm.cos(w);
     // A shake would else leave its last place on the camera.
@@ -216,13 +222,14 @@ final class FightCamera {
     }
     carrier.placeWorld(
       f.x + libm.sin(f.yaw) * flat + ax,
-      f.y - libm.sin(f.tilt) * on,
+      f.y - libm.sin(f.tilt) * on + shakeUp,
       f.z + libm.cos(f.yaw) * flat + az,
       sp * cy,
       cp * sy,
       -sp * sy,
       cp * cy,
     );
+    shakeTurn = shakeTilt = shakeUp = 0;
   }
 
   void snapWrite(SnapWriter w) {
