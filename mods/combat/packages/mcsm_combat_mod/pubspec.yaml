@@ -28,7 +28,10 @@ dependencies:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
       ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+  vector_math: ^2.1.4
   yaml: ^3.1.2
 dev_dependencies:
   lints: ^6.1.0
+  mcsm_ui_mod:
+    path: ../../../ui/packages/mcsm_ui_mod
   test: ^1.33.0

@@ -8,6 +8,7 @@ import '../lua/objects.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../util/math3d.dart';
+import 'properties.dart';
 
 // alloc-setup: binds once; its closures are what the scripts call.
 void bindLifecycleApi(LuaContext ctx) {
@@ -281,7 +282,8 @@ GameAgent? _duplicate(
   if (sceneKeys) {
     for (final k in sceneSet.ownKeys) {
       final v = sceneSet.own(k)!;
-      keys[hex64(k)] = {'type': v.type, 'value': v.value};
+      // The scripts change containers in place, thus the copy has its own.
+      keys[hex64(k)] = {'type': v.type, 'value': copyPropValue(v.value)};
     }
     List<double>? nums(Object? v) =>
         v is List ? [for (final x in v) (x as num).toDouble()] : null;

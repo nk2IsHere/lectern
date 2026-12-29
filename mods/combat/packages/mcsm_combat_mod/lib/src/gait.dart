@@ -50,7 +50,7 @@ final class Gait {
 
   bool _backwards = false, _turning = false;
 
-  /// The speed that chooses the clips. It comes a little after the body's.
+  /// The speed that chooses the clips. It comes a little after the wanted one.
   double _pace = 0;
 
   /// The weight of each clip of the steps against the others. They add up to 1.
@@ -73,10 +73,23 @@ final class Gait {
     _spread(0);
   }
 
+  /// The lean of the hips to the side of the trunk in this frame, which the
+  /// trunk takes back.
+  double get level => (1 - values.leanAside) * _lean * libm.sin(twist);
+  double _lean = 0;
+
   /// Goes on by [dt] seconds. The body moved by the speed [vx], [vz] over the
   /// ground and looks along [look]. The way against [front] decides between steps
-  /// forward and backward.
-  void update(double dt, double vx, double vz, double look, double front) {
+  /// forward and backward. The body wants to go at the speed [wants], thus a turn
+  /// of the way does not stop its steps.
+  void update(
+    double dt,
+    double vx,
+    double vz,
+    double look,
+    double front, {
+    double wants = 0,
+  }) {
     final v = values;
     trunk = wrapAngle(trunk + wrapAngle(look - trunk) * easeShare(dt, 0.05));
     final speed = math.sqrt(vx * vx + vz * vz);
@@ -101,17 +114,21 @@ final class Gait {
     back += ((_backwards ? 1 : 0) - back) * easeShare(dt, 0.06);
     if (back < 0.001) back = 0;
     if (back > 0.999) back = 1;
-    _pace += (speed - _pace) * easeShare(dt, 0.05);
+    final to = math.max(speed, wants);
+    _pace += (to - _pace) * easeShare(dt, to > _pace ? 0.04 : 0.15);
     final stride = _spread(_pace);
     // A stand that counts in part makes the steps shorter by its share.
-    final want = _turning ? 0.7 : clampDouble(speed / 1.1, 0, 1);
-    moving += clampDouble(want - moving, -dt / 0.12, dt / 0.08);
+    final least = wants > 0 ? clampDouble(wants / 1.1, 0, 0.9) : 0.0;
+    final want = _turning ? 0.7 : clampDouble(speed / 1.1, least, 1);
+    moving += clampDouble(want - moving, -dt / 0.2, dt / 0.15);
     final paced = _turning ? 1.5 * stride * moving : speed;
     phase += dt * paced / math.max(stride * math.max(moving, 0.15), 0.1);
     phase -= 12 * (phase / 12).floorToDouble();
     final clips = v.clips;
+    _lean = 0;
     for (var i = 0; i < clips.length; i++) {
       final c = clips[i], at = phase + c.middle;
+      _lean += weights[i] * c.lean * moving;
       times[i] = (at - c.cycles * (at / c.cycles).floorToDouble()) * c.cycle;
     }
   }
@@ -154,7 +171,7 @@ final class Gait {
   }
 
   void snapWrite(SnapWriter w) => w
-    ..doubles([hips, trunk, phase, moving, back, _pace])
+    ..doubles([hips, trunk, phase, moving, back, _pace, _lean])
     ..boolean(_backwards)
     ..boolean(_turning)
     ..doubles([...weights, ...times]);
@@ -167,6 +184,7 @@ final class Gait {
     moving = d[3];
     back = d[4];
     _pace = d[5];
+    _lean = d[6];
     _backwards = r.boolean();
     _turning = r.boolean();
     final all = r.doubles(), n = weights.length;

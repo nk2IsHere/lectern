@@ -1,0 +1,296 @@
+// The player's attack with the sword. The blade decides what it hits, and the
+// aim helps it to get there.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'fight.dart';
+import 'foe.dart';
+import 'gait.dart';
+import 'reach.dart';
+import 'sword.dart';
+import 'values_fight.dart';
+
+final _weapons = symbolOfLua('Combat Character - Weapon Agents');
+
+/// A hit of the player on [foe] for the game's scripts.
+typedef FoeHit = ({Foe foe, double harm, int swing, bool weak, bool stops});
+
+/// The attack of a fight's player.
+final class Attack {
+  Attack(this.fight) : sword = Sword(fight.values.sword);
+  final Fight fight;
+  final Sword sword;
+  SwordValues get values => fight.values.sword;
+
+  /// The way of the blade.
+  final blade = MovingEdge();
+
+  /// The enemy that the last swing means, or null for a swing in the air.
+  Foe? aimed;
+  final _touched = <Foe>[];
+
+  /// The chore of the last swing and the agent with the blade.
+  Controller? _chore;
+  GameAgent? _weapon;
+
+  /// The turn of the trunk to the enemy that is meant.
+  double help = 0;
+  double _helpTo = 0;
+
+  /// The step to it. Its direction, its length and its share that is done.
+  double _dx = 0, _dz = 0, _way = 0, _done = 0;
+
+  /// The step of this frame.
+  double stepX = 0, stepZ = 0;
+
+  /// Whether the swing began in a sprint.
+  bool _run = false;
+  final _at = Float64List(7);
+
+  SwingClip get _clip =>
+      sword.swing < 0 ? values.tired.swing : values.swings[sword.swing];
+
+  /// Whether a swing plays.
+  bool get plays => switch (_chore) {
+    final c? => c.active && !c.finished,
+    null => false,
+  };
+
+  /// The enemy that the player is busy with, or null.
+  Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
+
+  /// Goes on by [dt] seconds. The view looks along [aim].
+  void update(GameSession s, double dt, double aim) {
+    if (plays) {
+      _reach();
+      _pace();
+    }
+    if (sword.update(dt, tired: fight.stamina.tired)) _begin(s, aim);
+    final playing = plays;
+    if (!playing || _chore!.time > _clip.to) _helpTo = 0;
+    help += (_helpTo - help) * easeShare(dt, _helpTo == 0 ? 0.12 : 0.04);
+    if (help.abs() < 1e-4) help = 0;
+    _step(dt);
+    playing
+        ? fight.body.swing(_clip, _chore!.time, _chore!.ownContribution)
+        : fight.body.swing(null, 0, 0);
+  }
+
+  // alloc-cold: once per swing
+  void _begin(GameSession s, double aim) {
+    final f = fight, clip = _clip, k = values;
+    const whole = SwingKind.whole;
+    switch (sword.kind) {
+      case SwingKind.whole:
+        f.stamina.use(f.values.stamina.swing);
+      case SwingKind.weak:
+        f.stamina.use(f.values.stamina.weak);
+      case SwingKind.tired:
+        f.stamina.hold();
+    }
+    aimed = find(aim);
+    _touched.clear();
+    blade.forget();
+    _run = f.sprinting && sword.kind == whole;
+    _helpTo = _way = _done = 0;
+    if (aimed case final o?) {
+      final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
+      final off = wrapAngle(libm.atan2(dx, dz) - aim);
+      _helpTo = clampDouble(off, -k.help, k.help);
+      if (d > 1e-3) {
+        _dx = dx / d;
+        _dz = dz / d;
+        _way = clampDouble(d - k.stepTo, 0, k.step);
+        if (sword.kind != whole) _way /= 2;
+        // The keys may point away, and then the player wants no step.
+        if (f.goesTo(_dx, _dz) < -0.3) _way = 0;
+      }
+    }
+    _chore?.fadeOut(0.08);
+    _weapon = _find(s);
+    final c = _chore = s.playChore(
+      clip.chore,
+      priority: 9800,
+      remap: {
+        'default': f.player.name,
+        'defaultCamera': f.view.name,
+        'defaultWeapon': ?_weapon?.name,
+      },
+    );
+    if (c == null) return;
+    c.timeScale = clip.rate;
+    if (sword.kind == SwingKind.weak) {
+      c
+        ..timeScale = k.weak.rate
+        ..ownContribution = k.weak.part
+        ..ownSoundVolume = k.weak.volume;
+    }
+    f.playOnUpper(s, c);
+  }
+
+  // alloc-cold: once per swing
+  /// The sword in the player's hand.
+  GameAgent? _find(GameSession s) {
+    final names = s.propsOf(fight.player).get(_weapons)?.value;
+    if (names is! List || names.isEmpty) return null;
+    return s.scenes.findAgent('${names.first}');
+  }
+
+  /// After the blow the arm comes back to the ready pose as the cooldown ends.
+  void _pace() {
+    final c = _chore!;
+    if (c.time <= _clip.to) return;
+    final left = sword.cooldown - sword.since;
+    if (left > 0.02) {
+      c.timeScale = clampDouble((c.length - c.time) / left, 0.4, 2.5);
+    }
+  }
+
+  void _step(double dt) {
+    stepX = stepZ = 0;
+    if (_done >= 1 || _way <= 0) return;
+    final length = _clip.to / _clip.rate;
+    double share(double u) => u * u * (3 - 2 * u);
+    final from = share(_done);
+    _done = math.min(1, _done + dt / length);
+    var way = _way * (share(_done) - from);
+    if (aimed case final o? when o.alive) {
+      final dx = o.x - fight.x, dz = o.z - fight.z;
+      way = clampDouble(math.sqrt(dx * dx + dz * dz) - values.stepTo, 0, way);
+    }
+    stepX = _dx * way;
+    stepZ = _dz * way;
+  }
+
+  /// The enemy near the middle of the view along [aim] and within the reach.
+  Foe? find(double aim) {
+    final f = fight;
+    Foe? best;
+    var least = double.infinity;
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i];
+      if (!o.alive) continue;
+      final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
+      if (d > values.reach) continue;
+      final off = wrapAngle(libm.atan2(dx, dz) - aim).abs();
+      if (off > values.cone && d > 0.9) continue;
+      // One near the middle counts before one that is nearer.
+      final score = d + off * 2;
+      if (score >= least) continue;
+      least = score;
+      best = o;
+    }
+    return best;
+  }
+
+  /// Hits the enemies that the blade reached since the last frame, in the order
+  /// in which it got to them.
+  void _reach() {
+    final w = _weapon, f = fight, clip = _clip;
+    if (w == null || !w.alive) return;
+    final a = _at..fillRange(0, 7, 0);
+    w.worldInto(a, 0);
+    final x = a[3], y = a[4], z = a[5], q = a[6];
+    // The blade lies along the z of the sword.
+    final dx = 2 * (x * z + q * y), dy = 2 * (y * z - q * x);
+    final dz = 1 - 2 * (x * x + y * y);
+    final from = values.bladeFrom, to = values.bladeTo;
+    blade.move(
+      _chore!.time,
+      f.x,
+      f.z,
+      a[0] + dx * from,
+      a[1] + dy * from,
+      a[2] + dz * from,
+      a[0] + dx * to,
+      a[1] + dy * to,
+      a[2] + dz * to,
+    );
+    if (!blade.begin(clip.from, clip.to)) return;
+    while (blade.next()) {
+      for (var i = 0; i < f.foes.length; i++) {
+        final o = f.foes[i];
+        if (!o.alive || _touched.contains(o)) continue;
+        final k = o.values;
+        if (!blade.touches(o.x, o.y, o.z, k.body + values.wide, k.height)) {
+          continue;
+        }
+        _touched.add(o);
+        _hit(o);
+      }
+    }
+  }
+
+  // alloc-cold: once per hit
+  void _hit(Foe o) {
+    final f = fight, k = values;
+    if (o.noHarm > 0) return;
+    // Without an enemy that is meant, the first one gets the whole harm.
+    final first = aimed == null ? _touched.length == 1 : identical(o, aimed);
+    final whole = sword.kind == SwingKind.whole;
+    final dx = o.x - f.x, dz = o.z - f.z;
+    final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
+    var way = whole ? (_run && first ? k.sprintPush : k.push) : k.weak.push;
+    if (!first) way *= 0.6;
+    final stops = o.hit(
+      dx / d,
+      dz / d,
+      way,
+      k,
+      stops: whole && first,
+      flies: _run && first,
+    );
+    f.tells.hit((
+      foe: o,
+      harm: first ? sword.harm : sword.harm * k.share,
+      swing: math.max(0, sword.swing),
+      weak: !whole,
+      stops: stops,
+    ));
+    f.hits++;
+    if (_run && first) f.endSprint();
+  }
+
+  void snapWrite(SnapWriter w) {
+    w
+      ..ref(_chore)
+      ..ref(_weapon)
+      ..int_(aimed == null ? -1 : fight.foes.indexOf(aimed!))
+      ..list(_touched, (o) => w.int_(fight.foes.indexOf(o)))
+      ..doubles([help, _helpTo, _dx, _dz, _way, _done])
+      ..boolean(_run);
+    sword.snapWrite(w);
+    blade.snapWrite(w);
+  }
+
+  void snapRead(SnapReader r) {
+    _chore = r.ref<Controller?>();
+    _weapon = r.ref<GameAgent?>();
+    final foes = fight.foes, at = r.int_();
+    aimed = at < 0 ? null : foes[at];
+    final touched = <int>[];
+    r.listInto(touched, r.int_);
+    _touched
+      ..clear()
+      ..addAll([
+        for (final i in touched)
+          if (i >= 0) foes[i],
+      ]);
+    final d = r.doubles();
+    help = d[0];
+    _helpTo = d[1];
+    _dx = d[2];
+    _dz = d[3];
+    _way = d[4];
+    _done = d[5];
+    _run = r.boolean();
+    sword.snapRead(r);
+    blade.snapRead(r);
+  }
+}

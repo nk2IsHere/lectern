@@ -1,0 +1,98 @@
+// The bodies between the camera and the player. They fade out while they are
+// in the way.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+final _alpha = symbolOfLua('Render Constant Alpha');
+
+/// The veil of one body.
+final class _Body {
+  _Body(this.agent);
+  final GameAgent agent;
+
+  /// The share of the body that shows, 0 to 1.
+  double shown = 1;
+}
+
+/// The veils of the bodies in the scene of a fight.
+final class Veils {
+  final _bodies = <_Body>[];
+  final _at = Float64List(7);
+
+  // alloc-cold: once per fight
+  /// Takes the characters of the scene of [player] in.
+  void begin(GameAgent player) {
+    _bodies.clear();
+    for (final a in player.scene.agents) {
+      if (a.data.kind != 'character' || a.data.skeleton == null) continue;
+      if (!identical(a, player)) _bodies.add(_Body(a));
+    }
+  }
+
+  // alloc-cold: once per fight
+  void end(GameSession s) {
+    for (final b in _bodies) {
+      if (b.shown < 1) _show(s, b.agent, 1);
+    }
+    _bodies.clear();
+  }
+
+  /// Fades the bodies near the way from the camera [cx], [cz] to the player at
+  /// [x], [z]. One of [fighters] keeps a part of itself.
+  void update(
+    GameSession s,
+    double dt,
+    double cx,
+    double cz,
+    double x,
+    double z,
+    bool Function(GameAgent) fighters,
+  ) {
+    final dx = x - cx, dz = z - cz, way = math.sqrt(dx * dx + dz * dz);
+    if (way < 1e-3) return;
+    final fx = dx / way, fz = dz / way;
+    for (var i = 0; i < _bodies.length; i++) {
+      final b = _bodies[i], a = b.agent;
+      if (!a.alive || a.hidden) continue;
+      a.worldInto(_at, 0);
+      final px = _at[0] - cx, pz = _at[2] - cz;
+      final along = px * fx + pz * fz, aside = (px * fz - pz * fx).abs();
+      // One at the camera hides more than the player alone.
+      final near = along > -0.3 && along < 1.6 && aside < 0.9;
+      final between = along > 0 && along < way - 0.45 && aside < 0.6;
+      final least = fighters(a) ? 0.35 : 0.0;
+      final to = near || between ? least : 1.0;
+      if (b.shown == to) continue;
+      final step = dt / 0.15;
+      b.shown += clampDouble(to - b.shown, -step, step);
+      _show(s, a, b.shown);
+    }
+  }
+
+  /// Lets the share [shown] of [a] and of all that hangs on it show.
+  static void _show(GameSession s, GameAgent a, double shown) {
+    final p = s.runtime.agentTransientSet(a.name, entry: a.data);
+    if (shown >= 1) {
+      p.remove(_alpha);
+    } else {
+      p.setLocal(_alpha, 'float', shown);
+    }
+    final kids = a.children;
+    for (var i = 0; i < kids.length; i++) {
+      _show(s, kids[i], shown);
+    }
+  }
+
+  void snapWrite(SnapWriter w) => w.list(_bodies, (b) {
+    w
+      ..ref(b.agent)
+      ..f64(b.shown);
+  });
+
+  void snapRead(SnapReader r) =>
+      r.listInto(_bodies, () => _Body(r.ref<GameAgent>())..shown = r.f64());
+}

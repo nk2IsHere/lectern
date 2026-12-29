@@ -10,63 +10,105 @@ steps:
   start: 0.09         # the time to most of the new speed
   stop: 0.07
   turn: 0.08          # the time in which the hips turn to a new way
-  twist: 65           # the most that the trunk turns against the hips, the neck turns by the rest
+  twist: 72           # the most that the trunk turns against the hips, the neck turns by the rest
+  lean_aside: 0.35    # the share of the lean to the way that stays in steps to the side
+  arm: 1.6            # in steps to the left the arm with the sword turns out by this much of the rest
+  stand_clip: skM1_idle_jesseHoldSwordReady
   stand: 50           # standing, the feet come after a turn of the trunk by more than this
   # The clips of the steps. `at` is the speed for which a clip counts alone. In one cycle the clip goes on by `stride`, and
-  # at the share `middle` of the cycle the left foot stands under the body. The arms can come from another clip.
+  # at the share `middle` of the cycle the left foot stands under the body. The hips lean to the way by `lean`. The arms can
+  # come from another clip.
   clips:
     - {clip: skM1_jesseHoldSwordReady_walkForward, at: 2.2, stride: 1.036, cycle: 0.46667, middle: 0.18}
-    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_jesseHoldSwordReady_walkForward}
-    - {clip: skM1_jesse_runHoldSword, at: 5.6, stride: 3.6, cycle: 0.6, middle: 0.31}
+    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, lean: 9, arms: skM1_jesseHoldSwordReady_walkForward}
+    - {clip: skM1_jesse_runHoldSword, at: 5.6, stride: 3.6, cycle: 0.6, middle: 0.31, lean: 9}
     - {clip: skM1_jesseHoldSwordReady_walkBack, back: true, at: 1.6, stride: 1.039, cycle: 0.63333, middle: 0.87}
-    - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: skM1_jesseHoldSwordReady_walkBack}
+    - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, lean: 12, arms: skM1_jesseHoldSwordReady_walkBack}
 
 # The sword. A swing at the share t of the cooldown does `least + (1 - least) t²` of its harm, and a whole one takes one
-# point of an enemy's health.
+# point of an enemy's health. The blade hits the bodies on its way.
 sword:
-  cooldown: 0.625
+  cooldown: 0.85      # from one whole swing to the next, in which the arm comes back
   least: 0.2
   early: 0.15         # a press this long before the end of the cooldown waits for it
-  again: 0.25         # the least time between two swings
-  reach: 3.0
-  cone: 60            # to each side of the aim
+  again: 0.45         # the least time between two swings
+  reach: 3.0          # a swing means the enemy near the middle of the view within this distance
+  cone: 40            # and within this angle to each side
+  blade_from: 0.1     # the blade along the sword
+  blade_to: 1.15
+  wide: 0.3           # the bodies are wider for the blade by this
+  help: 25            # the trunk turns to the enemy that is meant by up to this
+  step: 0.9           # Jesse makes a step of up to this to it
+  step_to: 1.5        # and stays this far away
+  share: 0.5          # the share of the harm for the others on the way of the blade
   push: 1.4           # the way of an enemy that is hit
-  sprint_push: 2.8    # and by a hit in a sprint, which ends the sprint
+  push_on: 0.5        # the share of it for one that the hit does not stop
+  sprint_push: 2.8    # the way after a hit in a sprint, which ends the sprint
   hop: 0.2
-  sweep: 0.25         # the harm to others within `sweep_around` of the enemy that a whole swing on the ground hits
-  sweep_around: 1.4
-  no_harm: 0.5        # after a hit an enemy takes no harm for this time
-  stagger: 0.45       # and makes no step
-  # The game's own swings, on the upper body. `hit` is the time of the hit in the chore.
+  no_harm: 0.4        # after a hit an enemy takes no harm for this time
+  stop: 0.35          # a whole hit stops an enemy and its attack for this time
+  stop_again: 2       # and can do so again after this one
+  # A swing before the end of the cooldown has a part of the pose, less sound and hardly a push.
+  weak: {part: 0.7, rate: 1.6, volume: 0.5, push: 0.3, sound: adv_sfx_zombie_hit.chore}
+  # The game's own swing without stamina.
+  tired:
+    cooldown: 2
+    harm: 0.75
+    idle: skM1_idle_jesseHoldSwordLowStamina
+    swing: {chore: skM1_jesseHoldSwordLowStamina_slowAttack.chore, from: 0.72, to: 0.95, rate: 1, full: 0.33, ends: 1.45}
+  # The game's own swings, on the upper body while Jesse walks. The blade hits between `from` and `to` in the chore.
   swings:
-    - {chore: skM1_jesseHoldSwordReady_quickAttackA.chore, hit: 0.18, rate: 1.3}
-    - {chore: skM1_jesseHoldSwordReady_quickAttackB.chore, hit: 0.14, rate: 1.3}
+    - {chore: skM1_jesseHoldSwordReady_quickAttackA.chore, from: 0.13, to: 0.3, rate: 1.3}
+    - {chore: skM1_jesseHoldSwordReady_quickAttackB.chore, from: 0.12, to: 0.24, rate: 1.3, full: 0.07, ends: 0.9}
+
+# The stamina in points. Without any Jesse is tired until `again` points are back, without a sprint or a jump and with the
+# slow swing.
+stamina:
+  most: 100
+  swing: 12
+  weak: 8
+  sprint: 8           # in a second
+  jump: 6
+  block: 15           # a hit on the shield
+  draw: 10            # a second with a drawn bow, after the first one
+  wait: 0.8           # the time after the last use before it comes back
+  back: 40            # in a second
+  again: 25
 
 # A hit on Jesse.
 hurt:
-  no_harm: 0.5
+  hearts: 10          # with which each fight begins
+  no_harm: 0.8        # no harm for this time after one
   push: 1.1
   steps: 0.35         # the share of the speed right after a hit
   wait: 4             # hearts come back after this time without a hit
   heal: 0.35          # hearts in a second
 
-# The kinds of enemies by the function of the game that starts them. The game's own scripts have their attacks, in which
-# `length` is the time that counts, `strike` the time of the hit and `rate` the speed, so that each attack shows itself
-# for 0.4 s or more before it hits. Until `follow` the enemy turns to Jesse, and then a step aside is enough.
+# The kinds of enemies by the function of the game that starts them. The game's own scripts have their attacks, whose times
+# are those of the chore: `length` is the time that counts, from `strike` to `strike_end` the arm hits, and `rate` is the
+# speed, so that each attack shows itself for 0.4 s or more before it hits. Until `follow` the enemy turns to Jesse, and
+# then a step aside is enough. `again` is the time from a miss or a shot to the next attack and `goes_on` that from a hit.
 enemies:
   CombatZombie_Enabled:
     manner: press
-    near: 1.25
-    from: 2.8         # it waits for its turn between these distances
-    to: 4.2
-    pause: 1.3
+    begin: 2          # it begins an attack at this distance, in the step
+    near: 0.95        # and comes on to this one
+    from: 2.4         # it goes around Jesse between these distances while another one attacks
+    to: 3.4
+    again: 1.2
+    goes_on: 0.8
+    harm: 1           # the factor of the harm that the game's weapon does
     length: 0.8
     strike: 0.35
-    follow: 0.2
+    strike_end: 0.5
+    follow: 0.24
     rate: 0.85
+    arm: [shoulder_R, wrist_R]
+    arm_longer: 0.35  # from the wrist to the end of the hand
+    wide: 0.15        # Jesse is wider for it by this
     steps:
-      walk: 2.3
-      back: 1.2
+      walk: 3
+      back: 1.6
       start: 0.2
       stop: 0.12
       turn: 0.15
@@ -78,17 +120,21 @@ enemies:
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
   CombatStray_Enabled:
     manner: shoot
-    from: 6
+    from: 6.5
     to: 11
-    flee: 4.5         # nearer than this it goes away
-    pause: 1.8
-    length: 1.1
+    flee: 5           # nearer than this it goes away once, and shoots then
+    again: 2.5
+    goes_on: 2.5
+    gap: 1.5          # the least time between the shots of any two, half of it while Jesse is busy with another enemy
+    harm: 1
+    length: 0.8
     strike: 0.5
+    strike_end: 0.55
     follow: 0.45
-    rate: 0.8
+    rate: 0.65
     steps:
-      walk: 2.1
-      back: 1.6
+      walk: 2.6
+      back: 2.2
       start: 0.15
       stop: 0.1
       turn: 0.12
@@ -99,11 +145,13 @@ enemies:
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
         - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
 
-# The setting Difficulty: the enemies that attack at the same time, the harm to Jesse and the enemies' pauses.
+# The setting Difficulty: the enemies that attack at the same time, the least time between the beginnings of two attacks,
+# the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The second one attacks
+# from where Jesse does not look or while Jesse swings at another one.
 difficulty:
-  easy: {turns: 1, harm: 0.5, pause: 1.6}
-  normal: {turns: 2, harm: 1, pause: 1}
-  hard: {turns: 3, harm: 1.5, pause: 0.7}
+  easy: {turns: 1, gap: 1, harm: 0.25, pause: 1.6, more: 0}
+  normal: {turns: 2, gap: 0.5, harm: 0.5, pause: 1.2, more: 1}
+  hard: {turns: 3, gap: 0.3, harm: 1, pause: 0.7, more: 1.5}
 
 look:
   mouse: 180          # the turn for a way of the mouse over the whole width of the view
@@ -120,7 +168,7 @@ camera:
   close_at: 3         # an enemy within this distance brings the close view
   group_in: 10        # three enemies within this distance bring the view of a group, five that of a crowd
   views:
-    usual: {distance: 4.3, height: 2.3, aside: 0.95}
+    usual: {distance: 4.8, height: 2.4, aside: 1.05}
     close: {distance: 2.7, height: 1.95, aside: 0.9}
     group: {distance: 5.5, height: 3.0, aside: 0.6}
     crowd: {distance: 7.0, height: 4.6, aside: 0.6}

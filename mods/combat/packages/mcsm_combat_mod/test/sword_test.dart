@@ -6,9 +6,14 @@ import 'values.dart';
 void main() {
   final values = rules().sword;
 
-  /// The times at which swings of [presses] begin and strike.
-  (List<double>, List<double>) play(Sword s, List<double> presses, double to) {
-    final begins = <double>[], strikes = <double>[];
+  /// The times at which swings of [presses] begin.
+  List<double> play(
+    Sword s,
+    List<double> presses,
+    double to, {
+    bool tired = false,
+  }) {
+    final begins = <double>[];
     var next = 0;
     for (var i = 0; i < (to * 100).round(); i++) {
       final t = i / 100;
@@ -16,11 +21,9 @@ void main() {
         s.press();
         next++;
       }
-      final what = s.update(0.01);
-      if (what & Sword.begins != 0) begins.add(t);
-      if (what & Sword.strikes != 0) strikes.add(t);
+      if (s.update(0.01, tired: tired)) begins.add(t);
     }
-    return (begins, strikes);
+    return begins;
   }
 
   test('the harm rises with the cooldown as in Minecraft', () {
@@ -30,38 +33,43 @@ void main() {
     expect(s.harmAt(1), closeTo(1, 1e-9));
   });
 
-  test('a swing strikes once and the next one has its cooldown', () {
+  test('a press before the end of the cooldown swings weakly', () {
     final s = Sword(values);
-    final (begins, strikes) = play(s, [0, 0.3], 1);
-    expect(begins, [0, 0.3]);
-    expect(strikes, hasLength(2));
-    expect(strikes.first, closeTo(values.swings[0].strike, 0.011));
-    expect(s.charge, closeTo(0.3 / values.cooldown, 0.03));
-    expect(s.harm, lessThan(0.45));
+    expect(play(s, [0, 0.5], 1), [0, 0.5]);
+    expect(s.kind, SwingKind.weak);
+    expect(s.charge, closeTo(0.5 / values.cooldown, 0.03));
+    expect(s.harm, lessThan(0.5));
   });
 
   test('a press shortly before the end of the cooldown waits for it', () {
     final s = Sword(values);
-    final (begins, _) = play(s, [0, values.cooldown - 0.1], 1);
+    final begins = play(s, [0, values.cooldown - 0.1], 1);
     expect(begins.last, closeTo(values.cooldown, 0.011));
-    expect(s.charge, 1);
+    expect((s.charge, s.kind), (1, SwingKind.whole));
   });
 
   test('a press right after a swing is lost', () {
-    final (begins, _) = play(Sword(values), [0, 0.1], 1);
-    expect(begins, [0]);
+    expect(play(Sword(values), [0, 0.1], 1), [0]);
+  });
+
+  test('a tired player swings slowly', () {
+    final s = Sword(values);
+    final begins = play(s, [0, 0.5, 1, 1.95], 3, tired: true);
+    expect(begins, hasLength(2));
+    expect(begins.last, closeTo(values.tired.cooldown, 0.011));
+    expect((s.swing, s.harm), (-1, values.tired.harm));
   });
 
   test('the swings take turns and begin anew after a pause', () {
     final s = Sword(values);
-    play(s, [0], 0.7);
+    play(s, [0], 0.9);
     expect(s.swing, 0);
-    play(s, [0], 0.7);
+    play(s, [0], 0.9);
     expect(s.swing, 1);
-    play(s, [0], 0.7);
+    play(s, [0], 0.9);
     expect(s.swing, 0);
     play(s, [], 2);
-    play(s, [0], 0.7);
+    play(s, [0], 0.9);
     expect(s.swing, 0);
   });
 }

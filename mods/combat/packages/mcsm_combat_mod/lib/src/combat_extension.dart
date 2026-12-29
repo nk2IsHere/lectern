@@ -26,6 +26,14 @@ final class CombatExtension extends GameExtension {
     return null;
   }
 
+  /// A view while the mod is on.
+  @override
+  ExtensionView? newView() =>
+      PlayerMods.root != null &&
+          PlayerMods.all().any((m) => m.shipped && m.on && m.id == combatMod)
+      ? UiExtensionView()
+      : null;
+
   @override
   void registerSnap(SnapRegistry reg) => reg.codec<CombatState>(
     'combat.State',

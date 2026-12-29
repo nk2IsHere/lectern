@@ -188,7 +188,7 @@ void bindPropertyApi(LuaContext ctx) {
         target.forceLocal(k, 'PropertySet', copy);
         ctx.embeddedSet(copy).addParent(ctx.embeddedSet(cur.value as Map));
       } else {
-        target.forceLocal(k, cur.type, _deepCopy(cur.value));
+        target.forceLocal(k, cur.type, copyPropValue(cur.value));
       }
     }
     L.push(true);
@@ -362,9 +362,10 @@ void bindPropertyApi(LuaContext ctx) {
   });
 }
 
-Object? _deepCopy(Object? v) => switch (v) {
-  final Map m => {for (final e in m.entries) e.key: _deepCopy(e.value)},
-  final List l => [for (final x in l) _deepCopy(x)],
+/// A copy of a property's value, of which nothing is shared with [v].
+Object? copyPropValue(Object? v) => switch (v) {
+  final Map m => {for (final e in m.entries) e.key: copyPropValue(e.value)},
+  final List l => [for (final x in l) copyPropValue(x)],
   _ => v,
 };
 
@@ -386,7 +387,7 @@ void importKeys(
       if (v.value == null) continue;
       if (filter != null && !filter.has(k)) continue;
       if (!overwrite && dst.has(k)) continue;
-      dst.setLocal(k, v.type, _deepCopy(v.value));
+      dst.setLocal(k, v.type, copyPropValue(v.value));
     }
   }
   if (!parents) return;

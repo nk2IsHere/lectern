@@ -234,7 +234,9 @@ final class FollowCamera {
   void snapWrite(SnapWriter w) {
     w
       ..f64(yaw)
-      ..f64(pitch);
+      ..f64(pitch)
+      // The place counts until the next update.
+      ..doubles([x, y, z, tilt, away]);
     for (final e in _all) {
       e.snapWrite(w);
     }
@@ -243,6 +245,12 @@ final class FollowCamera {
   void snapRead(SnapReader r) {
     yaw = r.f64();
     pitch = r.f64();
+    final d = r.doubles();
+    x = d[0];
+    y = d[1];
+    z = d[2];
+    tilt = d[3];
+    away = d[4];
     for (final e in _all) {
       e.snapRead(r);
     }

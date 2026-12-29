@@ -2,6 +2,7 @@
 // Each isolate that makes sessions or views of the game registers their
 // extensions (docs/areas/runtime.md "Extensions").
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
 import 'package:mcsm_hdr_mod/mcsm_hdr_mod.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
@@ -19,6 +20,7 @@ void registerBuildMods({bool screens = false}) {
   registerVibrantMod();
   if (screens) {
     registerUiModScreens();
+    registerCombatModScreens();
     registerHdrMod();
     registerVibrantScreens();
     ModScreenErrors.install();

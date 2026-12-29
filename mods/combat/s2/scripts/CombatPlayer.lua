@@ -12,6 +12,8 @@ local kWalkAnimator = "Walk Animator - Enabled"
 local kStamina = "Combat Player - Use Stamina"
 local kDamage = "Weapon - Damage"
 local kKnockback = "Weapon - Knockback Distance"
+local kHitSound = "Weapon - Hit SFx Chore"
+local kDamagedChores = "Combat Character - Damaged Chores"
 
 local begin = guard(function(player)
   if FreeCombat.Begin(player, Mod.Option("difficulty")) then
@@ -21,14 +23,16 @@ end)
 
 local begun = guard(function(player)
   if FreeCombat.Active() then
-    -- The steps have clips of their own.
+    -- The steps have clips of their own, and the hearts a screen of their own.
     player.mProps[kWalkAnimator] = false
+    player.mProps["Health - Enabled"] = false
   end
 end)
 
 local finish = guard(function(player)
   if FreeCombat.Active() then
     FreeCombat.End()
+    FreeCombat.Leave()
     PropertyRemove(player.mProps, kStamina)
   end
 end)
@@ -50,6 +54,12 @@ local function frame(player)
   local anchor = AgentFind("obj_" .. AgentGetName(player) .. "_combatAnchor")
   AgentSetWorldPos(anchor, AgentGetWorldPos(player))
   AgentSetWorldRot(anchor, AgentGetWorldRot(player))
+  -- The game's own signs of the weapon. The mod's screen has them.
+  for _, name in ipairs({ "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse", "ui_combat_weaponSwapController" }) do
+    if AgentExists(name) and not AgentIsHidden(name) then
+      AgentHide(name, true)
+    end
+  end
 end
 
 local update = CombatPlayer_Update
@@ -68,21 +78,38 @@ _G.CombatPlayer_Update = function(player, ...)
   end)
 end
 
--- A hit of the sword. The mod's code found the enemy, and the game takes the health, plays the hit and the death.
-FreeCombat.OnHit(guard(function(enemy, harm, swing)
+-- A hit of the sword. The blade of the mod's code found the enemy, and the game takes the health and plays the death.
+FreeCombat.OnHit(guard(function(enemy, harm, swing, stops, sound)
   local player = Game_GetPlayer()
   local weapon = player.currentWeapon
   if not weapon then
     return
   end
   local props = weapon.mProps
-  local damage, way = props[kDamage], props[kKnockback]
+  local damage, way, hit = props[kDamage], props[kKnockback], props[kHitSound]
   props[kDamage], props[kKnockback] = damage * harm, 0
+  if sound ~= "" then
+    props[kHitSound] = sound
+  end
   weapon.attackIndex = swing
   weapon:HitTarget(player, enemy)
   -- The push of the hit is the mod's.
   PhysicsStopMovingAgent(enemy)
-  props[kDamage], props[kKnockback] = damage, way
+  props[kDamage], props[kKnockback], props[kHitSound] = damage, way, hit
+  if enemy.mProps["Health - Current"] <= 0 then
+    return
+  end
+  if stops and enemy.currentWeapon then
+    enemy.currentWeapon:KillAnim()
+  end
+  local chores = ContainerToTable(enemy.mProps[kDamagedChores])
+  local chore = chores and (chores[swing] or chores[1])
+  if chore then
+    local controller =
+      ChorePlay(chore, 70, "default", AgentGetName(enemy), "defaultWeapon", AgentGetName(enemy.currentWeapon))
+    -- One that goes on keeps its steps.
+    FreeCombat.Flinch(enemy, controller, not stops)
+  end
 end))
 
 -- A hit on Jesse. The game takes the health, and the push and the time without harm are the mod's.
@@ -92,10 +119,10 @@ local hurt = guard(function(player, weapon)
   end
   local props = weapon.mProps
   local damage = props[kDamage]
-  props[kDamage] = damage * FreeCombat.Harm()
+  props[kDamage] = damage * FreeCombat.Harm(weapon.owner)
   weapon:DealDamage(player)
   props[kDamage] = damage
-  local chores = ContainerToTable(player.mProps["Combat Character - Damaged Chores"])
+  local chores = ContainerToTable(player.mProps[kDamagedChores])
   if chores and chores[1] and FreeCombat.Active() then
     local controller =
       ChorePlay(chores[1], 70, "default", AgentGetName(player), "defaultWeapon", AgentGetName(player.currentWeapon))
