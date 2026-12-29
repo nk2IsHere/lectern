@@ -171,7 +171,9 @@ final class _Builder {
       if (!t.take(s, i) || !t.meets(origin, _high)) continue;
       final a = t.axis;
       if ((a == 1 && n.y < 0) != undersides) continue;
-      if (s.cutOut && n[a].abs() < 0.9) continue;
+      // Crossed planes are plants, but for those that cover a view.
+      final crossed = s.cutOut && n[a].abs() < 0.9;
+      if (crossed && s.kind != SpaceKind.veil) continue;
       _fill(t, s.kind);
     }
   }

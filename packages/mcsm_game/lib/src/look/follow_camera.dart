@@ -91,8 +91,10 @@ final class FollowValues {
     this.change = 0.4,
     this.follow = 0.08,
     this.back = 0.45,
-    this.yields = 0.18,
-    this.near = 0.9,
+    this.yields = 0.26,
+    this.waits = 0.3,
+    this.stays = 1,
+    this.near = 1.2,
     this.ground = 0.35,
     this.look = 9,
     this.crown = 1.95,
@@ -123,8 +125,12 @@ final class FollowValues {
   /// one in which it goes before something that covers the view.
   final double back, yields;
 
-  /// The least distance to the character's head. With less room behind the
-  /// camera goes up over the character and looks down.
+  /// The seconds for which it stays before a wall, and before a cover, until it
+  /// goes back.
+  final double waits, stays;
+
+  /// The least distance to the character's head, over the shoulder. With less
+  /// room behind the camera goes up there and looks down.
   final double near;
 
   /// The least height over the character's ground.
@@ -156,6 +162,10 @@ final class FollowCamera {
   /// of its way and of its turn, the latter up to the angle [_most].
   double _was = 0;
   static const _soon = 0.18, _most = 0.45;
+
+  /// The seconds since a wall kept the camera from going back, and since a cover
+  /// did.
+  double _calm = 0, _open = 0;
 
   /// The place and the pitch of the camera in this frame. Its yaw is [yaw].
   double x = 0, y = 0, z = 0, tilt = 0;
@@ -289,7 +299,8 @@ final class FollowCamera {
     final pivot = v.head + 0.19;
     final rise =
         (_height.value - pivot - d * libm.sin(v.rest)) / (1 + d / (d + v.look));
-    tilt = pitch + v.rest + libm.atan2(rise, d + v.look);
+    final rest = pitch + v.rest + libm.atan2(rise, d + v.look);
+    tilt = rest;
     final s = libm.sin(yaw), c = libm.cos(yaw), flat = libm.cos(tilt);
     // Its own way back, with the shoulder to the right.
     final bx = -s * flat, by = libm.sin(tilt), bz = -c * flat;
@@ -307,59 +318,152 @@ final class FollowCamera {
       ty = hy + (ty - hy) * k;
       tz = hz + (tz - hz) * k;
     }
+    // The target as it is soon, by the turn and the way of now.
+    var nx = tx, nz = tz;
+    final turns = dt < 0 ? 0.0 : _wrap(yaw - _was) / dt * _soon;
+    final gx = _x.speed * _soon, gz = _z.speed * _soon;
+    _was = yaw;
+    if (turns.abs() > 0.02 || gx * gx + gz * gz > 0.01) {
+      final a = clampDouble(turns, -_most, _most);
+      final cs = libm.cos(a), sn = libm.sin(a), ox = tx - px, oz = tz - pz;
+      nx = px + ox * cs + oz * sn + gx;
+      nz = pz + oz * cs - ox * sn + gz;
+    }
+    final still = nx == tx && nz == tz;
     // The character itself is the start, which no smoothing takes into a wall.
-    final share = room.free(px, py + v.head, pz, tx, ty, tz);
+    final ey = py + v.head;
+    final share = room.free(px, ey, pz, tx, ty, tz);
+    final soon = still ? share : room.free(px, ey, pz, nx, ty, nz);
+    // The nearest place is over the shoulder, at the side with room for it.
+    // What covers the view counts from there on.
+    final own = _aside.value < 0 ? -1.0 : 1.0;
+    var side = own;
+    var fits = _overShoulder(px, ey, pz, own, room);
+    fits = math.min(fits, _coverAt);
+    if (fits < 0.98) {
+      final other = _overShoulder(px, ey, pz, -own, room);
+      if (math.min(other, _coverAt) > fits + 0.15) side = -own;
+    }
+    dt < 0 ? _side.set(side) : _side.to(side, _turns, dt);
+    final wall = _overShoulder(px, ey, pz, _side.value, room);
+    // A little nearer still before a cover, but not for a head that is in it.
+    final can = _coverAt > 0
+        ? math.min(wall, math.max(_coverAt, _least))
+        : wall;
+    final ax = px + _sx * can, ay = ey + _sy * can, az = pz + _sz * can;
+    final seen = room.clear(ax, ay, az, tx, ty, tz);
+    final next = still ? seen : room.clear(ax, ay, az, nx, ty, nz);
+    final free = math.min(share, soon), clear = math.min(seen, next);
     if (dt < 0) {
       _free.set(share);
-    } else if (share < _free.value) {
-      // Behind an edge that comes between, it can glide before it. In a wall it
-      // cannot.
-      _free.to(share, v.yields / 2, dt);
-      final k = _free.value, cx = px + (tx - px) * k, cz = pz + (tz - pz) * k;
-      final cy = py + v.head + (ty - py - v.head) * k;
-      if (room.free(cx, cy, cz, cx, cy + 0.05, cz) == 0) _free.set(share);
+      _clear.set(seen);
+      _calm = _open = 0;
     } else {
-      _free.to(share, v.back, dt);
-    }
-    // It can be in leaves for a moment, thus it goes before them softly.
-    var clear = room.clear(px, py + v.head, pz, tx, ty, tz);
-    if (dt < 0) {
-      _clear.set(clear);
-    } else {
-      // A wall to which it turns or goes now stops it softly too, before it is
-      // there.
-      final by = _wrap(yaw - _was) / dt * _soon;
-      final gx = _x.speed * _soon, gz = _z.speed * _soon;
-      if (by.abs() > 0.02 || gx * gx + gz * gz > 0.01) {
-        final a = clampDouble(by, -_most, _most);
-        final cs = libm.cos(a), sn = libm.sin(a);
-        final ox = tx - px, oz = tz - pz;
-        final nx = px + ox * cs + oz * sn + gx;
-        final nz = pz + oz * cs - ox * sn + gz;
-        clear = math.min(clear, room.free(px, py + v.head, pz, nx, ty, nz));
+      _calm = free < 1 && free < _free.value + 0.01 ? 0 : _calm + dt;
+      _open = clear < 1 && clear < _clear.value + 0.01 ? 0 : _open + dt;
+      if (free < _free.value) {
+        // Behind an edge that comes between, it glides before it. In a wall it
+        // hurries.
+        final cuts = share < _free.value;
+        final k = _free.value, cx = px + (tx - px) * k, cz = pz + (tz - pz) * k;
+        final cy = ey + (ty - ey) * k;
+        final inside = cuts && room.free(cx, cy, cz, cx, cy + 0.05, cz) == 0;
+        _free.to(free, v.yields * (inside ? 0.2 : (cuts ? 0.5 : 1)), dt);
+      } else if (_calm > v.waits) {
+        _free.to(free, v.back, dt);
       }
-      _clear.to(clear, clear < _clear.value ? v.yields : v.back, dt);
+      if (clear < _clear.value) {
+        _clear.to(clear, v.yields * 0.4, dt);
+      } else if (_open > v.stays) {
+        _clear.to(clear, v.back, dt);
+      }
     }
-    _was = yaw;
-    final wx = tx - px, wy = ty - py - v.head, wz = tz - pz;
-    final k = math.min(_free.value, clampDouble(_clear.value, 0, 1));
-    x = px + wx * k;
-    y = py + v.head + wy * k;
-    z = pz + wz * k;
-    away = math.sqrt(wx * wx + wy * wy + wz * wz) * k;
+    final k = clampDouble(_free.value, 0, 1);
+    x = px + (tx - px) * k;
+    y = ey + (ty - ey) * k;
+    z = pz + (tz - pz) * k;
+    // Before something that covers the view it is on the way from the shoulder.
+    final q = clampDouble(_clear.value, 0, 1);
+    _go(
+      ax + (tx - ax) * q,
+      ay + (ty - ay) * q,
+      az + (tz - az) * q,
+      (k - q) / 0.1,
+    );
+    _away(px, ey, pz);
+    // Near the character it goes over the shoulder, and up where that has no
+    // room.
+    final near = (v.near + _soft - away) / _soft;
     lift = 0;
-    if (away >= v.near) return;
-    // Up to the least distance, as far as the room over the head goes.
-    final back = (wx * wx + wz * wz) * k * k;
-    final up = math.sqrt(math.max(0, v.near * v.near - back)) - wy * k;
-    if (up <= 0) return;
-    lift = up * room.free(x, y, z, x, y + up, z);
-    y += lift;
-    // The same place before the character stays in the frame.
-    tilt += libm.atan2(lift, v.look / 2);
-    final rises = wy * k + lift;
-    away = math.sqrt(back + rises * rises);
+    if (near > 0) {
+      final flat = (_sx * _sx + _sz * _sz) * wall * wall, high = _sy * wall;
+      final up = math.sqrt(math.max(0, v.near * v.near - flat)) - high;
+      lift = up <= 0.01 ? 0 : up * room.free(ax, ay, az, ax, ay + up, az);
+      _go(ax, ay + lift, az, near);
+      lift *= clampDouble(near, 0, 1);
+    }
+    // A camera that glides before an edge is behind it for a moment.
+    final glides = share < k - 1e-3;
+    final holds = glides ? 1.0 : room.free(px, ey, pz, x, y, z);
+    if (holds < 1) {
+      x = px + (x - px) * holds;
+      y = ey + (y - ey) * holds;
+      z = pz + (z - pz) * holds;
+    }
+    _away(px, ey, pz);
+    // The head stays in the frame.
+    final ahead = (px - x) * s + (pz - z) * c;
+    final low = libm.atan2(y - ey, math.max(ahead, 0.05)) - v.half + _edge;
+    if (low > tilt) tilt = math.min(low, _steep);
   }
+
+  /// Moves the camera to the place [qx], [qy], [qz] by the share [part].
+  void _go(double qx, double qy, double qz, double part) {
+    final k = clampDouble(part, 0, 1);
+    x += (qx - x) * k;
+    y += (qy - y) * k;
+    z += (qz - z) * k;
+  }
+
+  void _away(double px, double ey, double pz) {
+    final dx = x - px, dy = y - ey, dz = z - pz;
+    away = math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+
+  /// Finds the way from the head to the nearest place of the camera over the
+  /// shoulder at [side] into [_sx], [_sy] and [_sz]. Returns the free share.
+  double _overShoulder(
+    double px,
+    double ey,
+    double pz,
+    double side,
+    CameraRoom room,
+  ) {
+    final s = libm.sin(yaw), c = libm.cos(yaw), n = values.near;
+    _sx = (-c * 0.4 * side - s * 0.9) * n;
+    _sy = 0.17 * n;
+    _sz = (s * 0.4 * side - c * 0.9) * n;
+    final qx = px + _sx, qy = ey + _sy, qz = pz + _sz;
+    _coverAt = room.clear(px, ey, pz, qx, qy, qz);
+    return room.free(px, ey, pz, qx, qy, qz);
+  }
+
+  double _sx = 0, _sy = 0, _sz = 0;
+
+  /// The share of that way up to something that covers the view, and the least
+  /// share of it for the camera.
+  double _coverAt = 1;
+  static const _least = 0.65;
+
+  /// The side of the nearest place, 1 for the right one and -1 for the left one,
+  /// and the time in which it changes.
+  final _side = Eased(1);
+  static const _turns = 0.25;
+
+  /// The way over which the camera comes to the nearest place, the angle that
+  /// keeps the head from the edge of the frame, and the steepest look down for
+  /// it.
+  static const _soft = 1.0, _edge = 0.07, _steep = 1.25;
 
   static double _wrap(double a) {
     const turn = 2 * math.pi;
@@ -372,7 +476,7 @@ final class FollowCamera {
 
   // alloc-cold: a snapshot
   List<Eased> get _all => [
-    _distance, _height, _aside, _x, _y, _z, _free, _clear, //
+    _distance, _height, _aside, _x, _y, _z, _free, _clear, _side, //
   ];
 
   void snapWrite(SnapWriter w) {
@@ -380,7 +484,7 @@ final class FollowCamera {
       ..f64(yaw)
       ..f64(pitch)
       // The place counts until the next update.
-      ..doubles([x, y, z, tilt, away, lift, _was]);
+      ..doubles([x, y, z, tilt, away, lift, _was, _calm, _open]);
     for (final e in _all) {
       e.snapWrite(w);
     }
@@ -397,6 +501,8 @@ final class FollowCamera {
     away = d[4];
     lift = d[5];
     _was = d[6];
+    _calm = d[7];
+    _open = d[8];
     for (final e in _all) {
       e.snapRead(r);
     }

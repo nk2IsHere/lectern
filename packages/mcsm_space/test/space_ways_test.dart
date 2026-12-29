@@ -63,6 +63,16 @@ void main() {
       expect(f.marks[f.at(10, 0, 6)], 0);
     });
 
+    test('go through a veil, which covers the view of a camera alone', () {
+      final g = world([box(4, 0, 4, 4.2, 3, 8, kind: SpaceKind.veil)]);
+      final f = SpaceFloors.of(g), hit = SpaceHit();
+      expect(f.marks[f.at(4, 0, 6)], 0);
+      expect(g.ray(2, 1, 6, 8, 1, 6, hit, mask: SpaceKind.any), isFalse);
+      expect(g.ray(2, 1, 6, 8, 1, 6, hit), isFalse);
+      expect(g.ray(2, 1, 6, 8, 1, 6, hit, mask: SpaceKind.cover), isTrue);
+      expect(hit.kind, SpaceKind.veil);
+    });
+
     test('take the marks of a mod', () {
       final f = SpaceFloors.of(world([]));
       f.mark(PlaceMark.limits, (x, y, z) => x < 10);

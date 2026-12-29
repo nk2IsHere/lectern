@@ -30,6 +30,37 @@ final class _Wall implements CameraRoom {
   ) => 1;
 }
 
+/// Leaves at the places [at], sampled on the way.
+final class _Leaves implements CameraRoom {
+  _Leaves(this.at);
+  final bool Function(double x, double z) at;
+  @override
+  double free(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
+
+  @override
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) {
+    for (var i = 0; i <= 200; i++) {
+      final k = i / 200;
+      if (at(ax + (bx - ax) * k, az + (bz - az) * k)) return k;
+    }
+    return 1;
+  }
+}
+
 void main() {
   FollowCamera camera() =>
       FollowCamera()..cut(0, 0, 0, distance: 4.3, height: 2.3, aside: 0.95);
@@ -86,30 +117,119 @@ void main() {
     expect(c.y, closeTo(4.6, 0.02));
   });
 
-  test('it comes in front of a wall at once and goes back slowly', () {
+  /// Whether the head of a character at the start is in the frame, 16 to 9.
+  bool shows(FollowCamera c) {
+    final sn = math.sin(c.yaw), cs = math.cos(c.yaw);
+    final st = math.sin(c.tilt), ct = math.cos(c.tilt);
+    final dy = c.values.head - c.y;
+    final ahead = -c.x * sn - c.z * cs, right = -c.z * sn + c.x * cs;
+    final deep = ahead * ct - dy * st, up = ahead * st + dy * ct;
+    final half = math.tan(c.values.half);
+    return deep > 0.2 &&
+        up.abs() < deep * half &&
+        right.abs() < deep * half * 16 / 9;
+  }
+
+  test('it glides before a wall in some frames and goes back slowly', () {
     final c = camera()..yaw = -math.pi / 2;
     go(c, 1);
     expect(c.x, closeTo(4.27, 0.02));
-    final wall = _Wall(1.5);
-    c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-    expect(c.x, closeTo(1.5, 1e-6));
-    wall.at = 100;
+    final wall = _Wall(1.8);
     var last = c.x;
-    for (var i = 0; i < 90; i++) {
+    for (var i = 0; i < 12; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
+      expect(last - c.x, inInclusiveRange(0, 1.2));
+      last = c.x;
+    }
+    expect(c.x, lessThan(1.9));
+    // It waits a moment before it goes back.
+    wall.at = 100;
+    for (var i = 0; i < 15; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
+    }
+    expect(c.x, lessThan(1.9));
+    last = c.x;
+    for (var i = 0; i < 100; i++) {
       c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
       expect(c.x - last, lessThan(0.12));
       last = c.x;
     }
     expect(c.x, closeTo(4.27, 0.05));
-    // Before a wall right behind the character it goes up and looks down.
-    final tilt = c.tilt;
-    wall.at = 0.1;
-    c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-    expect(c.away, closeTo(c.values.near, 1e-6));
-    expect(c.x, closeTo(0.1, 1e-6));
-    expect(c.y, greaterThan(c.values.head + 0.8));
-    expect(c.lift, greaterThan(0.7));
-    expect(c.tilt, greaterThan(tilt + 0.1));
+  });
+
+  test('without room behind it stands over the shoulder, and the head stays in '
+      'the frame', () {
+    for (final at in [1.3, 0.8, 0.4, 0.15]) {
+      final c = camera()..yaw = -math.pi / 2;
+      go(c, 1);
+      final wall = _Wall(at);
+      for (var i = 0; i < 60; i++) {
+        c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
+        // The first frames glide.
+        if (i > 12) expect(c.x, lessThan(at + 1e-3), reason: '$at');
+        expect(shows(c), isTrue, reason: '$at frame $i');
+        expect(c.away, greaterThan(c.values.near - 0.1), reason: '$at');
+      }
+    }
+  });
+
+  test('what covers the view brings the camera before it, nearer than a wall, '
+      'and to the free side', () {
+    // Leaves behind the character from 1 m on, which a camera can go through.
+    final c = camera()..yaw = -math.pi / 2, leaves = _Leaves((x, z) => x > 1);
+    go(c, 1);
+    var frames = 0;
+    for (var i = 0; i < 60; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, leaves);
+      if (c.x > 1.05) frames++;
+      expect(shows(c), isTrue);
+    }
+    expect(frames, lessThan(16));
+    expect(c.x, inInclusiveRange(0.6, 1.05));
+    // Leaves at the right side alone, where the camera was.
+    expect(c.z, lessThan(0), reason: 'over the right shoulder');
+    final half = _Leaves((x, z) => x > 0.5 && z < 0.1);
+    for (var i = 0; i < 200; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, half);
+    }
+    expect(c.z, greaterThan(0.1), reason: 'over the left one');
+    // It stays there for a second after the leaves end.
+    final x = c.x;
+    for (var i = 0; i < 50; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, const OpenRoom());
+    }
+    expect(c.x, closeTo(x, 0.35));
+    for (var i = 0; i < 120; i++) {
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, const OpenRoom());
+    }
+    expect(c.x, closeTo(4.27, 0.1));
+  });
+
+  test('a body on the ground and a leap move the camera back', () {
+    double back({double low = 0, double back = 0}) {
+      final c = camera();
+      for (var i = 0; i < 30; i++) {
+        c.update(
+          1 / 60,
+          0,
+          0,
+          0,
+          2.7,
+          1.95,
+          0.9,
+          const OpenRoom(), //
+          low: low,
+          lowTilt: 0.14,
+          lowBack: 0.7,
+          back: back,
+        );
+      }
+      return -c.z;
+    }
+
+    final usual = back();
+    expect(back(back: 0.4) - usual, closeTo(0.4, 1e-6));
+    expect(back(low: 1) - usual, greaterThan(0.69));
   });
 
   test('the way up over the character begins without a jump', () {
