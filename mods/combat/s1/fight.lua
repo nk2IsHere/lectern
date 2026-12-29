@@ -27,7 +27,8 @@ local kReticle = "ui_reticle.scene"
 local kLight = "Render EnvLight Group"
 
 -- The kinds of enemies with values, by the functions with which the game starts them.
-local kKinds = { "ZombieSpawn" }
+local kCreeper = "CreeperSpawn"
+local kKinds = { "ZombieSpawn", kCreeper }
 
 -- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
 -- the others.
@@ -225,6 +226,10 @@ return function(game)
           if enemy.freeCombatMore then
             flows = GetTotalTime()
           end
+          -- The game's own creeper goes off by a thread of its own.
+          if kind == kCreeper and enemy.freeCombat then
+            return
+          end
         end
         return spawn(name, ...)
       end
@@ -303,21 +308,32 @@ return function(game)
     reel(enemy, stops)
   end))
 
+  -- A creeper went off. Its blast is the mod's.
+  FreeCombat.OnBurst(guard(function(enemy)
+    local props = enemy.mProps
+    props[kHealth] = 0
+    props[kEnemyEnabled] = false
+    AgentHide(enemy, true)
+    enemy.freeCombatDied = GetTotalTime()
+    join(enemy, false)
+  end))
+
   -- An enemy that stands open after a parry or a dodge.
   FreeCombat.OnOpen(guard(function(enemy)
     reel(enemy, true)
   end))
 
   -- More enemies than the scene has. One that is dead and whose smoke is gone comes again from another place. While all
-  -- of them live it is a copy of one, which leaves with the end of the fight.
+  -- of them live it is a copy of one, which leaves with the end of the fight. A guest is of a kind that has no part in the
+  -- game's fight. It is always a copy, as chores of the scene hold the others.
   local copies, count = {}, 0
-  local function free(kind)
+  local function free(kind, guest)
     local from
     for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
-      local props = enemy.mProps
-      if props["Combat Enemy - Spawn Function"] == kind and (enemy.freeCombat or enemy.freeCombatDied) then
-        from = from or not enemy.freeCombatCopy and enemy or nil
-        local died = enemy.freeCombatDied
+      local props, copy = enemy.mProps, enemy.freeCombatCopy
+      if props["Combat Enemy - Spawn Function"] == kind and (guest or enemy.freeCombat or enemy.freeCombatDied) then
+        from = from or not copy and enemy or nil
+        local died = (copy or not guest) and enemy.freeCombatDied
         if died and not props[kEnemyEnabled] and GetTotalTime() - died > 2 then
           return enemy
         end
@@ -340,8 +356,8 @@ return function(game)
     end
     return copy
   end
-  FreeCombat.OnMore(guard(function(kind, x, y, z)
-    local enemy = mine and free(kind)
+  FreeCombat.OnMore(guard(function(kind, x, y, z, health)
+    local enemy = mine and free(kind, health > 0)
     if not enemy then
       return
     end
@@ -349,7 +365,7 @@ return function(game)
     enemy.freeCombatMore = true
     AgentSetWorldPos(enemy, Vector(x, y, z))
     AgentFacePos(enemy, AgentGetWorldPos(mine))
-    enemy.mProps[kHealth] = 3
+    enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
     enemy.mProps[kEnemyEnabled] = true
   end))

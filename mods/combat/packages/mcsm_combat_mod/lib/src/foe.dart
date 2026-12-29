@@ -12,6 +12,7 @@ import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arc.dart';
 import 'body.dart';
+import 'bomb.dart' show Fuse;
 import 'crowd.dart';
 import 'dice.dart';
 import 'feet.dart';
@@ -136,6 +137,14 @@ final class Foe {
   /// The seconds for which it is open after a parry.
   double opened = 0;
 
+  /// The fuse of one that is a bomb.
+  late final Fuse? fuse = values.manner == Manner.blast
+      ? Fuse(values.bomb)
+      : null;
+
+  /// Whether it gets turns to attack.
+  bool get attacks => values.manner != Manner.blast;
+
   /// What it does while another one attacks.
   late final pretence = Pretence(values.pretend);
 
@@ -219,6 +228,7 @@ final class Foe {
       dying = died && !agent.hidden ? 0 : -1;
       turn = begins = reaches = false;
       if (body.isOn) body.stop(0.1);
+      fuse?.stop();
     } else if (lives && !body.isOn) {
       // The end of the scene before can hide one in the first frame.
       _dress(s);
@@ -256,6 +266,7 @@ final class Foe {
   /// Whether it waits for a turn.
   bool get ready =>
       alive &&
+      attacks &&
       !turn &&
       pause <= 0 &&
       stagger <= 0 &&
@@ -312,6 +323,18 @@ final class Foe {
 
   bool get isOpen => opened > 0;
 
+  /// A blast throws it along [dx], [dz] over [way].
+  void blast(double dx, double dz, double way) {
+    pretence.stop();
+    _attack?.fadeOut(0.1);
+    _attack = null;
+    striking = -1;
+    turn = begins = false;
+    stagger = 0.7;
+    _flies = true;
+    push.start(dx, dz, way, 0.5, 0.3 * math.min(1, way / 2));
+  }
+
   /// One who was thrown back along [dx], [dz] ran into it.
   void bumped(double dx, double dz) {
     pretence.stop();
@@ -355,6 +378,11 @@ final class Foe {
     noHarm = k.noHarm;
     _flies = flies;
     pretence.stop();
+    if (fuse case final u?) {
+      u.light(byHit: true);
+      push.start(dx, dz, way * values.bomb.thrown, 0.5, 0.15);
+      return false;
+    }
     final stopped = stops && canStop && sinceStop >= k.stopAgain;
     if (stopped) {
       sinceStop = 0;
@@ -413,10 +441,19 @@ final class Foe {
     _climbs = false;
     // It looks at the player in every state, so its steps go to all sides.
     var look = libm.atan2(dx, dz);
+    fuse?.update(dt, away);
     if (striking >= 0) {
       look = _strike(dt, look, v);
     } else if (stagger <= 0) {
-      values.manner == Manner.press ? _press(dt, v) : _shoot(dt, v);
+      switch (values.manner) {
+        case Manner.press:
+          _press(dt, v);
+        case Manner.shoot:
+          _shoot(dt, v);
+        case Manner.blast:
+          final slow = fuse!.burns ? values.bomb.creeps : 1;
+          if (away > 1) _follow(v, values.steps.walk * slow);
+      }
       _keepApart(v);
     }
     _go(dt, v, look);
@@ -870,6 +907,7 @@ final class Foe {
     push.snapWrite(w);
     _arm.snapWrite(w);
     pretence.snapWrite(w);
+    fuse?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -929,6 +967,7 @@ final class Foe {
     push.snapRead(r);
     _arm.snapRead(r);
     pretence.snapRead(r);
+    fuse?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

@@ -159,6 +159,12 @@ final class Impact {
     _play(k.sounds, by == null ? values.weak : 1, 0);
   }
 
+  /// A blast shakes the camera with the share [part] of its power.
+  void shakes(double part) {
+    _way = -0.35 * part;
+    _since = 0;
+  }
+
   // alloc-cold: once per voice
   /// An enemy lets one hear [voices] with the loudness [part].
   void says(List<SoundPick> voices, double part) => _play(voices, part, 0);

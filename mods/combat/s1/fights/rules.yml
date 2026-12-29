@@ -141,5 +141,40 @@ enemies:
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
 
+  # A creeper is a bomb. A hit throws it and lights its fuse, and so does Jesse's nearness. Its blast hits everybody.
+  CreeperSpawn:
+    manner: blast
+    struck: [{any: [Creepers/sfx_creeper_Damage_Multi], volume: 0.7}]
+    room: 0.85
+    steps:
+      walk: 2.4
+      start: 0.2
+      stop: 0.15
+      turn: 0.12
+      twist: 0
+      clips:
+        - {clip: skM0_move_creeperWalk, at: 3, stride: 1, cycle: 0.33333}
+    bomb:
+      time: 1.5
+      lights: 2.6     # the distance to Jesse at which it lights itself, and the one at which it goes out again
+      stops: 5
+      creeps: 0.3     # its speed with a burning fuse
+      thrown: 1.6     # the factor of the way by which a hit throws it
+      radius: 3.2     # the blast hits up to here, with its whole power up to the next one
+      whole: 2
+      points: 3       # the harm to an enemy, in whole swings
+      push: 2.8
+      swells: 0.25
+      flash: skM0_idle_creeperFlashingWhite.chore
+      effect: fx_explosionCreeper_explode.chore
+      at: fx_explosion
+      hiss: [{any: [Creepers/sfx_creeper_hiss_2, Creepers/sfx_creeper_hiss_5, Creepers/sfx_creeper_hiss_8], volume: 1.2}]
+      sounds:
+        - any: ["event:/Common/Com SFX/Mojang source SFX/random/source_random_explode1",
+                "event:/Common/Com SFX/Mojang source SFX/random/source_random_explode2",
+                "event:/Common/Com SFX/Mojang source SFX/random/source_random_explode3"]
+          volume: 1.2
+        - {any: [DeathPoof/sfx_creeper_explo_poof_big], volume: 0.8}
+
 # The game's own camera of a fight has a long lens far behind Jesse and a blur for it.
 camera: {lens: 60, sharp: true}

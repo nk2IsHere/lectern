@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 
 import 'dodge_values.dart';
 import 'effects.dart';
+import 'guests.dart' show GuestValues;
 import 'hints.dart';
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
@@ -384,6 +385,10 @@ final class FightValues {
         for (final k in v.part('enemies').keys)
           k: FoeValues(v.part('enemies').part(k)),
       },
+      guests = [
+        for (final k in v.part('guests').keys)
+          GuestValues(k, v.part('guests').part(k)),
+      ],
       more = {
         for (final k in v.part('more').keys)
           k: [for (final w in v.part('more').list(k)) WaveValues(w)],
@@ -439,6 +444,9 @@ final class FightValues {
 
   /// The kinds of enemies by the function of the game that starts them.
   final Map<String, FoeValues> foes;
+
+  /// The enemies of other kinds that come now and then.
+  final List<GuestValues> guests;
 
   /// The waves of the fights in this place, by the dialog that the game runs as
   /// the player loses one.
