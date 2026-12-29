@@ -111,9 +111,23 @@ LuaTable modTable(LuaContext ctx, ModScripts mods, ModRun r) {
     L.push(luaOfJson(episodeFacts(ctx.session)));
     return 1;
   });
+  fn('Lines', (L) {
+    final dialog = L.checkNumber(1).truncate();
+    // alloc: a mod's read of a dialog's lines
+    final list = LuaTable();
+    var count = 0;
+    for (final s in ctx.session.subtitles.byId.values) {
+      if (s.dialogInstance == dialog) list.setInt(++count, s.id.toDouble());
+    }
+    L.push(list);
+    return 1;
+  });
   fn('QuietLine', (L) {
     final id = L.checkNumber(1).truncate();
-    ctx.session.subtitles.byId[id]?.binding.controller.ownSoundVolume = 0;
+    // Stopped, it moves no mouth. The voice of Season One starts all the same.
+    ctx.session.subtitles.byId[id]?.binding.controller
+      ?..ownSoundVolume = 0
+      ..stopNow();
     return 0;
   });
   fn('Send', (L) {

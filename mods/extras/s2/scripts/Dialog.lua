@@ -1,6 +1,7 @@
 -- What Jesse breaks in Season 2 where the game shows no chips, for the option Block Chips. The walls that he breaks in a
 -- struggle are in WonderlandRideC.lua and PrisonMaze.lua.
 local PrismUI, Mod = ...
+Mod.Require("obvious.lua")
 
 local chips = Mod.Require("chips.lua")
 -- Small copies of a painting would be small paintings. The buttons behind this one are of wood.

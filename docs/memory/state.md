@@ -42,7 +42,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
   on by default) corrects more than eighty faults of the shipped games: jumps and snaps, sounds and lines that were cut or
   never played, prompts and verbs outside of the frame, clouds, glass and shadows. Seven rules in the engine and records in
   `chores.yml` do it, and with the mod off every run is the shipped one. **Story Mode Extras** (`mods/extras`, off by
-  default) has 26 wishes of the owner, a switch for each ([runtime](../areas/runtime.md), [quirks](../quirks/README.md)).
+  default) has 27 wishes of the owner, a switch for each ([runtime](../areas/runtime.md), [quirks](../quirks/README.md)).
   The autopilot played the new games of both seasons and 25 fights and chases with and without the first one.
   The **Flowchart** (`mods/flowchart`) and the **Dialog Log** (`mods/dialog_log`), both on by default, are the former
   examples ([design](../superpowers/specs/2026-12-22-story-mods-design.md)). The store keeps every save for them, so a

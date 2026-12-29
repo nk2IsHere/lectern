@@ -8,6 +8,11 @@
   description: Both seasons. Blocks fly apart into chips in the scenes where Jesse breaks them and nothing falls from them.
   kind: toggle
   default: false
+- id: obvious_lines
+  label: Fewer Obvious Lines
+  description: Both seasons. Jesse no longer says aloud what you are doing or have just done. Hints and jokes stay.
+  kind: toggle
+  default: false
 - id: hold_reuben
   label: Hold On to Reuben
   description: Season One, Episode 4. The last fight has one more prompt.

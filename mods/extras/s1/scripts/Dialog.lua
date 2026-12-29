@@ -1,6 +1,7 @@
 -- What Jesse breaks in Season 1 where the game shows no chips, for the option Block Chips. The sand is in the parlor of
 -- the mansion in Ep106 and the potatoes are in the swamp of Ep104.
 local PrismUI, Mod = ...
+Mod.Require("obvious.lua")
 
 local chips = Mod.Require("chips.lua")
 local plant = chips.kind({ count = 6, size = function(index) return 0.09 + 0.06 * chips.spread(index, 7) end })

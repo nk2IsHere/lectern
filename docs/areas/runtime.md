@@ -225,6 +225,16 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     and the parlor of Ep106 (`CreepyMansionGraveyard.lua`). The quarrel in the shelter of Ep101 is no place for it, as
     the shelter stands where the player built it. The game has one such chooser of its own in Season One, the map at
     the end of Ep101 (`env_templeHubInterior`, `mapInitial`, `mapEllie` and `mapMagnus`).
+  - `obvious.lua` keeps the lines quiet in which Jesse only says what the player does or has just done.
+    `obvious_lines.lua` lists 46 of them in 40 scenes of 10 episodes, by the number of their text. The number is a text
+    there too, as the Lua of the game keeps seven digits of a number and would silence the lines beside it. A line that
+    is the only answer to a look stays, as the click would do nothing without it. So do hints, jokes and the lines of a
+    place of which one does not fit the list. The script asks for the lines of a scene as a dialog starts it
+    (`Mod.Lines`) and quiets them before its first moment. They have no voice, no subtitle and no moves of the mouth,
+    and the Dialog Log and `lines.lua` never hear of them. The scene plays on where it shows something else. Where it
+    does not, it ends at the second that the list gives, and the dialog takes its next step. The script kills it there
+    and does not move it to its end, as one frame with its last pose would show. The mood of the face can be another
+    one until the next line then.
   - `falling_blocks.lua` lets blocks break loose where a scene takes the large pieces of a thing away. It serves the
     hits of the Colossus on Beacon Town in Ep202 (`s2/scripts/BeaconTownDamaged.lua`): the gate, Stampy's house, the
     bridge, the house over the mine and Reuben's memorial. Each has its blocks in a file of its own in `beacon_town/`,
