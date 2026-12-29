@@ -160,6 +160,7 @@ final class ArrowValues {
       spread = v.angle('spread', 1.2),
       lies = v.number('lies', 5),
       wide = v.number('wide', 0.1),
+      clear = v.number('clear', 1.2),
       hits = v.text('hits'),
       lands = v.text('lands') {
     v.check();
@@ -179,6 +180,9 @@ final class ArrowValues {
 
   /// The length by which the bodies are wider for an arrow than they look.
   final double wide;
+
+  /// The distance from the camera within which none is in the frame.
+  final double clear;
 
   /// The sound events of a hit and of a landing.
   final String hits, lands;
