@@ -204,7 +204,7 @@ void main() {
     }
     expect((taken, most), (2, 30));
     // The last swing can kill three.
-    expect(dead, inInclusiveRange(48, 52));
+    expect(dead, inInclusiveRange(56, 60));
     expect(crowded, lessThan(60));
     expect(gone, greaterThan(0));
     expect(a.clock - from, inInclusiveRange(22, 180));

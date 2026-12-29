@@ -508,7 +508,7 @@ final class Fight {
       ..sinceAttack += dt
       ..sinceShot += dt;
     ground.lead(x, y, z);
-    eyes.arc.update(dt, foes, x, z);
+    _around(dt);
     _wave(dt);
     director.update(dt);
     var fell = false;
@@ -529,6 +529,20 @@ final class Fight {
       if (f.reaches) _reached(f);
     }
     if (fell) _forget();
+  }
+
+  void _around(double dt) {
+    final k = values.place.limits;
+    if (k.isEmpty) return eyes.arc.update(dt, foes, x, z);
+    final dx = x - k.middle.$1, dz = z - k.middle.$2;
+    eyes.arc.update(
+      dt,
+      foes,
+      x,
+      z,
+      out: libm.atan2(dx, dz),
+      far: math.sqrt(dx * dx + dz * dz),
+    );
   }
 
   // alloc-cold: once per act
@@ -587,12 +601,14 @@ final class Fight {
 
   /// Whether the story has to wait with the death of [f], its last enemy, for
   /// those who came beside its own.
-  bool holds(Foe f) {
+  bool holds(GameSession s, Foe f) {
     if (f.added) return false;
     var others = waves.open;
     for (var i = 0; i < foes.length; i++) {
       final o = foes[i];
-      if (identical(o, f) || o.health <= 0) continue;
+      // One swing can kill two in the same frame.
+      final left = s.propsOf(o.agent).get(_health)?.value;
+      if (identical(o, f) || left is num && left <= 0) continue;
       if (!o.added) return false;
       others = true;
     }

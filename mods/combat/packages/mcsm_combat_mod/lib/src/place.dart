@@ -12,6 +12,7 @@ final class PlaceValues {
   PlaceValues(ValueMap v)
     : start = v.numbers('start', const [0, 0, 0, 0]),
       hasStart = v.has('start'),
+      goesOn = v.flag('goes_on'),
       limits = LimitValues(v.part('limits')),
       come = v.points('come'),
       most = v.number('most', 8).round(),
@@ -29,6 +30,10 @@ final class PlaceValues {
   /// degrees, where the game gives none.
   final List<double> start;
   final bool hasStart;
+
+  /// Whether a scene in the middle of the fight ends it and lets it begin again
+  /// at the place where it left everybody.
+  final bool goesOn;
 
   /// How far the fight goes. Without a corner it goes as far as the walk boxes
   /// of the game.
@@ -121,6 +126,17 @@ final class LimitValues {
   final double margin;
 
   bool get isEmpty => corners.length < 3;
+
+  /// The mean of the corners.
+  late final (double, double) middle = () {
+    var x = 0.0, z = 0.0;
+    for (final (cx, cz) in corners) {
+      x += cx;
+      z += cz;
+    }
+    final n = math.max(1, corners.length);
+    return (x / n, z / n);
+  }();
 
   /// 1 or -1, by the way in which the corners go around the place.
   late final double _turn = () {

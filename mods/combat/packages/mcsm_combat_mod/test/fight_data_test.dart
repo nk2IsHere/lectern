@@ -228,6 +228,36 @@ void main() {
     expect(f.follow.yaw, isNot(yaw));
   }, skip: skip);
 
+  test('one swing that kills the last two of the story does not end the '
+      'fight', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    while (fightOf(g) == null) {
+      play(g);
+    }
+    final f = fightOf(g)!, two = [...f.foes];
+    g.controls.keysDown.clear();
+    for (var i = 0; i < 60; i++) {
+      g.tick(1 / 60);
+    }
+    for (final (i, o) in two.indexed) {
+      g.propsOf(o.agent).set(symbolOfLua('Health - Current'), 0.5);
+      final to = f.follow.yaw + (i - 0.5) * 0.5;
+      o.feet.place(f.x + math.sin(to) * 1.5, f.y, f.z + math.cos(to) * 1.5);
+      o.write();
+    }
+    g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
+    for (var i = 0; i < 300; i++) {
+      g.tick(1 / 60);
+    }
+    expect((two.length, two.where((o) => o.alive).length), (2, 0));
+    // The next ones are there, and the story waits for them.
+    expect(fightOf(g), isNotNull);
+    expect(f.foes.where((o) => o.alive), isNotEmpty);
+    expect(errors, isEmpty);
+  }, skip: skip);
+
   test('three zombies side by side fall in as many swings as one', () {
     mods(on: true);
     final g = street();

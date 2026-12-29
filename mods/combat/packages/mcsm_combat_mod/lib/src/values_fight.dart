@@ -276,6 +276,7 @@ final class FoeValues {
       steps = StepValues(v.part('steps')),
       begin = v.number('begin', 2),
       near = v.number('near', 1.1),
+      lunge = v.number('lunge', 1),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
       rows = v.flag('rows'),
@@ -317,6 +318,9 @@ final class FoeValues {
   /// The distance to the player at which it begins an attack, and the one to
   /// which it still comes during it.
   final double begin, near;
+
+  /// The speed of its steps in a blow against the usual one.
+  final double lunge;
 
   /// The distances between which it waits or shoots.
   final double from, to;

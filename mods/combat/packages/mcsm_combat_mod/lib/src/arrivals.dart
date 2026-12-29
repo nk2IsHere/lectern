@@ -15,6 +15,17 @@ final class Arrivals {
   /// The x, the y and the z of the place that [find] found.
   final at = Float64List(3);
 
+  /// The one of the places [a] and [b] that lies farther behind the player, seen
+  /// from the middle of the fight's ground. Who comes from there drives the
+  /// player back to the middle.
+  List<double> _outer(List<double> a, List<double> b) {
+    final f = fight;
+    final (mx, mz) = f.values.place.limits.middle;
+    final dx = f.x - mx, dz = f.z - mz;
+    double behind(List<double> p) => (p[0] - f.x) * dx + (p[1] - f.z) * dz;
+    return behind(a) >= behind(b) ? a : b;
+  }
+
   /// Looks for a place on the ground that the player does not see, into [at].
   /// After some seconds without one, as at the end of a street, it takes one
   /// far away in the view, and then any.
@@ -30,7 +41,10 @@ final class Arrivals {
         px = x + libm.sin(a) * r;
         pz = z + libm.cos(a) * r;
       } else {
-        final p = come[(dice.roll() * come.length).floor()];
+        final p = _outer(
+          come[(dice.roll() * come.length).floor()],
+          come[(dice.roll() * come.length).floor()],
+        );
         px = p[0];
         pz = p[1];
       }

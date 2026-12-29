@@ -55,7 +55,10 @@ final class EnemyWatch {
       if (!o.alive) continue;
       final to = math.atan2(f.x - o.x, f.z - o.z);
       final off = wrapAngle(to - o.gait.trunk).abs() > math.pi / 4;
-      final t = off && o.away < 8 && !o.push.on
+      // The blow itself keeps its way, so that a step aside is enough.
+      final k = o.values;
+      final blow = o.striking >= k.follow && o.striking <= k.strikeEnd;
+      final t = off && o.away < 8 && !o.push.on && !blow
           ? (_off[o.agent] ?? 0) + dt
           : 0.0;
       _off[o.agent] = t;

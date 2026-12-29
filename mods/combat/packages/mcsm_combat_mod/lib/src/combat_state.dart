@@ -95,14 +95,14 @@ final class CombatState extends GameExtensionState implements FightTells {
   }
 
   // alloc-cold: once per fight
-  /// Puts [player] to the start of the [place] as the game does with [starts],
-  /// or if the scene before left the player far from the fight. False for one
-  /// who goes on from the place of that scene.
+  /// Puts [player] to the start of the [place]. False for a fight that goes on
+  /// after a scene in its middle, where that scene left the player. The game
+  /// [starts] it with a time of its line, else it goes on.
   bool _toStart(GameAgent player, PlaceValues place, bool starts) {
     if (!place.hasStart) return true;
     final [x, y, z, look] = place.start;
     final (at, turn) = player.world;
-    if (!starts) {
+    if (!starts && place.goesOn) {
       if (place.limits.near(at.x, at.z) case (final nx, final nz)) {
         player.placeWorld(nx, at.y, nz, turn.x, turn.y, turn.z, turn.w);
         return false;
@@ -349,7 +349,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     // Whether the story has to wait with the death of an enemy.
     fn('Holds', (L) {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
-      L.push(f != null && fight!.holds(f));
+      L.push(f != null && fight!.holds(ctx.session, f));
       return 1;
     });
     // The attack of an enemy plays by a controller. Its legs go on with their

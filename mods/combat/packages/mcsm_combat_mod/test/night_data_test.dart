@@ -105,12 +105,7 @@ void main() {
   }
 
   /// Plays until [done], at most [seconds].
-  void until(
-    GameSession g,
-    bool Function() done,
-    double seconds,
-    String what,
-  ) {
+  void until(GameSession g, bool Function() done, double seconds, String what) {
     final to = g.clock + seconds;
     while (!done() && g.clock < to) {
       play(g);
@@ -123,7 +118,8 @@ void main() {
     final g = night('cs_combatBegins');
     until(g, () => fightOf(g) != null, 30, 'the first fight');
     final first = fightOf(g)!;
-    expect((first.x, first.z), (closeTo(196.53, 0.1), closeTo(5.09, 0.1)));
+    expect(first.x, closeTo(196.53, 0.1));
+    expect(first.z, closeTo(5.09, 0.1));
     expect(first.foes.single.agent.name, 'Zombie01');
     expect(first.foes.single.z, closeTo(2.3, 0.1));
     // The name of the only weapon is a text in this episode.
@@ -140,7 +136,8 @@ void main() {
     until(g, () => fightOf(g) != null, 20, 'the second fight');
 
     final f = fightOf(g)!, watch = EnemyWatch(), from = g.clock;
-    expect((f.x, f.z), (closeTo(209.21, 0.1), closeTo(10.65, 0.1)));
+    expect(f.x, closeTo(209.21, 0.1));
+    expect(f.z, closeTo(10.65, 0.1));
     var held = 0, dead = 0;
     while (fightOf(g) != null && g.clock < from + 90) {
       play(g);
@@ -168,15 +165,20 @@ void main() {
   }, skip: skip);
 
   test('who loses the second fight begins it again', () {
-    final g = night('cs_combatSecondWave');
-    until(g, () => fightOf(g) != null, 30, 'the second fight');
+    final g = night('cs_combatBegins');
+    bool second() =>
+        fightOf(g)?.values.place.stage.chore.contains('SecondWave') ?? false;
+    until(g, second, 60, 'the second fight');
+    // The game's row of hearts comes in the first frames.
     for (var i = 0; i < 30; i++) {
       g.tick(1 / 60);
     }
-    g.propsOf(fightOf(g)!.player).set(kHearts, 0.1);
-    while (fightOf(g) != null && g.clock < 60) {
+    final from = g.clock;
+    while (fightOf(g) != null && g.clock < from + 30) {
+      g.propsOf(fightOf(g)!.player).set(kHearts, 0.1);
       g.tick(1 / 60);
     }
+    expect(fightOf(g), isNull, reason: 'the fight is lost');
     final lost = g.clock;
     var was = false;
     while (fightOf(g) == null && g.clock < lost + 40) {
@@ -185,10 +187,15 @@ void main() {
       was = on;
       g.tick(1 / 60);
     }
-    final f = fightOf(g);
-    expect(f, isNotNull);
-    expect(f!.x, closeTo(209.21, 0.1));
-    expect(f.foes, hasLength(2));
+    expect(second(), isTrue);
+    final f = fightOf(g)!;
+    expect(f.x, closeTo(209.21, 0.1));
+    expect(f.foes.map((o) => o.agent.name), ['Zombie02', 'Zombie03']);
+    // Nothing else moves the zombies, and they come.
+    for (var i = 0; i < 480; i++) {
+      g.tick(1 / 60);
+    }
+    expect(f.foes.map((o) => o.away), everyElement(lessThan(5)));
     expect(errors, isEmpty);
   }, skip: skip);
 

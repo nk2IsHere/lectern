@@ -202,6 +202,7 @@ enemies:
     struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07, Body Falls/Bodyfall_dirty_MULTI], volume: 1.35}]
     begin: 2          # it begins an attack at this distance, in the step
     near: 0.95        # and comes on to this one
+    lunge: 1.35       # its steps in a blow are faster by this factor
     from: 2.4         # it goes around Jesse between these distances while another one attacks
     to: 3.6
     # They wait in rows on an arc around Jesse, the rows this far behind each other and with this distance between two places.

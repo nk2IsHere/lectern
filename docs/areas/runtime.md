@@ -326,6 +326,16 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The blade hits a body on its way between two frames (`MovingEdge`). A whole swing on the ground sweeps over all
     before Jesse. The ground, the walls and the ways of the enemies come from `mcsm_space` 45 ticks after the start,
     also on a slow computer, as a recording needs the same tick. Until then the game's walk boxes count.
+  - `Director` gives the turns to attack. At most one, two or three enemies attack at once, by the difficulty, and one of
+    them from outside the frame. The turns go to those before Jesse, who wait for a moment at most. The others pretend
+    (`Pretence`): they circle, lean in, begin a blow and break it off, or let one hear their voices. They wait in rows on
+    an arc (`Arc`), which goes around to the outer side of the fight's ground, so that a player who steps back comes to
+    the middle again.
+  - A blow can be read: its wind-up is as long as the difficulty says. `Foe.landsIn` has the seconds until it can land.
+    `Foe.open` is for a parry, after which the enemy stands open for a time.
+  - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
+    whose stand has one side ahead, as an archer's, has `side_ahead`: its hips keep near to that stand. The session moves
+    the time of the mod's clips on as they fade out at the end (`letGo`), else they would stay on the body.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that

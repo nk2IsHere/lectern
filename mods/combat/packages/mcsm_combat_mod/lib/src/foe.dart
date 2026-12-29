@@ -447,7 +447,9 @@ final class Foe {
       final on = striking < k.follow;
       final sx = on ? (v.x - x) / away : libm.sin(_yaw);
       final sz = on ? (v.z - z) / away : libm.cos(_yaw);
-      if (away > k.near) _toward(sx, sz, k.steps.walk * (on ? 1 : 0.7));
+      if (away > k.near) {
+        _toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
+      }
       if (!_reached && _reaches(v)) reaches = _reached = true;
     }
     if (striking >= k.length || (_attack?.finished ?? false)) {

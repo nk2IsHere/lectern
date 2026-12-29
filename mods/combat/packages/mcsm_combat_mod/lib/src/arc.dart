@@ -2,6 +2,7 @@
 // around the player.
 import 'dart:math' as math;
 
+import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -23,6 +24,10 @@ final class Arc {
   /// Those who wait, the nearest one first, and then row by row.
   final _all = <Foe>[];
 
+  /// The distance from the middle of the ground within which the crowd stays
+  /// where it is, and the fastest turn around the player in radians per second.
+  static const _free = 6.0, _drives = 1.6;
+
   /// The seconds between two orders of the crowd.
   static const _every = 0.5;
 
@@ -33,8 +38,18 @@ final class Arc {
       !f.turn &&
       f.striking < 0;
 
-  /// Goes on by [dt] seconds around the player at [x], [z].
-  void update(double dt, List<Foe> foes, double x, double z) {
+  /// Goes on by [dt] seconds around the player at [x], [z]. The middle of the
+  /// ground of the fight is [far] metres away, and [out] is the way from it to
+  /// the player. The crowd goes around to that side, thus a player who steps back
+  /// from it comes back to the middle.
+  void update(
+    double dt,
+    List<Foe> foes,
+    double x,
+    double z, {
+    double out = 0,
+    double far = 0,
+  }) {
     var sx = 0.0, sz = 0.0, n = 0;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
@@ -50,6 +65,10 @@ final class Arc {
         ? wrapAngle(middle + wrapAngle(to - middle) * easeShare(dt, 1.2))
         : to;
     _on = true;
+    final most = clampDouble((far - _free) / 8, 0, 1) * _drives * dt;
+    middle = wrapAngle(
+      middle + clampDouble(wrapAngle(out - middle), -most, most),
+    );
     _next -= dt;
     if (_next > 0 && n == _had) return;
     _next = _every;

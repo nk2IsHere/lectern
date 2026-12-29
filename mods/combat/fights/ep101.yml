@@ -4,6 +4,7 @@
   names: &names {weapons: Combat Player - Hurt Box Agent}
   stage: {chore: env_wilderness_choredMovement_combatFirstWave_1.chore, at: 5}
   start: [196.53, 0, 5.09, -114]
+  goes_on: true   # after the scene of the first hit
   at: {Zombie01: [189, 2.3]}
   # The clearing with its trees. The wood around it has no way for the camera.
   limits: &clearing
