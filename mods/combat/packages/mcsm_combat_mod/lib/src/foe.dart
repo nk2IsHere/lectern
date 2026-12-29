@@ -3,8 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart'
-    show ChoreEngine, Controller, symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller, symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -160,8 +159,8 @@ final class Foe {
   double _stands = 0;
 
   // alloc-cold: once per fight
-  void begin(ChoreEngine engine, FoeView view) {
-    body.start(engine, agent.name, agent.scene.name);
+  void begin(GameSession s, FoeView view) {
+    _dress(s);
     gait.stand(_yaw);
     pause = view.dice.between(0, 0.5);
     _ring = view.dice.between(values.from, values.to);
@@ -171,6 +170,15 @@ final class Foe {
     _off = view.dice.between(-0.3, 0.3);
     _offAside = view.dice.between(-0.25, 0.25);
   }
+
+  // alloc-cold: once per fight
+  /// Puts the clips of its steps on it.
+  void _dress(GameSession s) =>
+      body.start(s.runtime.engine, agent.name, agent.scene.name, s.animations);
+
+  // alloc-cold: once per restore
+  void restored(GameSession s) =>
+      body.restored(s.runtime.engine, agent.name, s.animations);
 
   // alloc-cold: once per fight
   void end() {
@@ -204,7 +212,7 @@ final class Foe {
       if (body.isOn) body.stop(0.1);
     } else if (lives && !body.isOn) {
       // The end of the scene before can hide one in the first frame.
-      body.start(s.runtime.engine, agent.name, agent.scene.name);
+      _dress(s);
     }
     alive = lives;
     if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);

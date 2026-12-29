@@ -220,9 +220,9 @@ enemies:
       turn: 0.15
       twist: 50
       clips:
-        - {clip: skM1_move_zombieWalk, at: 0.7, stride: 1.31, cycle: 1.86667, middle: 0.65}
-        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: skM1_move_zombieWalk}
-        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_move_zombieWalk}
+        - {clip: skM1_move_zombieWalk, at: 0.7, stride: 1.31, cycle: 1.86667, middle: 0.7}
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.7, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
   CombatStray_Enabled:
     manner: shoot
@@ -245,16 +245,16 @@ enemies:
       start: 0.15
       stop: 0.1
       turn: 0.12
-      twist: 60
+      twist: 72
       backward: 95
       # The arms keep the bow as they hold it standing. In this stand one side is ahead, and the hips keep near that.
       stand_clip: skM1_idle_strayHoldBowLow
       side_ahead: true
       clips:
-        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: ""}
-        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: ""}
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.7, arms: ""}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: ""}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
-        - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: ""}
+        - {clip: skM1_minecraftGM_walk, back: true, turned: true, at: 2.4, stride: 1.31, cycle: 0.8, middle: 0.7, arms: ""}
 
 # The hints of the keys at the top left. A place lists the `fights` that show them, by the dialogs that the game runs as Jesse
 # loses one. The screen has the texts, with the keys that the player set. `guard` and `bow` need the things, and `step` is

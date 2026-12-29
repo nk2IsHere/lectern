@@ -8,6 +8,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'enemies.dart';
 import 'street.dart';
 import 'values.dart';
 
@@ -42,10 +43,12 @@ void main() {
     var behind = 0.0;
     GameSession? b;
     var taken = 0, left = 0, most = 0, added = 0, last = '';
+    final watch = EnemyWatch();
     while (fightOf(a) != null && a.clock < from + 120) {
       play(a);
       final f = fightOf(a);
       if (f == null) break;
+      watch.see(f, a.dt);
       most = math.max(most, f.foes.where((o) => o.alive).length);
       added = math.max(added, f.foes.where((o) => o.alive && o.added).length);
       last = f.name;
@@ -75,9 +78,12 @@ void main() {
     for (var i = 0; i < 240; i++) {
       play(a);
     }
+    // Everybody looked at Jesse, and nobody keeps a clip of the fight.
+    expect(watch.longestOff, lessThan(0.4));
+    expect(layersOf(a), isEmpty);
     bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
     for (final s in a.scenes.active) {
-      expect(s.agents.where(isCopy), isEmpty);
+      expect(s.agents.where(isCopy).map((g) => g.name), isEmpty);
     }
     expect(errors, isEmpty);
   }, skip: skip);

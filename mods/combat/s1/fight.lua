@@ -234,7 +234,8 @@ return function(game)
   -- The enemies' own way and attacks.
   local path = _G[game.path]
   _G[game.path] = function(enemy, ...)
-    if not mine or not enemy.freeCombat then
+    -- The thread of a zombie looks for a way once more after its end, and the game makes a thing for a new one then.
+    if enemy.freeCombat ~= true and enemy.freeCombatCopy ~= true then
       return path(enemy, ...)
     end
   end

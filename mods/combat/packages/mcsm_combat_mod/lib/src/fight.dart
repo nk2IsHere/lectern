@@ -249,6 +249,7 @@ final class Fight {
       s.runtime.engine,
       player.name,
       player.scene.name,
+      s.animations,
     );
     for (final m in missing) {
       s.log('Free Combat: the game has no clip $m');
@@ -420,7 +421,10 @@ final class Fight {
         }
       }
     }
-    body.restored(s.runtime.engine, player.name);
+    body.restored(s.runtime.engine, player.name, s.animations);
+    for (final f in foes) {
+      f.restored(s);
+    }
     hands.restored(s);
     parts.again(s);
     effects.find(player);
@@ -445,7 +449,7 @@ final class Fight {
       a.placeWorld(px, y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
     final f = Foe(a, v, canStop: canStop, added: added);
-    foes.add(f..begin(s.runtime.engine, eyes));
+    foes.add(f..begin(s, eyes));
     veils.take(a);
     return true;
   }

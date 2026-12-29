@@ -12,6 +12,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
+import 'enemies.dart';
+
 /// The horde before the fortress of Ep105, played by a hand that goes to the
 /// nearest zombie and swings.
 void main() {
@@ -136,6 +138,7 @@ void main() {
       play(a);
     }
     final limits = fightOf(a)!.values.place.limits, from = a.clock;
+    final watch = EnemyWatch();
     GameSession? b;
     var taken = 0, left = 0, most = 0, dead = 0, crowded = 0, gone = 0;
     final atCamera = <GameAgent, int>{};
@@ -145,6 +148,7 @@ void main() {
       final f = fightOf(a);
       if (f == null) break;
       expect(body(a), (f.x, f.z));
+      watch.see(f, a.dt);
       // The places of the ground are half a metre apart.
       final inside = limits.holds(f.x, f.z) || limits.toSide(f.x, f.z) < 0.5;
       expect(inside, isTrue, reason: '${f.x} ${f.z}');
@@ -214,9 +218,13 @@ void main() {
     for (var i = 0; i < 180; i++) {
       play(a);
     }
+    // Everybody looked at Jesse all the time, and nobody keeps a clip of the
+    // fight.
+    expect(watch.longestOff, lessThan(0.4));
+    expect(layersOf(a), isEmpty);
     bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
     for (final s in a.scenes.active) {
-      expect(s.agents.where(isCopy), isEmpty);
+      expect(s.agents.where(isCopy).map((g) => g.name), isEmpty);
     }
     expect(errors, isEmpty);
   }, skip: skip);

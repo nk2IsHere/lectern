@@ -69,6 +69,18 @@ final class Gait {
   double get neck => clampDouble(-_offset - twist, -0.6, 0.6);
   double get _offset => wrapAngle(hips - trunk - lead);
 
+  /// The speeds from which on the steps forward and back have no part of the
+  /// stand, that of the slowest clip or less.
+  late final _whole = _slowest(false), _wholeBack = _slowest(true);
+
+  double _slowest(bool back) {
+    var least = 1.1;
+    for (final c in values.clips) {
+      if (c.back == back) least = math.min(least, c.at);
+    }
+    return least;
+  }
+
   /// Stands at once, looking along [yaw].
   void stand(double yaw) {
     trunk = yaw;
@@ -126,8 +138,9 @@ final class Gait {
     _pace += (to - _pace) * easeShare(dt, to > _pace ? 0.04 : 0.15);
     final stride = _spread(_pace);
     // A stand that counts in part makes the steps shorter by its share.
-    final least = wants > 0 ? clampDouble(wants / 1.1, 0, 0.9) : 0.0;
-    final want = _turning ? 0.7 : clampDouble(speed / 1.1, least, 1);
+    final whole = back > 0.5 ? _wholeBack : _whole;
+    final least = wants > 0 ? clampDouble(wants / whole, 0, 0.9) : 0.0;
+    final want = _turning ? 0.7 : clampDouble(speed / whole, least, 1);
     moving += clampDouble(want - moving, -dt / 0.2, dt / 0.15);
     final paced = _turning ? 1.5 * stride * moving : speed;
     phase +=

@@ -78,7 +78,7 @@ final class Hands {
   // alloc-cold: once per fight
   void start(GameSession s) {
     final p = fight.player, sk = _skeleton(s);
-    shield.arm.start(s.runtime.engine, sk, p.name, p.scene.name);
+    shield.arm.start(s.runtime.engine, sk, p.name, p.scene.name, s.animations);
     _measure(sk);
   }
 
@@ -91,7 +91,7 @@ final class Hands {
   // alloc-cold: once per restore
   void restored(GameSession s) {
     final sk = _skeleton(s);
-    shield.arm.measure(sk);
+    shield.arm.measure(sk, s.animations);
     _measure(sk);
   }
 

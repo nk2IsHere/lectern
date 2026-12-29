@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'body.dart' show letGo;
 import 'turn.dart';
 import 'values_hold.dart';
 
@@ -41,7 +42,14 @@ final class Arm {
   bool get isOn => _pose != null;
 
   // alloc-cold: once per fight
-  void start(ChoreEngine engine, SkeletonData? sk, String agent, String scene) {
+  void start(
+    ChoreEngine engine,
+    SkeletonData? sk,
+    String agent,
+    String scene,
+    List<Controller> runs,
+  ) {
+    _runs = runs;
     final c = Controller(length: 1, priority: _at, manualTime: true)..play();
     c.ownContribution = 0;
     _pose = JointPose(agent, c, joints: joints, scene: scene);
@@ -51,7 +59,8 @@ final class Arm {
 
   // alloc-cold: once per fight and restore
   /// Reads the arm at rest from the skeleton.
-  void measure(SkeletonData? sk) {
+  void measure(SkeletonData? sk, [List<Controller>? runs]) {
+    _runs = runs ?? _runs;
     final name = symbolOf(joints.first);
     for (final j in sk?.joints ?? const []) {
       if (j.name != name && j.name != joints.first) continue;
@@ -70,9 +79,12 @@ final class Arm {
 
   // alloc-cold: once per fight
   void stop(double seconds) {
-    _pose?.controller.fadeOut(seconds);
+    if (_pose case final p?) letGo(p.controller, seconds, _runs);
     _pose = null;
   }
+
+  /// The clips that the session runs, which take the pose at its end.
+  List<Controller> _runs = [];
 
   /// The weight of the pose over the clips.
   set weight(double w) => _pose?.controller.ownContribution = w;
