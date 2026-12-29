@@ -7,7 +7,6 @@
   # A wave comes `after` this many seconds or as this many enemies are `left`, from places that the player does not see.
   more:
     cs_failStrayFight1:   # two strays
-      - {left: 1, add: {CombatZombie_Enabled: 2}}
       - {left: 1, add: {CombatStray_Enabled: 1}}
     cs_failZombieFight:   # two zombies
       - {left: 0, add: {CombatZombie_Enabled: 3}}

@@ -151,7 +151,7 @@ enemies:
 difficulty:
   easy: {turns: 1, gap: 1, harm: 0.25, pause: 1.6, more: 0}
   normal: {turns: 2, gap: 0.5, harm: 0.5, pause: 1.2, more: 1}
-  hard: {turns: 3, gap: 0.3, harm: 1, pause: 0.7, more: 1.5}
+  hard: {turns: 3, gap: 0.3, harm: 0.5, pause: 0.7, more: 1.5}
 
 look:
   mouse: 180          # the turn for a way of the mouse over the whole width of the view
