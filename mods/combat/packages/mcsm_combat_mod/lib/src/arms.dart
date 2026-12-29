@@ -34,8 +34,9 @@ final class Arm {
   /// lower arm, and it can change before [lay].
   final hand = Turn();
 
-  /// Above the clips of the steps and below the chores of the game.
-  static const _at = -480;
+  /// Above the clips of the steps and the swings, so that a shield comes up while
+  /// the sword is still on its way back.
+  static const _at = 9900;
 
   bool get isOn => _pose != null;
 
@@ -133,10 +134,10 @@ final class ShieldArm {
   final grip = Turn();
   final _low = Turn(), _up = Turn(), _now = Turn(), _back = Turn();
 
-  /// The front of the mesh is its -z side.
+  /// The front of the mesh is its +z side, and its back of wood has the handle.
   static void _facing(Turn t, List<double> d) {
     final l = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    t.setFacing(-d[0] / l, -d[1] / l, -d[2] / l);
+    t.setFacing(d[0] / l, d[1] / l, d[2] / l);
   }
 
   void _fold(double raised) {
@@ -149,7 +150,7 @@ final class ShieldArm {
   /// Holds the shield, [raised] from 0 to 1. A blow on it pushes the arm back by
   /// [jolt], 0 to 1.
   void hold(double raised, Turn chest, {double jolt = 0}) {
-    _fold(raised - 0.35 * jolt * raised);
+    _fold(raised - 0.2 * jolt * raised);
     _now.setMix(_low, _up, raised);
     _back.set(-grip.x, -grip.y, -grip.z, grip.w);
     arm

@@ -30,7 +30,6 @@ final _health = symbolOfLua('Health - Current');
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
-    final notes = <String>[];
     String text(File? f) => f?.readAsStringSync() ?? '';
     final slice = session.slice.root;
     final names = SliceOverlays.of(slice).stackNames;
@@ -42,12 +41,13 @@ final class CombatState extends GameExtensionState implements FightTells {
     ];
     for (final n in names) {
       final f = mod.ownFile('fights/$n.yml');
-      if (f != null) places.addAll(FightValues.read(rules, text(f), notes));
-    }
-    for (final n in notes) {
-      session.log('ScriptError: Free Combat: fights: $n');
+      if (f != null) places.addAll(FightValues.read(rules, text(f), _notes));
     }
   }
+
+  /// The mistakes in the files of values, for the log. The session can take a
+  /// line from the first state of Lua on.
+  final _notes = <String>[];
 
   final GameSession session;
 
@@ -239,6 +239,10 @@ final class CombatState extends GameExtensionState implements FightTells {
   void bindLua(LuaContext ctx) {
     // A new Lua state starts without a fight.
     end();
+    for (final n in _notes) {
+      session.log('ScriptError: Free Combat: fights: $n');
+    }
+    _notes.clear();
     _hit = _attack = _reach = _more = _clear = null;
     final t = LuaTable();
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));

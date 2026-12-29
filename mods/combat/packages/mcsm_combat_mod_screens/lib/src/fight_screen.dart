@@ -31,6 +31,7 @@ final class FightFacts {
     this.warnings = const [],
     this.draws = const [],
     this.critical,
+    this.splinters,
     this.head = 0,
     this.trail = const [],
   });
@@ -54,6 +55,14 @@ final class FightFacts {
       final double age => (
         right: c.number('crit', 'right'),
         up: c.number('crit', 'up'),
+        age: age,
+      ),
+      _ => null,
+    },
+    splinters: switch (c.value('splinters', 'age')) {
+      final double age => (
+        right: c.number('splinters', 'right'),
+        up: c.number('splinters', 'up'),
         age: age,
       ),
       _ => null,
@@ -112,8 +121,9 @@ final class FightFacts {
   /// to it to the right and up and by the share of the last moment.
   final List<({double right, double up, double close})> draws;
 
-  /// The place of the last critical hit in the same shares and its age, or null.
-  final ({double right, double up, double age})? critical;
+  /// The places of the last critical hit and of the last hit on the shield in the
+  /// same shares and their ages, or null.
+  final ({double right, double up, double age})? critical, splinters;
 }
 
 /// The widget of the screen `fight`.
@@ -187,6 +197,7 @@ class FightPainter extends CustomPainter {
     _trail(canvas, w);
     _draws(canvas, w);
     _critical(canvas, w);
+    _splinters(canvas, w);
     _aim(canvas, w);
     _warnings(canvas, w);
     canvas.restore();
@@ -402,6 +413,34 @@ class FightPainter extends CustomPainter {
             p,
           );
       }
+    }
+  }
+
+  /// A few splinters of wood fly from a hit on the shield and fall.
+  void _splinters(Canvas canvas, double w) {
+    final at = facts.splinters, since = at?.age ?? 1;
+    if (at == null || since > 0.4) return;
+    final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
+    for (var i = 0; i < 6; i++) {
+      final a = i * 2.39996 + 0.7, fast = 190 + 150 * ((i * 0.618) % 1);
+      final p = Offset(
+        math.cos(a) * fast * since,
+        math.sin(a) * fast * 0.7 * since - 60 * since + 520 * since * since,
+      );
+      final turn = a + since * (i.isEven ? 11 : -14), long = 6.0 + i % 3 * 3;
+      final d = Offset(math.cos(turn), math.sin(turn)) * long;
+      canvas.drawLine(
+        m + p - d,
+        m + p + d,
+        Paint()
+          ..strokeWidth = 3.5
+          ..color = Color.fromRGBO(
+            i.isEven ? 134 : 98,
+            i.isEven ? 96 : 70,
+            i.isEven ? 56 : 40,
+            0.9 * (1 - since / 0.4),
+          ),
+      );
     }
   }
 

@@ -115,7 +115,7 @@ final class Hands {
     switch (name) {
       case 'shield':
         _shield = a;
-        g.rotate(0, 0, -_s.grip);
+        g.rotate(0, 0, _s.grip);
         a.setLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
       case 'bow':
         _bows.add(a);
@@ -185,6 +185,7 @@ final class Hands {
     f.body.stances[2].share = aims;
     _bend += (f.attack.bends - _bend) * easeShare(dt, 0.05);
     if (_bend < 1e-3) _bend = 0;
+    f.body.open = _s.open * raised;
     f.body.pitch = aims * clampDouble(f.follow.tilt, -0.7, 0.7) + _bend;
   }
 
@@ -287,6 +288,8 @@ final class Hands {
         ..setProduct(_chest, _turn);
       final t = raised;
       shield.hold(t * t * (3 - 2 * t), _chest, jolt: _jolt);
+      final g = shield.grip..rotate(0, 0, _s.grip - _s.gives * _jolt);
+      _shield?.placeLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
     }
     if (bowOut && _bows.isNotEmpty) _turnBow();
   }
@@ -308,6 +311,7 @@ final class Hands {
     _low.setFacing(k[0] / l, k[1] / l, k[2] / l);
     _to
       ..setFacing(0, -libm.sin(f.follow.tilt), flat)
+      ..setProduct(_to, _tilt)
       ..setMix(_low, _to, aims);
     _turn.setYaw(f.gait.trunk);
     _to.setProduct(_turn, _to);
@@ -331,7 +335,9 @@ final class Hands {
   }
 
   final _turn = Turn();
-  double get _jolt => sinceBlock > 0.3 ? 0 : 1 - sinceBlock / 0.3;
+  late final _tilt = Turn()
+    ..set(0, 0, libm.sin(_b.tilt / 2), libm.cos(_b.tilt / 2));
+  double get _jolt => sinceBlock > 0.25 ? 0 : 1 - sinceBlock / 0.25;
 
   /// Whether the shield stops a blow from the way [dx], [dz].
   bool stops(double dx, double dz) {
@@ -347,7 +353,7 @@ final class Hands {
     final wx = d < 1e-3 ? 0.0 : dx / d, wz = d < 1e-3 ? 0.0 : dz / d;
     blocks++;
     sinceBlock = 0;
-    f.tells.sound(_s.sound, 1);
+    f.impact.block(by, _s);
     // One without stamina cannot hold it.
     if (f.stamina.tired) {
       _down = _s.down;
@@ -355,7 +361,7 @@ final class Hands {
     }
     f.stamina.use(f.values.stamina.block);
     f.push.start(wx, wz, _s.back, 0.2, 0);
-    by?.repel(-wx, -wz, _s.push, _s.stop);
+    by?.repel(-wx, -wz, math.max(_s.push, _s.room - by.away), _s.stop);
   }
 
   // alloc-cold: once per snapshot

@@ -112,5 +112,5 @@ enemies:
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_move_zombieWalk}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
 
-# The view of the season's own cameras, as wide as those of Season Two. The game's fights have a long lens far behind.
-camera: {lens: 60}
+# The game's own camera of a fight has a long lens far behind Jesse and a blur for it.
+camera: {lens: 60, sharp: true}

@@ -61,12 +61,12 @@ void main() {
   });
 
   test('the part of the goal that is left', () {
-    final s = Stage(rules().place, 0, 4);
+    final s = Stage(rules().place, 4);
     expect(s.left, 1);
     s.dead = 3;
     expect(s.left, 0.25);
     s.dead = 5;
     expect(s.left, 0);
-    expect(Stage(rules().place, 0, 0).left, 0);
+    expect(Stage(rules().place, 0).left, 0);
   });
 }

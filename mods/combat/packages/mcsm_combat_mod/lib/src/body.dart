@@ -68,6 +68,10 @@ final class BodyLayers {
   /// The turn of the chest against the look in this frame.
   double chest = 0;
 
+  /// A turn of the chest to the left beside that of the clips, as with a raised
+  /// shield.
+  double open = 0;
+
   /// The turn by which the head looks ahead from a turned stand.
   double _headTurn = 0;
 
@@ -285,6 +289,8 @@ final class BodyLayers {
       hips += (to - hips) * _swingShare * stands;
       want += (to - want) * _swingShare;
     }
+    want += open;
+    _headTurn -= open;
     chest = want - g.neck;
     _nod
       ?..axisX = libm.cos(chest)

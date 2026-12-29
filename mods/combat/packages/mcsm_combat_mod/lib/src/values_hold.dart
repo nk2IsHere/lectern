@@ -1,4 +1,5 @@
 // The values of what the player holds beside the sword.
+import 'impact.dart' show SoundPick;
 import 'values.dart';
 
 /// A pose of an arm by directions that are seen from the look, to the left, up
@@ -28,8 +29,12 @@ final class ShieldValues {
       stop = v.number('stop', 0.6),
       back = v.number('back', 0.25),
       down = v.number('down', 2),
-      grip = v.number('grip', 0.33),
-      sound = v.text('sound'),
+      open = v.angle('open', 45),
+      grip = v.number('grip', -0.05),
+      room = v.number('room', 1.7),
+      hold = v.number('hold', 0.04),
+      gives = v.number('gives', 0.07),
+      sounds = SoundPick.list(v, 'sounds'),
       low = ArmValues(
         v.part('low'),
         const [0.35, -0.93, 0.1],
@@ -61,14 +66,21 @@ final class ShieldValues {
   /// of the player.
   final double push, stop, back;
 
+  /// The turn of the chest to the left that brings the shield beside the head.
+  final double open;
+
   /// The seconds without a shield after a hit on that of a tired player.
   final double down;
 
-  /// The way from the middle of the mesh to the hand.
+  /// The way of the mesh ahead from the hand.
   final double grip;
 
-  /// The sound event of a hit on it.
-  final String sound;
+  /// The least distance to which it pushes an enemy, the seconds for which a hit
+  /// on it holds the enemy still and the way by which it gives.
+  final double room, hold, gives;
+
+  /// The sounds of a hit on it, all at once.
+  final List<SoundPick> sounds;
   final ArmValues low, up;
 }
 
@@ -80,6 +92,8 @@ final class BowValues {
       aim = v.text('aim'),
       rest = v.numbers('rest', const [0.3, -0.6, 0.75]),
       turn = v.angle('turn', -30),
+      tilt = v.angle('tilt', 25),
+      closer = v.number('closer', 0.1),
       full = v.number('full', 1),
       least = v.number('least', 0.15),
       again = v.number('again', 0.3),
@@ -104,8 +118,12 @@ final class BowValues {
   /// The way that the bow points at rest, seen from the look.
   final List<double> rest;
 
-  /// The turn of the chest with the drawn bow beside that of its clip.
-  final double turn;
+  /// The turn of the chest with the drawn bow beside that of its clip, and the
+  /// tilt of the bow, whose upper end goes to the right.
+  final double turn, tilt;
+
+  /// The share by which the field of view gets smaller with the whole draw.
+  final double closer;
 
   /// The seconds of a full draw, the least draw that shoots and the seconds
   /// from a shot to the next draw.

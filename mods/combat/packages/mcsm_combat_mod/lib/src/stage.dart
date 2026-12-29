@@ -6,7 +6,6 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'place.dart';
 
-final _lens = symbolOfLua('Field of View');
 final _blur = symbolOfLua('Depth Of Field Enabled');
 
 /// A property of the camera's agent, 1 while a free fight runs. The look of the
@@ -15,14 +14,15 @@ final _free = symbolOfLua('Free Combat');
 
 /// The scene of a fight in the place of [values].
 final class Stage {
-  Stage(this.values, this.lens, this.goal);
+  Stage(this.values, this.goal, {this.sharp = false});
   final PlaceValues values;
 
   /// The enemies that have to die, or 0 where the game counts them.
   final int goal;
 
-  /// The game's field of view for the camera, or 0 for the camera's own one.
-  final double lens;
+  /// Whether the camera of the game goes without its blur, which is made for a
+  /// shot from far away.
+  final bool sharp;
 
   /// The chore of the place, and the one that is the clock of the game.
   Controller? _chore, _clock;
@@ -80,11 +80,7 @@ final class Stage {
     }
     final own = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..setLocal(_free, 'float', 1.0);
-    if (lens > 0) {
-      own
-        ..setLocal(_lens, 'float', lens)
-        ..setLocal(_blur, 'bool', false);
-    }
+    if (sharp) own.setLocal(_blur, 'bool', false);
     for (final a in player.scene.agents) {
       if (!values.hides.any(a.nameLower.startsWith)) continue;
       _away.add(a);
@@ -143,11 +139,7 @@ final class Stage {
     _chore = _clock = null;
     final own = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..remove(_free);
-    if (lens > 0) {
-      own
-        ..remove(_lens)
-        ..remove(_blur);
-    }
+    if (sharp) own.remove(_blur);
     for (var i = 0; i < _away.length; i++) {
       if (_shown[i] && _away[i].alive) s.setVisible(_away[i], true);
     }
