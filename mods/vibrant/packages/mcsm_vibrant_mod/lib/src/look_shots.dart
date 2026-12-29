@@ -1,8 +1,8 @@
 // The shots of a scene that have values of their own. A cutscene moves one
 // camera from place to place, so that a shot has no name in the game. It is
 // known by the place to which the camera cuts. A case of a scene holds for all
-// shots while one of some things is in it, or while the camera stands on some
-// ground.
+// shots while one of some things is in it, while the camera stands on some
+// ground or while the player fights in it with the mod Free Combat.
 import 'dart:math' as math;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -43,9 +43,9 @@ class ShotStart {
   static double _short(double v) => (v * 100).roundToDouble() / 100;
 }
 
-/// When a case of a scene holds. With both, both must be true.
+/// When a case of a scene holds. With more than one condition, all must be true.
 class LookCase {
-  const LookCase(this.names, this.within);
+  const LookCase(this.names, this.within, {this.fight = false});
 
   /// The patterns of the names of agents, of which one must be visible, or
   /// null for a case without them.
@@ -54,6 +54,13 @@ class LookCase {
   /// The ground on which the camera must stand, its least and its greatest x
   /// and z, or null for a case without it.
   final ({double x0, double z0, double x1, double z1})? within;
+
+  /// Whether the case holds in a free fight alone.
+  final bool fight;
+
+  /// The property of the camera's agent that is 1 while a free fight runs
+  /// (the mod Free Combat, stage.dart).
+  static const fightKey = 'Free Combat';
 
   /// Reads the case from the entry [own], or null for an entry of another kind.
   static LookCase? of(Object? own) {
@@ -74,11 +81,20 @@ class LookCase {
       ),
       _ => null,
     };
-    return names == null && within == null ? null : LookCase(names, within);
+    final fight = own['fight'] == true;
+    return names == null && within == null && !fight
+        ? null
+        : LookCase(names, within, fight: fight);
   }
 
-  /// Whether the case holds with [agents] and the camera at [at], `x y z`.
-  bool holds(Iterable<SceneAgent> agents, List<double>? at) {
+  /// Whether the case holds with [agents], the camera at [at], `x y z`, and a
+  /// free [fight].
+  bool holds(
+    Iterable<SceneAgent> agents,
+    List<double>? at, {
+    bool fight = false,
+  }) {
+    if (this.fight && !fight) return false;
     if (within case final w?) {
       if (at == null || at[0] < w.x0 || at[0] > w.x1) return false;
       if (at[2] < w.z0 || at[2] > w.z1) return false;
@@ -104,15 +120,16 @@ abstract final class LookShots {
   static String? shown;
 
   // alloc-cold: once per cut of a scene with cases
-  /// Returns the first of [cases] that holds with [agents] and the camera at
-  /// [at], or null.
+  /// Returns the first of [cases] that holds with [agents], the camera at [at]
+  /// and a free [fight], or null.
   static String? caseOf(
     Map<String, LookCase> cases,
     Iterable<SceneAgent> agents,
-    List<double>? at,
-  ) {
+    List<double>? at, {
+    bool fight = false,
+  }) {
     for (final MapEntry(:key, :value) in cases.entries) {
-      if (value.holds(agents, at)) return key;
+      if (value.holds(agents, at, fight: fight)) return key;
     }
     return null;
   }

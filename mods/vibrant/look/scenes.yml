@@ -3,7 +3,7 @@
 # light is baked into the textures, else the values of moods/default.yml alone. A recap takes the values of the place
 # that it shows with {like: adv_sorenValley}.
 # An entry adv_x/name with `while` is a case of the scene. Its values go over the scene's from the next cut on while an
-# agent with one of those names is visible.
+# agent with one of those names is visible. With `fight: true` it is a case for the time of a fight with Free Combat.
 # A scene is lit as the environment that it is. Its place, its hour and what the story feels like choose one strong
 # light, a shade in the colour of the place and air that glows at its sources. Of the original it keeps the one colour
 # that people know it for. The comment above an entry names the place.
