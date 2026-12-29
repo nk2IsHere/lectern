@@ -78,25 +78,22 @@ void main() {
       ..set('fight', 'bar', 'left', 0.5)
       ..set('fight', 'bar', 'spent', 0.5);
     final assets = UiAssets.empty();
-    // The screen is built anew in each frame of a fight.
-    Future<FightPainter> frame() async {
-      await tester.pumpWidget(
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: UiTheme(
-            kit: UiKit(assets),
-            child: FightScreen(
-              UiScreenContext(model.screens['fight']!, (_) {}),
-            ),
-          ),
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: UiTheme(
+          kit: UiKit(assets),
+          child: FightScreen(UiScreenContext(model.screens['fight']!, (_) {})),
         ),
-      );
-      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
-      return paint.painter! as FightPainter;
-    }
-
-    expect((await frame()).ownBar, isFalse);
-    expect((await frame()).ownBar, isTrue);
+      ),
+    );
+    FightPainter painter() =>
+        tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
+            as FightPainter;
+    expect(painter().ownBar, isFalse);
+    // The values of the fight stay the same meanwhile.
+    await tester.pump();
+    expect(painter().ownBar, isTrue);
   });
 
   test('a warning is a pale thin arc on the side of the attack', () async {

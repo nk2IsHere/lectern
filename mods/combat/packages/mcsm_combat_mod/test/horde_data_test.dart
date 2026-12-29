@@ -137,7 +137,9 @@ void main() {
     }
     final limits = fightOf(a)!.values.place.limits, from = a.clock;
     GameSession? b;
-    var taken = 0, left = 0, most = 0, dead = 0, crowded = 0;
+    var taken = 0, left = 0, most = 0, dead = 0, crowded = 0, gone = 0;
+    final atCamera = <GameAgent, int>{};
+    final kAlpha = symbolOfLua('Render Constant Alpha');
     while (fightOf(a) != null && a.clock < from + 180) {
       play(a);
       final f = fightOf(a);
@@ -160,6 +162,20 @@ void main() {
         }
       }
       dead = f.stage.dead;
+      // Who stands at the camera goes out of the frame.
+      final sn = math.sin(f.follow.yaw), cs = math.cos(f.follow.yaw);
+      for (final o in alive) {
+        final dx = o.x - f.follow.x, dz = o.z - f.follow.z;
+        final ahead = dx * sn + dz * cs, aside = (dx * cs - dz * sn).abs();
+        final long = ahead > 0 && ahead < 1.4 && aside < 0.7
+            ? (atCamera[o.agent] ?? 0) + 1
+            : 0;
+        atCamera[o.agent] = long;
+        if (long < 9) continue;
+        gone++;
+        final p = a.runtime.agentTransientSet(o.agent.name);
+        expect(p.get(kAlpha)?.value, 0, reason: o.agent.name);
+      }
       // As the crowd is around the player, and past the clock of the game.
       final at = a.clock - from;
       if (taken == 0 && at > 8 || taken == 1 && at > 22.5) {
@@ -177,6 +193,7 @@ void main() {
     // The last swing can kill three.
     expect(dead, inInclusiveRange(48, 52));
     expect(crowded, lessThan(60));
+    expect(gone, greaterThan(0));
     expect(a.clock - from, inInclusiveRange(22, 180));
     // The next scene of the story, with the friends that the fight hid.
     for (var i = 0; i < 60; i++) {

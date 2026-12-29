@@ -134,24 +134,29 @@ class FightScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final facts = FightFacts.of(this.context);
-    return CustomPaint(
-      size: Size.infinite,
-      painter: FightPainter(
-        facts,
-        bar: facts.bar == null
-            ? const []
-            : _textures(UiTheme.of(context).assets),
-        ownBar: _lacks[UiTheme.of(context).assets] ?? false,
+    final assets = UiTheme.of(context).assets;
+    return ValueListenableBuilder(
+      valueListenable: _loaded,
+      builder: (_, _, _) => CustomPaint(
+        size: Size.infinite,
+        painter: FightPainter(
+          facts,
+          bar: facts.bar == null ? const [] : _textures(assets),
+          ownBar: _lacks[assets] ?? false,
+        ),
       ),
     );
   }
+
+  /// Counts the textures of the bar that came. The screen is built again only as
+  /// a value of the fight changes, and a player who waits changes none.
+  static final _loaded = ValueNotifier(0);
 
   /// True for a look that does not have a texture of the bar, as that of a
   /// player who has no Season Two.
   static final _lacks = Expando<bool>();
 
-  /// The textures of the bar that are there by now. The screen is built again in
-  /// each frame of a fight, and one that is on its way comes with a later one.
+  /// The textures of the bar that are there by now.
   static List<ui.Image?> _textures(UiAssets assets) => [
     for (final t in barTextures) _texture(assets, t),
   ];
@@ -161,6 +166,7 @@ class FightScreen extends StatelessWidget {
     if (image == null && _lacks[assets] == null) {
       assets.loadImage(name).then((i) {
         if (i == null) _lacks[assets] = true;
+        _loaded.value++;
       });
     }
     return image;
