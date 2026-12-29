@@ -185,6 +185,15 @@ final class Impact {
   /// An enemy lets one hear [voices] with the loudness [part].
   void says(List<SoundPick> voices, double part) => _play(voices, part, 0);
 
+  // alloc-cold: once per hit on an armour
+  /// The blade bounced off the armour of [o] with the [sounds].
+  void bounces(Foe o, List<SoundPick> sounds) {
+    held = o.held = 0.05;
+    _way = -values.push;
+    _since = 0;
+    _play(sounds, 1, 0);
+  }
+
   // alloc-cold: once per parry
   /// The guard of the parry [k] met the blow of [by] or an arrow.
   void parry(Foe? by, ParryValues k) {

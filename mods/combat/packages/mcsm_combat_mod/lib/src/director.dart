@@ -47,7 +47,8 @@ final class Director {
     }
     _bump();
     if (fight.stage.isOver) return;
-    _give();
+    // Nobody begins a blow at one who lies there.
+    if (!fight.thrown.isSafe) _give();
     _pretend(dt);
   }
 

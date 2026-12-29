@@ -27,7 +27,8 @@
   hints: {fights: [cs_failFightHorde], names: [guard, parry]}
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
-  enemies: {ZombieSpawn: {harm: 1}, CreeperSpawn: {harm: 1}}
+  # The smoke of a blast at night.
+  enemies: {ZombieSpawn: {harm: 1}, CreeperSpawn: {harm: 1, bomb: {blast: {soot: [0.24, 0.2, 0.17]}}}}
   impact:
     blade:
       diamond:
@@ -49,7 +50,10 @@
       - {after: 0, add: {ZombieSpawn: 10}}
       - {left: 26, add: {ZombieSpawn: 36}}
   # Creepers in the crowd, from this many seconds on and every so many seconds.
-  guests: {CreeperSpawn: {from: 14, every: 13, most: 1, health: 5}}
+  guests:
+    CreeperSpawn: {from: 14, every: 13, most: 1, health: 5}
+    ArmouredZombie: {from: 5, every: 16, most: 2, health: 4}
+    SmallZombie: {from: 24, every: 12, most: 2, health: 2}
   difficulty: {easy: {more: 0.5}, normal: {harm: 0.4}}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.

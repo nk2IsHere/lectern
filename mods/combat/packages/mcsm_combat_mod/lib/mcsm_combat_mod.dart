@@ -5,6 +5,7 @@
 library;
 
 export 'src/arc.dart';
+export 'src/armour.dart';
 export 'src/arms.dart';
 export 'src/arrows.dart';
 export 'src/attack.dart';
@@ -51,6 +52,7 @@ export 'src/stage.dart';
 export 'src/stamina.dart';
 export 'src/sweep.dart';
 export 'src/sword.dart';
+export 'src/thrown.dart';
 export 'src/turn.dart';
 export 'src/values.dart';
 export 'src/values_fight.dart';

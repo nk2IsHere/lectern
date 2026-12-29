@@ -49,7 +49,9 @@ final class EnemyWatch {
     }
     turns = math.max(turns, given);
     hidden = math.max(hidden, outside);
-    _ignored = before > 0 && !served ? _ignored + dt : 0;
+    // Nobody strikes at a player who lies there.
+    final waits = before > 0 && !served && !f.thrown.isSafe;
+    _ignored = waits ? _ignored + dt : 0;
     longestIgnored = math.max(longestIgnored, _ignored);
     for (final o in f.foes) {
       if (!o.alive) continue;

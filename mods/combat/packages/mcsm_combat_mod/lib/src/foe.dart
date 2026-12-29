@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller, symbolOf;
+import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -11,6 +11,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arc.dart';
+import 'armour.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
 import 'crowd.dart';
@@ -146,6 +147,11 @@ final class Foe {
   late final Fuse? fuse = values.manner == Manner.blast
       ? Fuse(values.bomb)
       : null;
+
+  /// The armour of one that wears it.
+  late final Armour? armour = values.armour.isEmpty
+      ? null
+      : Armour(values.armour);
 
   /// Whether it gets turns to attack.
   bool get attacks => values.manner != Manner.blast;
@@ -479,8 +485,9 @@ final class Foe {
   double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
-    final k = values;
+    final k = values, had = striking;
     striking += dt * (striking < k.strike ? _windRate : k.rate);
+    if (k.leaps > 0 && had < k.waits && striking >= k.waits) feet.jump(k.leaps);
     if (striking >= k.strike) _attack?.timeScale = k.rate;
     if (striking < k.strikeEnd && k.manner == Manner.press) {
       // It comes on with the blow, straight ahead from the time on at which it
@@ -488,7 +495,7 @@ final class Foe {
       final on = striking < k.follow;
       final sx = on ? (v.x - x) / away : libm.sin(_yaw);
       final sz = on ? (v.z - z) / away : libm.cos(_yaw);
-      if (away > k.near) {
+      if (away > k.near && striking >= k.waits) {
         _toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
       }
       if (!_reached && _reaches(v)) reaches = _reached = true;
@@ -516,21 +523,8 @@ final class Foe {
     final file = agent.data.skeleton;
     final sk = file == null ? null : s.slice.skeleton(file);
     if (sk == null) return const [];
-    String? named(String n) {
-      for (final j in sk.joints) {
-        if (j.name == n || j.name == symbolOf(n)) return j.name;
-      }
-      return null;
-    }
-
     _rest = sk.joints.first.rest.translation.y;
-    return [
-      sk.joints.first.name,
-      if (values.arm.isNotEmpty) ...[
-        ?named(values.arm.first),
-        ?named(values.arm.last),
-      ],
-    ];
+    return armJoints(sk, values.arm);
   }
 
   /// The height of the hips at rest.
@@ -546,9 +540,9 @@ final class Foe {
       if (w.jointLocal(agent.name, names[i + 1], into: _joint) == null) return;
       // The agent stands upright, thus only its turn counts.
       final sn = 2 * a[4] * a[6], cs = 1 - 2 * a[4] * a[4];
-      final jx = m[12], jz = m[14];
+      final size = values.size, jx = m[12] * size, jz = m[14] * size;
       final gx = a[0] + jx * cs + jz * sn, gz = a[2] - jx * sn + jz * cs;
-      final gy = a[1] + m[13];
+      final gy = a[1] + m[13] * size;
       if (i == 0) {
         px = gx;
         py = gy;
@@ -579,7 +573,10 @@ final class Foe {
   void _press(double dt, FoeView v) {
     final k = values;
     if (turn) {
-      if (away <= k.begin) {
+      if (k.leaps > 0 && away < k.from && turnTime < 0.8) {
+        // It needs some room for its leap.
+        _toward((x - v.x) / away, (z - v.z) / away, k.steps.walk);
+      } else if (away <= k.begin) {
         _begin(v);
       } else {
         _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1));
@@ -872,7 +869,8 @@ final class Foe {
       final w = s.runtime.world;
       if (w.jointLocal(agent.name, names.first, into: _joint) != null) {
         // The pose of this frame comes later and goes on from the last one.
-        final now = _joint.storage[13] - _rest, next = 2 * now - _rise;
+        final now = (_joint.storage[13] - _rest) * values.size;
+        final next = 2 * now - _rise;
         _rise = now;
         final up = math.max(0.0, next), over = up + push.height;
         if (!_blown) {
@@ -906,9 +904,8 @@ final class Foe {
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..uint(row)
       ..doubles([aside, _pace, _off, _offAside, _rise, opened, _windRate])
-      ..f64(_blownFrom)
       ..boolean(_blown)
-      ..doubles([..._wrote])
+      ..doubles([..._wrote, _blownFrom])
       ..boolean(alive)
       ..boolean(turn)
       ..boolean(_moves)
@@ -923,6 +920,7 @@ final class Foe {
     _arm.snapWrite(w);
     pretence.snapWrite(w);
     fuse?.snapWrite(w);
+    armour?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -968,9 +966,10 @@ final class Foe {
     _rise = own[4];
     opened = own[5];
     _windRate = own[6];
-    _blownFrom = r.f64();
     _blown = r.boolean();
-    _wrote.setAll(0, r.doubles());
+    final to = r.doubles();
+    _wrote.setRange(0, 7, to);
+    _blownFrom = to[7];
     alive = r.boolean();
     turn = r.boolean();
     _moves = r.boolean();
@@ -985,6 +984,7 @@ final class Foe {
     _arm.snapRead(r);
     pretence.snapRead(r);
     fuse?.snapRead(r);
+    armour?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

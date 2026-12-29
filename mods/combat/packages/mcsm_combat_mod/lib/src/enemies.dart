@@ -63,6 +63,11 @@ final class Enemies {
       a.placeWorld(px, f.y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
     all.add(Foe(a, v, canStop: canStop, added: added)..begin(s, view));
+    if (v.size != 1) {
+      s.runtime
+          .agentTransientSet(a.name, entry: a.data)
+          .setLocal(_size, 'float', v.size);
+    }
     f.veils.take(a);
     return true;
   }
@@ -153,7 +158,10 @@ final class Enemies {
       o
         ..update(dt, view)
         ..write();
-      if (o.begins) f.tells.attacks(o);
+      if (o.begins) {
+        f.tells.attacks(o);
+        f.hints.asks(o.values.hint, f.did);
+      }
       if (o.fuse case final u?) _burns(s, o, u);
       if (o.reaches) _reached(o);
     }
@@ -190,7 +198,15 @@ final class Enemies {
     if (!u.bursts) return;
     burst(fight, o);
     final k = o.values.bomb;
-    fight.blasts.start(s, k.blast, o.x, o.y, o.z, s.scenes.findAgent(k.at));
+    fight.blasts.start(
+      s,
+      k.blast,
+      o.x,
+      o.y,
+      o.z,
+      s.scenes.findAgent(k.at),
+      close: o.away < fight.values.thrown.staggers,
+    );
   }
 
   // alloc-cold: once per act
@@ -204,7 +220,7 @@ final class Enemies {
   /// The blow of [o] got to the player or to the guard.
   void _reached(Foe o) {
     final f = fight, hands = f.hands;
-    if (f.dodge.isSafe) return;
+    if (f.isSafe) return;
     final dx = o.x - f.x, dz = o.z - f.z;
     if (f.parry.stops(dx, dz)) return f.parry.meets(o, -dx, -dz);
     hands.stops(dx, dz) ? hands.block(o, -dx, -dz) : f.tells.reached(o);

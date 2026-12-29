@@ -168,7 +168,7 @@ final class Arrows {
       if (!_line.touches(f.x, f.y, f.z, Foe.playerBody + wide, 1.85)) {
         return false;
       }
-      if (f.dodge.isSafe) return false;
+      if (f.isSafe) return false;
       if (f.parry.stops(-a.vx, -a.vz)) {
         f.parry.meets(null, a.vx, a.vz);
         _sendBack(a, foe);
@@ -203,6 +203,10 @@ final class Arrows {
   // alloc-cold: once per hit
   void _hit(Arrow a, Foe o) {
     final f = fight, flat = math.sqrt(a.vx * a.vx + a.vz * a.vz);
+    if (o.armour case final k? when k.isWhole) {
+      f.attack.bounces(o, k.values);
+      return _bounce(a);
+    }
     _park(a);
     if (o.noHarm > 0) return;
     f.tells.sound(f.values.arrows.hits, 1);

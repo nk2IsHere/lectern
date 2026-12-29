@@ -8,6 +8,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'armour.dart' show ArmourValues;
 import 'dice.dart';
 import 'fight.dart';
 import 'gait.dart' show wrapAngle;
@@ -25,7 +26,11 @@ final class BlastValues {
       whole = v.number('whole', 3),
       white = v.numbers('white', const [1, 0.93, 0.78]),
       fire = v.numbers('fire', const [1, 0.5, 0.16]),
-      smoke = v.number('smoke', 3),
+      burns = v.number('burns', 3),
+      soot = v.numbers('soot', const [0.5, 0.45, 0.4]),
+      dense = v.number('dense', 0.55),
+      clears = v.number('clears', 0.7),
+      poofs = v.text('poofs').toLowerCase(),
       camera = v.number('camera', 0.5),
       far = v.number('far', 14),
       earth = v.text('earth'),
@@ -33,7 +38,8 @@ final class BlastValues {
       size = v.numbers('size', const [0.17, 0.32]),
       up = v.numbers('up', const [4.5, 8]),
       out = v.numbers('out', const [1.4, 4.4]),
-      stay = v.number('stay', 3) {
+      stay = v.number('stay', 3),
+      past = v.number('past', 8).round() {
     v.check();
   }
 
@@ -47,8 +53,19 @@ final class BlastValues {
   /// The colours of the two, red, green and blue.
   final List<double> white, fire;
 
-  /// The factor of the number of puffs of the game's effect.
-  final double smoke;
+  /// The factor of the number of puffs that burn in the game's effect.
+  final double burns;
+
+  /// The colour of the smoke after the fire, how dense it is then and the seconds
+  /// from the blast until it is gone. The smoke has no light of the scene, thus
+  /// a place at night has a darker one.
+  final List<double> soot;
+  final double dense, clears;
+
+  /// The beginning of the names of the emitters from which the bodies go up in
+  /// smoke. Many at once are a white wall, and they have the colour of the soot
+  /// after a blast.
+  final String poofs;
 
   /// The way of the camera from a blast right beside the player, and the distance
   /// at which the camera does not move any more.
@@ -63,6 +80,10 @@ final class BlastValues {
   /// the ground, and the seconds for which they stay.
   final List<double> size, up, out;
   final double stay;
+
+  /// The number of small pieces that fly past the camera from a blast near the
+  /// player.
+  final int past;
 }
 
 /// The keys of a light in each season.
@@ -83,8 +104,12 @@ final _lamp = symbolOfLua('Light Look Lamp');
 final _groups = symbolOfLua('Light Groups');
 final _lit = symbolOfLua('Render Lighting Groups');
 final _size = symbolOfLua('Render Global Scale');
+final _colourOf = symbolOfLua('Render Diffuse Color');
 final _tint = symbolOfLua('Emitter - Global Tint');
 final _rate = symbolOfLua('Emitter - Spawn Rate');
+final _alpha = symbolOfLua('Emitter - Global Alpha');
+final _lives = symbolOfLua('Emitter - PP Lifespan Max');
+final _livesLeast = symbolOfLua('Emitter - PP Lifespan Min');
 
 /// The light of one blast.
 final class _Light {
@@ -98,8 +123,11 @@ final class _Light {
 /// A piece of the ground. Its whole way is known as it starts: a flight and two
 /// bounces to its place, where it lies on a face.
 final class _Piece {
-  _Piece(this.agent);
+  _Piece(this.agent, {this.isShard = false});
   final GameAgent agent;
+
+  /// Whether it is a piece of an armour.
+  final bool isShard;
   double since = -1;
 
   /// Its size, the place of its start, the way over the ground, the way of its
@@ -118,8 +146,9 @@ final class Blasts {
   final Dice _dice;
   final _shines = <_Light>[], _pieces = <_Piece>[];
 
-  /// The emitters of the smoke, and the seconds since they burn, or -1.
-  final _smoke = <GameAgent>[];
+  /// The emitters of the smoke, those of the bodies, and the seconds since they
+  /// burn, or -1.
+  final _smoke = <GameAgent>[], _poofs = <GameAgent>[];
   double _burns = -1;
 
   /// The values of the last blast.
@@ -137,7 +166,13 @@ final class Blasts {
   static List<(String, String)> things(BlastValues k) => [
     for (var i = 0; i < _most; i++) ('light', ''),
     if (k.earth.isNotEmpty)
-      for (var i = 0; i < _most * k.count; i++) ('earth', k.earth),
+      for (var i = 0; i < _most * k.count + k.past; i++) ('earth', k.earth),
+  ];
+
+  // alloc-cold: once per fight
+  /// The same for the pieces of the armour [k].
+  static List<(String, String)> shards(ArmourValues k) => [
+    for (var i = 0; i < k.pieces.count; i++) ('shard', k.pieces.earth),
   ];
 
   // alloc-cold: once per thing and fight
@@ -147,8 +182,8 @@ final class Blasts {
       case 'light':
         _shines.add(_Light(a));
         _joinGroups(s, a);
-      case 'earth':
-        _pieces.add(_Piece(a));
+      case 'earth' || 'shard':
+        _pieces.add(_Piece(a, isShard: name == 'shard'));
         _lightAs(s, a);
         show(s, a, false);
       default:
@@ -198,15 +233,16 @@ final class Blasts {
 
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
-  /// the agent [at].
+  /// the agent [at]. Of a [close] one some earth flies past the camera.
   void start(
     GameSession s,
     BlastValues k,
     double x,
     double y,
     double z,
-    GameAgent? at,
-  ) {
+    GameAgent? at, {
+    required bool close,
+  }) {
     _now = k;
     _Light? light;
     for (final l in _shines) {
@@ -219,22 +255,92 @@ final class Blasts {
         ..agent.placeWorld(x, y + 1.1, z, 0, 0, 0, 1);
     }
     _burns = 0;
-    _smoke.clear();
+    _clear(s);
     if (at != null) _emittersOf(s, at);
     for (final a in _smoke) {
-      final rate = s.propsOf(a).get(_rate)?.value;
-      if (rate is! num) continue;
-      s.runtime
-          .agentTransientSet(a.name, entry: a.data)
-          .setLocal(_rate, 'float', rate * k.smoke);
+      final had = s.propsOf(a);
+      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
+      final rate = had.get(_rate)?.value, lives = had.get(_lives)?.value;
+      if (rate is! num || lives is! num) continue;
+      // The puffs of the fire are gone soon. The others would stand there for
+      // seconds.
+      if (lives < 0.6) {
+        p.setLocal(_rate, 'float', rate * k.burns);
+        continue;
+      }
+      p
+        ..setLocal(_livesLeast, 'float', k.clears * 0.7)
+        ..setLocal(_lives, 'float', k.clears);
     }
-    var left = k.count;
+    if (k.poofs.isNotEmpty) {
+      for (final a in fight.player.scene.agents) {
+        if (a.nameLower.startsWith(k.poofs)) _poofs.add(a);
+      }
+    }
+    final past = close ? k.past : 0;
+    var left = k.count + past;
     for (final p in _pieces) {
       if (left == 0) break;
       if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
+      if (p.isShard) continue;
       left--;
-      _fly(s, p, k, x, y, z, left);
+      left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
     }
+  }
+
+  // alloc-cold: once per armour
+  /// Lets the armour [k] break into pieces at [x], [y], [z].
+  void shatter(GameSession s, ArmourValues k, double x, double y, double z) {
+    _now ??= k.pieces;
+    var i = 0;
+    for (final p in _pieces) {
+      if (!p.isShard || !p.agent.alive) continue;
+      s.runtime.agentTransientSet(p.agent.name, entry: p.agent.data).setLocal(
+        _colourOf,
+        'Color',
+        [...k.tint, 1.0],
+      );
+      _fly(s, p, k.pieces, x, y, z, i++, from: 1.1);
+    }
+  }
+
+  // alloc-cold: some times per blast
+  /// Lets the small piece [p] fly from the blast past the camera and to the
+  /// ground behind it.
+  void _pass(GameSession s, _Piece p, double x, double y, double z) {
+    final d = _dice, w = p.way, c = fight.follow;
+    final cx = c.x - x, cz = c.z - z;
+    final way = math.max(0.5, math.sqrt(cx * cx + cz * cz));
+    final side = d.between(0.25, 0.9) * (d.roll() < 0.5 ? -1 : 1);
+    final gx = cx + cz / way * side, gz = cz - cx / way * side;
+    // It is at the lens after this time, and lands somewhat later.
+    final t = way / d.between(13, 18), high = c.y + d.between(-0.6, 0.35);
+    final up = (high - y - 0.4) / t + _gravity * t / 2;
+    final ends =
+        (up + math.sqrt(math.max(0, up * up + 2 * _gravity * 0.4))) / _gravity;
+    p
+      ..since = 0
+      ..stay = ends + 0.3
+      ..size = d.between(0.05, 0.11)
+      ..x = x
+      ..z = z
+      ..dx = gx * ends / t / _along[1]
+      ..dz = gz * ends / t / _along[1]
+      ..heading = libm.atan2(gx, gz);
+    w
+      ..[0] = 0
+      ..[1] = y + 0.4
+      ..[2] = 0
+      ..[3] = up;
+    for (var n = 1; n < 4; n++) {
+      w
+        ..[4 * n] = ends + 0.1 * (n - 1)
+        ..[4 * n + 1] = y + p.size / 2
+        ..[4 * n + 2] = 12
+        ..[4 * n + 3] = 0;
+    }
+    show(s, p.agent, true);
+    _scale(s, p.agent, p.size);
   }
 
   // alloc-cold: once per blast
@@ -254,8 +360,9 @@ final class Blasts {
     double x,
     double y,
     double z,
-    int i,
-  ) {
+    int i, {
+    double from = 0.3,
+  }) {
     final d = _dice, w = p.way, a = p.agent;
     final to = 2 * math.pi * (i + d.between(-0.4, 0.4)) / k.count;
     final far = d.between(k.out[0], k.out[1]);
@@ -273,7 +380,7 @@ final class Blasts {
     final quarters = 3 + (d.roll() * 4).floor();
     w
       ..[0] = 0
-      ..[1] = y + 0.3
+      ..[1] = y + from
       ..[2] = 0
       ..[3] = d.between(k.up[0], k.up[1]);
     for (var n = 1; n < 4; n++) {
@@ -324,7 +431,7 @@ final class Blasts {
     if (_burns >= 0) {
       some = true;
       _colour(s, k);
-      _burns = _burns > _fire ? -1 : _burns + dt;
+      _burns = _burns > _over ? -1 : _burns + dt;
     }
     for (var i = 0; i < _pieces.length; i++) {
       final p = _pieces[i];
@@ -356,26 +463,53 @@ final class Blasts {
     if (identical(own, _lights.first)) p.setLocal(_whole, 'float', k.whole);
   }
 
-  /// The seconds in which the smoke loses the colour of the fire.
-  static const _fire = 0.45;
+  /// The seconds in which the smoke has the colour of the fire, those until it
+  /// is soot and those for which the bodies go up in smoke.
+  static const _fire = 0.2, _sooty = 0.4, _over = 2.6;
 
-  /// Gives the smoke the colour of the fire, which it loses.
+  /// Gives the smoke the colour of the fire, then that of soot, and lets it go.
   void _colour(GameSession s, BlastValues k) {
-    final t = clampDouble(_burns / _fire, 0, 1), c = k.fire;
+    if (_burns > _over) return _clear(s);
+    final t = clampDouble((_burns - _fire) / (_sooty - _fire), 0, 1);
+    final c = k.fire, d = k.soot;
+    double part(int i) => 1.6 * c[i] + (d[i] - 1.6 * c[i]) * t;
+    final left = (k.clears - _burns) / math.max(0.01, k.clears - _fire);
+    final dense = _burns < _fire
+        ? 1.0
+        : k.dense * math.sqrt(clampDouble(left, 0, 1));
     for (var i = 0; i < _smoke.length; i++) {
       final a = _smoke[i];
       if (!a.alive) continue;
       // alloc: the frames in which a blast burns
-      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-      if (_burns > _fire) {
-        p
-          ..remove(_tint)
-          ..remove(_rate);
-        continue;
-      }
-      double part(double v) => 1.6 * v + (1 - 1.6 * v) * t;
-      p.setLocal(_tint, 'Color', [part(c[0]), part(c[1]), part(c[2]), 1.0]);
+      s.runtime.agentTransientSet(a.name, entry: a.data)
+        ..setLocal(_tint, 'Color', [part(0), part(1), part(2), 1.0])
+        ..setLocal(_alpha, 'float', dense);
     }
+    if (_burns > 0) return;
+    for (var i = 0; i < _poofs.length; i++) {
+      final a = _poofs[i];
+      if (!a.alive) continue;
+      // alloc: once per blast
+      s.runtime.agentTransientSet(a.name, entry: a.data)
+        ..setLocal(_tint, 'Color', [d[0], d[1], d[2], 1.0])
+        ..setLocal(_alpha, 'float', k.dense)
+        ..setLocal(_livesLeast, 'float', 0.4)
+        ..setLocal(_lives, 'float', 0.8);
+    }
+  }
+
+  // alloc-cold: once per blast
+  /// Gives the emitters back what is their own.
+  void _clear(GameSession s) {
+    for (final a in [..._smoke, ..._poofs]) {
+      if (!a.alive) continue;
+      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
+      for (final key in [_tint, _alpha, _rate, _lives, _livesLeast]) {
+        p.remove(key);
+      }
+    }
+    _smoke.clear();
+    _poofs.clear();
   }
 
   /// Moves the piece [p], which turns forward on its way.
@@ -425,13 +559,9 @@ final class Blasts {
   // alloc-cold: once per fight
   /// Takes the colours back. The scripts take their things away.
   void end(GameSession s) {
-    if (_burns >= 0 && _now != null) {
-      _burns = _fire + 1;
-      _colour(s, _now!);
-    }
+    _clear(s);
     _shines.clear();
     _pieces.clear();
-    _smoke.clear();
     _burns = -1;
     _now = null;
   }
@@ -447,10 +577,12 @@ final class Blasts {
       ..list(_pieces, (p) {
         w
           ..ref(p.agent)
+          ..boolean(p.isShard)
           ..doubles([p.since, p.size, p.x, p.z, p.dx, p.dz, p.heading, p.stay])
           ..doubles(p.way);
       })
       ..list(_smoke, w.ref)
+      ..list(_poofs, w.ref)
       ..f64(_burns)
       ..str(_kindOf(_now));
   }
@@ -470,7 +602,8 @@ final class Blasts {
     r
       ..listInto(_shines, () => _Light(r.ref<GameAgent>())..since = r.f64())
       ..listInto(_pieces, () {
-        final p = _Piece(r.ref<GameAgent>()), d = r.doubles();
+        final p = _Piece(r.ref<GameAgent>(), isShard: r.boolean());
+        final d = r.doubles();
         p
           ..since = d[0]
           ..size = d[1]
@@ -483,7 +616,8 @@ final class Blasts {
           ..way.setAll(0, r.doubles());
         return p;
       })
-      ..listInto(_smoke, r.ref<GameAgent>);
+      ..listInto(_smoke, r.ref<GameAgent>)
+      ..listInto(_poofs, r.ref<GameAgent>);
     _burns = r.f64();
     _now = fight.values.foes[r.str()]?.bomb.blast;
   }

@@ -9,6 +9,7 @@ import 'blast.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'impact.dart' show SoundPick;
+import 'thrown.dart' show Blow;
 import 'values.dart';
 
 /// The values of a bomb.
@@ -19,12 +20,9 @@ final class BombValues {
       stops = v.number('stops', 5),
       creeps = v.number('creeps', 0.3),
       thrown = v.number('thrown', 1.6),
-      radius = v.number('radius', 3),
-      whole = v.number('whole', 2),
       points = v.number('points', 3),
       takes = v.number('takes', 3),
       staggers = v.number('staggers', 5),
-      push = v.number('push', 2.8),
       throws = v.number('throws', 4.2),
       hop = v.number('hop', 0.5),
       swells = v.number('swells', 0.25),
@@ -48,17 +46,12 @@ final class BombValues {
   /// way by which a hit throws it.
   final double creeps, thrown;
 
-  /// The distance within which the blast hits the player, and the one up to which
-  /// it does so with its whole power.
-  final double radius, whole;
-
   /// The harm to an enemy in whole swings of the player, the distance within
   /// which one takes it and the one up to which it staggers.
   final double points, takes, staggers;
 
-  /// The way by which the blast pushes the player, the one by which it throws an
-  /// enemy beside it and the height of that.
-  final double push, throws, hop;
+  /// The way by which the blast throws an enemy beside it, and the height.
+  final double throws, hop;
 
   /// The share by which it swells.
   final double swells;
@@ -90,7 +83,7 @@ final class Fuse {
   bool isOver = false;
   Controller? _flash;
 
-  /// The part of the blast's power that gets to the player.
+  /// The part of the blast's harm that gets to the player.
   double part = 0;
 
   void light({required bool byHit}) {
@@ -167,9 +160,6 @@ final class Fuse {
 /// The bomb [o] of the fight [f] goes off. It throws everybody near it.
 void burst(Fight f, Foe o) {
   final k = o.values.bomb;
-  double power(double d) => d <= k.whole
-      ? 1
-      : math.max(0, 1 - (d - k.whole) / (k.radius - k.whole + 0.01)) * 0.7;
   // The scripts take the dead out of the list.
   for (final e in [...f.foes]) {
     if (identical(e, o) || !e.alive) continue;
@@ -182,27 +172,28 @@ void burst(Fight f, Foe o) {
       f.tells.opened(e);
       continue;
     }
+    if (e.armour?.isWhole ?? false) f.tells.breaks(e);
     // One beside it flies farther.
     final near = 1 - 0.4 * d / k.takes;
     e.blast(ex, ez, k.throws * near, k.hop * near);
     e.fuse != null ? e.fuse!.chain() : f.tells.blasted(e, k.points);
   }
-  final fuse = o.fuse!..part = power(o.away);
-  final dx = f.x - o.x, dz = f.z - o.z;
+  final dx = f.x - o.x, dz = f.z - o.z, way = math.max(o.away, 0.1);
   final cx = f.follow.x - o.x, cz = f.follow.z - o.z;
   final far = math.max(0.1, math.sqrt(cx * cx + cz * cz)), see = k.blast;
   final push = see.camera * math.max(0, 1 - o.away / see.far);
   f.impact.away(cx / far, cz / far, push);
-  if (fuse.part > 0 && f.canBeHurt) {
-    // A shield before it takes the most of it.
-    if (f.hands.stops(-dx, -dz)) {
-      f.hands.block(null, dx, dz);
-    } else {
-      final way = math.max(o.away, 0.1);
-      f.push.start(dx / way, dz / way, k.push * fuse.part, 0.45, 0.3);
-      f.tells.reached(o);
-    }
-  }
+  // Who dodges it feels the shake alone.
+  final blow = f.dodge.isSafe
+      ? Blow.none
+      : f.thrown.blowAt(o.away, guarded: f.hands.stops(-dx, -dz));
+  o.fuse!.part = switch (blow) {
+    Blow.fall => 1,
+    Blow.stagger => 0.5,
+    _ => 0,
+  };
+  if (o.fuse!.part > 0 && f.canBeHurt) f.tells.reached(o);
+  f.thrown.meets(blow, dx / way, dz / way, o.away);
   f.impact.says(k.sounds, 1);
   f.tells.bursts(o);
 }

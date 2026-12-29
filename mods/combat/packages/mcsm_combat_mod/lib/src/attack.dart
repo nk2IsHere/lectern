@@ -9,6 +9,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'armour.dart' show ArmourValues;
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
@@ -121,7 +122,7 @@ final class Attack {
       f.impact.held > 0 ? 0 : dt,
       (_clip.to - _clip.from) / _clip.rate,
     );
-    final may = !f.dodge.moves;
+    final may = !f.isMoved;
     if (sword.update(dt, tired: f.stamina.tired, may: may)) _begin(s, aim);
     final playing = plays;
     final back = !playing || _chore!.time > _clip.to;
@@ -401,6 +402,10 @@ final class Attack {
     final whole = sword.kind == SwingKind.whole;
     final open = f.openings.take(o);
     final critical = open || whole && !_run && f.feet.inAir && f.feet.rises < 0;
+    if (o.armour case final a? when a.isWhole) {
+      if (!critical) return bounces(o, a.values);
+      f.tells.breaks(o);
+    }
     final full = _touched.length <= k.sweep.most || identical(o, aimed);
     if (_wide) sweep.met = true;
     final dx = o.x - f.x, dz = o.z - f.z;
@@ -434,6 +439,23 @@ final class Attack {
     f.hits++;
     if (whole) f.did.add(_wide && _touched.length > 1 ? 'sweep' : 'attack');
     if (_run) f.endSprint();
+  }
+
+  // alloc-cold: once per hit on an armour
+  /// The blade or an arrow bounces off the armour [k] of [o].
+  void bounces(Foe o, ArmourValues k) {
+    final f = fight, dx = o.x - f.x, dz = o.z - f.z;
+    final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
+    if (_run) f.endSprint();
+    o.noHarm = 0.25;
+    if (o.striking < 0) o.push.start(dx / d, dz / d, k.push, 0.2, 0);
+    f
+      ..clankX = o.x - dx / d * 0.3
+      ..clankY = o.y + 1.25
+      ..clankZ = o.z - dz / d * 0.3
+      ..sinceClank = 0
+      ..impact.bounces(o, k.holds)
+      ..hints.asks(k.hint, f.did);
   }
 
   void snapWrite(SnapWriter w) {

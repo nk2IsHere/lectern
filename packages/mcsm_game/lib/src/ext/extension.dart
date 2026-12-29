@@ -87,6 +87,10 @@ abstract class GameExtensionState {
   /// fast-forward. A sound is no state of the game.
   void takeSounds(void Function(String event, double volume) play) {}
 
+  /// The factor of the player's volumes in the frame that [afterTick] read last,
+  /// from 0 to 1, for a moment in which everything is heard less.
+  double get loudness => 1;
+
   /// The scenes that the extension draws in the renderer's place, by their
   /// lower-cased names. They keep running.
   Set<String> get replacedScenes => const {};

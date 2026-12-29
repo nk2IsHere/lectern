@@ -1,4 +1,5 @@
 // The values of the weapons, of the hits and of the enemies.
+import 'armour.dart' show ArmourValues;
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
 import 'pretend.dart' show PretendValues;
@@ -286,11 +287,17 @@ final class FoeValues {
         'blast' => Manner.blast,
         _ => Manner.press,
       },
+      like = v.text('like'),
+      armour = ArmourValues(v.part('armour')),
       bomb = BombValues(v.part('bomb')),
       steps = StepValues(v.part('steps')),
       begin = v.number('begin', 2),
       near = v.number('near', 1.1),
       lunge = v.number('lunge', 1),
+      waits = v.number('waits', 0),
+      leaps = v.number('leaps', 0),
+      size = v.number('size', 1),
+      hint = v.text('hint'),
       from = v.number('from', 2.4),
       to = v.number('to', 3.4),
       rows = v.flag('rows'),
@@ -325,6 +332,12 @@ final class FoeValues {
   }
   final Manner manner;
 
+  /// The kind of the game that this one is like, or empty for one of the game.
+  final String like;
+
+  /// The armour that it wears.
+  final ArmourValues armour;
+
   /// The additional sounds of a hit on it.
   final List<SoundPick> struck;
   final StepValues steps;
@@ -333,8 +346,15 @@ final class FoeValues {
   /// which it still comes during it.
   final double begin, near;
 
-  /// The speed of its steps in a blow against the usual one.
-  final double lunge;
+  /// The speed of its steps in a blow against the usual one, the time of the
+  /// attack until which it stands and the height of a leap that begins then.
+  final double lunge, waits, leaps;
+
+  /// Its size against that of the model.
+  final double size;
+
+  /// The hint that comes with its first attack, or empty.
+  final String hint;
 
   /// The distances between which it waits or shoots.
   final double from, to;

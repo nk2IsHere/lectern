@@ -16,6 +16,7 @@ import 'names.dart';
 import 'parry.dart';
 import 'place.dart';
 import 'pull.dart';
+import 'thrown.dart' show ThrownValues;
 import 'values_fight.dart';
 import 'values_hold.dart';
 
@@ -111,6 +112,14 @@ final class ValueMap {
       '$_path$key.',
       notes,
     );
+  }
+
+  /// The part [key]. What it does not have itself is that of the part which its
+  /// text `like` names.
+  ValueMap partLike(String key) {
+    final own = part(key), base = own.text('like');
+    if (base.isEmpty) return own;
+    return ValueMap([...own._maps, ...part(base)._maps], '$_path$key.', notes);
   }
 
   /// The names of the parts in all files, in the order of the first file.
@@ -382,6 +391,7 @@ final class FightValues {
       shield = ShieldValues(v.part('shield')),
       bow = BowValues(v.part('bow')),
       dodge = DodgeValues(v.part('dodge')),
+      thrown = ThrownValues(v.part('thrown')),
       parry = ParryValues(v.part('parry')),
       arrows = ArrowValues(v.part('arrows')),
       holds = v.texts('holds'),
@@ -396,7 +406,7 @@ final class FightValues {
       },
       foes = {
         for (final k in v.part('enemies').keys)
-          k: FoeValues(v.part('enemies').part(k)),
+          k: FoeValues(v.part('enemies').partLike(k)),
       },
       beside = [for (final b in v.list('beside')) BesideValues(b)],
       guests = [
@@ -440,6 +450,9 @@ final class FightValues {
   final ShieldValues shield;
   final BowValues bow;
   final DodgeValues dodge;
+
+  /// What a blast does to the player.
+  final ThrownValues thrown;
   final ParryValues parry;
   final ArrowValues arrows;
 
@@ -456,7 +469,8 @@ final class FightValues {
   /// The steps of the setting by their names in lower case.
   final Map<String, DifficultyValues> difficulties;
 
-  /// The kinds of enemies by the function of the game that starts them.
+  /// The kinds of enemies by the function of the game that starts them, or by a
+  /// name of the mod's own for a kind that is like another one.
   final Map<String, FoeValues> foes;
 
   /// The characters who stay beside the fight.
