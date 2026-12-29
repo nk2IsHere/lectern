@@ -412,3 +412,42 @@ camera:
   # degrees of the middle and one beyond `to`. A hit enemy counts for the seconds `holds`. A look by hand ends the pull,
   # and it comes back `rest` seconds after it.
   pull: {mouse: 0.25, stick: 0.5, strong: 1.7, waits: 0.33, speed: 50, most: 25, from: 10, to: 75, holds: 1.2, rest: 0.4, time: 0.35}
+
+# The friends who fight with Jesse. They keep `room` metres to Jesse and come to `near` metres when no enemy is within
+# `sees`. An enemy farther than `stays` metres from Jesse is left alone. `share` is the most of the dead that are theirs,
+# `draws` the most of the enemies who fight them, `each` of whom one has at most. A blow at one of them comes every so
+# many seconds (`every`). After `health` hits one falls and lies there for the time `down`. A time of `heals` seconds
+# without a hit gives one back. Two lines are at least `quiet` seconds apart. A place names its friends in `all`.
+friends:
+  room: 2.2
+  near: 5
+  sees: 7
+  stays: 11
+  share: 0.2
+  draws: 0.33
+  each: 3
+  every: 1.6
+  health: 5
+  heals: 6
+  down: 5
+  quiet: 6
+  ways:
+    # With a sword, in the steps of Jesse. The clips play from `begin` on and hit at the time `at`, for a distance between
+    # `least` and `reach`. `stand` is the clip in which one stands, and with `aims` the arms keep it in the steps too.
+    sword:
+      stand: skM1_idle_jesseHoldSwordReady
+      near: 1.3
+      far: 1.8
+      from: 0.7
+      to: 1.9
+      guards: 0.5
+      blows:
+        - {clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastA, begin: 0.09, at: 0.39, ends: 0.62, rate: 1.35, reach: 2.1, most: 2}
+        - {clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, at: 0.52, ends: 0.8, rate: 1.4, reach: 2.1, most: 2}
+        - {clip: skM1_mineCraftGMHoldSword_swingSwordFastC, begin: 0.32, at: 0.57, ends: 0.8, rate: 1.2, reach: 2.1, most: 2}
+      guard: {clip: skM1_petraHoldSwordCombat_blockHitReaction, rate: 1.3, ends: 0.6}
+      hurt: {clip: skM1_jesseStandAction_genericHitReact, rate: 1.5, ends: 0.8}
+      calls: {clip: skM1_minecraftGM_armsUpWave}
+      thanks: {clip: skM1_minecraftGMStandA_cheerB, begin: 0.3, rate: 1.2, ends: 1.5}
+      falls: {clip: skM1_minecraftGMStandActionHitBack_toLayOnBack, begin: 0.25}
+      rises: {clip: skM1_minecraftGMLayOnBack_toStandAction, begin: 0.3, rate: 1.2}

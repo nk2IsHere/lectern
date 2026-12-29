@@ -23,3 +23,29 @@
     - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.glb
     - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.json
   reason: The dodge to the left and ahead.
+- from: ep205
+  files:
+    - animations/skM1_jack/skM1_petraHoldSwordCombat_blockHitReaction.glb
+    - animations/skM1_jack/skM1_petraHoldSwordCombat_blockHitReaction.json
+    - json/landb/env_terminalcontrolcenter_return_english.landb.json
+    - audio/voice/386867396.ogg
+    - animations/skM1_jack/386867396.glb
+    - animations/skM1_jack/386867396.json
+    - audio/voice/386867470.ogg
+    - animations/skM1_jack/386867470.glb
+    - animations/skM1_jack/386867470.json
+  reason: Jack's guard and what he says in a fight, with the movements of the mouth.
+- from: ep204
+  files:
+    - json/landb/env_underneathfredtown_english.landb.json
+    - audio/voice/386602373.ogg
+    - animations/skM1_jack/386602373.glb
+    - animations/skM1_jack/386602373.json
+  reason: What Jack says in a fight.
+- from: ep201
+  files:
+    - json/landb/env_seatempleinterior_escape_english.landb.json
+    - audio/voice/386064493.ogg
+    - animations/skM1_jack/386064493.glb
+    - animations/skM1_jack/386064493.json
+  reason: What Jack says in a fight.

@@ -16,10 +16,12 @@ import 'foe.dart';
 import 'friend_values.dart';
 import 'friends.dart';
 import 'gait.dart';
+import 'ground.dart';
 import 'impact.dart' show SoundPick;
 import 'reach.dart';
 import 'shown.dart';
 import 'target.dart';
+import 'values_fight.dart' show Manner;
 
 /// What a friend is about.
 enum FriendState { needs, thanks, fights, down }
@@ -31,7 +33,7 @@ final class Friend extends Target {
       _dice = Dice(seed),
       super(fight.enemies.view) {
     body = BodyLayers(gait, stances: [_stand], covers: way.covers);
-    if (values.ring == 0) state = FriendState.fights;
+    if (size == 0) state = FriendState.fights;
   }
   final Fight fight;
   final Friends friends;
@@ -42,10 +44,10 @@ final class Friend extends Target {
   late final BodyLayers body;
   late final _stand = Stance(way.stand);
 
-  /// The agent, or null while it is not in the scene, and the things that it
-  /// holds.
+  /// The agent, or null while it is not in the scene, the things that it holds, and
+  /// those of them that the game hid.
   GameAgent? agent;
-  final _things = <GameAgent>[];
+  final _things = <GameAgent>[], _shown = <GameAgent>[];
 
   /// Whether the game hides it, and the place where the game had it.
   bool _hidden = false;
@@ -61,12 +63,15 @@ final class Friend extends Target {
   double since = 0;
 
   /// The enemies of its ring at the beginning, by the setting.
-  int get size => math.max(
-    0,
-    values.ring +
-        (fight.options.difficulty == 'easy' ? -1 : 0) +
-        (fight.options.difficulty == 'hard' ? 1 : 0),
-  );
+  late final int size = () {
+    final n = values.rings[fight.name] ?? values.ring;
+    if (n == 0) return 0;
+    return switch (fight.options.difficulty) {
+      'easy' => math.max(1, n - 1),
+      'hard' => n + 1,
+      _ => n,
+    };
+  }();
 
   /// The enemies around it who keep it, until all of them are dead.
   final ring = <Foe>[];
@@ -143,7 +148,10 @@ final class Friend extends Target {
       show(s, a, true);
     }
     for (var i = 0; i < _things.length; i++) {
-      if (!isShown(s, _things[i])) show(s, _things[i], true);
+      final t = _things[i];
+      if (isShown(s, t)) continue;
+      if (!_shown.contains(t)) _shown.add(t);
+      show(s, t, true);
     }
   }
 
@@ -153,6 +161,9 @@ final class Friend extends Target {
     body.stop();
     final a = agent, p = _was;
     agent = null;
+    for (final t in _shown) {
+      show(s, t, false);
+    }
     // The next scene can have it already, on a thing of its own.
     if (a == null || !a.alive || a.parent != null) return;
     a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
@@ -185,6 +196,20 @@ final class Friend extends Target {
     _write(a);
   }
 
+  // alloc-cold: once per ground
+  /// Its place can be in a wall of the new ground.
+  @override
+  void takeGround(Ground of) {
+    super.takeGround(of);
+    if (agent == null || !of.nearest(x, feet.y, z, _at).isFinite) return;
+    final dx = _at[0] - x, dz = _at[2] - z;
+    if (_long(dx, dz) < 4 && !of.step(x, feet.y, z, 0.1, 0, _near)) {
+      feet.place(_at[0], _at[1], _at[2]);
+    }
+  }
+
+  final _near = Float64List(7);
+
   /// Tells its enemies where it is.
   void _tell() => view
     ..x = x
@@ -201,7 +226,7 @@ final class Friend extends Target {
           _to(FriendState.thanks);
           _play(FriendAct.thanks);
           friends.say(s, this, 'thanks', now: true);
-        } else if (_calls <= 0 && !isBusy && _left > 0.8) {
+        } else if (_ringed && _calls <= 0 && !isBusy && _left > 0.8) {
           _calls = _dice.between(9, 14);
           // The player is on the way or there already.
           if (_long(fight.x - x, fight.z - z) < _heard) return;
@@ -246,7 +271,7 @@ final class Friend extends Target {
     if (!_ringed) {
       final all = [
         for (final o in fight.foes)
-          if (o.alive && o.attacks && o.target == null) o,
+          if (o.alive && o.target == null && o.values.manner == Manner.press) o,
       ];
       if (since < 0.3 || all.length < size) return;
       double way(Foe o) => _long(o.x - x, o.z - z);
@@ -326,7 +351,11 @@ final class Friend extends Target {
       final own = identical(o.target, this);
       if (needs && !own) continue;
       var bad = _long(o.x - x, o.z - z);
-      if (!needs && bad > friends.values.sees) continue;
+      if (!needs) {
+        // It stays with the player and leaves those behind who do not hold it.
+        if (bad > friends.values.sees) continue;
+        if (o.fromPlayer > friends.values.stays && (!own || bad > 2)) continue;
+      }
       if (own) bad -= 2;
       if (identical(o, goal)) bad -= 1;
       // One that the player fights is the player's.
@@ -361,7 +390,9 @@ final class Friend extends Target {
   void _swing(int i) {
     final b = way.blows[i];
     _start(i, b.begin, b.rate, b.ends);
-    _rest = _dice.between(way.from, way.to);
+    // Among few enemies the most of the blows are the player's.
+    final few = friends.alive < 4 && state == FriendState.fights ? 2.2 : 1;
+    _rest = _dice.between(way.from, way.to) * few;
     if (_dice.roll() < 0.6) _sound(values.attack);
     fight.impact.says(fight.values.impact.swish, 0.7 * _loud);
   }
@@ -591,7 +622,7 @@ final class Friend extends Target {
     }
     if (state == FriendState.needs) {
       final home = _long(values.at[0] - px, values.at[1] - pz);
-      bad += 5 * math.max(0, home - 1);
+      bad += 5 * math.max(0, home - 1) + 20 * math.max(0, home - 2.5);
     }
     bad += 3 * math.max(0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
@@ -630,6 +661,7 @@ final class Friend extends Target {
     w
       ..ref(agent)
       ..list(_things, w.ref)
+      ..list(_shown, w.ref)
       ..boolean(_hidden)
       ..doubles(_was)
       ..uint(state.index)
@@ -656,6 +688,7 @@ final class Friend extends Target {
     Foe? at(int i) => i < 0 ? null : fight.foes[i];
     agent = r.ref<GameAgent?>();
     r.listInto(_things, r.ref<GameAgent>);
+    r.listInto(_shown, r.ref<GameAgent>);
     _hidden = r.boolean();
     _was.setAll(0, r.doubles());
     state = FriendState.values[r.uint()];

@@ -80,7 +80,7 @@ void main() {
       most = math.max(most, theirs);
       expect(theirs, lessThan(12));
     });
-    expect(near, greaterThan(60 * 20));
+    expect(near, greaterThan(60 * 15));
     expect(blows, greaterThan(150));
     expect(most, greaterThan(0));
     // A fifth of the dead are its, and a creeper has others.

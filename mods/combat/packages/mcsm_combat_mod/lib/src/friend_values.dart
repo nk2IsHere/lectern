@@ -100,9 +100,14 @@ final class FriendWay {
 final class FriendValues {
   FriendValues(ValueMap v, Map<String, FriendWay> ways)
     : agent = v.text('agent'),
+      fights = v.texts('fights'),
       holds = [for (final n in v.texts('holds')) n.toLowerCase()],
       at = v.numbers('at', const [0, 0]),
       ring = v.number('ring', 4).toInt(),
+      rings = {
+        for (final k in v.part('rings').keys)
+          k: v.part('rings').number(k, 0).toInt(),
+      },
       way = ways[v.text('way', 'sword')],
       lines = {
         for (final k in v.part('says').keys)
@@ -115,13 +120,17 @@ final class FriendValues {
     v.check();
   }
 
-  /// Its name, the things that it holds, and the x and the z of its place.
+  /// Its name, the fights of the place in which it is there, all of them for an
+  /// empty list, the things that it holds, and the x and the z of its place.
   final String agent;
+  final List<String> fights;
   final List<String> holds;
   final List<double> at;
 
-  /// The enemies around it at the beginning, 0 for one who needs no help.
+  /// The enemies around it at the beginning, 0 for one who needs no help, and
+  /// those in some of the fights of the place by their names.
   final int ring;
+  final Map<String, int> rings;
 
   /// How it fights. Null for a way that the rules do not have.
   final FriendWay? way;
@@ -141,6 +150,7 @@ final class FriendsValues {
       room = v.number('room', 2.2),
       near = v.number('near', 5),
       sees = v.number('sees', 7),
+      stays = v.number('stays', 11),
       share = v.number('share', 0.2),
       draws = v.number('draws', 0.33),
       each = v.number('each', 3).toInt(),
@@ -161,8 +171,9 @@ final class FriendsValues {
   static bool tried = false;
 
   /// The distance that they keep to the player, the one to which they come when
-  /// they have nobody to fight, and the one within which they see an enemy.
-  final double room, near, sees;
+  /// they have nobody to fight, the one within which they see an enemy, and the one
+  /// of an enemy to the player beyond which they leave him.
+  final double room, near, sees, stays;
 
   /// The most of the dead that are theirs, the most of the enemies who fight them,
   /// and the most who fight one of them.

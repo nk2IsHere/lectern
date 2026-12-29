@@ -15,7 +15,8 @@ final class Friends {
   Friends(this.fight, this.values, int seed) {
     if (!values.on) return;
     for (final (i, v) in values.all.indexed) {
-      final way = v.way;
+      final way = v.way, only = v.fights;
+      if (only.isNotEmpty && !only.contains(fight.name)) continue;
       if (way != null) all.add(Friend(fight, this, v, way, seed + 31 * i));
     }
     fight.enemies.targets.addAll(all);
@@ -36,10 +37,13 @@ final class Friends {
 
   /// Whether one of them may do harm, so that the most of the dead are the
   /// player's.
-  bool get mayKill => kills < values.share * (fight.stage.dead + 1);
+  bool get mayKill => kills + 1 <= values.share * (fight.stage.dead + 1);
 
   /// Whether somebody needed help at the beginning.
-  late final bool _begins = all.any((f) => f.values.ring > 0);
+  late final bool _begins = all.any((f) => f.size > 0);
+
+  /// The enemies who live.
+  int alive = 0;
 
   /// How many still need help.
   int get inNeed {
@@ -137,7 +141,8 @@ final class Friends {
   /// Sends one more of the crowd to a friend who fights along, or one back.
   void _draw() {
     final foes = fight.foes;
-    var alive = 0, theirs = 0;
+    var theirs = 0;
+    alive = 0;
     for (var i = 0; i < foes.length; i++) {
       if (!foes[i].alive) continue;
       alive++;
@@ -202,6 +207,7 @@ final class Friends {
   void snapWrite(SnapWriter w) {
     w
       ..int_(kills)
+      ..int_(alive)
       ..doubles([_quiet, _next])
       ..list([..._said], w.int_);
     for (final f in all) {
@@ -212,6 +218,7 @@ final class Friends {
   /// Reads after the enemies of the fight.
   void snapRead(SnapReader r) {
     kills = r.int_();
+    alive = r.int_();
     final d = r.doubles();
     _quiet = d[0];
     _next = d[1];

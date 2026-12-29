@@ -24,3 +24,27 @@
     cs_failStrayFight2:   # three strays
       - {after: 3, add: {CombatZombie_Enabled: 2}}
       - {left: 3, add: {CombatStray_Enabled: 1, CombatZombie_Enabled: 1}}
+  # Jack fights along in the second and the third fight. In the third one the first two zombies who come are around him
+  # until Jesse helps. He has no recorded call for help.
+  friends:
+    on: false
+    all:
+      - agent: Jack
+        fights: [cs_failZombieFight, cs_failStrayFight2]
+        way: sword
+        holds: [obj_swordDiamond201_jack]
+        at: [-118, -2.8]
+        ring: 0
+        rings: {cs_failStrayFight2: 2}
+        says:
+          thanks: [386602373]
+          fights: [386360622, 386064493]
+          warns: [386867396, 386867470]
+        voices:
+          attack:
+            - any: ["event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Efforts_Medium", "event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Efforts_Medium_alt2",
+                    "event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Efforts_Light_alt3", "event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Efforts_Medium_alt5"]
+              volume: 0.8
+          hurt:
+            - any: ["event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Gasps_alt", "event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Gasps_alt4",
+                    "event:/Common/100+201 Common/Com NVs/Jack/NV_Jack_Efforts_Heavy_alt2"]
