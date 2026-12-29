@@ -6,20 +6,25 @@ local PrismUI, Mod = ...
 
 local held = 5 / 60 -- the seconds from a cut to another camera until the game shows the shot
 local jumped = 2 / 60 -- the seconds of the two frames that begin with a cut within a camera
-local camera, late = nil, -1
+local camera, late, first = nil, -1, 0
 
 -- The game calls this at each cut that it finds.
 local reset = LensKit_ResetAutoFocus
 function _G.LensKit_ResetAutoFocus(...)
   local now = CutDetector_GetCamera()
-  late = GetTotalTime() + (now ~= camera and held or jumped)
+  if now ~= camera then
+    late, first = GetTotalTime() + held, 0
+  else
+    -- Who is found in the frame after a cut within a camera is as late in the game, however short that frame is.
+    late, first = GetTotalTime() + jumped, GetFrameNumber() + 2
+  end
   camera = now
   return reset(...)
 end
 
 local focus = LensKit_DoAutofocus
 function _G.LensKit_DoAutofocus(agent, near, far, slowly, ...)
-  if slowly and Mod.Option("quick_cuts") and GetTotalTime() < late then
+  if slowly and GetTotalTime() < late and GetFrameNumber() >= first and Mod.Option("quick_cuts") then
     slowly = false
   end
   return focus(agent, near, far, slowly, ...)
