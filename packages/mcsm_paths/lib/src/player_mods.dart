@@ -314,13 +314,17 @@ abstract final class PlayerMods {
   // alloc-cold: once per session.
   /// Returns a hash of [m]'s files, for the headers of snapshots and
   /// recordings. It covers the names and bytes of all files. An image, as
-  /// in a texture pack of several GB, counts with its name and size alone.
+  /// in a texture pack of several GB, counts with its name and size alone. The
+  /// folder of the code that is compiled into Lectern is left out.
   static String hashOf(PlayerMod m) => _hashes[m.dir] ??= _hash(m.dir);
 
   static String _hash(String dir) {
     final files = <String, File>{
       for (final e in listSlashed(Directory(dir), recursive: true))
-        if (e is File) e.path.substring(dir.length + 1): e,
+        if (e is File)
+          if (e.path.substring(dir.length + 1) case final rel
+              when !rel.startsWith('${SliceOverlays.modPackages}/'))
+            rel: e,
     };
     final parts = BytesBuilder(copy: false);
     for (final name in files.keys.toList()..sort()) {

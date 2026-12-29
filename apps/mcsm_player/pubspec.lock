@@ -394,6 +394,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_combat_mod:
+    dependency: "direct main"
+    description:
+      path: "../../mods/combat/packages/mcsm_combat_mod"
+      relative: true
+    source: path
+    version: "0.0.0"
   mcsm_enlighten:
     dependency: transitive
     description:

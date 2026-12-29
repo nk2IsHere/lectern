@@ -1,0 +1,113 @@
+// The player's input to a fight, read from what the route records: the held
+// keys, the pad and the cursor.
+import 'dart:math' as math;
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'values.dart';
+
+/// The keys of the game for a fight, as Windows numbers them. The player binds
+/// the keyboard to them on the Controls page.
+abstract final class FightKeys {
+  static const forward = [0x57, 0x26], back = [0x53, 0x28];
+  static const left = [0x41, 0x25], right = [0x44, 0x27];
+  static const sprint = [0x10, 0xa0, 0xa1];
+}
+
+/// The input of one frame.
+final class FightControls {
+  final travel = CursorTravel();
+
+  /// The way that the player wants to go, seen from the camera, to the right
+  /// and forward. Its length is at most 1.
+  double right = 0, forward = 0;
+
+  /// The turn of the look in this frame in radians, to the right and down.
+  double lookRight = 0, lookDown = 0;
+
+  bool sprint = false;
+
+  /// The speed of the look by the stick, which builds up.
+  double _stickRight = 0, _stickDown = 0;
+
+  /// Whether the last look came from the pad.
+  bool byPad = false;
+
+  /// Reads the input of the frame of [dt] seconds.
+  void read(GameSession s, LookValues look, double dt) {
+    final keys = s.controls.keysDown;
+    bool down(List<int> of) {
+      for (var i = 0; i < of.length; i++) {
+        if (keys.contains(of[i])) return true;
+      }
+      return false;
+    }
+
+    right =
+        (down(FightKeys.right) ? 1.0 : 0.0) -
+        (down(FightKeys.left) ? 1.0 : 0.0);
+    forward =
+        (down(FightKeys.forward) ? 1.0 : 0.0) -
+        (down(FightKeys.back) ? 1.0 : 0.0);
+    sprint = down(FightKeys.sprint);
+    travel.take(s);
+    lookRight = travel.right * look.mouse;
+    lookDown = travel.down * look.mouse;
+    if (lookRight != 0 || lookDown != 0) byPad = false;
+    if (s.controls.pad case final pad?) _readPad(pad, look, dt);
+    final length = math.sqrt(right * right + forward * forward);
+    if (length > 1) {
+      right /= length;
+      forward /= length;
+    }
+  }
+
+  void _readPad(PadState pad, LookValues look, double dt) {
+    const half = 32767.5;
+    double axis(int v) => (v + 0.5) / half - 1;
+    final lx = axis(pad.lx), ly = -axis(pad.ly);
+    final walk = math.sqrt(lx * lx + ly * ly);
+    if (walk > _dead) {
+      final k = math.min(1.0, (walk - _dead) / (0.95 - _dead)) / walk;
+      right += lx * k;
+      forward += ly * k;
+    }
+    if (pad.pressed(PadState.buttonL3)) sprint = true;
+    final rx = axis(pad.rx), ry = axis(pad.ry);
+    final turn = math.sqrt(rx * rx + ry * ry);
+    var wantRight = 0.0, wantDown = 0.0;
+    if (turn > _dead) {
+      byPad = true;
+      final t = math.min(1.0, (turn - _dead) / (0.97 - _dead));
+      final k = t * math.sqrt(t) / turn;
+      wantRight = rx * k * look.stick;
+      wantDown = ry * k * look.stick * 0.6;
+    }
+    // A stick that is let go stops at once, and one that is pushed builds up.
+    double toward(double from, double to) => to.abs() < from.abs()
+        ? to
+        : from + (to - from) * math.min(1, dt / 0.09);
+    _stickRight = toward(_stickRight, wantRight);
+    _stickDown = toward(_stickDown, wantDown);
+    lookRight += _stickRight * dt;
+    lookDown += _stickDown * dt;
+  }
+
+  static const _dead = 0.16;
+
+  void snapWrite(SnapWriter w) {
+    travel.snapWrite(w);
+    w
+      ..f64(_stickRight)
+      ..f64(_stickDown)
+      ..boolean(byPad);
+  }
+
+  void snapRead(SnapReader r) {
+    travel.snapRead(r);
+    _stickRight = r.f64();
+    _stickDown = r.f64();
+    byPad = r.boolean();
+  }
+}

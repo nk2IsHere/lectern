@@ -19,6 +19,7 @@ workspace:
   - packages/mcsm_mod_screens
   - packages/mcsm_setup
   - packages/mcsm_update
+  - mods/combat/packages/mcsm_combat_mod
   - mods/ui/packages/mcsm_ui_mod
   - mods/vibrant/packages/mcsm_vibrant_mod
   - apps/mcsm_shadow

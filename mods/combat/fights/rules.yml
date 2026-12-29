@@ -1,0 +1,40 @@
+# The rules of every fight. Lengths are in metres, a block is one. Times are in seconds, speeds in metres per second and
+# angles in degrees. A file of an episode, such as ep202.yml, can give a value of its own for its fights. Reload Mods on
+# the developer page reads the files again and goes on from the last checkpoint.
+
+steps:
+  walk: 4.3
+  sprint: 5.6
+  back: 3.6           # Jesse walks backwards from `backward` degrees to the side on
+  backward: 112
+  start: 0.09         # the time to most of the new speed
+  stop: 0.07
+  turn: 0.08          # the time in which the hips turn to a new way
+  twist: 65           # the most that the trunk turns against the hips, the neck turns by the rest
+  stand: 50           # standing, the feet come after a turn of the trunk by more than this
+  # The clips of the steps. `at` is the speed for which a clip counts alone. In one cycle the clip goes on by `stride`, and
+  # at the share `middle` of the cycle the left foot stands under the body. The arms can come from another clip.
+  clips:
+    - {clip: skM1_jesseHoldSwordReady_walkForward, at: 2.2, stride: 1.036, cycle: 0.46667, middle: 0.18}
+    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_jesseHoldSwordReady_walkForward}
+    - {clip: skM1_jesse_runHoldSword, at: 5.6, stride: 3.6, cycle: 0.6, middle: 0.31}
+    - {clip: skM1_jesseHoldSwordReady_walkBack, back: true, at: 1.6, stride: 1.039, cycle: 0.63333, middle: 0.87}
+    - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.95, cycle: 0.58333, cycles: 2, middle: 0.86, arms: skM1_jesseHoldSwordReady_walkBack}
+
+look:
+  mouse: 180          # the turn for a way of the mouse over the whole width of the view
+  stick: 210          # the turn of the full stick in a second
+  up: 35
+  down: 55
+
+# The camera behind Jesse. `distance` is behind, `height` over the ground and `aside` to the right.
+camera:
+  change: 0.4         # the time from one view to another
+  follow: 0.08
+  back: 0.45
+  wall: 1.0           # how far past the edge of the floor the camera can go
+  views:
+    usual: {distance: 4.3, height: 2.3, aside: 0.95}
+    close: {distance: 2.7, height: 1.95, aside: 0.9}
+    group: {distance: 5.5, height: 3.0, aside: 0.6}
+    crowd: {distance: 7.0, height: 4.6, aside: 0.6}

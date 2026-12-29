@@ -1,0 +1,241 @@
+// The values of the fights from the mod's files in fights/. Each has a
+// default, so that a file lists only what it changes.
+import 'dart:math' as math;
+
+import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
+import 'package:yaml/yaml.dart';
+
+const _rad = math.pi / 180;
+
+/// The keys of a part of a values file. [notes] gets a line for each key that
+/// nothing reads and for each value of another kind.
+final class ValueMap {
+  ValueMap(this._maps, this._path, this.notes);
+
+  /// The part of [files], of which a later one counts before an earlier one.
+  factory ValueMap.of(List<Object?> files, List<String> notes) => ValueMap(
+    [
+      for (final f in files.reversed)
+        if (f is Map) f,
+    ],
+    '',
+    notes,
+  );
+
+  final List<Map> _maps;
+  final String _path;
+  final List<String> notes;
+  final _read = <String>{};
+
+  Object? _get(String key) {
+    _read.add(key);
+    for (final m in _maps) {
+      if (m.containsKey(key)) return m[key];
+    }
+    return null;
+  }
+
+  double number(String key, double otherwise) {
+    final v = _get(key);
+    if (v == null) return otherwise;
+    if (v is num) return v.toDouble();
+    notes.add('$_path$key is not a number');
+    return otherwise;
+  }
+
+  /// An angle, in degrees in the file and in radians here.
+  double angle(String key, double otherwise) => number(key, otherwise) * _rad;
+
+  bool flag(String key) => _get(key) == true;
+
+  String text(String key, [String otherwise = '']) => switch (_get(key)) {
+    final String s => s,
+    _ => otherwise,
+  };
+
+  ValueMap part(String key) {
+    _read.add(key);
+    return ValueMap(
+      [
+        for (final m in _maps)
+          if (m[key] case final Map p) p,
+      ],
+      '$_path$key.',
+      notes,
+    );
+  }
+
+  /// The parts of the list [key], of the last file that has it.
+  List<ValueMap> list(String key) => [
+    if (_get(key) case final List l)
+      for (final (i, e) in l.indexed)
+        if (e is Map) ValueMap([e], '$_path$key ${i + 1}: ', notes),
+  ];
+
+  /// Notes the keys that nothing read.
+  void check() {
+    for (final m in _maps) {
+      for (final k in m.keys) {
+        if (!_read.contains(k)) notes.add('$_path$k is no value of the mod');
+      }
+    }
+  }
+}
+
+/// A clip of the steps and the values of its cycle.
+final class StepClip {
+  StepClip(ValueMap v)
+    : clip = v.text('clip'),
+      arms = v.text('arms', v.text('clip')),
+      back = v.flag('back'),
+      at = v.number('at', 2),
+      stride = v.number('stride', 1),
+      cycle = v.number('cycle', 0.5),
+      cycles = v.number('cycles', 1).round(),
+      middle = v.number('middle', 0) {
+    v.check();
+  }
+
+  /// The clip without its extension, and the one of the trunk and the arms.
+  final String clip, arms;
+
+  /// True for a clip of steps backwards.
+  final bool back;
+
+  /// The speed for which the clip counts alone.
+  final double at;
+
+  /// The way of one cycle and its time in the clip.
+  final double stride, cycle;
+
+  /// The cycles in the clip, whose steps are not quite the same.
+  final int cycles;
+
+  /// The share of the cycle at which the left foot stands under the body.
+  final double middle;
+}
+
+/// The values of the steps.
+final class StepValues {
+  StepValues(ValueMap v)
+    : walk = v.number('walk', 4.3),
+      sprint = v.number('sprint', 5.6),
+      back = v.number('back', 3.6),
+      backward = v.angle('backward', 112),
+      start = v.number('start', 0.09),
+      stop = v.number('stop', 0.07),
+      turn = v.number('turn', 0.08),
+      twist = v.angle('twist', 65),
+      stand = v.angle('stand', 50),
+      clips = [for (final c in v.list('clips')) StepClip(c)] {
+    v.check();
+  }
+
+  final double walk, sprint, back, backward, start, stop, turn, twist, stand;
+  final List<StepClip> clips;
+}
+
+/// The values of the player's look.
+final class LookValues {
+  LookValues(ValueMap v)
+    : mouse = v.angle('mouse', 180),
+      stick = v.angle('stick', 210),
+      up = v.angle('up', 35),
+      down = v.angle('down', 55) {
+    v.check();
+  }
+  final double mouse, stick, up, down;
+}
+
+/// A view of the camera.
+final class ViewValues {
+  ViewValues(ValueMap v, double distance, double height, double aside)
+    : distance = v.number('distance', distance),
+      height = v.number('height', height),
+      aside = v.number('aside', aside) {
+    v.check();
+  }
+  final double distance, height, aside;
+}
+
+/// The values of the camera.
+final class CameraValues {
+  CameraValues(ValueMap v)
+    : change = v.number('change', 0.4),
+      follow = v.number('follow', 0.08),
+      back = v.number('back', 0.45),
+      wall = v.number('wall', 1) {
+    final views = v.part('views');
+    usual = ViewValues(views.part('usual'), 4.3, 2.3, 0.95);
+    close = ViewValues(views.part('close'), 2.7, 1.95, 0.9);
+    group = ViewValues(views.part('group'), 5.5, 3, 0.6);
+    crowd = ViewValues(views.part('crowd'), 7, 4.6, 0.6);
+    views.check();
+    v.check();
+  }
+  final double change, follow, back, wall;
+  late final ViewValues usual, close, group, crowd;
+
+  FollowValues followOf(LookValues look) => FollowValues(
+    up: -look.up,
+    down: look.down,
+    change: change,
+    follow: follow,
+    back: back,
+  );
+}
+
+/// The rules of one place with a fight.
+final class FightValues {
+  FightValues(ValueMap v)
+    : scene = v.text('scene').toLowerCase(),
+      cameraAgent = v.text('camera', 'cam_combat'),
+      steps = StepValues(v.part('steps')),
+      look = LookValues(v.part('look')) {
+    camera = CameraValues(
+      ValueMap(
+        [
+          for (final m in v._maps)
+            if (m['camera'] case final Map c) c,
+        ],
+        'camera.',
+        v.notes,
+      ),
+    );
+    v.check();
+  }
+
+  /// The scene in lower case and without its extension.
+  final String scene;
+
+  /// The camera of the fight.
+  final String cameraAgent;
+  final StepValues steps;
+  final LookValues look;
+  late final CameraValues camera;
+
+  // alloc-cold: once per session
+  /// Reads the fights of [episode], a list of places, over the rules [rules].
+  /// Both are texts in YAML, and [notes] gets their mistakes.
+  static List<FightValues> read(
+    String rules,
+    String episode,
+    List<String> notes,
+  ) {
+    final Object? base, places;
+    try {
+      base = loadYaml(rules);
+      places = loadYaml(episode);
+    } on YamlException catch (e) {
+      notes.add(
+        'a mistake in line ${(e.span?.start.line ?? 0) + 1}: '
+        '${e.message}',
+      );
+      return const [];
+    }
+    return [
+      if (places is List)
+        for (final p in places) FightValues(ValueMap.of([base, p], notes)),
+    ];
+  }
+}
