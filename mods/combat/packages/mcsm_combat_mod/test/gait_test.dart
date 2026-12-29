@@ -112,4 +112,22 @@ void main() {
     g.update(1 / 60, 0, 0, 0, 0);
     expect(g.times[0], closeTo(0.18 * 0.46667, 1e-6));
   });
+
+  test('a turned clip runs from its end to its start', () {
+    final k = rules('''
+- scene: a
+  steps:
+    clips:
+      - {clip: a, at: 4, stride: 2, cycle: 0.8, middle: 0.25}
+      - {clip: a, back: true, turned: true, at: 4, stride: 2, cycle: 0.8, middle: 0.25}
+''').steps;
+    final g = Gait(k)..stand(0);
+    g.update(1 / 60, 0, 0, 0, 0);
+    expect(g.times[1], closeTo(0.25 * 0.8, 1e-9));
+    go(g, 0, -4, 1);
+    final phase = g.phase, from = g.times[1];
+    g.update(1 / 60, 0, -4, 0, 0);
+    final way = (g.phase - phase) * 0.8;
+    expect((from - g.times[1]) % 0.8, closeTo(way, 1e-9));
+  });
 }

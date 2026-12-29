@@ -65,7 +65,7 @@ final class _Sunlit {
 
   /// The block `Sunlit` of `bodies/sunlit.glsl` and the first rows of its key
   /// light and of the shares of that light's shadow.
-  final block = Float32List(4 * 20);
+  final block = Float32List(4 * 21);
   static const keyRow = 16, castRow = 19;
   late final blockBytes = block.buffer.asUint8List();
   final role = FrameRole('S1 Sunlit');
@@ -336,6 +336,7 @@ extension _TtSunlit on LookPasses {
     );
     _TtShadowPlan._put4(b, 56, l.skinTint, l.faceBlocks, l.warmth, l.lampHue);
     _TtShadowPlan._put4(b, 60, l.rig, l.mist, l.rich, l.ownHue);
+    _TtShadowPlan._put4(b, 80, l.faceShade, 0, 0, 0);
     final planes = lit.lamps.planes;
     _viewPlanes(planes);
     final casters = lit.casters..gather(agents, planes, s);

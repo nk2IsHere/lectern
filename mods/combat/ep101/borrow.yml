@@ -1,0 +1,21 @@
+# The clips of other episodes with which Jesse and the zombies walk and run in the fights of this one.
+- from: ep102
+  files:
+    - animations/skM1_jesse/skM1_minecraftGM_walkHoldSword.glb
+    - animations/skM1_jesse/skM1_minecraftGM_walkHoldSword.json
+  reason: The slow steps with the sword.
+- from: ep106
+  files:
+    - animations/skM1_jesse/skM1_minecraftGM_jog.glb
+    - animations/skM1_jesse/skM1_minecraftGM_jog.json
+  reason: The steps of a fight at the walking speed of Minecraft.
+- from: ep108
+  files:
+    - animations/skM1_jesse/skM1_minecraftGMRun_holdSword.glb
+    - animations/skM1_jesse/skM1_minecraftGMRun_holdSword.json
+  reason: The sprint with the sword.
+- from: ep105
+  files:
+    - animations/skM1_zombie/skM1_action_zombieHitAndDies.glb
+    - animations/skM1_zombie/skM1_action_zombieHitAndDies.json
+  reason: The death of a zombie, which the episode has as the clip of a creeper.

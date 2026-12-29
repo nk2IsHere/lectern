@@ -1145,7 +1145,7 @@ At a camera cut the game holds the last frame of the old shot for some frames (`
 need them to find the cut and to switch the lights, and they hide what changes late. Our hold also lasts 4/60 s of game
 time at a rate above 60 frames a second, which is about 83 ms at 120 with the frames of the lights.
 
-With the option Quick Cuts of Original Game Fixes, off by default, the player runs these frames in the frame of the cut
+With the option Quick Cuts of Original Game Fixes, on by default, the player runs these frames in the frame of the cut
 (`QuickCuts`, called by `SimHost.tick`). A frame with a cut runs up to 0.3 ms after the cut first. The game's scripts
 look for the focus and the lights of the characters in that frame, and see the characters as in the game. The held
 frames share the rest of its time, at least 1 ms each. They stop after 12 ms of work and go on in the next frame. The

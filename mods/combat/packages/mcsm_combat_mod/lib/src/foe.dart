@@ -11,17 +11,18 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import 'arc.dart';
 import 'body.dart';
 import 'crowd.dart';
 import 'dice.dart';
 import 'feet.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'names.dart';
 import 'push.dart';
 import 'reach.dart';
 import 'values_fight.dart';
 
-final _enabled = symbolOfLua('Combat Character - Enabled');
 final _health = symbolOfLua('Health - Current');
 
 /// The facts of the fight that an enemy decides by.
@@ -30,6 +31,9 @@ final class FoeView {
   Ground ground;
   final Dice dice;
   final crowd = Crowd();
+
+  /// The places of those who wait in a crowd.
+  final arc = Arc();
 
   /// The place of the player and the way along which the player looks.
   double x = 0, y = 0, z = 0, look = 0;
@@ -99,6 +103,9 @@ final class Foe {
   double dying = -1;
   bool _flies = false;
 
+  /// Set in the frame in which the fight sees its death.
+  bool died = false;
+
   /// Whether it has the turn to attack, and the seconds since it got it.
   bool turn = false;
   double turnTime = 0;
@@ -133,8 +140,17 @@ final class Foe {
   /// thinks of another.
   double _side = 1, _think = 0;
 
-  /// The distance that it keeps while it waits.
+  /// The distance that it keeps while it waits, and its row in a crowd around
+  /// the player, 0 for the first one.
   double _ring = 3;
+  int row = 0;
+
+  /// The angle of its place in the row against the middle of the arc.
+  double aside = 0;
+
+  /// Its own share of the speed, and how far it stands from its place in the
+  /// row, to the player and to the side.
+  double _pace = 1, _off = 0, _offAside = 0;
 
   /// The place to which a shooter goes, while it goes.
   bool _moves = false;
@@ -150,6 +166,10 @@ final class Foe {
     pause = view.dice.between(0, 0.5);
     _ring = view.dice.between(values.from, values.to);
     _side = view.dice.roll() < 0.5 ? -1 : 1;
+    if (!values.rows) return;
+    _pace = view.dice.between(1 - values.paces, 1 + values.paces);
+    _off = view.dice.between(-0.3, 0.3);
+    _offAside = view.dice.between(-0.25, 0.25);
   }
 
   // alloc-cold: once per fight
@@ -163,8 +183,9 @@ final class Foe {
     dying = -1;
   }
 
-  /// Reads whether the enemy still fights.
-  void look(GameSession s) {
+  /// Reads whether the enemy still fights, by the [names] of the game.
+  void look(GameSession s, GameNames names) {
+    died = false;
     if (!agent.alive) {
       alive = false;
       dying = -1;
@@ -175,11 +196,15 @@ final class Foe {
       final num n => n.toDouble(),
       _ => 0,
     };
-    final lives = p.get(_enabled)?.value == true && health > 0 && !agent.hidden;
+    final lives = p.get(names.on)?.value == true && health > 0 && !agent.hidden;
     if (alive && !lives) {
-      dying = health <= 0 && !agent.hidden ? 0 : -1;
+      died = health <= 0;
+      dying = died && !agent.hidden ? 0 : -1;
       turn = begins = reaches = false;
       if (body.isOn) body.stop(0.1);
+    } else if (lives && !body.isOn) {
+      // The end of the scene before can hide one in the first frame.
+      body.start(s.runtime.engine, agent.name, agent.scene.name);
     }
     alive = lives;
     if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);
@@ -440,16 +465,37 @@ final class Foe {
       if (away <= k.begin) {
         _begin(v);
       } else {
-        _follow(v, k.steps.walk * (away > 5 ? 1.25 : 1));
+        _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1));
         if (turnTime > 6) _loseTurn(0.5, v);
       }
       return;
     }
-    if (away > k.to + 2) {
-      _follow(v, k.steps.walk);
+    if (away > k.to + 2 + row * k.apart) {
+      _follow(v, k.steps.walk * _pace);
       return;
     }
-    _flank(dt, v);
+    k.rows ? _stand(v) : _flank(dt, v);
+  }
+
+  /// Goes to its place in the row and stands there. It goes around the player
+  /// to the other side.
+  void _stand(FoeView v) {
+    final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
+    final ring = (values.from + values.to) / 2 + row * values.apart + _off;
+    final to = v.arc.middle + aside + _offAside / ring;
+    final left = wrapAngle(to - libm.atan2(-nx, -nz)) * d;
+    // A small way to the place is not worth a step.
+    double share(double way) =>
+        way.abs() < 0.25 ? 0 : clampDouble(way / 1.2, -1, 1);
+    final near = share(d - ring), around = share(left);
+    final speed = values.steps.walk * 0.85 * _pace;
+    _wx = (nx * near - nz * around) * speed;
+    _wz = (nz * near + nx * around) * speed;
+    final all = _way(_wx, _wz);
+    if (all > speed) {
+      _wx *= speed / all;
+      _wz *= speed / all;
+    }
   }
 
   /// Asks the game's script for the attack.
@@ -643,9 +689,11 @@ final class Foe {
   void _move(double dt, FoeView v) {
     if (push.on) push.update(dt);
     final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
-    if (vx == 0 && vz == 0 && px == 0 && pz == 0 && !feet.inAir) return;
+    final still = vx == 0 && vz == 0 && px == 0 && pz == 0;
+    if (still && !feet.inAir && values.room <= 0) return;
     // Nobody is pushed or goes into those who only stand there.
     v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, 1);
+    if (!push.on && values.room > 0) _clear(v);
     final fromX = x, fromZ = z;
     feet.move(v.ground, v.crowd.x - x, v.crowd.z - z, dt);
     if (!feet.free) {
@@ -655,6 +703,20 @@ final class Foe {
     }
     vx = (x - fromX - px) / dt;
     vz = (z - fromZ - pz) / dt;
+  }
+
+  /// Moves the next place out of the room of the others.
+  void _clear(FoeView v) {
+    final c = v.crowd, room = values.room;
+    for (var i = 0; i < v.foes.length; i++) {
+      final o = v.foes[i];
+      if (identical(o, this) || !o.alive) continue;
+      final dx = c.x - o.x, dz = c.z - o.z, d = _way(dx, dz);
+      if (d >= room || d < 1e-3) continue;
+      c
+        ..x = o.x + dx / d * room
+        ..z = o.z + dz / d * room;
+    }
   }
 
   /// Gives the agent its place, with the hop of a push.
@@ -673,8 +735,11 @@ final class Foe {
       ..worldInto(_wrote, 0);
   }
 
+  /// The height of the hips over the rest in the last frame.
+  double _rise = 0;
+
   /// Goes on with a dying enemy. The push of the last hit ends, and it flies
-  /// half as high as in the game's clip.
+  /// half as high as in the game's clip and not over the values' limit.
   void fall(double dt, FoeView v, GameSession s) {
     dying += dt;
     if (dying > 1.6 || !agent.alive || agent.hidden) {
@@ -685,10 +750,14 @@ final class Foe {
     _move(dt, v);
     var low = 0.0;
     final names = _joints ??= _findJoints(s);
-    if (!_flies && names.isNotEmpty) {
+    if (names.isNotEmpty) {
       final w = s.runtime.world;
       if (w.jointLocal(agent.name, names.first, into: _joint) != null) {
-        low = math.max(0, _joint.storage[13] - _rest) / 2;
+        // The pose of this frame comes later and goes on from the last one.
+        final now = _joint.storage[13] - _rest, next = 2 * now - _rise;
+        _rise = now;
+        final up = math.max(0.0, next), over = up + push.height;
+        low = math.max(_flies ? 0 : up / 2, over - values.highest);
       }
     }
     final h = _yaw / 2;
@@ -711,6 +780,8 @@ final class Foe {
       ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health, held])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
+      ..uint(row)
+      ..doubles([aside, _pace, _off, _offAside, _rise])
       ..doubles([..._wrote])
       ..boolean(alive)
       ..boolean(turn)
@@ -760,6 +831,13 @@ final class Foe {
     _goes = c[5];
     _yaw = c[6];
     _stands = c[7];
+    row = r.uint();
+    final own = r.doubles();
+    aside = own[0];
+    _pace = own[1];
+    _off = own[2];
+    _offAside = own[3];
+    _rise = own[4];
     _wrote.setAll(0, r.doubles());
     alive = r.boolean();
     turn = r.boolean();

@@ -1,0 +1,319 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:test/test.dart';
+
+/// The horde before the fortress of Ep105, played by a hand that goes to the
+/// nearest zombie and swings.
+void main() {
+  final slice = convertedSlice('ep105_male', season: 's1');
+  final skip = Directory(slice).existsSync() ? false : 'no slice at $slice';
+
+  // The part of the UI mod runs the Lua of the player's mods.
+  setUpAll(() {
+    registerUiMod();
+    registerCombatMod();
+  });
+
+  /// Turns the mod on or off for the sessions that start.
+  void mods({required bool on, String difficulty = 'Normal'}) {
+    final dir = Directory.systemTemp.createTempSync('combat');
+    addTearDown(() {
+      PlayerMods.root = null;
+      dir.deleteSync(recursive: true);
+    });
+    File('${dir.path}/${PlayerMods.stateFile}').writeAsStringSync(
+      jsonEncode({
+        'mods': [
+          {
+            'id': combatMod,
+            'on': on,
+            'options': {'difficulty': difficulty},
+          },
+        ],
+      }),
+    );
+    PlayerMods.root = dir.path;
+  }
+
+  final errors = <String>[];
+  setUp(errors.clear);
+
+  GameSession night() =>
+      GameSession(
+          slice,
+          timeSeed: fixedTimeSeed,
+          log: (m) {
+            if (m.contains('ScriptError') || m.contains('Free Combat')) {
+              errors.add(m);
+            }
+          },
+        )
+        ..setDevice(1920, 1080)
+        ..controls.focused = true;
+
+  /// Starts the scene, or the fight in it at once.
+  void boot(GameSession g, {bool atFight = true}) {
+    g.bootDebugEntry(g.bootEpisodeSet, 'JungleFortressNight', null);
+    if (!atFight) return;
+    const file = 'env_jungleFortressNight.dlog';
+    g.drive = DriveScript([
+      DriveStep(
+        'GetTotalTime() > 4',
+        'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
+            "Game_SetSceneDialog('$file') "
+            "Dialog_Run('$file', 'cs_fightSetup', false)",
+      ),
+    ]);
+  }
+
+  Fight? fightOf(GameSession g) =>
+      (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+
+  bool plays(GameSession g, String chore) => g.runtime.engine.playing.any(
+    (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),
+  );
+
+  final kHearts = symbolOfLua('Health - Current');
+  double health(GameSession g) =>
+      (g.propsOf(g.scenes.findAgent('Jesse')!).get(kHearts)!.value as num)
+          .toDouble();
+
+  /// One frame of the hand.
+  void play(GameSession g) {
+    final keys = g.controls.keysDown..clear();
+    if (fightOf(g) case final f?) {
+      Foe? near;
+      for (final o in f.foes) {
+        if (o.alive && (near == null || o.away < near.away)) near = o;
+      }
+      var turn = 0.0;
+      if (near != null) {
+        final way = math.atan2(near.x - f.follow.x, near.z - f.follow.z);
+        turn = wrapAngle(way - f.follow.yaw) * 0.12 / math.pi;
+        if (near.away > 2.4) keys.add(0x57);
+        if (near.away < 1.6) keys.add(0x53);
+        if (near.away < 2.8 && f.attack.sword.ready >= 1) {
+          g
+            ..post(InputEvent(0x1080, 0, x: 0.5, y: 0.5))
+            ..post(InputEvent(0x1080, 1, x: 0.5, y: 0.5));
+        }
+      }
+      g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
+      // The hand does not step aside, and here it shall not lose.
+      if (health(g) < 4) g.propsOf(f.player).set(kHearts, 10.0);
+    }
+    g.tick(1 / 60);
+  }
+
+  /// The place of the player's body as the scene has it.
+  (double, double) body(GameSession g) {
+    final p = g.scenes.findAgent('Jesse')!.world.$1;
+    return (p.x, p.z);
+  }
+
+  List<double> places(Fight f) => [
+    f.x, f.z, f.follow.x, f.follow.yaw, f.hearts, f.stamina.left, //
+    f.stage.dead + 0.0,
+    for (final o in f.foes) ...[o.x, o.z, o.health, o.striking],
+  ];
+
+  test('thirty zombies come, the story waits for the goal, and a snapshot '
+      'plays on as the fight', () {
+    mods(on: true);
+    final a = night(), reg = gameSnapRegistry();
+    boot(a);
+    while (fightOf(a) == null && a.clock < 10) {
+      play(a);
+    }
+    final limits = fightOf(a)!.values.place.limits, from = a.clock;
+    GameSession? b;
+    var taken = 0, left = 0, most = 0, dead = 0, crowded = 0, gone = 0;
+    final atCamera = <GameAgent, int>{};
+    final kAlpha = symbolOfLua('Render Constant Alpha');
+    while (fightOf(a) != null && a.clock < from + 180) {
+      play(a);
+      final f = fightOf(a);
+      if (f == null) break;
+      expect(body(a), (f.x, f.z));
+      // The places of the ground are half a metre apart.
+      final inside = limits.holds(f.x, f.z) || limits.toSide(f.x, f.z) < 0.5;
+      expect(inside, isTrue, reason: '${f.x} ${f.z}');
+      final alive = [
+        for (final o in f.foes)
+          if (o.alive) o,
+      ];
+      most = math.max(most, alive.length);
+      // Nobody stands in another one, but for those whom a hit throws.
+      for (final o in alive) {
+        for (final p in alive) {
+          if (identical(o, p) || o.push.on || p.push.on) continue;
+          final dx = o.x - p.x, dz = o.z - p.z;
+          if (dx * dx + dz * dz < 0.7 * 0.7) crowded++;
+        }
+      }
+      dead = f.stage.dead;
+      // Who stands at the camera goes out of the frame.
+      final sn = math.sin(f.follow.yaw), cs = math.cos(f.follow.yaw);
+      for (final o in alive) {
+        final dx = o.x - f.follow.x, dz = o.z - f.follow.z;
+        final ahead = dx * sn + dz * cs, aside = (dx * cs - dz * sn).abs();
+        final long = ahead > 0 && ahead < 1.4 && aside < 0.7
+            ? (atCamera[o.agent] ?? 0) + 1
+            : 0;
+        atCamera[o.agent] = long;
+        if (long < 9) continue;
+        gone++;
+        final p = a.runtime.agentTransientSet(o.agent.name);
+        expect(p.get(kAlpha)?.value, 0, reason: o.agent.name);
+      }
+      // As the crowd is around the player, and past the clock of the game.
+      final at = a.clock - from;
+      if (taken == 0 && at > 8 || taken == 1 && at > 22.5) {
+        taken++;
+        b = night()..readSnapshot(reg, a.writeSnapshot(reg));
+        left = 120;
+      } else if (b != null) {
+        play(b);
+        expect(places(fightOf(b)!), places(f));
+        expect(body(b), body(a));
+        if (--left == 0) b = null;
+      }
+    }
+    expect((taken, most), (2, 30));
+    // The last swing can kill three.
+    expect(dead, inInclusiveRange(48, 52));
+    expect(crowded, lessThan(60));
+    expect(gone, greaterThan(0));
+    expect(a.clock - from, inInclusiveRange(22, 180));
+    // The next scene of the story, with the friends that the fight hid.
+    for (var i = 0; i < 60; i++) {
+      play(a);
+    }
+    expect(plays(a, 'amb_killskeletonpetra'), isTrue);
+    expect(a.scenes.findAgent('Petra')!.hidden, isFalse);
+    // The copies leave with the fight.
+    for (var i = 0; i < 180; i++) {
+      play(a);
+    }
+    bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
+    for (final s in a.scenes.active) {
+      expect(s.agents.where(isCopy), isEmpty);
+    }
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('a lost fight begins again at its own checkpoint', () {
+    mods(on: true);
+    final g = night();
+    boot(g, atFight: false);
+    var was = false;
+    void hold(int key, bool on) {
+      if (on != was) g.post(InputEvent(key, on ? 0 : 1));
+      was = on;
+      g.tick(1 / 60);
+    }
+
+    // The prompts behind the tree and the way around it.
+    while (fightOf(g) == null && g.clock < 60) {
+      final prompt = g.clock > 28 && g.clock < 33;
+      hold(0x44, g.clock > 36 || prompt && (g.clock * 5).floor().isEven);
+    }
+    final first = fightOf(g);
+    expect(first, isNotNull);
+    // The game's row of hearts comes in the first frames.
+    for (var i = 0; i < 30; i++) {
+      hold(0x44, false);
+    }
+    g.propsOf(first!.player).set(kHearts, 0.1);
+    while (fightOf(g) != null && g.clock < 80) {
+      hold(0x44, false);
+    }
+    expect(health(g), 0);
+    // The scene of the loss, the game's page for it and the way back.
+    final lost = g.clock;
+    var shown = false;
+    while (fightOf(g) == null && g.clock < lost + 30) {
+      shown |= plays(g, 'cs_failfighthorde');
+      hold(0x0d, g.clock > lost + 6 && (g.clock * 2).floor().isEven);
+    }
+    final again = fightOf(g);
+    expect(shown, isTrue);
+    expect(again, isNotNull);
+    expect(again!.foes, hasLength(20));
+    expect(again.x, closeTo(1.35, 0.1));
+    expect(again.z, closeTo(38.46, 0.1));
+    expect((again.stage.dead, health(g)), (0, 10));
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('each hit has an impact, and the episode has each sound', () {
+    mods(on: true);
+    final g = night();
+    boot(g);
+    while (fightOf(g) == null && g.clock < 10) {
+      play(g);
+    }
+    final k = fightOf(g)!.values.impact,
+        state = g.extensions.stateOf(combatMod);
+    final thuds = [for (final e in k.hit.single.any) k.folder + e];
+    var swishes = 0, swings = 0, impacts = 0, hits = 0, voices = 0;
+    final from = g.clock;
+    while (g.clock < from + 25) {
+      final had = fightOf(g)!.hits, since = fightOf(g)!.attack.sword.since;
+      play(g);
+      final f = fightOf(g)!;
+      if (f.attack.sword.since < since) swings++;
+      // Those whom one swing hits at once sound as up to three.
+      if (f.hits > had) hits++;
+      final heard = <String>{};
+      state!.takeSounds((e, _) => heard.add(e));
+      if (heard.any(thuds.contains)) impacts++;
+      if (heard.any((e) => e.contains('voc_zombie_hit'))) voices++;
+      if (heard.any((e) => e.contains('Swish'))) swishes++;
+    }
+    expect(swings, greaterThan(15));
+    expect(swishes, swings);
+    expect(hits, greaterThan(10));
+    expect(impacts, greaterThanOrEqualTo(hits));
+    expect(voices, greaterThanOrEqualTo(hits));
+
+    final has = {
+      for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
+    };
+    final v = fightOf(g)!.values, zombie = v.foes['ZombieSpawn']!;
+    for (final event in [
+      for (final p in [
+        ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
+        for (final b in k.blade.values) ...b,
+      ])
+        for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
+      v.jump.sound, v.jump.land, v.hurt.sound, //
+    ]) {
+      expect(has, contains(event));
+    }
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('without the mod the fight is the one of the game', () {
+    mods(on: false);
+    final g = night();
+    boot(g);
+    while (g.clock < 12) {
+      g.tick(1 / 30);
+    }
+    expect(g.extensions.stateOf(combatMod), isNull);
+    expect(g.lua.sm.doString('return tostring(FreeCombat)').first, 'nil');
+    expect(plays(g, 'combatchoredmove'), isTrue);
+    expect(errors, isEmpty);
+  }, skip: skip);
+}

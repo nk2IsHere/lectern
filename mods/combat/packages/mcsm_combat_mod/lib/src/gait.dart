@@ -130,9 +130,10 @@ final class Gait {
     final clips = v.clips;
     _lean = 0;
     for (var i = 0; i < clips.length; i++) {
-      final c = clips[i], at = phase + c.middle;
+      final c = clips[i], at = phase + (c.turned ? -c.middle : c.middle);
       _lean += weights[i] * c.lean * moving;
-      times[i] = (at - c.cycles * (at / c.cycles).floorToDouble()) * c.cycle;
+      final part = at - c.cycles * (at / c.cycles).floorToDouble();
+      times[i] = (c.turned ? c.cycles - part : part) * c.cycle;
     }
   }
 

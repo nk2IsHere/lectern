@@ -17,8 +17,6 @@ import 'sweep.dart';
 import 'sword.dart';
 import 'values_fight.dart';
 
-final _weapons = symbolOfLua('Combat Character - Weapon Agents');
-
 /// A hit of the player on [foe] for the game's scripts.
 typedef FoeHit = ({
   Foe foe,
@@ -150,6 +148,8 @@ final class Attack {
       remap: {
         'default': f.player.name,
         'defaultCamera': f.view.name,
+        // A pull of the lens in the swing is for a camera that stands.
+        'defaultCam': '__skip',
         'defaultWeapon': ?_weapon?.name,
       },
     );
@@ -159,6 +159,13 @@ final class Attack {
       ..timeScale = _rate
       ..ownSoundVolume = f.values.impact.swing * (weak ? k.weak.volume : 1);
     if (weak) c.ownContribution = k.weak.part;
+    if (clip.begin > 0) {
+      final part = c.ownContribution;
+      c
+        ..time = clip.begin
+        ..ownContribution = 0
+        ..fadeTo(part, clip.full);
+    }
     f
       ..playOnUpper(s, c)
       ..impact.swings(
@@ -180,9 +187,16 @@ final class Attack {
   // alloc-cold: once per swing
   /// The sword in the player's hand.
   GameAgent? swordOf(GameSession s) {
-    final names = s.propsOf(fight.player).get(_weapons)?.value;
-    if (names is! List || names.isEmpty) return null;
-    return s.scenes.findAgent('${names.first}');
+    final names = s
+        .propsOf(fight.player)
+        .get(fight.values.names.weapons)
+        ?.value;
+    // The game has a list of weapons or the name of one.
+    return switch (names) {
+      final String n when n.isNotEmpty => s.scenes.findAgent(n),
+      [final n, ...] => s.scenes.findAgent('$n'),
+      _ => null,
+    };
   }
 
   /// After the blow the arm comes back to the ready pose as the cooldown ends.
@@ -198,7 +212,7 @@ final class Attack {
   void _step(double dt) {
     stepX = stepZ = 0;
     if (_done >= 1 || _way <= 0) return;
-    final length = _clip.to / _clip.rate;
+    final length = (_clip.to - _clip.begin) / _clip.rate;
     double share(double u) => u * u * (3 - 2 * u);
     final from = share(_done);
     _done = math.min(1, _done + dt / length);

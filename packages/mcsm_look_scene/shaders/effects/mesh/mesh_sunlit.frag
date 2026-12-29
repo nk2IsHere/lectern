@@ -315,6 +315,9 @@ void main() {
     // The rig's light takes a share of the hue of the sun on its side and of
     // that of the sky on the other one and keeps its brightness.
     vec3 shade = sunlitSky(side);
+    // The rig was placed for the shots of the game. From another side a
+    // character is black without some light from all around.
+    around = half3(shade * (sunlit.person.x * corner));
 #if BOUNCE
     shade = mix(shade, bounced, has);
 #endif

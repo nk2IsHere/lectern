@@ -1,0 +1,122 @@
+# The rules of every fight of Season One, over those of fights/rules.yml. This season has its own scripts, clips and swings.
+
+# The names of the game's values for a fight. An empty one means that the season has no such value.
+names:
+  on: Combat Enemy - Enabled
+  kind: Combat Enemy - Spawn Function
+  lost: Combat Player - Death Dialog
+  weapons: Combat Player - Weapon Agents
+  moves: ""
+  speed: ""
+  stamina_most: ""
+  stamina: ""
+  tired: ""
+
+steps:
+  stand_clip: skM1_idle_mineCraftGMHoldSwordOpen
+  # A clip with `turned` runs from its end to its start, as the season has no quick steps backwards.
+  clips:
+    - {clip: skM1_minecraftGM_walkHoldSword, at: 1.65, stride: 1.65, cycle: 1, middle: 0.78}
+    - {clip: skM1_move_minecraftGMWalkFast, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, lean: 9, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGMRun_holdSword, at: 5.6, stride: 3.5, cycle: 0.4, cycles: 2, middle: 0.31, lean: 9}
+    - {clip: skM1_minecraftGM_walkBackwardsHoldSword, back: true, at: 1, stride: 0.75, cycle: 0.8, middle: 0.36}
+    - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkBackwardsHoldSword}
+
+sword:
+  sweep:
+    sound: [{any: [Whooshes/whoosh_throw], volume: 0.45}]
+  tired:
+    cooldown: 1.6
+    harm: 0.75
+    idle: skM1_idle_mineCraftGMHoldSwordClose
+    swing: {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.11, from: 0.47, to: 0.64, rate: 0.8, ends: 0.8}
+  # The swings of the game, from `begin` on, as the arm stands still before it.
+  swings:
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastACombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastA, begin: 0.09, from: 0.33, to: 0.49, rate: 1.7, ends: 0.62}
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, from: 0.46, to: 0.64, rate: 1.8, ends: 0.8}
+    - {chore: skM1_mineCraftGMHoldSword_swingSwordFastCCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastC, begin: 0.32, from: 0.51, to: 0.69, rate: 1.4, ends: 0.8}
+
+# The sounds of the hits. The chores of the swings have a swish that is loudest a quarter of a second after their start,
+# thus the mod has one of its own that comes before the blow. A hit in the game has no sound at all in some episodes. The
+# sounds of an enchanted sword are in the banks of its episodes.
+impact:
+  folder: event:/Common/Com SFX/Telltale custom SFX/
+  swing: 0
+  met: 0
+  swish: [{any: [Whooshes/SFX_WEP_Sword_Swish_Mid_01, Whooshes/SFX_WEP_Sword_Swish_Mid_02, Whooshes/SFX_WEP_Sword_Swish_Mid_03], volume: 0.7}]
+  hit: [{any: [Body/imp_Body_Hits_01, Body/imp_Body_Hits_03], volume: 0.8}]
+  blade:
+    wood: [{any: [Sword/sfx_sword_Wood_Hit_multi], volume: 0.7}]
+    stone: [{any: [Sword/sfx_sword_hit_stone_multi], volume: 0.7}]
+    diamond: []
+  critical: [{any: [Body/imp_fight_heavy_hit_blunt_06], volume: 1}]
+  last: [{any: [Body/imp_fight_heavy_hit_blunt_06], volume: 0.8}]
+
+# The season has no stamina, thus the mod draws the bar in the look of Season Two's.
+stamina: {bar: own}
+
+jump:
+  sound: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_Jesse_foot_jump_stone_04
+  land: event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land
+
+# The shield of the arena in the last episode, which is as large as that of Season Two. Before Episode 5 the story has none
+# for Jesse, so only a place that lists it under `holds` has one.
+shield:
+  mesh: obj_shieldSlabA.d3dmesh
+  sounds:
+    - {any: [Sword/sfx_sword_Wood_Hit_multi], volume: 1.2}
+    - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.9}
+
+bow: {meshes: [], low: skM1_idle_jesseHoldBow, aim: skM1_idle_jesseHoldBow, shoots: ""}
+
+arrows: {mesh: "", hits: "", lands: ""}
+
+# The kinds of enemies by the function of the game that starts them. `chore` is the attack.
+enemies:
+  ZombieSpawn:
+    manner: press
+    struck:
+      - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
+      - {any: [Zombies/voc_zombie_hit_multi], volume: 0.7}
+    begin: 2
+    near: 0.95
+    from: 2.4
+    to: 3.4
+    # A crowd waits in rows on an arc around Jesse, the rows this far behind each other and with this distance between two
+    # places. The speed of each one differs by up to `paces`, and two bodies keep `room` between their middles.
+    rows: true
+    apart: 1.9
+    between: 1.7
+    arc: 190
+    paces: 0.15
+    room: 0.85
+    # The clip of a hit does not lift the body, as `hop` of the sword does, and that of the death lifts it by this at most.
+    flat: true
+    highest: 0.25
+    again: 1.2
+    goes_on: 0.8
+    chore: env_wilderness_cs_zombieHitJesse_1.chore
+    length: 0.8
+    strike: 0.35
+    strike_end: 0.5
+    follow: 0.24
+    rate: 0.85
+    arm: [shoulder_R, wrist_R]
+    arm_longer: 0.35
+    wide: 0.15
+    steps:
+      walk: 3
+      back: 1.6
+      start: 0.2
+      stop: 0.12
+      turn: 0.15
+      twist: 50
+      clips:
+        - {clip: skM1_move_zombieWalk, at: 0.7, stride: 1.31, cycle: 1.86667, middle: 0.65}
+        - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: skM1_move_zombieWalk}
+        - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: skM1_move_zombieWalk}
+
+# The game's own camera of a fight has a long lens far behind Jesse and a blur for it.
+camera: {lens: 60, sharp: true}

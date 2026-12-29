@@ -41,7 +41,7 @@ void main() {
 
   test('no more than eight live at once', () {
     final w = Waves(values, 1);
-    expect(play(w, 4, Waves.most), isEmpty);
+    expect(play(w, 4, w.most), isEmpty);
     expect(w.open, isTrue);
     expect(play(w, 0.5, 7), hasLength(2));
   });

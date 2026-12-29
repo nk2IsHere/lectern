@@ -4,6 +4,7 @@
 /// isolate.
 library;
 
+export 'src/arc.dart';
 export 'src/arms.dart';
 export 'src/arrows.dart';
 export 'src/attack.dart';
@@ -22,12 +23,17 @@ export 'src/ground.dart';
 export 'src/hands.dart';
 export 'src/hints.dart';
 export 'src/hud.dart';
+export 'src/idles.dart';
 export 'src/impact.dart';
 export 'src/jump.dart';
 export 'src/lens.dart';
+export 'src/names.dart';
+export 'src/part_chores.dart';
+export 'src/place.dart';
 export 'src/push.dart';
 export 'src/reach.dart';
 export 'src/space_ground.dart';
+export 'src/stage.dart';
 export 'src/stamina.dart';
 export 'src/sweep.dart';
 export 'src/sword.dart';

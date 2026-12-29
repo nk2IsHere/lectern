@@ -136,13 +136,16 @@ class FightScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final facts = FightFacts.of(this.context);
-    final view = CustomPaint(
-      size: Size.infinite,
-      painter: FightPainter(
-        facts,
-        bar: facts.bar == null
-            ? const []
-            : _textures(UiTheme.of(context).assets),
+    final assets = UiTheme.of(context).assets;
+    final view = ValueListenableBuilder(
+      valueListenable: _loaded,
+      builder: (_, _, _) => CustomPaint(
+        size: Size.infinite,
+        painter: FightPainter(
+          facts,
+          bar: facts.bar == null ? const [] : _textures(assets),
+          ownBar: _lacks[assets] ?? false,
+        ),
       ),
     );
     final hint = fightHint(this.context);
@@ -150,15 +153,27 @@ class FightScreen extends StatelessWidget {
     return IgnorePointer(child: Stack(children: [view, hint]));
   }
 
-  /// The textures of the bar that are there by now. The screen is built again in
-  /// each frame of a fight, and one that is on its way comes with a later one.
+  /// Counts the textures of the bar that came. The screen is built again only as
+  /// a value of the fight changes, and a player who waits changes none.
+  static final _loaded = ValueNotifier(0);
+
+  /// True for a look that does not have a texture of the bar, as that of a
+  /// player who has no Season Two.
+  static final _lacks = Expando<bool>();
+
+  /// The textures of the bar that are there by now.
   static List<ui.Image?> _textures(UiAssets assets) => [
     for (final t in barTextures) _texture(assets, t),
   ];
 
   static ui.Image? _texture(UiAssets assets, String name) {
     final image = assets.image(name);
-    if (image == null) assets.loadImage(name);
+    if (image == null && _lacks[assets] == null) {
+      assets.loadImage(name).then((i) {
+        if (i == null) _lacks[assets] = true;
+        _loaded.value++;
+      });
+    }
     return image;
   }
 }
@@ -173,11 +188,13 @@ const barTextures = [
 ];
 
 /// Draws [facts] in lengths of a view of 1080 lines. The bar takes the textures
-/// [bar], in the order of [barTextures].
+/// [bar], in the order of [barTextures], or shapes of the same sizes with
+/// [ownBar].
 class FightPainter extends CustomPainter {
-  FightPainter(this.facts, {this.bar = const []});
+  FightPainter(this.facts, {this.bar = const [], this.ownBar = false});
   final FightFacts facts;
   final List<ui.Image?> bar;
+  final bool ownBar;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -201,6 +218,7 @@ class FightPainter extends CustomPainter {
   /// ui_combat_staminaBar meshes]. The part that is left gets red with its last
   /// half and blinks while the player is tired.
   void _bar(Canvas canvas, Size size, StaminaBar b) {
+    if (ownBar) return _shapes(canvas, size, b);
     if (bar.length < barTextures.length) return;
     final units = UiUnits(Offset.zero & size);
     void part(
@@ -260,6 +278,76 @@ class FightPainter extends CustomPainter {
       tint: frame,
     );
   }
+
+  /// The same bar in shapes of our own: a frame of a light and a dark half
+  /// around a black ground, the last use, the part that is left and a bolt.
+  void _shapes(Canvas canvas, Size size, StaminaBar b) {
+    final units = UiUnits(Offset.zero & size);
+    const light = Color(0xfff6e47c), dark = Color(0xffb39a0a);
+    const spentLight = Color(0xff766606), spentDark = Color(0xff5a4d06);
+    final low = math.min(1.0, b.left * 2);
+    final blinks = b.tired && b.beat % 0.45 < 0.3;
+    // Red takes the green and the blue out of a colour.
+    Color red(Color c, double share) => Color.from(
+      alpha: 1,
+      red: c.r,
+      green: c.g * (1 - share),
+      blue: c.b * (1 - share),
+    );
+    void halves(Rect box, Color top, Color bottom, [double share = 1]) {
+      if (share <= 0) return;
+      final right = box.left + box.width * share, y = box.center.dy;
+      void half(double from, double to, Color c) => canvas.drawRect(
+        Rect.fromPoints(units.at(box.left, from), units.at(right, to)),
+        Paint()..color = c,
+      );
+      half(box.top, y, top);
+      half(y, box.bottom, bottom);
+    }
+
+    final frame = blinks ? 1.0 : 0.0;
+    const outer = Rect.fromLTRB(-7.86, 3.51, -2.74, 3.188);
+    const inner = Rect.fromLTRB(-7.78, 3.43, -2.82, 3.268);
+    const black = Color(0xff000000);
+    halves(outer, red(light, frame), red(dark, frame));
+    halves(inner, black, black);
+    halves(inner, spentLight, spentDark, b.spent);
+    halves(inner, red(light, 1 - low), red(dark, 1 - low), b.left);
+    const cell = 0.075, x0 = -8.69, y0 = 3.71;
+    for (final (y, row) in _bolt.indexed) {
+      for (var x = 0; x < row.length; x++) {
+        final c = switch (row[x]) {
+          'l' => light,
+          'm' => const Color(0xffeccb0c),
+          'd' => dark,
+          _ => null,
+        };
+        if (c == null) continue;
+        canvas.drawRect(
+          Rect.fromPoints(
+            units.at(x0 + x * cell, y0 - y * cell),
+            units.at(x0 + (x + 1) * cell, y0 - (y + 1) * cell),
+          ),
+          Paint()
+            ..isAntiAlias = false
+            ..color = red(c, frame),
+        );
+      }
+    }
+  }
+
+  /// A bolt of our own, a letter for each pixel.
+  static const _bolt = [
+    '..lmmd.',
+    '..lmd..',
+    '.lmmd..',
+    '.lmmmmd',
+    'lmmmmd.',
+    '..lmd..',
+    '.lmd...',
+    '.ld....',
+    'ld.....',
+  ];
 
   /// The length of a way of 1 for each metre of depth, by the view of 45
   /// degrees from top to bottom.

@@ -9,6 +9,8 @@ import 'effects.dart';
 import 'hints.dart';
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
+import 'names.dart';
+import 'place.dart';
 import 'values_fight.dart';
 import 'values_hold.dart';
 
@@ -54,6 +56,24 @@ final class ValueMap {
   double angle(String key, double otherwise) => number(key, otherwise) * _rad;
 
   bool flag(String key) => _get(key) == true;
+
+  bool has(String key) => _get(key) != null;
+
+  /// The pairs of numbers in the list [key].
+  List<List<double>> points(String key) {
+    final v = _get(key);
+    if (v == null) return const [];
+    if (v is List &&
+        v.every(
+          (p) => p is List && p.length == 2 && p.every((e) => e is num),
+        )) {
+      return [
+        for (final p in v) [for (final e in p as List) (e as num).toDouble()],
+      ];
+    }
+    notes.add('$_path$key is not a list of pairs of numbers');
+    return const [];
+  }
 
   /// As many numbers as [otherwise] has.
   List<double> numbers(String key, List<double> otherwise) {
@@ -117,6 +137,7 @@ final class StepClip {
     : clip = v.text('clip'),
       arms = v.text('arms', v.text('clip')),
       back = v.flag('back'),
+      turned = v.flag('turned'),
       at = v.number('at', 2),
       stride = v.number('stride', 1),
       cycle = v.number('cycle', 0.5),
@@ -132,6 +153,10 @@ final class StepClip {
 
   /// True for a clip of steps backwards.
   final bool back;
+
+  /// Whether the clip runs from its end to its start, thus steps forward carry
+  /// the body backwards.
+  final bool turned;
 
   /// The speed for which the clip counts alone.
   final double at;
@@ -213,6 +238,7 @@ final class CameraValues {
       back = v.number('back', 0.45),
       wall = v.number('wall', 1),
       lens = v.number('lens', 60),
+      sharp = v.flag('sharp'),
       near = v.number('near', 1.7),
       closeAt = v.number('close_at', 3),
       groupIn = v.number('group_in', 10) {
@@ -229,6 +255,9 @@ final class CameraValues {
 
   /// The field of view as the game counts it.
   final double lens;
+
+  /// Whether the game's blur of this camera is off.
+  final bool sharp;
 
   /// The least distance to the head. With less room behind the camera goes up.
   final double near;
@@ -272,6 +301,8 @@ final class FightValues {
   FightValues(ValueMap v)
     : scene = v.text('scene').toLowerCase(),
       cameraAgent = v.text('camera', 'cam_combat'),
+      names = GameNames(v.part('names')),
+      place = PlaceValues(v),
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
       space = SpaceValues(v.part('space')),
@@ -317,6 +348,12 @@ final class FightValues {
 
   /// The camera of the fight.
   final String cameraAgent;
+
+  /// The game's names for the properties of the fight.
+  final GameNames names;
+
+  /// The start, the limits and the end of the fight in its place.
+  final PlaceValues place;
   final StepValues steps;
   final LookValues look;
   final SpaceValues space;
@@ -349,16 +386,18 @@ final class FightValues {
   late final CameraValues camera;
 
   // alloc-cold: once per session
-  /// Reads the fights of [episode], a list of places, over the rules [rules].
-  /// Both are texts in YAML, and [notes] gets their mistakes.
+  /// Reads the fights of [episode], a list of places, over the [rules], of which
+  /// a later one counts before an earlier one. All are texts in YAML, and
+  /// [notes] gets their mistakes.
   static List<FightValues> read(
-    String rules,
+    List<String> rules,
     String episode,
     List<String> notes,
   ) {
-    final Object? base, places;
+    final List<Object?> base;
+    final Object? places;
     try {
-      base = loadYaml(rules);
+      base = [for (final r in rules) loadYaml(r)];
       places = loadYaml(episode);
     } on YamlException catch (e) {
       notes.add(
@@ -369,7 +408,7 @@ final class FightValues {
     }
     return [
       if (places is List)
-        for (final p in places) FightValues(ValueMap.of([base, p], notes)),
+        for (final p in places) FightValues(ValueMap.of([...base, p], notes)),
     ];
   }
 }
