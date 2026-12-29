@@ -22,6 +22,16 @@ typedef SceneAgentLookup = String? Function(String name);
 /// mirror): a chore resource's or agent's enabled rule.
 typedef RuleTest = bool Function(Map<String, Object?> rule);
 
+/// Some bone groups of an agent, such as `{'AG_BodyUpper': 1}`, in the form of
+/// a chore resource's include.
+final class BodyPart {
+  const BodyPart(this.agent, this.groups);
+
+  /// The agent's name in the scene.
+  final String agent;
+  final Map<String, double> groups;
+}
+
 /// A resource bound to one agent of its chore: a manual child controller
 /// driven by the resource's `Time` / `contribution` / `additive` curves (see
 /// formats/telltale/chore.md, "Runtime basics").
@@ -376,6 +386,12 @@ class ChoreInst {
   bool get dropsMovers => parent?.dropsMovers ?? _dropsMovers;
   set dropsMovers(bool v) => _dropsMovers = v;
   bool _dropsMovers = false;
+
+  /// The part of an agent's body that the pose of this root chore reaches, or
+  /// null for the whole body. The other agents of the chore keep all of
+  /// theirs. Not in snapshots, as [dropsMovers] is not. Set it before the
+  /// chore's first frame.
+  BodyPart? part;
 
   int get snapDepth => _depth;
 

@@ -1,0 +1,176 @@
+// The legs of a walking body. The hips turn to the way that the body goes, the
+// trunk turns back to where it looks, and the clips of the steps go on with the
+// ground, so that no foot slides.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'values.dart';
+
+const _turn = 2 * math.pi;
+
+/// [a] in radians between -pi and pi.
+double wrapAngle(double a) {
+  final r = a - _turn * (a / _turn).roundToDouble();
+  return r;
+}
+
+/// The share of the way to a goal after [dt] with the time [seconds] to most of
+/// it.
+double easeShare(double dt, double seconds) =>
+    seconds <= 0 ? 1 : 1 - libm.exp(-dt / seconds);
+
+/// The pose of the legs in each frame. Angles are in radians around the height,
+/// 0 along +z.
+final class Gait {
+  Gait(this.values)
+    : weights = Float64List(values.clips.length),
+      times = Float64List(values.clips.length);
+
+  final StepValues values;
+
+  /// The way in which the feet and the hips stand in the world.
+  double hips = 0;
+
+  /// The way in which the trunk stands in the world.
+  double trunk = 0;
+
+  /// The place in the steps, in cycles. The left foot is under the body at each
+  /// whole number.
+  double phase = 0;
+
+  /// The share of the steps against the stand, 0 to 1.
+  double moving = 0;
+
+  /// The share of the steps backwards, 0 to 1.
+  double back = 0;
+
+  bool _backwards = false, _turning = false;
+
+  /// The speed that chooses the clips. It comes a little after the body's.
+  double _pace = 0;
+
+  /// The weight of each clip of the steps against the others. They add up to 1.
+  final Float64List weights;
+
+  /// The time of each clip.
+  final Float64List times;
+
+  /// The turn of the trunk against the hips, and the turn of the head against
+  /// the trunk.
+  double get twist => clampDouble(-_offset, -values.twist, values.twist);
+  double get neck => clampDouble(-_offset - twist, -0.6, 0.6);
+  double get _offset => wrapAngle(hips - trunk);
+
+  /// Stands at once, looking along [yaw].
+  void stand(double yaw) {
+    hips = trunk = yaw;
+    phase = moving = back = _pace = 0;
+    _backwards = _turning = false;
+    _spread(0);
+  }
+
+  /// Goes on by [dt] seconds. The body moved by the speed [vx], [vz] over the
+  /// ground and looks along [look]. The way against [front] decides between steps
+  /// forward and backward.
+  void update(double dt, double vx, double vz, double look, double front) {
+    final v = values;
+    trunk = wrapAngle(trunk + wrapAngle(look - trunk) * easeShare(dt, 0.05));
+    final speed = math.sqrt(vx * vx + vz * vz);
+    if (speed > 0.25) {
+      _turning = false;
+      final course = libm.atan2(vx, vz), way = wrapAngle(course - trunk);
+      // The change of the direction of the steps has some room, in which it
+      // stays as it is.
+      final side = wrapAngle(course - front).abs();
+      _backwards = side > (_backwards ? v.backward - 0.2 : v.backward);
+      const most = 1.75;
+      final to = _backwards
+          ? clampDouble(wrapAngle(way + math.pi), -most, most)
+          : clampDouble(way, -most, most);
+      final off = _offset;
+      hips = wrapAngle(
+        trunk + off + (to - off) * easeShare(dt, moving < 0.2 ? 0.02 : v.turn),
+      );
+    } else {
+      _stand(dt);
+    }
+    back += ((_backwards ? 1 : 0) - back) * easeShare(dt, 0.06);
+    if (back < 0.001) back = 0;
+    if (back > 0.999) back = 1;
+    _pace += (speed - _pace) * easeShare(dt, 0.05);
+    final stride = _spread(_pace);
+    // A stand that counts in part makes the steps shorter by its share.
+    final want = _turning ? 0.7 : clampDouble(speed / 1.1, 0, 1);
+    moving += clampDouble(want - moving, -dt / 0.12, dt / 0.08);
+    final paced = _turning ? 1.5 * stride * moving : speed;
+    phase += dt * paced / math.max(stride * math.max(moving, 0.15), 0.1);
+    phase -= 12 * (phase / 12).floorToDouble();
+    final clips = v.clips;
+    for (var i = 0; i < clips.length; i++) {
+      final c = clips[i], at = phase + c.middle;
+      times[i] = (at - c.cycles * (at / c.cycles).floorToDouble()) * c.cycle;
+    }
+  }
+
+  /// The feet stay where they are until the trunk turned too far. Then they
+  /// come after it with small steps.
+  void _stand(double dt) {
+    final off = _offset;
+    if (off.abs() > values.stand) _turning = true;
+    if (!_turning) return;
+    final step = math.min(off.abs(), math.max(4.5, off.abs() * 7) * dt);
+    hips = wrapAngle(hips - off.sign * step);
+    if (off.abs() - step < 0.08) _turning = false;
+  }
+
+  /// Sets the weights for [speed] and returns the way of one cycle.
+  double _spread(double speed) {
+    final clips = values.clips;
+    var stride = 0.0;
+    for (var side = 0; side < 2; side++) {
+      final share = side == 0 ? 1 - back : back;
+      // The clips of a direction stand in the order of their speeds.
+      var below = -1, above = -1;
+      for (var i = 0; i < clips.length; i++) {
+        if (clips[i].back != (side == 1)) continue;
+        weights[i] = 0;
+        if (clips[i].at <= speed) below = i;
+        if (above < 0 && clips[i].at > speed) above = i;
+      }
+      if (below < 0) below = above;
+      if (above < 0) above = below;
+      if (below < 0) continue;
+      final a = clips[below], b = clips[above];
+      final k = above == below ? 0.0 : (speed - a.at) / (b.at - a.at);
+      weights[below] += share * (1 - k);
+      weights[above] += share * k;
+      stride += share * (a.stride * (1 - k) + b.stride * k);
+    }
+    return stride;
+  }
+
+  void snapWrite(SnapWriter w) => w
+    ..doubles([hips, trunk, phase, moving, back, _pace])
+    ..boolean(_backwards)
+    ..boolean(_turning)
+    ..doubles([...weights, ...times]);
+
+  void snapRead(SnapReader r) {
+    final d = r.doubles();
+    hips = d[0];
+    trunk = d[1];
+    phase = d[2];
+    moving = d[3];
+    back = d[4];
+    _pace = d[5];
+    _backwards = r.boolean();
+    _turning = r.boolean();
+    final all = r.doubles(), n = weights.length;
+    weights.setRange(0, n, all);
+    times.setRange(0, n, all, n);
+  }
+}

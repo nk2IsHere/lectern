@@ -386,6 +386,32 @@ class GameAgent {
     return true;
   }
 
+  /// Writes the world place of the agent, position x, y, z and rotation x, y,
+  /// z, w, as the local transform under its parent.
+  void placeWorld(
+    double px,
+    double py,
+    double pz,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+  ) {
+    final p = parent;
+    if (p == null || !p.alive) {
+      placeLocal(px, py, pz, qx, qy, qz, qw);
+      return;
+    }
+    final f = _placeFrame, r = _placeOut;
+    p.nodeFrameInto(parentNode, f, 0);
+    final x = -f[3], y = -f[4], z = -f[5], w = f[6];
+    Quat.placeOf(x, y, z, w, 0, 0, 0, px - f[0], py - f[1], pz - f[2], r, 0);
+    Quat.productOf(x, y, z, w, qx, qy, qz, qw, r, 3);
+    placeLocal(r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
+  }
+
+  static final _placeFrame = Float64List(7), _placeOut = Float64List(7);
+
   /// Parent frame [f] (at [b]) composed with a local position and rotation:
   /// `P.pos + rotate(P.quat, local)`, `P.quat ⊗ local`, into [out] (which
   /// may be [f] at the same place: every input is read first).

@@ -336,6 +336,9 @@ void main() {
     PlayerMods.forget();
     final after = PlayerMods.hashOf(PlayerMods.all().single);
     expect(after, isNot(before));
+    write('mods/one/packages/code/.dart_tool/x', '1');
+    PlayerMods.forget();
+    expect(PlayerMods.hashOf(PlayerMods.all().single), after);
     write('mods/one/init.lua', 'x = 2');
     PlayerMods.forget();
     expect(PlayerMods.hashOf(PlayerMods.all().single), isNot(after));

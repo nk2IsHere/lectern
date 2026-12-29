@@ -519,6 +519,7 @@ class ClipLayer {
 /// Adds the codecs of the engine's private per-agent state to [reg].
 void registerEngineSnap(SnapRegistry reg) {
   snapListKind<ChoreAgentInst>();
+  _registerBodySnap(reg);
   reg
     ..fn(
       'chore.rootStopped',

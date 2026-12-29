@@ -440,6 +440,52 @@ class WalkBoxes {
     return height != -1 ? downRay(p, height).$2 : nearest(p, r).$2;
   }
 
+  /// The place on the usable tris nearest to ([x], [z]) as seen from above,
+  /// into [out] as x, y, z. Of several floors it takes the one nearest to
+  /// [y]. Returns the way to it, 0 on the boxes and infinity without a tri.
+  double nearestFlat(double x, double y, double z, Float64List out) {
+    var best = double.infinity, rise = double.infinity;
+    for (var i = 0; i < _t.length; i++) {
+      if (!_usable(i)) continue;
+      final t = _t[i], a = _v[t.v[0]], n = t.n;
+      if (n.y == 0) continue;
+      var px = x, pz = z, way = 0.0, left = false, right = false;
+      var edge = double.infinity;
+      for (var e = 0; e < 3; e++) {
+        final p = _v[t.v[e]], q = _v[t.v[e == 2 ? 0 : e + 1]];
+        final dx = q.x - p.x, dz = q.z - p.z;
+        final wx = x - p.x, wz = z - p.z;
+        final side = dx * wz - dz * wx;
+        if (side > 0) left = true;
+        if (side < 0) right = true;
+        final dd = dx * dx + dz * dz;
+        final u = dd == 0 ? 0.0 : clampDouble((wx * dx + wz * dz) / dd, 0, 1);
+        final ex = p.x + dx * u, ez = p.z + dz * u;
+        final d = (ex - x) * (ex - x) + (ez - z) * (ez - z);
+        if (d >= edge) continue;
+        edge = d;
+        px = ex;
+        pz = ez;
+      }
+      if (left && right) {
+        way = math.sqrt(edge);
+      } else {
+        px = x;
+        pz = z;
+      }
+      final py = a.y - (n.x * (px - a.x) + n.z * (pz - a.z)) / n.y;
+      final up = (py - y).abs();
+      if (way > best || way == best && up >= rise) continue;
+      best = way;
+      rise = up;
+      out
+        ..[0] = px
+        ..[1] = py
+        ..[2] = pz;
+    }
+    return best;
+  }
+
   (Vec, Vec) _portal(int i, int j, double r) {
     final t = _t[i];
     final a = _v[t.v[j]], b = _v[t.v[(j + 1) % 3]];

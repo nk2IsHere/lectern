@@ -1,0 +1,34 @@
+name: mcsm_combat_mod
+description: "The combat mod's part of the game: the player's steps, the swing, the enemies and the camera of a fight by Minecraft's rules, registered as an extension of mcsm_game."
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  mcsm_chore:
+    path: ../../../../packages/mcsm_chore
+  mcsm_game:
+    path: ../../../../packages/mcsm_game
+  mcsm_lua:
+    path: ../../../../packages/mcsm_lua
+  mcsm_paths:
+    path: ../../../../packages/mcsm_paths
+  prismarine_math:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_math
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+  prismarine_snap:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_snap
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+  prismarine_ui:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_ui
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+  yaml: ^3.1.2
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

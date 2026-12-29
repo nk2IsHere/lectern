@@ -11,6 +11,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
 import 'package:prismarine_math/libm.dart' as libm;
 
+import '../input/cursor_travel.dart';
 import '../input/input.dart';
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
@@ -483,26 +484,15 @@ void bindRestApi(LuaContext ctx) {
     );
     return 1;
   });
-  // Cursor::SetPos: stored now (CursorGetPos sees it at once); the
-  // host warps its pointer.
-  void setCursor(double x, double y) {
-    s.controls.cursor = (x: x, y: y);
-    // The warp moves the host's pointer too, so the next resample reads it.
-    if (s.controls.hostCursor != null) s.controls.hostCursor = (x: x, y: y);
-    s.onCursorSet?.call(x, y);
-  }
-
   b('CursorSetPos', (L) {
     final v = luaToVec(o, L.arg(1)) ?? Vec.zero;
     L.setTop(0);
-    setCursor(v.x, v.y);
+    s.moveCursor(v.x, v.y);
     return 0;
   });
-  // (trunc(w·0.5), trunc(h·0.5)) of the render rect.
   b('CursorSetAtScreenCenter', (L) {
     L.setTop(0);
-    final w = s.display.renderWidth, h = s.display.renderHeight;
-    setCursor((w * 0.5).truncate() / w, (h * 0.5).truncate() / h);
+    s.centreCursor();
     return 0;
   });
   // CursorGetAgent: the pick at cursor 0, selectable-only.

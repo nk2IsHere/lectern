@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_ecs/prismarine_ecs.dart' show Query;
 import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -35,6 +36,7 @@ import 'controller.dart';
 import 'engine_rules.dart';
 
 part 'engine_blend.dart';
+part 'engine_body.dart';
 part 'engine_clocks.dart';
 part 'engine_clips.dart';
 part 'engine_evaluate.dart';
