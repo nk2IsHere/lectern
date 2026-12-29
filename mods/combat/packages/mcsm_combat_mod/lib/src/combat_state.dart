@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -52,6 +53,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// The fight that runs, or null.
   Fight? fight;
 
+  /// The blocks of the scenes in which a fight ran.
+  final spaces = SceneSpaces();
+
   /// The functions of the mod's Lua that give a hit, an attack and the blow of
   /// an enemy to the game.
   LuaFunction? _hit, _attack, _reach;
@@ -91,6 +95,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     view,
     this,
     seed: session.time(),
+    spaces: spaces,
     difficulty: _setting,
     name: _name,
   );

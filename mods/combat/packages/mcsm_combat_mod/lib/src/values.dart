@@ -222,6 +222,24 @@ final class CameraValues {
   );
 }
 
+/// The values of the scene's blocks around a fight.
+final class SpaceValues {
+  SpaceValues(ValueMap v)
+    : around = v.number('around', 35),
+      leave = [for (final n in v.texts('leave')) n.toLowerCase()],
+      take = [for (final n in v.texts('take')) n.toLowerCase()] {
+    v.check();
+  }
+
+  /// The way to each side of the player that is cut in a scene without walk
+  /// boxes.
+  final double around;
+
+  /// The beginnings of the names of agents that are not in it, and those of
+  /// agents that are in it although the scene hides or moves them.
+  final List<String> leave, take;
+}
+
 /// The rules of one place with a fight.
 final class FightValues {
   FightValues(ValueMap v)
@@ -229,6 +247,7 @@ final class FightValues {
       cameraAgent = v.text('camera', 'cam_combat'),
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
+      space = SpaceValues(v.part('space')),
       sword = SwordValues(v.part('sword')),
       stamina = StaminaValues(v.part('stamina')),
       hurt = HurtValues(v.part('hurt')),
@@ -264,6 +283,7 @@ final class FightValues {
   final String cameraAgent;
   final StepValues steps;
   final LookValues look;
+  final SpaceValues space;
   final SwordValues sword;
   final StaminaValues stamina;
   final HurtValues hurt;

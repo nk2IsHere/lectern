@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show BodyPart, Controller;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
+import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -13,10 +15,12 @@ import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dice.dart';
+import 'feet.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'push.dart';
+import 'space_ground.dart';
 import 'stamina.dart';
 import 'values.dart';
 import 'values_fight.dart';
@@ -56,6 +60,7 @@ final class Fight {
     this.view,
     this.tells, {
     required int seed,
+    required this.spaces,
     String difficulty = 'normal',
     this.name = '',
   }) : setting =
@@ -110,7 +115,11 @@ final class Fight {
   final veils = Veils();
 
   /// The place of the player and the speed over the ground.
-  double x = 0, y = 0, z = 0, vx = 0, vz = 0;
+  final feet = Feet();
+  double get x => feet.x;
+  double get y => feet.y;
+  double get z => feet.z;
+  double vx = 0, vz = 0;
 
   /// The speed of the steps, also of the one of a swing.
   double _gx = 0, _gz = 0;
@@ -154,6 +163,14 @@ final class Fight {
 
   Ground get ground => eyes.ground;
   bool _placed = false;
+
+  /// The spaces of the session's scenes, what that of this one is cut from and
+  /// the frames until the fight has it. It loads for that time, and each
+  /// computer has it in the same frame.
+  final SceneSpaces spaces;
+  SpaceSet? _set;
+  int _setIn = 0;
+  static const _loads = 45;
   final _at = Float64List(7);
 
   /// The local places of the carrier and of the camera before the fight.
@@ -163,13 +180,16 @@ final class Fight {
   /// Takes the player and the camera over, looking along [look] in radians.
   void begin(GameSession s, double look) {
     player.worldInto(_at, 0);
-    x = _at[0];
-    y = _at[1];
-    z = _at[2];
+    feet.place(_at[0], _at[1], _at[2]);
     _viewWas
       ..setAll(0, _carrier.localTransform)
       ..setAll(7, view.localTransform);
     _place(s);
+    _set = SpaceGround.setOf(s, values.space, s.walkBoxesOf(player), x, y, z);
+    if (_set case final set?) {
+      _setIn = _loads;
+      spaces.prepare(set);
+    }
     gait.stand(look);
     final missing = body.start(
       s.runtime.engine,
@@ -206,9 +226,18 @@ final class Fight {
   // alloc-cold: once per fight and restore
   void _place(GameSession s) {
     _placed = true;
-    if (s.walkBoxesOf(player) case final b?) {
-      eyes.ground = WalkGround(b, margin: values.camera.wall);
-    }
+    eyes.ground = switch (s.walkBoxesOf(player)) {
+      final b? => WalkGround(b, margin: values.camera.wall),
+      null => OpenGround(y),
+    };
+  }
+
+  // alloc-cold: once per fight and restore
+  /// Takes the blocks of the scene for the ground.
+  void _takeSpace(GameSession s, SpaceSet set) {
+    final space = spaces.take(set);
+    if (space == null) return;
+    eyes.ground = SpaceGround(set, space, s.walkBoxesOf(player));
   }
 
   double _number(GameSession s, int key, double otherwise) =>
@@ -243,6 +272,7 @@ final class Fight {
     if (_restored) _again(s);
     if (!(dt > 0) || !player.alive) return;
     if (!_placed) _place(s);
+    if (_setIn > 0 && --_setIn == 0) _takeSpace(s, _set!);
     controls.read(s, values.look, dt);
     follow.turn(-controls.lookRight, controls.lookDown);
     for (var i = 0; i < foes.length; i++) {
@@ -258,7 +288,7 @@ final class Fight {
     gait.update(dt, _gx, _gz, a + attack.help, follow.yaw, wants: _wants);
     body.apply();
     final half = gait.hips / 2;
-    player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
     _enemies(s, dt);
     final v = _choose();
     follow.update(dt, x, y, z, v.distance, v.height, v.aside, ground);
@@ -266,9 +296,30 @@ final class Fight {
     veils.update(s, dt, follow.x, follow.z, x, z, _fights);
   }
 
+  /// The bytes of the set and the state of the ways from a snapshot.
+  Uint8List? _setBytes;
+  List<double> _ways = const [];
+
   // alloc-cold: once per restore
   void _again(GameSession s) {
     _restored = false;
+    _place(s);
+    if (_setBytes case final bytes?) {
+      _set = spaceSetFromBytes(
+        bytes,
+        folder: s.runtime.slice.root,
+        rules: declaredSpaceRules(gameDeclarations()),
+      );
+      _setBytes = null;
+      if (_setIn > 0) {
+        spaces.prepare(_set!);
+      } else {
+        _takeSpace(s, _set!);
+        if (ground case final SpaceGround g when _ways.isNotEmpty) {
+          g.restore(_ways);
+        }
+      }
+    }
     body.restored(s.runtime.engine, player.name);
     for (final (i, c) in [..._upper].indexed) {
       _playOn(s, c, _upperOf[i]);
@@ -584,18 +635,13 @@ final class Fight {
       nx = f.x + dx / d * _body;
       nz = f.z + dz / d * _body;
     }
-    if (ground.nearest(nx, y, nz, _at).isFinite) {
-      nx = _at[0];
-      nz = _at[2];
-      y = _at[1];
-    }
+    final fromX = x, fromZ = z;
+    feet.move(ground, nx - x, nz - z, dt);
     // The steps follow the way that a wall leaves, without the push of a hit.
-    _gx = (nx - x - px) / dt;
-    _gz = (nz - z - pz) / dt;
+    _gx = (x - fromX - px) / dt;
+    _gz = (z - fromZ - pz) / dt;
     vx = _gx - sx / dt;
     vz = _gz - sz / dt;
-    x = nx;
-    z = nz;
   }
 
   /// The least distance between the middles of two bodies.
@@ -626,7 +672,7 @@ final class Fight {
 
   void snapWrite(SnapWriter w) {
     w
-      ..doubles([x, y, z, vx, vz, _sinceForward])
+      ..doubles([vx, vz, _sinceForward])
       ..doubles([eyes.sinceAttack, eyes.sinceShot])
       ..doubles([sinceHurt, _spent, _factor, most, _healing])
       ..int_(hits)
@@ -652,16 +698,23 @@ final class Fight {
     controls.snapWrite(w);
     veils.snapWrite(w);
     waves.snapWrite(w);
+    feet.snapWrite(w);
+    final set = _set;
+    w
+      ..boolean(set != null)
+      ..uint(_setIn);
+    if (set != null) w.bytes(spaceSetToBytes(set));
+    w.doubles(switch (ground) {
+      final SpaceGround g => g.state,
+      _ => const [],
+    });
   }
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
-    x = d[0];
-    y = d[1];
-    z = d[2];
-    vx = d[3];
-    vz = d[4];
-    _sinceForward = d[5];
+    vx = d[0];
+    vz = d[1];
+    _sinceForward = d[2];
     final n = r.doubles();
     eyes
       ..sinceAttack = n[0]
@@ -695,5 +748,10 @@ final class Fight {
     controls.snapRead(r);
     veils.snapRead(r);
     waves.snapRead(r);
+    feet.snapRead(r);
+    final had = r.boolean();
+    _setIn = r.uint();
+    if (had) _setBytes = r.bytes();
+    _ways = r.doubles();
   }
 }

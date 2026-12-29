@@ -1,0 +1,171 @@
+// The ground of a fight from the blocks of its scene.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_space/mcsm_space.dart';
+
+import 'ground.dart';
+import 'values.dart';
+
+/// The walls and floors of a scene. Its bodies keep to the walk boxes of the
+/// game where there are some, and they go around what stands in them.
+final class SpaceGround implements Ground {
+  // alloc-cold: once per fight and restore
+  SpaceGround._(this.set, this._space, this._ways, this._only, this._boxes);
+
+  // alloc-cold: once per fight and restore
+  /// The ground of [space], which was cut from [set]. Without [boxes] the fight
+  /// stays in the box of the set.
+  factory SpaceGround(SpaceSet set, SceneSpace space, WalkBoxes? boxes) {
+    if (boxes != null) {
+      markWalkBoxes(space.floors, boxes);
+    } else {
+      final [x0, _, z0, x1, _, z1] = set.box;
+      space.floors.mark(
+        PlaceMark.limits,
+        (x, _, z) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1,
+      );
+    }
+    final only = boxes != null ? PlaceMark.boxes : PlaceMark.limits;
+    return SpaceGround._(set, space, space.ways(only: only), only, boxes);
+  }
+
+  // alloc-cold: once per fight
+  /// What the space of the shown scene is cut from, around the walk boxes or
+  /// around the place [x], [y], [z]. Null without a scene.
+  static SpaceSet? setOf(
+    GameSession s,
+    SpaceValues v,
+    WalkBoxes? boxes,
+    double x,
+    double y,
+    double z,
+  ) {
+    final a = v.around, box = boxes == null ? null : walkBoxesBox(boxes);
+    return spaceSetOf(
+      s,
+      box: box ?? [x - a, y - a / 2, z - a, x + a, y + a / 2, z + a],
+      counts: (agent) {
+        final name = agent.toLowerCase();
+        if (v.leave.any(name.startsWith)) return false;
+        if (v.take.any(name.startsWith)) return true;
+        return null;
+      },
+    );
+  }
+
+  /// What the space was cut from, for a snapshot.
+  final SpaceSet set;
+  final SceneSpace _space;
+  final SpaceWays _ways;
+  final int _only;
+  final WalkBoxes? _boxes;
+  late final _body = SpaceBody()
+    ..floors = _space.floors
+    ..only = _only;
+
+  /// The goal of the ways as it is now.
+  double _x = 0, _z = 0;
+  final _way = SpaceWay();
+  final _hit = SpaceHit();
+
+  /// The places of a field that a frame computes at most.
+  static const _work = 1000;
+
+  @override
+  bool step(
+    double x,
+    double y,
+    double z,
+    double dx,
+    double dz,
+    Float64List out,
+  ) {
+    final b = _body
+      ..x = x
+      ..y = y
+      ..z = z;
+    final free = b.walk(_space.grid, dx, dz);
+    out
+      ..[0] = b.x
+      ..[1] = b.y
+      ..[2] = b.z
+      ..[3] = b.ground;
+    return free;
+  }
+
+  @override
+  double headroom(double x, double y, double z) =>
+      _space.grid.headroom(x, y, z, 4);
+
+  @override
+  double nearest(double x, double y, double z, Float64List out) {
+    // First to the edge of the walk boxes, as a place far off them has none.
+    var ax = x, az = z, off = 0.0;
+    if (_boxes case final b?) {
+      off = b.nearestFlat(x, y, z, out);
+      if (!off.isFinite) return off;
+      ax = out[0];
+      az = out[2];
+    }
+    final f = _space.floors, p = f.at(ax, y, az, up: 1.1);
+    if (p < 0 || f.marks[p] & _only != _only) return double.infinity;
+    if (_ways.goal >= 0 && _ways.field[p] >= SpaceWays.far) {
+      return double.infinity;
+    }
+    final c = f.columns[p];
+    out
+      ..[0] = f.xOf(c)
+      ..[1] = f.heights[p]
+      ..[2] = f.zOf(c);
+    final dx = out[0] - ax, dz = out[2] - az;
+    return off + math.sqrt(dx * dx + dz * dz);
+  }
+
+  @override
+  void lead(double x, double y, double z) {
+    _x = x;
+    _z = z;
+    _ways
+      ..aim(x, y, z)
+      ..work(_work);
+  }
+
+  @override
+  double way(double x, double y, double z, Float64List out) {
+    var gx = _x, gz = _z, jump = 0.0, length = 0.0;
+    if (_ways.next(x, y, z, _way) && !_way.atGoal) {
+      gx = _way.x;
+      gz = _way.z;
+      jump = _way.jump;
+      length = _way.distance;
+    }
+    final dx = gx - x, dz = gz - z, d = math.sqrt(dx * dx + dz * dz);
+    out
+      ..[0] = d > 1e-6 ? dx / d : 0
+      ..[1] = d > 1e-6 ? dz / d : 0
+      ..[2] = jump;
+    return math.max(d, length);
+  }
+
+  /// The half width of the camera.
+  static const _camera = 0.25;
+
+  @override
+  double free(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => _space.grid.sweep(ax, ay, az, bx, by, bz, _camera, _hit);
+
+  // alloc-cold: once per snapshot
+  /// The state of the ways, for [restore].
+  List<double> get state => _ways.state;
+
+  // alloc-cold: once per restore
+  void restore(List<double> state) => _ways.restore(state);
+}

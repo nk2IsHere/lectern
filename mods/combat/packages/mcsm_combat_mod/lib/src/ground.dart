@@ -8,47 +8,95 @@ import 'package:mcsm_game/mcsm_game.dart';
 /// The ground of a fight. Everything that the fight asks about its place goes
 /// through it.
 abstract interface class Ground implements CameraRoom {
-  /// The place for a body nearest to ([x], [z]) near the height [y], into [out]
-  /// as x, y, z. Returns the way to it, 0 on the ground and infinity in a place
-  /// without any.
+  /// Moves a body with its feet at [x], [y], [z] by [dx] and [dz], along what
+  /// is in its way. Writes the place of the feet as x, y, z and the height of
+  /// the ground under them into [out]. A body in the air keeps its height, and
+  /// one on the ground goes up and down small steps with it. Returns whether
+  /// nothing stopped it.
+  bool step(
+    double x,
+    double y,
+    double z,
+    double dx,
+    double dz,
+    Float64List out,
+  );
+
+  /// The free height over the feet of a body at [x], [y], [z], as far as it
+  /// matters for a jump.
+  double headroom(double x, double y, double z);
+
+  /// The place to stand nearest to [x], [z] near the height [y], from which a
+  /// way leads to the place of [lead], into [out] as x, y, z. Returns how far
+  /// away it is, infinity without one.
   double nearest(double x, double y, double z, Float64List out);
 
-  /// Sets the place to which [way] leads.
+  /// Sets the place to which [way] leads. The fight calls it in each frame.
   void lead(double x, double y, double z);
 
-  /// The direction on the ground from ([x], [z]) to the place of [lead], around
-  /// what is between them, into [out] as x and z of length 1. Returns the
-  /// length of the way.
+  /// The direction on the ground from [x], [y], [z] to the place of [lead],
+  /// around what is between them, into [out] as x and z of length 1 and the
+  /// height of a block to jump on, or 0. Returns the length of the way.
   double way(double x, double y, double z, Float64List out);
 }
 
-/// The ground that the walk boxes of a scene give. The way goes straight, as a
-/// body slides along the edge of the boxes.
-final class WalkGround implements Ground {
-  WalkGround(this.boxes, {double margin = 1})
-    : _room = WalkRoom(boxes, margin: margin);
-  final WalkBoxes boxes;
-  final WalkRoom _room;
+/// The height above the ground up to which a body stands on it.
+const standing = 0.05;
+
+/// The straight way to a goal, for a ground without one of its own.
+base mixin StraightWay {
   double _x = 0, _z = 0;
 
-  @override
-  double nearest(double x, double y, double z, Float64List out) =>
-      boxes.nearestFlat(x, y, z, out);
-
-  @override
   void lead(double x, double y, double z) {
     _x = x;
     _z = z;
   }
 
-  @override
   double way(double x, double y, double z, Float64List out) {
     final dx = _x - x, dz = _z - z, d = math.sqrt(dx * dx + dz * dz);
     out
       ..[0] = d > 1e-6 ? dx / d : 0
-      ..[1] = d > 1e-6 ? dz / d : 0;
+      ..[1] = d > 1e-6 ? dz / d : 0
+      ..[2] = 0;
     return d;
   }
+}
+
+/// The ground that the walk boxes of a scene give. The way goes straight, as a
+/// body slides along the edge of the boxes.
+final class WalkGround with StraightWay implements Ground {
+  WalkGround(this.boxes, {double margin = 1})
+    : _room = WalkRoom(boxes, margin: margin);
+  final WalkBoxes boxes;
+  final WalkRoom _room;
+
+  @override
+  bool step(
+    double x,
+    double y,
+    double z,
+    double dx,
+    double dz,
+    Float64List out,
+  ) {
+    final off = boxes.nearestFlat(x + dx, y, z + dz, out);
+    if (!off.isFinite) {
+      out
+        ..[0] = x
+        ..[1] = y
+        ..[2] = z;
+    }
+    out[3] = out[1];
+    if (y > out[3] + standing) out[1] = y;
+    return off == 0;
+  }
+
+  @override
+  double headroom(double x, double y, double z) => double.infinity;
+
+  @override
+  double nearest(double x, double y, double z, Float64List out) =>
+      boxes.nearestFlat(x, y, z, out);
 
   @override
   double free(
@@ -61,32 +109,38 @@ final class WalkGround implements Ground {
   ) => _room.free(ax, ay, az, bx, by, bz);
 }
 
-/// A place without edges, for a scene that has no walk boxes.
-final class OpenGround implements Ground {
-  double _x = 0, _z = 0;
+/// A flat place without edges, for a scene that has no walk boxes.
+final class OpenGround with StraightWay implements Ground {
+  OpenGround([this.height = 0]);
+  final double height;
+
+  @override
+  bool step(
+    double x,
+    double y,
+    double z,
+    double dx,
+    double dz,
+    Float64List out,
+  ) {
+    out
+      ..[0] = x + dx
+      ..[1] = y > height + standing ? y : height
+      ..[2] = z + dz
+      ..[3] = height;
+    return true;
+  }
+
+  @override
+  double headroom(double x, double y, double z) => double.infinity;
 
   @override
   double nearest(double x, double y, double z, Float64List out) {
     out
       ..[0] = x
-      ..[1] = y
+      ..[1] = height
       ..[2] = z;
     return 0;
-  }
-
-  @override
-  void lead(double x, double y, double z) {
-    _x = x;
-    _z = z;
-  }
-
-  @override
-  double way(double x, double y, double z, Float64List out) {
-    final dx = _x - x, dz = _z - z, d = math.sqrt(dx * dx + dz * dz);
-    out
-      ..[0] = d > 1e-6 ? dx / d : 0
-      ..[1] = d > 1e-6 ? dz / d : 0;
-    return d;
   }
 
   @override

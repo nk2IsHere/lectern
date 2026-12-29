@@ -153,6 +153,11 @@ difficulty:
   normal: {turns: 2, gap: 0.5, harm: 0.5, pause: 1.2, more: 1}
   hard: {turns: 3, gap: 0.3, harm: 0.5, pause: 0.7, more: 1.5}
 
+# The blocks of the scene around a fight, for walls, floors and ways. Agents whose names begin with one of `leave` are not in
+# them. Those of `take` are, although the scene hides or moves them.
+space:
+  leave: [obj_skydome]
+
 look:
   mouse: 180          # the turn for a way of the mouse over the whole width of the view
   stick: 210          # the turn of the full stick in a second

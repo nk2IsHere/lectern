@@ -14,6 +14,7 @@ import 'package:vector_math/vector_math.dart' show Matrix4;
 import 'body.dart';
 import 'crowd.dart';
 import 'dice.dart';
+import 'feet.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'push.dart';
@@ -66,7 +67,11 @@ final class Foe {
   final Gait gait;
   late final BodyLayers body;
 
-  double x = 0, y = 0, z = 0, vx = 0, vz = 0;
+  final feet = Feet();
+  double get x => feet.x;
+  double get y => feet.y;
+  double get z => feet.z;
+  double vx = 0, vz = 0;
 
   /// The distance to the player in this frame.
   double away = 0;
@@ -183,9 +188,7 @@ final class Foe {
   void _adopt() {
     final a = _now;
     agent.worldInto(a, 0);
-    x = a[0];
-    y = a[1];
-    z = a[2];
+    feet.place(a[0], a[1], a[2]);
     _yaw = 2 * libm.atan2(a[4], a[6]);
     _wrote.setAll(0, a);
   }
@@ -291,6 +294,7 @@ final class Foe {
     if (turn) turnTime += dt;
     if (ready) waited += dt;
     _wx = _wz = 0;
+    _climbs = false;
     var look = libm.atan2(dx, dz);
     if (striking >= 0) {
       look = _strike(dt, look, v);
@@ -415,15 +419,13 @@ final class Foe {
       if (away <= k.begin) {
         _begin(v);
       } else {
-        v.ground.way(x, y, z, v.at);
-        _toward(v.at[0], v.at[1], k.steps.walk * (away > 5 ? 1.25 : 1));
+        _follow(v, k.steps.walk * (away > 5 ? 1.25 : 1));
         if (turnTime > 6) _loseTurn(0.5, v);
       }
       return;
     }
     if (away > k.to + 2) {
-      v.ground.way(x, y, z, v.at);
-      _toward(v.at[0], v.at[1], k.steps.walk);
+      _follow(v, k.steps.walk);
       return;
     }
     _flank(dt, v);
@@ -569,6 +571,16 @@ final class Foe {
 
   static double _way(double x, double z) => math.sqrt(x * x + z * z);
 
+  /// Goes the way of the ground to the player.
+  void _follow(FoeView v, double speed) {
+    v.ground.way(x, y, z, v.at);
+    _climbs = v.at[2] > 0;
+    _toward(v.at[0], v.at[1], speed);
+  }
+
+  /// Whether a block to jump on is ahead.
+  bool _climbs = false;
+
   void _toward(double dx, double dz, double speed) {
     _wx = dx * speed;
     _wz = dz * speed;
@@ -610,25 +622,33 @@ final class Foe {
   void _move(double dt, FoeView v) {
     if (push.on) push.update(dt);
     final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
-    if (vx == 0 && vz == 0 && px == 0 && pz == 0) return;
+    if (vx == 0 && vz == 0 && px == 0 && pz == 0 && !feet.inAir) return;
     // Nobody is pushed or goes into those who only stand there.
     v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, 1);
-    final at = v.at, off = v.ground.nearest(v.crowd.x, y, v.crowd.z, at);
-    if (!off.isFinite) return;
-    // The edge of the ground turns the way around the player.
-    if (off > 0 && !_moves) _side = -_side;
-    vx = (at[0] - x - px) / dt;
-    vz = (at[2] - z - pz) / dt;
-    x = at[0];
-    y = at[1];
-    z = at[2];
+    final fromX = x, fromZ = z;
+    feet.move(v.ground, v.crowd.x - x, v.crowd.z - z, dt);
+    if (!feet.free) {
+      // The edge of the ground turns the way around the player.
+      if (!_moves) _side = -_side;
+      if (_climbs && !push.on) feet.jump(1.15);
+    }
+    vx = (x - fromX - px) / dt;
+    vz = (z - fromZ - pz) / dt;
   }
 
   /// Gives the agent its place, with the hop of a push.
   void write() {
     final h = gait.hips / 2;
     agent
-      ..placeWorld(x, y + push.height, z, 0, libm.sin(h), 0, libm.cos(h))
+      ..placeWorld(
+        x,
+        feet.shown + push.height,
+        z,
+        0,
+        libm.sin(h),
+        0,
+        libm.cos(h),
+      )
       ..worldInto(_wrote, 0);
   }
 
@@ -653,7 +673,7 @@ final class Foe {
     final h = _yaw / 2;
     agent.placeWorld(
       x,
-      y + push.height - low,
+      feet.shown + push.height - low,
       z,
       0,
       libm.sin(h),
@@ -667,7 +687,7 @@ final class Foe {
       ..ref(agent)
       ..boolean(canStop)
       ..boolean(added)
-      ..doubles([x, y, z, vx, vz, away, noHarm, stagger, sinceStop, health])
+      ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..doubles([..._wrote])
@@ -680,6 +700,7 @@ final class Foe {
       ..boolean(_asked)
       ..ref(_attack)
       ..ref(_flinch);
+    feet.snapWrite(w);
     push.snapWrite(w);
     _arm.snapWrite(w);
     gait.snapWrite(w);
@@ -695,16 +716,13 @@ final class Foe {
 
   void snapRead(SnapReader r) {
     final a = r.doubles(), b = r.doubles(), c = r.doubles();
-    x = a[0];
-    y = a[1];
-    z = a[2];
-    vx = a[3];
-    vz = a[4];
-    away = a[5];
-    noHarm = a[6];
-    stagger = a[7];
-    sinceStop = a[8];
-    health = a[9];
+    vx = a[0];
+    vz = a[1];
+    away = a[2];
+    noHarm = a[3];
+    stagger = a[4];
+    sinceStop = a[5];
+    health = a[6];
     turnTime = b[0];
     waited = b[1];
     pause = b[2];
@@ -730,6 +748,7 @@ final class Foe {
     _asked = r.boolean();
     _attack = r.ref<Controller?>();
     _flinch = r.ref<Controller?>();
+    feet.snapRead(r);
     push.snapRead(r);
     _arm.snapRead(r);
     gait.snapRead(r);
