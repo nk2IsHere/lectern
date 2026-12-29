@@ -14,6 +14,7 @@ final class PlaceValues {
       hasStart = v.has('start'),
       limits = LimitValues(v.part('limits')),
       come = v.points('come'),
+      most = v.number('most', 8).round(),
       stage = StageValues(v.part('stage')),
       goal = GoalValues(v.part('goal')),
       lost = v.text('lost'),
@@ -36,6 +37,9 @@ final class PlaceValues {
   /// The x and the z of the places from which more enemies come. Without one
   /// they come from anywhere out of the view.
   final List<List<double>> come;
+
+  /// The most enemies that live at the same time while more of them come.
+  final int most;
   final StageValues stage;
   final GoalValues goal;
 

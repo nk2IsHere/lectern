@@ -12,12 +12,13 @@ end
 local kEnabled = "Combat Player - Enabled"
 local kEnemyEnabled = "Combat Enemy - Enabled"
 local kHealth = "Health - Current"
+local kDeathDialog = "Combat Enemy - Death Dialog"
 local kWalkAnimator = "Walk Animator - Enabled"
 local kInputMap = "Combat.imap"
 local kReticle = "ui_reticle.scene"
 
--- The player of the free fight that runs.
-local mine
+-- The player of the free fight that runs, and what takes its copies of enemies away.
+local mine, leave
 
 -- Every enemy comes through here as it begins to fight and as it dies.
 local join = guard(function(agent, on)
@@ -29,7 +30,7 @@ local join = guard(function(agent, on)
     end
     return
   end
-  agent.freeCombat, agent.freeCombatHealth = true, props[kHealth]
+  agent.freeCombat = true
   -- The steps have clips of their own. The game looks for a way of its own else.
   props[kWalkAnimator] = false
   PathAgentStop(agent)
@@ -105,6 +106,7 @@ end)
 local finish = guard(function(player)
   mine = nil
   FreeCombat.End()
+  leave()
   for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
     if enemy.freeCombat then
       enemy.freeCombat = nil
@@ -197,33 +199,81 @@ FreeCombat.OnHit(guard(function(enemy, harm, swing, stops)
     return
   end
   -- The mod's goal counts the dead. The dialogs of the game's groups would end the fight or let others fall.
-  local dialog = props["Combat Enemy - Death Dialog"]
-  props["Combat Enemy - Death Dialog"] = ""
+  local dialog = props[kDeathDialog]
+  props[kDeathDialog] = ""
   props[kHealth] = 0
   Combat_DoDeath(enemy)
-  props["Combat Enemy - Death Dialog"] = dialog
+  props[kDeathDialog] = dialog
   enemy.freeCombatDied = GetTotalTime()
   join(enemy, false)
 end))
 
--- More enemies than the scene has at once. One that is dead and whose smoke is gone comes again from another place.
-FreeCombat.OnMore(guard(function(kind, x, y, z)
+-- More enemies than the scene has. One that is dead and whose smoke is gone comes again from another place. While all of
+-- them live it is a copy of one, which leaves with the end of the fight.
+local copies, count = {}, 0
+local function free(kind)
+  local from
   for _, enemy in ipairs(Combat_GetAllEnemies(false)) do
     local props = enemy.mProps
-    local dead = props[kHealth] <= 0 and not props[kEnemyEnabled]
-    if dead and enemy.freeCombatDied and GetTotalTime() - enemy.freeCombatDied > 2 then
-      if props["Combat Enemy - Spawn Function"] == kind then
-        enemy.freeCombatDied = nil
-        AgentSetWorldPos(enemy, Vector(x, y, z))
-        AgentFacePos(enemy, AgentGetWorldPos(mine))
-        props[kHealth] = enemy.freeCombatHealth
-        AgentHide(enemy, false)
-        props[kEnemyEnabled] = true
-        return
+    if props["Combat Enemy - Spawn Function"] == kind and (enemy.freeCombat or enemy.freeCombatDied) then
+      from = from or not enemy.freeCombatCopy and enemy or nil
+      local died = enemy.freeCombatDied
+      if died and not props[kEnemyEnabled] and GetTotalTime() - died > 2 then
+        return enemy
       end
     end
   end
+  if not from then
+    return
+  end
+  -- With a name that is new in the session, as the engine keeps the properties of a name.
+  local name
+  repeat
+    count = count + 1
+    name = "freeCombat_" .. AgentGetName(from) .. "_" .. count
+  until not AgentExists(name) and not AgentExists(name .. "_hurtBox")
+  local copy = AgentDuplicate(name, from, false, false, true, true)
+  if copy then
+    copy.freeCombatCopy = true
+    copy.mProps[kDeathDialog] = ""
+    table.insert(copies, copy)
+  end
+  return copy
+end
+FreeCombat.OnMore(guard(function(kind, x, y, z)
+  local enemy = mine and free(kind)
+  if not enemy then
+    return
+  end
+  enemy.freeCombatDied = nil
+  AgentSetWorldPos(enemy, Vector(x, y, z))
+  AgentFacePos(enemy, AgentGetWorldPos(mine))
+  enemy.mProps[kHealth] = 3
+  AgentHide(enemy, false)
+  enemy.mProps[kEnemyEnabled] = true
 end))
+leave = guard(function()
+  local gone = copies
+  copies = {}
+  for _, agent in ipairs(gone) do
+    if AgentIsValid(agent) then
+      agent.mProps[kEnemyEnabled] = false
+      AgentHide(agent, true)
+    end
+  end
+  -- The game's threads of a fighter still use it for a moment.
+  ThreadStart(function()
+    Sleep(3)
+    for _, agent in ipairs(gone) do
+      if AgentIsValid(agent) then
+        for _, child in pairs(AgentGetAttachments(agent)) do
+          AgentDestroy(child)
+        end
+        AgentDestroy(agent)
+      end
+    end
+  end)
+end)
 
 -- The blow of an enemy got to Jesse.
 FreeCombat.OnReach(guard(function(enemy)

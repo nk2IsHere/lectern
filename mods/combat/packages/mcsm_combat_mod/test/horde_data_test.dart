@@ -82,12 +82,9 @@ void main() {
     (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),
   );
 
+  final kHearts = symbolOfLua('Health - Current');
   double health(GameSession g) =>
-      (g
-                  .propsOf(g.scenes.findAgent('Jesse')!)
-                  .get(symbolOfLua('Health - Current'))!
-                  .value
-              as num)
+      (g.propsOf(g.scenes.findAgent('Jesse')!).get(kHearts)!.value as num)
           .toDouble();
 
   /// One frame of the hand.
@@ -111,6 +108,8 @@ void main() {
         }
       }
       g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
+      // The hand does not step aside, and here it shall not lose.
+      if (health(g) < 4) g.propsOf(f.player).set(kHearts, 10.0);
     }
     g.tick(1 / 60);
   }
@@ -127,9 +126,9 @@ void main() {
     for (final o in f.foes) ...[o.x, o.z, o.health, o.striking],
   ];
 
-  test('twenty zombies come, the story waits for the goal, and a snapshot '
+  test('thirty zombies come, the story waits for the goal, and a snapshot '
       'plays on as the fight', () {
-    mods(on: true, difficulty: 'Easy');
+    mods(on: true);
     final a = night(), reg = gameSnapRegistry();
     boot(a);
     while (fightOf(a) == null && a.clock < 10) {
@@ -173,9 +172,9 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    expect((taken, most), (2, 20));
+    expect((taken, most), (2, 30));
     // The last swing can kill two.
-    expect(dead, inInclusiveRange(16, 18));
+    expect(dead, inInclusiveRange(24, 26));
     expect(crowded, lessThan(60));
     expect(a.clock - from, inInclusiveRange(22, 180));
     // The next scene of the story, with the friends that the fight hid.
@@ -184,6 +183,14 @@ void main() {
     }
     expect(plays(a, 'amb_killskeletonpetra'), isTrue);
     expect(a.scenes.findAgent('Petra')!.hidden, isFalse);
+    // The copies leave with the fight.
+    for (var i = 0; i < 180; i++) {
+      play(a);
+    }
+    bool isCopy(GameAgent g) => g.name.startsWith('freeCombat_');
+    for (final s in a.scenes.active) {
+      expect(s.agents.where(isCopy), isEmpty);
+    }
     expect(errors, isEmpty);
   }, skip: skip);
 
@@ -209,7 +216,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       hold(0x44, false);
     }
-    g.propsOf(first!.player).set(symbolOfLua('Health - Current'), 0.1);
+    g.propsOf(first!.player).set(kHearts, 0.1);
     while (fightOf(g) != null && g.clock < 80) {
       hold(0x44, false);
     }

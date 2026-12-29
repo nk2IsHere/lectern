@@ -5,10 +5,12 @@ import 'values_fight.dart';
 
 /// The waves of a fight.
 final class Waves {
-  /// The [waves] of the fight's file, each with [factor] times its enemies.
-  Waves(this.waves, this.factor);
+  /// The [waves] of the fight's file, each with [factor] times its enemies. At
+  /// [most] so many live at the same time.
+  Waves(this.waves, this.factor, {this.most = 8});
   final List<WaveValues> waves;
   final double factor;
+  final int most;
 
   /// The kinds of those that have still to come of the waves that began.
   final _queue = <String>[];
@@ -20,9 +22,6 @@ final class Waves {
 
   /// The seconds for which the next one has waited for a place.
   double get waited => _queue.isEmpty ? 0 : _wait;
-
-  /// The most enemies that live at the same time.
-  static const most = 8;
 
   /// Goes on by [dt] seconds while [alive] enemies live. Returns the kind of the
   /// one that looks for a place now, or null.

@@ -24,9 +24,11 @@
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   enemies: {ZombieSpawn: {harm: 0.8}}
+  most: 30
   more:
     cs_failFightHorde:
-      - {left: 7, add: {ZombieSpawn: 10}}
+      - {after: 0, add: {ZombieSpawn: 10}}
+      - {left: 24, add: {ZombieSpawn: 20}}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.
   hides: [Petra, Axel, Olivia, Skeleton, Creeper, SpiderCave]

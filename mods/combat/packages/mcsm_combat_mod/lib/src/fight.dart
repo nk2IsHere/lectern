@@ -104,7 +104,11 @@ final class Fight {
   /// The dialog that the game runs as the player loses the fight, by which the
   /// values know it.
   final String name;
-  late final waves = Waves(values.more[name] ?? const [], setting.more);
+  late final waves = Waves(
+    values.more[name] ?? const [],
+    setting.more,
+    most: values.place.most,
+  );
 
   /// The values of the player's setting.
   final DifficultyValues setting;

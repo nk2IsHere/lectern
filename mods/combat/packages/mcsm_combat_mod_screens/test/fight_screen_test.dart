@@ -40,6 +40,65 @@ void main() {
     expect(at(480 - 14, 270 + 19), 0);
   });
 
+  test('without the textures the bar has shapes of its own', () async {
+    const facts = FightFacts(
+      bar: (left: 0.5, spent: 0.75, tired: false, beat: 0),
+    );
+    Future<int Function(int, int)> bar(FightFacts f) async {
+      final r = ui.PictureRecorder();
+      FightPainter(f, ownBar: true).paint(Canvas(r), const Size(960, 540));
+      final image = await r.endRecording().toImage(960, 540);
+      final bytes = (await image.toByteData())!;
+      return (x, y) => bytes.getUint32((y * 960 + x) * 4);
+    }
+
+    // In the units of the game's screen, as the textures lie.
+    const units = UiUnits(Rect.fromLTWH(0, 0, 960, 540));
+    int colour(int Function(int, int) at, double share) {
+      final p = units.at(-7.78 + 4.96 * share, 3.38);
+      return at(p.dx.round(), p.dy.round()) >> 8;
+    }
+
+    final at = await bar(facts);
+    expect(colour(at, 0.25), 0xf6e47c);
+    expect(colour(at, 0.6), 0x766606);
+    expect(colour(at, 0.9), 0x000000);
+    // Red with the last half.
+    final low = await bar(
+      const FightFacts(bar: (left: 0.1, spent: 0.1, tired: false, beat: 0)),
+    );
+    expect(colour(low, 0.05) >> 8 & 0xff, lessThan(0x40));
+    // No textures and no word that they are missing draws none.
+    expect(colour(await draw(facts), 0.25), 0);
+  });
+
+  testWidgets('a look without the textures gets the shapes', (tester) async {
+    final model = UiModel()
+      ..open('fight')
+      ..set('fight', 'bar', 'left', 0.5)
+      ..set('fight', 'bar', 'spent', 0.5);
+    final assets = UiAssets.empty();
+    // The screen is built anew in each frame of a fight.
+    Future<FightPainter> frame() async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: UiTheme(
+            kit: UiKit(assets),
+            child: FightScreen(
+              UiScreenContext(model.screens['fight']!, (_) {}),
+            ),
+          ),
+        ),
+      );
+      final paint = tester.widget<CustomPaint>(find.byType(CustomPaint));
+      return paint.painter! as FightPainter;
+    }
+
+    expect((await frame()).ownBar, isFalse);
+    expect((await frame()).ownBar, isTrue);
+  });
+
   test('a warning is a pale thin arc on the side of the attack', () async {
     final at = await draw(
       const FightFacts(warnings: [(way: math.pi / 2, age: 0.5)]),
