@@ -41,6 +41,8 @@ const _patchLookX = 7, _patchLookY = 8, _patchSolve = 9, _patchRouting = 10;
 // A moving `SkeletonPoseValue` bone's value sampled again, after the
 // skeleton that the following bones are of.
 const _patchSkeleton = 11, _patchBone = 12;
+// The rotation of a joint of a [JointTurn].
+const _patchTurn = 13;
 
 extension ChoreEngineRouting on ChoreEngine {
   int get _axisGathers => _route.axisGathers;
@@ -216,6 +218,14 @@ extension ChoreEngineRouting on ChoreEngine {
           if (_bitsOf(from[i] as ResourceBinding) != f[i]) return false;
         case _patchSkeleton:
           sk = from[i] as SkeletonData;
+        case _patchTurn:
+          final v = ops[at + 3].toInt() >> 1, q = _poseQ;
+          (from[i] as JointTurn).rotationInto(q, f[i]);
+          values
+            ..[v * 8] = q.x
+            ..[v * 8 + 1] = q.y
+            ..[v * 8 + 2] = q.z
+            ..[v * 8 + 3] = q.w;
         case _patchBone:
           final p = from[i] as SkeletonPoseControl;
           final c = o.patchWith[i]! as Controller, k = f[i].toInt();

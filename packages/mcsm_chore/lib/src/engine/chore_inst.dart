@@ -377,6 +377,11 @@ class ChoreInst {
   set dropsMovers(bool v) => _dropsMovers = v;
   bool _dropsMovers = false;
 
+  /// The bone groups that the pose of this root chore reaches, in the form of
+  /// a resource's include, or null for the whole body. Not in snapshots, as
+  /// [dropsMovers] is not. Set it before the chore's first frame.
+  Map<String, double>? groups;
+
   int get snapDepth => _depth;
 
   /// Nested chores deeper than this are not instanced (bad data guard).

@@ -67,9 +67,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
         // Each per-name mover mixer (absoluteNode, pathDistanceNode) enters
         // the agent's Mover mixer +0x70 under the chore controller, so the
         // two meet at the chore's priority.
-        (perAgent[ai.sceneAgent] ??= _layer(
-          sk,
-        )).addParts(parts, priority: r.controller.priority, mergePath: true);
+        (perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
+          parts,
+          priority: r.controller.priority,
+          mask: _rootMask(r, sk),
+          mergePath: true,
+        );
       }
     }
     // Clips played on agents by their own controllers (the WalkAnimator's
@@ -222,9 +225,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
           continue;
         }
         final parts = _gather(ai, sk).parts();
-        (perAgent[ai.sceneAgent] ??= _layer(
-          sk,
-        )).addParts(parts, priority: r.controller.priority, mergePath: true);
+        (perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
+          parts,
+          priority: r.controller.priority,
+          mask: _rootMask(r, sk),
+          mergePath: true,
+        );
       }
     }
     // A copy (a clip layer may end while the walk runs), kept from frame to
@@ -257,9 +263,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
     _privateOnly = true;
     try {
       final parts = _gather(ai, sk).parts();
-      (_perAgent[ai.sceneAgent] ??= _layer(
-        sk,
-      )).addParts(parts, priority: r.controller.priority, mergePath: true);
+      (_perAgent[ai.sceneAgent] ??= _layer(sk)).addParts(
+        parts,
+        priority: r.controller.priority,
+        mask: _rootMask(r, sk),
+        mergePath: true,
+      );
     } finally {
       _privateOnly = false;
       _poseOps = kept;
@@ -356,6 +365,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// when it adds nothing.
   _Parts? _clipLayerParts(ClipLayer l) {
     if (l.blend case final b?) return _blendLayerParts(l, b);
+    if (l is JointTurn) return _turnParts(l);
     final c = l.controller;
     final w = c.contribution;
     // The kept records hold while the layer adds something or nothing as
@@ -367,7 +377,9 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final layer = _layer(sk);
     final ops = layer.ops;
     if (_wantJoints && sk != null && ops != null) {
-      final a = ops.assets, plan = a.plan(clip, sk, ChoreEngine._noMask, null);
+      final gm = l is BodyClip ? _groupMask(l.groups, sk) : ChoreEngine._noMask;
+      if (gm.drop) return layer.parts();
+      final a = ops.assets, plan = a.plan(clip, sk, gm, null);
       ops.writeSample(
         layer.joints,
         plan,
@@ -458,6 +470,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
             layer.addParts(
               _gather(ai, sk).parts(),
               priority: r.controller.priority,
+              mask: _rootMask(r, sk),
               mergePath: true,
             );
           }
