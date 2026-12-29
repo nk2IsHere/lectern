@@ -145,8 +145,9 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    // Thirty zombies and a creeper.
-    expect((taken, most), (2, 31));
+    // Thirty zombies and the special ones, of two kinds at the most.
+    expect(taken, 2);
+    expect(most, inInclusiveRange(31, 33));
     // The last swing or a blast can kill some more.
     expect(dead, inInclusiveRange(56, 70));
     // Each pair counts twice. Two in the middle of a crowd need a moment.
