@@ -10,7 +10,7 @@ import 'support/harness.dart';
 /// stand-in fails but those that the file replaced, and the replaced ones
 /// have to be called in any case.
 void main() {
-  for (final mod in ['fixes', 'extras']) {
+  for (final mod in ['fixes', 'extras', 'combat']) {
     final dir = Directory('${mcsmRepo()}/mods/$mod');
     for (final f in dir.listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.lua')) continue;
@@ -70,19 +70,29 @@ void main() {
     expect(h.log.single, endsWith('fails: here'));
   });
 
-  test('both mods have the same guard', () {
+  test('the mods have the same guard', () {
     String guard(String mod) =>
         File('${mcsmRepo()}/mods/$mod/guard.lua').readAsStringSync();
     expect(guard('extras'), guard('fixes'));
+    expect(guard('combat'), guard('fixes'));
   });
 }
 
 /// The functions of the game that a file takes the place of.
-const _replaced = ['RivalTown_MonitorWalkboxes is not called'];
+const _replaced = [
+  'RivalTown_MonitorWalkboxes is not called',
+  // The combat mod moves the fighters of its fights and begins their attacks.
+  'CombatCharacter_UpdateMovement is not called',
+  'CombatCharacter_Attack is not called',
+];
 
 /// The stand-ins. An unknown global is a function that gives an empty table,
 /// a `Callback_` with its list, or a constant.
 const _game = '''
+  -- The calls of the combat mod's code, while no fight of it runs.
+  FreeCombat = setmetatable({}, { __index = function(_, name)
+    return function() assert(not failing or name == "Active", "fails: " .. name) return false end
+  end })
   added, stubs, called, failing = {}, {}, {}, false
   function EngineAddOnAgentSetupCallback(f) added[#added + 1] = f end
   function PropertyAddKeyCallback(_, _, f) added[#added + 1] = f end

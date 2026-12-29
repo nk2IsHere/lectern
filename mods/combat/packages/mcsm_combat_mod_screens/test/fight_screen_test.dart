@@ -1,0 +1,101 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+void main() {
+  /// The pixels of [facts] in a view of 960 by 540.
+  Future<int Function(int x, int y)> draw(FightFacts facts) async {
+    final r = ui.PictureRecorder();
+    FightPainter(facts).paint(Canvas(r), const Size(960, 540));
+    final image = await r.endRecording().toImage(960, 540);
+    final bytes = (await image.toByteData())!;
+    return (x, y) => bytes.getUint32((y * 960 + x) * 4);
+  }
+
+  test('the aim, the slot and the hearts are in their places', () async {
+    final at = await draw(const FightFacts(hearts: 9.5, ready: 0.5));
+    // The middle of the cross, and nothing beside it.
+    expect(at(480, 270) & 0xff, greaterThan(150));
+    expect(at(480, 220), 0);
+    // The bar of the cooldown is half full.
+    expect(at(480 - 14, 270 + 19) & 0xff, greaterThan(200));
+    expect(at(480 + 14, 270 + 19) & 0xff, lessThan(180));
+    // The frame of the slot is white.
+    expect(at(480 - 23 - 2, 503), 0xffffffff);
+    // The ninth heart is red and the right half of the tenth is dark.
+    const step = 14.5, first = 480 - 72.5, row = 480 - 32 + 6;
+    int heart(int i, double x) => at((first + i * step + x).round(), row);
+    expect(heart(8, 9) >>> 24, greaterThan(180));
+    expect(heart(9, 9) >>> 24, lessThan(90));
+  });
+
+  test('a full cooldown has no bar', () async {
+    final at = await draw(const FightFacts());
+    expect(at(480 - 14, 270 + 19), 0);
+  });
+
+  test('a warning is on the side of the attack', () async {
+    final at = await draw(
+      const FightFacts(warnings: [(way: math.pi / 2, close: 1)]),
+    );
+    var left = 0, right = 0;
+    for (var y = 200; y < 340; y++) {
+      for (var x = 0; x < 100; x++) {
+        if (at(x, y) != 0) left++;
+        if (at(959 - x, y) != 0) right++;
+      }
+    }
+    expect(left, 0);
+    expect(right, greaterThan(300));
+  });
+
+  test('the bar of the stamina is as long as what is left', () async {
+    final at = await draw(const FightFacts(stamina: 0.55));
+    const row = 480 - 14 + 3;
+    int red(int x) => at(x, row) >>> 24;
+    expect(red(480 - 60), greaterThan(150));
+    expect(red(480 + 4), greaterThan(150));
+    expect(red(480 + 20), lessThan(90));
+  });
+
+  test('a drawn bow has a star at its place', () async {
+    final at = await draw(
+      const FightFacts(draws: [(right: 0.2, up: 0.1, close: 0.8)]),
+    );
+    final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
+    expect(at(x, y) & 0xff, greaterThan(200));
+    expect(at(960 - x, y), 0);
+  });
+
+  testWidgets('the screen reads the facts of the model', (tester) async {
+    final model = UiModel()
+      ..open('fight')
+      ..set('fight', 'player', 'hearts', 7.0)
+      ..set('fight', 'player', 'stamina', 0.5)
+      ..set('fight', 'aim', 'ready', 0.25)
+      ..set('fight', 'aim', 'hit', 1.0)
+      ..set('fight', 'warn1', 'way', 2.0);
+    Widget screen() => Directionality(
+      textDirection: TextDirection.ltr,
+      child: FightScreen(UiScreenContext(model.screens['fight']!, (_) {})),
+    );
+    await tester.pumpWidget(screen());
+    final facts = FightFacts.of(
+      UiScreenContext(model.screens['fight']!, (_) {}),
+    );
+    expect((facts.hearts, facts.ready, facts.warnings.length), (7, 0.25, 1));
+    expect((facts.stamina, facts.tired), (0.5, false));
+    model
+      ..set('fight', 'aim', 'hit', 2.0)
+      ..set('fight', 'player', 'stamina', 0.3);
+    await tester.pumpWidget(screen());
+    // The sign of the hit goes, and the screen rests.
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomPaint), findsOneWidget);
+  });
+}

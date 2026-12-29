@@ -1,5 +1,7 @@
 // The combat mod's state in a session, with the calls of its Lua.
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -7,9 +9,12 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'attack.dart';
 import 'fight.dart';
 import 'foe.dart';
+import 'hud.dart';
 import 'values.dart';
+import 'values_fight.dart';
 
 /// The mod's id, the name of its folder.
 const combatMod = 'combat';
@@ -18,8 +23,9 @@ const combatMod = 'combat';
 const combatTable = 'FreeCombat';
 
 final _kind = symbolOfLua('Combat Character - Enabled Function');
+final _lost = symbolOfLua('Combat Character - Death Dialog');
 
-final class CombatState extends GameExtensionState {
+final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
     final notes = <String>[];
@@ -46,8 +52,12 @@ final class CombatState extends GameExtensionState {
   /// The fight that runs, or null.
   Fight? fight;
 
-  /// The function of the mod's Lua that gives a hit to the game.
-  LuaFunction? _hit;
+  /// The functions of the mod's Lua that give a hit, an attack and the blow of
+  /// an enemy to the game.
+  LuaFunction? _hit, _attack, _reach;
+
+  /// Those that bring another enemy and that go on with the story.
+  LuaFunction? _more, _clear;
 
   // alloc-cold: once per fight
   /// Begins the fight of [player] with the setting [difficulty]. False in a
@@ -64,20 +74,25 @@ final class CombatState extends GameExtensionState {
     final view = session.scenes.findAgent(values.cameraAgent);
     if (view == null) return false;
     _setting = difficulty.toLowerCase();
+    _name = switch (session.propsOf(player).get(_lost)?.value) {
+      final String n => n,
+      _ => '',
+    };
     fight = _new(values, player, view)..begin(session, _firstLook(player));
     return true;
   }
 
-  /// The setting of the fight that runs.
-  String _setting = 'normal';
+  /// The setting and the name of the fight that runs.
+  String _setting = 'normal', _name = '';
 
   Fight _new(FightValues values, GameAgent player, GameAgent view) => Fight(
     values,
     player,
     view,
-    _onHit,
+    this,
     seed: session.time(),
     difficulty: _setting,
+    name: _name,
   );
 
   /// The way that [player] faces as a fight begins.
@@ -93,11 +108,52 @@ final class CombatState extends GameExtensionState {
   }
 
   // alloc-cold: once per hit
-  void _onHit(Foe foe, double harm, int swing) {
+  @override
+  void hit(FoeHit hit) {
     final f = _hit;
     if (f == null) return;
     final lua = session.lua;
-    lua.sm.start(f, [lua.agentTable(foe.agent), harm, swing + 1.0]);
+    lua.sm.start(f, [
+      lua.agentTable(hit.foe.agent),
+      hit.harm,
+      hit.swing + 1.0,
+      hit.stops,
+      hit.weak ? fight?.values.sword.weak.sound ?? '' : '',
+    ]);
+  }
+
+  // alloc-cold: once per attack
+  @override
+  void attacks(Foe foe) {
+    final sound = foe.values.sound;
+    if (sound.isNotEmpty) {
+      // It is as loud as the enemy is near.
+      _sounds.add((sound, math.max(0.25, 1 - foe.away / 24)));
+    }
+    _tell(_attack, foe);
+  }
+
+  // alloc-cold: once per blow
+  @override
+  void reached(Foe foe) => _tell(_reach, foe);
+
+  // alloc-cold: once per enemy
+  @override
+  void comes(String kind, double x, double y, double z) {
+    final f = _more;
+    if (f != null) session.lua.sm.start(f, [kind, x, y, z]);
+  }
+
+  // alloc-cold: once per fight
+  @override
+  void cleared() {
+    final f = _clear;
+    if (f != null) session.lua.sm.start(f, const []);
+  }
+
+  void _tell(LuaFunction? f, Foe foe) {
+    if (f == null) return;
+    session.lua.sm.start(f, [session.lua.agentTable(foe.agent)]);
   }
 
   @override
@@ -105,7 +161,7 @@ final class CombatState extends GameExtensionState {
   void bindLua(LuaContext ctx) {
     // A new Lua state starts without a fight.
     end();
-    _hit = null;
+    _hit = _attack = _reach = _more = _clear = null;
     final t = LuaTable();
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
     fn('Begin', (L) {
@@ -127,31 +183,57 @@ final class CombatState extends GameExtensionState {
       final a = ctx.toAgent(L.arg(1)), f = fight;
       var joined = false;
       if (a != null && f != null && !identical(a, f.player)) {
-        f.leave(a);
+        f.leave(ctx.session, a);
         final kind = ctx.session.propsOf(a).get(_kind)?.value;
         if (L.arg(2) == true && kind is String) {
-          joined = f.join(ctx.session, a, kind);
+          joined = f.join(
+            ctx.session,
+            a,
+            kind,
+            canStop: L.arg(3) != false,
+            added: L.arg(4) == true,
+          );
         }
       }
       L.push(joined);
       return 1;
     });
-    fn('MayAttack', (L) {
+    // Whether the story has to wait with the death of an enemy.
+    fn('Holds', (L) {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
-      L.push(f == null || f.wantsAttack);
+      L.push(f != null && fight!.holds(f));
       return 1;
     });
+    // The attack of an enemy plays by a controller. One that presses on goes on
+    // with its steps.
     fn('Attacks', (L) {
       final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
-      f?.attackBegan(ctx.toController(L.arg(2)));
+      if (f == null) return 0;
+      final c = ctx.toController(L.arg(2));
+      f.attackBegan(c);
+      if (c != null && f.values.manner == Manner.press) {
+        fight!.playOnUpperOf(ctx.session, c, f);
+      }
       return 0;
     });
+    // The clip of a hit plays by a controller for some seconds, on the upper
+    // body alone with the last argument.
+    fn('Flinch', (L) {
+      final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
+      final c = ctx.toController(L.arg(2));
+      if (f == null || c == null) return 0;
+      f.flinch(c, fight!.values.sword.stop);
+      if (L.arg(3) == true) fight!.playOnUpperOf(ctx.session, c, f);
+      return 0;
+    });
+    // The factor of the harm of an enemy's blow to the player.
     fn('Harm', (L) {
-      L.push(fight?.setting.harm ?? 1.0);
+      final f = fight, by = f?.foeOf(ctx.toAgent(L.arg(1)));
+      L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0));
       return 1;
     });
     fn('Swing', (L) {
-      fight?.sword.press();
+      fight?.attack.sword.press();
       return 0;
     });
     fn('CanBeHurt', (L) {
@@ -169,13 +251,16 @@ final class CombatState extends GameExtensionState {
       if (c != null) fight?.playOnUpper(ctx.session, c);
       return 0;
     });
-    fn('OnHit', (L) {
-      _hit = switch (L.arg(1)) {
-        final LuaFunction f => f,
-        _ => null,
-      };
+    LuaFunction? function(Object? v) => v is LuaFunction ? v : null;
+    void hook(String name, void Function(LuaFunction?) set) => fn(name, (L) {
+      set(function(L.arg(1)));
       return 0;
     });
+    hook('OnHit', (f) => _hit = f);
+    hook('OnAttack', (f) => _attack = f);
+    hook('OnReach', (f) => _reach = f);
+    hook('OnMore', (f) => _more = f);
+    hook('OnClear', (f) => _clear = f);
     ctx.vm.globals.set(combatTable, t);
   }
 
@@ -187,8 +272,36 @@ final class CombatState extends GameExtensionState {
       fight = null;
       return;
     }
+    // Those of a frame that nobody took, as in a fast-forward.
+    _sounds.clear();
     f.step(s);
   }
+
+  final _hud = FightHud();
+
+  @override
+  void afterTick(GameSession s) => switch (fight) {
+    // The menu of a paused game has the screen alone.
+    final f? when f.player.alive && f.player.scene.timeScale > 0 => _hud.show(
+      f,
+      s.clock,
+    ),
+    _ => _hud.hide(s.clock),
+  };
+
+  /// The sounds of this frame and their volumes.
+  final _sounds = <(String, double)>[];
+
+  @override
+  void takeSounds(void Function(String event, double volume) play) {
+    for (final (event, volume) in _sounds) {
+      play(event, volume);
+    }
+    _sounds.clear();
+  }
+
+  @override
+  Uint8List? takeFrame() => _hud.model.takeDelta();
 
   @override
   List<Object> get snapObjects => [this];
@@ -197,10 +310,15 @@ final class CombatState extends GameExtensionState {
     final f = fight;
     w
       ..ref(_hit)
+      ..ref(_attack)
+      ..ref(_reach)
+      ..ref(_more)
+      ..ref(_clear)
       ..boolean(f != null);
     if (f == null) return;
     w
       ..str(_setting)
+      ..str(_name)
       ..uint(places.indexOf(f.values))
       ..ref(f.player)
       ..ref(f.view);
@@ -210,8 +328,13 @@ final class CombatState extends GameExtensionState {
   void snapRead(SnapReader r) {
     fight = null;
     _hit = r.ref<LuaFunction?>();
+    _attack = r.ref<LuaFunction?>();
+    _reach = r.ref<LuaFunction?>();
+    _more = r.ref<LuaFunction?>();
+    _clear = r.ref<LuaFunction?>();
     if (!r.boolean()) return;
     _setting = r.str();
+    _name = r.str();
     final v = places[r.uint()];
     fight = _new(v, r.ref<GameAgent>(), r.ref<GameAgent>())..snapRead(r);
   }

@@ -39,11 +39,9 @@ class JointTurn extends ClipLayer {
   final List<String> joints;
   final List<double> shares;
 
-  /// The unit axis in the frame of each joint.
-  final double axisX, axisY, axisZ;
-
-  /// The turn in radians. It can change in each frame.
-  double angle = 0;
+  /// The unit axis in the frame of each joint and the turn in radians. They can
+  /// change in each frame.
+  double axisX, axisY, axisZ, angle = 0;
 
   /// Writes the rotation of a joint with [share] into [q].
   void rotationInto(Quaternion q, double share) {
@@ -140,8 +138,7 @@ void _registerBodySnap(SnapRegistry reg) {
         names(w, o);
         w
           ..strs(o.joints)
-          ..doubles(o.shares)
-          ..doubles([o.axisX, o.axisY, o.axisZ]);
+          ..doubles(o.shares);
       },
       make: (r) {
         final agent = r.str();
@@ -149,19 +146,23 @@ void _registerBodySnap(SnapRegistry reg) {
         final c = r.ref<Controller>();
         r.boolean();
         final scene = r.strOrNull();
-        final joints = r.strs(), shares = r.doubles(), axis = r.doubles();
+        final joints = r.strs(), shares = r.doubles();
         return JointTurn(
           agent,
           c,
           joints: joints,
           shares: shares,
-          axisX: axis[0],
-          axisY: axis[1],
-          axisZ: axis[2],
           scene: scene,
         );
       },
-      write: (w, o) => w.f64(o.angle),
-      read: (r, o) => o.angle = r.f64(),
+      write: (w, o) => w.doubles([o.axisX, o.axisY, o.axisZ, o.angle]),
+      read: (r, o) {
+        final d = r.doubles();
+        o
+          ..axisX = d[0]
+          ..axisY = d[1]
+          ..axisZ = d[2]
+          ..angle = d[3];
+      },
     );
 }

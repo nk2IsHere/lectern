@@ -1,0 +1,156 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
+import 'package:test/test.dart';
+
+/// The fight against the zombies in the street of Ep202, played by a hand that
+/// goes to the nearest one and swings.
+void main() {
+  final slice = convertedSlice('ep202_male', season: 's2');
+  final skip = Directory(slice).existsSync() ? false : 'no slice at $slice';
+
+  // The part of the UI mod runs the Lua of the player's mods.
+  setUpAll(() {
+    registerUiMod();
+    registerCombatMod();
+  });
+
+  /// Turns the mod on or off for the sessions that start.
+  void mods({required bool on}) {
+    final dir = Directory.systemTemp.createTempSync('combat');
+    addTearDown(() {
+      PlayerMods.root = null;
+      dir.deleteSync(recursive: true);
+    });
+    File('${dir.path}/${PlayerMods.stateFile}').writeAsStringSync(
+      jsonEncode({
+        'mods': [
+          {'id': combatMod, 'on': on},
+        ],
+      }),
+    );
+    PlayerMods.root = dir.path;
+  }
+
+  final errors = <String>[];
+  setUp(errors.clear);
+
+  GameSession street() =>
+      GameSession(
+          slice,
+          timeSeed: fixedTimeSeed,
+          log: (m) {
+            if (m.contains('ScriptError')) errors.add(m);
+          },
+        )
+        ..setDevice(1920, 1080)
+        ..controls.focused = true;
+
+  void boot(GameSession g) {
+    g
+      ..bootDebugEntry(g.bootEpisodeSet, 'BeaconTownRebuilt', null)
+      ..drive = DriveScript([
+        DriveStep(
+          'GetTotalTime() > 8',
+          'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
+              "Game_SetSceneDialog('env_beaconTownRebuilt.dlog') "
+              "Dialog_Run('env_beaconTownRebuilt.dlog', 'cs_fightZombies', "
+              'false)',
+        ),
+      ]);
+  }
+
+  Fight? fightOf(GameSession g) =>
+      (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+
+  /// One frame of the hand. The mouse turns to the nearest enemy, W goes there
+  /// and the button swings with the bar.
+  void play(GameSession g, {double dt = 1 / 60}) {
+    final keys = g.controls.keysDown..clear();
+    if (fightOf(g) case final f?) {
+      Foe? near;
+      for (final o in f.foes) {
+        if (o.alive && (near == null || o.away < near.away)) near = o;
+      }
+      var turn = 0.0;
+      if (near != null) {
+        final way = math.atan2(near.x - f.follow.x, near.z - f.follow.z);
+        turn = wrapAngle(way - f.follow.yaw) * 0.1 / math.pi;
+        if (near.away > 2.4) keys.add(0x57);
+        if (near.away < 2.8 && f.attack.sword.ready >= 1) {
+          g
+            ..post(InputEvent(0x1080, 0, x: 0.5, y: 0.5))
+            ..post(InputEvent(0x1080, 1, x: 0.5, y: 0.5));
+        }
+      }
+      g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
+    }
+    g.tick(dt);
+  }
+
+  List<double> places(Fight f) => [
+    f.x, f.z, f.follow.x, f.follow.yaw, f.hearts, f.stamina.left, //
+    for (final o in f.foes) ...[o.x, o.z, o.health, o.striking],
+  ];
+
+  test('the waves come, the story goes on after the last one, and a snapshot '
+      'plays on as the fight', () {
+    mods(on: true);
+    final a = street();
+    boot(a);
+    while (fightOf(a) == null && a.clock < 30) {
+      play(a);
+    }
+    final from = a.clock, reg = gameSnapRegistry();
+    GameSession? b;
+    var taken = 0, left = 0, most = 0, added = 0, last = '';
+    while (fightOf(a) != null && a.clock < from + 120) {
+      play(a);
+      final f = fightOf(a);
+      if (f == null) break;
+      most = math.max(most, f.foes.where((o) => o.alive).length);
+      added = math.max(added, f.foes.where((o) => o.alive && o.added).length);
+      last = f.name;
+      // In the first wave, and with those who came beside the story.
+      if (taken == 0 && a.clock > from + 3 || taken == 1 && added > 1) {
+        taken++;
+        b = street()..readSnapshot(reg, a.writeSnapshot(reg));
+        left = 180;
+      } else if (b != null) {
+        // The restored fight goes on as the first one, played by the same hand.
+        play(b);
+        expect(places(fightOf(b)!), places(f));
+        if (--left == 0) b = null;
+      }
+    }
+    expect(taken, 2);
+    expect(last, 'cs_failZombieFight');
+    expect((most, added), (3, 3));
+    // The story's next scene began, and the copies are gone with the fight.
+    for (var i = 0; i < 300; i++) {
+      play(a);
+    }
+    expect(a.scenes.findAgent('freeCombat_1'), isNull);
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('without the mod the session has no part of it', () {
+    mods(on: false);
+    final g = street();
+    boot(g);
+    while (g.clock < 13) {
+      g.tick(1 / 30);
+    }
+    expect(g.extensions.stateOf(combatMod), isNull);
+    expect(g.lua.sm.doString('return tostring(FreeCombat)').first, 'nil');
+    expect(errors, isEmpty);
+  }, skip: skip);
+}

@@ -1,7 +1,19 @@
-// The swing of the sword by Minecraft's rules, its cooldown and its harm.
+// The time of the sword by Minecraft's rules, its cooldown and its harm.
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'values.dart';
+import 'values_fight.dart';
+
+/// The kinds of a swing.
+enum SwingKind {
+  /// After the whole cooldown.
+  whole,
+
+  /// Before its end.
+  weak,
+
+  /// Without stamina.
+  tired,
+}
 
 /// The sword's clock. A press that comes a little before the end of the cooldown
 /// waits for it.
@@ -9,63 +21,69 @@ final class Sword {
   Sword(this.values);
   final SwordValues values;
 
-  /// The seconds since the last swing.
+  /// The seconds since the last swing began.
   double since = 9;
 
-  /// The swing that plays, an index into the values, or -1.
+  /// The swing that plays, an index into the values, or -1 for none and for that
+  /// of a tired player.
   int swing = -1;
   int _last = -1;
 
-  /// The charge with which the swing began.
+  /// The kind of the last swing and the charge with which it began.
+  SwingKind kind = SwingKind.whole;
   double charge = 1;
   double _press = -1;
-  bool _struck = true;
+
+  /// The cooldown of the last swing.
+  double get cooldown =>
+      kind == SwingKind.tired ? values.tired.cooldown : values.cooldown;
 
   /// The share of the cooldown that has passed, 0 to 1.
-  double get ready => since >= values.cooldown ? 1 : since / values.cooldown;
+  double get ready => since >= cooldown ? 1 : since / cooldown;
 
   /// The harm of a swing at the share [t] of the cooldown.
   double harmAt(double t) => values.least + (1 - values.least) * t * t;
-  double get harm => harmAt(charge);
+
+  /// The harm of the last swing to the enemy that is meant.
+  double get harm =>
+      kind == SwingKind.tired ? values.tired.harm : harmAt(charge);
 
   void press() => _press = 0;
 
-  /// Goes on by [dt] seconds. Returns [begins] in the frame in which a swing
-  /// begins and [strikes] in the frame in which it hits.
-  int update(double dt) {
+  /// Goes on by [dt] seconds. True in the frame in which a swing begins, which
+  /// is a slow one for a [tired] player.
+  bool update(double dt, {bool tired = false}) {
     since += dt;
-    if (_press >= 0) _press += dt;
-    var out = 0;
-    if (!_struck && since >= values.swings[swing].strike) {
-      _struck = true;
-      out |= strikes;
-    }
-    if (_press >= 0) {
-      final left = values.cooldown - since;
-      if (left <= 1e-9 || left > values.early && since > values.again) {
-        charge = ready;
-        _last = swing = (_last + 1) % values.swings.length;
-        since = 0;
-        _press = -1;
-        _struck = false;
-        out |= begins;
-      } else if (left > values.early) {
+    // A pause begins with the first swing again.
+    if (since > cooldown + 0.6) _last = -1;
+    if (_press < 0) return false;
+    _press += dt;
+    final left = cooldown - since;
+    if (left > 1e-9) {
+      if (left <= values.early) return false;
+      if (kind == SwingKind.tired || tired || since < values.again) {
         // Too early for another swing at all.
         _press = -1;
+        return false;
       }
     }
-    // A pause begins with the first swing again.
-    if (since > 1.2) _last = -1;
-    return out;
+    charge = ready;
+    kind = tired
+        ? SwingKind.tired
+        : charge < 1
+        ? SwingKind.weak
+        : SwingKind.whole;
+    swing = tired ? -1 : _last = (_last + 1) % values.swings.length;
+    since = 0;
+    _press = -1;
+    return true;
   }
-
-  static const begins = 1, strikes = 2;
 
   void snapWrite(SnapWriter w) => w
     ..doubles([since, charge, _press])
     ..int_(swing)
     ..int_(_last)
-    ..boolean(_struck);
+    ..uint(kind.index);
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
@@ -74,6 +92,6 @@ final class Sword {
     _press = d[2];
     swing = r.int_();
     _last = r.int_();
-    _struck = r.boolean();
+    kind = SwingKind.values[r.uint()];
   }
 }

@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
+import 'values_fight.dart';
+
 const _rad = math.pi / 180;
 
 /// The keys of a part of a values file. [notes] gets a line for each key that
@@ -47,6 +49,11 @@ final class ValueMap {
   double angle(String key, double otherwise) => number(key, otherwise) * _rad;
 
   bool flag(String key) => _get(key) == true;
+
+  List<String> texts(String key) => [
+    if (_get(key) case final List l)
+      for (final e in l) '$e',
+  ];
 
   String text(String key, [String otherwise = '']) => switch (_get(key)) {
     final String s => s,
@@ -98,7 +105,8 @@ final class StepClip {
       stride = v.number('stride', 1),
       cycle = v.number('cycle', 0.5),
       cycles = v.number('cycles', 1).round(),
-      middle = v.number('middle', 0) {
+      middle = v.number('middle', 0),
+      lean = v.angle('lean', 0) {
     v.check();
   }
 
@@ -120,6 +128,9 @@ final class StepClip {
 
   /// The share of the cycle at which the left foot stands under the body.
   final double middle;
+
+  /// The lean of the hips to the way.
+  final double lean;
 }
 
 /// The values of the steps.
@@ -134,157 +145,25 @@ final class StepValues {
       turn = v.number('turn', 0.08),
       twist = v.angle('twist', 65),
       stand = v.angle('stand', 50),
+      leanAside = v.number('lean_aside', 0.35),
+      arm = v.number('arm', 0),
+      standClip = v.text('stand_clip'),
       clips = [for (final c in v.list('clips')) StepClip(c)] {
     v.check();
   }
 
   final double walk, sprint, back, backward, start, stop, turn, twist, stand;
+
+  /// The share of the lean that stays in steps to the side of the look.
+  final double leanAside;
+
+  /// The turn of the right arm for each part of a turn that the trunk does not
+  /// take back, as the weapon would else be hidden behind it.
+  final double arm;
+
+  /// The clip of the stand, whose hips the swings start from.
+  final String standClip;
   final List<StepClip> clips;
-}
-
-/// A swing of the sword, a chore of the game that plays on the upper body.
-final class SwingClip {
-  SwingClip(ValueMap v)
-    : chore = v.text('chore'),
-      rate = v.number('rate', 1),
-      strike = v.number('hit', 0.17) / v.number('rate', 1) {
-    v.check();
-  }
-  final String chore;
-
-  /// The speed of the chore.
-  final double rate;
-
-  /// The seconds from the begin of the swing to its hit.
-  final double strike;
-}
-
-/// The values of the sword.
-final class SwordValues {
-  SwordValues(ValueMap v)
-    : cooldown = v.number('cooldown', 0.625),
-      least = v.number('least', 0.2),
-      early = v.number('early', 0.15),
-      again = v.number('again', 0.25),
-      reach = v.number('reach', 3),
-      cone = v.angle('cone', 60),
-      push = v.number('push', 1.4),
-      sprintPush = v.number('sprint_push', 2.8),
-      sweep = v.number('sweep', 0.25),
-      sweepAround = v.number('sweep_around', 1.4),
-      hop = v.number('hop', 0.2),
-      noHarm = v.number('no_harm', 0.5),
-      stagger = v.number('stagger', 0.45),
-      swings = [for (final c in v.list('swings')) SwingClip(c)] {
-    v.check();
-  }
-
-  /// The seconds from a swing to the next one with its whole harm, the harm of
-  /// a swing without any charge, the seconds before the end of the cooldown in
-  /// which a press waits for it and the least time between two swings.
-  final double cooldown, least, early, again;
-
-  /// The reach from the player's middle to that of an enemy, and the angle to
-  /// each side of the aim.
-  final double reach, cone;
-
-  /// The way of an enemy that is hit, also by a hit in a sprint, and the height
-  /// of its hop.
-  final double push, sprintPush, hop;
-
-  /// The harm of a full swing to the others within [sweepAround] of the one
-  /// that it hits.
-  final double sweep, sweepAround;
-
-  /// The seconds in which a hit enemy takes no harm, and those without a step.
-  final double noHarm, stagger;
-  final List<SwingClip> swings;
-}
-
-/// The values of a hit on the player.
-final class HurtValues {
-  HurtValues(ValueMap v)
-    : noHarm = v.number('no_harm', 0.5),
-      push = v.number('push', 1.1),
-      hop = v.number('hop', 0),
-      wait = v.number('wait', 4),
-      heal = v.number('heal', 0.35),
-      steps = v.number('steps', 0.35) {
-    v.check();
-  }
-
-  /// The seconds without harm after a hit.
-  final double noHarm;
-
-  /// The way of the push and its hop.
-  final double push, hop;
-
-  /// The seconds without a hit after which the hearts come back, and the
-  /// hearts in a second.
-  final double wait, heal;
-
-  /// The share of the speed that the player keeps right after a hit.
-  final double steps;
-}
-
-/// The manner in which an enemy fights.
-enum Manner {
-  /// It comes near and strikes. Without a turn it goes around the player.
-  press,
-
-  /// It keeps away and shoots from one place after another.
-  shoot,
-}
-
-/// The values of a kind of enemies. The game's scripts have its attack.
-final class FoeValues {
-  FoeValues(ValueMap v)
-    : manner = v.text('manner') == 'shoot' ? Manner.shoot : Manner.press,
-      steps = StepValues(v.part('steps')),
-      near = v.number('near', 1.3),
-      from = v.number('from', 3),
-      to = v.number('to', 4.5),
-      flee = v.number('flee', 0),
-      pause = v.number('pause', 1.4),
-      length = v.number('length', 0.94),
-      rate = v.number('rate', 1),
-      follow = v.number('follow', 0.2),
-      strike = v.number('strike', 0.35) {
-    v.check();
-  }
-  final Manner manner;
-  final StepValues steps;
-
-  /// The distance to the player at which it strikes, and those between which it
-  /// waits or shoots.
-  final double near, from, to;
-
-  /// The distance under which a shooter goes away.
-  final double flee;
-
-  /// The seconds between two of its attacks.
-  final double pause;
-
-  /// The seconds of the attack's chore, its speed, the seconds in it for which
-  /// the enemy still turns to the player and the one at which it hits.
-  final double length, rate, follow, strike;
-}
-
-/// The steps of the setting Difficulty.
-final class DifficultyValues {
-  DifficultyValues(ValueMap v, {this.turnsOf = 2})
-    : turns = v.number('turns', turnsOf).round(),
-      harm = v.number('harm', 1),
-      pause = v.number('pause', 1) {
-    v.check();
-  }
-  final double turnsOf;
-
-  /// The enemies that attack at the same time.
-  final int turns;
-
-  /// The factors of the harm to the player and of the enemies' pauses.
-  final double harm, pause;
 }
 
 /// The values of the player's look.
@@ -351,6 +230,7 @@ final class FightValues {
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
       sword = SwordValues(v.part('sword')),
+      stamina = StaminaValues(v.part('stamina')),
       hurt = HurtValues(v.part('hurt')),
       difficulties = {
         for (final d in const ['easy', 'normal', 'hard'])
@@ -359,6 +239,10 @@ final class FightValues {
       foes = {
         for (final k in v.part('enemies').keys)
           k: FoeValues(v.part('enemies').part(k)),
+      },
+      more = {
+        for (final k in v.part('more').keys)
+          k: [for (final w in v.part('more').list(k)) WaveValues(w)],
       } {
     camera = CameraValues(
       ValueMap(
@@ -381,6 +265,7 @@ final class FightValues {
   final StepValues steps;
   final LookValues look;
   final SwordValues sword;
+  final StaminaValues stamina;
   final HurtValues hurt;
 
   /// The steps of the setting by their names in lower case.
@@ -388,6 +273,10 @@ final class FightValues {
 
   /// The kinds of enemies by the function of the game that starts them.
   final Map<String, FoeValues> foes;
+
+  /// The waves of the fights in this place, by the dialog that the game runs as
+  /// the player loses one.
+  final Map<String, List<WaveValues>> more;
   late final CameraValues camera;
 
   // alloc-cold: once per session

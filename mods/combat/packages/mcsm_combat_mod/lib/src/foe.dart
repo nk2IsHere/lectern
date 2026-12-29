@@ -1,20 +1,24 @@
-// An enemy of a fight. It has its place and its steps from here, and its
-// attacks, its hits and its death from the game's scripts.
+// An enemy of a fight. It has its place, its steps and the times of its attacks
+// from here, and its clips, its hits and its death from the game's scripts.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart' show ChoreEngine, Controller;
+import 'package:mcsm_chore/mcsm_chore.dart'
+    show ChoreEngine, Controller, symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
+import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'body.dart';
+import 'crowd.dart';
 import 'dice.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'push.dart';
-import 'values.dart';
+import 'reach.dart';
+import 'values_fight.dart';
 
 final _enabled = symbolOfLua('Combat Character - Enabled');
 final _health = symbolOfLua('Health - Current');
@@ -24,12 +28,20 @@ final class FoeView {
   FoeView(this.ground, this.dice);
   Ground ground;
   final Dice dice;
+  final crowd = Crowd();
 
-  /// The place of the player.
-  double x = 0, y = 0, z = 0;
+  /// The place of the player and the way along which the player looks.
+  double x = 0, y = 0, z = 0, look = 0;
+
+  /// The enemy at which the player swings now, or null.
+  Foe? busyWith;
 
   /// The factor of the setting on the pauses.
   double pause = 1;
+
+  /// The seconds since the last attack of an enemy began, and since the last
+  /// shot.
+  double sinceAttack = 9, sinceShot = 9;
 
   List<Foe> foes = const [];
 
@@ -39,13 +51,18 @@ final class FoeView {
 
 /// An enemy.
 final class Foe {
-  Foe(this.agent, this.values) : gait = Gait(values.steps) {
+  Foe(this.agent, this.values, {this.canStop = true, this.added = false})
+    : gait = Gait(values.steps) {
     body = BodyLayers(gait);
     _adopt();
   }
 
   final GameAgent agent;
   final FoeValues values;
+
+  /// Whether a hit can stop its attacks at all, and whether it came beside those
+  /// of the story.
+  final bool canStop, added;
   final Gait gait;
   late final BodyLayers body;
 
@@ -57,8 +74,9 @@ final class Foe {
   /// The push of the last hit.
   final push = Push();
 
-  /// The seconds that are left without harm and without a step.
-  double noHarm = 0, stagger = 0;
+  /// The seconds that are left without harm and without a step, and those since
+  /// a hit stopped it.
+  double noHarm = 0, stagger = 0, sinceStop = 9;
 
   /// The place as the fight wrote it last.
   final _wrote = Float64List(7);
@@ -68,6 +86,11 @@ final class Foe {
   bool alive = true;
   double health = 0;
 
+  /// The seconds since its death, or -1, and whether the last hit lets it fly
+  /// as high as the game's clip does.
+  double dying = -1;
+  bool _flies = false;
+
   /// Whether it has the turn to attack, and the seconds since it got it.
   bool turn = false;
   double turnTime = 0;
@@ -76,29 +99,47 @@ final class Foe {
   /// the next one.
   double waited = 0, pause = 0;
 
+  /// The seconds for which the player has not looked, and whether it wants to
+  /// use that.
+  double _unseen = 0;
+  bool get eager => _unseen > 0.18;
+
   /// The seconds in the attack that plays, or -1.
   double striking = -1;
   Controller? _attack;
 
-  /// Whether the game's script may begin the attack now.
-  bool wantsAttack = false;
+  /// Whether the blow of the attack that plays got to the player, and whether it
+  /// did harm.
+  bool _reached = false, _landed = false;
+  final _arm = MovingEdge();
+
+  /// Set in the frame in which it begins an attack and in the one in which its
+  /// arm reaches the player. The fight tells the game's scripts.
+  bool begins = false, reaches = false;
+
+  /// The chore of a hit that plays, and the seconds until it fades.
+  Controller? _flinch;
+  double _flinches = 0;
 
   /// The side to which it goes around the player, and the seconds until it
   /// thinks of another.
   double _side = 1, _think = 0;
 
   /// The distance that it keeps while it waits.
-  double _ring = 4;
+  double _ring = 3;
 
   /// The place to which a shooter goes, while it goes.
   bool _moves = false;
   double _gx = 0, _gz = 0, _goes = 0;
 
+  /// The seconds in which a shooter does not go away from the player again.
+  double _stands = 0;
+
   // alloc-cold: once per fight
   void begin(ChoreEngine engine, FoeView view) {
     body.start(engine, agent.name, agent.scene.name);
     gait.stand(_yaw);
-    pause = view.dice.between(0.4, 1.2);
+    pause = view.dice.between(0, 0.5);
     _ring = view.dice.between(values.from, values.to);
     _side = view.dice.roll() < 0.5 ? -1 : 1;
   }
@@ -106,13 +147,19 @@ final class Foe {
   // alloc-cold: once per fight
   void end() {
     if (body.isOn) body.stop(0.15);
+    if (dying >= 0 && agent.alive) {
+      final h = _yaw / 2;
+      agent.placeWorld(x, y, z, 0, libm.sin(h), 0, libm.cos(h));
+    }
     alive = turn = false;
+    dying = -1;
   }
 
   /// Reads whether the enemy still fights.
   void look(GameSession s) {
     if (!agent.alive) {
       alive = false;
+      dying = -1;
       return;
     }
     final p = s.propsOf(agent);
@@ -120,7 +167,14 @@ final class Foe {
       final num n => n.toDouble(),
       _ => 0,
     };
-    alive = p.get(_enabled)?.value == true && health > 0 && !agent.hidden;
+    final lives = p.get(_enabled)?.value == true && health > 0 && !agent.hidden;
+    if (alive && !lives) {
+      dying = health <= 0 && !agent.hidden ? 0 : -1;
+      turn = begins = reaches = false;
+      if (body.isOn) body.stop(0.1);
+    }
+    alive = lives;
+    if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);
   }
 
   double _yaw = 0;
@@ -151,54 +205,96 @@ final class Foe {
       pause <= 0 &&
       stagger <= 0 &&
       striking < 0 &&
-      !_moves &&
-      (values.manner == Manner.press || away > values.flee && away < 18);
+      (values.manner == Manner.press || away < 20 && (!_moves || _goes > 0.9));
 
-  void takeTurn() {
+  /// Whether it can have the turn now, after the last one of its manner.
+  bool mayBegin(FoeView v) {
+    final since = values.manner == Manner.shoot ? v.sinceShot : v.sinceAttack;
+    return since >= values.gap * v.pause * (eager ? 0.5 : 1);
+  }
+
+  void takeTurn(FoeView v) {
     turn = true;
     turnTime = waited = 0;
+    if (values.manner == Manner.shoot) v.sinceShot = 0;
   }
 
   void _loseTurn(double seconds, FoeView v) {
-    turn = wantsAttack = false;
-    pause = seconds * v.pause * v.dice.between(0.8, 1.25);
+    turn = false;
+    pause = seconds * v.pause * v.dice.between(0.85, 1.15);
   }
 
   /// The game's script began the attack, which [c] plays.
   void attackBegan(Controller? c) {
-    wantsAttack = false;
     striking = 0;
+    _asked = _reached = _landed = false;
+    _arm.forget();
     _attack = c?..timeScale = values.rate;
   }
 
-  /// A hit of the player pushes it along [dx], [dz] over [way].
-  void hit(double dx, double dz, double way, SwordValues k, FoeView v) {
+  /// The blow did harm to the player.
+  void landed() => _landed = true;
+
+  /// A chore [c] of a hit plays for [seconds].
+  void flinch(Controller c, double seconds) {
+    _flinch?.fadeOut(0.05);
+    _flinch = c;
+    _flinches = seconds;
+  }
+
+  /// A hit of the player pushes it along [dx], [dz] over [way]. A hit that
+  /// [stops] ends its attack, unless one did so shortly before. Returns whether
+  /// it did. A death by a hit that [flies] goes as high as in the game.
+  bool hit(
+    double dx,
+    double dz,
+    double way,
+    SwordValues k, {
+    required bool stops,
+    required bool flies,
+  }) {
     noHarm = k.noHarm;
-    stagger = k.stagger;
-    push.start(dx, dz, way, 0.4, k.hop);
-    if (striking >= 0) striking = -1;
-    _attack = null;
-    if (turn) _loseTurn(0.6, v);
-    _moves = false;
-    // A shooter leaves after a hit.
-    if (values.manner == Manner.shoot) _think = 0;
+    _flies = flies;
+    final stopped = stops && canStop && sinceStop >= k.stopAgain;
+    if (stopped) {
+      sinceStop = 0;
+      stagger = k.stop;
+      if (turn) pause = 0.2;
+      turn = begins = false;
+      striking = -1;
+      _attack = null;
+      _moves = false;
+      _think = 0;
+    }
+    push.start(dx, dz, stopped ? way : way * k.pushOn, 0.4, k.hop);
+    return stopped;
   }
 
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
+    begins = reaches = false;
+    if (_flinch case final c?) {
+      _flinches -= dt;
+      if (_flinches <= 0) {
+        c.fadeOut(0.12);
+        _flinch = null;
+      }
+    }
     if (_moved) _adopt();
     final dx = v.x - x, dz = v.z - z;
     away = math.sqrt(dx * dx + dz * dz);
     noHarm = math.max(0, noHarm - dt);
     stagger = math.max(0, stagger - dt);
+    sinceStop = math.min(9, sinceStop + dt);
     pause = math.max(0, pause - dt);
+    _notice(dt, v);
     if (turn) turnTime += dt;
     if (ready) waited += dt;
     _wx = _wz = 0;
     var look = libm.atan2(dx, dz);
     if (striking >= 0) {
       look = _strike(dt, look, v);
-    } else if (stagger <= 0 && !push.on) {
+    } else if (stagger <= 0) {
       values.manner == Manner.press ? _press(dt, v) : _shoot(dt, v);
       _keepApart(v);
       if (_moves && away > values.flee + 1) look = libm.atan2(_wx, _wz);
@@ -206,91 +302,236 @@ final class Foe {
     _go(dt, v, look);
   }
 
+  /// Sees that the player looks away or is busy with another one.
+  void _notice(double dt, FoeView v) {
+    final near = values.manner == Manner.shoot || away < values.to + 1.5;
+    final from = wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look).abs();
+    final busy = v.busyWith != null && !identical(v.busyWith, this);
+    _unseen = near && (from > 1.75 || busy) ? _unseen + dt : 0;
+    if (eager && values.manner == Manner.press) pause = 0;
+    if (eager && busy && pause < 1) pause = 0;
+  }
+
   /// The speed that it wants in this frame.
   double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
     striking += dt * values.rate;
-    if (striking >= values.length || (_attack?.finished ?? false)) {
+    final k = values;
+    if (striking < k.strikeEnd && k.manner == Manner.press) {
+      // It comes on with the blow, straight ahead from the time on at which it
+      // turns no more. Thus a step aside or back is enough.
+      final on = striking < k.follow;
+      final sx = on ? (v.x - x) / away : libm.sin(_yaw);
+      final sz = on ? (v.z - z) / away : libm.cos(_yaw);
+      if (away > k.near) _toward(sx, sz, k.steps.walk * (on ? 1 : 0.7));
+      if (!_reached && _reaches(v)) reaches = _reached = true;
+    }
+    if (striking >= k.length || (_attack?.finished ?? false)) {
       _attack?.fadeOut(0.12);
       _attack = null;
       striking = -1;
-      _loseTurn(values.pause, v);
+      final since = math.max(0.0, k.length - k.strikeEnd) / k.rate;
+      _loseTurn(math.max(0, (_landed ? k.goesOn : k.again) - since), v);
+      _moves = false;
+      _think = 0;
     }
-    // After a while the attack stays on its way, and a step aside is enough.
-    return striking > values.follow ? gait.trunk : look;
+    return striking >= 0 && striking < k.follow ? look : _yaw;
   }
+
+  final _joint = Matrix4.zero();
+
+  /// The joints of the arm as the skeleton names them, and the hips.
+  List<String>? _joints;
+
+  // alloc-cold: once per enemy
+  List<String> _findJoints(GameSession s) {
+    final file = agent.data.skeleton;
+    final sk = file == null ? null : s.slice.skeleton(file);
+    if (sk == null) return const [];
+    String? named(String n) {
+      for (final j in sk.joints) {
+        if (j.name == n || j.name == symbolOf(n)) return j.name;
+      }
+      return null;
+    }
+
+    _rest = sk.joints.first.rest.translation.y;
+    return [
+      sk.joints.first.name,
+      if (values.arm.isNotEmpty) ...[
+        ?named(values.arm.first),
+        ?named(values.arm.last),
+      ],
+    ];
+  }
+
+  /// The height of the hips at rest.
+  double _rest = 0;
+
+  /// Reads where the arm that strikes is.
+  void _readArm(GameSession s) {
+    final c = _attack, names = _joints ??= _findJoints(s);
+    if (c == null || names.length < 3) return;
+    final w = s.runtime.world, m = _joint.storage, a = _wrote;
+    double px = 0, py = 0, pz = 0;
+    for (var i = 0; i < 2; i++) {
+      if (w.jointLocal(agent.name, names[i + 1], into: _joint) == null) return;
+      // The agent stands upright, thus only its turn counts.
+      final sn = 2 * a[4] * a[6], cs = 1 - 2 * a[4] * a[4];
+      final jx = m[12], jz = m[14];
+      final gx = a[0] + jx * cs + jz * sn, gz = a[2] - jx * sn + jz * cs;
+      final gy = a[1] + m[13];
+      if (i == 0) {
+        px = gx;
+        py = gy;
+        pz = gz;
+        continue;
+      }
+      final dx = gx - px, dy = gy - py, dz = gz - pz;
+      final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+      final k = d < 1e-3 ? 0.0 : values.armLonger / d;
+      final ex = gx + dx * k, ey = gy + dy * k, ez = gz + dz * k;
+      _arm.move(c.time, a[0], a[2], px, py, pz, ex, ey, ez);
+    }
+  }
+
+  /// Whether the arm got to the player since the last frame. The player's body
+  /// is as wide as [playerBody].
+  bool _reaches(FoeView v) {
+    if (!_arm.begin(values.strike, values.strikeEnd)) return false;
+    final r = playerBody + values.wide;
+    while (_arm.next()) {
+      if (_arm.touches(v.x, v.y, v.z, r, 1.85)) return true;
+    }
+    return false;
+  }
+
+  static const playerBody = 0.3;
 
   void _press(double dt, FoeView v) {
+    final k = values;
     if (turn) {
-      wantsAttack = away <= values.near + 0.1;
-      if (away > values.near) {
+      if (away <= k.begin) {
+        _begin(v);
+      } else {
         v.ground.way(x, y, z, v.at);
-        _toward(v.at[0], v.at[1], values.steps.walk);
+        _toward(v.at[0], v.at[1], k.steps.walk * (away > 5 ? 1.25 : 1));
+        if (turnTime > 6) _loseTurn(0.5, v);
       }
-      if (turnTime > 6) _loseTurn(0.5, v);
       return;
     }
-    if (away > values.to + 2) {
+    if (away > k.to + 2) {
       v.ground.way(x, y, z, v.at);
-      _toward(v.at[0], v.at[1], values.steps.walk);
+      _toward(v.at[0], v.at[1], k.steps.walk);
       return;
     }
-    _circle(dt, v, 0.75);
+    _flank(dt, v);
   }
 
-  /// Goes around the player at the distance of its ring.
-  void _circle(double dt, FoeView v, double share) {
+  /// Asks the game's script for the attack.
+  void _begin(FoeView v) {
+    if (_asked) {
+      // The script had none, as for one without its weapon.
+      _asked = false;
+      _loseTurn(1, v);
+      return;
+    }
+    begins = _asked = true;
+    v.sinceAttack = 0;
+  }
+
+  /// Whether it asked for an attack that has not begun yet.
+  bool _asked = false;
+
+  /// Goes around the player to the side or the back.
+  void _flank(double dt, FoeView v) {
     _think -= dt;
     if (_think <= 0) {
       _think = v.dice.between(1.6, 3.4);
-      if (v.dice.roll() < 0.45) _side = -_side;
       _ring = v.dice.between(values.from, values.to);
+      _side = _freeSide(v);
     }
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
+    final from = wrapAngle(libm.atan2(-nx, -nz) - v.look);
+    final left = wrapAngle(_side * 2.2 - from);
+    // Around the player it goes the way that does not cross the front.
+    final around = left.abs() < 0.2
+        ? 0.0
+        : (left.abs() > 2.6 ? _side : left.sign);
     final near = clampDouble((away - _ring) / 0.8, -1, 1);
-    final speed = values.steps.walk * share;
-    _wx = (nx * near - nz * _side * 0.6) * speed;
-    _wz = (nz * near + nx * _side * 0.6) * speed;
+    final speed = values.steps.walk * 0.85;
+    _wx = (nx * near - nz * around) * speed;
+    _wz = (nz * near + nx * around) * speed;
+    final all = _way(_wx, _wz);
+    if (all > speed) {
+      _wx *= speed / all;
+      _wz *= speed / all;
+    }
+  }
+
+  /// The side of the player with fewer others, 1 for the left one.
+  double _freeSide(FoeView v) {
+    var left = 0.0;
+    for (var i = 0; i < v.foes.length; i++) {
+      final o = v.foes[i];
+      if (identical(o, this) || !o.alive) continue;
+      final a = wrapAngle(libm.atan2(o.x - v.x, o.z - v.z) - v.look);
+      if (a.abs() > 0.4) left += a.sign;
+    }
+    if (left == 0) {
+      final a = wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look);
+      if (a.abs() > 0.3) return a.sign;
+      return v.dice.roll() < 0.5 ? -1 : 1;
+    }
+    return left > 0 ? -1 : 1;
   }
 
   void _shoot(double dt, FoeView v) {
     _goes += dt;
+    _stands -= dt;
+    if (turn) {
+      _moves = false;
+      if (turnTime > 0.1) _begin(v);
+      return;
+    }
+    final k = values;
     if (_moves) {
       final gx = _gx - x, gz = _gz - z, d = math.sqrt(gx * gx + gz * gz);
-      if (d < 0.4 || _goes > 4 || away < values.flee * 0.6 && _goes > 1) {
+      if (d < 0.4 || _goes > 2.5 || away < k.flee * 0.6 && _goes > 0.7) {
         _moves = false;
-        _think = v.dice.between(1.5, 3);
+        _think = v.dice.between(0.2, 0.8);
       } else {
-        final fast = away < values.flee + 1 ? 1.35 : 1.0;
-        _toward(gx / d, gz / d, values.steps.walk * fast);
+        final fast = away < k.flee + 1.5 ? 1.25 : 1.0;
+        _toward(gx / d, gz / d, k.steps.walk * fast);
         return;
       }
     }
     _think -= dt;
-    final close = away < values.flee && _goes > 0.8, far = away > values.to + 1;
-    if (!turn && (_think <= 0 || close || far)) {
+    final far = away > k.to + 1;
+    if (away < k.flee && _stands <= 0) {
+      // It goes away once, and then it stands for some time.
+      _stands = 2.5 + 2;
       _choose(v);
       return;
     }
-    if (turn) {
-      wantsAttack = turnTime > 0.1;
-      if (turnTime > 3) _loseTurn(0.4, v);
+    if (_think <= 0 && away >= k.flee || far) {
+      _choose(v);
       return;
     }
     // Small steps to the side while it waits.
     final d = math.max(away, 0.1);
-    _wx = -(v.z - z) / d * _side * values.steps.walk * 0.4;
-    _wz = (v.x - x) / d * _side * values.steps.walk * 0.4;
+    _wx = -(v.z - z) / d * _side * k.steps.walk * 0.5;
+    _wz = (v.x - x) / d * _side * k.steps.walk * 0.5;
   }
 
   /// Chooses the next place, the best of a few around the player.
   void _choose(FoeView v) {
-    final from = libm.atan2(x - v.x, z - v.z);
+    final from = libm.atan2(x - v.x, z - v.z), k = values;
     var best = double.infinity;
-    for (var i = 0; i < 7; i++) {
-      final a = from + v.dice.between(-1.1, 1.1);
-      final r = v.dice.between(values.from, values.to);
+    for (var i = 0; i < 9; i++) {
+      final a = from + v.dice.between(-1.2, 1.2);
+      final r = v.dice.between(k.from, k.to);
       final off = v.ground.nearest(
         v.x + libm.sin(a) * r,
         y,
@@ -299,16 +540,21 @@ final class Foe {
       );
       if (!off.isFinite) continue;
       final px = v.at[0], pz = v.at[2];
-      final toPlayer = _way(px - v.x, pz - v.z);
-      final far = _way(px - x, pz - z);
+      final ux = px - v.x, uz = pz - v.z, far = _way(px - x, pz - z);
       // A place off the edge, too near to the player or beside another enemy.
-      var bad = off + math.max(0, values.from - toPlayer) * 2;
+      var bad = off + math.max(0, k.from - _way(ux, uz)) * 2;
       bad += (far - 3.5).abs() * 0.3;
-      for (var k = 0; k < v.foes.length; k++) {
-        final o = v.foes[k];
+      if (v.crowd.clear(px, pz, 1.4)) bad += 2;
+      final bearing = libm.atan2(ux, uz);
+      for (var n = 0; n < v.foes.length; n++) {
+        final o = v.foes[n];
         if (identical(o, this) || !o.alive) continue;
         final ox = o._moves ? o._gx : o.x, oz = o._moves ? o._gz : o.z;
         bad += math.max(0, 3 - _way(px - ox, pz - oz)) * 1.5;
+        if (o.values.manner != Manner.shoot) continue;
+        // Two of them shoot from two sides.
+        final apart = wrapAngle(libm.atan2(ox - v.x, oz - v.z) - bearing).abs();
+        bad += math.max(0, 1.1 - apart) * 2.5;
       }
       if (bad >= best) continue;
       best = bad;
@@ -317,7 +563,7 @@ final class Foe {
     }
     _moves = best.isFinite;
     _goes = 0;
-    _think = v.dice.between(1.5, 3);
+    _think = v.dice.between(0.6, 1.4);
     if (v.dice.roll() < 0.5) _side = -_side;
   }
 
@@ -335,11 +581,11 @@ final class Foe {
       if (identical(o, this) || !o.alive) continue;
       final dx = x - o.x, dz = z - o.z, d = _way(dx, dz);
       if (d > 1.6 || d < 1e-3) continue;
-      final k = (1.6 - d) / 1.6 * 2.2 / d;
+      final k = (1.6 - d) / 1.6 * 2.6 / d;
       _wx += dx * k;
       _wz += dz * k;
     }
-    final least = values.manner == Manner.press ? values.near - 0.25 : 1.2;
+    final least = values.manner == Manner.press ? values.near - 0.2 : 1.2;
     if (away < least && away > 1e-3) {
       final k = (least - away) * 4 / away;
       _wx += (x - v.x) * k;
@@ -353,26 +599,29 @@ final class Foe {
     vx += (_wx - vx) * share;
     vz += (_wz - vz) * share;
     if (vx * vx + vz * vz < 1e-3) vx = vz = 0;
-    if (push.on) push.update(dt);
-    final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
-    if (vx != 0 || vz != 0 || px != 0 || pz != 0) {
-      final at = v.at;
-      final off = v.ground.nearest(x + vx * dt + px, y, z + vz * dt + pz, at);
-      if (off.isFinite) {
-        // The edge of the ground turns the way around the player.
-        if (off > 0 && !_moves) _side = -_side;
-        vx = (at[0] - x - px) / dt;
-        vz = (at[2] - z - pz) / dt;
-        x = at[0];
-        y = at[1];
-        z = at[2];
-      }
-    }
+    _move(dt, v);
     // It turns with some weight.
     final turned = wrapAngle(look - _yaw);
     _yaw = wrapAngle(_yaw + clampDouble(turned, -8 * dt, 8 * dt));
-    gait.update(dt, vx, vz, _yaw, _yaw);
+    gait.update(dt, vx, vz, _yaw, _yaw, wants: _way(_wx, _wz));
     body.apply();
+  }
+
+  void _move(double dt, FoeView v) {
+    if (push.on) push.update(dt);
+    final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
+    if (vx == 0 && vz == 0 && px == 0 && pz == 0) return;
+    // Nobody is pushed or goes into those who only stand there.
+    v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, 1);
+    final at = v.at, off = v.ground.nearest(v.crowd.x, y, v.crowd.z, at);
+    if (!off.isFinite) return;
+    // The edge of the ground turns the way around the player.
+    if (off > 0 && !_moves) _side = -_side;
+    vx = (at[0] - x - px) / dt;
+    vz = (at[2] - z - pz) / dt;
+    x = at[0];
+    y = at[1];
+    z = at[2];
   }
 
   /// Gives the agent its place, with the hop of a push.
@@ -383,21 +632,65 @@ final class Foe {
       ..worldInto(_wrote, 0);
   }
 
+  /// Goes on with a dying enemy. The push of the last hit ends, and it flies
+  /// half as high as in the game's clip.
+  void fall(double dt, FoeView v, GameSession s) {
+    dying += dt;
+    if (dying > 1.6 || !agent.alive || agent.hidden) {
+      dying = -1;
+      return;
+    }
+    vx = vz = 0;
+    _move(dt, v);
+    var low = 0.0;
+    final names = _joints ??= _findJoints(s);
+    if (!_flies && names.isNotEmpty) {
+      final w = s.runtime.world;
+      if (w.jointLocal(agent.name, names.first, into: _joint) != null) {
+        low = math.max(0, _joint.storage[13] - _rest) / 2;
+      }
+    }
+    final h = _yaw / 2;
+    agent.placeWorld(
+      x,
+      y + push.height - low,
+      z,
+      0,
+      libm.sin(h),
+      0,
+      libm.cos(h),
+    );
+  }
+
   void snapWrite(SnapWriter w) {
     w
       ..ref(agent)
-      ..doubles([x, y, z, vx, vz, away, noHarm, stagger, health])
-      ..doubles([turnTime, waited, pause, striking, _side, _think, _ring])
-      ..doubles([_gx, _gz, _goes, _yaw])
+      ..boolean(canStop)
+      ..boolean(added)
+      ..doubles([x, y, z, vx, vz, away, noHarm, stagger, sinceStop, health])
+      ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
+      ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..doubles([..._wrote])
       ..boolean(alive)
       ..boolean(turn)
-      ..boolean(wantsAttack)
       ..boolean(_moves)
-      ..ref(_attack);
+      ..boolean(_reached)
+      ..boolean(_landed)
+      ..boolean(_flies)
+      ..boolean(_asked)
+      ..ref(_attack)
+      ..ref(_flinch);
     push.snapWrite(w);
+    _arm.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
+  }
+
+  // alloc-cold: once per restore
+  /// An enemy of the values [v] from a snapshot.
+  static Foe snapMake(SnapReader r, FoeValues v) {
+    final a = r.ref<GameAgent>();
+    return Foe(a, v, canStop: r.boolean(), added: r.boolean())..snapRead(r);
   }
 
   void snapRead(SnapReader r) {
@@ -410,26 +703,39 @@ final class Foe {
     away = a[5];
     noHarm = a[6];
     stagger = a[7];
-    health = a[8];
+    sinceStop = a[8];
+    health = a[9];
     turnTime = b[0];
     waited = b[1];
     pause = b[2];
-    striking = b[3];
-    _side = b[4];
-    _think = b[5];
-    _ring = b[6];
-    _gx = c[0];
-    _gz = c[1];
-    _goes = c[2];
-    _yaw = c[3];
+    _unseen = b[3];
+    striking = b[4];
+    _flinches = b[5];
+    dying = b[6];
+    _side = c[0];
+    _think = c[1];
+    _ring = c[2];
+    _gx = c[3];
+    _gz = c[4];
+    _goes = c[5];
+    _yaw = c[6];
+    _stands = c[7];
     _wrote.setAll(0, r.doubles());
     alive = r.boolean();
     turn = r.boolean();
-    wantsAttack = r.boolean();
     _moves = r.boolean();
+    _reached = r.boolean();
+    _landed = r.boolean();
+    _flies = r.boolean();
+    _asked = r.boolean();
     _attack = r.ref<Controller?>();
+    _flinch = r.ref<Controller?>();
     push.snapRead(r);
+    _arm.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }
+
+  /// The attack that plays, for the parts of its chore after a restore.
+  Controller? get attack => _attack;
 }

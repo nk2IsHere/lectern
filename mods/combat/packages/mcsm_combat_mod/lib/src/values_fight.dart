@@ -1,0 +1,317 @@
+// The values of the weapons, of the hits and of the enemies.
+import 'values.dart';
+
+/// A swing of the sword, a chore of the game. Its times are those of the chore.
+final class SwingClip {
+  SwingClip(ValueMap v, {double rateOf = 1.3})
+    : chore = v.text('chore'),
+      rate = v.number('rate', rateOf),
+      from = v.number('from', 0.12),
+      to = v.number('to', 0.25),
+      full = v.number('full', 0.055),
+      ends = v.number('ends', 0.85) {
+    v.check();
+  }
+  final String chore;
+
+  /// The clip of the chore on the body.
+  String get clip => chore.endsWith('.chore')
+      ? chore.substring(0, chore.length - '.chore'.length)
+      : chore;
+
+  /// The speed of the chore until the blow is over.
+  final double rate;
+
+  /// The time in which the blade hits.
+  final double from, to;
+
+  /// The time from which the chore has the whole pose, and the one at which it
+  /// begins to give it back.
+  final double full, ends;
+
+  /// The share of the pose that the chore of [length] has at [time].
+  double shareAt(double time, double length) {
+    if (time < full) return time <= 0 ? 0 : time / full;
+    if (time <= ends || length <= ends) return 1;
+    return time >= length ? 0 : (length - time) / (length - ends);
+  }
+}
+
+/// The values of the sword.
+final class SwordValues {
+  SwordValues(ValueMap v)
+    : cooldown = v.number('cooldown', 0.85),
+      least = v.number('least', 0.2),
+      early = v.number('early', 0.15),
+      again = v.number('again', 0.45),
+      reach = v.number('reach', 3),
+      cone = v.angle('cone', 40),
+      bladeFrom = v.number('blade_from', 0.1),
+      bladeTo = v.number('blade_to', 1.15),
+      wide = v.number('wide', 0.3),
+      help = v.angle('help', 25),
+      step = v.number('step', 0.9),
+      stepTo = v.number('step_to', 1.5),
+      share = v.number('share', 0.5),
+      push = v.number('push', 1.4),
+      pushOn = v.number('push_on', 0.5),
+      sprintPush = v.number('sprint_push', 2.8),
+      hop = v.number('hop', 0.2),
+      noHarm = v.number('no_harm', 0.5),
+      stop = v.number('stop', 0.35),
+      stopAgain = v.number('stop_again', 2),
+      weak = WeakValues(v.part('weak')),
+      tired = TiredValues(v.part('tired')),
+      swings = [for (final c in v.list('swings')) SwingClip(c)] {
+    v.check();
+  }
+
+  /// The seconds from a swing to the next one with its whole harm, the harm of
+  /// a swing without any charge, the seconds before the end of the cooldown in
+  /// which a press waits for it and the least time between two swings.
+  final double cooldown, least, early, again;
+
+  /// The distance and the angle from the middle of the view within which an
+  /// enemy can be the one that is meant.
+  final double reach, cone;
+
+  /// The ends of the blade along the sword, and the length by which the bodies
+  /// are wider for it than they look.
+  final double bladeFrom, bladeTo, wide;
+
+  /// The most that the trunk turns to the enemy that is meant, the longest step
+  /// to it and the distance from it at which the step ends.
+  final double help, step, stepTo;
+
+  /// The share of the harm for the others that the blade reaches.
+  final double share;
+
+  /// The way of an enemy that is hit, the share of it for one that a hit does
+  /// not stop, the way after a hit in a sprint and the height of the hop.
+  final double push, pushOn, sprintPush, hop;
+
+  /// The seconds in which a hit enemy takes no harm, those for which a whole
+  /// hit stops it and those until it can be stopped again.
+  final double noHarm, stop, stopAgain;
+
+  final WeakValues weak;
+  final TiredValues tired;
+  final List<SwingClip> swings;
+}
+
+/// The values of a swing before the end of the cooldown.
+final class WeakValues {
+  WeakValues(ValueMap v)
+    : part = v.number('part', 0.7),
+      rate = v.number('rate', 1.6),
+      volume = v.number('volume', 0.5),
+      push = v.number('push', 0.3),
+      sound = v.text('sound') {
+    v.check();
+  }
+
+  /// The share of the swing in the pose, its speed and the volume of its
+  /// sounds.
+  final double part, rate, volume;
+
+  /// The way of an enemy that is hit.
+  final double push;
+
+  /// The chore with the sound of the hit, or empty for that of the sword.
+  final String sound;
+}
+
+/// The values of the swing without stamina.
+final class TiredValues {
+  TiredValues(ValueMap v)
+    : swing = SwingClip(v.part('swing'), rateOf: 1),
+      cooldown = v.number('cooldown', 2),
+      harm = v.number('harm', 0.4),
+      idle = v.text('idle') {
+    v.check();
+  }
+  final SwingClip swing;
+  final double cooldown, harm;
+
+  /// The clip in which a tired body stands.
+  final String idle;
+}
+
+/// The values of the stamina in points.
+final class StaminaValues {
+  StaminaValues(ValueMap v)
+    : most = v.number('most', 100),
+      swing = v.number('swing', 12),
+      weak = v.number('weak', 8),
+      sprint = v.number('sprint', 8),
+      jump = v.number('jump', 6),
+      block = v.number('block', 15),
+      draw = v.number('draw', 10),
+      wait = v.number('wait', 0.8),
+      back = v.number('back', 40),
+      again = v.number('again', 25) {
+    v.check();
+  }
+  final double most;
+
+  /// The costs of a whole and of a weak swing, of a second of sprint, of a
+  /// jump, of a blocked hit and of a second with a drawn bow.
+  final double swing, weak, sprint, jump, block, draw;
+
+  /// The seconds after the last use from which it comes back, the points in a
+  /// second and those at which the player is no longer tired.
+  final double wait, back, again;
+}
+
+/// The values of a hit on the player.
+final class HurtValues {
+  HurtValues(ValueMap v)
+    : hearts = v.number('hearts', 10),
+      noHarm = v.number('no_harm', 0.5),
+      push = v.number('push', 1.1),
+      hop = v.number('hop', 0),
+      wait = v.number('wait', 4),
+      heal = v.number('heal', 0.35),
+      steps = v.number('steps', 0.35) {
+    v.check();
+  }
+
+  /// The hearts with which a fight begins, or more where the game gives more.
+  final double hearts;
+
+  /// The seconds without harm after a hit.
+  final double noHarm;
+
+  /// The way of the push and its hop.
+  final double push, hop;
+
+  /// The seconds without a hit after which the hearts come back, and the
+  /// hearts in a second.
+  final double wait, heal;
+
+  /// The share of the speed that the player keeps right after a hit.
+  final double steps;
+}
+
+/// The manner in which an enemy fights.
+enum Manner {
+  /// It comes near and strikes. While another one attacks it goes to the side
+  /// or the back of the player.
+  press,
+
+  /// It keeps away and shoots from one place after another.
+  shoot,
+}
+
+/// The values of a kind of enemies. The game's scripts have its attack.
+final class FoeValues {
+  FoeValues(ValueMap v)
+    : manner = v.text('manner') == 'shoot' ? Manner.shoot : Manner.press,
+      steps = StepValues(v.part('steps')),
+      begin = v.number('begin', 2),
+      near = v.number('near', 1.1),
+      from = v.number('from', 2.4),
+      to = v.number('to', 3.4),
+      flee = v.number('flee', 0),
+      again = v.number('again', 1.2),
+      goesOn = v.number('goes_on', 0.5),
+      gap = v.number('gap', 0),
+      harm = v.number('harm', 1),
+      sound = v.text('sound'),
+      length = v.number('length', 0.94),
+      rate = v.number('rate', 1),
+      follow = v.number('follow', 0.2),
+      strike = v.number('strike', 0.35),
+      strikeEnd = v.number('strike_end', 0.5),
+      body = v.number('body', 0.3),
+      height = v.number('height', 1.9),
+      arm = v.texts('arm'),
+      armLonger = v.number('arm_longer', 0.2),
+      wide = v.number('wide', 0.15) {
+    v.check();
+  }
+  final Manner manner;
+  final StepValues steps;
+
+  /// The distance to the player at which it begins an attack, and the one to
+  /// which it still comes during it.
+  final double begin, near;
+
+  /// The distances between which it waits or shoots.
+  final double from, to;
+
+  /// The distance under which a shooter goes away.
+  final double flee;
+
+  /// The seconds from a missed blow or a shot to the next attack, and those
+  /// after a hit.
+  final double again, goesOn;
+
+  /// The least seconds between two attacks of this manner by any of them. It is
+  /// half of that while the player is busy with another enemy.
+  final double gap;
+
+  /// The factor of the harm that the game's weapon does.
+  final double harm;
+
+  /// The sound event of the warning, or empty for none beside those of the
+  /// attack's chore.
+  final String sound;
+
+  /// The seconds of the attack's chore, its speed, the seconds in it for which
+  /// the enemy still turns to the player and those between which it hits.
+  final double length, rate, follow, strike, strikeEnd;
+
+  /// The width of the body to each side and its height.
+  final double body, height;
+
+  /// The joints of the arm that strikes, from the shoulder to the hand, the
+  /// length past the last one and the length by which the player's body is
+  /// wider for it.
+  final List<String> arm;
+  final double armLonger, wide;
+}
+
+/// The steps of the setting Difficulty.
+final class DifficultyValues {
+  DifficultyValues(ValueMap v)
+    : turns = v.number('turns', 2).round(),
+      gap = v.number('gap', 0.5),
+      harm = v.number('harm', 1),
+      more = v.number('more', 1),
+      pause = v.number('pause', 1) {
+    v.check();
+  }
+
+  /// The enemies that attack at the same time, and the least seconds between
+  /// the beginnings of two attacks.
+  final int turns;
+  final double gap;
+
+  /// The factors of the harm to the player and of the enemies' pauses.
+  final double harm, pause;
+
+  /// The factor of the enemies that come beside those of the story.
+  final double more;
+}
+
+/// A wave of enemies beside those of the story.
+final class WaveValues {
+  WaveValues(ValueMap v)
+    : after = v.number('after', -1),
+      left = v.number('left', -1).round(),
+      add = [
+        for (final k in v.part('add').keys) (k, v.part('add').number(k, 1)),
+      ] {
+    v.check();
+  }
+
+  /// It comes this many seconds after the beginning of the fight or as this many
+  /// enemies are left, whichever is first, and in any case as none is. Without a
+  /// value it is -1.
+  final double after;
+  final int left;
+
+  /// The kinds of its enemies and their numbers.
+  final List<(String, double)> add;
+}
