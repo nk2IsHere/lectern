@@ -94,7 +94,13 @@ List<SpaceSurface> readSpaceSurfaces(SpaceSet set) {
   final [x0, y0, z0, x1, y1, z1] = set.box;
   final out = <SpaceSurface>[];
   for (final m in set.meshes) {
-    final parts = readMeshParts(set.folder, m.stem, m.world);
+    final parts = readMeshParts(
+      set.folder,
+      m.stem,
+      m.world,
+      // Who made the set wants the thing in it, such as a chest at rest.
+      skinned: true,
+    );
     if (parts.isEmpty) continue;
     final low = Vector3.all(double.infinity);
     final high = Vector3.all(double.negativeInfinity);

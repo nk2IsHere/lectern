@@ -73,6 +73,31 @@ void main() {
     });
   });
 
+  test('a body keeps out of lava and within its limits', () {
+    final g = world([
+      box(8, -0.2, 0, 32, 0, 32),
+      sheet(8, 0, 12, 32, 0.2, kind: SpaceKind.lava),
+    ]);
+    final f = SpaceFloors.of(g)..mark(PlaceMark.limits, (x, y, z) => z < 20);
+    final b = SpaceBody()
+      ..x = 6
+      ..z = 16;
+    expect(b.walk(g, 3, 0), isTrue);
+    b
+      ..x = 6
+      ..floors = f;
+    expect(b.walk(g, 3, 1), isFalse);
+    expect((b.stoppedX, b.stoppedZ, b.atEdge), (true, false, true));
+    expect(b.x, inInclusiveRange(7, 8));
+    b.only = PlaceMark.limits;
+    expect(b.walk(g, 0, 5), isFalse);
+    expect(b.z, closeTo(19.7, 0.4));
+    // One that starts outside comes in again.
+    b.z = 24;
+    expect(b.walk(g, 0, -6), isTrue);
+    expect(b.walk(g, 0, 6), isFalse);
+  });
+
   group('the steps', () {
     // A stair of half blocks, a step of one and one of one and a half.
     final g = world([

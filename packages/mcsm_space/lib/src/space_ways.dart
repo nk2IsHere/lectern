@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'space_body.dart';
 import 'space_floors.dart';
 import 'space_grid.dart';
 
@@ -138,6 +139,7 @@ final class SpaceWays {
       floors.marks[p] & never == 0 && floors.marks[p] & only == only;
 
   late Int32List _field = _empty(), _next = _empty();
+  // alloc-cold: once per place that a mod sets up.
   Int32List _empty() =>
       Int32List(floors.count)..fillRange(0, floors.count, far);
 
@@ -189,7 +191,7 @@ final class SpaceWays {
       }
       final p = _heads[_reach & (_buckets - 1)];
       _take(p);
-      final c = _columnOf(p), i = c % f.nx, k = c ~/ f.nx;
+      final c = f.columns[p], i = c % f.nx, k = c ~/ f.nx;
       final own = _next[p], marks = f.marks[p], h = f.heights[p];
       // What it costs to come to this place from any side.
       var here = 0;
@@ -245,19 +247,6 @@ final class SpaceWays {
     _waiting--;
   }
 
-  /// The column of each place.
-  late final _columns = _columnsOf(floors);
-  int _columnOf(int p) => _columns[p];
-
-  // alloc-cold: once per scene.
-  static Int32List _columnsOf(SpaceFloors f) {
-    final out = Int32List(f.count);
-    for (var c = 0; c < f.nx * f.nz; c++) {
-      out.fillRange(f.first[c], f.first[c + 1], c);
-    }
-    return out;
-  }
-
   /// The steps ahead that [next] looks for a straight line.
   static const _ahead = 12;
   final _path = Int32List(_ahead + 1);
@@ -300,7 +289,7 @@ final class SpaceWays {
     while (to > 1 && !isStraight(from, _path[to])) {
       to--;
     }
-    final c = _columnOf(_path[to]);
+    final c = f.columns[_path[to]];
     out
       ..x = f.xOf(c)
       ..y = f.heights[_path[to]]
@@ -311,7 +300,7 @@ final class SpaceWays {
   /// Whether a straight line of steps leads from the place [a] to the place
   /// [b] without a jump or an edge beside it.
   bool isStraight(int a, int b) {
-    final f = floors, ca = _columnOf(a), cb = _columnOf(b);
+    final f = floors, ca = f.columns[a], cb = f.columns[b];
     final di = cb % f.nx - ca % f.nx, dk = cb ~/ f.nx - ca ~/ f.nx;
     final n = math.max(di.abs(), dk.abs());
     var p = a, i = 0, k = 0;

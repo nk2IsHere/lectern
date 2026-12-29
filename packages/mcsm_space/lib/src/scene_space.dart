@@ -157,10 +157,18 @@ final class SpaceStore {
       h
         ..addText(m.stem)
         ..addWords(m.world)
-        ..add(sliceGameFile(set.folder, 'meshes/${m.stem}.glb')?.length ?? 0);
+        ..add(_lengthOf(set.folder, m.stem));
     }
     return '$h';
   }
+
+  // alloc-cold: as above.
+  /// The bytes of the file that `readMeshParts` reads for [stem].
+  static int _lengthOf(String folder, String stem) =>
+      (sliceGameFile(folder, 'meshes/$stem.glb') ??
+              sliceGameFile(folder, 'rigs/$stem.glb'))
+          ?.length ??
+      0;
 
   // alloc-cold: as above.
   /// Returns the space of [set] from the disk, or null without its file.

@@ -3,14 +3,20 @@
 /// liquids, the game's walk boxes and the characters.
 /// ```
 /// dart run tool/space_plan.dart <slice> --entry=<n> --out=<file.png>
-///     [--at=<seconds>] [--start=x,y,z] [--box=x,y,z,x,y,z] [--round=<units>]
-///     [--cell=0.25] [--up=1] [--down=3] [--scale=16] [--json]
+///     [--at=<seconds>] [--start=x,y,z|<character>] [--box=x,y,z,x,y,z]
+///     [--round=<units>] [--cell=0.25] [--up=1] [--down=3] [--scale=16]
+///     [--walk=<name>] [--show=<agent>,…] [--hide=<agent>,…] [--people]
+///     [--json]
 /// dart run tool/space_plan.dart <slice> --list
 /// ```
 /// `--entry` is the number of a debug start in `--list`. The start is the
-/// middle of the walk boxes by default, or the first shown character without
-/// them. `--round` gives the reach of the plan around the start. A plan shows
-/// the game's own places, thus its image stays on this computer.
+/// place in the walk boxes that reaches the most of them by default, or the
+/// first shown character without them. `--walk` takes other walk boxes than
+/// those that the scene has then, such as the ones of a fight. `--round` gives
+/// the reach of the plan around the start. `--show` and `--hide` take agents
+/// that the story shows or takes away at another time. `--people` lists the
+/// characters with their places. A plan shows the game's own places, thus its
+/// image stays on this computer.
 library;
 
 import 'dart:convert';
@@ -31,8 +37,11 @@ void main(List<String> args) {
     for (final a in args)
       if (a.startsWith('--$name=')) a.substring(name.length + 3),
   ].firstOrNull;
-  List<double>? numbers(String name) =>
-      opt(name)?.split(',').map(double.parse).toList();
+  List<double>? numbers(String name) {
+    final v = opt(name)?.split(',').map(double.tryParse).toList();
+    return v == null || v.contains(null) ? null : v.cast<double>();
+  }
+
   final slice = args.where((a) => !a.startsWith('-')).firstOrNull;
   if (slice == null || (opt('entry') == null && !args.contains('--list'))) {
     stderr.writeln('usage: space_plan.dart <slice> --entry=<n> --out=<png>');
@@ -61,9 +70,21 @@ void main(List<String> args) {
     stderr.writeln('No scene is shown at $at s.');
     exit(1);
   }
-  final boxes = g.sceneWalkBoxes(g.scenes.scene(scene)!);
+  final boxes = switch (opt('walk')) {
+    final name? => g.walkBoxesNamed('$name.wbox'),
+    _ => g.sceneWalkBoxes(g.scenes.scene(scene)!),
+  };
   final people = charactersOf(g, scene);
-  var start = numbers('start');
+  if (args.contains('--people')) {
+    for (final p in people) {
+      stdout.writeln(
+        '${p.name} ${[for (final v in p.at) v.toStringAsFixed(1)].join(', ')}',
+      );
+    }
+  }
+  var start =
+      numbers('start') ??
+      people.where((p) => p.name == opt('start')).firstOrNull?.at;
   final round = double.parse(opt('round') ?? '30');
   final box =
       numbers('box') ??
@@ -76,9 +97,15 @@ void main(List<String> args) {
               (i % 3 == 1 ? 16 : round) * (i < 3 ? -1 : 1),
       ];
   final clock = Stopwatch()..start();
+  final shows = opt('show')?.split(','), hides = opt('hide')?.split(',');
   final set = spaceSetOf(
     g,
     box: box,
+    counts: (agent) => shows != null && shows.contains(agent)
+        ? true
+        : hides != null && hides.contains(agent)
+        ? false
+        : null,
     cell: double.parse(opt('cell') ?? '$spaceCell'),
   )!;
   final asked = clock.elapsedMilliseconds;

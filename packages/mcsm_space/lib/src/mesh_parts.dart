@@ -60,34 +60,45 @@ final class MeshPart {
 
 // alloc-cold: once per scene, off the frame.
 /// Returns the parts of the mesh [stem] of the game data in [folder] at the
-/// matrix [world]. A mesh with a skeleton moves and has none, nor has one
-/// without a file or a triangle.
-List<MeshPart> readMeshParts(String folder, String stem, Float32List world) {
-  final file = sliceGameFile(folder, 'meshes/$stem.glb');
+/// matrix [world]. A mesh with a skeleton moves and has none without [skinned],
+/// which reads it as it was built, also from the file of a rig. One without a
+/// file or a triangle has none.
+List<MeshPart> readMeshParts(
+  String folder,
+  String stem,
+  Float32List world, {
+  bool skinned = false,
+}) {
+  final own = sliceGameFile(folder, 'meshes/$stem.glb');
+  final file =
+      own ?? (skinned ? sliceGameFile(folder, 'rigs/$stem.glb') : null);
   if (file == null) return const [];
   final glb = _Glb(file.bytes());
   final json = glb.json;
-  if (json['skins'] != null || !glb.hasData) return const [];
+  if (json['skins'] != null && !skinned || !glb.hasData) return const [];
   final materials = _maps(json['materials']);
   final mesh = _MovedMesh(
     glb,
     Matrix4.fromList([for (final v in world) v.toDouble()]),
   );
   return [
-    for (final p in _maps(_maps(json['meshes']).firstOrNull?['primitives']))
-      if ((p['attributes'], p['indices']) case (
-        final Map<Object?, Object?> attributes,
-        final int indices,
-      ) when attributes['POSITION'] is int)
-        MeshPart._(
-          mesh,
-          attributes.cast<String, Object?>(),
-          indices,
-          switch (p['material']) {
-            final int at when at < materials.length => materials[at],
-            _ => const {},
-          },
-        ),
+    // The first mesh of a file is the one that draws, the others are copies of
+    // it. A rig has a mesh for each of its parts.
+    for (final m in _maps(json['meshes']).take(own == null ? 1 << 20 : 1))
+      for (final p in _maps(m['primitives']))
+        if ((p['attributes'], p['indices']) case (
+          final Map<Object?, Object?> attributes,
+          final int indices,
+        ) when attributes['POSITION'] is int)
+          MeshPart._(
+            mesh,
+            attributes.cast<String, Object?>(),
+            indices,
+            switch (p['material']) {
+              final int at when at < materials.length => materials[at],
+              _ => const {},
+            },
+          ),
   ];
 }
 

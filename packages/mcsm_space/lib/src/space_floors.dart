@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'space_body.dart';
 import 'space_grid.dart';
 
 /// The marks of a place, one bit each.
@@ -83,6 +84,18 @@ final class SpaceFloors {
 
   int get count => heights.length;
 
+  /// The column of each place.
+  late final Int32List columns = _columnsOf();
+
+  // alloc-cold: once per scene.
+  Int32List _columnsOf() {
+    final out = Int32List(count);
+    for (var c = 0; c < nx * nz; c++) {
+      out.fillRange(first[c], first[c + 1], c);
+    }
+    return out;
+  }
+
   double xOf(int column) => x0 + column % nx * spacing;
   double zOf(int column) => z0 + column ~/ nx * spacing;
 
@@ -133,6 +146,19 @@ final class SpaceFloors {
       }
     }
     return best;
+  }
+
+  /// Whether the place next to [x], [y], [z] has no mark of [never] and all
+  /// marks of [only]. A spot without a place beside it has nothing against it.
+  bool allows(
+    double x,
+    double y,
+    double z, {
+    required int never,
+    required int only,
+  }) {
+    final p = at(x, y, z, around: spacing);
+    return p < 0 || marks[p] & never == 0 && marks[p] & only == only;
   }
 
   // alloc-cold: once per place that a mod sets up.

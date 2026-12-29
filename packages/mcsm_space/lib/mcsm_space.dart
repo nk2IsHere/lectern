@@ -4,6 +4,7 @@ library;
 
 export 'src/mesh_parts.dart';
 export 'src/scene_space.dart';
+export 'src/space_body.dart';
 export 'src/space_cutter.dart';
 export 'src/space_floors.dart';
 export 'src/space_grid.dart';

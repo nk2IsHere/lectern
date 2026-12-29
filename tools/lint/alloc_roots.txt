@@ -13,3 +13,7 @@ packages/mcsm_look/lib/src/render/builder/effect_passes.dart#EffectPasses.sceneD
 packages/mcsm_look/lib/src/render/builder/look_passes.dart#LookPasses.build  the build isolate, once an S1 plan
 packages/mcsm_game/lib/src/sim/plan_blocks.dart#NativePlanBlocks.put  prismarine_frame's plan writer, once a plan
 packages/mcsm_game/lib/src/sim/plan_blocks.dart#NativePlanBlocks.drop  prismarine_frame's plan writer, as a block goes unused
+packages/mcsm_space/lib/src/space_grid.dart#SpaceGrid  a mod in the sim, for each body, arrow and camera
+packages/mcsm_space/lib/src/space_body.dart#SpaceBody.walk  a mod in the sim, once a body and frame
+packages/mcsm_space/lib/src/space_floors.dart#SpaceFloors.at  a mod in the sim
+packages/mcsm_space/lib/src/space_ways.dart#SpaceWays  a mod in the sim, once a frame

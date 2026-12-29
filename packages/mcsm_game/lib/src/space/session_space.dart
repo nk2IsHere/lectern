@@ -22,14 +22,17 @@ String? shownSceneOf(GameSession s) => firstDrawn3dScene(s.runtime.slice, [
 // alloc-cold: as above.
 /// Returns what the space of the shown scene of [s] is cut from, as the scene
 /// is in this tick, between the lowest and the highest corner in [box]. Hidden
-/// agents, those with a skeleton and what these hold are not in it, nor the
-/// agents for which [leaves] is true. Returns null without a shown scene.
+/// agents, those with a skeleton and what these hold are not in it. [counts]
+/// decides for an agent by its name, true for one that the story shows later or
+/// for a thing with a skeleton that rests, such as a chest, and false for one
+/// that the story takes away. Null leaves it to the rule. A skeleton counts as it
+/// was built, not as it is posed. Returns null without a shown scene.
 SpaceSet? spaceSetOf(
   GameSession s, {
   required List<double> box,
   double cell = spaceCell,
   List<SpaceWalker> walkers = const [spaceWalker],
-  bool Function(String agent)? leaves,
+  bool? Function(String agent)? counts,
 }) {
   final scene = shownSceneOf(s);
   if (scene == null) return null;
@@ -59,11 +62,9 @@ SpaceSet? spaceSetOf(
     walkers: walkers,
     meshes: [
       for (final a in agents)
-        if (a.visible &&
-            a.bones == null &&
-            a.meshes.isNotEmpty &&
-            !(leaves?.call(a.name) ?? false) &&
-            !isHeld(a.name))
+        if (a.meshes.isNotEmpty &&
+            (counts?.call(a.name) ??
+                (a.visible && a.bones == null && !isHeld(a.name))))
           for (final stem in a.meshes)
             (stem: stem, world: Float32List.fromList(a.world)),
     ],

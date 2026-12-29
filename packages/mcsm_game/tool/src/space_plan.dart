@@ -216,6 +216,7 @@ final class SpacePlan {
               ((b.x - a.x) * (pz - a.z) - (b.z - a.z) * (px - a.x)) / area;
           if (v < 0 || u < 0 || v + u > 1) continue;
           if (!seen.add(x * 100003 + z)) continue;
+          if (px < g.x0 || pz < g.z0 || px > g.x1 || pz > g.z1) continue;
           all++;
           final y = a.y + (b.y - a.y) * v + (c.y - a.y) * u;
           if (g.groundAt(px, y + 0.6, pz, down: 1.4).isInfinite) {
