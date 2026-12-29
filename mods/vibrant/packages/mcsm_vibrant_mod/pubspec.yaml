@@ -9,6 +9,8 @@ dependencies:
     path: ../../../../packages/mcsm_look
   mcsm_paths:
     path: ../../../../packages/mcsm_paths
+  mcsm_space:
+    path: ../../../../packages/mcsm_space
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

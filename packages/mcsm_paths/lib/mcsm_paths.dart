@@ -33,6 +33,7 @@ export 'src/disk_space.dart';
 export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/game_seasons.dart';
+export 'src/kept_files.dart';
 export 'src/list_slashed.dart';
 export 'src/mod_borrows.dart';
 export 'src/mod_chores.dart';

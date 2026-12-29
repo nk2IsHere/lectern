@@ -141,6 +141,9 @@ class WalkBoxes {
   int triMaterial(int i) => _t[i].material;
   Vec vert(int i) => _v[i];
 
+  /// Corner [k], 0 to 2, of tri [i].
+  Vec corner(int i, int k) => _v[_t[i].v[k]];
+
   /// Loads the typed record (`root` of `json/wbox/<name>.json`): the stored
   /// normals, corner offsets and scales and edge adjacency are the engine's
   /// own fixup output; quads split into two tris; the

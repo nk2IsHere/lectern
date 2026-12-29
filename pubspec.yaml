@@ -18,6 +18,7 @@ workspace:
   - packages/mcsm_enlighten
   - packages/mcsm_mod_screens
   - packages/mcsm_setup
+  - packages/mcsm_space
   - packages/mcsm_update
   - mods/ui/packages/mcsm_ui_mod
   - mods/vibrant/packages/mcsm_vibrant_mod
