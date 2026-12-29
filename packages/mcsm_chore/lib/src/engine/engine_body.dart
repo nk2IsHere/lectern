@@ -50,6 +50,38 @@ class JointTurn extends ClipLayer {
   }
 }
 
+/// A pose of some joints as numbers, over the pose of the chores and clips below
+/// it. The joints keep the places that they have at rest. The pose counts with
+/// the weight of its controller.
+class JointPose extends ClipLayer {
+  JointPose(
+    String agent,
+    Controller controller, {
+    required this.joints,
+    super.scene,
+  }) : rotations = Float64List(4 * joints.length),
+       super(agent, '', controller) {
+    for (var i = 0; i < joints.length; i++) {
+      rotations[4 * i + 3] = 1;
+    }
+  }
+
+  /// The joints by their names or symbols.
+  final List<String> joints;
+
+  /// The rotation of each joint in the frame of its parent as x, y, z and w. They
+  /// can change in each frame.
+  final Float64List rotations;
+
+  /// Writes the rotation of the joint number [i] into [q].
+  void rotationInto(Quaternion q, int i) => q.setValues(
+    rotations[4 * i],
+    rotations[4 * i + 1],
+    rotations[4 * i + 2],
+    rotations[4 * i + 3],
+  );
+}
+
 extension ChoreEngineBody on ChoreEngine {
   /// Adds [layer] to the playing clips. It leaves at the removal of its
   /// controller.
@@ -94,6 +126,39 @@ extension ChoreEngineBody on ChoreEngine {
       final at = ops.lastRecord;
       ops
         ..addPatch(l, null, at, _patchTurn, l.shares[i])
+        ..addPatch(c, null, at + 4, _patchWeight, 1)
+        ..addPatch(c, null, at + 7, _patchWeight, 1);
+    }
+    return layer.parts();
+  }
+
+  /// The parts of the pose [l] in this frame, or null when it adds nothing.
+  _Parts? _poseParts(JointPose l) {
+    final c = l.controller;
+    if (!_patchOn(_poseOps, c, _patchLayer)) return null;
+    final sk = _skeleton(l.agent);
+    final layer = _layer(sk);
+    final ops = layer.ops;
+    if (!_wantJoints || sk == null || ops == null) return layer.parts();
+    final w = c.contribution;
+    for (var i = 0; i < l.joints.length; i++) {
+      final j = _hostIndex(sk, l.joints[i]);
+      if (j == null) continue;
+      l.rotationInto(_poseQ, i);
+      ops.writeEntry(
+        layer.joints,
+        j,
+        _poseQ,
+        sk.joints[j].rest.translation,
+        c.priority,
+        w,
+        1,
+        false,
+        w,
+      );
+      final at = ops.lastRecord;
+      ops
+        ..addPatch(l, null, at, _patchPose, i + 0.0)
         ..addPatch(c, null, at + 4, _patchWeight, 1)
         ..addPatch(c, null, at + 7, _patchWeight, 1);
     }
@@ -164,5 +229,22 @@ void _registerBodySnap(SnapRegistry reg) {
           ..axisZ = d[2]
           ..angle = d[3];
       },
+    )
+    ..codec<JointPose>(
+      'chore.JointPose',
+      writeNew: (w, o) {
+        names(w, o);
+        w.strs(o.joints);
+      },
+      make: (r) {
+        final agent = r.str();
+        r.str();
+        final c = r.ref<Controller>();
+        r.boolean();
+        final scene = r.strOrNull();
+        return JointPose(agent, c, joints: r.strs(), scene: scene);
+      },
+      write: (w, o) => w.doubles(o.rotations),
+      read: (r, o) => o.rotations.setAll(0, r.doubles()),
     );
 }

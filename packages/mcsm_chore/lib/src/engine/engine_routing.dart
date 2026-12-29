@@ -43,6 +43,8 @@ const _patchLookX = 7, _patchLookY = 8, _patchSolve = 9, _patchRouting = 10;
 const _patchSkeleton = 11, _patchBone = 12;
 // The rotation of a joint of a [JointTurn].
 const _patchTurn = 13;
+// The rotation of a joint of a [JointPose], by its number.
+const _patchPose = 14;
 
 extension ChoreEngineRouting on ChoreEngine {
   int get _axisGathers => _route.axisGathers;
@@ -221,6 +223,14 @@ extension ChoreEngineRouting on ChoreEngine {
         case _patchTurn:
           final v = ops[at + 3].toInt() >> 1, q = _poseQ;
           (from[i] as JointTurn).rotationInto(q, f[i]);
+          values
+            ..[v * 8] = q.x
+            ..[v * 8 + 1] = q.y
+            ..[v * 8 + 2] = q.z
+            ..[v * 8 + 3] = q.w;
+        case _patchPose:
+          final v = ops[at + 3].toInt() >> 1, q = _poseQ;
+          (from[i] as JointPose).rotationInto(q, f[i].toInt());
           values
             ..[v * 8] = q.x
             ..[v * 8 + 1] = q.y

@@ -88,6 +88,32 @@ void main() {
     expect(yaw(), closeTo(0, 1e-5));
   });
 
+  test('a pose of numbers takes the place of the clip in its joints', () {
+    fx.clip('walk', x: 1);
+    final e = engine();
+    e.playClip('Jesse', 'walk.anm', playing(priority: 1));
+    final c = playing(priority: 5);
+    final pose = JointPose('Jesse', c, joints: const ['head']);
+    void turn(double by) => pose.rotations
+      ..[1] = math.sin(by / 2)
+      ..[3] = math.cos(by / 2);
+    turn(1);
+    e.addLayer(pose);
+    double yaw() {
+      final q = e.evaluate()['Jesse']!.pose['head']!.rotation;
+      return 2 * math.atan2(q.y, q.w);
+    }
+
+    expect(yaw(), closeTo(1, 1e-5));
+    expect(x(e, 'root'), 1);
+    turn(-0.5);
+    expect(yaw(), closeTo(-0.5, 1e-5));
+    c.ownContribution = 0.5;
+    expect(yaw(), closeTo(-0.25, 1e-3));
+    e.stopClip(c);
+    expect(yaw(), closeTo(0, 1e-5));
+  });
+
   test('kept records of the body equal those of a walk in each frame', () {
     fx
       ..clip('walk', keys: [(0, 0), (4, 4)])
@@ -103,8 +129,17 @@ void main() {
       shares: const [1],
     );
     e.addLayer(turn);
+    final pose = JointPose(
+      'Jesse',
+      playing(priority: 4),
+      joints: const ['head'],
+    );
+    e.addLayer(pose);
     for (var i = 0; i < 40; i++) {
       walk.time = i / 20;
+      pose.rotations
+        ..[0] = math.sin(i / 9)
+        ..[3] = math.cos(i / 9);
       swing.ownContribution = i < 10 || i > 30 ? 0 : (i - 10) / 20;
       turn.angle = math.sin(i / 7);
       e.evaluate();
@@ -128,13 +163,20 @@ void main() {
       axisY: 0,
       scene: 'adv_x.scene',
     )..angle = 0.5;
+    final pose = JointPose('Jesse', playing(), joints: const ['head', 'root'])
+      ..rotations[4] = 0.6
+      ..rotations[7] = 0.8;
     final w = SnapWriter(reg)
       ..ref(clip)
       ..ref(turn)
+      ..ref(pose)
       ..finish();
     final r = SnapReader(reg, w.takeBytes());
     final clip2 = r.ref<BodyClip>(), turn2 = r.ref<JointTurn>();
+    final pose2 = r.ref<JointPose>();
     r.finish();
+    expect(pose2.joints, pose.joints);
+    expect(pose2.rotations, pose.rotations);
     expect(clip2.groups, clip.groups);
     expect(clip2.controller.priority, 7);
     expect(turn2.joints, turn.joints);
