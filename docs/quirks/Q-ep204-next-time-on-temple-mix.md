@@ -16,4 +16,5 @@ The port's session of the scene renders through FMOD 1.09.04 as through the port
 The owner's run reaches the scene with the same mix-event values as the debug start (`b11/owner_session.jsonl`, from the run's snapshot with the bridge's state resynced).
 
 **Patch idea.**
-A lighter TempleExt for this scene.
+The mod Original Game Fixes plays the trailer without the reverb (`mods/fixes/chores.yml`): the snapshot has no strength, and no sound or voice goes into it.
+The trailers of Ep201 and Ep203 have no reverb either, and that of Ep202 has one only near its end.
