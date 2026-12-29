@@ -205,7 +205,7 @@ void main() {
     GameAgent pig() => g.scenes.findAgent('Reuben')!;
     final first = fightOf(g)!.beside.single;
     expect((first.x, first.z), (207.9, 5.9));
-    expect(pig().hidden, isFalse);
+    expect(isShown(g, pig()), isTrue);
     // The scene of the first hit has him at its own place.
     until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
     for (var i = 0; i < 60; i++) {
@@ -220,6 +220,7 @@ void main() {
       g.tick(1 / 60);
     }
     expect((b.x, b.z), (207.9, 5.9));
+    expect(isShown(g, pig()), isTrue);
     double off(Foe o) {
       final q = pig().world.$2.rotate(const Vec(0, 0, 1));
       final to = math.atan2(o.x - b.x, o.z - b.z);
@@ -247,6 +248,10 @@ void main() {
       final d = fightOf(c)!.beside.single;
       expect((d.x, d.z, d.body.yaw), (b.x, b.z, b.body.yaw));
       most = math.max(most, b.near);
+      expect(
+        isShown(g, pig()) && isShown(c, c.scenes.findAgent('Reuben')!),
+        isTrue,
+      );
     }
     expect(most, greaterThan(2.9));
     expect(f.values.place.limits.holds(b.x, b.z), isTrue);

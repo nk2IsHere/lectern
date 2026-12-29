@@ -15,6 +15,7 @@ import 'feet.dart';
 import 'fight.dart';
 import 'gait.dart';
 import 'impact.dart' show SoundPick;
+import 'shown.dart';
 import 'values.dart';
 
 /// The values of one who stays beside a fight.
@@ -101,7 +102,7 @@ final class Beside {
     final a = agent;
     if (a == null) return;
     a.worldInto(_was, 0);
-    _hidden = a.hidden;
+    _hidden = !isShown(s, a);
     final [hx, hz] = values.at;
     fight.ground.nearest(hx, fight.y, hz, _at);
     feet.place(hx, _at[1].isFinite ? _at[1] : fight.y, hz);
@@ -124,10 +125,9 @@ final class Beside {
   }
 
   void _show(GameSession s, GameAgent a) {
-    if (!a.hidden) return;
+    if (isShown(s, a)) return;
     _hidden = true;
-    // alloc: the frames in which the game hides it
-    s.setVisible(a, true);
+    show(s, a, true);
   }
 
   // alloc-cold: once per fight
@@ -139,7 +139,7 @@ final class Beside {
     // The next scene can have it already, on a thing of its own.
     if (a == null || !a.alive || a.parent != null) return;
     a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
-    if (_hidden) s.setVisible(a, false);
+    if (_hidden) show(s, a, false);
   }
 
   // alloc-cold: once per restore

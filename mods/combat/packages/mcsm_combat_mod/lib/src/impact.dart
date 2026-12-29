@@ -159,11 +159,27 @@ final class Impact {
     _play(k.sounds, by == null ? values.weak : 1, 0);
   }
 
-  /// A blast shakes the camera with the share [part] of its power.
-  void shakes(double part) {
-    _way = -0.35 * part;
-    _since = 0;
+  /// The way of the camera from a blast, and the seconds since it.
+  double _awayX = 0, _awayZ = 0, _blown = 9;
+  static const _awayIn = 0.05, _awayOut = 0.4;
+
+  /// A blast at the side against [dx], [dz] pushes the camera over [way] along
+  /// that direction. The push goes back at once.
+  void away(double dx, double dz, double way) {
+    _awayX = dx * way;
+    _awayZ = dz * way;
+    _blown = 0;
   }
+
+  /// The share of the way from the blast in this frame.
+  double get _gone {
+    if (_blown < _awayIn) return _blown / _awayIn;
+    final left = math.max(0.0, 1 - (_blown - _awayIn) / _awayOut);
+    return left * left;
+  }
+
+  double get awayX => _awayX * _gone;
+  double get awayZ => _awayZ * _gone;
 
   // alloc-cold: once per voice
   /// An enemy lets one hear [voices] with the loudness [part].
@@ -201,6 +217,7 @@ final class Impact {
   void update(double dt) {
     held = math.max(0, held - dt);
     _since = math.min(9, _since + dt);
+    _blown = math.min(9, _blown + dt);
     _busy = math.max(0, _busy - dt);
     for (var i = _wait.length - 1; i >= 0; i--) {
       if ((_wait[i] -= dt) > 1e-6) continue;
@@ -213,7 +230,7 @@ final class Impact {
 
   void snapWrite(SnapWriter w) {
     w
-      ..doubles([held, _since, _way, _busy])
+      ..doubles([held, _since, _way, _busy, _awayX, _awayZ, _blown])
       ..int_(_count)
       ..doubles(_wait)
       ..doubles(_volumes)
@@ -227,6 +244,9 @@ final class Impact {
     _since = d[1];
     _way = d[2];
     _busy = d[3];
+    _awayX = d[4];
+    _awayZ = d[5];
+    _blown = d[6];
     _count = r.int_();
     _wait
       ..clear()

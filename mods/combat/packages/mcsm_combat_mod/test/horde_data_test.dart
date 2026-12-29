@@ -157,6 +157,11 @@ void main() {
           if (o.alive) o,
       ];
       most = math.max(most, alive.length);
+      if (a.clock > from + 1) {
+        for (final n in const ['Petra', 'Axel', 'Olivia']) {
+          expect(isShown(a, a.scenes.findAgent(n)!), isFalse, reason: n);
+        }
+      }
       // Nobody stands in another one, but for those whom a hit throws.
       for (final o in alive) {
         for (final p in alive) {
@@ -273,15 +278,95 @@ void main() {
     // It burns on in a restored fight.
     final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
     final before = f.stage.dead;
-    for (var i = 0; i < 90; i++) {
+    List<GameAgent> made(String kind) => [
+      for (final g in f.player.scene.agents)
+        if (RegExp('^freeCombat_[0-9]+$kind').hasMatch(g.name)) g,
+    ];
+    double value(GameAgent g, String key) =>
+        (a.propsOf(g).get(symbolOfLua(key))?.value as num?)?.toDouble() ?? 0;
+    final lights = made('light'), earth = made('earth');
+    expect((lights.length, earth.length), (2, 28));
+    final thrown = <Foe, (double, double)>{};
+    final longest = <Foe, double>{}, seen = <Foe, int>{};
+    final fire = <String>{};
+    var bright = 0.0, warm = 0.0, flash = 0, glow = 0, pushed = 0.0, high = 0.0;
+    for (var i = 0; i < 150; i++) {
+      final were = {
+        for (final o in f.foes)
+          if (o.alive && o.fuse == null) o: (o.x, o.z),
+      };
       a.tick(1 / 60);
-      b.tick(1 / 60);
-      expect(places(fightOf(b)!), places(f));
+      if (i < 90) {
+        b.tick(1 / 60);
+        expect(places(fightOf(b)!), places(f));
+      }
+      for (final MapEntry(key: o, value: at) in were.entries) {
+        if (!o.alive && o.dying >= 0) thrown[o] = at;
+      }
+      for (final MapEntry(key: o, value: (x, z)) in thrown.entries) {
+        if (!isShown(a, o.agent)) continue;
+        seen[o] = (seen[o] ?? 0) + 1;
+        final way = math.sqrt(math.pow(o.x - x, 2) + math.pow(o.z - z, 2));
+        longest[o] = math.max(longest[o] ?? 0, way);
+      }
+      for (final l in lights) {
+        if (a.propsOf(l).get(symbolOfLua('Light Turned On'))?.value != true) {
+          continue;
+        }
+        final power = value(l, 'Light Intensity');
+        final blue =
+            (a.propsOf(l).get(symbolOfLua('Light Color'))!.value as List)[2]
+                as num;
+        if (blue > 0.5) {
+          flash++;
+          bright = math.max(bright, power);
+        } else {
+          glow++;
+          warm = math.max(warm, power);
+        }
+        expect(l.world.$1.y, closeTo(f.y + 1.1, 0.5));
+      }
+      for (final n in const ['Puff', 'SmokeLight', 'SmokeDark']) {
+        final e = a.scenes.findAgent('fx_explosion${n}Emitter')!;
+        final tint = a.propsOf(e).get(symbolOfLua('Emitter - Global Tint'));
+        final c = tint!.value as List;
+        if ((c[0] as num) > 1.5 * (c[2] as num)) fire.add(n);
+      }
+      pushed = math.max(pushed, f.impact.awayX.abs() + f.impact.awayZ.abs());
+      for (final p in earth) {
+        if (isShown(a, p)) high = math.max(high, p.world.$1.y - f.y);
+      }
     }
-    // The creeper itself and at least two zombies.
+    // The creeper itself and at least two zombies, whose bodies fly before they
+    // go up in smoke.
     expect(f.stage.dead - before, greaterThanOrEqualTo(3));
+    expect(thrown.length, greaterThanOrEqualTo(2));
+    for (final o in thrown.keys) {
+      expect(longest[o], greaterThan(1.2));
+      expect(seen[o], greaterThan(35));
+    }
+    // A white flash of some frames and an orange glow after it.
+    expect((flash, bright), (5, 5));
+    expect(glow, closeTo(24, 2));
+    expect(warm, closeTo(2.4, 0.2));
+    expect(fire, hasLength(3));
+    expect(pushed, greaterThan(0.1));
+    // The pieces of the ground lie on it, and they are gone some time later.
+    expect(high, inInclusiveRange(1, 3));
+    final lies = [
+      for (final p in earth)
+        if (isShown(a, p)) p,
+    ];
+    expect(lies, hasLength(14));
+    for (final p in lies) {
+      expect(p.world.$1.y - f.y, inInclusiveRange(0, 1.7));
+    }
+    for (var i = 0; i < 200; i++) {
+      a.tick(1 / 60);
+    }
+    expect(earth.where((p) => isShown(a, p)), isEmpty);
     expect(f.foes.where((o) => o.alive && o.fuse != null), isEmpty);
-    expect(bomb.agent.hidden, isTrue);
+    expect(isShown(a, bomb.agent), isFalse);
     expect(plays(a, 'creeperflashingwhite'), isFalse);
     expect(errors, isEmpty);
   }, skip: skip);

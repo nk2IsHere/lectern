@@ -210,11 +210,18 @@ final class FightCamera {
     final sy = libm.sin(w), cy = libm.cos(w);
     // A shake would else leave its last place on the camera.
     agent.placeLocal(0, 0, 0, 0, 0, 0, 1);
-    final on = fight.impact.push, flat = on * libm.cos(f.tilt);
+    final hit = fight.impact, on = hit.push, flat = on * libm.cos(f.tilt);
+    var ax = hit.awayX, az = hit.awayZ;
+    if (ax != 0 || az != 0) {
+      // A blast does not push the camera into a wall.
+      final k = fight.ground.flight(f.x, f.y, f.z, f.x + ax, f.y, f.z + az);
+      ax *= k;
+      az *= k;
+    }
     carrier.placeWorld(
-      f.x + libm.sin(f.yaw) * flat,
+      f.x + libm.sin(f.yaw) * flat + ax,
       f.y - libm.sin(f.tilt) * on,
-      f.z + libm.cos(f.yaw) * flat,
+      f.z + libm.cos(f.yaw) * flat + az,
       sp * cy,
       cp * sy,
       -sp * sy,

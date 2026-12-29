@@ -5,6 +5,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'place.dart';
+import 'shown.dart';
 
 final _blur = symbolOfLua('Depth Of Field Enabled');
 
@@ -85,9 +86,9 @@ final class Stage {
   void _hide(GameSession s) {
     for (var i = 0; i < _away.length; i++) {
       final a = _away[i];
-      if (!a.alive || a.hidden) continue;
+      if (!a.alive || !isShown(s, a)) continue;
       _shown[i] = true;
-      s.setVisible(a, false);
+      show(s, a, false);
     }
   }
 
@@ -134,7 +135,7 @@ final class Stage {
       ..remove(_free);
     if (sharp) own.remove(_blur);
     for (var i = 0; i < _away.length; i++) {
-      if (_shown[i] && _away[i].alive) s.setVisible(_away[i], true);
+      if (_shown[i]) show(s, _away[i], true);
     }
     _away.clear();
     _shown.clear();

@@ -105,6 +105,11 @@ final class Foe {
   double dying = -1;
   bool _flies = false;
 
+  /// Whether a blast throws it. Its clip then lifts it as far as it goes, and it
+  /// looks to the blast along [_blownFrom].
+  bool _blown = false;
+  double _blownFrom = 0;
+
   /// Set in the frame in which the fight sees its death.
   bool died = false;
 
@@ -323,16 +328,17 @@ final class Foe {
 
   bool get isOpen => opened > 0;
 
-  /// A blast throws it along [dx], [dz] over [way].
-  void blast(double dx, double dz, double way) {
+  /// A blast throws it along [dx], [dz] over [way], up by [hop].
+  void blast(double dx, double dz, double way, double hop) {
     pretence.stop();
     _attack?.fadeOut(0.1);
     _attack = null;
     striking = -1;
     turn = begins = false;
-    stagger = 0.7;
-    _flies = true;
-    push.start(dx, dz, way, 0.5, 0.3 * math.min(1, way / 2));
+    stagger = 0.9;
+    _flies = _blown = true;
+    _blownFrom = libm.atan2(-dx, -dz);
+    push.start(dx, dz, way, 0.6, hop, flies: true);
   }
 
   /// One who was thrown back along [dx], [dz] ran into it.
@@ -377,6 +383,7 @@ final class Foe {
   }) {
     noHarm = k.noHarm;
     _flies = flies;
+    _blown = false;
     pretence.stop();
     if (fuse case final u?) {
       u.light(byHit: true);
@@ -868,8 +875,14 @@ final class Foe {
         final now = _joint.storage[13] - _rest, next = 2 * now - _rise;
         _rise = now;
         final up = math.max(0.0, next), over = up + push.height;
-        low = math.max(_flies ? 0 : up / 2, over - values.highest);
+        if (!_blown) {
+          low = math.max(_flies ? 0 : up / 2, over - values.highest);
+        }
       }
+    }
+    if (_blown) {
+      final to = wrapAngle(_blownFrom - _yaw), most = 14 * dt;
+      _yaw = wrapAngle(_yaw + clampDouble(to, -most, most));
     }
     final h = _yaw / 2;
     agent.placeWorld(
@@ -893,6 +906,8 @@ final class Foe {
       ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
       ..uint(row)
       ..doubles([aside, _pace, _off, _offAside, _rise, opened, _windRate])
+      ..f64(_blownFrom)
+      ..boolean(_blown)
       ..doubles([..._wrote])
       ..boolean(alive)
       ..boolean(turn)
@@ -953,6 +968,8 @@ final class Foe {
     _rise = own[4];
     opened = own[5];
     _windRate = own[6];
+    _blownFrom = r.f64();
+    _blown = r.boolean();
     _wrote.setAll(0, r.doubles());
     alive = r.boolean();
     turn = r.boolean();
