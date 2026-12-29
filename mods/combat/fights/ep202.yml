@@ -1,7 +1,7 @@
 # The fights of Season Two, Episode 2.
 - scene: adv_beaconTownRebuilt
   camera: cam_combat
-  holds: []
+  holds: [shield, bow]
   bow: {draws: "event:/202/130_beaconTownRebuilt/sfx_WEP_Bow_Pull_03"}
   enemies:
     CombatStray_Enabled: {sound: "event:/202/130_beaconTownRebuilt/sfx_WEP_Bow_Pull_01"}
