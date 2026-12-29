@@ -15,4 +15,6 @@ From the reported camera that is a faint pink line inside the glass and a purple
 Wine harness with the port's camera pose set on the exe's camera, at the same chore time: the exe looks the same.
 
 **Patch idea.**
-A stronger reaction (the lit line in the glow pass, a brighter frame) as an enhancement.
+The option Torch Glow of Story Mode Extras, off by default, lights the line part by part from the torch to the screen (`mods/extras/torch_line.lua`).
+Each part starts with up to five times its glow, a purple light runs along the line, and the purple glass gets brighter twice.
+At the end of the scene everything has the values of the game again.

@@ -23,6 +23,11 @@
   description: Season One, Episode 7. The stand of Harper's headset is heard as it starts and as its lamps go on.
   kind: toggle
   default: false
+- id: torch_glow
+  label: Torch Glow
+  description: Season One, Episode 7. A torch in Harper's lab lights its line up from one end to the other with a strong glow.
+  kind: toggle
+  default: false
 - id: farmland
   label: Farmland
   description: Season One, Episode 8. The wheat that Jesse replants in the snowy village grows on farmland and not on plain dirt.

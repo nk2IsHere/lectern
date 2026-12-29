@@ -236,7 +236,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - `s1/scripts/SnowyVillage.lua` lays boxes with the farmland of Ep104 into the plot of wheat in Ep108. Their tops are
     5 mm above the dirt, as the ground of the village is one mesh.
   - `s1/scripts/LabMesaInterior.lua` plays three sounds of the bank of Ep107 that no scene of the game uses, as the stand
-    of the headset starts and as its lamps go on.
+    of the headset starts and as its lamps go on. `torch_line.lua` beside it lights the purple line of the same lab
+    part by part, by the glow of each texture, on a copy of the line's agent, with a light that runs along.
   - `chips.lua` makes small copies of a block that breaks, which fall and are gone in less than a second. A copy has the
     texture of its block and the light of the place. The game's emitters of chips have neither, and Season 1 draws only
     those that a scene has from its start. The chips do not use the game's random numbers. The game has chips of its own
