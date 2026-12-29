@@ -55,7 +55,9 @@ Future<void> main(List<String> args) async {
       final String store => UserStore(store, writable: false),
       _ => null,
     },
-    dt: 1 / 30,
+    // The first frame's, as the player has it: the inputs of a fight miss by a
+    // frame with another.
+    dt: 1 / 60,
   );
   final registry = gameSnapRegistry(extra: registerBridgeSnap);
   // --snapshot=<file>: from that snapshot of the route, its bridge state
@@ -118,6 +120,17 @@ Future<void> main(List<String> args) async {
   // The player makes its bridge once the game is open, before the first
   // frame (Session.open → startAudio).
   bridge ??= makeBridge();
+  // The sounds that a mod starts itself, as the player plays them
+  // (sim_host.dart _playExtensionSound): on ids apart from the bridge's.
+  final sink = bridge.sink;
+  var modSound = 1 << 30;
+  void playModSound(String event, double volume) {
+    final at = g.runtime.time;
+    final id = modSound++;
+    sink.command(StartEvent(id, event, aside: true), at: at);
+    sink.command(channelVolume(id, volume), at: at);
+  }
+
   var n = 0;
   while (g.sliceEnded == null && g.runtime.time < until) {
     final dt = replay.beforeTick(g);
@@ -125,6 +138,7 @@ Future<void> main(List<String> args) async {
     g.tick(dt);
     if (frameLines) out.writeln('{"frame": ${g.frame}}');
     bridge.update();
+    g.extensions.takeSounds(playModSound);
     writer?.afterFrame(g, tail: bridge);
     if (++n % 3000 == 0) {
       stderr.writeln('t=${g.runtime.time.toStringAsFixed(1)}');
