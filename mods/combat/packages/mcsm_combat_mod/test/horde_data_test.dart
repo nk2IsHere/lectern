@@ -174,8 +174,8 @@ void main() {
       }
     }
     expect((taken, most), (2, 30));
-    // The last swing can kill two.
-    expect(dead, inInclusiveRange(24, 26));
+    // The last swing can kill three.
+    expect(dead, inInclusiveRange(48, 52));
     expect(crowded, lessThan(60));
     expect(a.clock - from, inInclusiveRange(22, 180));
     // The next scene of the story, with the friends that the fight hid.

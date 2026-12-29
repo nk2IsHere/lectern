@@ -17,7 +17,7 @@
   come: [[-7, 3], [-3, 2.5], [1, 2.5], [5, 2.5], [9, 3], [13, 4]]
   # The game ends the fight by this chore of 22 seconds. It waits until as many zombies are
   # dead, by the setting.
-  goal: {dead: {easy: 16, normal: 24, hard: 32}, holds: env_jungleFortressNight_cs_fightHorde_1}
+  goal: {dead: {easy: 26, normal: 48, hard: 70}, holds: env_jungleFortressNight_cs_fightHorde_1}
   lost: cs_failFightHorde
   # The dialog of the fight. It gets a checkpoint, as the game has none for the two minutes before and after it.
   node: cs_fightSetup
@@ -43,7 +43,8 @@
   more:
     cs_failFightHorde:
       - {after: 0, add: {ZombieSpawn: 10}}
-      - {left: 24, add: {ZombieSpawn: 20}}
+      - {left: 26, add: {ZombieSpawn: 30}}
+  difficulty: {easy: {more: 0.5}}
   # The friends stand together behind the trees until their scenes. The others walk about in the clearing without a look
   # at Jesse.
   hides: [Petra, Axel, Olivia, Skeleton, Creeper, SpiderCave]
