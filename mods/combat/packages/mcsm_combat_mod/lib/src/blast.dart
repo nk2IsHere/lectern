@@ -33,7 +33,8 @@ final class BlastValues {
       size = v.numbers('size', const [0.17, 0.32]),
       up = v.numbers('up', const [4.5, 8]),
       out = v.numbers('out', const [1.4, 4.4]),
-      stay = v.number('stay', 3) {
+      stay = v.number('stay', 3),
+      past = v.number('past', 8).round() {
     v.check();
   }
 
@@ -63,6 +64,10 @@ final class BlastValues {
   /// the ground, and the seconds for which they stay.
   final List<double> size, up, out;
   final double stay;
+
+  /// The number of small pieces that fly past the camera from a blast near the
+  /// player.
+  final int past;
 }
 
 /// The keys of a light in each season.
@@ -137,7 +142,7 @@ final class Blasts {
   static List<(String, String)> things(BlastValues k) => [
     for (var i = 0; i < _most; i++) ('light', ''),
     if (k.earth.isNotEmpty)
-      for (var i = 0; i < _most * k.count; i++) ('earth', k.earth),
+      for (var i = 0; i < _most * k.count + k.past; i++) ('earth', k.earth),
   ];
 
   // alloc-cold: once per thing and fight
@@ -198,15 +203,16 @@ final class Blasts {
 
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
-  /// the agent [at].
+  /// the agent [at]. Of a [close] one some earth flies past the camera.
   void start(
     GameSession s,
     BlastValues k,
     double x,
     double y,
     double z,
-    GameAgent? at,
-  ) {
+    GameAgent? at, {
+    required bool close,
+  }) {
     _now = k;
     _Light? light;
     for (final l in _shines) {
@@ -228,13 +234,53 @@ final class Blasts {
           .agentTransientSet(a.name, entry: a.data)
           .setLocal(_rate, 'float', rate * k.smoke);
     }
-    var left = k.count;
+    final past = close ? k.past : 0;
+    var left = k.count + past;
     for (final p in _pieces) {
       if (left == 0) break;
       if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
       left--;
-      _fly(s, p, k, x, y, z, left);
+      left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
     }
+  }
+
+  // alloc-cold: some times per blast
+  /// Lets the small piece [p] fly from the blast past the camera and to the
+  /// ground behind it.
+  void _pass(GameSession s, _Piece p, double x, double y, double z) {
+    final d = _dice, w = p.way, c = fight.follow;
+    final cx = c.x - x, cz = c.z - z;
+    final way = math.max(0.5, math.sqrt(cx * cx + cz * cz));
+    final side = d.between(0.25, 0.9) * (d.roll() < 0.5 ? -1 : 1);
+    final gx = cx + cz / way * side, gz = cz - cx / way * side;
+    // It is at the lens after this time, and lands somewhat later.
+    final t = way / d.between(13, 18), high = c.y + d.between(-0.6, 0.35);
+    final up = (high - y - 0.4) / t + _gravity * t / 2;
+    final ends =
+        (up + math.sqrt(math.max(0, up * up + 2 * _gravity * 0.4))) / _gravity;
+    p
+      ..since = 0
+      ..stay = ends + 0.3
+      ..size = d.between(0.05, 0.11)
+      ..x = x
+      ..z = z
+      ..dx = gx * ends / t / _along[1]
+      ..dz = gz * ends / t / _along[1]
+      ..heading = libm.atan2(gx, gz);
+    w
+      ..[0] = 0
+      ..[1] = y + 0.4
+      ..[2] = 0
+      ..[3] = up;
+    for (var n = 1; n < 4; n++) {
+      w
+        ..[4 * n] = ends + 0.1 * (n - 1)
+        ..[4 * n + 1] = y + p.size / 2
+        ..[4 * n + 2] = 12
+        ..[4 * n + 3] = 0;
+    }
+    show(s, p.agent, true);
+    _scale(s, p.agent, p.size);
   }
 
   // alloc-cold: once per blast

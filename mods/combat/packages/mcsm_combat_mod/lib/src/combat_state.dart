@@ -509,6 +509,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     _ => _hud.hide(s.clock),
   };
 
+  @override
+  double get loudness => fight?.thrown.loudness ?? 1;
+
   /// The sounds of this frame and their volumes.
   final _sounds = <(String, double)>[];
 

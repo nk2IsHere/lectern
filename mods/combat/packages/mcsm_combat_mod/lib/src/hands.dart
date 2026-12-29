@@ -196,9 +196,9 @@ final class Hands {
   }
 
   void _raise(double dt, bool held) {
-    // It lowers for a swing and a dodge.
+    // It lowers for a swing, a dodge and a fall.
     final can =
-        !bowOut && _down == 0 && !fight.attack.strikes && !fight.dodge.moves;
+        !bowOut && _down == 0 && !fight.attack.strikes && !fight.isMoved;
     fight.parry.update(dt, held: held, can: can);
     final up = held && hasShield && can;
     raised = up
@@ -299,8 +299,10 @@ final class Hands {
   /// own and its place.
   void pose(GameSession s) {
     final f = fight, p = f.player;
-    shield.arm.weight = _holds;
-    final crosses = f.parry.share;
+    // A clip of a fall has the arms alone.
+    final own = 1 - f.thrown.share;
+    shield.arm.weight = _holds * own;
+    final crosses = f.parry.share * own;
     cross.arm.weight = crosses;
     if (_holds > 0 || crosses > 0) {
       // The chest as the look sees it. It leans in its stand and in its steps.

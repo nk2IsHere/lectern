@@ -121,7 +121,7 @@ final class Attack {
       f.impact.held > 0 ? 0 : dt,
       (_clip.to - _clip.from) / _clip.rate,
     );
-    final may = !f.dodge.moves;
+    final may = !f.isMoved;
     if (sword.update(dt, tired: f.stamina.tired, may: may)) _begin(s, aim);
     final playing = plays;
     final back = !playing || _chore!.time > _clip.to;

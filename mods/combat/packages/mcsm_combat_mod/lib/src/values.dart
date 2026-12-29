@@ -16,6 +16,7 @@ import 'names.dart';
 import 'parry.dart';
 import 'place.dart';
 import 'pull.dart';
+import 'thrown.dart' show ThrownValues;
 import 'values_fight.dart';
 import 'values_hold.dart';
 
@@ -367,6 +368,7 @@ final class FightValues {
       shield = ShieldValues(v.part('shield')),
       bow = BowValues(v.part('bow')),
       dodge = DodgeValues(v.part('dodge')),
+      thrown = ThrownValues(v.part('thrown')),
       parry = ParryValues(v.part('parry')),
       arrows = ArrowValues(v.part('arrows')),
       holds = v.texts('holds'),
@@ -425,6 +427,9 @@ final class FightValues {
   final ShieldValues shield;
   final BowValues bow;
   final DodgeValues dodge;
+
+  /// What a blast does to the player.
+  final ThrownValues thrown;
   final ParryValues parry;
   final ArrowValues arrows;
 

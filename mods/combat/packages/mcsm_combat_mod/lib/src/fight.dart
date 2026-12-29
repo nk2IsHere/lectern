@@ -37,6 +37,7 @@ import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
 import 'stamina.dart';
+import 'thrown.dart';
 import 'values.dart';
 import 'values_fight.dart';
 import 'veil.dart';
@@ -116,6 +117,8 @@ final class Fight {
       jumps: true,
       covers: [
         for (final m in values.dodge.moves) (clip: m.clip, legs: m.legs),
+        (clip: values.thrown.fall.clip, legs: false),
+        (clip: values.thrown.rise.clip, legs: false),
       ],
     );
     controls.taps = options.taps;
@@ -171,6 +174,14 @@ final class Fight {
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
   late final dodge = Dodge(this);
+  late final thrown = Thrown(this);
+
+  /// Whether something else than the keys moves the player, who then makes no
+  /// step and no swing.
+  bool get isMoved => dodge.moves || thrown.holds;
+
+  /// Whether nothing can harm the player.
+  bool get isSafe => dodge.isSafe || thrown.isSafe;
   late final parry = Parry(this);
   late final openings = Openings(this);
 
@@ -340,7 +351,7 @@ final class Fight {
   }
 
   void _jump(double dt) {
-    if (controls.jump) jump.press();
+    if (controls.jump && !thrown.holds) jump.press();
     jump.update(dt, feet, may: !stamina.tired);
     final k = values.jump;
     if (jump.jumped) {
@@ -399,6 +410,7 @@ final class Fight {
     if (controls.dash) dodge.dash();
     if (controls.dodge) dodge.press();
     dodge.update(dt);
+    thrown.update(dt);
     openings.update(dt);
     enemies.look(s);
     if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
@@ -416,8 +428,8 @@ final class Fight {
     _walk(s, dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
-    // In a dodge the legs have a clip of their own.
-    final goes = dodge.moves ? 0.0 : 1.0;
+    // In a dodge and in a fall the legs have a clip of their own.
+    final goes = dodge.moves || thrown.isDown ? 0.0 : 1.0;
     gait.update(
       dt,
       _gx * goes,
@@ -430,7 +442,11 @@ final class Fight {
     body
       ..tuck = jump.tuck
       ..bend = jump.bend
-      ..turned = dodge.turned(body.yaw) - body.yaw
+      ..turned =
+          (thrown.share > 0
+              ? thrown.turned(body.yaw)
+              : dodge.turned(body.yaw)) -
+          body.yaw
       ..apply();
     _stand();
     hands.pose(s);
@@ -451,7 +467,7 @@ final class Fight {
     final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
     player.placeWorld(
       x - sx * cs - sz * sn,
-      feet.shown + dodge.height,
+      feet.shown + dodge.height + thrown.height,
       z + sx * sn - sz * cs,
       0,
       libm.sin(half),
@@ -515,7 +531,7 @@ final class Fight {
   }
 
   /// Whether an enemy can harm the player now.
-  bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !dodge.isSafe;
+  bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !isSafe;
 
   /// The player is hit by [by]. False in the time without harm.
   bool struck(GameAgent? by) {
@@ -612,7 +628,7 @@ final class Fight {
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
     final can = s.propsOf(player).get(_names.moves)?.value != false;
     var top = 0.0;
-    if (can && !dodge.moves) {
+    if (can && !isMoved) {
       // The way against the trunk decides the speed, as it decides the steps.
       final away = c.forward < 0 && c.forward.abs() * 2.2 > c.right.abs();
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
@@ -632,7 +648,7 @@ final class Fight {
     final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
     vx += (wx - vx) * share;
     vz += (wz - vz) * share;
-    if (dodge.moves) vx = vz = 0;
+    if (isMoved) vx = vz = 0;
     if (dodge.ends) {
       vx = wx;
       vz = wz;
@@ -640,7 +656,8 @@ final class Fight {
     if (vx * vx + vz * vz < 1e-4) vx = vz = 0;
     if (push.on) push.update(dt);
     final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
-    final sx = attack.stepX + dodge.stepX, sz = attack.stepZ + dodge.stepZ;
+    final sx = attack.stepX + dodge.stepX + thrown.stepX;
+    final sz = attack.stepZ + dodge.stepZ + thrown.stepZ;
     var nx = x + vx * dt + px + sx, nz = z + vz * dt + pz + sz;
     if (eyes.crowd.clear(nx, nz, 0.7)) {
       nx = eyes.crowd.x;
@@ -712,6 +729,7 @@ final class Fight {
     jump.snapWrite(w);
     hands.snapWrite(w);
     dodge.snapWrite(w);
+    thrown.snapWrite(w);
     parry.snapWrite(w);
     openings.snapWrite(w);
     stage.snapWrite(w);
@@ -771,6 +789,7 @@ final class Fight {
     jump.snapRead(r);
     hands.snapRead(r);
     dodge.snapRead(r);
+    thrown.snapRead(r);
     parry.snapRead(r);
     openings.snapRead(r);
     stage.snapRead(r);

@@ -95,9 +95,10 @@ final class Dodge {
     if (_press >= 0) {
       final steps = _dashes && f.attack.steps;
       final can = since >= k.again && !f.feet.inAir && !f.stamina.tired;
-      if (can && !steps) {
+      if (can && !steps && f.thrown.mayDodge) {
         _begin();
-      } else {
+      } else if (!f.thrown.isDown) {
+        // A press in a fall waits until the ground.
         _press += dt;
         if (_press > (_dashes ? 2 * k.early : k.early)) _press = -1;
       }
@@ -145,6 +146,7 @@ final class Dodge {
   void _begin() {
     final f = fight, c = f.controls, k = values;
     _press = -1;
+    f.thrown.stop();
     since = 0;
     count++;
     f.did.add('dodge');

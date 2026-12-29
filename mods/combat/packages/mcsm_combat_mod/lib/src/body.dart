@@ -82,7 +82,7 @@ final class BodyLayers {
   /// The controllers of the clips of the legs in the order of the gait, those
   /// of the arms, and the turns of the trunk and of the neck.
   final _legs = <Controller>[], _arms = <Controller>[];
-  JointTurn? _twist, _neck, _level, _arm, _tuck, _bend;
+  JointTurn? _twist, _neck, _level, _arm, _tuck, _bend, _sway;
 
   /// The joints of the legs. The game's tools gave no name to the first two of
   /// a side.
@@ -104,6 +104,10 @@ final class BodyLayers {
 
   /// The turn of the chest against the look in this frame.
   double chest = 0;
+
+  /// How far the trunk leans over the hips, and the way in the world to which it
+  /// does, as after a blast.
+  double sway = 0, swayTo = 0;
 
   /// A turn of the chest to the left beside that of the clips, as with a raised
   /// shield.
@@ -127,7 +131,7 @@ final class BodyLayers {
   /// The priorities, above the walk animator's clip at -549.
   static const _legsAt = -560, _stancesAt = -544, _swingsAt = -534;
   static const _armsAt = -528, _stanceArmsAt = -510;
-  static const _turnsAt = -500, _levelAt = -499;
+  static const _turnsAt = -500, _levelAt = -499, _swayAt = -498;
 
   /// That of the clips over all, above the chores of a swing and of a hit.
   static const _coversAt = 9860;
@@ -227,6 +231,7 @@ final class BodyLayers {
           ..axisY = 0;
       }
       _nod = turn(const ['spine3', 'spine4'], const [0.5, 0.5], _levelAt);
+      _sway = turn(const ['spine0', 'spine1'], const [0.6, 0.4], _swayAt);
     }
     return missing;
   }
@@ -293,7 +298,7 @@ final class BodyLayers {
       ..._swingLegs,
       ..._covers,
       for (final s in stances) ...[?s._legs, ?s._trunk],
-      for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod])
+      for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod, _sway])
         ?t?.controller,
     ]) {
       letGo(c, seconds, _runs);
@@ -305,7 +310,7 @@ final class BodyLayers {
     for (final s in stances) {
       s._legs = s._trunk = null;
     }
-    _twist = _neck = _level = _arm = _tuck = _bend = _nod = null;
+    _twist = _neck = _level = _arm = _tuck = _bend = _nod = _sway = null;
   }
 
   final _sums = Float64List(16);
@@ -340,6 +345,14 @@ final class BodyLayers {
       ..axisZ = -libm.cos(t)
       ..angle = g.level * own;
     _arm!.angle = math.min(0, g.neck) * g.values.arm * own;
+    if (_sway case final o?) {
+      final to = swayTo - yaw - turned - _clipHips;
+      o
+        ..axisX = libm.cos(to)
+        ..axisY = 0
+        ..axisZ = -libm.sin(to)
+        ..angle = sway * (1 - s);
+    }
     _tuck?.angle = tuck * (1 - s);
     _bend?.angle = bend * _mostBend * (1 - s);
   }
@@ -436,7 +449,8 @@ final class BodyLayers {
     ..ref(_arm)
     ..ref(_tuck)
     ..ref(_bend)
-    ..ref(_nod);
+    ..ref(_nod)
+    ..ref(_sway);
 
   void snapRead(SnapReader r) {
     r.listInto(_legs, r.ref<Controller>);
@@ -463,6 +477,7 @@ final class BodyLayers {
     _tuck = r.ref<JointTurn?>();
     _bend = r.ref<JointTurn?>();
     _nod = r.ref<JointTurn?>();
+    _sway = r.ref<JointTurn?>();
   }
 }
 

@@ -168,7 +168,7 @@ final class Arrows {
       if (!_line.touches(f.x, f.y, f.z, Foe.playerBody + wide, 1.85)) {
         return false;
       }
-      if (f.dodge.isSafe) return false;
+      if (f.isSafe) return false;
       if (f.parry.stops(-a.vx, -a.vz)) {
         f.parry.meets(null, a.vx, a.vz);
         _sendBack(a, foe);
