@@ -28,8 +28,9 @@ final class EnemyWatch {
     var given = 0, outside = 0, before = 0, served = false;
     for (final o in f.foes) {
       if (!o.alive) continue;
-      if (o.turn) given++;
-      if (o.turn && !d.sees(o)) outside++;
+      // The shots of an archer are beside the turns of the crowd.
+      if (o.turn && !o.values.alone) given++;
+      if (o.turn && !o.values.alone && !d.sees(o)) outside++;
       if (d.isBefore(o)) {
         if (o.turn) served = true;
         if (o.stagger <= 0 && !o.push.on) before++;
