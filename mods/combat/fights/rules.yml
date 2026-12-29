@@ -243,7 +243,11 @@ enemies:
       stop: 0.1
       turn: 0.12
       twist: 60
-      clips:            # the arms keep the bow as they hold it standing
+      backward: 95
+      # The arms keep the bow as they hold it standing. In this stand one side is ahead, and the hips keep near that.
+      stand_clip: skM1_idle_strayHoldBowLow
+      side_ahead: true
+      clips:
         - {clip: skM1_minecraftGM_walk, at: 1.63, stride: 1.31, cycle: 0.8, middle: 0.69, arms: ""}
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.14, arms: ""}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}

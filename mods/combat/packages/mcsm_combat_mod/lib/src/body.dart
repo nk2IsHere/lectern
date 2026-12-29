@@ -72,6 +72,14 @@ final class BodyLayers {
   /// shield.
   double open = 0;
 
+  /// The turn of the hips that the clips of the legs have in this frame.
+  double _clipHips = 0;
+
+  /// The way in which the agent stands, so that its hips have the way of the
+  /// gait. The clips of a body with a side ahead turn the hips themselves.
+  double get yaw =>
+      gait.lead == 0 ? gait.hips : wrapAngle(gait.hips - _clipHips);
+
   /// The turn by which the head looks ahead from a turned stand.
   double _headTurn = 0;
 
@@ -179,6 +187,7 @@ final class BodyLayers {
       ..addAll([for (final s in swings) of(s.clip)]);
     final stand = gait.values.standClip;
     _standHips = stand.isEmpty ? 0 : of(stand).at(0);
+    gait.lead = gait.values.sideAhead ? _standHips : 0;
     for (final s in stances) {
       s._hips = of(s.clip).at(0);
     }
@@ -269,7 +278,8 @@ final class BodyLayers {
     }
     _headTurn = 0;
     // The hips as the legs turn them, and the chest as the clips have it.
-    var hips = _standHips + (steps - _standHips) * g.moving, want = hips;
+    _clipHips = _standHips + (steps - _standHips) * g.moving;
+    var hips = _clipHips, want = hips;
     for (var i = 0; i < stances.length; i++) {
       final s = stances[i], w = s.share;
       s._legs!.ownContribution = w * stands;
