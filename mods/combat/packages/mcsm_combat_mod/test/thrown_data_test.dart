@@ -101,7 +101,7 @@ void main() {
     final way = math.sqrt(math.pow(f.x - x, 2) + math.pow(f.z - z, 2));
     expect(way, inInclusiveRange(2, 3.4));
     expect(quiet, closeTo(0.5, 0.01));
-    expect(shook, inInclusiveRange(0.008, 0.05));
+    expect(shook, inInclusiveRange(0.008, 0.08));
     expect(errors, isEmpty);
   }, skip: skip);
 

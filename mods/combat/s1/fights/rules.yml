@@ -16,12 +16,12 @@ steps:
   stand_clip: skM1_idle_mineCraftGMHoldSwordOpen
   # A clip with `turned` runs from its end to its start, as the season has no quick steps backwards.
   clips:
-    - {clip: skM1_minecraftGM_walkHoldSword, at: 1.65, stride: 1.65, cycle: 1, middle: 0.78}
-    - {clip: skM1_move_minecraftGMWalkFast, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkHoldSword}
-    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.14, lean: 9, arms: skM1_minecraftGM_walkHoldSword}
-    - {clip: skM1_minecraftGMRun_holdSword, at: 5.6, stride: 3.5, cycle: 0.4, cycles: 2, middle: 0.31, lean: 9}
-    - {clip: skM1_minecraftGM_walkBackwardsHoldSword, back: true, at: 1, stride: 0.75, cycle: 0.8, middle: 0.36}
-    - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkBackwardsHoldSword}
+    - {clip: skM1_minecraftGM_walkHoldSword, at: 1.65, stride: 1.65, cycle: 1, middle: 0.72}
+    - {clip: skM1_move_minecraftGMWalkFast, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.72, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGM_jog, at: 4.5, stride: 2.958, cycle: 0.6, middle: 0.12, lean: 9, arms: skM1_minecraftGM_walkHoldSword}
+    - {clip: skM1_minecraftGMRun_holdSword, at: 5.6, stride: 3.275, cycle: 0.4, cycles: 2, middle: 0.37, lean: 9}
+    - {clip: skM1_minecraftGM_walkBackwardsHoldSword, back: true, at: 1, stride: 0.68, cycle: 0.8, middle: 0.25}
+    - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.72, arms: skM1_minecraftGM_walkBackwardsHoldSword}
 
 sword:
   sweep:

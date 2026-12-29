@@ -30,6 +30,46 @@ final class _Wall implements CameraRoom {
   ) => 1;
 }
 
+/// A trunk at the places [at], sampled on the way.
+final class _Trunk implements CameraRoom {
+  _Trunk(this.at);
+  final bool Function(double x, double z) at;
+  @override
+  double free(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => _until(at, ax, az, bx, bz);
+
+  @override
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
+}
+
+/// The share of the way from [ax], [az] to [bx], [bz] up to a place of [at].
+double _until(
+  bool Function(double x, double z) at,
+  double ax,
+  double az,
+  double bx,
+  double bz,
+) {
+  for (var i = 0; i <= 200; i++) {
+    final k = i / 200;
+    if (at(ax + (bx - ax) * k, az + (bz - az) * k)) return k;
+  }
+  return 1;
+}
+
 /// Leaves at the places [at], sampled on the way.
 final class _Leaves implements CameraRoom {
   _Leaves(this.at);
@@ -52,13 +92,7 @@ final class _Leaves implements CameraRoom {
     double bx,
     double by,
     double bz,
-  ) {
-    for (var i = 0; i <= 200; i++) {
-      final k = i / 200;
-      if (at(ax + (bx - ax) * k, az + (bz - az) * k)) return k;
-    }
-    return 1;
-  }
+  ) => _until(at, ax, az, bx, bz);
 }
 
 void main() {
@@ -130,79 +164,95 @@ void main() {
         right.abs() < deep * half * 16 / 9;
   }
 
-  test('it glides before a wall in some frames and goes back slowly', () {
+  /// Goes on in [room] and returns the distance to the head after each frame.
+  List<double> aways(FollowCamera c, CameraRoom room, double seconds) => [
+    for (var i = 0; i < seconds * 60; i++)
+      (c..update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, room)).away,
+  ];
+
+  /// The most metres in a second between two of [aways], nearer and farther.
+  (double, double) speeds(List<double> aways) {
+    var near = 0.0, far = 0.0;
+    for (var i = 1; i < aways.length; i++) {
+      final v = (aways[i] - aways[i - 1]) * 60;
+      near = math.max(near, -v);
+      far = math.max(far, v);
+    }
+    return (near, far);
+  }
+
+  test('it comes before a wall and goes back with a limit to its speed', () {
     final c = camera()..yaw = -math.pi / 2;
     go(c, 1);
     expect(c.x, closeTo(4.27, 0.02));
-    final wall = _Wall(1.8);
-    var last = c.x;
-    for (var i = 0; i < 12; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-      expect(last - c.x, inInclusiveRange(0, 1.2));
-      last = c.x;
-    }
-    expect(c.x, lessThan(1.9));
+    final wall = _Wall(2.4), came = aways(c, wall, 2.5);
+    expect(c.x, lessThan(2.41));
+    expect(speeds(came).$1, inInclusiveRange(2, 4.6));
     // It waits a moment before it goes back.
     wall.at = 100;
-    for (var i = 0; i < 15; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-    }
-    expect(c.x, lessThan(1.9));
-    last = c.x;
-    for (var i = 0; i < 100; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-      expect(c.x - last, lessThan(0.12));
-      last = c.x;
-    }
+    final x = c.x, waits = aways(c, wall, 0.4);
+    expect(c.x, closeTo(x, 0.15));
+    final went = aways(c, wall, 3);
+    expect(speeds([...waits, ...went]).$2, lessThan(2.3));
     expect(c.x, closeTo(4.27, 0.05));
   });
 
-  test('without room behind it stands over the shoulder, and the head stays in '
-      'the frame', () {
+  test('without room behind it goes up and never comes near to the head', () {
     for (final at in [1.3, 0.8, 0.4, 0.15]) {
       final c = camera()..yaw = -math.pi / 2;
       go(c, 1);
       final wall = _Wall(at);
-      for (var i = 0; i < 60; i++) {
+      for (var i = 0; i < 180; i++) {
         c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, wall);
-        // The first frames glide.
-        if (i > 12) expect(c.x, lessThan(at + 1e-3), reason: '$at');
         expect(shows(c), isTrue, reason: '$at frame $i');
-        expect(c.away, greaterThan(c.values.near - 0.1), reason: '$at');
+        expect(c.away, greaterThan(c.values.near - 0.15), reason: '$at $i');
       }
+      expect(c.x, lessThan(at + 1e-3), reason: '$at');
+      expect(c.lift, greaterThan(0.5), reason: '$at');
     }
   });
 
-  test('what covers the view brings the camera before it, nearer than a wall, '
-      'and to the free side', () {
-    // Leaves behind the character from 1 m on, which a camera can go through.
-    final c = camera()..yaw = -math.pi / 2, leaves = _Leaves((x, z) => x > 1);
+  test('a wall behind it that is there for a moment does not count', () {
+    final c = camera()..yaw = -math.pi / 2;
     go(c, 1);
-    var frames = 0;
-    for (var i = 0; i < 60; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, leaves);
-      if (c.x > 1.05) frames++;
-      expect(shows(c), isTrue);
-    }
-    expect(frames, lessThan(16));
-    expect(c.x, inInclusiveRange(0.6, 1.05));
-    // Leaves at the right side alone, where the camera was.
+    final wall = _Wall(0.5), came = aways(c, wall, 0.35);
+    wall.at = 100;
+    expect([...came, ...aways(c, wall, 1)].reduce(math.min), greaterThan(1.8));
+  });
+
+  test('it goes around a trunk and stays far away', () {
+    // A trunk at the right side of the way back.
+    final trunk = _Trunk((x, z) => x > 1.5 && x < 2.5 && z < 0.2 && z > -1);
+    final c = camera()..yaw = -math.pi / 2;
+    go(c, 1);
     expect(c.z, lessThan(0), reason: 'over the right shoulder');
-    final half = _Leaves((x, z) => x > 0.5 && z < 0.1);
-    for (var i = 0; i < 200; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, half);
-    }
-    expect(c.z, greaterThan(0.1), reason: 'over the left one');
-    // It stays there for a second after the leaves end.
-    final x = c.x;
-    for (var i = 0; i < 50; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, const OpenRoom());
-    }
-    expect(c.x, closeTo(x, 0.35));
+    final came = aways(c, trunk, 2);
+    expect(c.z, greaterThan(0.3), reason: 'over the left one');
+    expect(came.last, greaterThan(4));
+    expect(came.reduce(math.min), greaterThan(3.5));
+    // It comes back to the right side when there is room for some time.
+    aways(c, const OpenRoom(), 3);
+    expect(c.z, lessThan(-0.8));
+  });
+
+  test('leaves never bring the camera nearer, and it leaves them', () {
+    final c = camera()..yaw = -math.pi / 2;
+    go(c, 1);
+    final all = _Leaves((x, z) => x > 1);
+    expect(aways(c, all, 3).reduce(math.min), greaterThan(4));
+    // Leaves at the right side alone, where the camera is.
+    final half = _Leaves((x, z) => x > 0.5 && z < -0.3);
+    expect(aways(c, half, 3).reduce(math.min), greaterThan(4));
+    expect(c.z, greaterThan(0), reason: 'over the left shoulder');
+  });
+
+  test('with the bow it stays at its side', () {
+    final trunk = _Trunk((x, z) => x > 1.5 && x < 2.5 && z < 0.2 && z > -1);
+    final c = camera()..yaw = -math.pi / 2;
     for (var i = 0; i < 120; i++) {
-      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, const OpenRoom());
+      c.update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, trunk, keeps: true);
+      expect(c.z, lessThan(0));
     }
-    expect(c.x, closeTo(4.27, 0.1));
   });
 
   test('a leap moves the camera back at once', () {

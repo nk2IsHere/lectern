@@ -29,31 +29,22 @@ const _pad = {
 };
 
 /// The text of the hint [name], in which [input] gives the label of an action.
-String? hintText(
-  String name,
-  String Function(String action) input,
-) => switch (name) {
-  'attack' =>
-    '${input('attack')} attacks. Wait until the bar under the crosshair is full.',
-  'sweep' => 'A full swing on the ground hits all enemies before you.',
-  'dodge' => '${input('sprint')}: dodge, hold to sprint.',
-  'guard' => 'Hold ${input('guard')} to raise the shield.',
-  'parry' =>
-    'Press ${input('guard')} just before a blow lands. The enemy is open then.',
-  'jump' =>
-    '${input('jump')} jumps. A full swing on the way down is a critical hit.',
-  'small' =>
-    'The small ones leap at you. Get out of the way with ${input('sprint')}.',
-  'archer' =>
-    'Press ${input('guard')} as an arrow comes to send it back, or dodge it.',
-  'armour' =>
-    'Its armour holds a blow. Strike from above, parry it or let a creeper '
-        'break it.',
-  'bow' =>
-    '${input('bow')} takes the bow. Hold ${input('guard')} to draw and let '
-        'go to shoot.',
-  _ => null,
-};
+/// Each text fits into one line of the bar, which has room for 56 letters.
+String? hintText(String name, String Function(String action) input) =>
+    switch (name) {
+      'attack' => '${input('attack')} attacks. Wait for the bar to fill.',
+      'sweep' => 'A full swing hits all enemies before you.',
+      'dodge' => '${input('sprint')}: dodge, hold to sprint.',
+      'guard' => 'Hold ${input('guard')} to raise the shield.',
+      'parry' => '${input('guard')} just before a blow lands: parry.',
+      'jump' => '${input('jump')} jumps. A swing on the way down hits harder.',
+      'small' => 'The small ones leap. ${input('sprint')}: dodge.',
+      'archer' => '${input('guard')} as an arrow comes: it flies back.',
+      'armour' => 'Armour holds a blow. Strike from above or parry.',
+      'bow' =>
+        '${input('bow')}: the bow. Hold ${input('guard')}, let go to shoot.',
+      _ => null,
+    };
 
 /// The label of the input that does [action] now.
 String _label(String action) {

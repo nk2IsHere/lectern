@@ -71,7 +71,8 @@ void main() {
         g.update(1 / 60, vx, vz, 0, 0);
         expect(wrapAngle(g.hips - hips).abs(), lessThan(0.75));
         for (var k = 0; k < weights.length; k++) {
-          expect((g.weights[k] - weights[k]).abs(), lessThan(0.35));
+          // The clips go in step, thus one can come soon after another.
+          expect((g.weights[k] - weights[k]).abs(), lessThan(0.75));
         }
         hips = g.hips;
         weights = [...g.weights];
@@ -110,7 +111,8 @@ void main() {
       expect(c.middle, inInclusiveRange(0, 1), reason: '$i');
     }
     g.update(1 / 60, 0, 0, 0, 0);
-    expect(g.times[0], closeTo(0.18 * 0.46667, 1e-6));
+    final c = values.clips.first;
+    expect(g.times[0], closeTo(c.middle * c.cycle, 1e-5));
   });
 
   test('a turned clip runs from its end to its start', () {

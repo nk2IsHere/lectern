@@ -258,7 +258,10 @@ final class CameraValues {
       wall = v.number('wall', 1),
       lens = v.number('lens', 60),
       sharp = v.flag('sharp'),
-      near = v.number('near', 1.7),
+      near = v.number('near', 1.8),
+      waits = v.number('waits', 0.5),
+      nearer = v.number('nearer', 4),
+      farther = v.number('farther', 2),
       closeAt = v.number('close_at', 3),
       groupIn = v.number('group_in', 10),
       asks = v.number('asks', 0.6),
@@ -301,6 +304,10 @@ final class CameraValues {
   /// The least distance to the head. With less room behind the camera goes up.
   final double near;
 
+  /// The seconds of free room before the camera goes back, and the most metres in a
+  /// second by which it comes nearer and goes farther away.
+  final double waits, nearer, farther;
+
   /// The distance of an enemy for the close view, and the one within which the
   /// enemies count for the views of a group.
   final double closeAt, groupIn;
@@ -316,7 +323,7 @@ final class CameraValues {
   /// and up, by these ways at most.
   late final double crowdIn, crowdBack, crowdUp;
 
-  /// The seconds for which something covers the view until the camera goes over to
+  /// The seconds for which somebody covers the goal until the camera goes over to
   /// the other shoulder, and those for which it stays there at least.
   late final double shoulderAfter, shoulderStays;
 
@@ -338,6 +345,9 @@ final class CameraValues {
     follow: follow,
     back: back,
     near: near,
+    waits: waits,
+    nearer: nearer,
+    farther: farther,
     half: Lens.halfOf(lens),
   );
 }
@@ -347,7 +357,8 @@ final class SpaceValues {
   SpaceValues(ValueMap v)
     : around = v.number('around', 35),
       leave = [for (final n in v.texts('leave')) n.toLowerCase()],
-      take = [for (final n in v.texts('take')) n.toLowerCase()] {
+      take = [for (final n in v.texts('take')) n.toLowerCase()],
+      thin = [for (final n in v.texts('thin')) n.toLowerCase()] {
     v.check();
   }
 
@@ -358,6 +369,10 @@ final class SpaceValues {
   /// The beginnings of the names of agents that are not in it, and those of
   /// agents that are in it although the scene hides or moves them.
   final List<String> leave, take;
+
+  /// The beginnings of the names of things through which the camera goes, such as
+  /// a tree. One before the player gets a veil. Bodies go around them.
+  final List<String> thin;
 }
 
 /// The rules of one place with a fight.
