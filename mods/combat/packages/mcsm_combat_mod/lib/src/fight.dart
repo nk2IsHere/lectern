@@ -434,10 +434,7 @@ final class Fight {
     _enemies(s, dt);
     hands.arrows.update(dt);
     camera.update(s, dt);
-    // A third of the player is enough where the head would cover the aim.
-    veils
-      ..update(s, dt, follow.x, follow.z, x, z, _fights)
-      ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
+    veils.update(s, dt, follow.x, follow.z, x, z, _fights);
     effects.update(s, follow.away);
   }
 

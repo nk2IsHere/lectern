@@ -18,19 +18,17 @@ final class _Body {
   double shown = 1;
 }
 
-/// The veils of the bodies in the scene of a fight.
+/// The veils of the bodies in the scene of a fight, but for the player, who
+/// always shows.
 final class Veils {
   final _bodies = <_Body>[];
 
-  /// The player, who covers the frame when the camera has no room behind.
-  _Body? _own;
   final _at = Float64List(7);
 
   // alloc-cold: once per fight
   /// Takes the characters of the scene of [player] in.
   void begin(GameAgent player) {
     _bodies.clear();
-    _own = _Body(player);
     for (final a in player.scene.agents) {
       if (a.data.kind != 'character' || a.data.skeleton == null) continue;
       if (!identical(a, player)) _bodies.add(_Body(a));
@@ -49,17 +47,6 @@ final class Veils {
       if (b.shown < 1) _show(s, b.agent, 1);
     }
     _bodies.clear();
-    if (_own case final o? when o.shown < 1) _show(s, o.agent, 1);
-    _own = null;
-  }
-
-  /// Fades the player to the share [to].
-  void fade(GameSession s, double dt, double to) {
-    final o = _own;
-    if (o == null || o.shown == to) return;
-    final step = dt / 0.12;
-    o.shown += clampDouble(to - o.shown, -step, step);
-    _show(s, o.agent, o.shown);
   }
 
   /// Fades the bodies at the camera [cx], [cz] and on the way from it to the
@@ -112,20 +99,14 @@ final class Veils {
     }
   }
 
-  void snapWrite(SnapWriter w) {
-    void body(_Body b) => w
+  void snapWrite(SnapWriter w) => w.list(_bodies, (b) {
+    w
       ..ref(b.agent)
       ..f64(b.shown);
-    w
-      ..list(_bodies, body)
-      ..list([?_own], body);
-  }
+  });
 
-  void snapRead(SnapReader r) {
-    _Body body() => _Body(r.ref<GameAgent>())..shown = r.f64();
-    r.listInto(_bodies, body);
-    final own = <_Body>[];
-    r.listInto(own, body);
-    _own = own.firstOrNull;
-  }
+  void snapRead(SnapReader r) => r.listInto(
+    _bodies,
+    () => _Body(r.ref<GameAgent>())..shown = r.f64(),
+  );
 }

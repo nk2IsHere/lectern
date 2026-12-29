@@ -213,9 +213,6 @@ final class SpaceGround implements Ground {
     mask: 1 << SpaceKind.solid,
   );
 
-  /// A veil this near to the player is one that the player goes through now.
-  static const _through = 0.7;
-
   @override
   double clear(
     double ax,
@@ -224,18 +221,17 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) {
-    final g = _space.grid;
-    final share = g.sweep(ax, ay, az, bx, by, bz, _camera, _hit, mask: _cover);
-    if (share == 1) return 1;
-    final dx = bx - ax, dy = by - ay, dz = bz - az;
-    final way = share * math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (way > _through) return share;
-    // Leaves stop a body, thus nobody is in the middle of them.
-    return g.sweep(ax, ay, az, bx, by, bz, _camera, _hit, mask: _leaves);
-  }
-
-  static const _cover = SpaceKind.cover, _leaves = 1 << SpaceKind.leaves;
+  ) => _space.grid.sweep(
+    ax,
+    ay,
+    az,
+    bx,
+    by,
+    bz,
+    _camera,
+    _hit,
+    mask: SpaceKind.cover,
+  );
 
   // alloc-cold: once per snapshot
   /// The state of the ways, for [restore].
