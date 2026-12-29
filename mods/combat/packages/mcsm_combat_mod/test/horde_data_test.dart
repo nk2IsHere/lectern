@@ -202,7 +202,8 @@ void main() {
         if (--left == 0) b = null;
       }
     }
-    expect((taken, most), (2, 30));
+    // Thirty zombies and a creeper.
+    expect((taken, most), (2, 31));
     // The last swing can kill three.
     expect(dead, inInclusiveRange(56, 60));
     expect(crowded, lessThan(60));
@@ -232,6 +233,56 @@ void main() {
     for (final s in a.scenes.active) {
       expect(s.agents.where(isCopy).map((g) => g.name), isEmpty);
     }
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('the blast of a creeper takes the zombies around it along', () {
+    mods(on: true);
+    final a = night(), reg = gameSnapRegistry();
+    boot(a);
+    while (fightOf(a) == null) {
+      play(a);
+    }
+    for (var i = 0; i < 480; i++) {
+      play(a);
+    }
+    a.controls.keysDown.clear();
+    final f = fightOf(a)!;
+    // Beside the zombie with the most others around it.
+    int around(Foe o) => [
+      for (final p in f.foes)
+        if (p.alive &&
+            math.sqrt(math.pow(p.x - o.x, 2) + math.pow(p.z - o.z, 2)) < 2)
+          p,
+    ].length;
+    final all = [
+      for (final o in f.foes)
+        if (o.alive && o.away > 4) o,
+    ]..sort((p, q) => around(q) - around(p));
+    final middle = all.first, x = middle.x + 0.9, z = middle.z;
+    f.tells.comes('CreeperSpawn', x, f.y, z, health: 5);
+    a.tick(1 / 60);
+    final bomb = f.foes.singleWhere((o) => o.fuse != null);
+    expect(bomb.agent.name, startsWith('freeCombat_Creeper'));
+    expect(bomb.x, closeTo(x, 0.3));
+    bomb.fuse!.light(byHit: true);
+    for (var i = 0; i < 30; i++) {
+      a.tick(1 / 60);
+    }
+    expect(plays(a, 'creeperflashingwhite'), isTrue);
+    // It burns on in a restored fight.
+    final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
+    final before = f.stage.dead;
+    for (var i = 0; i < 90; i++) {
+      a.tick(1 / 60);
+      b.tick(1 / 60);
+      expect(places(fightOf(b)!), places(f));
+    }
+    // The creeper itself and at least two zombies.
+    expect(f.stage.dead - before, greaterThanOrEqualTo(3));
+    expect(f.foes.where((o) => o.alive && o.fuse != null), isEmpty);
+    expect(bomb.agent.hidden, isTrue);
+    expect(plays(a, 'creeperflashingwhite'), isFalse);
     expect(errors, isEmpty);
   }, skip: skip);
 
@@ -314,9 +365,12 @@ void main() {
       for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
     };
     final v = fightOf(g)!.values, zombie = v.foes['ZombieSpawn']!;
+    final creeper = v.foes['CreeperSpawn']!;
     for (final event in [
       for (final p in [
         ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
+        ...zombie.pretend.voices, ...v.shield.sounds, ...v.sword.sweep.sound, //
+        ...creeper.struck, ...creeper.bomb.hiss, ...creeper.bomb.sounds, //
         for (final b in k.blade.values) ...b,
       ])
         for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,

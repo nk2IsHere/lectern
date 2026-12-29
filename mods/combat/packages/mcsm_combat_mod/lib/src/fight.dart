@@ -14,6 +14,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'arrivals.dart';
 import 'attack.dart';
 import 'body.dart';
+import 'bomb.dart';
 import 'controls.dart';
 import 'dice.dart';
 import 'director.dart';
@@ -24,6 +25,7 @@ import 'fight_camera.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
+import 'guests.dart';
 import 'hands.dart';
 import 'hints.dart';
 import 'impact.dart';
@@ -45,6 +47,7 @@ import 'waves.dart';
 
 final _health = symbolOfLua('Health - Current');
 final _colour = symbolOfLua('Render Diffuse Color');
+final _size = symbolOfLua('Render Global Scale');
 
 /// What a fight tells the game's scripts.
 abstract interface class FightTells {
@@ -63,8 +66,17 @@ abstract interface class FightTells {
   /// An enemy stands open after a parry or a dodge.
   void opened(Foe foe);
 
-  /// Another enemy of [kind] comes to [x], [y], [z].
-  void comes(String kind, double x, double y, double z);
+  /// Another enemy of [kind] comes to [x], [y], [z], with [health] or that of
+  /// the game for 0.
+  void comes(String kind, double x, double y, double z, {double health = 0});
+
+  /// The fuse of a bomb begins to burn.
+  void lights(Foe foe);
+
+  /// A bomb goes off, and the blast of one does [harm] in whole swings to an
+  /// enemy.
+  void bursts(Foe foe);
+  void blasted(Foe foe, double harm);
 
   /// All the enemies that came beside those of the story are dead, or as many as
   /// the goal of the place asks for.
@@ -132,6 +144,8 @@ final class Fight {
     setting.more,
     most: values.place.most,
   );
+
+  late final guests = Guests(values.guests, setting.more);
 
   /// The values of the player's setting.
   final DifficultyValues setting;
@@ -535,6 +549,7 @@ final class Fight {
         ..update(dt, eyes)
         ..write();
       if (f.begins) tells.attacks(f);
+      if (f.fuse case final u?) _burns(s, f, u);
       if (f.reaches) _reached(f);
     }
     if (fell) _forget();
@@ -552,6 +567,22 @@ final class Fight {
       out: libm.atan2(dx, dz),
       far: math.sqrt(dx * dx + dz * dz),
     );
+  }
+
+  /// Shows the fuse [u] of the bomb [f] and lets it go off.
+  void _burns(GameSession s, Foe f, Fuse u) {
+    if (u.lit) {
+      u.lit = false;
+      tells.lights(f);
+      impact.says(f.values.bomb.hiss, math.max(0.4, 1 - f.away / 20));
+    }
+    final a = f.agent, size = u.size;
+    if (size != 1 || u.isOver) {
+      // alloc: the frames in which a fuse burns
+      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
+      u.isOver ? p.remove(_size) : p.setLocal(_size, 'float', size);
+    }
+    if (u.bursts) burst(this, f);
   }
 
   // alloc-cold: once per act
@@ -634,6 +665,12 @@ final class Fight {
     var alive = 0;
     for (var i = 0; i < foes.length; i++) {
       if (foes[i].alive) alive++;
+    }
+    final guest = guests.update(dt, foes, values.foes);
+    if (guest != null && _arrivals.find()) {
+      guests.came(guest);
+      final at = _arrivals.at;
+      tells.comes(guest.kind, at[0], at[1], at[2], health: guest.health);
     }
     final kind = waves.update(dt, alive);
     stage.counts(dt, some: alive > 0 || waves.open);
@@ -849,6 +886,7 @@ final class Fight {
     controls.snapWrite(w);
     veils.snapWrite(w);
     waves.snapWrite(w);
+    guests.snapWrite(w);
     feet.snapWrite(w);
     jump.snapWrite(w);
     hands.snapWrite(w);
@@ -911,6 +949,7 @@ final class Fight {
     controls.snapRead(r);
     veils.snapRead(r);
     waves.snapRead(r);
+    guests.snapRead(r);
     feet.snapRead(r);
     jump.snapRead(r);
     hands.snapRead(r);

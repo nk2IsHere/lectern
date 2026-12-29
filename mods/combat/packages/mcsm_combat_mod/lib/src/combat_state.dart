@@ -66,7 +66,7 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   /// Those that bring another enemy, that go on with the story and that show an
   /// enemy that stands open.
-  LuaFunction? _more, _clear, _open;
+  LuaFunction? _more, _clear, _open, _burst;
 
   // alloc-cold: once per fight
   /// Begins the fight of [player] with the player's [options], for which the game
@@ -242,9 +242,38 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   // alloc-cold: once per enemy
   @override
-  void comes(String kind, double x, double y, double z) {
+  void comes(String kind, double x, double y, double z, {double health = 0}) {
     final f = _more;
-    if (f != null) session.lua.sm.start(f, [kind, x, y, z]);
+    if (f != null) session.lua.sm.start(f, [kind, x, y, z, health]);
+  }
+
+  // alloc-cold: once per fuse
+  @override
+  void lights(Foe foe) {
+    final c = session.playChore(
+      foe.values.bomb.flash,
+      priority: 200,
+      remap: {'default': foe.agent.name},
+    );
+    foe.fuse!.plays(c?..ownSoundVolume = 0);
+  }
+
+  // alloc-cold: once per blast
+  @override
+  void bursts(Foe foe) {
+    final k = foe.values.bomb;
+    final at = session.scenes.findAgent(k.at);
+    at?.placeWorld(foe.x, foe.y + 0.8, foe.z, 0, 0, 0, 1);
+    if (k.effect.isNotEmpty) session.playChore(k.effect, priority: 0);
+    _tell(_burst, foe);
+  }
+
+  // alloc-cold: once per enemy and blast
+  @override
+  void blasted(Foe foe, double harm) {
+    final f = _hit, lua = session.lua;
+    if (f == null) return;
+    lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, true, true]);
   }
 
   // alloc-cold: once per fight
@@ -268,7 +297,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       session.log('ScriptError: Free Combat: fights: $n');
     }
     _notes.clear();
-    _hit = _attack = _reach = _more = _clear = _open = null;
+    _hit = _attack = _reach = _more = _clear = _open = _burst = null;
     final t = LuaTable();
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
     fn('Begin', (L) {
@@ -383,7 +412,8 @@ final class CombatState extends GameExtensionState implements FightTells {
     // The factor of the harm of an enemy's blow to the player.
     fn('Harm', (L) {
       final f = fight, by = f?.foeOf(ctx.toAgent(L.arg(1)));
-      L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0));
+      final part = by?.fuse?.part ?? 1.0;
+      L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0) * part);
       return 1;
     });
     fn('Swing', (L) {
@@ -444,6 +474,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     hook('OnMore', (f) => _more = f);
     hook('OnClear', (f) => _clear = f);
     hook('OnOpen', (f) => _open = f);
+    hook('OnBurst', (f) => _burst = f);
     ctx.vm.globals.set(combatTable, t);
   }
 
@@ -503,6 +534,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..ref(_more)
       ..ref(_clear)
       ..ref(_open)
+      ..ref(_burst)
       ..boolean(f != null);
     if (f == null) return;
     w
@@ -522,6 +554,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     _more = r.ref<LuaFunction?>();
     _clear = r.ref<LuaFunction?>();
     _open = r.ref<LuaFunction?>();
+    _burst = r.ref<LuaFunction?>();
     if (!r.boolean()) return;
     _name = r.str();
     _isBack = true;

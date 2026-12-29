@@ -1,4 +1,5 @@
 // The values of the weapons, of the hits and of the enemies.
+import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
 import 'pretend.dart' show PretendValues;
 import 'sweep.dart' show SweepValues;
@@ -268,12 +269,20 @@ enum Manner {
 
   /// It keeps away and shoots from one place after another.
   shoot,
+
+  /// It is a bomb, which goes to the player and goes off.
+  blast,
 }
 
 /// The values of a kind of enemies. The game's scripts have its attack.
 final class FoeValues {
   FoeValues(ValueMap v)
-    : manner = v.text('manner') == 'shoot' ? Manner.shoot : Manner.press,
+    : manner = switch (v.text('manner')) {
+        'shoot' => Manner.shoot,
+        'blast' => Manner.blast,
+        _ => Manner.press,
+      },
+      bomb = BombValues(v.part('bomb')),
       steps = StepValues(v.part('steps')),
       begin = v.number('begin', 2),
       near = v.number('near', 1.1),
@@ -368,6 +377,9 @@ final class FoeValues {
   /// The chore of its attack, for an enemy whose script does not begin one by
   /// itself.
   final String chore;
+
+  /// The values of its blast, for a bomb.
+  final BombValues bomb;
 
   /// What it does while another one attacks, and the chore of its body as it is
   /// open after a parry.

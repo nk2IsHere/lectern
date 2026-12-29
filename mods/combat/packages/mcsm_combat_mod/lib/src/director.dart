@@ -37,7 +37,7 @@ final class Director {
   bool sees(Foe o) => _off(o) < fight.lens.side;
 
   /// Whether the player has [o] before the camera and near.
-  bool isBefore(Foe o) => o.away < before && sees(o);
+  bool isBefore(Foe o) => o.attacks && o.away < before && sees(o);
 
   /// Goes on by [dt] seconds.
   void update(double dt) {
@@ -117,7 +117,8 @@ final class Director {
     }
     for (var i = 0; i < all.length; i++) {
       final o = all[i], p = o.pretence;
-      if (!o.alive || o.turn || o.striking >= 0 || o.stagger > 0) continue;
+      if (!o.alive || !o.attacks || o.turn) continue;
+      if (o.striking >= 0 || o.stagger > 0) continue;
       if (p.act != Act.none || p.wait > 0) continue;
       final shoots = o.values.manner == Manner.shoot;
       if (!shoots && (o.away > 6.5 || o.row > 1)) continue;
