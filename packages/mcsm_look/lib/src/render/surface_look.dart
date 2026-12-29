@@ -552,6 +552,7 @@ final class BakedSceneLight {
     this.skinShade = 0.35,
     this.skinLevels = 2,
     this.skinTint = 0,
+    this.faceShade = 0,
     this.cells = 16,
     this.lampCells = 0,
     this.lampStep = 0,
@@ -634,6 +635,10 @@ final class BakedSceneLight {
   /// that shadow and 0 for a smooth one, and the share by which the hues of
   /// the sun and of the sky tint the light of its rig.
   final double skinShade, skinLevels, skinTint;
+
+  /// The factor of the light of the sky on characters, which their rig does not
+  /// change. With it they can be seen from sides that no shot of the game shows.
+  final double faceShade;
 
   /// The cells of the blocky shadows per unit of length, 0 for smooth edges.
   final double cells;

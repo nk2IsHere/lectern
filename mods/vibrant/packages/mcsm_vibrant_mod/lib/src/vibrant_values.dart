@@ -72,6 +72,9 @@ class VibrantValues {
   List<double> relitBlocksTint = const [1, 1, 1];
   double relitMost = 1, relitLeaves = 2.5, relitTint = 0;
 
+  /// The factor of the sky's light on characters in a scene with baked light.
+  double relitFaceShade = 0;
+
   /// The least light of a place in the baked map as a share of the open shade.
   double relitUnlit = 0;
 
@@ -224,6 +227,8 @@ class VibrantValues {
         relitLeaves = number().clamp(0.01, 100);
       case 'relight.unlit':
         relitUnlit = number().clamp(0, 0.99);
+      case 'relight.faces_shade':
+        relitFaceShade = number().clamp(0, 10);
       case 'relight.faces_tint':
         relitTint = number().clamp(0, 1);
       case 'relight.warmth':

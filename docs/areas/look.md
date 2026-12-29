@@ -829,7 +829,8 @@ they never need. Every other set draws with the form 0.
   screen shows another thing where a sleeve or teeth hide the middle. The pass reads the maps for the characters and the
   sets with the shipped light alone (`readsOcclusion`), and its filters end early everywhere else. The shadow of a
   character on itself has the levels and the share of `shadow.skin_levels` and `shadow.skin`, as in S2, that of a tree or
-  a house is whole. `relight.faces` is the share of the sun on them and
+  a house is whole. `relight.faces_shade` is the factor of the sky's light on them, 0 as a rule. A free fight shows them
+  from sides for which the game placed no light. `relight.faces` is the share of the sun on them and
   `relight.faces_tint` turns the rig's light to the sun's hue on its side and to the sky's on the other.
 - **Metals** show the brightest light around them as white light. Gold in a hall would else be brown. The original gives
   its blocks of metal and gems a small texture of a room (`env_environmentMap*`), whose few texels cover a block with

@@ -637,9 +637,17 @@ const lookFields = <LookField>[
     use: _live,
   ),
   NumberField(
-    'relight.faces',
+    'relight.faces_shade',
     'Light in the Shade',
     'The light on characters that no lamp and no sun reaches.',
+    use: _baked,
+    most: 5,
+    standard: 0,
+  ),
+  NumberField(
+    'relight.faces',
+    'Sun on Characters',
+    'The share of the sunlight on characters.',
     use: _baked,
     most: 1,
     standard: 0,

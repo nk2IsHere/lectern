@@ -54,6 +54,9 @@ uniform Sunlit {
   // the ambient occlusion. In w the whole part is the pixels of the view to a
   // side of one of its own and the fraction a tenth of the power on characters
   vec4 thrown;
+  // x the factor of the light of the sky on characters, whatever their rig
+  // gives them. The rest is free
+  vec4 person;
 }
 sunlit;
 
