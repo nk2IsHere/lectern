@@ -183,13 +183,13 @@ final class TiredValues {
 final class StaminaValues {
   StaminaValues(ValueMap v)
     : most = v.number('most', 100),
-      swing = v.number('swing', 12),
-      weak = v.number('weak', 8),
-      sprint = v.number('sprint', 8),
-      jump = v.number('jump', 6),
+      swing = v.number('swing', 7),
+      weak = v.number('weak', 10),
+      sprint = v.number('sprint', 4),
+      jump = v.number('jump', 3),
       block = v.number('block', 10),
       draw = v.number('draw', 10),
-      wait = v.number('wait', 0.8),
+      wait = v.number('wait', 0.35),
       back = v.number('back', 40),
       again = v.number('again', 25) {
     v.check();

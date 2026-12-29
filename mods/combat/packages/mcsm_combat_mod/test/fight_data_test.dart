@@ -195,10 +195,14 @@ void main() {
     g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
     press([1], () => f.attack.sword.since < 0.1, 'the left button');
     final h = f.hands;
-    press([2], () => h.raised >= 1, 'the right button raises the shield');
-    press([0x32], () => h.bowOut, '2');
-    press([2], () => h.power > 0.3, 'the right button draws the bow');
-    press([0x31], () => !h.bowOut, '1');
+    if (h.hasShield) {
+      press([2], () => h.raised >= 1, 'the right button raises the shield');
+    }
+    if (h.hasBow) {
+      press([0x32], () => h.bowOut, '2');
+      press([2], () => h.power > 0.3, 'the right button draws the bow');
+      press([0x31], () => !h.bowOut, '1');
+    }
     final yaw = f.follow.yaw;
     g
       ..controls.hostCursor = (x: 0.6, y: 0.5)

@@ -21,7 +21,7 @@ const fightScreenName = 'fight';
 /// | `player` | `hearts` that are left, the `most` that there can be, `lost`, the age of the last loss, the share `stamina` that is left, `spent`, the share up to which the bar shows the last use, `tired` and `beat`, the age of that |
 /// | `aim` | `ready`, the share of the cooldown, `near`, whether an enemy is in the reach, and `hit`, the age of the last hit |
 /// | `hand` | `slot`, 0 for the sword and 1 for the bow, `shield` and `bow`, whether the player has them, `up`, the share by which the shield is up, and `draw`, the power of the draw |
-/// | `signs` | `strength` of the signs of an attack, 0 to 1 |
+/// | `signs` | `strength` of the signs of an attack, 0 to 2 |
 /// | `draw1` and `draw2` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
