@@ -74,6 +74,9 @@ Values are those of Minecraft's Java Edition. A block is a metre.
 | Critical hit | 1.5 times the harm to one enemy, while falling, from 85 % of the cooldown on and not in a sprint |
 | Sweep | On the ground, without a sprint and with a full cooldown the swing hits everyone within the reach and 130 degrees before Jesse: full harm for the first three, half for more, a push for all |
 | Weight of a hit | The impact is louder than the swish, and heavier for a critical and a last hit. Jesse's swing and the enemy hold still for 0.05 to 0.07 s, 0.1 s for the heavy ones |
+| Direction of a swing | The direction that is held, also to the side and behind. Without one, the look |
+| Dodge | A quick step of 2.2 m in the direction that is held, 0.2 s without harm, 12 stamina. In the last moment it opens the enemy for 0.6 s |
+| Parry | A guard raised at most 0.2 s before the blow opens the enemy for 1.2 s and sends an arrow back. Without a shield the sword parries and holds nothing else |
 | Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
 | After a hit | Half a second without harm, for both sides |
 | Shield | Raised after 0.25 s, stops everything from the front half. Slow steps while it is up. An axe takes it away for 5 s |
@@ -91,8 +94,9 @@ attack at once and the pause between their attacks.
 
 - **Aim.** The camera's middle is the aim. The way of the blade decides who is hit, against bodies made 0.3 m wider. The
   aim helps: Jesse turns up to 25 degrees more and steps up to 0.9 m to the enemy near the middle. A gamepad gets a light
-  pull toward it. The attacks of the enemies follow the same rule, so a step aside avoids them. No lock is needed. Q (the right stick pressed) locks one for those who
-  want it.
+  pull toward it. The attacks of the enemies follow the same rule, so a step aside avoids them. No lock is needed. The camera turns softly
+  by a part of the way to the enemy of the swing. The player's hand always wins, and the option Camera Help sets how
+  much it does (off, light, strong).
 - **Legs and trunk.** The legs go where the keys point and the trunk where the player looks. Up to 60 degrees to the side
   the hips turn and the spine turns back. Beyond that Jesse walks backwards. So four clips are enough for all directions.
 - **Layers.** Swing, shield, bow and hurt play on the upper body over the walk. This uses the mixer's bone groups.
@@ -107,9 +111,9 @@ attack at once and the pause between their attacks.
 | Attack | left button | right trigger |
 | Shield, or draw the bow | right button | left trigger |
 | Jump | Space | A |
-| Sprint, sneak | Shift or W twice, C | left stick pressed, B |
-| Sword, bow | 1, 2 or wheel | bumpers |
-| Lock | Q | right stick pressed |
+| Sprint | Shift | left stick pressed |
+| Sword, bow | 1, 2 | bumpers |
+| Dodge | C | B |
 | Pause | Escape | Start |
 
 Space pauses the game today. It jumps while a fight runs. The keys are rows on the Controls page.
@@ -136,9 +140,11 @@ It keeps Jesse at the left third and the aim at the middle. Each value moves smo
 The game's scripts keep their attacks, their clips and their deaths. The mod takes over their steps.
 
 - **Way.** They go around obstacles and each other. The field of the walk boxes holds the distance to Jesse.
-- **Turns.** Two enemies attack at the same time on Normal (one, two and three by the setting). The others circle at 3 to
-  5 m and come when a turn is free.
-- **Warning.** Each attack shows itself for 0.4 s or more before it hits.
+- **Turns.** As in Ocarina of Time, two enemies attack for real on Normal (one, two and three by the setting). The turn
+  goes to the one that the player has before the camera, so nobody there is ignored. The others pretend: they circle at
+  2.5 to 4 m, lean in, begin a blow and break it off, and groan. No pretended blow reaches Jesse or gives a sign.
+- **Look.** Every enemy looks at the one that it fights, at all times, and steps whenever it moves or turns.
+- **Warning.** Each attack shows itself for 0.45 s or more before it hits, so that it can be dodged and parried.
 - **Pressure.** The first attack comes within 2 s. A full hit stops an enemy for 0.35 s and not twice within 2 s, so
   nobody is held by hits. They attack when Jesse turns away or swings at another one.
 - **Zombies** press on. **Strays and skeletons** keep 6 to 12 m away, step aside and shoot with a visible draw. **Spiders**
