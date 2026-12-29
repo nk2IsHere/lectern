@@ -105,10 +105,10 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
         was.timeAt(k - 1) >= cut - _switch &&
         _leaps(c, k, length);
     if (!fades && !leaps && !_switches(c, k)) continue;
-    final goesOn =
+    final cyclic =
         was.valueAt(k) is Trs &&
         cycles.any((at) => (at - t).abs() <= _together);
-    if (cut == null || goesOn) {
+    if (cut == null || cyclic) {
       stay.add(t);
       continue;
     }
@@ -135,9 +135,21 @@ bool _cycles(double from, double to) => (from - to).abs() > 1 - _cycle * 2;
     }
     keys ??= [...was.keys];
     final last = keys[k];
+    // A way that starts there keeps its time, and the value waits for it. A
+    // clip's clock starts at once, as a clip that stands still is seen.
+    final goesOn =
+        c.name != _clock &&
+        last.tangent != 1 &&
+        k + 1 < was.length &&
+        !_same(was.valueAt(k), was.valueAt(k + 1));
     keys.replaceRange(first, k + 1, [
-      if (first > 0 && was.tangentAt(first - 1) != 1) Key(cut, before!, 1),
-      Key(cut, last.value, last.tangent),
+      // A track without a key before has the value of its first one until then.
+      if (first == 0 || was.tangentAt(first - 1) != 1) Key(cut, before!, 1),
+      if (goesOn)
+        Key(cut, last.value, 1)
+      else
+        Key(cut, last.value, last.tangent),
+      if (goesOn) last,
     ]);
     moved++;
     k = first;
