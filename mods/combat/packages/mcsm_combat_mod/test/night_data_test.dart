@@ -199,6 +199,63 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('Reuben stays at the tree and goes out of the way of the zombies', () {
+    final g = night('cs_combatBegins'), reg = gameSnapRegistry();
+    until(g, () => fightOf(g) != null, 30, 'the first fight');
+    GameAgent pig() => g.scenes.findAgent('Reuben')!;
+    final first = fightOf(g)!.beside.single;
+    expect((first.x, first.z), (207.9, 5.9));
+    expect(pig().hidden, isFalse);
+    // The scene of the first hit has him at its own place.
+    until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
+    for (var i = 0; i < 60; i++) {
+      play(g);
+    }
+    expect(pig().world.$1.x, lessThan(200));
+    bool second() =>
+        fightOf(g)?.values.place.stage.chore.contains('SecondWave') ?? false;
+    until(g, second, 60, 'the second fight');
+    final f = fightOf(g)!, b = f.beside.single;
+    for (var i = 0; i < 60; i++) {
+      g.tick(1 / 60);
+    }
+    expect((b.x, b.z), (207.9, 5.9));
+    double off(Foe o) {
+      final q = pig().world.$2.rotate(const Vec(0, 0, 1));
+      final to = math.atan2(o.x - b.x, o.z - b.z);
+      return wrapAngle(math.atan2(q.x, q.z) - to).abs();
+    }
+
+    Foe nearest() => f.foes.where((o) => o.alive).reduce((p, q) {
+      double way(Foe o) =>
+          math.pow(o.x - b.x, 2) + math.pow(o.z - b.z, 2) + 0.0;
+      return way(p) <= way(q) ? p : q;
+    });
+    expect(off(nearest()), lessThan(0.6));
+    // One that comes near him.
+    final one = nearest()..feet.place(206.1, f.y, 5.0);
+    g.tick(1 / 60);
+    expect(b.near, lessThan(2.2));
+    final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
+    var most = 0.0;
+    for (var i = 0; i < 90; i++) {
+      one.stagger = fightOf(
+        c,
+      )!.enemies.of(c.scenes.findAgent(one.agent.name))!.stagger = 1;
+      g.tick(1 / 60);
+      c.tick(1 / 60);
+      final d = fightOf(c)!.beside.single;
+      expect((d.x, d.z, d.body.yaw), (b.x, b.z, b.body.yaw));
+      most = math.max(most, b.near);
+    }
+    expect(most, greaterThan(2.9));
+    expect(f.values.place.limits.holds(b.x, b.z), isTrue);
+    expect(f.foes.any((o) => identical(o.agent, pig())), isFalse);
+    until(g, () => fightOf(g) == null, 60, 'the end of the fight');
+    expect(pig().world.$1.x, lessThan(202));
+    expect(errors, isEmpty);
+  }, skip: skip);
+
   test('the episode has each sound of the fight', () {
     final g = night('cs_combatBegins');
     until(g, () => fightOf(g) != null, 30, 'the first fight');
@@ -210,6 +267,7 @@ void main() {
       for (final p in [
         ...k.swish, ...k.hit, ...k.critical, ...k.last, ...zombie.struck, //
         ...zombie.pretend.voices, ...v.sword.sweep.sound,
+        ...v.beside.single.voices, ...v.beside.single.scared,
         for (final b in k.blade.values) ...b,
       ])
         for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,

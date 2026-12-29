@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
+import 'beside.dart' show BesideValues;
 import 'dodge_values.dart';
 import 'effects.dart';
 import 'guests.dart' show GuestValues;
@@ -385,6 +386,7 @@ final class FightValues {
         for (final k in v.part('enemies').keys)
           k: FoeValues(v.part('enemies').part(k)),
       },
+      beside = [for (final b in v.list('beside')) BesideValues(b)],
       guests = [
         for (final k in v.part('guests').keys)
           GuestValues(k, v.part('guests').part(k)),
@@ -444,6 +446,9 @@ final class FightValues {
 
   /// The kinds of enemies by the function of the game that starts them.
   final Map<String, FoeValues> foes;
+
+  /// The characters who stay beside the fight.
+  final List<BesideValues> beside;
 
   /// The enemies of other kinds that come now and then.
   final List<GuestValues> guests;

@@ -31,7 +31,7 @@ final class Arrivals {
   /// far away in the view, and then any.
   bool find() {
     final f = fight, c = f.follow, ground = f.ground, x = f.x, z = f.z;
-    final dice = f.eyes.dice, late = f.waves.waited;
+    final dice = f.eyes.dice, late = f.enemies.waves.waited;
     final come = f.values.place.come;
     for (var i = 0; i < 6; i++) {
       final double px, pz;

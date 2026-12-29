@@ -105,8 +105,6 @@ final class Veils {
       ..f64(b.shown);
   });
 
-  void snapRead(SnapReader r) => r.listInto(
-    _bodies,
-    () => _Body(r.ref<GameAgent>())..shown = r.f64(),
-  );
+  void snapRead(SnapReader r) =>
+      r.listInto(_bodies, () => _Body(r.ref<GameAgent>())..shown = r.f64());
 }

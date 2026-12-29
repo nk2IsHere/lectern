@@ -56,12 +56,9 @@ final class Stage {
   }
 
   // alloc-cold: once per fight
-  void begin(
-    GameSession s,
-    GameAgent player,
-    GameAgent view,
-    GameAgent carrier,
-  ) {
+  /// Shows the scene for the camera [view], without the agents [own] of the
+  /// fight in the chore of the place.
+  void begin(GameSession s, GameAgent view, List<String> own) {
     final k = values.stage;
     if (k.chore.isNotEmpty) {
       const nobody = '__skip';
@@ -69,19 +66,15 @@ final class Stage {
           s.playChore(
               k.chore,
               priority: 9800,
-              remap: {
-                player.name: nobody,
-                view.name: nobody,
-                carrier.name: nobody,
-              },
+              remap: {for (final n in own) n: nobody},
             )
             ?..timeScale = 0
             ..time = k.at;
     }
-    final own = s.runtime.agentTransientSet(view.name, entry: view.data)
+    final set = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..setLocal(_free, 'float', 1.0);
-    if (sharp) own.setLocal(_blur, 'bool', false);
-    for (final a in player.scene.agents) {
+    if (sharp) set.setLocal(_blur, 'bool', false);
+    for (final a in view.scene.agents) {
       if (!values.hides.any(a.nameLower.startsWith)) continue;
       _away.add(a);
       _shown.add(false);

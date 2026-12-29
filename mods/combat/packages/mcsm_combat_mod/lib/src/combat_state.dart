@@ -132,7 +132,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// The idles under the bodies of the fight, from the first fight on.
   late final _idles = Idles(session, (agent) {
     final f = fight;
-    return f != null && (agent == f.player.name || f.hasFoe(agent));
+    return f != null && (agent == f.player.name || f.enemies.has(agent));
   });
 
   /// The player's options and the name of the fight that runs.
@@ -332,10 +332,10 @@ final class CombatState extends GameExtensionState implements FightTells {
       final a = ctx.toAgent(L.arg(1)), f = fight;
       var joined = false;
       if (a != null && f != null && !identical(a, f.player)) {
-        f.leave(ctx.session, a);
+        f.enemies.leave(ctx.session, a);
         final kind = ctx.session.propsOf(a).get(f.values.names.kind)?.value;
         if (L.arg(2) == true && kind is String) {
-          joined = f.join(
+          joined = f.enemies.join(
             ctx.session,
             a,
             kind,
@@ -371,22 +371,22 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // Whether the arrows of an enemy are the mod's. It lets one fly then.
     fn('Shoots', (L) {
-      final f = fight, by = f?.foeOf(ctx.toAgent(L.arg(1)));
+      final f = fight, by = f?.enemies.of(ctx.toAgent(L.arg(1)));
       final own = by != null && f!.hands.arrows.all.isNotEmpty;
-      if (own) f.shoots(by);
+      if (own) f.enemies.shoots(by);
       L.push(own);
       return 1;
     });
     // Whether the story has to wait with the death of an enemy.
     fn('Holds', (L) {
-      final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
-      L.push(f != null && fight!.holds(ctx.session, f));
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      L.push(f != null && fight!.enemies.holds(ctx.session, f));
       return 1;
     });
     // The attack of an enemy plays by a controller. Its legs go on with their
     // steps.
     fn('Attacks', (L) {
-      final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
       if (f == null) return 0;
       final c = ctx.toController(L.arg(2));
       f.attackBegan(c, fight!.eyes);
@@ -396,7 +396,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     // The clip of a hit plays by a controller for some seconds, on the upper
     // body alone with the last argument.
     fn('Flinch', (L) {
-      final f = fight?.foeOf(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
       final c = ctx.toController(L.arg(2));
       if (f == null || c == null) return 0;
       c.ownSoundVolume = fight!.values.impact.hurt;
@@ -411,7 +411,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // The factor of the harm of an enemy's blow to the player.
     fn('Harm', (L) {
-      final f = fight, by = f?.foeOf(ctx.toAgent(L.arg(1)));
+      final f = fight, by = f?.enemies.of(ctx.toAgent(L.arg(1)));
       final part = by?.fuse?.part ?? 1.0;
       L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0) * part);
       return 1;

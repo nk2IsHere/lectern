@@ -84,18 +84,16 @@ return function(game)
     end
   end)
 
-  -- The game holds the frame at each death and at each new enemy, which hides a cut of its own camera. A camera that the
-  -- player turns would stand still with it.
+  -- The game holds the frame at each death, with its smoke and at each new enemy, which hides a cut of its own camera. A
+  -- camera that the player turns would stand still with it. This is the time until which the frame goes on.
   local flows = -1
-  -- Half a second after a death the game looks at the next enemy and holds one frame for it. In a fight with a goal no
-  -- scene needs that before the goal is reached.
-  local over = false
-  local goesOn = guard(function(frames)
-    return flows == GetTotalTime() or mine and frames == 1 and not over and FreeCombat.Goal() > 0
+  local kSmoke = 0.7
+  local goesOn = guard(function()
+    return GetTotalTime() <= flows
   end)
   local hold = RenderDelay
   _G.RenderDelay = function(...)
-    if not goesOn(...) then
+    if not goesOn() then
       return hold(...)
     end
   end
@@ -141,7 +139,7 @@ return function(game)
     if not FreeCombat.Begin(player, options(), rail, starts) then
       return false
     end
-    mine, over = player, false
+    mine = player
     player.mProps[kWalkAnimator] = false
     SceneHide(kReticle, true)
     InputMapperActivate(kInputMap, true)
@@ -227,7 +225,7 @@ return function(game)
           local enemy = AgentFind(name)
           join(enemy, true)
           if enemy.freeCombatMore then
-            flows = GetTotalTime()
+            flows = math.max(flows, GetTotalTime())
           end
           -- The game's own creeper goes off by a thread of its own.
           if kind == kCreeper and enemy.freeCombat then
@@ -275,7 +273,7 @@ return function(game)
     end
     local dialog = props[kDeathDialog]
     props[kDeathDialog] = ""
-    flows = GetTotalTime()
+    flows = GetTotalTime() + kSmoke
     Combat_DoDeath(enemy)
     props[kDeathDialog] = dialog
     enemy.freeCombatDied = GetTotalTime()
@@ -370,7 +368,6 @@ return function(game)
     AgentFacePos(enemy, AgentGetWorldPos(mine))
     enemy.mProps[kHealth] = health > 0 and health or 3
     AgentHide(enemy, false)
-    flows = GetTotalTime()
     enemy.mProps[kEnemyEnabled] = true
   end))
   leave = guard(function()
@@ -418,7 +415,6 @@ return function(game)
       return
     end
     player.mProps["Combat Player - Active Target"] = ""
-    over = true
     ThreadStart(function()
       for _ = 1, passes do
         flows = GetTotalTime()

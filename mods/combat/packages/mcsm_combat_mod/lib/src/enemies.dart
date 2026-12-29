@@ -1,0 +1,309 @@
+// The enemies of a fight. They come into it and leave it, and in each frame they
+// get their turns, their places in the crowd and their blows from here.
+import 'dart:math' as math;
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'arrivals.dart';
+import 'bomb.dart';
+import 'dice.dart';
+import 'director.dart';
+import 'fight.dart';
+import 'foe.dart';
+import 'ground.dart';
+import 'guests.dart';
+import 'pretend.dart' show Act;
+import 'waves.dart';
+
+final _health = symbolOfLua('Health - Current');
+final _size = symbolOfLua('Render Global Scale');
+
+/// The enemies of [fight].
+final class Enemies {
+  Enemies(this.fight, int seed) : view = FoeView(OpenGround(), Dice(seed)) {
+    final k = fight.setting;
+    view
+      ..foes = all
+      ..pause = k.pause
+      ..windup = k.windup;
+  }
+  final Fight fight;
+  final all = <Foe>[];
+
+  /// The fight as the enemies see it.
+  final FoeView view;
+
+  late final waves = Waves(
+    fight.values.more[fight.name] ?? const [],
+    fight.setting.more,
+    most: fight.values.place.most,
+  );
+  late final guests = Guests(fight.values.guests, fight.setting.more);
+  late final _arrivals = Arrivals(fight);
+  late final director = Director(fight);
+
+  // alloc-cold: once per enemy and fight
+  /// Adds the enemy [a] of the kind [kind], whose attacks a hit can stop with
+  /// [canStop]. False for a kind without values.
+  bool join(
+    GameSession s,
+    GameAgent a,
+    String kind, {
+    bool canStop = true,
+    bool added = false,
+  }) {
+    final f = fight, v = f.values.foes[kind], place = f.values.place;
+    if (v == null) return false;
+    all.removeWhere((o) => identical(o.agent, a));
+    final own = f.starts && !added ? place.at[a.name.toLowerCase()] : null;
+    if (own case [final px, final pz]) {
+      final half = libm.atan2(f.x - px, f.z - pz) / 2;
+      a.placeWorld(px, f.y, pz, 0, libm.sin(half), 0, libm.cos(half));
+    }
+    all.add(Foe(a, v, canStop: canStop, added: added)..begin(s, view));
+    f.veils.take(a);
+    return true;
+  }
+
+  // alloc-cold: once per enemy and fight
+  /// Takes the enemy [a] out. A dead one still falls to the ground.
+  void leave(GameSession s, GameAgent a) {
+    for (final o in all) {
+      if (!identical(o.agent, a)) continue;
+      o.look(s, fight.values.names);
+      if (o.died) fight.stage.dead++;
+      if (o.dying < 0) o.end();
+    }
+    _forget();
+  }
+
+  // alloc-cold: once per enemy and fight
+  void _forget() => all.removeWhere((o) => !o.alive && o.dying < 0);
+
+  // alloc-cold: once per fight
+  void end() {
+    for (final o in all) {
+      o.end();
+    }
+    all.clear();
+  }
+
+  // alloc-cold: once per restore
+  void restored(GameSession s) {
+    for (final o in all) {
+      o.restored(s);
+    }
+  }
+
+  /// The enemy [a], or null.
+  Foe? of(GameAgent? a) {
+    for (var i = 0; i < all.length; i++) {
+      if (identical(all[i].agent, a)) return all[i];
+    }
+    return null;
+  }
+
+  /// Whether the agent [name] is an enemy of the fight.
+  bool has(String name) {
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].agent.name == name) return true;
+    }
+    return false;
+  }
+
+  /// Whether an agent fights as an enemy, as a kept function.
+  late final bool Function(GameAgent a) fights = _isOne;
+  bool _isOne(GameAgent a) => of(a) != null;
+
+  /// Reads which of them live, and counts the dead.
+  void look(GameSession s) {
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i]..look(s, fight.values.names);
+      if (o.died) fight.stage.dead++;
+    }
+  }
+
+  /// Goes on by [dt] seconds, after the player has moved.
+  void update(GameSession s, double dt) {
+    final f = fight;
+    view
+      ..x = f.x
+      ..y = f.y
+      ..z = f.z
+      ..look = f.gait.trunk
+      ..busyWith = f.attack.busyWith
+      ..sinceAttack += dt
+      ..sinceShot += dt;
+    f.ground.lead(f.x, f.y, f.z);
+    _around(dt);
+    _wave(dt);
+    director.update(dt);
+    var fell = false;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!o.alive) {
+        if (o.dying < 0) continue;
+        o.fall(dt, view, s);
+        if (o.dying < 0) fell = true;
+        continue;
+      }
+      if (o.pretence.begins) _pretends(o);
+      o
+        ..update(dt, view)
+        ..write();
+      if (o.begins) f.tells.attacks(o);
+      if (o.fuse case final u?) _burns(s, o, u);
+      if (o.reaches) _reached(o);
+    }
+    if (fell) _forget();
+  }
+
+  void _around(double dt) {
+    final f = fight, k = f.values.place.limits, x = f.x, z = f.z;
+    if (k.isEmpty) return view.arc.update(dt, all, x, z);
+    final dx = x - k.middle.$1, dz = z - k.middle.$2;
+    view.arc.update(
+      dt,
+      all,
+      x,
+      z,
+      out: libm.atan2(dx, dz),
+      far: math.sqrt(dx * dx + dz * dz),
+    );
+  }
+
+  /// Shows the fuse [u] of the bomb [o] and lets it go off.
+  void _burns(GameSession s, Foe o, Fuse u) {
+    if (u.lit) {
+      u.lit = false;
+      fight.tells.lights(o);
+      fight.impact.says(o.values.bomb.hiss, math.max(0.4, 1 - o.away / 20));
+    }
+    final a = o.agent, size = u.size;
+    if (size != 1 || u.isOver) {
+      // alloc: the frames in which a fuse burns
+      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
+      u.isOver ? p.remove(_size) : p.setLocal(_size, 'float', size);
+    }
+    if (u.bursts) burst(fight, o);
+  }
+
+  // alloc-cold: once per act
+  /// The enemy [o] begins to pretend something that one sees or hears.
+  void _pretends(Foe o) {
+    final p = o.pretence..begins = false;
+    if (p.act == Act.feint) return fight.tells.feints(o);
+    fight.impact.says(p.values.voices, math.max(0.15, 1 - o.away / 12));
+  }
+
+  /// The blow of [o] got to the player or to the guard.
+  void _reached(Foe o) {
+    final f = fight, hands = f.hands;
+    if (f.dodge.isSafe) return;
+    final dx = o.x - f.x, dz = o.z - f.z;
+    if (f.parry.stops(dx, dz)) return f.parry.meets(o, -dx, -dz);
+    hands.stops(dx, dz) ? hands.block(o, -dx, -dz) : f.tells.reached(o);
+  }
+
+  /// The enemy [o] lets an arrow fly from its bow.
+  void shoots(Foe o) {
+    final f = fight, k = f.values.arrows, arrows = f.hands.arrows;
+    final to = o.gait.trunk;
+    final ax = o.x + libm.sin(to) * 0.5, az = o.z + libm.cos(to) * 0.5;
+    final ay = o.y + 1.35, dx = f.x - ax, dz = f.z - az;
+    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final off = view.dice.between(-k.spread, k.spread);
+    final sn = libm.sin(off), cs = libm.cos(off), v = k.speed / flat;
+    arrows.shoot(
+      ax,
+      ay,
+      az,
+      (dx * cs + dz * sn) * v,
+      arrows.risesTo(flat, f.y + 1.15 - ay, k.speed),
+      (dz * cs - dx * sn) * v,
+      from: o,
+    );
+  }
+
+  /// The seconds since the last enemy died, while the story waits for it.
+  double _clear = -1;
+
+  /// Whether the story has to wait with the death of [o], its last enemy, for
+  /// those who came beside its own.
+  bool holds(GameSession s, Foe o) {
+    if (o.added) return false;
+    var others = waves.open;
+    for (var i = 0; i < all.length; i++) {
+      final e = all[i];
+      // One swing can kill two in the same frame.
+      final left = s.propsOf(e.agent).get(_health)?.value;
+      if (identical(e, o) || left is num && left <= 0) continue;
+      if (!e.added) return false;
+      others = true;
+    }
+    if (others) _clear = 0;
+    return others;
+  }
+
+  /// Lets the enemies of the next wave come.
+  void _wave(double dt) {
+    final f = fight, tells = f.tells;
+    if (f.stage.isOver) return;
+    var alive = 0;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].alive) alive++;
+    }
+    final guest = guests.update(dt, all, f.values.foes);
+    if (guest != null && _arrivals.find()) {
+      guests.came(guest);
+      final at = _arrivals.at;
+      tells.comes(guest.kind, at[0], at[1], at[2], health: guest.health);
+    }
+    final kind = waves.update(dt, alive);
+    f.stage.counts(dt, some: alive > 0 || waves.open);
+    if (kind != null && _arrivals.find()) {
+      waves.came(view.dice.between(0.3, 0.8));
+      final at = _arrivals.at;
+      tells.comes(kind, at[0], at[1], at[2]);
+      return;
+    }
+    if (_clear < 0) return;
+    _clear = alive > 0 || waves.open ? 0 : _clear + dt;
+    if (_clear < 1.2) return;
+    _clear = -1;
+    tells.cleared();
+  }
+
+  void snapWrite(SnapWriter w) {
+    final kinds = fight.values.foes;
+    w
+      ..doubles([view.sinceAttack, view.sinceShot, _clear])
+      ..list(all, (o) {
+        w.str(kinds.keys.firstWhere((k) => kinds[k] == o.values));
+        o.snapWrite(w);
+      });
+    view.crowd.snapWrite(w);
+    view.arc.snapWrite(w);
+    view.dice.snapWrite(w);
+    director.snapWrite(w);
+    waves.snapWrite(w);
+    guests.snapWrite(w);
+  }
+
+  void snapRead(SnapReader r) {
+    final d = r.doubles();
+    view
+      ..sinceAttack = d[0]
+      ..sinceShot = d[1];
+    _clear = d[2];
+    r.listInto(all, () => Foe.snapMake(r, fight.values.foes[r.str()]!));
+    view.crowd.snapRead(r);
+    view.arc.snapRead(r);
+    view.dice.snapRead(r);
+    director.snapRead(r);
+    waves.snapRead(r);
+    guests.snapRead(r);
+  }
+}

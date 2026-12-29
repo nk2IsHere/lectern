@@ -11,21 +11,18 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'arrivals.dart';
 import 'attack.dart';
+import 'beside.dart';
 import 'body.dart';
-import 'bomb.dart';
 import 'controls.dart';
-import 'dice.dart';
-import 'director.dart';
 import 'dodge.dart';
 import 'effects.dart';
+import 'enemies.dart';
 import 'feet.dart';
 import 'fight_camera.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'ground.dart';
-import 'guests.dart';
 import 'hands.dart';
 import 'hints.dart';
 import 'impact.dart';
@@ -35,7 +32,6 @@ import 'names.dart';
 import 'options.dart';
 import 'parry.dart';
 import 'part_chores.dart';
-import 'pretend.dart' show Act;
 import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
@@ -43,11 +39,9 @@ import 'stamina.dart';
 import 'values.dart';
 import 'values_fight.dart';
 import 'veil.dart';
-import 'waves.dart';
 
 final _health = symbolOfLua('Health - Current');
 final _colour = symbolOfLua('Render Diffuse Color');
-final _size = symbolOfLua('Render Global Scale');
 
 /// What a fight tells the game's scripts.
 abstract interface class FightTells {
@@ -107,7 +101,6 @@ final class Fight {
          values.place.goal.dead[options.difficulty] ?? 0,
          sharp: values.camera.sharp,
        ),
-       eyes = FoeView(OpenGround(), Dice(seed)),
        gait = Gait(values.steps),
        stamina = Stamina(values.stamina) {
     camera = FightCamera(this, view);
@@ -126,10 +119,6 @@ final class Fight {
       ],
     );
     controls.taps = options.taps;
-    eyes
-      ..foes = foes
-      ..pause = setting.pause
-      ..windup = setting.windup;
   }
 
   final FightValues values;
@@ -142,19 +131,14 @@ final class Fight {
   /// The dialog that the game runs as the player loses the fight, by which the
   /// values know it.
   final String name;
-  late final waves = Waves(
-    values.more[name] ?? const [],
-    setting.more,
-    most: values.place.most,
-  );
-
-  late final guests = Guests(values.guests, setting.more);
 
   /// The values of the player's setting.
   final DifficultyValues setting;
 
-  /// The fight as the enemies see it.
-  final FoeView eyes;
+  /// The enemies, and the fight as they see it.
+  late final enemies = Enemies(this, _seed);
+  List<Foe> get foes => enemies.all;
+  FoeView get eyes => enemies.view;
   final GameAgent player;
 
   late final FightCamera camera;
@@ -167,9 +151,12 @@ final class Fight {
   final Gait gait;
   final Stamina stamina;
   late final attack = Attack(this);
-  late final _arrivals = Arrivals(this);
-  late final director = Director(this);
   late final impact = Impact(this, _seed);
+
+  /// Those who are with the player and do not fight.
+  late final beside = [
+    for (final (i, b) in values.beside.indexed) Beside(this, b, _seed + i + 1),
+  ];
   late final jump = Jump(values.jump);
   late final hands = Hands(this);
   late final dodge = Dodge(this);
@@ -179,7 +166,6 @@ final class Fight {
   /// The critical hits so far and the place of the last one.
   int criticals = 0;
   double critX = 0, critY = 0, critZ = 0;
-  final foes = <Foe>[];
   late final BodyLayers body;
   final controls = FightControls();
   final veils = Veils();
@@ -292,10 +278,19 @@ final class Fight {
       s.log('Free Combat: the game has no clip $m');
     }
     hands.start(s);
-    stage.begin(s, player, view, camera.carrier);
+    // The chore of the place leaves out all that the fight moves.
+    stage.begin(s, view, [
+      player.name,
+      view.name,
+      camera.carrier.name,
+      for (final b in beside) b.values.agent,
+    ]);
     veils.begin(player);
     effects.begin(s, player);
     eyes.crowd.begin(player);
+    for (final b in beside) {
+      b.begin(s);
+    }
     _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     final had = _number(s, _health, 0);
@@ -365,10 +360,10 @@ final class Fight {
     hands.end(s);
     sinceHurt = 99;
     _redden(s);
-    for (final f in foes) {
-      f.end();
+    enemies.end();
+    for (final b in beside) {
+      b.end(s);
     }
-    foes.clear();
     controls.travel.release(s);
     veils.end(s);
     stage.end(s, view);
@@ -393,11 +388,7 @@ final class Fight {
     if (controls.dodge) dodge.press();
     dodge.update(dt);
     openings.update(dt);
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      f.look(s, _names);
-      if (f.died) stage.dead++;
-    }
+    enemies.look(s);
     if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
       tells.cleared();
     }
@@ -409,7 +400,7 @@ final class Fight {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
-    eyes.crowd.look(y, _fights);
+    eyes.crowd.look(y, enemies.fights);
     _walk(s, dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
@@ -431,10 +422,13 @@ final class Fight {
       ..apply();
     _stand();
     hands.pose(s);
-    _enemies(s, dt);
+    enemies.update(s, dt);
+    for (var i = 0; i < beside.length; i++) {
+      beside[i].update(s, dt);
+    }
     hands.arrows.update(dt);
     camera.update(s, dt);
-    veils.update(s, dt, follow.x, follow.z, x, z, _fights);
+    veils.update(s, dt, follow.x, follow.z, x, z, enemies.fights);
     effects.update(s, follow.away);
   }
 
@@ -478,168 +472,13 @@ final class Fight {
       }
     }
     body.restored(s.runtime.engine, player.name, s.animations);
-    for (final f in foes) {
-      f.restored(s);
+    enemies.restored(s);
+    for (final b in beside) {
+      b.restored(s);
     }
     hands.restored(s);
     parts.again(s);
     effects.find(player);
-  }
-
-  // alloc-cold: once per enemy and fight
-  /// Adds the enemy [a] of the kind [kind], whose attacks a hit can stop with
-  /// [canStop]. False for a kind without values.
-  bool join(
-    GameSession s,
-    GameAgent a,
-    String kind, {
-    bool canStop = true,
-    bool added = false,
-  }) {
-    final v = values.foes[kind];
-    if (v == null) return false;
-    foes.removeWhere((f) => identical(f.agent, a));
-    final own = starts && !added ? values.place.at[a.name.toLowerCase()] : null;
-    if (own case [final px, final pz]) {
-      final half = libm.atan2(x - px, z - pz) / 2;
-      a.placeWorld(px, y, pz, 0, libm.sin(half), 0, libm.cos(half));
-    }
-    final f = Foe(a, v, canStop: canStop, added: added);
-    foes.add(f..begin(s, eyes));
-    veils.take(a);
-    return true;
-  }
-
-  // alloc-cold: once per enemy and fight
-  /// Takes the enemy [a] out. A dead one still falls to the ground.
-  void leave(GameSession s, GameAgent a) {
-    for (final f in foes) {
-      if (!identical(f.agent, a)) continue;
-      f.look(s, _names);
-      if (f.died) stage.dead++;
-      if (f.dying < 0) f.end();
-    }
-    _forget();
-  }
-
-  // alloc-cold: once per enemy and fight
-  void _forget() => foes.removeWhere((f) => !f.alive && f.dying < 0);
-
-  /// The enemy [a], or null.
-  Foe? foeOf(GameAgent? a) {
-    for (var i = 0; i < foes.length; i++) {
-      if (identical(foes[i].agent, a)) return foes[i];
-    }
-    return null;
-  }
-
-  /// Whether the agent [name] is an enemy of the fight.
-  bool hasFoe(String name) {
-    for (var i = 0; i < foes.length; i++) {
-      if (foes[i].agent.name == name) return true;
-    }
-    return false;
-  }
-
-  late final bool Function(GameAgent a) _fights = _isFoe;
-  bool _isFoe(GameAgent a) => foeOf(a) != null;
-
-  void _enemies(GameSession s, double dt) {
-    eyes
-      ..x = x
-      ..y = y
-      ..z = z
-      ..look = gait.trunk
-      ..busyWith = attack.busyWith
-      ..sinceAttack += dt
-      ..sinceShot += dt;
-    ground.lead(x, y, z);
-    _around(dt);
-    _wave(dt);
-    director.update(dt);
-    var fell = false;
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      if (!f.alive) {
-        if (f.dying < 0) continue;
-        f.fall(dt, eyes, s);
-        if (f.dying < 0) fell = true;
-        continue;
-      }
-      if (f.pretence.begins) _pretends(f);
-      f
-        ..update(dt, eyes)
-        ..write();
-      if (f.begins) tells.attacks(f);
-      if (f.fuse case final u?) _burns(s, f, u);
-      if (f.reaches) _reached(f);
-    }
-    if (fell) _forget();
-  }
-
-  void _around(double dt) {
-    final k = values.place.limits;
-    if (k.isEmpty) return eyes.arc.update(dt, foes, x, z);
-    final dx = x - k.middle.$1, dz = z - k.middle.$2;
-    eyes.arc.update(
-      dt,
-      foes,
-      x,
-      z,
-      out: libm.atan2(dx, dz),
-      far: math.sqrt(dx * dx + dz * dz),
-    );
-  }
-
-  /// Shows the fuse [u] of the bomb [f] and lets it go off.
-  void _burns(GameSession s, Foe f, Fuse u) {
-    if (u.lit) {
-      u.lit = false;
-      tells.lights(f);
-      impact.says(f.values.bomb.hiss, math.max(0.4, 1 - f.away / 20));
-    }
-    final a = f.agent, size = u.size;
-    if (size != 1 || u.isOver) {
-      // alloc: the frames in which a fuse burns
-      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-      u.isOver ? p.remove(_size) : p.setLocal(_size, 'float', size);
-    }
-    if (u.bursts) burst(this, f);
-  }
-
-  // alloc-cold: once per act
-  /// The enemy [f] begins to pretend something that one sees or hears.
-  void _pretends(Foe f) {
-    final p = f.pretence..begins = false;
-    if (p.act == Act.feint) return tells.feints(f);
-    impact.says(p.values.voices, math.max(0.15, 1 - f.away / 12));
-  }
-
-  /// The blow of [f] got to the player or to the guard.
-  void _reached(Foe f) {
-    if (dodge.isSafe) return;
-    final dx = f.x - x, dz = f.z - z;
-    if (parry.stops(dx, dz)) return parry.meets(f, -dx, -dz);
-    hands.stops(dx, dz) ? hands.block(f, -dx, -dz) : tells.reached(f);
-  }
-
-  /// An enemy lets an arrow fly from its bow.
-  void shoots(Foe f) {
-    final k = values.arrows, to = f.gait.trunk;
-    final ax = f.x + libm.sin(to) * 0.5, az = f.z + libm.cos(to) * 0.5;
-    final ay = f.y + 1.35, dx = x - ax, dz = z - az;
-    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
-    final off = eyes.dice.between(-k.spread, k.spread);
-    final sn = libm.sin(off), cs = libm.cos(off), v = k.speed / flat;
-    hands.arrows.shoot(
-      ax,
-      ay,
-      az,
-      (dx * cs + dz * sn) * v,
-      hands.arrows.risesTo(flat, y + 1.15 - ay, k.speed),
-      (dz * cs - dx * sn) * v,
-      from: f,
-    );
   }
 
   // alloc-cold: once per fight
@@ -661,54 +500,6 @@ final class Fight {
     if (!hands.bowOut) attack.sword.press();
   }
 
-  /// The seconds since the last enemy died, while the story waits for it.
-  double _clear = -1;
-
-  /// Whether the story has to wait with the death of [f], its last enemy, for
-  /// those who came beside its own.
-  bool holds(GameSession s, Foe f) {
-    if (f.added) return false;
-    var others = waves.open;
-    for (var i = 0; i < foes.length; i++) {
-      final o = foes[i];
-      // One swing can kill two in the same frame.
-      final left = s.propsOf(o.agent).get(_health)?.value;
-      if (identical(o, f) || left is num && left <= 0) continue;
-      if (!o.added) return false;
-      others = true;
-    }
-    if (others) _clear = 0;
-    return others;
-  }
-
-  /// Lets the enemies of the next wave come.
-  void _wave(double dt) {
-    if (stage.isOver) return;
-    var alive = 0;
-    for (var i = 0; i < foes.length; i++) {
-      if (foes[i].alive) alive++;
-    }
-    final guest = guests.update(dt, foes, values.foes);
-    if (guest != null && _arrivals.find()) {
-      guests.came(guest);
-      final at = _arrivals.at;
-      tells.comes(guest.kind, at[0], at[1], at[2], health: guest.health);
-    }
-    final kind = waves.update(dt, alive);
-    stage.counts(dt, some: alive > 0 || waves.open);
-    if (kind != null && _arrivals.find()) {
-      waves.came(eyes.dice.between(0.3, 0.8));
-      final at = _arrivals.at;
-      tells.comes(kind, at[0], at[1], at[2]);
-      return;
-    }
-    if (_clear < 0) return;
-    _clear = alive > 0 || waves.open ? 0 : _clear + dt;
-    if (_clear < 1.2) return;
-    _clear = -1;
-    tells.cleared();
-  }
-
   /// Whether an enemy can harm the player now.
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !dodge.isSafe;
 
@@ -718,7 +509,7 @@ final class Fight {
     sinceHurt = 0;
     tells.sound(values.hurt.sound, 0.8);
     sprinting = false;
-    foeOf(by)?.landed();
+    enemies.of(by)?.landed();
     if (by != null) {
       by.worldInto(_at, 0);
       final dx = x - _at[0], dz = z - _at[2];
@@ -878,38 +669,30 @@ final class Fight {
   void snapWrite(SnapWriter w) {
     w
       ..doubles([vx, vz, _sinceForward])
-      ..doubles([eyes.sinceAttack, eyes.sinceShot])
       ..doubles([sinceHurt, _spent, _factor, most, _healing])
       ..int_(hits)
-      ..f64(_clear)
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
       ..strs([...did])
       ..boolean(starts)
       ..boolean(sprinting)
       ..boolean(_forward)
-      ..boolean(_isRed)
-      ..list(foes, (f) {
-        w.str(values.foes.keys.firstWhere((k) => values.foes[k] == f.values));
-        f.snapWrite(w);
-      });
+      ..boolean(_isRed);
+    enemies.snapWrite(w);
+    for (final b in beside) {
+      b.snapWrite(w);
+    }
     parts.snapWrite(w);
     push.snapWrite(w);
     stamina.snapWrite(w);
     attack.snapWrite(w);
     impact.snapWrite(w);
     hints.snapWrite(w);
-    eyes.crowd.snapWrite(w);
-    eyes.arc.snapWrite(w);
-    eyes.dice.snapWrite(w);
-    director.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
     camera.snapWrite(w);
     controls.snapWrite(w);
     veils.snapWrite(w);
-    waves.snapWrite(w);
-    guests.snapWrite(w);
     feet.snapWrite(w);
     jump.snapWrite(w);
     hands.snapWrite(w);
@@ -933,10 +716,6 @@ final class Fight {
     vx = d[0];
     vz = d[1];
     _sinceForward = d[2];
-    final n = r.doubles();
-    eyes
-      ..sinceAttack = n[0]
-      ..sinceShot = n[1];
     final e = r.doubles();
     sinceHurt = e[0];
     _spent = e[1];
@@ -944,7 +723,6 @@ final class Fight {
     most = e[3];
     _healing = e[4];
     hits = r.int_();
-    _clear = r.f64();
     criticals = r.int_();
     final c = r.doubles();
     critX = c[0];
@@ -957,25 +735,22 @@ final class Fight {
     sprinting = r.boolean();
     _forward = r.boolean();
     _isRed = r.boolean();
-    r.listInto(foes, () => Foe.snapMake(r, values.foes[r.str()]!));
+    enemies.snapRead(r);
+    for (final b in beside) {
+      b.snapRead(r);
+    }
     parts.snapRead(r);
     push.snapRead(r);
     stamina.snapRead(r);
     attack.snapRead(r);
     impact.snapRead(r);
     hints.snapRead(r);
-    eyes.crowd.snapRead(r);
-    eyes.arc.snapRead(r);
-    eyes.dice.snapRead(r);
-    director.snapRead(r);
     _restored = true;
     gait.snapRead(r);
     body.snapRead(r);
     camera.snapRead(r);
     controls.snapRead(r);
     veils.snapRead(r);
-    waves.snapRead(r);
-    guests.snapRead(r);
     feet.snapRead(r);
     jump.snapRead(r);
     hands.snapRead(r);
