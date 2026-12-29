@@ -1,7 +1,7 @@
 # Free combat: Minecraft's rules with a camera behind Jesse
 
 Status: design (2026-12-29) with the owner's direction of the same day. Nothing is built. The first part is a playable
-prototype of one fight. Season One's part follows when its facts are complete.
+prototype of one fight.
 
 ## Goal
 
@@ -32,6 +32,33 @@ The facts and their sources are in the coordinator's report of 2026-12-29. In sh
 - The marked places are wide: 142 to 1,360 m², with ceilings of 8 m or more.
 - Swing, sprint, knockback and hurt exist as clips. A jump on the spot, a raised shield and a walk with a bow do not.
 - The chore engine mixes a pose for each group of bones. Nothing offers that to a mod yet.
+
+## Season One
+
+It has its own scripts, and five versions of them, so it needs more of its own than Season Two.
+
+| Difference | Answer |
+|---|---|
+| Jesse runs on a line, and the free walk is there underneath | The mod leaves the line out and steers Jesse itself, with the same steps as in Season Two. The one trigger that a line passes (the grinder's pipe) is reached on foot |
+| The free walk turns Jesse to where the way goes | The legs and the trunk of "The player" below, no free walk of the game |
+| Most prompt fights have no floor for Jesse to walk on | The floor comes from the grid of blocks ("Space" in "The parts"), with limits in the fight's file |
+| A zombie walks 0.7 m/s and Jesse runs 4 | The enemies get a faster step for the fight, and more of them come. A limit keeps the fight in its place |
+| A touch of an enemy is a hit, from any side | A hit needs an attack with its warning |
+| The last hit starts a scene that cannot miss, at a fixed place | In the first version the last enemy of such a fight dies as the others do, and the scene that follows starts with its cut. A scene that tells something stays |
+| Six swings, no roll to the right, no shield, no walk with the bow | The layers and the poses of our own, and clips borrowed within the season |
+
+The first prototype of Season One is the horde before the fortress in Ep105: 20 zombies at once on 2,500 m² without a
+drop, and each dies as a puff of smoke without a scene. Its clock of 22 s has to become a goal, such as a number of
+zombies, and it needs a checkpoint of its own.
+
+Prompt fights that have the room and the enemies for real fighting:
+
+| | Whole | In part |
+|---|---|---|
+| Season One | the portal room (Ep103), the fortress outside (Ep105), the graveyard (Ep106), the mob in the Badlands and the zombies under the lab (Ep107) | Ivor (Ep102), the grinder's platforms (Ep103), Aiden and Gill and burning Sky City (Ep105), the White Pumpkin and the yard (Ep106), the foot of the towers and Harper's lab (Ep107), Slab and Clutch, Hadrian and Mevia (Ep108) |
+| Season Two | the creepers before the gate (Ep201), the mine's last zombies (Ep203), Ivor on the road (Ep204) | about 420 s in other fights, by the facts |
+
+About two thirds of the prompts are climbs, flights, rides and single scenes. They stay.
 
 ## The rules
 
@@ -142,7 +169,7 @@ game's. Chance comes from the session's seed.
 1. **Prototype: Ep202, the street of Beacon Town.** Three fights with strays and zombies, sword only, no jump attack at
    first. It answers: do the steps look right, does the camera feel right, are the enemies a danger. The owner plays it.
 2. Shield, bow, jump and critical hit, in the same street.
-3. Prototype of Season One, by its facts.
+3. Prototype of Season One: the horde before the fortress in Ep105.
 4. The other fights with a combat system in both seasons.
 5. The bosses, one after the other: snow golem, magma golem, the snowman, the rivals, the ghasts, the witch.
 6. Prompt fights that have a floor, enemies of their own and room for it become real fights. The list comes from the facts
@@ -164,4 +191,4 @@ Each step ends with a build that the owner plays.
 - The clips' feet at 4.3 m/s, the side of the strafes and the sword's hand while the trunk turns. Step 1 shows them.
 - The big ghast stands over a ring of 0.7 m. It may need a place of its own rules.
 - The game's walk boxes are flat. A jump onto a block is not part of the first version.
-- Two of Season One's fights have no walk boxes. The grid of blocks could give them a floor.
+- The autopilot of the corpus does not get past five of Season One's fights. The driver of the new rules has to.
