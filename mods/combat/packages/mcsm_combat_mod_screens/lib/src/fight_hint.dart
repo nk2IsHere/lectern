@@ -15,7 +15,6 @@ const _keys = {
   'attack': UiInput.mouse(1),
   'guard': UiInput.mouse(2),
   'jump': UiInput.key(0x20),
-  'dodge': UiInput.key(0x63),
   'sprint': UiInput.key(0x200000102),
   'sword': UiInput.key(0x31),
   'bow': UiInput.key(0x32),
@@ -24,8 +23,7 @@ const _pad = {
   'attack': UiInput.pad(UiInput.padRightTrigger),
   'guard': UiInput.pad(UiInput.padLeftTrigger),
   'jump': UiInput.pad(0),
-  'dodge': UiInput.pad(1),
-  'sprint': UiInput.pad(8),
+  'sprint': UiInput.pad(1),
   'sword': UiInput.pad(5),
   'bow': UiInput.pad(5),
 };
@@ -36,10 +34,9 @@ String? hintText(
   String Function(String action) input,
 ) => switch (name) {
   'attack' =>
-    '${input('attack')} attacks. Wait until the bar under the aim is full.',
+    '${input('attack')} attacks. Wait until the bar under the crosshair is full.',
   'sweep' => 'A full swing on the ground hits all enemies before you.',
-  'dodge' =>
-    '${input('dodge')} rolls out of a blow in the direction that you hold.',
+  'dodge' => '${input('sprint')}: dodge, hold to sprint.',
   'guard' => 'Hold ${input('guard')} to raise the shield.',
   'parry' =>
     'Press ${input('guard')} just before a blow lands. The enemy is open then.',
@@ -48,7 +45,6 @@ String? hintText(
   'bow' =>
     '${input('bow')} takes the bow. Hold ${input('guard')} to draw and let '
         'go to shoot.',
-  'sprint' => 'Hold ${input('sprint')} to sprint. It uses stamina.',
   _ => null,
 };
 

@@ -62,8 +62,8 @@ jump:
 
 # The season has one roll, a dive ahead.
 dodge:
-  left: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, from: 0.76, to: 1.24, ends: 1.6}
-  right: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, from: 0.76, to: 1.24, ends: 1.6}
+  roll_left: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, keys: [[0, 0.76], [0.55, 1.4], [0.73, 1.6]]}
+  roll_right: {clip: skM1_action_jesseDodgeRollLeft, goes: -10, keys: [[0, 0.76], [0.55, 1.4], [0.73, 1.6]]}
   sounds: [{any: [Fol_clothMovement_Multi], volume: 0.8}]
 
 parry:

@@ -1,143 +1,118 @@
-// The dodge of the player, a quick roll or step in the direction that is held.
+// The dodge of the player, a quick leap in the direction that is held.
 import 'dart:math' as math;
 
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'dodge_values.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show wrapAngle;
-import 'impact.dart' show SoundPick;
-import 'values.dart';
 import 'values_fight.dart' show Manner;
-
-/// A clip of the whole body for a dodge to one side of it.
-final class DodgeClip {
-  DodgeClip(ValueMap v)
-    : clip = v.text('clip'),
-      goes = v.angle('goes', 90),
-      from = v.number('from', 0),
-      to = v.number('to', 0.5),
-      ends = v.number('ends', 0.8) {
-    v.check();
-  }
-  final String clip;
-
-  /// The way of the clip as the body sees it, to the left of its front.
-  final double goes;
-
-  /// The part of the clip, in its seconds, that plays while the player moves,
-  /// and the end of that in which the body leaves it.
-  final double from, to, ends;
-}
-
-/// The values of a dodge.
-final class DodgeValues {
-  DodgeValues(ValueMap v)
-    : way = v.number('way', 2.2),
-      time = v.number('time', 0.28),
-      safe = v.number('safe', 0.2),
-      again = v.number('again', 0.5),
-      early = v.number('early', 0.15),
-      late = v.number('late', 0.15),
-      opens = v.number('opens', 0.6),
-      begins = v.number('begins', 0.05),
-      fades = v.number('fades', 0.22),
-      left = DodgeClip(v.part('left')),
-      right = DodgeClip(v.part('right')),
-      sounds = SoundPick.list(v, 'sounds') {
-    v.check();
-  }
-
-  /// The way, the seconds that it takes, those of them without harm and those
-  /// from one dodge to the next.
-  final double way, time, safe, again;
-
-  /// The seconds for which a press waits until the player can dodge.
-  final double early;
-
-  /// A dodge at most this many seconds before a blow opens the enemy, for
-  /// [opens] seconds.
-  final double late, opens;
-
-  /// The seconds until the body has the pose of the clip, and those after the
-  /// way in which it leaves it.
-  final double begins, fades;
-
-  /// The clips of a dodge to the left and to the right of the body.
-  final DodgeClip left, right;
-  final List<SoundPick> sounds;
-
-  /// Whether the body has clips for it.
-  bool get hasClips => left.clip.isNotEmpty && right.clip.isNotEmpty;
-
-  // alloc-cold: once per fight
-  /// The names of the clips.
-  List<String> get clips => hasClips ? [left.clip, right.clip] : const [];
-}
 
 /// The dodge of a fight's player.
 final class Dodge {
-  Dodge(this.fight);
+  Dodge(this.fight) : rolls = fight.values.dodge.style == 'roll';
   final Fight fight;
   DodgeValues get values => fight.values.dodge;
+
+  /// Whether a dodge to a side is a roll over the ground.
+  bool rolls;
 
   /// The seconds since the last one began, and those since a press that waits,
   /// or -1.
   double since = 9, _press = -1;
 
+  /// Whether the press that waits is one of [dash].
+  bool _dashes = false;
+
   /// The dodges so far.
   int count = 0;
 
-  /// The direction of the last one, and the way in which the body lies in it.
+  /// The clip of the last one, and whether that was a roll.
+  int _move = 0;
+  bool _rolled = false;
+  DodgeMove get _clip => values.moves[_move];
+
+  /// The seconds in which the last one goes its way.
+  double get time => _rolled ? values.rollTime : values.time;
+
+  /// The direction of the last one, and the way in which the body stands in it.
   double _dx = 0, _dz = 1, _yaw = 0;
 
-  /// Whether the body rolls to its left side.
-  bool _left = true;
+  /// The step of this frame, and the height of the body over the ground.
+  double stepX = 0, stepZ = 0, height = 0;
 
-  /// The step of this frame.
-  double stepX = 0, stepZ = 0;
+  /// The place where the foot came down, and the seconds since then.
+  double landX = 0, landZ = 0, sinceLand = 9;
 
   /// The enemies whose blow was about to land as it began.
   final _missed = <Foe>[];
 
   /// Whether the player moves, and whether nothing harms the player.
-  bool get moves => since < values.time;
+  bool get moves => since < time;
   bool get isSafe => since < values.safe;
+
+  /// Whether the player lies on the ground in a roll.
+  bool get lies => _rolled && (moves || _share > 0.3);
+
+  /// The share of the pose of a roll.
+  double get rolling => _rolled ? share : 0;
 
   /// Set in the first frame after the way.
   bool ends = false;
 
-  /// The share of the pose of the clip in the body.
-  double get share {
-    final k = values;
-    final a = moves ? since / k.begins : 1 - (since - k.time) / k.fades;
-    final t = math.min(1.0, math.max(0.0, a));
-    return t * t * (3 - 2 * t);
-  }
+  /// The share of the pose of the clip in the body, from 0 to 1 and back.
+  double _share = 0;
+  double get share => _share * _share * (3 - 2 * _share);
 
   /// The turn of a body that stands along [hips].
   double turned(double hips) => hips + wrapAngle(_yaw - hips) * share;
 
-  void press() => _press = 0;
+  /// The button of the dodge alone went down.
+  void press() {
+    _press = 0;
+    _dashes = false;
+  }
+
+  /// The button that also sprints went down. It dodges while an enemy or its
+  /// arrow is near, and after the step of a swing.
+  void dash() {
+    if (!_isNear) return;
+    _press = 0;
+    _dashes = true;
+  }
+
+  bool get _isNear {
+    final f = fight, all = f.hands.arrows.all;
+    for (var i = 0; i < f.foes.length; i++) {
+      if (f.foes[i].alive && f.foes[i].away < values.within) return true;
+    }
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].flies && all[i].from != null) return true;
+    }
+    return false;
+  }
 
   /// Goes on by [dt] seconds.
   void update(double dt) {
     final k = values, f = fight, had = moves;
     since = math.min(9, since + dt);
+    sinceLand = math.min(9, sinceLand + dt);
     ends = had && !moves;
     if (_press >= 0) {
-      final free = since >= k.again && !f.feet.inAir && !f.stamina.tired;
-      if (free) {
+      final steps = _dashes && f.attack.steps;
+      final can = since >= k.again && !f.feet.inAir && !f.stamina.tired;
+      if (can && !steps) {
         _begin();
       } else {
         _press += dt;
-        if (_press > k.early) _press = -1;
+        if (_press > (_dashes ? 2 * k.early : k.early)) _press = -1;
       }
     }
     _open();
     stepX = stepZ = 0;
-    if (since - dt < k.time) {
+    if (since - dt < time) {
       final way = k.way * (_done(since) - _done(since - dt));
       stepX = _dx * way;
       stepZ = _dz * way;
@@ -147,22 +122,31 @@ final class Dodge {
 
   /// The share of the way after [t] seconds. It is the fastest at the beginning.
   double _done(double t) {
-    final left = 1 - math.min(1, math.max(0, t / values.time));
+    final left = 1 - math.min(1, math.max(0, t / time));
     return 1 - left * math.sqrt(left);
   }
 
-  /// Gives the body the clip, which goes on while the body leaves it.
+  /// Gives the body the clip, which goes on while the body leaves it for the
+  /// next step or swing.
   void _pose(double dt) {
-    final k = values, over = since - k.time;
-    if (over - dt > k.fades || !k.hasClips) return;
-    final c = _left ? k.left : k.right;
-    final at = over < 0
-        ? c.from + (c.to - c.from) * since / k.time
-        : c.to + (c.ends - c.to) * math.min(1, over / k.fades);
-    fight.body
-      ..covered = share
-      ..cover(_left ? 0 : 1, at, share)
-      ..cover(_left ? 1 : 0, 0, 0);
+    if (_share == 0 && !moves) return;
+    final k = values, c = _clip, f = fight;
+    final fades = f.attack.plays ? 0.06 : k.fades;
+    _share = moves
+        ? math.min(1, _share + dt / k.begins)
+        : math.max(0, _share - dt / fades);
+    final u = since / c.lands;
+    if (u >= 1 && (since - dt) / c.lands < 1) _land();
+    height = u >= 1 ? 0 : c.hop * 4 * u * (1 - u);
+    f.body.cover(_move, c.at(since), share, c.lean);
+  }
+
+  void _land() {
+    final f = fight;
+    sinceLand = 0;
+    landX = f.x + _dx * 0.25;
+    landZ = f.z + _dz * 0.25;
+    f.tells.sound(f.values.jump.land, 0.35);
   }
 
   // alloc-cold: once per dodge
@@ -171,13 +155,15 @@ final class Dodge {
     _press = -1;
     since = 0;
     count++;
+    f.did.add('dodge');
     final still = c.right * c.right + c.forward * c.forward < 0.1;
     final off = still ? math.pi : libm.atan2(-c.right, c.forward);
     final way = f.follow.yaw + off;
     _dx = libm.sin(way);
     _dz = libm.cos(way);
-    _left = off >= 0;
-    _yaw = wrapAngle(way - (_left ? k.left : k.right).goes);
+    _move = k.moveFor(off, rolls: rolls);
+    _rolled = _clip.rolls;
+    _yaw = wrapAngle(way - _clip.goes);
     f
       ..stamina.use(f.values.stamina.dodge)
       ..sprinting = false
@@ -220,9 +206,13 @@ final class Dodge {
   }
 
   void snapWrite(SnapWriter w) => w
-    ..doubles([since, _press, _dx, _dz, _yaw])
+    ..doubles([since, _press, _dx, _dz, _yaw, _share])
+    ..doubles([height, landX, landZ, sinceLand])
     ..int_(count)
-    ..boolean(_left)
+    ..int_(_move)
+    ..boolean(_rolled)
+    ..boolean(rolls)
+    ..boolean(_dashes)
     ..list(_missed, (o) => w.int_(fight.foes.indexOf(o)));
 
   /// Reads after the enemies of the fight.
@@ -233,8 +223,17 @@ final class Dodge {
     _dx = d[2];
     _dz = d[3];
     _yaw = d[4];
+    _share = d[5];
+    final l = r.doubles();
+    height = l[0];
+    landX = l[1];
+    landZ = l[2];
+    sinceLand = l[3];
     count = r.int_();
-    _left = r.boolean();
+    _move = r.int_();
+    _rolled = r.boolean();
+    rolls = r.boolean();
+    _dashes = r.boolean();
     final at = <int>[];
     r.listInto(at, r.int_);
     _missed

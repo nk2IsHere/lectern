@@ -1,17 +1,20 @@
 // The camera of a fight. It stands behind the player, takes the view that fits
 // the enemies around and turns a little to the one that the player fights.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show easeShare, wrapAngle;
 import 'lens.dart';
 import 'pull.dart';
 import 'values.dart';
+import 'views.dart';
 
 /// The camera of [fight] over the game's own one, [agent].
 final class FightCamera {
@@ -19,7 +22,9 @@ final class FightCamera {
     : values = fight.values.camera,
       follow = FollowCamera(fight.values.camera.followOf(fight.values.look)),
       lens = Lens(fight.values.camera.lens),
-      pull = Pull(fight.values.camera.pull, fight.options.camera);
+      pull = Pull(fight.values.camera.pull, fight.options.camera),
+      views = Views(fight),
+      shoulder = Shoulder(fight);
   final Fight fight;
 
   /// The camera of the fight, which the story shows and takes away.
@@ -28,6 +33,16 @@ final class FightCamera {
   final FollowCamera follow;
   final Lens lens;
   final Pull pull;
+  final Views views;
+  final Shoulder shoulder;
+
+  /// The share of the wider view of a sprint, and the seconds since the player
+  /// looked around by hand.
+  double _run = 0, _still = 0;
+
+  /// How far the camera is back for a dodge, and whether that is a roll.
+  final _low = Eased(0);
+  bool _lies = false;
 
   /// The agent that gets the place of the camera. The game's shake of a hit
   /// sets the camera itself back to its place on its carrier.
@@ -38,9 +53,6 @@ final class FightCamera {
 
   /// The local places of the carrier and of the camera before the fight.
   final _was = Float64List(14);
-
-  /// Whether an enemy is near enough for the close view.
-  bool _near = false;
 
   /// The enemies of the attack that the pull saw, and the one that has its turn.
   int _events = 0;
@@ -79,24 +91,48 @@ final class FightCamera {
   /// Turns with the player's look, and by the pull after it.
   void turn(double dt) {
     final c = fight.controls;
-    if (c.lookRight != 0 || c.lookDown != 0) pull.yields();
+    final looks = c.lookRight != 0 || c.lookDown != 0;
+    if (looks) pull.yields();
+    _still = looks ? 0 : math.min(9, _still + dt);
     follow.turn(-c.lookRight, c.lookDown);
+    _behind(dt);
     if (pull.strength == 0 || fight.hands.aims > 0) return;
-    _goal();
+    _lead();
     final by = pull.update(dt);
     if (by != 0) follow.turn(by, 0);
   }
 
+  /// Goes slowly behind a player who walks somewhere with the stick alone while
+  /// no enemy is near. One with a mouse never sees it.
+  void _behind(double dt) {
+    final k = values, f = fight;
+    if (!f.controls.byPad || _still < k.behindAfter) return;
+    final speed = math.sqrt(f.vx * f.vx + f.vz * f.vz);
+    if (speed < 1) return;
+    for (var i = 0; i < f.foes.length; i++) {
+      if (f.foes[i].alive && f.foes[i].away < k.behindFrom) return;
+    }
+    final off = wrapAngle(libm.atan2(f.vx, f.vz) - follow.yaw);
+    // It begins softly, and a way straight to the camera turns nothing.
+    final part = math.min(1.0, _still - k.behindAfter) * math.min(1, speed / 4);
+    follow.turn(k.behindSpeed * libm.sin(off) * part * dt, 0);
+  }
+
+  /// The enemy that the player fights now, or null.
+  Foe? get _goal {
+    final a = fight.attack;
+    final o = a.busyWith ?? (a.sinceHit < pull.values.holds ? a.lastHit : null);
+    return o != null && o.alive ? o : null;
+  }
+
   /// Gives the pull its goal: the enemy of a swing or a hit as it happens, else
   /// one that gets its turn to attack.
-  void _goal() {
+  void _lead() {
     final a = fight.attack, wakes = pull.wakes;
     final fresh = a.events != _events;
     _events = a.events;
-    final to =
-        a.busyWith ?? (a.sinceHit < pull.values.holds ? a.lastHit : null);
-    if (to != null && to.alive) {
-      if (fresh || wakes) _pullTo(to, 1);
+    if (_goal case final o?) {
+      if (fresh || wakes) _pullTo(o, 1);
       return;
     }
     Foe? turn;
@@ -120,7 +156,15 @@ final class FightCamera {
 
   /// Goes on by [dt] seconds after the player's step.
   void update(GameSession s, double dt) {
-    final f = fight, v = _choose();
+    final f = fight;
+    views.update(dt);
+    final v = views.now;
+    shoulder.update(dt, v, _goal);
+    final k = values, d = f.dodge, on = d.moves || d.lies;
+    if (on) _lies = d.lies;
+    _low.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
+    final part = _low.value < 1e-3 ? 0.0 : clampDouble(_low.value, 0, 1);
+    final low = _lies ? part : 0.0, leap = part - low;
     // The camera goes up with a jump in part.
     final over = f.feet.height * 0.55;
     follow.update(
@@ -128,31 +172,25 @@ final class FightCamera {
       f.x,
       f.y - over,
       f.z,
-      v.distance,
-      v.height,
-      v.aside,
+      views.distance,
+      views.height,
+      v.aside * shoulder.side,
       f.ground,
       over: over,
+      // An aim has no weight. The camera comes after a leap later, so that one
+      // sees it, and after a roll sooner, so that the body stays in the frame.
+      after:
+          k.follow * (1 - math.max(f.hands.aims, 0.7 * low)) + k.later * leap,
+      back: k.dodgeBack * leap,
+      low: low,
+      lowTilt: k.rollDown,
+      lowBack: k.rollBack,
     );
-    lens.update(s, agent, dt, f.values.bow.closer * f.hands.power);
+    _run += ((f.sprinting ? 1 : 0) - _run) * easeShare(dt, 0.25);
+    if (_run < 1e-3) _run = 0;
+    final closer = f.values.bow.closer * f.hands.power - k.run * _run;
+    lens.update(s, agent, dt, closer);
     _show();
-  }
-
-  /// The view for the enemies around the player.
-  ViewValues _choose() {
-    final k = values, foes = fight.foes;
-    if (fight.hands.aims > 0.4) return k.bow;
-    var close = false, around = 0;
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      if (!f.alive) continue;
-      if (f.away < (_near ? k.closeAt + 0.8 : k.closeAt)) close = true;
-      if (f.away < k.groupIn) around++;
-    }
-    _near = close;
-    if (around >= 5) return k.crowd;
-    if (around >= 3) return k.group;
-    return close ? k.close : k.usual;
   }
 
   /// The way from the player to the place that the middle of the frame shows
@@ -187,23 +225,33 @@ final class FightCamera {
   void snapWrite(SnapWriter w) {
     w
       ..doubles(_was)
-      ..boolean(_near)
+      ..doubles([_run, _still])
       ..int_(_events)
       ..int_(_turn == null ? -1 : fight.foes.indexOf(_turn!));
     follow.snapWrite(w);
     lens.snapWrite(w);
+    w.boolean(_lies);
+    _low.snapWrite(w);
     pull.snapWrite(w);
+    views.snapWrite(w);
+    shoulder.snapWrite(w);
   }
 
   /// Reads after the enemies of the fight.
   void snapRead(SnapReader r) {
     _was.setAll(0, r.doubles());
-    _near = r.boolean();
+    final d = r.doubles();
+    _run = d[0];
+    _still = d[1];
     _events = r.int_();
     final turn = r.int_();
     _turn = turn < 0 ? null : fight.foes[turn];
     follow.snapRead(r);
     lens.snapRead(r);
+    _lies = r.boolean();
+    _low.snapRead(r);
     pull.snapRead(r);
+    views.snapRead(r);
+    shoulder.snapRead(r);
   }
 }

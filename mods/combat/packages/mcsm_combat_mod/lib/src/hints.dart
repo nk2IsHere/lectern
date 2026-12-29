@@ -1,4 +1,6 @@
 // The hints of the keys at the beginning of a fight.
+import 'dart:math' as math;
+
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'values.dart';
@@ -9,8 +11,8 @@ final class HintValues {
     : names = v.texts('names'),
       fights = v.texts('fights'),
       from = v.number('from', 1.5),
-      seconds = v.number('seconds', 6),
-      gap = v.number('gap', 1.5) {
+      seconds = v.number('seconds', 4),
+      gap = v.number('gap', 6) {
     v.check();
   }
 
@@ -19,38 +21,67 @@ final class HintValues {
   /// one.
   final List<String> names, fights;
 
-  /// The seconds until the first one, those for which one shows and those between
-  /// two.
+  /// The seconds until the first one, the most for which one shows and those
+  /// from the end of one to the next.
   final double from, seconds, gap;
 }
 
-/// The hints of one fight, one after another.
+/// The hints of one fight, one after another. One goes as soon as the player has
+/// done what it is about, and one of a thing that the player did before does not
+/// come at all.
 final class Hints {
   Hints(this.values, String fight, bool Function(String name) fits)
     : names = [
         if (values.fights.contains(fight))
           for (final n in values.names)
             if (fits(n)) n,
-      ];
+      ],
+      _wait = values.from;
   final HintValues values;
   final List<String> names;
-  double _time = 0;
 
-  void update(double dt) => _time += dt;
+  /// The hint that shows or comes next, the seconds until it comes, and those
+  /// for which it has been there and still is.
+  int _next = 0;
+  double _wait, age = 0, left = 0;
 
-  double get _since => _time - values.from;
-  double get _each => values.seconds + values.gap;
+  /// The time in which it goes.
+  static const _goes = 0.5;
 
   /// The hint that shows now, or null.
-  String? get now {
-    final t = _since, i = t ~/ _each;
-    if (t < 0 || i >= names.length || age > values.seconds) return null;
-    return names[i];
+  String? get now => left > 0 ? names[_next] : null;
+
+  /// Goes on by [dt] seconds. The player [did] these things at least once.
+  void update(double dt, Set<String> did) {
+    if (left > 0) {
+      age += dt;
+      left -= dt;
+      if (left > _goes && did.contains(names[_next])) left = _goes;
+      if (left > 0) return;
+      left = 0;
+      _next++;
+      _wait = values.gap;
+      return;
+    }
+    while (_next < names.length && did.contains(names[_next])) {
+      _next++;
+    }
+    if (_next >= names.length) return;
+    _wait = math.max(0, _wait - dt);
+    if (_wait > 0) return;
+    age = 0;
+    left = values.seconds;
   }
 
-  /// The seconds for which it shows.
-  double get age => _since % _each;
+  void snapWrite(SnapWriter w) => w
+    ..int_(_next)
+    ..doubles([_wait, age, left]);
 
-  void snapWrite(SnapWriter w) => w.f64(_time);
-  void snapRead(SnapReader r) => _time = r.f64();
+  void snapRead(SnapReader r) {
+    _next = r.int_();
+    final d = r.doubles();
+    _wait = d[0];
+    age = d[1];
+    left = d[2];
+  }
 }

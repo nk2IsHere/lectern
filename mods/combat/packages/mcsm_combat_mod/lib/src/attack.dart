@@ -98,6 +98,9 @@ final class Attack {
   double get bends =>
       strikes && fight.feet.inAir ? math.min(0.6, fight.feet.height * 0.55) : 0;
 
+  /// Whether the step of a swing goes on.
+  bool get steps => plays && _way > 0 && _done < 1;
+
   /// The enemy that the player is busy with, or null.
   Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
 
@@ -152,7 +155,10 @@ final class Attack {
     aimed = choose(aim);
     _face = _next;
     _aside = _nextAside;
-    if (aimed != null) events++;
+    if (aimed case final o?) {
+      events++;
+      f.openings.waits(o, k.opens);
+    }
     _touched.clear();
     blade.forget();
     _run = f.sprinting && sword.kind == whole;
@@ -426,6 +432,7 @@ final class Attack {
       arrow: false,
     ));
     f.hits++;
+    if (whole) f.did.add(_wide && _touched.length > 1 ? 'sweep' : 'attack');
     if (_run) f.endSprint();
   }
 

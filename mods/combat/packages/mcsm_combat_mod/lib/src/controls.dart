@@ -12,7 +12,10 @@ import 'values.dart';
 abstract final class FightKeys {
   static const forward = [0x57, 0x26], back = [0x53, 0x28];
   static const left = [0x41, 0x25], right = [0x44, 0x27];
-  static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20], dodge = [0x43];
+  static const sprint = [0x10, 0xa0, 0xa1], jump = [0x20];
+
+  /// The code of the dodge alone, which another key of the keyboard has.
+  static const dodge = [0x43];
 
   /// The left and the right button of the mouse as held keys.
   static const attack = [1], guard = [2];
@@ -31,6 +34,11 @@ final class FightControls {
   double lookRight = 0, lookDown = 0;
 
   bool sprint = false;
+
+  /// Whether the button that dodges and sprints went down in this frame. Held, it
+  /// is the [sprint].
+  bool dash = false;
+  bool _dashHeld = false;
 
   /// Whether the player pressed the jump in this frame.
   bool jump = false;
@@ -83,6 +91,7 @@ final class FightControls {
         (down(FightKeys.forward) ? 1.0 : 0.0) -
         (down(FightKeys.back) ? 1.0 : 0.0);
     sprint = down(FightKeys.sprint);
+    var dashes = sprint;
     travel.take(s);
     lookRight = travel.right * look.mouse;
     lookDown = travel.down * look.mouse;
@@ -94,12 +103,12 @@ final class FightControls {
       if (keys.contains(FightKeys.slots[i])) slot = i + 1;
     }
     var jumps = down(FightKeys.jump), swap = false, shoots = false;
-    var dodges = down(FightKeys.dodge);
+    final dodges = down(FightKeys.dodge);
     final twice = _twice(dt);
     if (s.controls.pad case final pad?) {
       _readPad(pad, look, dt);
       if (pad.pressed(PadState.buttonA)) jumps = true;
-      if (pad.pressed(PadState.buttonB)) dodges = true;
+      if (pad.pressed(PadState.buttonB)) sprint = dashes = true;
       swap = pad.pressed(PadState.buttonLB) || pad.pressed(PadState.buttonRB);
       // One axis has both triggers, the left one up and the right one down.
       const half = 32767.5;
@@ -115,6 +124,8 @@ final class FightControls {
     _jumpHeld = jumps;
     dodge = dodges && !_dodgeHeld || twice;
     _dodgeHeld = dodges;
+    dash = dashes && !_dashHeld;
+    _dashHeld = dashes;
     final length = math.sqrt(right * right + forward * forward);
     if (length > 1) {
       right /= length;
@@ -184,6 +195,7 @@ final class FightControls {
       ..int_(_tap)
       ..int_(_tapHeld)
       ..boolean(_dodgeHeld)
+      ..boolean(_dashHeld)
       ..boolean(_jumpHeld)
       ..boolean(_swapHeld)
       ..boolean(_triggerHeld);
@@ -198,6 +210,7 @@ final class FightControls {
     _tap = r.int_();
     _tapHeld = r.int_();
     _dodgeHeld = r.boolean();
+    _dashHeld = r.boolean();
     _jumpHeld = r.boolean();
     _swapHeld = r.boolean();
     _triggerHeld = r.boolean();

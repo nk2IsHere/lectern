@@ -42,8 +42,11 @@ void main() {
     b.fight.running = true;
     // The first keys give the game what it gets without a fight.
     for (final a in fightActions) {
-      expect(b.gameInput(a.game), a.game, reason: a.id);
+      expect(b.gameInput(b.fight.keys[a.id]!.first!), a.game, reason: a.id);
     }
+    // The dodge alone has a code that no key of the game gives in a fight.
+    final alt = _k(LogicalKeyboardKey.altLeft), c = _k(LogicalKeyboardKey.keyC);
+    expect((b.gameInput(alt), b.gameInput(c)), (c, null));
     expect(b.toJson().containsKey('fight'), isFalse);
     // J jumps, and Space does nothing in a fight.
     expect(b.bindFight('jump', 0, j).note, contains('Jump'));

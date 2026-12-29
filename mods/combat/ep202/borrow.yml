@@ -16,3 +16,17 @@
     - animations/skM1_jesse201/skM1_jesseHoldSwordReady_jogBack.glb
     - animations/skM1_jesse201/skM1_jesseHoldSwordReady_jogBack.json
   reason: The steps backwards.
+- from: ep205
+  files:
+    - animations/skM1_jesse201/skM1_mineCraftGMHoldSword_dodgeLeft.glb
+    - animations/skM1_jesse201/skM1_mineCraftGMHoldSword_dodgeLeft.json
+    - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.glb
+    - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.json
+  reason: The dodge to the left and ahead.
+- from: ep204
+  files:
+    - animations/skM1_jesse201/skM1_petraHoldSwordCombat_rollLeft.glb
+    - animations/skM1_jesse201/skM1_petraHoldSwordCombat_rollLeft.json
+    - animations/skM1_jesse201/skM1_petraHoldSwordCombat_rollRightma.glb
+    - animations/skM1_jesse201/skM1_petraHoldSwordCombat_rollRightma.json
+  reason: The roll to the sides.

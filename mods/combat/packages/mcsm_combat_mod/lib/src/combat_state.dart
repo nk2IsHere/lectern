@@ -386,6 +386,11 @@ final class CombatState extends GameExtensionState implements FightTells {
       L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0));
       return 1;
     });
+    // Another style of the dodge, `step` or `roll`, for a recording of both.
+    fn('DodgeStyle', (L) {
+      fight?.dodge.rolls = L.toStr(1) == 'roll';
+      return 0;
+    });
     fn('Swing', (L) {
       fight?.press();
       return 0;

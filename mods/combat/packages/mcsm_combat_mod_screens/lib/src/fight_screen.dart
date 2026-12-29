@@ -35,6 +35,7 @@ final class FightFacts {
     this.critical,
     this.splinters,
     this.parry = false,
+    this.dust,
     this.head = 0,
     this.trail = const [],
   });
@@ -71,6 +72,14 @@ final class FightFacts {
       _ => null,
     },
     parry: c.flag('splinters', 'parry'),
+    dust: switch (c.value('dust', 'age')) {
+      final double age => (
+        right: c.number('dust', 'right'),
+        up: c.number('dust', 'up'),
+        age: age,
+      ),
+      _ => null,
+    },
     signs: c.number('signs', 'strength', 1),
     head: c.number('sweep', 'head'),
     trail: c.value('sweep', 'head') == null ? const [] : _trailOf(c),
@@ -127,7 +136,7 @@ final class FightFacts {
 
   /// The places of the last critical hit and of the last hit on the shield in the
   /// same shares and their ages, or null.
-  final ({double right, double up, double age})? critical, splinters;
+  final ({double right, double up, double age})? critical, splinters, dust;
 
   /// Whether the last hit on the guard was a parry.
   final bool parry;
@@ -214,6 +223,7 @@ class FightPainter extends CustomPainter {
     _draws(canvas, w);
     _critical(canvas, w);
     _splinters(canvas, w);
+    _dust(canvas, w);
     _aim(canvas, w);
     _warnings(canvas, w);
     canvas.restore();
@@ -460,6 +470,24 @@ class FightPainter extends CustomPainter {
         Paint()
           ..strokeWidth = 5 * star
           ..color = Color.fromRGBO(255, 253, 240, 0.7 * star),
+      );
+    }
+  }
+
+  /// Some dust goes up where the foot comes down after a dodge.
+  void _dust(Canvas canvas, double w) {
+    final at = facts.dust, since = at?.age ?? 1;
+    if (at == null || since > 0.4) return;
+    final m = Offset(w / 2 + at.right * _lens, 540 - at.up * _lens);
+    final t = since / 0.4, out = 1 - (1 - t) * (1 - t);
+    for (var i = 0; i < 8; i++) {
+      final a = i * 2.39996, far = 18 + 34 * ((i * 0.618) % 1);
+      final p =
+          m + Offset(math.cos(a) * far * out, math.sin(a) * 9 * out - 16 * out);
+      final size = (5.0 + i % 3 * 2) * (1 - 0.4 * t);
+      canvas.drawRect(
+        Rect.fromCenter(center: p, width: size, height: size),
+        Paint()..color = Color.fromRGBO(176, 166, 150, 0.5 * (1 - t)),
       );
     }
   }

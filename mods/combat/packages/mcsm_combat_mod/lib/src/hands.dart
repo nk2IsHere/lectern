@@ -297,14 +297,14 @@ final class Hands {
       ..push = k.push * (0.4 + 0.6 * p);
     f.tells.sound(k.shoots, 0.5 + 0.5 * p);
     _after = 0.35;
+    f.did.add('bow');
   }
 
   /// Gives the arms and the things in them their poses, after the body has its
   /// own and its place.
   void pose(GameSession s) {
     final f = fight, p = f.player;
-    // In a dodge the arm goes with the clip.
-    shield.arm.weight = _holds * (1 - f.dodge.share);
+    shield.arm.weight = _holds;
     final crosses = f.parry.share;
     cross.arm.weight = crosses;
     if (_holds > 0 || crosses > 0) {
@@ -312,8 +312,11 @@ final class Hands {
       final m = s.runtime.world.jointLocal(p.name, _chestJoint, into: _joint);
       if (m != null) _turn.setMatrix(_joint.storage);
       _chest
-        ..setYaw(f.gait.hips - f.gait.trunk)
+        ..setYaw(f.body.yaw + f.body.turned - f.gait.trunk)
         ..setProduct(_chest, _turn);
+      // In a roll the arm keeps to the chest, however that turns.
+      final rolls = f.dodge.rolling;
+      if (rolls > 0) _chest.setMix(_chest, _upright, rolls);
     }
     if (crosses > 0) {
       // alloc: in a parry with the sword only
@@ -329,6 +332,7 @@ final class Hands {
   }
 
   final _joint = Matrix4.zero();
+  final _upright = Turn();
   final _chest = Turn(), _hand = Turn(), _to = Turn(), _low = Turn();
 
   /// Turns the bow in the hand to the aim, or to its rest at the side.
@@ -394,6 +398,7 @@ final class Hands {
     blocks++;
     sinceBlock = 0;
     f.impact.block(by, _s);
+    f.did.add('guard');
     // One without stamina cannot hold it.
     if (f.stamina.tired) {
       _down = _s.down;

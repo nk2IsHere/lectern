@@ -27,6 +27,7 @@ const fightScreenName = 'fight';
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
 /// | `sweep` | `head`, the share of the way that the blade has done, up to [Sweep.end] while the trail goes out, and for each of [trail] places along it `ox` and `oy` with its number, the outer edge as `right` and `up` above, `ix` and `iy`, the inner one, and `v`, whether the player's body is not before it, 0 or 1 |
 /// | `splinters` | `right` and `up` as above, the place of the last hit on the guard, its `age` and `parry`, whether that was a parry |
+/// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `hint` | `name`, the action that a hint is about, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
@@ -91,13 +92,19 @@ final class FightHud {
     } else if (model.get(fightScreenName, 'splinters', 'age') != null) {
       model.removeItem(fightScreenName, 'splinters');
     }
+    final d = f.dodge, land = d.sinceLand;
+    if (land < 0.4 && _see(f, 'dust', d.landX, f.feet.shown + 0.08, d.landZ)) {
+      _number('dust', 'age', land);
+    } else if (model.get(fightScreenName, 'dust', 'age') != null) {
+      model.removeItem(fightScreenName, 'dust');
+    }
     final hint = f.hints.now;
     if (hint != null) {
       if (model.get(fightScreenName, 'hint', 'name') != hint) {
         model.set(fightScreenName, 'hint', 'name', hint);
       }
       _number('hint', 'age', f.hints.age);
-      _number('hint', 'left', f.hints.values.seconds - f.hints.age);
+      _number('hint', 'left', f.hints.left);
     } else if (model.get(fightScreenName, 'hint', 'name') != null) {
       model.removeItem(fightScreenName, 'hint');
     }

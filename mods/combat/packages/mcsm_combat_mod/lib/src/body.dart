@@ -56,13 +56,28 @@ final class BodyLayers {
   final bool jumps;
   double tuck = 0, bend = 0;
 
-  /// The clips that can cover the whole pose for a moment.
-  final List<String> covers;
+  /// The clips that can cover the pose for a moment, that of the legs alone or
+  /// of the whole body, whose trunk keeps to the look but in a roll.
+  final List<BodyCover> covers;
   final _covers = <Controller>[];
 
-  /// The share of the whole pose that a clip covers. The turns of the joints
-  /// count as much less.
-  double covered = 0;
+  /// The hips in the clips of [_covers].
+  final _coverHips = <HipTurn>[];
+
+  /// The clip that covers the pose now, its share of it, its time and the lean
+  /// of the trunk ahead.
+  int _cover = 0;
+  double _covered = 0, _coverTime = 0, _lean = 0;
+
+  /// The turn of the agent away from [yaw] while a clip covers the pose.
+  double turned = 0;
+
+  /// The way of the hips in that clip, to the left and ahead of the agent. The
+  /// agent goes back by it, so that the body itself goes evenly.
+  double get slideX =>
+      _covered == 0 ? 0 : _coverHips[_cover].x(_coverTime) * _covered;
+  double get slideZ =>
+      _covered == 0 ? 0 : _coverHips[_cover].z(_coverTime) * _covered;
 
   /// The controllers of the clips of the legs in the order of the gait, those
   /// of the arms, and the turns of the trunk and of the neck.
@@ -117,6 +132,9 @@ final class BodyLayers {
   /// That of the clips over all, above the chores of a swing and of a hit.
   static const _coversAt = 9860;
 
+  /// That of the clips over the legs alone.
+  static const _coverLegsAt = -520;
+
   bool get isOn => _twist != null;
 
   // alloc-cold: once per fight
@@ -132,7 +150,7 @@ final class BodyLayers {
     final missing = <String>[];
     Controller add(String clip, int priority, Map<String, double> groups) {
       final file = '$clip.anm', found = engine.clipFor(agent, file);
-      if (found == null) missing.add(clip);
+      if (found == null && clip.isNotEmpty) missing.add(clip);
       final c = Controller(
         length: found?.length ?? 1,
         priority: priority,
@@ -160,8 +178,12 @@ final class BodyLayers {
         .._legs = add(s.clip, _stancesAt + i, legGroups)
         .._trunk = add(s.clip, _stanceArmsAt + i, trunkGroups);
     }
-    for (final (i, clip) in covers.indexed) {
-      _covers.add(add(clip, _coversAt + i, _bodyGroups));
+    for (final (i, c) in covers.indexed) {
+      _covers.add(
+        c.legs
+            ? add(c.clip, _coverLegsAt + i, legGroups)
+            : add(c.clip, _coversAt + i, _bodyGroups),
+      );
     }
     _measure(engine, agent);
     JointTurn turn(
@@ -219,6 +241,9 @@ final class BodyLayers {
     _swingHips
       ..clear()
       ..addAll([for (final s in swings) of(s.clip)]);
+    _coverHips
+      ..clear()
+      ..addAll([for (final c in covers) of(c.clip)]);
     final stand = gait.values.standClip;
     _standHips = stand.isEmpty ? 0 : of(stand).at(0);
     gait.lead = gait.values.sideAhead ? _standHips : 0;
@@ -245,9 +270,15 @@ final class BodyLayers {
     _swingShare = part * clip!.shareAt(time, _swingHips[_swing].length);
   }
 
-  /// Gives the clip [i] of [covers] the time [time] and the share [part].
-  void cover(int i, double time, double part) {
+  /// Lets the clip [i] of [covers] cover the pose at the time [time] with the
+  /// share [part]. The trunk leans ahead by [lean] more.
+  void cover(int i, double time, double part, double lean) {
     if (i >= _covers.length) return;
+    if (i != _cover) _covers[_cover].ownContribution = 0;
+    _cover = i;
+    _covered = part;
+    _coverTime = time;
+    _lean = lean * part;
     _covers[i]
       ..time = time
       ..ownContribution = part;
@@ -293,9 +324,14 @@ final class BodyLayers {
       if (clips[i].clip == clips[i].arms) _arms[a].time = g.times[i];
     }
     _stack(_arms, _sums, g.moving);
-    final t = g.twist, all = clampDouble(t + _turns(), -_mostTurn, _mostTurn);
-    final own = 1 - covered;
-    _twist!.angle = all * own;
+    final t = g.twist, s = _covered, c = s > 0 ? covers[_cover] : null;
+    // A clip of the whole body has its own bends, and its trunk faces ahead.
+    final own = c == null || c.legs ? 1.0 : 1 - s;
+    var all = (t + _turns() - turned) * own;
+    if (c != null && !c.legs && !c.rolls) {
+      all -= wrapAngle(yaw + turned - g.trunk) * s;
+    }
+    _twist!.angle = clampDouble(all, -_mostTurn, _mostTurn);
     _neck!.angle = (g.neck + _headTurn) * own;
     // Around the way of the trunk, seen from the hips.
     _level!
@@ -304,8 +340,8 @@ final class BodyLayers {
       ..axisZ = -libm.cos(t)
       ..angle = g.level * own;
     _arm!.angle = math.min(0, g.neck) * g.values.arm * own;
-    _tuck?.angle = tuck * own;
-    _bend?.angle = bend * _mostBend * own;
+    _tuck?.angle = tuck * (1 - s);
+    _bend?.angle = bend * _mostBend * (1 - s);
   }
 
   /// The turn of the thighs in the deepest bend.
@@ -349,6 +385,9 @@ final class BodyLayers {
       hips += (to - hips) * _swingShare * stands;
       want += (to - want) * _swingShare;
     }
+    if (_covered > 0 && covers[_cover].legs) {
+      hips += (_coverHips[_cover].at(_coverTime) - hips) * _covered;
+    }
     want += open;
     _headTurn -= open;
     chest = want - g.neck;
@@ -356,7 +395,7 @@ final class BodyLayers {
       ?..axisX = libm.cos(chest)
       ..axisY = 0
       ..axisZ = libm.sin(chest)
-      ..angle = pitch * (1 - covered);
+      ..angle = pitch * (1 - _covered) + _lean;
     return want - hips;
   }
 
@@ -385,7 +424,8 @@ final class BodyLayers {
         ..f64(s.share);
     })
     ..f64(pitch)
-    ..f64(covered)
+    ..int_(_cover)
+    ..doubles([_covered, _coverTime, _lean, turned])
     ..ref(_twist)
     ..ref(_neck)
     ..ref(_level)
@@ -406,7 +446,12 @@ final class BodyLayers {
         ..share = r.f64();
     }
     pitch = r.f64();
-    covered = r.f64();
+    _cover = r.int_();
+    final c = r.doubles();
+    _covered = c[0];
+    _coverTime = c[1];
+    _lean = c[2];
+    turned = c[3];
     _twist = r.ref<JointTurn?>();
     _neck = r.ref<JointTurn?>();
     _level = r.ref<JointTurn?>();
@@ -432,7 +477,11 @@ final class Stance {
   double share = 0;
 }
 
-/// The turn of the hips in a clip around the height, over its time.
+/// A clip that covers the pose of a body.
+typedef BodyCover = ({String clip, bool legs, bool rolls});
+
+/// The turn of the hips in a clip around the height and their way over the
+/// ground, over its time.
 final class HipTurn {
   // alloc-cold: once per clip and fight
   HipTurn(ChoreEngine engine, String agent, String clip) {
@@ -441,8 +490,11 @@ final class HipTurn {
     length = c.length;
     final hips = c.joints.first;
     for (var i = 0; i <= _parts; i++) {
-      final q = c.sample(hips, length * i / _parts)?.rotation;
-      if (q == null) return;
+      final now = c.sample(hips, length * i / _parts);
+      if (now == null) return;
+      final q = now.rotation, p = now.translation;
+      _xs[i] = p.x;
+      _zs[i] = p.z;
       final yaw = libm.atan2(
         2 * (q.x * q.z + q.w * q.y),
         1 - 2 * (q.x * q.x + q.y * q.y),
@@ -452,11 +504,18 @@ final class HipTurn {
   }
   static const _parts = 48;
   final _yaws = Float64List(_parts + 1);
+  final _xs = Float64List(_parts + 1), _zs = Float64List(_parts + 1);
   double length = 1;
 
-  double at(double time) {
+  double at(double time) => _of(_yaws, time);
+
+  /// The way of the hips to the left and ahead since the start of the clip.
+  double x(double time) => _of(_xs, time) - _xs[0];
+  double z(double time) => _of(_zs, time) - _zs[0];
+
+  double _of(Float64List all, double time) {
     final t = clampDouble(time / length, 0, 1) * _parts;
     final i = math.min(_parts - 1, t.floor());
-    return _yaws[i] + (_yaws[i + 1] - _yaws[i]) * (t - i);
+    return all[i] + (all[i + 1] - all[i]) * (t - i);
   }
 }

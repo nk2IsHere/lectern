@@ -182,12 +182,11 @@ void main() {
     const keys = {
       'sweep': '',
       'attack': 'attack',
-      'dodge': 'dodge',
+      'dodge': 'sprint',
       'guard': 'guard',
       'parry': 'guard',
       'jump': 'jump',
       'bow': 'bow',
-      'sprint': 'sprint',
     };
     for (final MapEntry(:key, :value) in keys.entries) {
       final text = hintText(key, (a) => '<$a>');

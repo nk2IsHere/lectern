@@ -138,6 +138,16 @@ final class WalkGround with StraightWay implements Ground {
     double by,
     double bz,
   ) => _room.free(ax, ay, az, bx, by, bz);
+
+  @override
+  double clear(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
 }
 
 /// A flat place without edges, for a scene that has no walk boxes.
@@ -186,6 +196,16 @@ final class OpenGround with StraightWay implements Ground {
 
   @override
   double free(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) => 1;
+
+  @override
+  double clear(
     double ax,
     double ay,
     double az,

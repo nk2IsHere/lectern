@@ -17,6 +17,6 @@
   default: Light
 - id: taps
   label: Dodge by Double Tap
-  description: A step to the side or back that is pressed twice dodges, beside the key of the dodge.
+  description: A step to the side or back that is pressed twice dodges, beside the keys of the dodge.
   kind: toggle
   default: false

@@ -75,6 +75,7 @@ final class SwordValues {
       sprintPush = v.number('sprint_push', 2.8),
       hop = v.number('hop', 0.2),
       noHarm = v.number('no_harm', 0.5),
+      opens = v.number('opens', 0.35),
       stop = v.number('stop', 0.35),
       stopAgain = v.number('stop_again', 2),
       critical = CriticalValues(v.part('critical')),
@@ -119,6 +120,9 @@ final class SwordValues {
   /// The seconds in which a hit enemy takes no harm, those for which a whole
   /// hit stops it and those until it can be stopped again.
   final double noHarm, stop, stopAgain;
+
+  /// The seconds for which an open enemy stays so after a swing at it began.
+  final double opens;
 
   /// A whole swing that hits while the player falls, and not in a sprint.
   final CriticalValues critical;

@@ -146,6 +146,59 @@ void main() {
     expect(f.dodge.count, 2);
   }, skip: skip);
 
+  test('the key of the sprint dodges near an enemy and then runs', () {
+    final g = inFight(), f = fightOf(g)!;
+    waits(g, 1);
+    void put(double away) {
+      for (final (i, o) in f.foes.where((o) => o.alive).indexed) {
+        final to = f.follow.yaw + math.pi + 0.3 * i;
+        o
+          ..feet.place(
+            f.x + math.sin(to) * away,
+            f.y,
+            f.z + math.cos(to) * away,
+          )
+          ..write();
+      }
+      g.tick(1 / 60);
+    }
+
+    const shift = 0x10, w = 0x57;
+    // Far from all of them it only runs.
+    put(12);
+    g.controls.keysDown.addAll([w, shift]);
+    waits(g, 0.4);
+    expect((f.dodge.count, f.sprinting), (0, true));
+    // One comes near, and the key that is held does nothing new.
+    put(4);
+    waits(g, 0.3);
+    expect((f.dodge.count, f.sprinting), (0, true));
+    g.controls.keysDown.remove(shift);
+    waits(g, 0.2);
+    put(4);
+    g.controls.keysDown.add(shift);
+    g.tick(1 / 60);
+    expect((f.dodge.count, f.dodge.moves), (1, true), reason: 'at once');
+    var slowest = 100.0;
+    for (var i = 0; i < 30; i++) {
+      g.tick(1 / 60);
+      final v = math.sqrt(f.vx * f.vx + f.vz * f.vz);
+      if (!f.dodge.moves) slowest = math.min(slowest, v);
+    }
+    expect((f.dodge.count, f.sprinting), (1, true), reason: 'one press');
+    expect(slowest, greaterThan(f.values.steps.walk), reason: 'without a stop');
+    // Without a way it rolls back.
+    g.controls.keysDown.clear();
+    waits(g, 0.6);
+    put(4);
+    final x = f.x, z = f.z;
+    g.controls.keysDown.add(shift);
+    waits(g, 0.3);
+    final yaw = f.follow.yaw;
+    final way = (f.x - x) * math.sin(yaw) + (f.z - z) * math.cos(yaw);
+    expect((f.dodge.count, way < -1.5), (2, true));
+  }, skip: skip);
+
   test('a snapshot in a dodge and after a parry plays on as the fight', () {
     final g = inFight(), reg = gameSnapRegistry();
     waits(g, 2);

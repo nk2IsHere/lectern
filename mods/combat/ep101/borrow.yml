@@ -24,3 +24,18 @@
     - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.glb
     - animations/skM1_jesse/skM1_action_jesseDodgeRollLeft.json
   reason: The dodge of a fight.
+- from: ep103
+  files:
+    - animations/skM1_jesse/skM1_mineCraftGMHoldSword_dodgeLeft.glb
+    - animations/skM1_jesse/skM1_mineCraftGMHoldSword_dodgeLeft.json
+  reason: The dodge to the left.
+- from: ep102
+  files:
+    - animations/skM1_jesse/skM1_mineCraftGMHoldSword_dodgeRight.glb
+    - animations/skM1_jesse/skM1_mineCraftGMHoldSword_dodgeRight.json
+  reason: The dodge to the right.
+- from: ep107
+  files:
+    - animations/skM1_jesse/skM1_minecraftGMStandAction_jumpBack.glb
+    - animations/skM1_jesse/skM1_minecraftGMStandAction_jumpBack.json
+  reason: The dodge back.

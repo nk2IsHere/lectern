@@ -32,13 +32,6 @@ final fightActions = [
         'letting go shoots.',
   ),
   GameAction(
-    'dodge',
-    'Dodge',
-    _k(LogicalKeyboardKey.keyC),
-    'Rolls out of a blow in the direction that you hold, and backward without '
-        'one. It uses stamina.',
-  ),
-  GameAction(
     'jump',
     'Jump',
     _k(LogicalKeyboardKey.space),
@@ -46,9 +39,17 @@ final fightActions = [
   ),
   GameAction(
     'sprint',
-    'Sprint',
+    'Dodge and Sprint',
     _k(LogicalKeyboardKey.shiftLeft),
-    'Runs forward while you hold it. It uses stamina.',
+    'A press rolls in the direction that you hold while an enemy is near, and '
+        'backward without one. Held, it runs forward. Both use stamina.',
+  ),
+  GameAction(
+    'dodge',
+    'Dodge Only',
+    // The game's code of it. The first key is another one, see [FightBindings].
+    _k(LogicalKeyboardKey.keyC),
+    'Rolls like the key above and never runs.',
   ),
   GameAction(
     'sword',
@@ -68,7 +69,7 @@ final fightActions = [
 /// pad actions.
 const fightPad = {
   'a': 'It jumps in a free fight.',
-  'b': 'It dodges in a free fight.',
+  'b': 'It dodges in a free fight, and held it runs.',
   'x': 'It attacks in a free fight.',
   'lb': 'It changes between sword and bow in a free fight.',
   'rb': 'It changes between sword and bow in a free fight.',
@@ -83,7 +84,7 @@ final class FightBindings {
     : keys = {
         for (final a in fightActions)
           a.id: [
-            a.game,
+            a.id == 'dodge' ? _k(LogicalKeyboardKey.altLeft) : a.game,
             a.id == 'sprint' ? _k(LogicalKeyboardKey.shiftRight) : null,
           ],
       };

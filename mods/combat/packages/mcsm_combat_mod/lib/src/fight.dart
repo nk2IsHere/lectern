@@ -108,7 +108,10 @@ final class Fight {
         Stance(values.bow.aim, turn: values.bow.turn),
       ],
       jumps: true,
-      covers: values.dodge.clips,
+      covers: [
+        for (final m in values.dodge.moves)
+          (clip: m.clip, legs: m.legs, rolls: m.rolls),
+      ],
     );
     controls.taps = options.taps;
     eyes
@@ -168,6 +171,9 @@ final class Fight {
   final veils = Veils();
   final Stage stage;
   GameNames get _names => values.names;
+
+  /// What the player has done right at least once, by the names of the hints.
+  final did = <String>{};
 
   /// The hints of the keys. One of a thing that the player lacks is left out.
   late final hints = Hints(values.hints, name, (n) {
@@ -319,6 +325,7 @@ final class Fight {
     final k = values.jump;
     if (jump.jumped) {
       stamina.use(values.stamina.jump);
+      did.add('jump');
       tells.sound(k.sound, 0.7);
     }
     if (feet.landed > 3) {
@@ -368,6 +375,7 @@ final class Fight {
     controls.read(s, values.look, dt);
     camera.turn(dt);
     if (controls.trigger) press();
+    if (controls.dash) dodge.dash();
     if (controls.dodge) dodge.press();
     dodge.update(dt);
     openings.update(dt);
@@ -384,28 +392,30 @@ final class Fight {
     _tire(s, dt);
     final a = camera.aim;
     impact.update(dt);
-    hints.update(dt);
+    hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
     eyes.crowd.look(y, _fights);
     _walk(s, dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
+    // In a dodge the legs have a clip of their own.
+    final goes = dodge.moves ? 0.0 : 1.0;
     gait.update(
       dt,
-      _gx,
-      _gz,
+      _gx * goes,
+      _gz * goes,
       a + attack.help,
       follow.yaw + attack.front,
-      wants: _wants,
+      wants: _wants * goes,
       steps: feet.inAir ? 0.25 : 1,
     );
     body
       ..tuck = jump.tuck
       ..bend = jump.bend
+      ..turned = dodge.turned(body.yaw) - body.yaw
       ..apply();
-    final half = dodge.turned(body.yaw) / 2;
-    player.placeWorld(x, feet.shown, z, 0, libm.sin(half), 0, libm.cos(half));
+    _stand();
     hands.pose(s);
     _enemies(s, dt);
     hands.arrows.update(dt);
@@ -415,6 +425,21 @@ final class Fight {
       ..update(s, dt, follow.x, follow.z, x, z, _fights)
       ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
     effects.update(s, follow.away);
+  }
+
+  /// Gives the player's agent its place.
+  void _stand() {
+    final b = body, to = b.yaw + b.turned, half = to / 2;
+    final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
+    player.placeWorld(
+      x - sx * cs - sz * sn,
+      feet.shown + dodge.height,
+      z + sx * sn - sz * cs,
+      0,
+      libm.sin(half),
+      0,
+      libm.cos(half),
+    );
   }
 
   /// The bytes of the set and the state of the ways from a snapshot.
@@ -825,6 +850,7 @@ final class Fight {
       ..f64(_clear)
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
+      ..strs([...did])
       ..boolean(starts)
       ..boolean(sprinting)
       ..boolean(_forward)
@@ -889,6 +915,9 @@ final class Fight {
     critX = c[0];
     critY = c[1];
     critZ = c[2];
+    did
+      ..clear()
+      ..addAll(r.strs());
     starts = r.boolean();
     sprinting = r.boolean();
     _forward = r.boolean();

@@ -107,6 +107,7 @@ final class Parry {
     final k = values, d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
     count++;
     sinceHit = 0;
+    fight.did.add('parry');
     fight.impact.parry(by, k);
     if (by == null) return;
     fight.openings.open(by, k.opens, -dx / d, -dz / d, k.push);
@@ -148,6 +149,12 @@ final class Openings {
     }
     o.open(seconds, dx, dz, way);
     fight.tells.opened(o);
+  }
+
+  /// A swing at [o] began. If it is open, it stays so for [seconds] at least.
+  void waits(Foe o, double seconds) {
+    final i = _foes.indexOf(o);
+    if (i >= 0) _left[i] = math.max(_left[i], seconds);
   }
 
   /// The seconds for which [o] is open.

@@ -26,7 +26,7 @@
   limits: *clearing
   impact: *impact
   enemies: *enemies
-  hints: {fights: [cs_youDieNow], names: [sweep, sprint, jump]}
+  hints: {fights: [cs_youDieNow], names: [sweep, jump]}
   difficulty: *difficulty
   come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
   # The game shows each death as a scene of its own. Here only the scene after the last one comes.

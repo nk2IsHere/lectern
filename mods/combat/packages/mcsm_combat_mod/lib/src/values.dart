@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
-import 'dodge.dart';
+import 'dodge_values.dart';
 import 'effects.dart';
 import 'hints.dart';
 import 'impact.dart' show ImpactValues;
@@ -250,7 +250,28 @@ final class CameraValues {
       near = v.number('near', 1.7),
       closeAt = v.number('close_at', 3),
       groupIn = v.number('group_in', 10),
+      asks = v.number('asks', 0.6),
+      run = v.number('run', 0.07),
       pull = PullValues(v.part('pull')) {
+    final crowds = v.part('crowd'), shoulder = v.part('shoulder');
+    final behind = v.part('behind'), dodge = v.part('dodge');
+    crowdIn = crowds.number('in', 4);
+    crowdBack = crowds.number('back', 0.8);
+    crowdUp = crowds.number('up', 0.35);
+    shoulderAfter = shoulder.number('after', 0.5);
+    shoulderStays = shoulder.number('stays', 2.5);
+    behindAfter = behind.number('after', 1.5);
+    behindSpeed = behind.angle('speed', 50);
+    behindFrom = behind.number('from', 8);
+    dodgeBack = dodge.number('back', 0.4);
+    later = dodge.number('later', 0.1);
+    rollBack = dodge.number('roll_back', 0.7);
+    rollDown = dodge.angle('roll_down', 8);
+    dodgeIn = dodge.number('in', 0.08);
+    dodgeOut = dodge.number('out', 0.35);
+    for (final p in [crowds, shoulder, behind, dodge]) {
+      p.check();
+    }
     final views = v.part('views');
     usual = ViewValues(views.part('usual'), 4.3, 2.3, 0.95);
     close = ViewValues(views.part('close'), 2.7, 1.95, 0.9);
@@ -275,6 +296,29 @@ final class CameraValues {
   /// enemies count for the views of a group.
   final double closeAt, groupIn;
   late final ViewValues usual, close, group, crowd, bow;
+
+  /// The seconds for which another view has to be wanted.
+  final double asks;
+
+  /// The share by which a sprint widens the view.
+  final double run;
+
+  /// The distance within which each enemy but the first moves the camera back
+  /// and up, by these ways at most.
+  late final double crowdIn, crowdBack, crowdUp;
+
+  /// The seconds for which something covers the view until the camera goes over to
+  /// the other shoulder, and those for which it stays there at least.
+  late final double shoulderAfter, shoulderStays;
+
+  /// The seconds without a look by the stick after which the camera goes behind a
+  /// walking player, its speed, and the distance of an enemy that keeps it.
+  late final double behindAfter, behindSpeed, behindFrom;
+
+  /// The way back for a leap and the seconds by which the camera comes after it
+  /// later, the least way back and the turn down for a roll, and the seconds in
+  /// which the camera goes there and comes again.
+  late final double dodgeBack, later, rollBack, rollDown, dodgeIn, dodgeOut;
 
   /// The turn to the enemy that the player fights.
   final PullValues pull;
