@@ -20,7 +20,7 @@ final class ArmValues {
 final class ShieldValues {
   ShieldValues(ValueMap v)
     : mesh = v.text('mesh'),
-      raise = v.number('raise', 0.25),
+      raise = v.number('raise', 0.15),
       lower = v.number('lower', 0.12),
       angle = v.angle('angle', 90),
       steps = v.number('steps', 0.45),

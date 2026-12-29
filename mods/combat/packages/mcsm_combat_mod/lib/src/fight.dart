@@ -15,6 +15,7 @@ import 'attack.dart';
 import 'body.dart';
 import 'controls.dart';
 import 'dice.dart';
+import 'effects.dart';
 import 'feet.dart';
 import 'foe.dart';
 import 'gait.dart';
@@ -223,6 +224,7 @@ final class Fight {
     }
     hands.start(s);
     veils.begin(player);
+    thinEffects(s, player, values.effects);
     eyes.crowd.begin(player);
     follow.yaw = look;
     _factor = _number(s, _speed, 1);
@@ -295,6 +297,7 @@ final class Fight {
     foes.clear();
     controls.travel.release(s);
     veils.end(s);
+    restoreEffects(s, player);
     final v = _viewWas;
     if (view.alive) {
       view.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
@@ -542,20 +545,23 @@ final class Fight {
   }
 
   /// Looks for a place on the ground that the player does not see, into [_at].
+  /// After some seconds without one, as at the end of a street, it takes one
+  /// far away in the view, and then any.
   bool _findPlace() {
-    final dice = eyes.dice, late = waves.waited > 6;
+    final dice = eyes.dice, late = waves.waited, c = follow;
     for (var i = 0; i < 6; i++) {
-      final a = dice.between(-math.pi, math.pi), r = dice.between(9, 17);
+      final a = dice.between(-math.pi, math.pi);
+      final r = dice.between(9, late > 1.5 ? 24 : 17);
       final px = x + libm.sin(a) * r, pz = z + libm.cos(a) * r;
       if (!ground.nearest(px, y, pz, _at).isFinite) continue;
-      final dx = _at[0] - x, dz = _at[2] - z;
-      final least = late ? 5.0 : 8.5;
-      if (dx * dx + dz * dz < least * least) continue;
-      final cx = _at[0] - follow.x, cz = _at[2] - follow.z;
-      final off = wrapAngle(libm.atan2(cx, cz) - follow.yaw).abs();
-      if (off < (late ? 0.75 : 0.9)) continue;
-      if (eyes.crowd.clear(_at[0], _at[2], 1.5)) continue;
-      return true;
+      final tx = _at[0], ty = _at[1] + 1.2, tz = _at[2];
+      final dx = tx - x, dz = tz - z, away = math.sqrt(dx * dx + dz * dz);
+      if (away < 8.5 || eyes.crowd.clear(tx, tz, 1.5)) continue;
+      if (late > 4 || late > 1.5 && away > 15) return true;
+      final off = wrapAngle(libm.atan2(tx - c.x, tz - c.z) - c.yaw).abs();
+      if (off > 0.9 || ground.flight(c.x, c.y, c.z, tx, ty, tz) < 1) {
+        return true;
+      }
     }
     return false;
   }

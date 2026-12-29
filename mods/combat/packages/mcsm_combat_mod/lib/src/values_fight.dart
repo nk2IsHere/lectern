@@ -187,7 +187,7 @@ final class StaminaValues {
       weak = v.number('weak', 8),
       sprint = v.number('sprint', 8),
       jump = v.number('jump', 6),
-      block = v.number('block', 15),
+      block = v.number('block', 10),
       draw = v.number('draw', 10),
       wait = v.number('wait', 0.8),
       back = v.number('back', 40),

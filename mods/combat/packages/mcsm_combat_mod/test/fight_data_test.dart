@@ -110,6 +110,11 @@ void main() {
       play(a);
     }
     final from = a.clock, reg = gameSnapRegistry();
+    Object? smokeOf(GameSession g) => g
+        .propsOf(g.scenes.findAgent('fx_smokePlume')!)
+        .get(symbolOfLua('Emitter - Fade Near Start'))
+        ?.value;
+    Object? smoke;
     GameSession? b;
     var taken = 0, left = 0, most = 0, added = 0, last = '';
     while (fightOf(a) != null && a.clock < from + 120) {
@@ -119,6 +124,7 @@ void main() {
       most = math.max(most, f.foes.where((o) => o.alive).length);
       added = math.max(added, f.foes.where((o) => o.alive && o.added).length);
       last = f.name;
+      smoke = smokeOf(a);
       // In the first wave, and with those who came beside the story.
       if (taken == 0 && a.clock > from + 3 || taken == 1 && added > 1) {
         taken++;
@@ -132,6 +138,8 @@ void main() {
       }
     }
     expect(taken, 2);
+    expect(smoke, 4.5, reason: 'fades from farther away in a fight');
+    expect(smokeOf(a), 1, reason: 'as the game has it after the fight');
     expect(last, 'cs_failZombieFight');
     expect((most, added), (3, 3));
     // The story's next scene began, and the copies are gone with the fight.
@@ -186,6 +194,11 @@ void main() {
     // The click comes as an event of the game.
     g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
     press([1], () => f.attack.sword.since < 0.1, 'the left button');
+    final h = f.hands;
+    press([2], () => h.raised >= 1, 'the right button raises the shield');
+    press([0x32], () => h.bowOut, '2');
+    press([2], () => h.power > 0.3, 'the right button draws the bow');
+    press([0x31], () => !h.bowOut, '1');
     final yaw = f.follow.yaw;
     g
       ..controls.hostCursor = (x: 0.6, y: 0.5)

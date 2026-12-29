@@ -1,10 +1,12 @@
 # The fights of Season Two, Episode 2.
 - scene: adv_beaconTownRebuilt
   camera: cam_combat
-  holds: []
+  holds: [shield, bow]
   bow: {draws: "event:/202/130_beaconTownRebuilt/sfx_WEP_Bow_Pull_03"}
   enemies:
     CombatStray_Enabled: {sound: "event:/202/130_beaconTownRebuilt/sfx_WEP_Bow_Pull_01"}
+  # The frost at the hit of an arrow.
+  effects: {change: {fx_straysHit_combat: {size: 0.5, back: 0.8}}}
   # Enemies beside those of the story, in waves. Each fight has the name of the dialog that the game runs as Jesse loses it.
   # A wave comes `after` this many seconds or as this many enemies are `left`, from places that the player does not see.
   more:
