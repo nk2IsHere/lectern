@@ -165,6 +165,7 @@ final class FightCamera {
     _low.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
     final part = _low.value < 1e-3 ? 0.0 : clampDouble(_low.value, 0, 1);
     final low = _lies ? part : 0.0, leap = part - low;
+    final toIt = leap * math.max(0, -d.ahead);
     // The camera goes up with a jump in part.
     final over = f.feet.height * 0.55;
     follow.update(
@@ -177,10 +178,12 @@ final class FightCamera {
       v.aside * shoulder.side,
       f.ground,
       over: over,
-      // An aim has no weight. The camera comes after a leap later, so that one
-      // sees it, and after a roll sooner, so that the body stays in the frame.
+      // An aim has no weight. The camera comes after a leap to the side later, so
+      // that one sees it. It comes sooner after one back, which goes to it, and
+      // after a roll, so that the body stays in the frame.
       after:
-          k.follow * (1 - math.max(f.hands.aims, 0.7 * low)) + k.later * leap,
+          k.follow * (1 - math.max(f.hands.aims, 0.7 * math.max(low, toIt))) +
+          k.later * leap * d.aside,
       back: k.dodgeBack * leap,
       low: low,
       lowTilt: k.rollDown,

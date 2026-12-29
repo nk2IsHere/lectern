@@ -40,6 +40,10 @@ final class Dodge {
   /// The direction of the last one, and the way in which the body stands in it.
   double _dx = 0, _dz = 1, _yaw = 0;
 
+  /// How far the last one went to a side, from 0 to 1, and to the camera or away
+  /// from it, from -1 to 1.
+  double aside = 0, ahead = 1;
+
   /// The step of this frame, and the height of the body over the ground.
   double stepX = 0, stepZ = 0, height = 0;
 
@@ -161,6 +165,8 @@ final class Dodge {
     final way = f.follow.yaw + off;
     _dx = libm.sin(way);
     _dz = libm.cos(way);
+    aside = libm.sin(off).abs();
+    ahead = libm.cos(off);
     _move = k.moveFor(off, rolls: rolls);
     _rolled = _clip.rolls;
     _yaw = wrapAngle(way - _clip.goes);
@@ -207,7 +213,7 @@ final class Dodge {
 
   void snapWrite(SnapWriter w) => w
     ..doubles([since, _press, _dx, _dz, _yaw, _share])
-    ..doubles([height, landX, landZ, sinceLand])
+    ..doubles([height, landX, landZ, sinceLand, aside, ahead])
     ..int_(count)
     ..int_(_move)
     ..boolean(_rolled)
@@ -229,6 +235,8 @@ final class Dodge {
     landX = l[1];
     landZ = l[2];
     sinceLand = l[3];
+    aside = l[4];
+    ahead = l[5];
     count = r.int_();
     _move = r.int_();
     _rolled = r.boolean();
