@@ -8,6 +8,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show wrapAngle;
+import 'sweep.dart';
 import 'values_fight.dart';
 
 /// The screen's name in the UI model.
@@ -24,6 +25,7 @@ const fightScreenName = 'fight';
 /// | `signs` | `strength` of the signs of an attack, 0 to 2 |
 /// | `draw1` and `draw2` | `right` and `up`, the place of a bow that is drawn in the frame as shares of the way to it, and `close`, 0 to 1 as the arrow leaves |
 /// | `crit` | `right` and `up` as above, the place of the last critical hit, and its `age` |
+/// | `sweep` | `head`, the share of the way that the blade has done, up to [Sweep.end] while the trail goes out, and for each of [trail] places along it `ox` and `oy` with its number, the outer edge as `right` and `up` above, `ix` and `iy`, the inner one, and `v`, whether the player's body is not before it, 0 or 1 |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
   final model = UiModel();
@@ -81,6 +83,7 @@ final class FightHud {
     }
     final signs = f.signs;
     _number('signs', 'strength', signs);
+    _sweep(f);
     var n = 0, m = 0;
     for (var i = 0; i < f.foes.length && signs > 0; i++) {
       final foe = f.foes[i], k = foe.values;
@@ -105,6 +108,58 @@ final class FightHud {
     _drop(_draws, 'right', m);
   }
 
+  /// The places along the trail of a sweep.
+  static const trail = 17;
+
+  /// The names of the values of a place, by their first letters and its number.
+  // alloc: once per isolate
+  static final _trail = [
+    for (final n in const ['ox', 'oy', 'ix', 'iy', 'v'])
+      [for (var i = 0; i < trail; i++) '$n$i'],
+  ];
+
+  /// Notes where the frame shows the trail of the sweep.
+  void _sweep(Fight f) {
+    final s = f.attack.sweep, c = f.follow;
+    if (!s.shows) {
+      if (model.get(fightScreenName, 'sweep', 'head') != null) {
+        model.removeItem(fightScreenName, 'sweep');
+      }
+      return;
+    }
+    _number('sweep', 'head', s.head);
+    for (var i = 0; i < trail; i++) {
+      final u = i / (trail - 1),
+          a = s.face + s.side * (u - 0.5) * s.values.angle;
+      final sn = libm.sin(a), cs = libm.cos(a);
+      final y = f.feet.shown + 1.2 - 0.2 * u;
+      final far = 1.9, near = far - 0.3 * libm.sin(math.pi * u);
+      _place(f, f.x + sn * far, y, f.z + cs * far, _trail[0][i], _trail[1][i]);
+      _place(
+        f,
+        f.x + sn * near,
+        y,
+        f.z + cs * near,
+        _trail[2][i],
+        _trail[3][i],
+      );
+      // The body of the player hides what is behind it.
+      final dx = f.x + sn * far - c.x, dz = f.z + cs * far - c.z;
+      final px = f.x - c.x, pz = f.z - c.z;
+      final t = (px * dx + pz * dz) / (dx * dx + dz * dz);
+      final ex = px - dx * t, ez = pz - dz * t;
+      final h = c.y + (y - c.y) * t - f.feet.shown;
+      final hidden = t < 1 && ex * ex + ez * ez < 0.1 && h < 1.95;
+      _number('sweep', _trail[4][i], hidden ? 0 : 1);
+    }
+  }
+
+  void _place(Fight f, double x, double y, double z, String kx, String ky) {
+    if (!_look(f, x, y, z)) return;
+    _number('sweep', kx, _right);
+    _number('sweep', ky, _up);
+  }
+
   /// Notes where the frame shows the bow of [foe].
   void _draw(Fight f, Foe foe, String item, double close) {
     final to = foe.gait.trunk;
@@ -115,15 +170,26 @@ final class FightHud {
   /// Notes where the frame shows the place [x], [y], [z]. False for one behind
   /// the camera.
   bool _see(Fight f, String item, double x, double y, double z) {
+    if (!_look(f, x, y, z)) return false;
+    _number(item, 'right', _right);
+    _number(item, 'up', _up);
+    return true;
+  }
+
+  double _right = 0, _up = 0;
+
+  /// Finds the shares of the way to the place [x], [y], [z] that it lies to the
+  /// right and up in the frame.
+  bool _look(Fight f, double x, double y, double z) {
     final c = f.follow, dx = x - c.x, dy = y - c.y, dz = z - c.z;
     final sy = libm.sin(c.yaw), cy = libm.cos(c.yaw);
     final sp = libm.sin(c.tilt), cp = libm.cos(c.tilt);
     // The right side is -x for a view along +z, and a tilt looks down.
     final ahead = dx * sy + dz * cy, right = dz * sy - dx * cy;
-    final depth = ahead * cp - dy * sp, up = ahead * sp + dy * cp;
+    final depth = ahead * cp - dy * sp;
     if (depth < 0.5) return false;
-    _number(item, 'right', right / depth);
-    _number(item, 'up', up / depth);
+    _right = right / depth;
+    _up = (ahead * sp + dy * cp) / depth;
     return true;
   }
 

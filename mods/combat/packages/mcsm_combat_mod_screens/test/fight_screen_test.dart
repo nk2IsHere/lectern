@@ -153,6 +153,25 @@ void main() {
     expect(bar(0.9), 0x000040ff);
   });
 
+  test('the trail of a sweep is pale and follows the blade', () async {
+    final trail = [
+      for (var i = 0; i < 11; i++)
+        (
+          ox: (i - 5) * 0.05, oy: 0.05, ix: (i - 5) * 0.05, iy: 0.1, //
+          clear: i != 5,
+        ),
+    ];
+    final at = await draw(FightFacts(head: 0.75, trail: trail));
+    int shown(int i) =>
+        at((480 + (i - 4.5) * 0.05 * 651.8).round(), (270 - 49).round()) & 0xff;
+    expect(shown(6), inInclusiveRange(20, 90));
+    expect(shown(1), lessThan(shown(6)));
+    expect(shown(9), 0, reason: 'the blade is not there yet');
+    expect(shown(5), 0, reason: 'behind the player');
+    final over = await draw(FightFacts(head: 1.8, trail: trail));
+    expect(over((480 + 1.5 * 0.05 * 651.8).round(), 221), 0);
+  });
+
   test('a bow that is about to shoot has a glint at its place', () async {
     final at = await draw(
       const FightFacts(draws: [(right: 0.2, up: 0.1, close: 1)]),

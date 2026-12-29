@@ -150,6 +150,7 @@ final class Fight {
   final veils = Veils();
   final Stage stage;
   GameNames get _names => values.names;
+  late final effects = Effects(values.effects);
 
   /// The place of the player and the speed over the ground.
   final feet = Feet();
@@ -250,7 +251,7 @@ final class Fight {
     hands.start(s);
     stage.begin(s, player, view, _carrier);
     veils.begin(player);
-    thinEffects(s, player, values.effects);
+    effects.begin(s, player);
     eyes.crowd.begin(player);
     follow.yaw = look;
     _factor = _number(s, _names.speed, 1);
@@ -338,7 +339,7 @@ final class Fight {
     controls.travel.release(s);
     veils.end(s);
     stage.end(s, view);
-    restoreEffects(s, player);
+    effects.end(s, player);
     final v = _viewWas;
     if (view.alive) {
       view.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
@@ -415,6 +416,7 @@ final class Fight {
     veils
       ..update(s, dt, follow.x, follow.z, x, z, _fights)
       ..fade(s, dt, follow.lift > 0.15 ? 0.33 : 1);
+    effects.update(s, follow.away);
   }
 
   /// The bytes of the set and the state of the ways from a snapshot.
@@ -444,6 +446,7 @@ final class Fight {
     body.restored(s.runtime.engine, player.name);
     hands.restored(s);
     parts.again(s);
+    effects.find(player);
   }
 
   // alloc-cold: once per enemy and fight

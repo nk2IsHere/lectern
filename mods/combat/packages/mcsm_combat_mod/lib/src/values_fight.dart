@@ -1,5 +1,6 @@
 // The values of the weapons, of the hits and of the enemies.
 import 'impact.dart' show SoundPick;
+import 'sweep.dart' show SweepValues;
 import 'values.dart';
 
 /// A swing of the sword, a chore of the game. Its times are those of the chore.
@@ -65,7 +66,7 @@ final class SwordValues {
       help = v.angle('help', 25),
       step = v.number('step', 0.9),
       stepTo = v.number('step_to', 1.5),
-      share = v.number('share', 0.5),
+      sweep = SweepValues(v.part('sweep')),
       push = v.number('push', 1.4),
       pushOn = v.number('push_on', 0.5),
       sprintPush = v.number('sprint_push', 2.8),
@@ -101,8 +102,8 @@ final class SwordValues {
   /// to it and the distance from it at which the step ends.
   final double help, step, stepTo;
 
-  /// The share of the harm for the others that the blade reaches.
-  final double share;
+  /// A whole swing on the ground that is not from a sprint.
+  final SweepValues sweep;
 
   /// The way of an enemy that is hit, the share of it for one that a hit does
   /// not stop, the way after a hit in a sprint and the height of the hop.

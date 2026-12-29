@@ -11,6 +11,11 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 /// seconds since then.
 typedef StaminaBar = ({double left, double spent, bool tired, double beat});
 
+/// A place along the trail of a sweep. The outer and the inner edge are shares of
+/// the way to them to the right and up, and [clear] is false where the body of
+/// the player hides it.
+typedef TrailPlace = ({double ox, double oy, double ix, double iy, bool clear});
+
 /// The facts that the screen draws, from the UI model's screen `fight`. The ages
 /// are in seconds and 1 for a sign that is over.
 @immutable
@@ -26,6 +31,8 @@ final class FightFacts {
     this.warnings = const [],
     this.draws = const [],
     this.critical,
+    this.head = 0,
+    this.trail = const [],
   });
 
   factory FightFacts.of(UiScreenContext c) => FightFacts(
@@ -52,6 +59,8 @@ final class FightFacts {
       _ => null,
     },
     signs: c.number('signs', 'strength', 1),
+    head: c.number('sweep', 'head'),
+    trail: c.value('sweep', 'head') == null ? const [] : _trailOf(c),
     draws: [
       for (final d in const ['draw1', 'draw2'])
         if (c.value(d, 'right') case final double right)
@@ -66,6 +75,22 @@ final class FightFacts {
 
   /// The share of the cooldown that has passed.
   final double ready;
+
+  static List<TrailPlace> _trailOf(UiScreenContext c) => [
+    for (var i = 0; c.value('sweep', 'ox$i') != null; i++)
+      (
+        ox: c.number('sweep', 'ox$i'),
+        oy: c.number('sweep', 'oy$i'),
+        ix: c.number('sweep', 'ix$i'),
+        iy: c.number('sweep', 'iy$i'),
+        clear: c.number('sweep', 'v$i', 1) > 0,
+      ),
+  ];
+
+  /// The trail of a sweep and the share of its way that the blade has done,
+  /// which goes on past 1 while the trail goes out.
+  final double head;
+  final List<TrailPlace> trail;
 
   /// Whether a swing would hit an enemy, and the age of the last hit.
   final bool near;
@@ -159,6 +184,7 @@ class FightPainter extends CustomPainter {
       ..save()
       ..scale(k);
     final w = size.width / k;
+    _trail(canvas, w);
     _draws(canvas, w);
     _critical(canvas, w);
     _aim(canvas, w);
@@ -304,6 +330,43 @@ class FightPainter extends CustomPainter {
   /// The length of a way of 1 for each metre of depth, by the view of 45
   /// degrees from top to bottom.
   static const _lens = 540 / 0.41421356;
+
+  /// A pale sickle along the way of the blade, bright where the blade is and thin
+  /// at its ends.
+  void _trail(Canvas canvas, double w) {
+    final t = facts.trail;
+    Offset at(double x, double y) => Offset(w / 2 + x * _lens, 540 - y * _lens);
+    for (var i = 0; i + 1 < t.length; i++) {
+      final a = t[i], b = t[i + 1];
+      if (!a.clear || !b.clear) continue;
+      // The blade came by here this share of its way ago.
+      final ago = facts.head - (i + 0.5) / (t.length - 1);
+      if (ago <= 0 || ago >= 0.8) continue;
+      final shown = (1 - ago / 0.8) * facts.signs;
+      final outer = at(a.ox, a.oy), next = at(b.ox, b.oy);
+      final inner = at(a.ix, a.iy), last = at(b.ix, b.iy);
+      final piece = Path()
+        ..moveTo(outer.dx, outer.dy)
+        ..lineTo(next.dx, next.dy)
+        ..lineTo(last.dx, last.dy)
+        ..lineTo(inner.dx, inner.dy)
+        ..close();
+      canvas
+        ..drawPath(
+          piece,
+          Paint()
+            ..isAntiAlias = false
+            ..color = Color.fromRGBO(240, 246, 255, 0.24 * shown),
+        )
+        ..drawLine(
+          outer,
+          next,
+          Paint()
+            ..strokeWidth = 2.5
+            ..color = Color.fromRGBO(255, 255, 255, 0.35 * shown),
+        );
+    }
+  }
 
   /// Little crosses fly from the place of a critical hit, as in Minecraft.
   void _critical(Canvas canvas, double w) {

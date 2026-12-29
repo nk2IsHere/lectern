@@ -24,6 +24,8 @@ steps:
     - {clip: skM1_move_minecraftGMWalkFast, back: true, turned: true, at: 2.6, stride: 1.44, cycle: 0.6, middle: 0.75, arms: skM1_minecraftGM_walkBackwardsHoldSword}
 
 sword:
+  sweep:
+    sound: [{any: [Whooshes/whoosh_throw], volume: 0.45}]
   tired:
     cooldown: 1.6
     harm: 0.75

@@ -13,6 +13,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'reach.dart';
+import 'sweep.dart';
 import 'sword.dart';
 import 'values_fight.dart';
 
@@ -29,9 +30,12 @@ typedef FoeHit = ({
 
 /// The attack of a fight's player.
 final class Attack {
-  Attack(this.fight) : sword = Sword(fight.values.sword);
+  Attack(this.fight)
+    : sword = Sword(fight.values.sword),
+      sweep = Sweep(fight.values.sword.sweep);
   final Fight fight;
   final Sword sword;
+  final Sweep sweep;
   SwordValues get values => fight.values.sword;
 
   /// The way of the blade.
@@ -90,6 +94,10 @@ final class Attack {
         _pace();
       }
     }
+    sweep.fade(
+      f.impact.held > 0 ? 0 : dt,
+      (_clip.to - _clip.from) / _clip.rate,
+    );
     if (sword.update(dt, tired: fight.stamina.tired)) _begin(s, aim);
     final playing = plays;
     if (!playing || _chore!.time > _clip.to) _helpTo = 0;
@@ -131,6 +139,7 @@ final class Attack {
         if (f.goesTo(_dx, _dz) < -0.3) _way = 0;
       }
     }
+    sword.kind == whole && !_run ? sweep.begin(aim + _helpTo) : sweep.stop();
     _chore?.fadeOut(0.08);
     _weapon = swordOf(s);
     final c = _chore = s.playChore(
@@ -159,7 +168,10 @@ final class Attack {
     }
     f
       ..playOnUpper(s, c)
-      ..impact.swings(weak ? k.weak.volume : 1);
+      ..impact.swings(
+        weak ? k.weak.volume : 1,
+        wide: sweep.head < 1 && !f.feet.inAir,
+      );
   }
 
   /// The speed of the chore of the swing until the blow is over.
@@ -234,6 +246,23 @@ final class Attack {
     return best;
   }
 
+  /// Whether the swing goes through all who stand before the player. That of a
+  /// jump, of a sprint or before the end of the cooldown is for one alone.
+  bool get _wide => sword.kind == SwingKind.whole && !_run && !fight.feet.inAir;
+
+  /// Whether the swing can still hit [o].
+  bool _may(Foe o) {
+    if (!o.alive || _touched.contains(o)) return false;
+    if (_wide) return true;
+    if (_touched.isNotEmpty) return false;
+    // It goes to the one that is meant, if that is near enough.
+    final a = aimed;
+    return a == null ||
+        identical(a, o) ||
+        !a.alive ||
+        a.away > values.sweep.reach;
+  }
+
   /// Hits the enemies that the blade reached since the last frame, in the order
   /// in which it got to them.
   void _reach() {
@@ -260,43 +289,45 @@ final class Attack {
       h + dy * to,
       a[2] + dz * to,
     );
-    if (!blade.begin(clip.from, clip.to)) return;
-    while (blade.next()) {
-      for (var i = 0; i < f.foes.length; i++) {
-        final o = f.foes[i];
-        if (!o.alive || _touched.contains(o)) continue;
-        // In a jump the blow is for one alone.
-        if (f.feet.inAir && _touched.isNotEmpty) continue;
-        final k = o.values;
-        if (!blade.touches(o.x, o.y, o.z, k.body + values.wide, k.height)) {
-          continue;
+    if (blade.begin(clip.from, clip.to)) {
+      while (blade.next()) {
+        for (var i = 0; i < f.foes.length; i++) {
+          final o = f.foes[i], k = o.values;
+          if (!_may(o)) continue;
+          if (blade.touches(o.x, o.y, o.z, k.body + values.wide, k.height)) {
+            _hit(o);
+          }
         }
-        _touched.add(o);
-        _hit(o);
       }
+    }
+    // The blade itself is short. A sweep hits as far as its trail goes.
+    final done = (_chore!.time - clip.from) / (clip.to - clip.from);
+    if (done < 0 || !_wide || !sweep.goes(done, blade.turned)) return;
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i];
+      if (_may(o) && sweep.passed(o.x - f.x, o.z - f.z)) _hit(o);
     }
   }
 
   // alloc-cold: once per hit
   void _hit(Foe o) {
     final f = fight, k = values;
+    _touched.add(o);
     if (o.noHarm > 0) return;
-    // Without an enemy that is meant, the first one gets the whole harm.
-    final first = aimed == null ? _touched.length == 1 : identical(o, aimed);
     final whole = sword.kind == SwingKind.whole;
-    final critical =
-        whole && first && !_run && f.feet.inAir && f.feet.rises < 0;
+    final critical = whole && !_run && f.feet.inAir && f.feet.rises < 0;
+    final full = _touched.length <= k.sweep.most || identical(o, aimed);
+    if (_wide) sweep.met = true;
     final dx = o.x - f.x, dz = o.z - f.z;
     final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
-    var way = whole ? (_run && first ? k.sprintPush : k.push) : k.weak.push;
-    if (!first) way *= 0.6;
+    final way = whole ? (_run ? k.sprintPush : k.push) : k.weak.push;
     final stops = o.hit(
       dx / d,
       dz / d,
       way,
       k,
-      stops: whole && first,
-      flies: _run && first || critical,
+      stops: whole,
+      flies: _run || critical,
     );
     if (critical) {
       f
@@ -308,7 +339,7 @@ final class Attack {
     final harm = critical ? sword.harm * k.critical.harm : sword.harm;
     f.tells.hit((
       foe: o,
-      harm: first ? harm : harm * k.share,
+      harm: full ? harm : harm * k.sweep.share,
       swing: math.max(0, sword.swing),
       weak: !whole,
       stops: stops,
@@ -316,7 +347,7 @@ final class Attack {
       arrow: false,
     ));
     f.hits++;
-    if (_run && first) f.endSprint();
+    if (_run) f.endSprint();
   }
 
   void snapWrite(SnapWriter w) {
@@ -328,6 +359,7 @@ final class Attack {
       ..doubles([help, _helpTo, _dx, _dz, _way, _done])
       ..boolean(_run);
     sword.snapWrite(w);
+    sweep.snapWrite(w);
     blade.snapWrite(w);
   }
 
@@ -353,6 +385,7 @@ final class Attack {
     _done = d[5];
     _run = r.boolean();
     sword.snapRead(r);
+    sweep.snapRead(r);
     blade.snapRead(r);
   }
 }

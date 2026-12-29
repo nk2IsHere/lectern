@@ -40,7 +40,6 @@ sword:
   help: 25            # the trunk turns to the enemy that is meant by up to this
   step: 0.9           # Jesse makes a step of up to this to it
   step_to: 1.5        # and stays this far away
-  share: 0.5          # the share of the harm for the others on the way of the blade
   push: 1.4           # the way of an enemy that is hit
   push_on: 0.5        # the share of it for one that the hit does not stop
   sprint_push: 2.8    # the way after a hit in a sprint, which ends the sprint
@@ -48,7 +47,15 @@ sword:
   no_harm: 0.4        # after a hit an enemy takes no harm for this time
   stop: 0.35          # a whole hit stops an enemy and its attack for this time
   stop_again: 2       # and can do so again after this one
-  # A whole swing that hits while Jesse falls, and not in a sprint. In the air it hits one enemy alone.
+  # A whole swing on the ground sweeps: it hits all within `reach` and within `angle` degrees before Jesse, the first `most`
+  # with the whole harm and the others with this `share` of it. A weak swing and those of a sprint or a jump hit one alone.
+  sweep:
+    angle: 130
+    reach: 2.4
+    most: 3
+    share: 0.5
+    sound: [{any: [Whooshes/Sword_Whooshes/sfx_sword_whoosh_heavy_multi], volume: 0.45}]
+  # A whole swing that hits while Jesse falls, and not in a sprint.
   critical: {harm: 1.5}
   # A swing before the end of the cooldown has a part of the pose, less sound and hardly a push.
   weak: {part: 0.7, rate: 1.6, volume: 0.5, push: 0.3}
@@ -238,9 +245,11 @@ enemies:
 signs: 1.0
 
 # The effects of a scene, such as smoke, while a fight runs. A particle fades `from` this many metres before the camera and
-# is `gone` at the second number, both up to its far side. `change` can have effects by the names of their agents, with the
-# factor `size` of their particles and the metres `back` by which they lie farther from the camera.
-effects: {from: 4.5, gone: 2.2}
+# is `gone` at the second number, both up to its far side. A place lists under `behind` the beginnings of the names of
+# effects in which Jesse can stand: they are gone up to `after` metres behind Jesse and whole again `over` metres farther.
+# `change` can have effects by the names of their agents, with the factor `size` of their particles and the metres `back`
+# by which they lie farther from the camera.
+effects: {from: 4.5, gone: 2.2, behind: [], after: 1.2, over: 1.5}
 
 # The setting Difficulty: the enemies that attack at the same time, the least time between the beginnings of two attacks,
 # the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The second one attacks
