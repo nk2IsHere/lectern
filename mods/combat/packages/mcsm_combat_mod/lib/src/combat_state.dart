@@ -188,7 +188,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   void attacks(Foe foe) {
     // It is as loud as the enemy is near.
     final k = foe.values;
-    sound(k.sound, math.max(0.25, 1 - foe.away / 24));
+    sound(k.sound, math.max(0.25, 1 - foe.fromPlayer / 24));
     if (k.chore.isEmpty) return _tell(_attack, foe);
     final c = session.playChore(
       k.chore,

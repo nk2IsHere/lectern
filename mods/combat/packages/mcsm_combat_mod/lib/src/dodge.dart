@@ -78,7 +78,7 @@ final class Dodge {
   bool get _isNear {
     final f = fight, all = f.hands.arrows.all;
     for (var i = 0; i < f.foes.length; i++) {
-      if (f.foes[i].alive && f.foes[i].away < values.within) return true;
+      if (f.foes[i].alive && f.foes[i].fromPlayer < values.within) return true;
     }
     for (var i = 0; i < all.length; i++) {
       if (all[i].flies && all[i].from != null) return true;
@@ -168,7 +168,7 @@ final class Dodge {
     _missed.clear();
     for (final o in f.foes) {
       final press = o.values.manner == Manner.press;
-      if (!o.alive || o.striking < 0 || !press) continue;
+      if (!o.alive || o.striking < 0 || !press || o.target != null) continue;
       final left = leftOf(o);
       if (left > 0 && left <= k.late && o.away < o.values.begin + 0.5) {
         _missed.add(o);

@@ -8,6 +8,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'foe.dart';
 import 'gait.dart';
+import 'target.dart';
 import 'values_fight.dart';
 
 /// The arc of a crowd. Its middle is where most of them are.
@@ -31,17 +32,21 @@ final class Arc {
   /// The seconds between two orders of the crowd.
   static const _every = 0.5;
 
-  static bool _waits(Foe f) =>
+  /// Whom those of this arc fight, null for the player.
+  Target? _of;
+
+  bool _waits(Foe f) =>
       f.alive &&
+      identical(f.target, _of) &&
       f.values.manner == Manner.press &&
       f.values.rows &&
       !f.turn &&
       f.striking < 0;
 
-  /// Goes on by [dt] seconds around the player at [x], [z]. The middle of the
-  /// ground of the fight is [far] metres away, and [out] is the way from it to
-  /// the player. The crowd goes around to that side, thus a player who steps back
-  /// from it comes back to the middle.
+  /// Goes on by [dt] seconds around the player, or around [of], at [x], [z]. The
+  /// middle of the ground of the fight is [far] metres away, and [out] is the way
+  /// from it to the player. The crowd goes around to that side, thus a player who
+  /// steps back from it comes back to the middle.
   void update(
     double dt,
     List<Foe> foes,
@@ -49,7 +54,9 @@ final class Arc {
     double z, {
     double out = 0,
     double far = 0,
+    Target? of,
   }) {
+    _of = of;
     var sx = 0.0, sz = 0.0, n = 0;
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];

@@ -15,6 +15,7 @@ import 'foe.dart';
 import 'ground.dart';
 import 'guests.dart';
 import 'pretend.dart' show Act;
+import 'target.dart';
 import 'waves.dart';
 
 final _health = symbolOfLua('Health - Current');
@@ -32,8 +33,32 @@ final class Enemies {
   final Fight fight;
   final all = <Foe>[];
 
-  /// The fight as the enemies see it.
+  /// The fight as the enemies of the player see it.
   final FoeView view;
+
+  /// Those beside the player whom enemies fight.
+  final targets = <Target>[];
+
+  /// The view of [o] on the one whom it fights.
+  FoeView viewOf(Foe o) => o.target?.view ?? view;
+
+  /// Sends [o] to fight [t], or the player without one.
+  void turnTo(Foe o, Target? t) {
+    if (identical(o.target, t)) return;
+    if (o.turn && o.striking < 0) o.yields(viewOf(o));
+    o
+      ..target = t
+      ..row = 0;
+  }
+
+  // alloc-cold: once per ground
+  /// Takes the ground of the fight for all of them.
+  set ground(Ground g) {
+    view.ground = g;
+    for (final t in targets) {
+      t.takeGround(g);
+    }
+  }
 
   late final waves = Waves(
     fight.values.more[fight.name] ?? const [],
@@ -143,6 +168,14 @@ final class Enemies {
       ..sinceShot += dt;
     f.ground.lead(f.x, f.y, f.z);
     _around(dt);
+    for (var i = 0; i < targets.length; i++) {
+      final t = targets[i], v = t.view;
+      v
+        ..sinceAttack += dt
+        ..sinceShot += dt
+        ..ground.lead(v.x, v.y, v.z)
+        ..arc.update(dt, all, v.x, v.z, of: t);
+    }
     _wave(dt);
     director.update(dt);
     var fell = false;
@@ -156,16 +189,24 @@ final class Enemies {
       }
       if (o.pretence.begins) _pretends(o);
       o
-        ..update(dt, view)
+        ..update(dt, viewOf(o))
         ..write();
+      o.fromPlayer = o.target == null ? o.away : _wayTo(o);
       if (o.begins) {
         f.tells.attacks(o);
-        f.hints.asks(o.values.hint, f.did);
+        if (o.target == null) f.hints.asks(o.values.hint, f.did);
       }
       if (o.fuse case final u?) _burns(s, o, u);
-      if (o.reaches) _reached(o);
+      if (!o.reaches) continue;
+      final t = o.target;
+      t == null ? _reached(o) : t.reached(o);
     }
     if (fell) _forget();
+  }
+
+  double _wayTo(Foe o) {
+    final dx = o.x - fight.x, dz = o.z - fight.z;
+    return math.sqrt(dx * dx + dz * dz);
   }
 
   void _around(double dt) {
@@ -187,7 +228,10 @@ final class Enemies {
     if (u.lit) {
       u.lit = false;
       fight.tells.lights(o);
-      fight.impact.says(o.values.bomb.hiss, math.max(0.4, 1 - o.away / 20));
+      fight.impact.says(
+        o.values.bomb.hiss,
+        math.max(0.4, 1 - o.fromPlayer / 20),
+      );
     }
     final a = o.agent, size = u.size;
     if (size != 1 || u.isOver) {
@@ -214,7 +258,7 @@ final class Enemies {
   void _pretends(Foe o) {
     final p = o.pretence..begins = false;
     if (p.act == Act.feint) return fight.tells.feints(o);
-    fight.impact.says(p.values.voices, math.max(0.15, 1 - o.away / 12));
+    fight.impact.says(p.values.voices, math.max(0.15, 1 - o.fromPlayer / 12));
   }
 
   /// The blow of [o] got to the player or to the guard.
@@ -298,13 +342,17 @@ final class Enemies {
   void snapWrite(SnapWriter w) {
     final kinds = fight.values.foes;
     w
-      ..doubles([view.sinceAttack, view.sinceShot, _clear])
+      ..f64(_clear)
       ..list(all, (o) {
         w.str(kinds.keys.firstWhere((k) => kinds[k] == o.values));
         o.snapWrite(w);
+        final t = o.target;
+        w
+          ..int_(t == null ? -1 : targets.indexOf(t))
+          ..f64(o.fromPlayer);
       });
     view.crowd.snapWrite(w);
-    view.arc.snapWrite(w);
+    view.snapWrite(w);
     view.dice.snapWrite(w);
     director.snapWrite(w);
     waves.snapWrite(w);
@@ -312,14 +360,15 @@ final class Enemies {
   }
 
   void snapRead(SnapReader r) {
-    final d = r.doubles();
-    view
-      ..sinceAttack = d[0]
-      ..sinceShot = d[1];
-    _clear = d[2];
-    r.listInto(all, () => Foe.snapMake(r, fight.values.foes[r.str()]!));
+    _clear = r.f64();
+    r.listInto(all, () {
+      final o = Foe.snapMake(r, fight.values.foes[r.str()]!), t = r.int_();
+      return o
+        ..target = t < 0 ? null : targets[t]
+        ..fromPlayer = r.f64();
+    });
     view.crowd.snapRead(r);
-    view.arc.snapRead(r);
+    view.snapRead(r);
     view.dice.snapRead(r);
     director.snapRead(r);
     waves.snapRead(r);

@@ -42,10 +42,10 @@ final class Views {
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
       if (!f.alive) continue;
-      near = math.min(near, f.away);
-      if (f.away < k.groupIn) around++;
+      near = math.min(near, f.fromPlayer);
+      if (f.fromPlayer < k.groupIn) around++;
       // One at the edge counts in part, so that the camera does not breathe.
-      within += clampDouble(k.crowdIn + 0.5 - f.away, 0, 1);
+      within += clampDouble(k.crowdIn + 0.5 - f.fromPlayer, 0, 1);
     }
     final close = near < (_next == 1 ? k.closeAt + 0.8 : k.closeAt);
     final want = aims

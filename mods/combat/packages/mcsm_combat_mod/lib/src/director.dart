@@ -10,6 +10,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show wrapAngle;
 import 'pretend.dart';
+import 'target.dart';
 import 'values_fight.dart';
 
 /// Gives the turns of a fight and lets the others pretend.
@@ -37,7 +38,8 @@ final class Director {
   bool sees(Foe o) => _off(o) < fight.lens.side;
 
   /// Whether the player has [o] before the camera and near.
-  bool isBefore(Foe o) => o.attacks && o.away < before && sees(o);
+  bool isBefore(Foe o) =>
+      o.target == null && o.attacks && o.away < before && sees(o);
 
   /// Goes on by [dt] seconds.
   void update(double dt) {
@@ -49,6 +51,10 @@ final class Director {
     if (fight.stage.isOver) return;
     // Nobody begins a blow at one who lies there.
     if (!fight.thrown.isSafe) _give();
+    final beside = fight.enemies.targets;
+    for (var i = 0; i < beside.length; i++) {
+      if (beside[i].mayBeHit) _giveOf(beside[i]);
+    }
     _pretend(dt);
   }
 
@@ -60,7 +66,7 @@ final class Director {
     Foe? coming;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
-      if (!o.alive || !o.turn) continue;
+      if (!o.alive || !o.turn || o.target != null) continue;
       taken++;
       if (!sees(o)) hidden++;
       if (isBefore(o)) continue;
@@ -71,7 +77,7 @@ final class Director {
     var best = double.negativeInfinity;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
-      if (!o.alive || o.turn) continue;
+      if (!o.alive || o.turn || o.target != null) continue;
       final near = isBefore(o);
       if (near) o.hurry(k.attention);
       if (!o.ready || !o.mayBegin(f.eyes)) continue;
@@ -94,6 +100,21 @@ final class Director {
     }
     if (!sees(next)) _sinceHidden = 0;
     next.takeTurn(f.eyes);
+  }
+
+  /// Gives a turn to the nearest one of those who fight [t], one at a time.
+  void _giveOf(Target t) {
+    final all = fight.foes, v = t.view;
+    Foe? next;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!o.alive || !identical(o.target, t)) continue;
+      if (o.turn) return;
+      if (o.row > 0 || !o.ready || !o.mayBegin(v)) continue;
+      if (next == null || o.away < next.away) next = o;
+    }
+    if (next == null || v.sinceAttack < t.every) return;
+    next.takeTurn(v);
   }
 
   /// How much the turn of [o] is worth. It goes to the one before the player, at

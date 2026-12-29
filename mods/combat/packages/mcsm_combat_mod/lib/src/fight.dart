@@ -37,6 +37,7 @@ import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
 import 'stamina.dart';
+import 'target.dart';
 import 'thrown.dart';
 import 'values.dart';
 import 'values_fight.dart';
@@ -334,7 +335,7 @@ final class Fight {
   // alloc-cold: once per fight and restore
   void _place(GameSession s) {
     _placed = true;
-    eyes.ground = switch (s.walkBoxesOf(player)) {
+    enemies.ground = switch (s.walkBoxesOf(player)) {
       final b? when values.place.limits.isEmpty => WalkGround(
         b,
         margin: values.camera.wall,
@@ -360,7 +361,7 @@ final class Fight {
     final space = spaces.take(set);
     if (space == null) return;
     final parts = SpaceGround.thinOf(set, values.space.thin);
-    eyes.ground = SpaceGround(
+    enemies.ground = SpaceGround(
       set,
       space,
       s.walkBoxesOf(player),

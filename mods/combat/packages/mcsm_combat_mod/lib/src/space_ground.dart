@@ -307,6 +307,18 @@ final class SpaceGround implements Ground {
     return true;
   }
 
+  // alloc-cold: once per target
+  @override
+  Ground twin() => SpaceGround._(
+    set,
+    _space,
+    _space.ways(only: _only),
+    _only,
+    _boxes,
+    _thick,
+    _thin,
+  );
+
   // alloc-cold: once per snapshot
   /// The state of the ways, for [restore].
   List<double> get state => _ways.state;
