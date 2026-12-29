@@ -377,7 +377,18 @@ extension GameSessionCuts on GameSession {
         final clock = bindings[b].timeCurve, length = n.controller.length;
         final from = clock == null ? now : clock.evalFloat(now) * length;
         final to = clock == null ? end : clock.evalFloat(end) * length;
-        final cut = _cutIn(n, from, to, time);
+        var cut = _cutIn(n, from, to, time);
+        if (cut >= least) continue;
+        if (clock != null) {
+          cut = _leapTo(
+            clock,
+            from + (to - from) * cut / time,
+            now,
+            end,
+            length,
+          );
+          cut *= time / (end - now);
+        }
         if (cut < least) least = cut;
       }
     }
@@ -385,11 +396,33 @@ extension GameSessionCuts on GameSession {
   }
 
   // alloc-cold: at a camera cut with quick cuts.
+  /// How long after [now] an inner chore of [length] seconds comes to its time
+  /// [to]. Its [clock] can leap to the next shot on the way.
+  static double _leapTo(
+    Curve<double> clock,
+    double to,
+    double now,
+    double end,
+    double length,
+  ) {
+    var from = now;
+    while (end - from > 1e-5) {
+      final half = (from + end) / 2;
+      if (clock.evalFloat(half) * length < to) {
+        from = half;
+      } else {
+        end = half;
+      }
+    }
+    return end - now;
+  }
+
+  // alloc-cold: at a camera cut with quick cuts.
   /// The game seconds until the last switch up to [within] seconds from now of
   /// the playing chores that have the camera or began with the cut, and of
-  /// those that they nest ([ChoreData.switches]). A frame that shows before it
-  /// would jump. The switches of all other chores, such as flowing water,
-  /// belong to no cut.
+  /// those that they nest ([ChoreData.switches]), or until the next cut. A frame
+  /// that shows before it would jump. The switches of all other chores, such as
+  /// flowing water, belong to no cut.
   double _lateSwitch(double within) {
     var most = 0.0;
     // The chore's clock goes from [now] to [end] in [time] seconds.
@@ -418,6 +451,9 @@ extension GameSessionCuts on GameSession {
     }
 
     if (within <= 0) return 0;
+    // A shot that ends within the game's own hold never shows there.
+    final cut = toNextCut(within);
+    if (cut < within) most = cut + onCut;
     for (final i in runtime.engine.playing) {
       final now = i.controller.time;
       if (now <= render.waited + 1e-4 || _hasCamera(i)) {

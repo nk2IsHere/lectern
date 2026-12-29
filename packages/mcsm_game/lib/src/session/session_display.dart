@@ -146,6 +146,14 @@ class RenderGate {
     if (t > delayTime) delayTime = t < left ? t : left;
   }
 
+  /// Lets a quick hold begin anew at a cut within it. The game's scripts switch
+  /// the poses in which the characters stand in the frame after the cut.
+  void again() {
+    if (!quick || drawn) return;
+    waited = 0;
+    if (delay < 1) delay = 1;
+  }
+
   /// Whether the hold counts frames alone. The player then runs these frames at
   /// once ([quickStep]), and the new shot shows after one frame at any rate.
   bool quick = false;

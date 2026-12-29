@@ -1162,7 +1162,8 @@ and would take a fast camera for a cut. The option has four parts:
   the camera, in their inner chores (`GameSessionCuts` in `session_wiring.dart`) and in each chore that begins with
   the cut, such as the one of a group of agents. It is never held for longer than the game's own hold hides, 83 ms at
   a cut to another camera and 50 ms at a cut within a camera (`RenderGate.hides`). The loops of water and fire that
-  run already belong to no cut and hold nothing.
+  run already belong to no cut and hold nothing. A next cut within that time counts too and begins the hold anew
+  (`RenderGate.again`), as the game never shows the shot between them.
 - `mods/fixes/s1/scripts/CameraLens.lua` lets the focus of Season One go at once to a character who comes into a new
   shot or turns to the camera within the time that the game holds. The game looks for the focus after its hold, and a
   frame after a cut within a camera, and finds him in focus.

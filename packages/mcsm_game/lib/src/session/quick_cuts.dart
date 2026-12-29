@@ -32,16 +32,28 @@ final class QuickCuts {
     final back = math.min(_ahead, dt / 4);
     _ahead -= back;
     final whole = dt - back;
-    final first = math.min(whole, _game.toNextCut(whole) + onCut);
+    final first = _upToCut(whole);
     _left = whole - first;
     return first;
   }
+
+  /// The length of a frame of [step] seconds or up to a cut in it.
+  double _upToCut(double step) {
+    final cut = _game.toNextCut(step);
+    _again = cut < step && !_game.render.drawn;
+    return math.min(step, cut + onCut);
+  }
+
+  /// Whether the last frame has a cut within a hold.
+  bool _again = false;
 
   /// Runs the rest of a frame of the game and of a hold after it. Calls
   /// [between] before each of its frames, for the sound of the frame before.
   /// Returns the seconds that it took in the game.
   double follow(void Function() between) {
-    if (_left < onCut && !_game.render.hurries) {
+    final render = _game.render;
+    if (_again) render.again();
+    if (_left < onCut && !render.hurries) {
       _ahead -= _left;
       _left = 0;
       return 0;
@@ -50,20 +62,19 @@ final class QuickCuts {
       ..reset()
       ..start();
     var took = 0.0;
-    void next(double step) {
+    while (_game.loadsBeforeTick == null && _game.sliceEnded == null) {
+      var step = _left - took;
+      if (render.hurries && _clock.elapsedMicroseconds < budget * 1000) {
+        step = math.max(RenderGate.quickStep, step / (render.delay + 1));
+      } else if (step < onCut) {
+        break;
+      }
+      step = _upToCut(step);
       between();
       _game.tick(step);
       took += step;
+      if (_again) render.again();
     }
-
-    bool goesOn() => _game.loadsBeforeTick == null && _game.sliceEnded == null;
-    while (_game.render.hurries &&
-        _clock.elapsedMicroseconds < budget * 1000 &&
-        goesOn()) {
-      final share = (_left - took) / (_game.render.delay + 1);
-      next(math.max(RenderGate.quickStep, share));
-    }
-    if (_left - took >= onCut && goesOn()) next(_left - took);
     _ahead += took - _left;
     _left = 0;
     return took;

@@ -468,6 +468,61 @@ void main() {
     expect(way(shown, place()), lessThan(0.05));
   }, skip: skip(['ep203_male']));
 
+  test('a shot that ends within the hold of the game never shows', () {
+    PlayerMods.root = player.path;
+    final g =
+        GameSession(
+            slice('ep203_male'),
+            timeSeed: fixedTimeSeed,
+            dt: 1 / 60,
+            log: (_) {},
+          )
+          ..controls.focused = true
+          ..quickCuts = true;
+    g.bootDebugScene(
+      g.bootEpisodeSet,
+      'PrisonZombieMine',
+      logic: {'Debug ID': 1.0},
+    );
+    while (g.runtime.time < 1) {
+      g.tick();
+    }
+    for (final i in [...g.runtime.engine.playing]) {
+      i.controller.kill();
+    }
+    // The cuts at 1.8 and 1.812 s leave 12 ms for the shot between them.
+    g.lua.sm.doString('''
+      local shot = ChorePlay("env_previouslyOn_cs_stellaChoice_1.chore", 9900)
+      ControllerSetTime(shot, 1.3)
+    ''');
+    final shot = g.runtime.engine.playing.firstWhere(
+      (c) => c.data.name == 'env_previouslyOn_cs_stellaChoice_1.chore',
+    );
+    for (final rate in [47, 60, 72, 120]) {
+      shot.controller.time = 1.3;
+      final cuts = QuickCuts(g)..budget = double.infinity;
+      final shown = <double>[];
+      while (shot.controller.time < 2) {
+        g.tick(cuts.frame(1 / rate));
+        cuts.follow(() {});
+        if (g.render.drawn) shown.add(shot.controller.time);
+      }
+      final before = shown.lastWhere((t) => t < 1.8);
+      final after = shown.firstWhere((t) => t > before);
+      expect(after, greaterThan(1.812 + afterCut), reason: '$rate');
+      expect(after - before, lessThan(0.013 + 3 / rate), reason: '$rate');
+    }
+    // The clock of an inner chore leaps to the next shot at 4.9893 s.
+    shot.controller.kill();
+    g.lua.sm.doString('''
+      local shot = ChorePlay("env_previouslyOn_cs_adminChampion_3.chore", 9900)
+      ControllerPause(shot)
+      ControllerSetTime(shot, 4.98)
+    ''');
+    g.tick();
+    expect(g.toNextCut(1 / 60), closeTo(0.0092, 1e-4));
+  }, skip: skip(['ep203_male']));
+
   test('the borrowed textures have the size of the ones that they replace', () {
     final lists = readModBorrows(
       File('${mcsmRepo()}/mods/fixes/s1/borrow.yml').readAsStringSync(),
