@@ -9,6 +9,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
+import 'lens.dart';
 import 'space_ground.dart';
 
 final _alpha = symbolOfLua('Render Constant Alpha');
@@ -21,8 +22,10 @@ final class _Veil {
   /// The share of the agent that shows, 0 to 1.
   double shown = 1;
 
-  /// The seconds for which a thing keeps its veil.
+  /// The seconds for which a thing keeps its veil, and the rays of this frame that
+  /// it stops.
   double holds = 0;
+  int stops = 0;
 }
 
 /// The veils of the bodies and the trees in the scene of a fight.
@@ -121,12 +124,45 @@ final class Veils {
           ty = c.y - libm.sin(c.tilt) * 1.5;
           tz = c.z + libm.cos(c.yaw) * flat;
         }
-        if (g.thinOn(c.x, c.y, c.z, tx, ty, tz, _hit)) _nearest()?.holds = 0.3;
+        if (g.thinOn(c.x, c.y, c.z, tx, ty, tz, _hit)) _hold(_nearest(), 0.3);
       }
+      _fadeWide(f, g);
     }
     for (var i = 0; i < _things.length; i++) {
       final b = _things[i];
       if (b.agent.alive) _fade(s, b, b.holds > 0 ? _tree : 1, dt);
+    }
+  }
+
+  static void _hold(_Veil? b, double seconds) {
+    if (b != null && b.holds < seconds) b.holds = seconds;
+  }
+
+  /// The columns and the rows of the rays through the frame, as shares of the way
+  /// to its edges.
+  static const _columns = [-0.9, -0.65, -0.35, 0.35, 0.65, 0.9];
+  static const _rows = [-0.5, 0.1];
+
+  /// Fades a tree nearer than the player that covers a sixth of the frame, also
+  /// beside the player.
+  void _fadeWide(Fight f, SpaceGround g) {
+    for (var i = 0; i < _things.length; i++) {
+      _things[i].stops = 0;
+    }
+    final c = f.follow, sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
+    final st = libm.sin(c.tilt), ct = libm.cos(c.tilt);
+    final high = libm.tan(Lens.halfOf(f.lens.now)), wide = high * 16 / 9;
+    final far = c.away - 0.4;
+    for (var i = 0; i < _columns.length; i++) {
+      for (var j = 0; j < _rows.length; j++) {
+        final u = _columns[i] * wide, v = _rows[j] * high;
+        final ahead = (ct + v * st) * far, up = (v * ct - st) * far;
+        final tx = c.x + sn * ahead - cs * u * far;
+        final tz = c.z + cs * ahead + sn * u * far;
+        if (!g.thinOn(c.x, c.y, c.z, tx, c.y + up, tz, _hit)) continue;
+        final b = _nearest();
+        if (b != null && ++b.stops > 1) _hold(b, 1);
+      }
     }
   }
 

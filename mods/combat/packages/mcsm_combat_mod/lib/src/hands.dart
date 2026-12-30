@@ -162,9 +162,9 @@ final class Hands {
   void update(GameSession s, double dt) {
     final f = fight, c = f.controls;
     sinceBlock = math.min(9, sinceBlock + dt);
-    _down = math.max(0, _down - dt);
-    _again = math.max(0, _again - dt);
-    _after = math.max(0, _after - dt);
+    _down = math.max(0.0, _down - dt);
+    _again = math.max(0.0, _again - dt);
+    _after = math.max(0.0, _after - dt);
     final to = c.swaps ? !bowOut : (c.slot == 0 ? bowOut : c.slot == 2);
     if (to != bowOut && hasBow && !f.attack.strikes) {
       bowOut = to;
@@ -203,7 +203,7 @@ final class Hands {
     final up = held && hasShield && can;
     raised = up
         ? math.min(1, raised + dt / _s.raise)
-        : math.max(0, raised - dt / _s.lower);
+        : math.max(0.0, raised - dt / _s.lower);
     if (raised > 0) fight.sprinting = false;
   }
 

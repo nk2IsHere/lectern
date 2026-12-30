@@ -63,7 +63,8 @@
   # Jack fights along in the second and the third fight. In the third one the first two zombies who come are around him
   # until Jesse helps. He has no recorded call for help.
   friends:
-    on: false
+    on: true
+    hint: Help Jack!
     all:
       - agent: Jack
         fights: [cs_failZombieFight, cs_failStrayFight2]

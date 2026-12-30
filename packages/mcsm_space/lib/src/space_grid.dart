@@ -111,9 +111,14 @@ final class SpaceGrid {
 
   static const _never = double.infinity;
 
+  // The questions have optional values. The compiler boxes the numbers of a call
+  // with optional ones, thus each question is a front that it puts into the caller
+  // and a part with fixed ones.
+
   /// Finds the first cell of the kinds [mask] on the way from [x], [y], [z] to
   /// [tx], [ty], [tz]. Returns false without one. [out] gets the place, or the
   /// end of the way.
+  @pragma('vm:prefer-inline')
   bool ray(
     double x,
     double y,
@@ -123,7 +128,18 @@ final class SpaceGrid {
     double tz,
     SpaceHit out, {
     int mask = SpaceKind.sight,
-  }) {
+  }) => _ray(x, y, z, tx, ty, tz, out, mask);
+
+  bool _ray(
+    double x,
+    double y,
+    double z,
+    double tx,
+    double ty,
+    double tz,
+    SpaceHit out,
+    int mask,
+  ) {
     out
       ..share = 1
       ..x = tx
@@ -249,13 +265,16 @@ final class SpaceGrid {
 
   /// The distance from [x], [y], [z] to the next surface of the kinds [mask],
   /// at most [most].
+  @pragma('vm:prefer-inline')
   double room(
     double x,
     double y,
     double z,
     double most, {
     int mask = SpaceKind.body,
-  }) {
+  }) => _room(x, y, z, most, mask);
+
+  double _room(double x, double y, double z, double most, int mask) {
     final px = (x - x0) * _by, py = (y - y0) * _by, pz = (z - z0) * _by;
     final r = most * _by;
     var best = r * r;
@@ -266,7 +285,7 @@ final class SpaceGrid {
     final lz = math.max(0, (pz - r).floor()),
         hz = math.min(nz - 1, (pz + r).floor());
     for (var cz = lz; cz <= hz; cz++) {
-      final ez = _apart(pz, cz.toDouble(), cz + 1.0);
+      final ez = _apart(pz, cz + 0.0, cz + 1.0);
       for (var cy = ly; cy <= hy; cy++) {
         for (var cx = lx; cx <= hx; cx++) {
           final b = index[(cx >> 3) + bx * ((cy >> 3) + by * (cz >> 3))];
@@ -277,8 +296,8 @@ final class SpaceGrid {
           final v =
               bricks[(b - 1) << 9 | (cz & 7) << 6 | (cy & 7) << 3 | (cx & 7)];
           if ((mask >> (v >> 5)) & 1 == 0) continue;
-          final ex = _apart(px, cx.toDouble(), cx + 1.0);
-          final ey = _apart(py, cy.toDouble(), cy + topOf(v));
+          final ex = _apart(px, cx + 0.0, cx + 1.0);
+          final ey = _apart(py, cy + 0.0, cy + topOf(v));
           final d = ex * ex + ey * ey + ez * ez;
           if (d < best) best = d;
         }
@@ -301,6 +320,7 @@ final class SpaceGrid {
   /// the first surface of the kinds [mask]. Returns the share of the way that
   /// is free and fills [out] with the middle of the sphere there. A sphere that
   /// has less room at its start is smaller on the whole way.
+  @pragma('vm:prefer-inline')
   double sweep(
     double x,
     double y,
@@ -311,7 +331,19 @@ final class SpaceGrid {
     double radius,
     SpaceHit out, {
     int mask = SpaceKind.sight,
-  }) {
+  }) => _sweep(x, y, z, tx, ty, tz, radius, out, mask);
+
+  double _sweep(
+    double x,
+    double y,
+    double z,
+    double tx,
+    double ty,
+    double tz,
+    double radius,
+    SpaceHit out,
+    int mask,
+  ) {
     final own = room(x, y, z, radius, mask: mask) * _by;
     final r = math.max(0.0, own - _touch);
     final p = _p, d = _d, c = _c;
@@ -322,11 +354,10 @@ final class SpaceGrid {
     d[1] = (ty - y) * _by;
     d[2] = (tz - z) * _by;
     // The layers of cells across the longest axis come one after the other.
-    final a = d[0].abs() >= d[1].abs()
-        ? (d[0].abs() >= d[2].abs() ? 0 : 2)
-        : (d[1].abs() >= d[2].abs() ? 1 : 2);
+    final d0 = _size(d[0]), d1 = _size(d[1]), d2 = _size(d[2]);
+    final a = d0 >= d1 ? (d0 >= d2 ? 0 : 2) : (d1 >= d2 ? 1 : 2);
     final u = (a + 1) % 3, w = (a + 2) % 3;
-    final length = d[a].abs(), forward = d[a] >= 0;
+    final length = _size(d[a]), forward = d[a] >= 0;
     var best = 1.0, kind = SpaceKind.free;
     if (length > 0) {
       final low = math.min(p[a], p[a] + d[a]) - r;
@@ -335,8 +366,10 @@ final class SpaceGrid {
       for (var k = 0; k <= last - first; k++) {
         final l = forward ? first + k : last - k;
         // The shares of the way at which the sphere can touch the layer.
-        final near = forward ? l - r - p[a] : p[a] - (l + 1) - r;
-        final far = forward ? l + 1 + r - p[a] : p[a] - l + r;
+        // A whole number in a sum with a double is boxed, but not one plus 0.0.
+        final at0 = l + 0.0, at1 = l + 1.0;
+        final near = forward ? at0 - r - p[a] : p[a] - at1 - r;
+        final far = forward ? at1 + r - p[a] : p[a] - at0 + r;
         final from = near <= 0 ? 0.0 : near / length;
         if (from >= best) break;
         final to = math.min(best, far / length);
@@ -374,6 +407,10 @@ final class SpaceGrid {
     return best;
   }
 
+  /// The size of [v]. `double.abs` boxes its answer.
+  @pragma('vm:prefer-inline')
+  static double _size(double v) => v < 0 ? -v : v;
+
   /// The start, the way and the cell of the [sweep] that runs, in cells.
   static final _p = Float64List(3), _d = Float64List(3), _c = Int32List(3);
 
@@ -381,11 +418,12 @@ final class SpaceGrid {
   /// up to [top], [before] when it does not come so near by then.
   static double _touches(double top, double r, double before) {
     final p = _p, d = _d;
-    final x = _c[0].toDouble(), y = _c[1].toDouble(), z = _c[2].toDouble();
+    final x = _c[0] + 0.0, y = _c[1] + 0.0, z = _c[2] + 0.0;
     var t = 0.0, end = before;
     // The box around the cell that is wider by the radius comes first.
     for (var k = 0; k < 3; k++) {
-      final low = _c[k] - r, high = _c[k] + (k == 1 ? top : 1.0) + r;
+      final side = _c[k] + 0.0;
+      final low = side - r, high = side + (k == 1 ? top : 1.0) + r;
       if (d[k] == 0) {
         if (p[k] <= low || p[k] >= high) return before;
         continue;
@@ -398,9 +436,9 @@ final class SpaceGrid {
     // Its corners are round. The sphere goes on by the room that is left.
     final speed = _root(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     for (var i = 0; i < 24; i++) {
-      final ex = _apart(p[0] + d[0] * t, x, x + 1);
+      final ex = _apart(p[0] + d[0] * t, x, x + 1.0);
       final ey = _apart(p[1] + d[1] * t, y, y + top);
-      final ez = _apart(p[2] + d[2] * t, z, z + 1);
+      final ez = _apart(p[2] + d[2] * t, z, z + 1.0);
       final left = _root(ex * ex + ey * ey + ez * ez) - r;
       if (left < 0.004) return t;
       t += left / speed;
@@ -416,6 +454,7 @@ final class SpaceGrid {
   /// under a body with a half width of [half] at [x], [z]. Returns [none] when
   /// there is none down to [y] less [down], and infinity when a cell is in the
   /// way at [y].
+  @pragma('vm:prefer-inline')
   double groundAt(
     double x,
     double y,
@@ -423,7 +462,16 @@ final class SpaceGrid {
     double half = SpaceBody.halfWidth,
     double down = 64,
     int mask = SpaceKind.body,
-  }) {
+  }) => _groundAt(x, y, z, half, down, mask);
+
+  double _groundAt(
+    double x,
+    double y,
+    double z,
+    double half,
+    double down,
+    int mask,
+  ) {
     final top = (y - y0) * _by + _touch, low = (y - down - y0) * _by - _touch;
     final lx = ((x - half - x0) * _by + _touch).floor();
     final hx = ((x + half - x0) * _by - _touch).floor();
@@ -456,6 +504,7 @@ final class SpaceGrid {
 
   /// Whether a body of [height] with a half width of [half] has room with its
   /// feet at [x], [y], [z].
+  @pragma('vm:prefer-inline')
   bool fits(
     double x,
     double y,
@@ -463,7 +512,16 @@ final class SpaceGrid {
     double half = SpaceBody.halfWidth,
     double height = SpaceBody.tall,
     int mask = SpaceKind.body,
-  }) {
+  }) => _fits(x, y, z, half, height, mask);
+
+  bool _fits(
+    double x,
+    double y,
+    double z,
+    double half,
+    double height,
+    int mask,
+  ) {
     final feet = (y - y0) * _by + _touch;
     final lx = math.max(0, ((x - half - x0) * _by + _touch).floor());
     final hx = math.min(nx - 1, ((x + half - x0) * _by - _touch).floor());
@@ -490,6 +548,7 @@ final class SpaceGrid {
   }
 
   /// The free height over the feet of a body at [x], [y], [z], at most [most].
+  @pragma('vm:prefer-inline')
   double headroom(
     double x,
     double y,
@@ -497,7 +556,16 @@ final class SpaceGrid {
     double most, {
     double half = SpaceBody.halfWidth,
     int mask = SpaceKind.body,
-  }) {
+  }) => _headroom(x, y, z, most, half, mask);
+
+  double _headroom(
+    double x,
+    double y,
+    double z,
+    double most,
+    double half,
+    int mask,
+  ) {
     final feet = (y - y0) * _by + _touch;
     final lx = math.max(0, ((x - half - x0) * _by + _touch).floor());
     final hx = math.min(nx - 1, ((x + half - x0) * _by - _touch).floor());

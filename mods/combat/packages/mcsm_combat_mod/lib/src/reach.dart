@@ -52,7 +52,7 @@ base class Line {
   /// Whether it touches an upright body at [x], [y], [z] that is [radius] wide
   /// to each side and [height] high.
   bool touches(double x, double y, double z, double radius, double height) =>
-      _between(x, y + radius, z, math.max(0, height - 2 * radius)) <=
+      _between(x, y + radius, z, math.max(0.0, height - 2 * radius)) <=
       radius * radius;
 
   /// The square of the distance to an upright line of [length] from [x], [y],

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
@@ -61,6 +62,19 @@ void main() {
     f.stage.dead + 0.0,
     for (final o in f.foes) ...[o.x, o.z, o.health, o.striking],
   ];
+
+  test('the camera of the fight does not turn after the pointer', () {
+    final g = inHorde(), f = fightOf(g)!, at = Float64List(7);
+    for (var i = 0; i < 150; i++) {
+      g.controls.hostCursor = (x: 0.52, y: 0.51);
+      g.tick(1 / 60);
+    }
+    f.camera.agent.worldInto(at, 0);
+    final [_, _, _, x, y, z, w] = at;
+    expect(math.asin(2 * (x * w - y * z)), closeTo(f.follow.tilt, 1e-4));
+    final way = math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
+    expect(wrapAngle(way - f.follow.yaw), closeTo(0, 1e-4));
+  }, skip: noHorde);
 
   test('thirty zombies come, the story waits for the goal, and a snapshot '
       'plays on as the fight', () {

@@ -128,7 +128,7 @@ final class Fuse {
   }
 
   /// The share of the last half of a second that is over.
-  double get _late => math.max(0, 1 - (values.time - since) / 0.5);
+  double get _late => math.max(0.0, 1 - (values.time - since) / 0.5);
 
   /// The size of the body. It beats a little, and at the end it swells.
   double get size {
@@ -181,7 +181,7 @@ void burst(Fight f, Foe o) {
   final dx = f.x - o.x, dz = f.z - o.z, way = math.max(o.away, 0.1);
   final cx = f.follow.x - o.x, cz = f.follow.z - o.z;
   final far = math.max(0.1, math.sqrt(cx * cx + cz * cz)), see = k.blast;
-  final push = see.camera * math.max(0, 1 - o.away / see.far);
+  final push = see.camera * math.max(0.0, 1 - o.away / see.far);
   f.impact.away(cx / far, cz / far, push);
   // Who dodges it feels the shake alone.
   final blow = f.dodge.isSafe

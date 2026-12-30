@@ -179,7 +179,7 @@ void main() {
   });
 
   test(
-    'a friend in need has a quiet mark, also outside of the frame',
+    'a friend in need has a small arrow, also outside of the frame',
     () async {
       final at = await draw(
         const FightFacts(
@@ -190,17 +190,32 @@ void main() {
         ),
       );
       final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
-      // Half see-through, and small.
-      expect(at(x, y) & 0xff, inInclusiveRange(110, 170));
-      expect(at(x + 10, y), 0);
-      expect(at(960 - 35, 270) & 0xff, inInclusiveRange(50, 100));
-      expect(at(35, 270), 0);
+      // Its point is over the head, and it is small.
+      expect(at(x, y - 3), greaterThan(0xd0d0d0d0));
+      expect(at(x, y - 3) & 0xff, inInclusiveRange(205, 230));
+      expect(at(x + 12, y - 3), 0);
+      expect(at(x, y + 4), 0);
+      // The one at the edge comes half and points out of the frame.
+      expect(at(960 - 32 - 4, 270) & 0xff, inInclusiveRange(90, 130));
+      expect(at(32, 270), 0);
     },
   );
 
+  test('a mark at the edge leaves the game its corners', () {
+    for (final w in const [1440.0, 1920.0, 2560.0]) {
+      for (var i = 0; i < 360; i++) {
+        final p = FightPainter.edgeOf((i - 180) * math.pi / 180, w);
+        expect(p.dx, inInclusiveRange(60, w - 60));
+        expect(p.dy, inInclusiveRange(60, 930));
+        // The hearts, the bar and a long hint, and the weapon.
+        expect(p.dx < 780 && p.dy < 350, isFalse, reason: '$i $p');
+        expect(p.dx > w - 330 && p.dy > 810, isFalse, reason: '$i $p');
+      }
+    }
+  });
+
   test('each hint of the rules has a text with its keys', () {
     const keys = {
-      'friends': '',
       'small': 'sprint',
       'armour': '',
       'sweep': '',
@@ -228,11 +243,19 @@ void main() {
       ..set('fight', 'aim', 'hit', 0.1)
       ..set('fight', 'crit', 'right', 0.1)
       ..set('fight', 'crit', 'age', 0.2)
-      ..set('fight', 'warn1', 'way', 2.0);
+      ..set('fight', 'warn1', 'way', 2.0)
+      ..set('fight', 'friend1', 'way', -1.0)
+      ..set('fight', 'friend1', 'shown', 1.0)
+      ..set('fight', 'friend2', 'right', 0.1)
+      ..set('fight', 'friend2', 'shown', 0.5);
     final c = UiScreenContext(model.screens['fight']!, (_) {});
     final facts = FightFacts.of(c);
     expect((facts.ready, facts.warnings.length), (0.25, 1));
     expect((facts.bow, facts.bar), (true, null));
+    expect(
+      [for (final f in facts.friends) (f.way, f.right, f.shown)],
+      [(-1.0, 0.0, 1.0), (null, 0.1, 0.5)],
+    );
     expect((facts.hit, facts.critical?.age), (0.1, 0.2));
     await tester.pumpWidget(
       Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),

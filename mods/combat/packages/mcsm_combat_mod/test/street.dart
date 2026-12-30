@@ -17,6 +17,8 @@ Object get noStreet =>
 
 /// The part of the UI mod runs the Lua of the player's mods.
 void registerStreet() {
+  // The tests of the friends turn them on.
+  FriendsValues.tried = false;
   registerUiMod();
   registerCombatMod();
 }

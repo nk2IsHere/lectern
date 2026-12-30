@@ -81,7 +81,7 @@ final class Hints {
       _next++;
     }
     if (_next >= names.length) return;
-    _wait = math.max(0, _wait - dt);
+    _wait = math.max(0.0, _wait - dt);
     if (_wait > 0) return;
     age = 0;
     left = values.seconds;

@@ -18,6 +18,10 @@ double wrapAngle(double a) {
   return r;
 }
 
+/// The size of [v], without the box that `double.abs` can make.
+@pragma('vm:prefer-inline')
+double sizeOf(double v) => v < 0 ? -v : v;
+
 /// The share of the way to a goal after [dt] with the time [seconds] to most of
 /// it.
 double easeShare(double dt, double seconds) =>
@@ -101,6 +105,7 @@ final class Gait {
   /// the hips. The body wants to go at the speed [wants], thus a turn
   /// of the way does not stop its steps. In the air the legs go on with the share
   /// [steps] of their speed.
+  @pragma('vm:prefer-inline')
   void update(
     double dt,
     double vx,
@@ -109,7 +114,19 @@ final class Gait {
     double front, {
     double wants = 0,
     double steps = 1,
-  }) {
+  }) => _update(dt, vx, vz, look, front, wants, steps);
+
+  /// [update] with fixed parameters, as numbers in a call with optional ones are
+  /// boxed.
+  void _update(
+    double dt,
+    double vx,
+    double vz,
+    double look,
+    double front,
+    double wants,
+    double steps,
+  ) {
     final v = values;
     trunk = wrapAngle(trunk + wrapAngle(look - trunk) * easeShare(dt, 0.05));
     final speed = math.sqrt(vx * vx + vz * vz);
@@ -119,8 +136,9 @@ final class Gait {
       final way = wrapAngle(course - trunk - lead);
       // The change of the direction of the steps has some room, in which it
       // stays as it is.
-      final side = wrapAngle(course - front - lead).abs();
-      _backwards = side > (_backwards ? v.backward - 0.2 : v.backward);
+      final side = wrapAngle(course - front - lead);
+      final limit = _backwards ? v.backward - 0.2 : v.backward;
+      _backwards = side > limit || side < -limit;
       const most = 1.75;
       final to = _backwards
           ? clampDouble(wrapAngle(way + math.pi), -most, most)
@@ -131,7 +149,7 @@ final class Gait {
     } else {
       _stand(dt);
     }
-    back += ((_backwards ? 1 : 0) - back) * easeShare(dt, 0.06);
+    back += ((_backwards ? 1.0 : 0.0) - back) * easeShare(dt, 0.06);
     if (back < 0.001) back = 0;
     if (back > 0.999) back = 1;
     final to = math.max(speed, wants);

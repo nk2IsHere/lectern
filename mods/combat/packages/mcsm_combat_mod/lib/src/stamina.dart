@@ -26,7 +26,7 @@ final class Stamina {
   /// Uses [points], also less than there are.
   void use(double points, {bool light = false}) {
     if (points <= 0) return;
-    left = math.max(0, left - points);
+    left = math.max(0.0, left - points);
     _since = 0;
     _light = light;
     if (left <= 0) tired = true;

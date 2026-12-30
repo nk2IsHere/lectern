@@ -93,7 +93,9 @@ abstract class Target {
   /// Takes the ground of the fight, [of], with ways of its own.
   void takeGround(Ground of) {
     final own = view.ground = of.twin();
-    if (own is SpaceGround && _ways.isNotEmpty) own.restore(_ways);
+    // A restored fight has the open ground until its space is there again.
+    if (own is! SpaceGround) return;
+    if (_ways.isNotEmpty) own.restore(_ways);
     _ways = const [];
   }
 

@@ -8,7 +8,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show sizeOf, wrapAngle;
 import 'pretend.dart';
 import 'target.dart';
 import 'values_fight.dart';
@@ -46,7 +46,7 @@ final class Director {
   /// The angle between the middle of the frame and [o].
   double _off(Foe o) {
     final c = fight.follow;
-    return wrapAngle(libm.atan2(o.x - c.x, o.z - c.z) - c.yaw).abs();
+    return sizeOf(wrapAngle(libm.atan2(o.x - c.x, o.z - c.z) - c.yaw));
   }
 
   /// Whether the frame shows [o].

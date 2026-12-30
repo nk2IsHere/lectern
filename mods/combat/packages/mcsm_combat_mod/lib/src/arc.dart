@@ -47,6 +47,7 @@ final class Arc {
   /// middle of the ground of the fight is [far] metres away, and [out] is the way
   /// from it to the player. The crowd goes around to that side, thus a player who
   /// steps back from it comes back to the middle.
+  @pragma('vm:prefer-inline')
   void update(
     double dt,
     List<Foe> foes,
@@ -55,7 +56,17 @@ final class Arc {
     double out = 0,
     double far = 0,
     Target? of,
-  }) {
+  }) => _update(dt, foes, x, z, out, far, of);
+
+  void _update(
+    double dt,
+    List<Foe> foes,
+    double x,
+    double z,
+    double out,
+    double far,
+    Target? of,
+  ) {
     _of = of;
     var sx = 0.0, sz = 0.0, n = 0;
     for (var i = 0; i < foes.length; i++) {
@@ -115,7 +126,7 @@ final class Arc {
   }
 
   static double _radius(FoeValues k, int row) =>
-      (k.from + k.to) / 2 + row * k.apart;
+      (k.from + k.to) / 2 + (row + 0.0) * k.apart;
 
   /// The widest angle between two in a row.
   static const _widest = 1.05;

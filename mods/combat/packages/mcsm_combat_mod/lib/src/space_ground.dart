@@ -246,19 +246,22 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) =>
-      _thick?.sweep(
-        ax,
-        ay,
-        az,
-        bx,
-        by,
-        bz,
-        _camera,
-        _hit,
-        mask: 1 << SpaceKind.solid,
-      ) ??
-      1;
+  ) {
+    // No `??`, which would box the answer.
+    final g = _thick;
+    if (g == null) return 1;
+    return g.sweep(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      _camera,
+      _hit,
+      mask: 1 << SpaceKind.solid,
+    );
+  }
 
   @override
   double clear(
@@ -268,19 +271,22 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) =>
-      _thick?.sweep(
-        ax,
-        ay,
-        az,
-        bx,
-        by,
-        bz,
-        _camera,
-        _hit,
-        mask: SpaceKind.cover,
-      ) ??
-      1;
+  ) {
+    // No `??`, which would box the answer.
+    final g = _thick;
+    if (g == null) return 1;
+    return g.sweep(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      _camera,
+      _hit,
+      mask: SpaceKind.cover,
+    );
+  }
 
   @override
   bool veiled(
@@ -328,8 +334,12 @@ final class SpaceGround implements Ground {
 
   // alloc-cold: once per snapshot
   /// The state of the ways, for [restore].
-  List<double> get state => _ways.state;
+  List<double> get state => [_x, _z, ..._ways.state];
 
   // alloc-cold: once per restore
-  void restore(List<double> state) => _ways.restore(state);
+  void restore(List<double> state) {
+    _x = state[0];
+    _z = state[1];
+    _ways.restore(state.sublist(2));
+  }
 }

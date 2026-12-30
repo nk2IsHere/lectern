@@ -557,43 +557,105 @@ class FightPainter extends CustomPainter {
     }
   }
 
-  /// A small arrow over each friend in need, or one near the edge of the frame on
-  /// the way to one outside of it.
+  /// A small white arrow over each friend in need, or a larger one at the edge of
+  /// the frame on the way to one outside of it.
   void _friends(Canvas canvas, double w) {
     for (final f in facts.friends) {
       final way = f.way;
       final at = way == null
-          ? Offset(w / 2 + f.right * _lens, 540 - f.up * _lens)
-          : Offset(
-              w / 2 + math.sin(way) * (w / 2 - 70),
-              540 - math.cos(way) * 440,
-            );
+          ? _clear(Offset(w / 2 + f.right * _lens, 540 - f.up * _lens), w)
+          : edgeOf(way, w);
       canvas
         ..save()
         ..translate(at.dx, at.dy)
-        // It points down to the head, or out of the frame.
-        ..rotate(way ?? math.pi);
-      const cell = 5.0;
-      for (final (grow, color) in [
-        (2.0, Color.fromRGBO(16, 14, 10, 0.3 * f.shown)),
-        (0.0, Color.fromRGBO(255, 228, 160, 0.5 * f.shown)),
-      ]) {
-        final p = Paint()
-          ..isAntiAlias = way != null
-          ..color = color;
-        for (var row = 0; row < 3; row++) {
-          canvas.drawRect(
-            Rect.fromCenter(
-              center: Offset(0, (row - 1) * cell),
-              width: (1 + 2 * row) * cell + grow,
-              height: cell + (row == 0 || row == 2 ? grow / 2 : 0),
-            ),
-            p,
-          );
-        }
-      }
-      canvas.restore();
+        ..rotate(way == null ? 0 : way + math.pi)
+        ..scale(way == null ? 1 : 1.3)
+        ..drawPath(
+          _arrowEdge,
+          Paint()..color = Color.fromRGBO(20, 14, 10, 0.85 * f.shown),
+        )
+        ..drawPath(
+          _arrow,
+          Paint()..color = Color.fromRGBO(255, 255, 255, 0.85 * f.shown),
+        )
+        ..restore();
     }
+  }
+
+  /// The arrow of a friend in cells, which points down to the origin.
+  static const _arrowCells = [
+    '##.......##', '###.....###', '.###...###.', '..###.###..', //
+    '...#####...', '....###....', '.....#.....',
+  ];
+  static final _arrow = _cellsOf(0);
+  static final _arrowEdge = Path.combine(
+    PathOperation.difference,
+    _cellsOf(1),
+    _arrow,
+  );
+
+  /// The cells of the arrow, each [grow] cells wider to all sides.
+  static Path _cellsOf(int grow) {
+    const cell = 3.0, high = 7, middle = 5.5;
+    final path = Path();
+    for (var y = 0; y < high; y++) {
+      for (final m in RegExp('#+').allMatches(_arrowCells[y])) {
+        path.addRect(
+          Rect.fromLTRB(
+            (m.start - middle - grow) * cell,
+            (y - high - grow) * cell,
+            (m.end - middle + grow) * cell,
+            (y + 1 - high + grow) * cell,
+          ),
+        );
+      }
+    }
+    return path;
+  }
+
+  /// The lines of the edge on which the marks lie. The lowest one is over the
+  /// subtitles.
+  static const _side = 64.0, _top = 64.0, _low = 930.0;
+
+  /// The room of the hearts, the bar and the hint at the upper left, and that of
+  /// the weapon at the lower right, from its corner of the frame.
+  static const _hearts = Offset(820, 380), _weapon = Offset(370, 310);
+
+  /// The place of the mark at the edge for one outside of the frame on [way],
+  /// the next one along the edge where the game's own signs are.
+  static Offset edgeOf(double way, double w) {
+    final sin = math.sin(way), cos = math.cos(way), half = w / 2 - _side;
+    final up = cos > 0 ? 540 - _top : _low - 540;
+    final k = math.min(
+      sin == 0 ? double.infinity : half / sin.abs(),
+      cos == 0 ? double.infinity : up / cos.abs(),
+    );
+    final x = w / 2 + sin * k, y = 540 - cos * k;
+    if (x < _hearts.dx && y < _hearts.dy) {
+      // The way along the edge from the corner tells which end is the next one.
+      final far = (x - _side) - (y - _top);
+      return far * 2 > (_hearts.dx - _side) - (_hearts.dy - _top)
+          ? Offset(_hearts.dx, _top)
+          : Offset(_side, _hearts.dy);
+    }
+    final right = w - _weapon.dx, low = 1080 - _weapon.dy;
+    if (x > right && y > low) {
+      final far = (w - _side - x) - (_low - y);
+      return far * 2 > (w - _side - right) - (_low - low)
+          ? Offset(right, _low)
+          : Offset(w - _side, low);
+    }
+    return Offset(x, y);
+  }
+
+  /// The place [at] over a head, moved out of the room of the game's own signs.
+  static Offset _clear(Offset at, double w) {
+    if (at.dx < _hearts.dx && at.dy < _hearts.dy) {
+      return _hearts.dx - at.dx < _hearts.dy - at.dy
+          ? Offset(_hearts.dx, at.dy)
+          : Offset(at.dx, _hearts.dy);
+    }
+    return at;
   }
 
   /// A small glint at each bow that is about to shoot.

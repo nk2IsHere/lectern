@@ -347,7 +347,7 @@ final class BodyLayers {
       ..axisY = 0
       ..axisZ = -libm.cos(t)
       ..angle = g.level * own;
-    _arm!.angle = math.min(0, g.neck) * g.values.arm * own;
+    _arm!.angle = math.min(0.0, g.neck) * g.values.arm * own;
     if (_sway case final o?) {
       final to = swayTo - yaw - turned - _clipHips;
       o

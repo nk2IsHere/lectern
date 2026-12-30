@@ -69,7 +69,7 @@ final class Friends {
       final o = all[i];
       if (identical(o, who) || o.agent == null) continue;
       final dx = o.x - px, dz = o.z - pz;
-      bad += 2 * math.max(0, 2 - math.sqrt(dx * dx + dz * dz));
+      bad += 2 * math.max(0.0, 2 - math.sqrt(dx * dx + dz * dz));
     }
     return bad;
   }

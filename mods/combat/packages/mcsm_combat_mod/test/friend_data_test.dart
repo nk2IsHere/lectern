@@ -104,16 +104,23 @@ void main() {
       expect(hud(n, 'shown'), isNotNull, reason: n);
       expect((hud(n, 'way') == null) != (hud(n, 'right') == null), isTrue);
     }
-    // One whom the player has found has none, and one who is free.
+    // The first one is the one before the middle, and one who is free has none.
     final p = f.friends.all[1];
     f.follow.yaw = math.atan2(p.x - f.x, p.z - f.z);
     waits(g, 0.2);
     expect(hud('friend2', 'right'), isNotNull);
-    f.feet.place(p.x, f.y, p.z + 5);
-    waits(g, 0.2);
-    f.follow.yaw = math.pi;
-    waits(g, 0.5);
-    expect(hud('friend2', 'shown'), isNull);
+    for (var i = 0; i < 60; i++) {
+      hud('friend2', 'shown');
+      g.tick(1 / 60);
+    }
+    final strong = [
+      for (final n in ['friend1', 'friend2', 'friend3'])
+        if (hud(n, 'way') == null) hud(n, 'shown'),
+    ];
+    expect(strong.where((s) => s == 1), hasLength(1));
+    expect(strong.where((s) => s != 1), everyElement(closeTo(0.47, 1e-9)));
+    f.feet.place(p.x, f.y, p.z + 4);
+    waits(g, 0.7);
     expect(f.did, contains('friends'));
     final q = f.friends.all[0];
     for (final o in [...q.ring]) {
@@ -203,20 +210,104 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
-  test('a snapshot goes on in the same way', () {
-    final a = inHorde();
-    waits(a, 6);
-    final reg = gameSnapRegistry();
-    final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
-    List<Object> state(GameSession g) {
-      final p = fightOf(g)!.friends.all.first;
-      return [p.x, p.z, p.state, p.ring.length, p.does(FriendAct.guard)];
+  test('a snapshot goes on in the same way in each part of the rescue', () {
+    final a = inHorde(), f = fightOf(a)!, reg = gameSnapRegistry();
+    List<Object?> state(GameSession g) {
+      final f = fightOf(g)!;
+      return [
+        for (final p in f.friends.all) ...[p.x, p.z, p.state, p.ring.length],
+        for (final p in f.friends.all) ...[p.isBusy, p.health, p.goal?.x],
+        f.friends.kills,
+        f.stage.inNeed,
+        f.stage.freedFor,
+        f.enemies.rush,
+        f.enemies.waves.open,
+        f.hearts,
+        for (final o in f.foes) ...[o.x, o.z, o.alive, o.target == null],
+      ];
     }
 
-    for (var i = 0; i < 300; i++) {
-      a.tick(1 / 60);
-      b.tick(1 / 60);
-      expect(state(b), state(a), reason: '$i');
+    /// Restores [a] into a new session, in which the same happens.
+    void goesOn(String part) {
+      final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
+      for (var i = 0; i < 150; i++) {
+        a.tick(1 / 60);
+        b.tick(1 / 60);
+        expect(state(b), state(a), reason: '$part $i');
+      }
+      for (final p in fightOf(b)!.friends.all) {
+        expect(isShown(b, p.agent!), isTrue, reason: part);
+      }
     }
+
+    waits(a, 5);
+    goesOn('all in need');
+    final [p, q, r] = f.friends.all;
+    for (final o in [...p.ring]) {
+      stateOf(a).blasted(o, 9);
+    }
+    waits(a, 2.5);
+    expect(p.state, FriendState.fights);
+    // One who lies there, beside those in need.
+    p.health = 1;
+    waits(a, 2.5);
+    p.reached(f.foes.firstWhere((o) => o.alive));
+    waits(a, 0.5);
+    expect(p.state, FriendState.down);
+    goesOn('one is free and fell');
+    for (final o in [...q.ring, ...r.ring]) {
+      stateOf(a).blasted(o, 9);
+    }
+    waits(a, 5);
+    expect(f.enemies.rush, greaterThan(5));
+    goesOn('the push');
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a lost fight begins anew with all of them in need', () {
+    mods(on: true);
+    final g = night();
+    boot(g, atFight: false);
+    var was = false;
+    void hold(int key, bool on) {
+      if (on != was) g.post(InputEvent(key, on ? 0 : 1));
+      was = on;
+      g.tick(1 / 60);
+    }
+
+    // The prompts behind the tree and the way around it.
+    while (fightOf(g) == null && g.clock < 60) {
+      final prompt = g.clock > 28 && g.clock < 33;
+      hold(0x44, g.clock > 36 || prompt && (g.clock * 5).floor().isEven);
+    }
+    hold(0x44, false);
+    final f = fightOf(g)!;
+    waits(g, 1);
+    for (final o in [...f.friends.all.first.ring]) {
+      stateOf(g).blasted(o, 9);
+    }
+    waits(g, 3);
+    expect(f.stage.inNeed, 2);
+    final health = symbolOfLua('Health - Current');
+    g.propsOf(f.player).set(health, 0.1);
+    while (fightOf(g) != null && g.clock < 120) {
+      final had = g.propsOf(f.player).get(health)?.value;
+      if (had is num && had > 0.1) g.propsOf(f.player).set(health, 0.1);
+      g.tick(1 / 60);
+    }
+    // The scene of the loss, the game's page for it and the way back.
+    final lost = g.clock;
+    while (fightOf(g) == null && g.clock < lost + 30) {
+      hold(0x0d, g.clock > lost + 6 && (g.clock * 2).floor().isEven);
+    }
+    final again = fightOf(g)!;
+    waits(g, 1);
+    expect(again.friends.inNeed, 3);
+    for (final p in again.friends.all) {
+      expect(p.ring.length, p.size);
+      expect(isShown(g, p.agent!), isTrue);
+      expect(way(p, p.values.at[0], p.values.at[1]), lessThan(3));
+    }
+    expect(errors, isEmpty);
   }, skip: noHorde);
 }

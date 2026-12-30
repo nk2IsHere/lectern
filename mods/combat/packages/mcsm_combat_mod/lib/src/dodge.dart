@@ -115,7 +115,7 @@ final class Dodge {
 
   /// The share of the way after [t] seconds. It is the fastest at the beginning.
   double _done(double t) {
-    final left = 1 - math.min(1, math.max(0, t / time));
+    final left = 1 - math.min(1, math.max(0.0, t / time));
     return 1 - left * math.sqrt(left);
   }
 
@@ -127,7 +127,7 @@ final class Dodge {
     final fades = f.attack.plays ? 0.06 : k.fades;
     _share = moves
         ? math.min(1, _share + dt / k.begins)
-        : math.max(0, _share - dt / fades);
+        : math.max(0.0, _share - dt / fades);
     final u = since / c.lands;
     if (u >= 1 && (since - dt) / c.lands < 1) _land();
     height = u >= 1 ? 0 : c.hop * 4 * u * (1 - u);

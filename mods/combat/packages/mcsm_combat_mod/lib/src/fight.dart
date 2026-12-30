@@ -771,7 +771,7 @@ final class Fight {
     }
     _forward = ahead;
     if (!ahead) sprinting = false;
-    _spent = math.max(0, _spent - dt);
+    _spent = math.max(0.0, _spent - dt);
     if (ahead && c.sprint && _spent == 0 && !stamina.tired) sprinting = true;
   }
 

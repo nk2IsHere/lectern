@@ -116,7 +116,7 @@ final class Shoulder {
     }
     if (_since < k.shoulderStays) return;
     final worse = _bad(v, goal, side) - _bad(v, goal, -side);
-    _covered = worse > 0.25 ? _covered + dt : math.max(0, _covered - 2 * dt);
+    _covered = worse > 0.25 ? _covered + dt : math.max(0.0, _covered - 2 * dt);
     if (_covered >= k.shoulderAfter) _change();
   }
 
