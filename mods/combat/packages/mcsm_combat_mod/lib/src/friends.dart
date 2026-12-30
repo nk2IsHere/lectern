@@ -110,9 +110,34 @@ final class Friends {
       _draw();
     }
     if (_quiet >= values.quiet) _warn(s);
+    _push(s);
     fight.stage.inNeed = _begins ? inNeed : -1;
+    if (_begins && !fight.did.contains('friends')) _seen();
     for (var i = 0; i < all.length; i++) {
       all[i].update(s, dt);
+    }
+  }
+
+  /// The player has found one of them, and the hint about them goes.
+  void _seen() {
+    for (var i = 0; i < all.length; i++) {
+      final f = all[i], dx = f.x - fight.x, dz = f.z - fight.z;
+      if (dx * dx + dz * dz < 36) fight.did.add('friends');
+    }
+  }
+
+  /// Whether the last push of the crowd began.
+  bool _pushed = false;
+
+  /// Lets the crowd come for a last push when all of them are free.
+  void _push(GameSession s) {
+    final goal = fight.values.place.goal;
+    if (_pushed || !_begins || goal.push.isEmpty) return;
+    if (fight.stage.inNeed != 0 || fight.stage.freedFor < 3) return;
+    _pushed = true;
+    fight.enemies.rushes(goal.push);
+    for (var i = 0; i < all.length; i++) {
+      say(s, all[i], 'push', now: true);
     }
   }
 
@@ -208,6 +233,7 @@ final class Friends {
     w
       ..int_(kills)
       ..int_(alive)
+      ..boolean(_pushed)
       ..doubles([_quiet, _next])
       ..list([..._said], w.int_);
     for (final f in all) {
@@ -219,6 +245,7 @@ final class Friends {
   void snapRead(SnapReader r) {
     kills = r.int_();
     alive = r.int_();
+    _pushed = r.boolean();
     final d = r.doubles();
     _quiet = d[0];
     _next = d[1];

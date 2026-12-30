@@ -146,7 +146,7 @@ final class FriendValues {
 /// The values of all friends of a fight.
 final class FriendsValues {
   FriendsValues(ValueMap v, StepValues steps)
-    : on = v.flag('on') || tried,
+    : on = _isOn(v.flag('on')),
       room = v.number('room', 2.2),
       near = v.number('near', 5),
       sees = v.number('sees', 7),
@@ -158,17 +158,18 @@ final class FriendsValues {
       health = v.number('health', 5),
       heals = v.number('heals', 6),
       down = v.number('down', 5),
-      every = v.number('every', 1.6) {
+      every = v.number('every', 1.6),
+      harm = v.number('harm', 1) {
     final w = v.part('ways');
     final ways = {for (final k in w.keys) k: FriendWay(w.part(k), steps)};
     all = [for (final f in v.list('all')) FriendValues(f, ways)];
     v.check();
   }
 
-  /// Whether the fight has them. A test can try those of a place that does not
-  /// have them on yet.
+  /// Whether the fight has them. A test can say so for all places.
   final bool on;
-  static bool tried = false;
+  static bool? tried;
+  static bool _isOn(bool own) => tried ?? own;
 
   /// The distance that they keep to the player, the one to which they come when
   /// they have nobody to fight, the one within which they see an enemy, and the one
@@ -187,7 +188,8 @@ final class FriendsValues {
   /// it can take one more, and those for which it lies.
   final double health, heals, down;
 
-  /// The least seconds between two blows at one of them.
-  final double every;
+  /// The least seconds between two blows at one of them, and the factor of the harm
+  /// to the player in a fight with them.
+  final double every, harm;
   late final List<FriendValues> all;
 }

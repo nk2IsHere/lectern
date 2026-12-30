@@ -312,7 +312,8 @@ void main() {
         }
       }
     }
-    expect(swings, 3);
+    // A blow at the player can end one of them.
+    expect(swings, inInclusiveRange(3, 4));
     // The blade reaches them one after another.
     expect(order, anyOf([row, row.reversed.toList()]));
   }, skip: skip);

@@ -387,6 +387,8 @@ camera:
   wall: 1.0           # how far past the edge of the floor the camera can go in a scene without blocks
   lens: 50            # the field of view as the game counts it, 4/3 of the degrees from the top to the bottom of the frame
   near: 1.8           # the nearest to Jesse's head. With a wall right behind Jesse the camera goes up
+  clip: 1.3           # the frame begins this far from the camera, so that no vine is right before the lens. Nearer to
+                      # Jesse or to an enemy that strikes it begins sooner
   waits: 0.5          # the seconds of free room behind the camera before it goes back
   nearer: 4           # the most metres in a second by which it comes nearer, and those by which it goes back
   farther: 2

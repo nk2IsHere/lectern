@@ -52,6 +52,17 @@ final class Enemies {
       ..row = 0;
   }
 
+  /// The seconds for which a push of the crowd still lasts.
+  double rush = 0;
+
+  // alloc-cold: once per fight
+  /// The enemies [add] come at once, and for some seconds one more attacks at the
+  /// same time.
+  void rushes(Map<String, int> add) {
+    waves.rushes(add);
+    rush = 12;
+  }
+
   // alloc-cold: once per ground
   /// Takes the ground of the fight for all of them.
   set ground(Ground g) {
@@ -181,6 +192,7 @@ final class Enemies {
         ..arc.update(dt, all, v.x, v.z, of: t);
     }
     _wave(dt);
+    rush = math.max(0, rush - dt);
     director.update(dt);
     var fell = false;
     for (var i = 0; i < all.length; i++) {
@@ -358,6 +370,7 @@ final class Enemies {
     final kinds = fight.values.foes;
     w
       ..f64(_clear)
+      ..f64(rush)
       ..list(all, (o) {
         w.str(kinds.keys.firstWhere((k) => kinds[k] == o.values));
         o.snapWrite(w);
@@ -376,6 +389,7 @@ final class Enemies {
 
   void snapRead(SnapReader r) {
     _clear = r.f64();
+    rush = r.f64();
     r.listInto(all, () {
       final o = Foe.snapMake(r, fight.values.foes[r.str()]!), t = r.int_();
       return o

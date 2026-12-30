@@ -131,6 +131,28 @@ void main() {
     expect(f.lens.now, closeTo(k.lens, 0.1));
   }, skip: skip);
 
+  test('the frame begins some way from the camera, but not in a body', () {
+    final g = inFight(), f = fightOf(g)!, k = f.values.camera;
+    final key = symbolOfLua('Clip Plane - Near');
+    double near() => cameraClipPlanes(g, f.view).near;
+    final own = g.propsOf(f.view).get(key)?.value;
+    stays(g, f, 1, const []);
+    expect(near(), closeTo(k.clip, 0.01));
+    // A blow right before the camera, between it and the player.
+    final o = f.foes.firstWhere((o) => o.alive);
+    for (var i = 0; i < 20; i++) {
+      final c = f.follow;
+      o
+        ..striking = 0.01
+        ..feet.place(c.x + math.sin(c.yaw), f.y, c.z + math.cos(c.yaw))
+        ..write();
+      g.tick(1 / 60);
+    }
+    expect(near(), inInclusiveRange(0.25, 0.8));
+    f.camera.end(g);
+    expect(near(), closeTo(own is num ? own.toDouble() : 0.25, 1e-6));
+  }, skip: skip);
+
   test('a shake is on top of the camera for one frame alone', () {
     final g = inFight(), f = fightOf(g)!, c = f.camera;
     stays(g, f, 1, const []);

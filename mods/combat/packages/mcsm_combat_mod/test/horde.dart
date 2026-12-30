@@ -16,6 +16,8 @@ Object get noHorde =>
 
 /// The part of the UI mod runs the Lua of the player's mods.
 void registerHorde() {
+  // The tests of the friends turn them on.
+  FriendsValues.tried = false;
   registerUiMod();
   registerCombatMod();
 }

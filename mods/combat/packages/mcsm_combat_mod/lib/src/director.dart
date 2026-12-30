@@ -67,6 +67,7 @@ final class Director {
     final f = fight, k = f.setting, all = f.foes;
     // A leap has the frame for itself.
     if (f.eyes.lane.isTaken) return;
+    final turns = k.turns + (f.enemies.rush > 0 ? 1 : 0);
     var taken = 0, others = 0, hidden = 0;
     Foe? coming;
     for (var i = 0; i < all.length; i++) {
@@ -89,7 +90,7 @@ final class Director {
       if (near) o.hurry(k.attention);
       if (!o.ready || !o.mayBegin(f.eyes)) continue;
       if (!near) {
-        if (o.row > 0 || others >= math.max(1, k.turns - 1)) continue;
+        if (o.row > 0 || others >= math.max(1, turns - 1)) continue;
         if (!sees(o) && (hidden > 0 || _sinceHidden < k.behind)) continue;
         if (taken > 0 && f.eyes.sinceAttack < k.gap) continue;
       }
@@ -99,7 +100,7 @@ final class Director {
       next = o;
     }
     if (next == null) return;
-    if (taken >= k.turns) {
+    if (taken >= turns) {
       // One that is still on its way leaves its turn to the one before the
       // player.
       if (coming == null || !isBefore(next)) return;

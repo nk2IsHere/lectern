@@ -262,6 +262,7 @@ final class CameraValues {
       lens = v.number('lens', 60),
       sharp = v.flag('sharp'),
       near = v.number('near', 1.8),
+      clip = v.number('clip', 1.3),
       waits = v.number('waits', 0.5),
       nearer = v.number('nearer', 4),
       farther = v.number('farther', 2),
@@ -307,6 +308,9 @@ final class CameraValues {
   /// The least distance to the head. With less room behind the camera goes up.
   final double near;
 
+  /// The distance from the camera at which the frame begins, 0 for the game's own.
+  final double clip;
+
   /// The seconds of free room before the camera goes back, and the most metres in a
   /// second by which it comes nearer and goes farther away.
   final double waits, nearer, farther;
@@ -348,6 +352,7 @@ final class CameraValues {
     follow: follow,
     back: back,
     near: near,
+    clip: clip,
     waits: waits,
     nearer: nearer,
     farther: farther,

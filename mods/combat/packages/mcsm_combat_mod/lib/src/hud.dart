@@ -7,6 +7,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'fight.dart';
 import 'foe.dart';
+import 'friend.dart';
 import 'gait.dart' show wrapAngle;
 import 'sweep.dart';
 
@@ -27,6 +28,7 @@ const fightScreenName = 'fight';
 /// | `sweep` | `head`, the share of the way that the blade has done, up to [Sweep.end] while the trail goes out, and for each of [trail] places along it `ox` and `oy` with its number, the outer edge as `right` and `up` above, `ix` and `iy`, the inner one, and `v`, whether the player's body is not before it, 0 or 1 |
 /// | `splinters` | `right` and `up` as above, the place of the last hit on the guard or of the player on an armour, its `age` and `parry`, whether that has sparks |
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
+/// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
 /// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
 /// | `hint` | `name`, the action that a hint is about, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
@@ -36,6 +38,7 @@ final class FightHud {
   /// The most warnings at once.
   static const warnings = 2;
   static const _names = ['warn1', 'warn2'], _draws = ['draw1', 'draw2'];
+  static const _marks = ['friend1', 'friend2', 'friend3'];
 
   /// The seconds before a shot in which its star shows.
   static const _glint = 0.3;
@@ -122,6 +125,12 @@ final class FightHud {
     final signs = f.signs;
     _number('signs', 'strength', signs);
     _sweep(f);
+    for (var i = 0; i < _marks.length; i++) {
+      final on = signs > 0 && i < f.friends.all.length;
+      if (on && _wayTo(f, f.friends.all[i], _marks[i])) continue;
+      if (model.get(fightScreenName, _marks[i], 'shown') == null) continue;
+      model.removeItem(fightScreenName, _marks[i]);
+    }
     var n = 0, m = 0;
     for (var i = 0; i < f.foes.length && signs > 0; i++) {
       final foe = f.foes[i], k = foe.values;
@@ -223,6 +232,42 @@ final class FightHud {
     if (!_look(f, x, y, z)) return;
     _number('sweep', kx, _right);
     _number('sweep', ky, _up);
+  }
+
+  /// The distance within which a friend in the frame needs no mark, and the metres
+  /// over which it comes.
+  static const _known = 8.0, _comes = 3.0;
+
+  /// Notes the way to the friend [o] who needs help. False for one without a mark.
+  bool _wayTo(Fight f, Friend o, String item) {
+    if (o.state != FriendState.needs || o.agent == null) return false;
+    final dx = o.x - f.x, dz = o.z - f.z, far = math.sqrt(dx * dx + dz * dz);
+    final seen = _look(f, o.x, o.feet.y + 2.3, o.z);
+    if (seen && _right.abs() < _edge * 16 / 9 && _up.abs() < _edge) {
+      if (far < _known) return false;
+      _drops(item, 'way');
+      _number(item, 'right', _right);
+      _number(item, 'up', _up);
+      _number(item, 'shown', math.min(1, (far - _known) / _comes));
+      return true;
+    }
+    _drops(item, 'right');
+    _number(
+      item,
+      'way',
+      wrapAngle(f.follow.yaw - libm.atan2(o.x - f.follow.x, o.z - f.follow.z)),
+    );
+    _number(item, 'shown', 1);
+    return true;
+  }
+
+  /// The edge of the frame within which a place counts as seen, in the shares of
+  /// a view of 45 degrees from top to bottom.
+  static const _edge = 0.37;
+
+  void _drops(String item, String key) {
+    if (model.get(fightScreenName, item, key) == null) return;
+    model.removeItem(fightScreenName, item);
   }
 
   /// Notes where the frame shows the bow of [foe].

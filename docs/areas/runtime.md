@@ -346,13 +346,20 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the enemy that
     attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7 s sends the
     camera slowly to the other side. `Views` changes the view only when another one is wanted for a moment, and
-    `Shoulder` goes to the other side when somebody covers the enemy. `ways_data_test.dart` measures all of it on ways
-    that were played.
+    `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that would come right
+    before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip Plane - Near`), so
+    that no leaf covers it, and nearer to a body that has to be whole. `ways_data_test.dart` measures all of it on ways that were played.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
     between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
     place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow,
     with the shield or with the sword alone (`SwordArm`). Both open the enemy, whose next hit is a critical one
     (`Openings`). A blow lands about 0.1 s after its `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
+  - An enemy can fight somebody else than Jesse (`Target`, `Enemies.turnTo`). `Friends` has the figures who fight along,
+    in the steps of `Gait` and with whole clips over them. One with a ring is free as soon as all of the ring are dead,
+    comes to Jesse then, keeps out of the camera's line and has a fifth of the dead at most. With friends in need the
+    rescue is the goal of a place in place of the dead (`goal: after`, `push`). A line of any episode plays as the chore
+    `say_<number>.chore`, which has no file (`ChoreData.ofLine`). An episode borrows the language file, the recording
+    and the clip of the mouth.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that

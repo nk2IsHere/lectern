@@ -18,6 +18,11 @@ typedef StaminaBar = ({double left, double spent, bool tired, double beat});
 /// the player hides it.
 typedef TrailPlace = ({double ox, double oy, double ix, double iy, bool clear});
 
+/// The way to a friend in need: the shares of the way to the right and up to the
+/// place over the head, or the angle to one outside of the frame, clockwise from
+/// ahead, and how much of the mark shows.
+typedef FriendMark = ({double right, double up, double? way, double shown});
+
 /// The facts that the screen draws, from the UI model's screen `fight`. The ages
 /// are in seconds and 1 for a sign that is over.
 @immutable
@@ -32,6 +37,7 @@ final class FightFacts {
     this.signs = 1,
     this.warnings = const [],
     this.draws = const [],
+    this.friends = const [],
     this.critical,
     this.splinters,
     this.parry = false,
@@ -89,6 +95,16 @@ final class FightFacts {
         if (c.value(d, 'right') case final double right)
           (right: right, up: c.number(d, 'up'), close: c.number(d, 'close')),
     ],
+    friends: [
+      for (final f in const ['friend1', 'friend2', 'friend3'])
+        if (c.value(f, 'shown') case final double shown)
+          (
+            right: c.number(f, 'right'),
+            up: c.number(f, 'up'),
+            way: c.value(f, 'way') as double?,
+            shown: shown,
+          ),
+    ],
     mark: switch (c.value('mark', 'age')) {
       final double age => (
         seen: c.flag('mark', 'seen'),
@@ -144,6 +160,9 @@ final class FightFacts {
   /// The bows in the frame that are about to shoot, each by the shares of the way
   /// to it to the right and up and by the share of the last moment.
   final List<({double right, double up, double close})> draws;
+
+  /// The friends in need whom the player has still to find.
+  final List<FriendMark> friends;
 
   /// The places of the last critical hit and of the last hit on the shield in the
   /// same shares and their ages, or null.
@@ -235,6 +254,7 @@ class FightPainter extends CustomPainter {
       ..scale(k);
     final w = size.width / k;
     _trail(canvas, w);
+    _friends(canvas, w);
     _draws(canvas, w);
     _critical(canvas, w);
     _splinters(canvas, w);
@@ -534,6 +554,45 @@ class FightPainter extends CustomPainter {
             0.9 * (1 - since / 0.4),
           ),
       );
+    }
+  }
+
+  /// A small arrow over each friend in need, or one near the edge of the frame on
+  /// the way to one outside of it.
+  void _friends(Canvas canvas, double w) {
+    for (final f in facts.friends) {
+      final way = f.way;
+      final at = way == null
+          ? Offset(w / 2 + f.right * _lens, 540 - f.up * _lens)
+          : Offset(
+              w / 2 + math.sin(way) * (w / 2 - 70),
+              540 - math.cos(way) * 440,
+            );
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        // It points down to the head, or out of the frame.
+        ..rotate(way ?? math.pi);
+      const cell = 5.0;
+      for (final (grow, color) in [
+        (2.0, Color.fromRGBO(16, 14, 10, 0.3 * f.shown)),
+        (0.0, Color.fromRGBO(255, 228, 160, 0.5 * f.shown)),
+      ]) {
+        final p = Paint()
+          ..isAntiAlias = way != null
+          ..color = color;
+        for (var row = 0; row < 3; row++) {
+          canvas.drawRect(
+            Rect.fromCenter(
+              center: Offset(0, (row - 1) * cell),
+              width: (1 + 2 * row) * cell + grow,
+              height: cell + (row == 0 || row == 2 ? grow / 2 : 0),
+            ),
+            p,
+          );
+        }
+      }
+      canvas.restore();
     }
   }
 

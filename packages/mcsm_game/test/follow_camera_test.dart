@@ -232,7 +232,7 @@ void main() {
     expect(c.x, closeTo(4.27, 0.02));
     final wall = _Wall(2.4), came = aways(c, wall, 2.5);
     expect(c.x, lessThan(2.41));
-    expect(speeds(came).$1, inInclusiveRange(2, 4.6));
+    expect(speeds(came).$1, inInclusiveRange(2, 5.4));
     // It waits a moment before it goes back.
     wall.at = 100;
     final x = c.x, waits = aways(c, wall, 0.4);

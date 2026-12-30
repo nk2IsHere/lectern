@@ -117,6 +117,7 @@ final class FollowValues {
     this.nearer = 4,
     this.farther = 2,
     this.near = 1.8,
+    this.clip = 0,
     this.ground = 0.35,
     this.look = 9,
     this.crown = 1.95,
@@ -154,6 +155,10 @@ final class FollowValues {
   /// The least distance to the character's head. With less room behind the camera
   /// goes up.
   final double near;
+
+  /// The distance from the camera at which the frame begins. What is nearer does
+  /// not show.
+  final double clip;
 
   /// The least height over the character's ground.
   final double ground;
@@ -408,13 +413,26 @@ final class FollowCamera {
     final d = math.sqrt(dx * dx + dy * dy + dz * dz);
     bad += 2 * (1 - k) + 2 * math.max(0, v.near + 0.4 - d);
     if (up > 0 && room.free(px, ey, pz, cx, cy, cz) < 0.98) bad += 1;
-    // Something that covers the view is worst where it is at the camera.
-    final clear = room.clear(cx, cy, cz, px, ey, pz);
-    if (clear < 1) bad += 0.3 + 0.6 * math.max(0, 1 - clear * d / _at);
-    final flat = libm.cos(_tilt) * _at, to = cy - libm.sin(_tilt) * _at;
-    final ax = cx + libm.sin(yaw) * flat, az = cz + libm.cos(yaw) * flat;
-    if (room.clear(cx, cy, cz, ax, to, az) < 1) bad += 0.3;
-    _bad[way] = bad + _veils(cx, cy, cz, px, ey, pz, room);
+    // What is nearer than the frame begins does not cover the view.
+    final flat = libm.cos(_tilt), down = libm.sin(_tilt);
+    final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
+    final skip = math.min(v.clip, 0.7 * d) / math.max(d, 1e-6);
+    final ox = cx + (px - cx) * skip, oy = cy + (ey - cy) * skip;
+    final oz = cz + (pz - cz) * skip;
+    if (room.clear(ox, oy, oz, px, ey, pz) < 1) bad += 0.45;
+    final from = v.clip, to = math.max(v.clip + 0.2, _at);
+    if (room.clear(
+          cx + fx * from,
+          cy - down * from,
+          cz + fz * from,
+          cx + fx * to,
+          cy - down * to,
+          cz + fz * to,
+        ) <
+        1) {
+      bad += 0.3;
+    }
+    _bad[way] = bad + _veils(ox, oy, oz, px, ey, pz, room);
     final gx = _tx - px, gy = _ty - qy, gz = _tz - pz;
     _rooms[way] = k * math.sqrt(gx * gx + gy * gy + gz * gz);
   }
@@ -462,7 +480,7 @@ final class FollowCamera {
 
   /// The least height of a way that goes lower, and the metres before the camera
   /// in which a leaf covers much of the frame.
-  static const _lowest = 1.9, _at = 1.5;
+  static const _lowest = 1.9, _at = 2.5;
 
   /// Chooses the way around what is behind the character.
   void _choose(
@@ -562,7 +580,9 @@ final class FollowCamera {
       if (_tight < _moment) goal = math.max(goal, least);
       _calm = goal < _back.value + 0.01 && goal < far - 0.01 ? 0 : _calm + dt;
       if (goal < _back.value) {
-        _back.within(goal, _yields, dt, v.nearer, v.farther);
+        // From far away the same way changes less in the frame.
+        final fast = math.max(v.nearer, _haste * _back.value);
+        _back.within(goal, _yields, dt, fast, v.farther);
       } else if (_calm > v.waits ||
           goal > far - 0.01 && _back.value > far - 0.3) {
         _back.within(goal, v.back, dt, v.nearer, v.farther);
@@ -577,6 +597,7 @@ final class FollowCamera {
     y = qy + dy * k;
     z = pz + dz * k;
     lift = high;
+    _slips(px, ey, pz, room, dt);
     _rise(px, ey, pz, room, dt);
     // The head stays in the frame, and the trunk without an aim.
     final s = libm.sin(yaw), c = libm.cos(yaw);
@@ -585,6 +606,37 @@ final class FollowCamera {
     if (!keeps) low = math.max(low, libm.atan2(y - py - _hips, ahead));
     if (low - v.half > tilt) tilt = math.min(low - v.half, _steep);
   }
+
+  /// Goes past a thing that is right before the lens, which would cover the frame
+  /// for a moment as the camera turns between trunks.
+  void _slips(double px, double ey, double pz, CameraRoom room, double dt) {
+    final dx = px - x, dy = ey - y, dz = pz - z;
+    final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+    final flat = libm.cos(tilt) * _lens, down = libm.sin(tilt) * _lens;
+    final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
+    final most = d - values.near;
+    var goal = 0.0;
+    for (var i = 0; i <= 6 && i * 0.25 <= most; i++) {
+      final k = i * 0.25 / d;
+      final cx = x + dx * k, cy = y + dy * k, cz = z + dz * k;
+      if (room.free(cx, cy, cz, cx + fx, cy - down, cz + fz) < 1) continue;
+      goal = i * 0.25;
+      break;
+    }
+    dt < 0
+        ? _slip.set(goal)
+        : _slip.within(goal, goal > _slip.value ? 0.05 : 1, dt, 0.8, 30);
+    if (_slip.value < 1e-3) return;
+    final k = math.min(_slip.value, math.max(0, most)) / d;
+    x += dx * k;
+    y += dy * k;
+    z += dz * k;
+  }
+
+  /// The way past a thing before the lens, and the metres before it that are to
+  /// be free.
+  final _slip = Eased(0);
+  static const _lens = 0.7;
 
   /// Goes up where the camera is too near to the head.
   void _rise(double px, double ey, double pz, CameraRoom room, double dt) {
@@ -609,6 +661,9 @@ final class FollowCamera {
   /// without a hurry and the one in which it comes before a wall.
   static const _around = 0.3, _slow = 1.0, _yields = 0.26;
 
+  /// The share of its distance by which it can come nearer in a second.
+  static const _haste = 1.2;
+
   /// The time of the change of now.
   double _pace = _around;
 
@@ -630,7 +685,7 @@ final class FollowCamera {
 
   // alloc-cold: a snapshot
   List<Eased> get _all => [
-    _distance, _height, _aside, _x, _y, _z, _side, _up, _back, _over, //
+    _distance, _height, _aside, _x, _y, _z, _side, _up, _back, _over, _slip, //
   ];
 
   void snapWrite(SnapWriter w) {

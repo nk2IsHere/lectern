@@ -25,9 +25,10 @@
 - # The parts of characters.
   name: characters
   textures: ['sk*', 'jesseMale*', 'jesseFemale*']
-- name: pots
+- # Pots, and the pods that stick out of a trunk.
+  name: pots
   kind: solid
-  textures: ['obj_flowerPot*', 'obj_planter*']
+  textures: ['obj_flowerPot*', 'obj_planter*', 'obj_cocoa*']
 - name: plants
   textures: ['obj_grass*', 'obj_flower*', 'flower_*', 'poppyFlower*', 'obj_plant*', 'obj_stalks*', 'obj_brush*',
              'obj_mushroom*', 'obj_potatoes*', 'obj_carrot*', 'obj_netherWart*', 'obj_treeSapling*', 'obj_pumpkinStem*',

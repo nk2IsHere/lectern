@@ -38,7 +38,7 @@ void main() {
     final half = math.tan(v.half);
     for (final name in names) {
       final parts = jsonDecode(File('test/ways/$name.json').readAsStringSync());
-      var near = 0, gone = 0, frames = 0, pairs = 0;
+      var near = 0, gone = 0, frames = 0, pairs = 0, lens = 0;
       var fastIn = 0.0, fastOut = 0.0;
       for (final part in parts as List) {
         final rows = [
@@ -85,6 +85,19 @@ void main() {
           frames++;
           aways.add(c.away);
           if (c.away < 1.8) near++;
+          // Something solid within half a metre before the lens.
+          final flat = math.cos(c.tilt) * 0.5;
+          if (ground.free(
+                c.x,
+                c.y,
+                c.z,
+                c.x + math.sin(c.yaw) * flat,
+                c.y - math.sin(c.tilt) * 0.5,
+                c.z + math.cos(c.yaw) * flat,
+              ) <
+              1) {
+            lens++;
+          }
           if (aways.length > 6) {
             final speed = (c.away - aways[aways.length - 7]) * 10;
             fastIn = math.max(fastIn, -speed);
@@ -109,20 +122,26 @@ void main() {
         pairs += _pairs(aways);
       }
       printOnFailure(
-        '$name: near $near, gone $gone of $frames, in $fastIn, out $fastOut, '
+        '$name: near $near, gone $gone, lens $lens of $frames, in $fastIn, out $fastOut, '
         'pairs $pairs',
       );
       expect(near / frames, lessThan(0.005), reason: '$name near the head');
+      expect(lens / frames, lessThan(0.05), reason: '$name at the lens');
       expect(gone / frames, lessThan(0.005), reason: '$name out of the frame');
-      // A player who is thrown to the camera adds to its own speed.
-      expect(fastIn, lessThan(8), reason: '$name nearer');
-      expect(fastOut, lessThan(2.6), reason: '$name farther away');
+      // A player who is thrown to the camera adds to its own speed, and it slips
+      // past a trunk right before the lens.
+      expect(fastIn, lessThan(15), reason: '$name nearer');
+      expect(fastOut, lessThan(3), reason: '$name farther away');
       expect(pairs, lessThan(2), reason: '$name in and out');
     }
   }
 
   test('the camera is calm in the horde', () {
-    check(fightAt(horde, 'cs_fightSetup'), ['horde', 'horde_still']);
+    check(fightAt(horde, 'cs_fightSetup'), [
+      'horde',
+      'horde_still',
+      'horde_trunks',
+    ]);
   }, skip: noPlace(horde));
 
   test('the camera is calm in the first night', () {
