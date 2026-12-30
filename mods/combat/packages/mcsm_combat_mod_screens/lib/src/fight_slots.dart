@@ -1,8 +1,7 @@
 // The things that the player can take in a fight, each in a cell of the game's
 // inventory. The one in the hands has the frame of a chosen cell and the picture
 // of the button that uses it.
-import 'package:flutter/widgets.dart';
-import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:lectern_mod/lectern_mod.dart';
 
 import 'fight_hint.dart' show fightInput;
 
@@ -37,83 +36,94 @@ const _weapon = 'ui_combat_weaponIcon';
 /// use their things.
 const _slots = [('slot1', 'attack'), ('slot2', 'guard'), ('slot3', 'guard')];
 
-/// The cells of the things that the player has in [c].
-List<Widget> slotCells(UiScreenContext c) {
-  final has = [
-    for (final s in _slots)
-      if (c.value(s.$1, 'icon') is String) s,
-  ];
-  return [
-    for (final (i, (item, action)) in has.indexed)
-      _slot(c, item, action, has.length - 1 - i, alone: has.length == 1),
-  ];
+/// The height of the view in the units of the game's screen.
+const gameUnits = 10.795;
+
+/// The cells of the things that the player has.
+void drawSlots(ScreenValues v, Drawing to) {
+  var count = 0;
+  for (var i = 0; i < _slots.length; i++) {
+    if (v.text(_slots[i].$1, 'icon') != null) count++;
+  }
+  if (count == 0) return;
+  to.inPixels = true;
+  var back = count;
+  for (var i = 0; i < _slots.length; i++) {
+    final (item, action) = _slots[i];
+    final icon = v.text(item, 'icon');
+    if (icon != null) {
+      _slot(v, to, item, action, icon, --back, alone: count == 1);
+    }
+  }
+  to.inPixels = false;
 }
 
 /// The cell of [item], [back] cells before the last one.
-Widget _slot(
-  UiScreenContext c,
+void _slot(
+  ScreenValues v,
+  Drawing to,
   String item,
   String action,
+  String icon,
   int back, {
   required bool alone,
 }) {
-  final u = c.units, size = u.px(_size);
-  final icon = c.value(item, 'icon')! as String;
-  final used = c.value(item, 'chosen') == true;
-  final left = c.value(item, 'left');
-  final shown = used ? 1.0 : 0.5;
+  final unit = to.pixelHeight / gameUnits, size = _size * unit;
+  final x = to.pixelWidth / 2 + (_x - back * _step) * unit;
+  final y = to.pixelHeight / 2 - _y * unit;
+  final left = x - size / 2, top = y - size / 2;
+  final right = x + size / 2, bottom = y + size / 2;
+  final used = v.flag(item, 'chosen');
   final whole = icon.startsWith(_weapon);
-  Widget image(String name, {Color? fallback}) => UiImage(
-    name,
-    nearest: true,
-    opacity: shown,
-    fallback: fallback ?? const Color(0x00000000),
-  );
-  final input = used ? fightInput(action) : null;
-  return Positioned.fromRect(
-    key: ValueKey(item),
-    rect: Rect.fromCenter(
-      center: u.at(_x - back * _step, _y),
-      width: size,
-      height: size,
-    ),
-    child: Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: image(whole ? icon : _cell, fallback: const Color(0x80202020)),
-        ),
-        if (!whole)
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.all(size * 0.19),
-              child: image(icon),
-            ),
-          ),
-        if (used && !alone) Positioned.fill(child: image(_chosen)),
-        // The number is at the lower right of the thing, as in Minecraft.
-        if (left is num)
-          Positioned(
-            right: size * (used ? 0.2 : 0.1),
-            bottom: size * 0.06,
-            child: Opacity(
-              opacity: used ? 1 : 0.7,
-              child: UiText(
-                '${left.round()}',
-                style: const UiTextStyle(
-                  font: 'GameplayBodyMedium',
-                  shadowHeight: 3,
-                ),
-              ),
-            ),
-          ),
-        if (input != null)
-          Positioned(
-            left: size * 0.86,
-            top: size * 0.66,
-            child: UiInputGlyph(input, height: 62),
-          ),
-      ],
-    ),
-  );
+  to
+    ..colour(used ? 0xffffffff : 0x80ffffff)
+    ..picture(
+      whole ? icon : _cell,
+      left,
+      top,
+      right,
+      bottom,
+      missing: 0x80202020,
+    );
+  if (!whole) {
+    final in_ = size * 0.19;
+    to.picture(icon, left + in_, top + in_, right - in_, bottom - in_);
+  }
+  if (used && !alone) to.picture(_chosen, left, top, right, bottom);
+  // The number is at the lower right of the thing, as in Minecraft.
+  if (v.has(item, 'left')) {
+    to
+      ..colour(0xffffffff)
+      ..text(
+        _count(v.number(item, 'left').round()),
+        right - size * (used ? 0.2 : 0.1),
+        bottom - size * 0.06,
+        ax: 1,
+        ay: 1,
+        shadow: 3,
+        opacity: used ? 1 : 0.7,
+      );
+  }
+  if (used) {
+    final input = fightInput(action, pad: to.pad);
+    to.button(
+      input.device,
+      input.code,
+      left + size * 0.86,
+      top + size * 0.66,
+      height: 62,
+      fight: true,
+    );
+  }
+}
+
+/// The numbers of blocks, each a text once.
+final _counts = <String>[];
+
+String _count(int n) {
+  if (n < 0 || n > 999) return '$n'; // alloc: no number of blocks
+  while (_counts.length <= n) {
+    _counts.add('${_counts.length}'); // alloc: a number once
+  }
+  return _counts[n];
 }

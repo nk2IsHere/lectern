@@ -1,27 +1,101 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:flutter/animation.dart' show Curves;
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lectern_mod/host.dart';
 import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
-import 'package:mcsm_ui/mcsm_ui.dart';
-import 'package:prismarine_ui/prismarine_ui.dart';
+import 'package:mcsm_combat_mod_screens/src/fight_bar.dart' show barTextures;
+import 'package:mcsm_ui/mcsm_ui.dart' show DrawingBrush;
+
+/// The values of the screen `fight` by item and key, as `FightHud` gives them.
+typedef Facts = Map<String, Map<String, Object>>;
+
+final class _Orders implements PlayerOrders {
+  @override
+  void noSuchMethod(Invocation invocation) {}
+}
+
+final class _Source implements ScreenSource {
+  _Source(this.facts);
+  final Facts facts;
+
+  @override
+  void write(ValuesWriter to, int version) {
+    to.whole();
+    for (final MapEntry(key: item, value: values) in facts.entries) {
+      to.item(item);
+      for (final MapEntry(:key, :value) in values.entries) {
+        switch (value) {
+          case final num n:
+            to.number(key, n.toDouble());
+          case final bool b:
+            to.flag(key, value: b);
+          default:
+            to.text(key, '$value');
+        }
+      }
+    }
+  }
+}
+
+/// The drawing of [facts] in a view of 960 by 540, in which a pad is in use with
+/// [pad] and the look has no textures of the bar with [ownBar].
+(DrawnList, DrawnNames) drawingOf(
+  Facts facts, {
+  bool pad = false,
+  bool ownBar = false,
+}) {
+  final host = PlayerHost.direct(
+    FightPlayer.new,
+    _Orders(),
+    folders: const ModFolders(own: '', data: '', cache: ''),
+    log: fail,
+  );
+  addTearDown(host.leave);
+  if (ownBar) barTextures.forEach(host.missing);
+  final list = DrawnList();
+  host.draw(
+    0,
+    list,
+    _Source(facts),
+    width: 960,
+    height: 540,
+    pad: pad,
+    time: 0,
+  );
+  return (list, host.names);
+}
+
+/// The orders of the kind [order] in [list] with their values.
+List<List<double>> ordersOf(DrawnList list, int order) => [
+  for (var at = 1; at < list.length; at = DrawnList.after(list.words, at))
+    if (list.words[at].toInt() == order)
+      list.words.sublist(at + 1, at + 1 + DrawOp.counts[order]),
+];
 
 void main() {
-  /// The pixels of [facts] in a view of 960 by 540.
+  /// The pixels of [facts], without the texts, buttons and pictures.
   Future<int Function(int x, int y)> draw(
-    FightFacts facts, {
-    List<ui.Image?> bar = const [],
+    Facts facts, {
+    bool ownBar = false,
   }) async {
-    final r = ui.PictureRecorder();
-    FightPainter(facts, bar: bar).paint(Canvas(r), const Size(960, 540));
+    final (list, names) = drawingOf(facts, ownBar: ownBar);
+    final r = ui.PictureRecorder(), canvas = Canvas(r);
+    final brush = DrawingBrush(names, arrived: () {}, missing: (_) {});
+    for (var i = 0; i < list.count; i++) {
+      if (!list[i].isWidget) brush.draw(canvas, list, list[i], 0.5);
+    }
     final image = await r.endRecording().toImage(960, 540);
     final bytes = (await image.toByteData())!;
     return (x, y) => bytes.getUint32((y * 960 + x) * 4);
   }
 
   test('the aim is in the middle and nothing else of its own', () async {
-    final at = await draw(const FightFacts(ready: 0.5));
+    final at = await draw({
+      'aim': {'ready': 0.5},
+    });
     // The middle of the cross, and nothing beside it.
     expect(at(480, 270) & 0xff, greaterThan(150));
     expect(at(480, 220), 0);
@@ -36,70 +110,60 @@ void main() {
   });
 
   test('a full cooldown has no bar', () async {
-    final at = await draw(const FightFacts());
+    final at = await draw({});
     expect(at(480 - 14, 270 + 19), 0);
   });
 
   test('without the textures the bar has shapes of its own', () async {
-    const facts = FightFacts(
-      bar: (left: 0.5, spent: 0.75, tired: false, beat: 0),
-    );
-    Future<int Function(int, int)> bar(FightFacts f) async {
-      final r = ui.PictureRecorder();
-      FightPainter(f, ownBar: true).paint(Canvas(r), const Size(960, 540));
-      final image = await r.endRecording().toImage(960, 540);
-      final bytes = (await image.toByteData())!;
-      return (x, y) => bytes.getUint32((y * 960 + x) * 4);
-    }
-
+    const facts = {
+      'bar': {'left': 0.5, 'spent': 0.75, 'tired': false, 'beat': 0},
+    };
     // In the units of the game's screen, as the textures lie.
-    const units = UiUnits(Rect.fromLTWH(0, 0, 960, 540));
-    int colour(int Function(int, int) at, double share) {
-      final p = units.at(-7.78 + 4.96 * share, 3.38);
-      return at(p.dx.round(), p.dy.round()) >> 8;
-    }
+    int colour(int Function(int, int) at, double share) =>
+        at(
+          (480 + (-7.78 + 4.96 * share) * 540 / 10.795).round(),
+          (270 - 3.38 * 540 / 10.795).round(),
+        ) >>
+        8;
 
-    final at = await bar(facts);
+    final at = await draw(facts, ownBar: true);
     expect(colour(at, 0.25), 0xf6e47c);
     expect(colour(at, 0.6), 0x766606);
     expect(colour(at, 0.9), 0x000000);
     // Red with the last half.
-    final low = await bar(
-      const FightFacts(bar: (left: 0.1, spent: 0.1, tired: false, beat: 0)),
-    );
+    final low = await draw({
+      'bar': {'left': 0.1, 'spent': 0.1, 'tired': false, 'beat': 0},
+    }, ownBar: true);
     expect(colour(low, 0.05) >> 8 & 0xff, lessThan(0x40));
     // No textures and no word that they are missing draws none.
     expect(colour(await draw(facts), 0.25), 0);
   });
 
-  testWidgets('a look without the textures gets the shapes', (tester) async {
-    final model = UiModel()
-      ..open('fight')
-      ..set('fight', 'bar', 'left', 0.5)
-      ..set('fight', 'bar', 'spent', 0.5);
-    final assets = UiAssets.empty();
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: UiTheme(
-          kit: UiKit(assets),
-          child: FightScreen(UiScreenContext(model.screens['fight']!, (_) {})),
-        ),
-      ),
-    );
-    FightPainter painter() =>
-        tester.widget<CustomPaint>(find.byType(CustomPaint)).painter!
-            as FightPainter;
-    expect(painter().ownBar, isFalse);
-    // The values of the fight stay the same meanwhile.
-    await tester.pump();
-    expect(painter().ownBar, isTrue);
+  test('the bar of the textures is as long as what is left', () {
+    final (list, names) = drawingOf({
+      'bar': {'left': 0.6, 'spent': 0.8, 'tired': false, 'beat': 0},
+    });
+    final parts = {
+      for (final p in ordersOf(list, DrawOp.picture))
+        names.texts[p[0].toInt()]: p,
+    };
+    expect(parts.keys, unorderedEquals(barTextures));
+    // The bar begins 7.84 units left of the middle and is 5.12 units long, on
+    // a view of 10.795 units.
+    for (final (name, share) in [
+      (barTextures[1], 0.6),
+      (barTextures[2], 0.8),
+    ]) {
+      final p = parts[name]!;
+      expect(p[7], share, reason: 'the share of the texture');
+      expect(p[3] - p[1], closeTo(5.12 * share * 540 / 10.795, 1e-9));
+    }
   });
 
   test('a warning is a pale thin arc on the side of the attack', () async {
-    final at = await draw(
-      const FightFacts(warnings: [(way: math.pi / 2, age: 0.5)]),
-    );
+    final at = await draw({
+      'warn1': {'way': math.pi / 2, 'age': 0.5},
+    });
     var left = 0, right = 0, most = 0;
     for (var y = 230; y < 310; y++) {
       for (var x = 500; x < 560; x++) {
@@ -115,64 +179,43 @@ void main() {
   });
 
   test('without the signs an attack shows nothing', () async {
-    final at = await draw(
-      const FightFacts(
-        signs: 0,
-        warnings: [(way: math.pi / 2, age: 0.5)],
-        draws: [(right: 0.2, up: 0.1, close: 1)],
-      ),
-    );
+    final at = await draw({
+      'signs': {'strength': 0},
+      'warn1': {'way': math.pi / 2, 'age': 0.5},
+      'draw1': {'right': 0.2, 'up': 0.1, 'close': 1},
+    });
     expect(at(480 + 54, 270), 0);
     expect(at((480 + 0.2 * 651.8).round(), (270 - 0.1 * 651.8).round()), 0);
   });
 
-  test('a bar of its own is as long as what is left', () async {
-    Future<ui.Image> plain(Color c) {
-      final r = ui.PictureRecorder();
-      Canvas(r).drawPaint(Paint()..color = c);
-      return r.endRecording().toImage(64, 64);
-    }
-
-    final textures = [
-      for (final c in const [0xff000040, 0xffffff00, 0xff404000, 0xff00ff00])
-        await plain(Color(c)),
-    ];
-    final at = await draw(
-      const FightFacts(bar: (left: 0.6, spent: 0.8, tired: false, beat: 0)),
-      bar: textures,
-    );
-    // The bar begins 7.84 units left of the middle and is 5.12 units long, on
-    // a view of 10.795 units.
-    int bar(double share) =>
-        at((480 + (-7.838 + 5.12 * share) * 540 / 10.795).round(), 103);
-    expect(bar(0.3), 0xffff00ff);
-    expect(bar(0.7), 0x404000ff);
-    expect(bar(0.9), 0x000040ff);
-  });
-
   test('the trail of a sweep is pale and follows the blade', () async {
-    final trail = [
-      for (var i = 0; i < 11; i++)
-        (
-          ox: (i - 5) * 0.05, oy: 0.05, ix: (i - 5) * 0.05, iy: 0.1, //
-          clear: i != 5,
-        ),
-    ];
-    final at = await draw(FightFacts(head: 0.75, trail: trail));
+    Facts sweep(double head) => {
+      'sweep': {
+        'head': head,
+        for (var i = 0; i < 11; i++) ...{
+          'ox$i': (i - 5) * 0.05,
+          'oy$i': 0.05,
+          'ix$i': (i - 5) * 0.05,
+          'iy$i': 0.1,
+          'v$i': i == 5 ? 0 : 1,
+        },
+      },
+    };
+    final at = await draw(sweep(0.75));
     int shown(int i) =>
         at((480 + (i - 4.5) * 0.05 * 651.8).round(), (270 - 49).round()) & 0xff;
     expect(shown(6), inInclusiveRange(20, 90));
     expect(shown(1), lessThan(shown(6)));
     expect(shown(9), 0, reason: 'the blade is not there yet');
     expect(shown(5), 0, reason: 'behind the player');
-    final over = await draw(FightFacts(head: 1.8, trail: trail));
+    final over = await draw(sweep(1.8));
     expect(over((480 + 1.5 * 0.05 * 651.8).round(), 221), 0);
   });
 
   test('a bow that is about to shoot has a glint at its place', () async {
-    final at = await draw(
-      const FightFacts(draws: [(right: 0.2, up: 0.1, close: 1)]),
-    );
+    final at = await draw({
+      'draw1': {'right': 0.2, 'up': 0.1, 'close': 1},
+    });
     final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
     expect(at(x, y) & 0xff, inInclusiveRange(90, 140));
     expect(at(960 - x, y), 0);
@@ -181,14 +224,10 @@ void main() {
   test(
     'a friend in need has a small arrow, also outside of the frame',
     () async {
-      final at = await draw(
-        const FightFacts(
-          friends: [
-            (right: 0.2, up: 0.1, way: null, shown: 1),
-            (right: 0, up: 0, way: math.pi / 2, shown: 0.5),
-          ],
-        ),
-      );
+      final at = await draw({
+        'friend1': {'right': 0.2, 'up': 0.1, 'shown': 1},
+        'friend2': {'way': math.pi / 2, 'shown': 0.5},
+      });
       final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
       // Its point is over the head, and it is small.
       expect(at(x, y - 3), greaterThan(0xd0d0d0d0));
@@ -204,19 +243,27 @@ void main() {
   test('a mark at the edge leaves the game its corners', () {
     for (final w in const [1440.0, 1920.0, 2560.0]) {
       for (var i = 0; i < 360; i++) {
-        final p = FightPainter.edgeOf((i - 180) * math.pi / 180, w);
-        expect(p.dx, inInclusiveRange(60, w - 60));
-        expect(p.dy, inInclusiveRange(60, 930));
+        final (x, y) = FightDrawing.edgeOf((i - 180) * math.pi / 180, w);
+        expect(x, inInclusiveRange(60, w - 60));
+        expect(y, inInclusiveRange(60, 930));
         // The hearts, the bar and a long hint, and the cells.
-        expect(p.dx < 780 && p.dy < 350, isFalse, reason: '$i $p');
-        expect(p.dx > w - 600 && p.dy > 810, isFalse, reason: '$i $p');
+        expect(x < 780 && y < 350, isFalse, reason: '$i $x $y');
+        expect(x > w - 600 && y > 810, isFalse, reason: '$i $x $y');
       }
+    }
+  });
+
+  test('the curve of the mark is the one of Flutter', () {
+    for (var i = 0; i <= 1000; i++) {
+      final t = i / 1000;
+      expect(FightDrawing.easeOut(t), Curves.easeOutCubic.transform(t));
     }
   });
 
   test('each hint of the rules has a text with its keys', () {
     const keys = {
       'small': 'sprint',
+      'spider': 'sprint',
       'armour': '',
       'sweep': '',
       'attack': 'attack',
@@ -237,20 +284,48 @@ void main() {
     expect(hintText('other', (_) => ''), isNull);
   });
 
-  test('the place of the next block has an outline', () async {
-    // A square of a cube whose corner 7 has no edge that one sees.
-    final at = await draw(
-      FightFacts(
-        block: (
-          // The first one is behind something in its second half.
-          edges: [0x0f, 0xff, 0, 0, 0xff, 0xff, 0, 0, 0, 0, 0, 0],
-          corners: [
-            for (var i = 0; i < 8; i++)
-              (right: i & 1 == 0 ? -0.1 : 0.1, up: i & 2 == 0 ? -0.1 : 0.1),
-          ],
-        ),
-      ),
+  test('a hint is a note with the input in use or with words of its own', () {
+    String? note(Facts facts, {bool pad = false}) {
+      final (list, names) = drawingOf(facts, pad: pad);
+      final notes = ordersOf(list, DrawOp.note);
+      return notes.isEmpty ? null : names.texts[notes.single[0].toInt()];
+    }
+
+    final keys = note({
+      'hint': {'name': 'jump', 'age': 1, 'left': 2},
+    })!;
+    expect(keys, startsWith(Drawing.label(InputDevice.key, 32, fight: true)));
+    final pad = note({
+      'hint': {'name': 'jump', 'age': 1, 'left': 2},
+    }, pad: true);
+    expect(pad, startsWith(Drawing.label(InputDevice.pad, 0, fight: true)));
+    expect(
+      note({
+        'hint': {'name': 'friends', 'text': 'Help them.', 'age': 1, 'left': 2},
+      }),
+      'Help them.',
     );
+    expect(
+      note({
+        'hint': {'name': 'other', 'age': 1, 'left': 2},
+      }),
+      isNull,
+    );
+  });
+
+  test('the place of the next block has an outline', () async {
+    // A square of a cube whose corner 7 has no edge that one sees. The first
+    // edge is behind something in its second half.
+    const edges = [0x0f, 0xff, 0, 0, 0xff, 0xff, 0, 0, 0, 0, 0, 0];
+    final at = await draw({
+      'block': {
+        for (final (i, e) in edges.indexed) 'e$i': e,
+        for (var i = 0; i < 8; i++) ...{
+          'r$i': i & 1 == 0 ? -0.1 : 0.1,
+          'u$i': i & 2 == 0 ? -0.1 : 0.1,
+        },
+      },
+    });
     const off = 0.1 * 651.8;
     expect(at(480 - 30, (270 + off).round()) & 0xff, greaterThan(110));
     expect(at(480 + 30, (270 + off).round()), 0);
@@ -258,71 +333,38 @@ void main() {
     expect(at(480 + 30, 270 + 30), 0);
   });
 
-  testWidgets('each thing has a cell, the last one at the same place', (
-    tester,
-  ) async {
-    final model = UiModel()
-      ..open('fight')
-      ..set('fight', 'slot1', 'icon', 'ui_combat_weaponIcon')
-      ..set('fight', 'slot1', 'chosen', true);
-    Future<List<Rect>> cells() async {
-      final c = UiScreenContext(model.screens['fight']!, (_) {});
-      await tester.pumpWidget(
-        Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
+  test('each thing has a cell, the last one at the same place', () {
+    /// The cells from left to right, the texts and the buttons.
+    (List<Rect>, List<String>, List<List<double>>) cells(Facts facts) {
+      final (list, names) = drawingOf(facts);
+      return (
+        {
+          for (final p in ordersOf(list, DrawOp.picture))
+            if (p[3] - p[1] > 60) Rect.fromLTRB(p[1], p[2], p[3], p[4]),
+        }.toList(),
+        [
+          for (final t in ordersOf(list, DrawOp.words))
+            names.texts[t[0].toInt()],
+        ],
+        ordersOf(list, DrawOp.button),
       );
-      return [
-        for (final n in const ['slot1', 'slot2', 'slot3'])
-          if (find.byKey(ValueKey(n)).evaluate().isNotEmpty)
-            tester.getRect(find.byKey(ValueKey(n))),
-      ];
     }
 
-    final alone = await cells();
+    final (alone, _, _) = cells({
+      'slot1': {'icon': 'ui_combat_weaponIcon', 'chosen': true},
+    });
     expect(alone.length, 1);
-    model
-      ..set('fight', 'slot1', 'chosen', false)
-      ..set('fight', 'slot2', 'icon', 'ui_icon_bow')
-      ..set('fight', 'slot2', 'chosen', false)
-      ..set('fight', 'slot3', 'icon', 'ui_icon_dirt')
-      ..set('fight', 'slot3', 'chosen', true)
-      ..set('fight', 'slot3', 'left', 7.0);
-    final three = await cells();
-    expect(find.text('7'), findsOneWidget);
+    final (three, texts, buttons) = cells({
+      'slot1': {'icon': 'ui_combat_weaponIcon', 'chosen': false},
+      'slot2': {'icon': 'ui_icon_bow', 'chosen': false},
+      'slot3': {'icon': 'ui_icon_dirt', 'chosen': true, 'left': 7},
+    });
+    expect(texts, ['7']);
     expect(three.length, 3);
     expect(three.last, alone.single);
     expect(three[0].right, lessThan(three[1].left));
     expect(three[1].right, lessThan(three[2].left));
     // The button is at the one in the hands alone.
-    final button = find.byType(UiInputGlyph);
-    expect(button, findsOneWidget);
-    expect(tester.getRect(button).left, greaterThan(three[2].left));
-  });
-
-  testWidgets('the screen reads the facts of the model', (tester) async {
-    final model = UiModel()
-      ..open('fight')
-      ..set('fight', 'hand', 'bow', true)
-      ..set('fight', 'aim', 'ready', 0.25)
-      ..set('fight', 'aim', 'hit', 0.1)
-      ..set('fight', 'crit', 'right', 0.1)
-      ..set('fight', 'crit', 'age', 0.2)
-      ..set('fight', 'warn1', 'way', 2.0)
-      ..set('fight', 'friend1', 'way', -1.0)
-      ..set('fight', 'friend1', 'shown', 1.0)
-      ..set('fight', 'friend2', 'right', 0.1)
-      ..set('fight', 'friend2', 'shown', 0.5);
-    final c = UiScreenContext(model.screens['fight']!, (_) {});
-    final facts = FightFacts.of(c);
-    expect((facts.ready, facts.warnings.length), (0.25, 1));
-    expect((facts.bow, facts.bar), (true, null));
-    expect(
-      [for (final f in facts.friends) (f.way, f.right, f.shown)],
-      [(-1.0, 0.0, 1.0), (null, 0.1, 0.5)],
-    );
-    expect((facts.hit, facts.critical?.age), (0.1, 0.2));
-    await tester.pumpWidget(
-      Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
-    );
-    expect(find.byType(CustomPaint), findsOneWidget);
+    expect(buttons.single[3], greaterThan(three[2].left));
   });
 }

@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show mcsmRoot;
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
@@ -31,7 +32,14 @@ void registerBuildMods({
   }
   if (screens) {
     registerUiModScreens();
-    registerCombatModScreens();
+    if (!programs.contains(combatMod)) {
+      ModPrograms.registerInside(
+        combatMod,
+        FightPlayer.new,
+        folder: '${mcsmRoot() ?? ''}/mods/$combatMod',
+        log: debugPrint,
+      );
+    }
     if (vibrantFolder() case final folder? when !programs.contains(vibrantId)) {
       ModPrograms.registerInside(
         vibrantId,
