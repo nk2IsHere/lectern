@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:lectern_mod/look.dart' show Look, SceneFrame, ModFolders;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// Opens the look with the mod's own files and with [data] for the edits.
 FrameLookPasses openVibrant({String? data}) => ProgramLook(
@@ -15,7 +15,7 @@ FrameLookPasses openVibrant({String? data}) => ProgramLook(
 ).open();
 
 ModFolders _folders(String? data) => ModFolders(
-  own: '../..',
+  own: '..',
   data: data ?? '${Directory.systemTemp.path}/none',
   cache: '${Directory.systemTemp.path}/none',
 );

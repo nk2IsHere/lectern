@@ -95,7 +95,12 @@ void main() {
             r"ModPrograms\.start\(\s*('\w+'|\w+)",
           ).allMatches(f.readAsStringSync()).map((m) => m[1]),
     ];
-    expect(started, ["'hdr'"]);
+    expect(started, ['id']);
+    expect(
+      File('lib/main.dart').readAsStringSync(),
+      contains('for (final id in ModPrograms.shipped) {'),
+    );
+    expect(ModPrograms.shipped, ['hdr', 'vibrant']);
   });
 
   test('Lectern has no code of a compiled mod', () {
@@ -110,6 +115,8 @@ void main() {
           ).firstMatch(f.readAsStringSync())![1]!,
     ];
     expect(programs, contains('hdr_program'));
+    // The form inside Lectern, which its old editor of looks needs.
+    expect(programs.remove('vibrant_program'), isTrue);
     for (final name in programs) {
       expect(packages, isNot(contains('"$name"')));
     }

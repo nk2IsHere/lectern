@@ -6,21 +6,24 @@
 /// bindings and bytes. Two runs with equal lines give the GPU equal work.
 /// ```
 /// dart run tool/look_plans.dart <overlay>... [--look=<id>] [--only=<regex>]
-///     [--every] [--frames=120] [--option=<key>=<value>]... [--write=<dir>]
+///     [--every] [--program=<library>] [--frames=120] [--option=<key>=<value>]... [--write=<dir>]
 /// ```
 /// It takes the first entry of each script, and with `--every` all of them.
-/// `--only` takes the entries whose text it matches. `--write` also writes each
+/// `--program` takes the look from the compiled program of the mod. `--only`
+/// takes the entries whose text it matches. `--write` also writes each
 /// listed plan as JSON with a digest in the place of its bytes, for `diff`.
 library;
 
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:lectern_mod/host.dart' show modApi;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look/mcsm_look.dart' hide Program;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
+import 'package:prismarine_programs/host.dart' show Program, ProgramHandle;
 
 import 'src/build_mods.dart';
 import 'src/plan_digest.dart';
@@ -41,6 +44,14 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   final only = RegExp(_opt(args, 'only') ?? '');
+  final program = switch (_opt(args, 'program')) {
+    final path? => (await Program.start(
+      File(path),
+      api: modApi,
+      onLog: stderr.writeln,
+    )).handle,
+    null => null,
+  };
   for (final o in overlays) {
     final entries = await Isolate.run(
       () => GameSession(
@@ -56,7 +67,7 @@ Future<void> main(List<String> args) async {
       try {
         // The meshes and textures of an entry go with its isolate.
         (await Isolate.run(
-          () => _framesOf(o, e, args),
+          () => _framesOf(o, e, args, program),
         )).forEach(stdout.writeln);
       } on Object catch (x) {
         stdout.writeln('$o\t${e.text}\t${'$x'.split('\n').first}');
@@ -71,8 +82,25 @@ String? _opt(List<String> args, String name) => [
     if (a.startsWith('--$name=')) a.substring(name.length + 3),
 ].firstOrNull;
 
-List<String> _framesOf(String overlay, DebugMenuEntry e, List<String> args) {
+List<String> _framesOf(
+  String overlay,
+  DebugMenuEntry e,
+  List<String> args,
+  ProgramHandle? program,
+) {
   registerBuildMods();
+  final waits = !args.contains('--option=$vibrantWaitKey=0');
+  if (program != null) {
+    FrameLooks.register(
+      ProgramLook(
+        vibrantId,
+        // The cells of a scene take longer than a call of the game may.
+        join: programLook(program, limit: waits ? 0 : 250),
+        folders: vibrantLook(vibrantFolder()!).folders,
+        log: stderr.writeln,
+      ),
+    );
+  }
   final slice = resolveSlice(overlay);
   final g = GameSession(slice, timeSeed: fixedTimeSeed, log: (_) {})
     ..setDevice(1920, 1080)
@@ -143,5 +171,6 @@ List<String> _framesOf(String overlay, DebugMenuEntry e, List<String> args) {
     }
     n++;
   }
+  passes.look!.passes.close();
   return out;
 }

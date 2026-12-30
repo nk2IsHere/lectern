@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:lectern_mod/host.dart'
-    show ModFolders, Player, PlayerHost, modApi;
+    show ModFolders, Player, PlayerHost, modApi, playerPart;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -13,6 +13,7 @@ import 'package:prismarine_programs/host.dart';
 
 import 'half_float_image.dart';
 import 'mod_player.dart';
+import 'running_mods.dart';
 import 'window_display.dart';
 
 /// The compiled mods of this run.
@@ -20,8 +21,12 @@ abstract final class ModPrograms {
   /// The file of a mod that `mcsm mods build` makes.
   static const file = 'program.dill';
 
-  /// The mods that run, by id.
-  static final running = <String, ModPlayer>{};
+  /// The compiled mods that come with Lectern, in the order of their start.
+  static const shipped = ['hdr', 'vibrant'];
+
+  /// The mods that run in this isolate, by id. The other isolates of a session
+  /// get them at their start.
+  static final running = <String, RunningMod>{};
 
   /// The reason why a mod does not run, by its id.
   static final problems = <String, String>{};
@@ -94,7 +99,7 @@ abstract final class ModPrograms {
     ),
   );
 
-  static Future<ModPlayer> _start(
+  static Future<RunningMod> _start(
     String id,
     String folder,
     void Function(String line) log,
@@ -130,12 +135,14 @@ abstract final class ModPrograms {
     if (Directory('$folder/shaders').existsSync()) {
       FramePrograms.modFolders[id] = '$folder/shaders';
     }
+    final mod = RunningMod(id, program.handle, foldersOf(id, folder));
+    if (!program.handle.parts.contains(playerPart)) return mod;
     final player = ModPlayer(
       id,
       (orders) => PlayerHost.join(
         program.handle,
         orders,
-        folders: foldersOf(id, folder),
+        folders: mod.folders,
         log: (text) => log('mod $id: $text'),
       ),
       folder: folder,
@@ -148,7 +155,7 @@ abstract final class ModPrograms {
     }
     if (player.drawsLast) FrameOutputs.register(player);
     UiSettingsExtensions.register(player);
-    return player;
+    return mod;
   }
 
   /// The library of [kernel], from the release, from the data folder or

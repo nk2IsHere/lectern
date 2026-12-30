@@ -581,12 +581,8 @@ class _BloomStep {
       downName = 'bloomDown$level',
       upName = 'bloomUp$level',
       blocks = {
-        'Bloom': Float32List.fromList([
-          1 / width,
-          1 / height,
-          0,
-          0,
-        ]).buffer.asUint8List(),
+        'Bloom': Float32List.fromList([1 / width, 1 / height, 0, 0]).buffer
+            .asUint8List(),
       };
   final int width, height;
   final String name, downName, upName;

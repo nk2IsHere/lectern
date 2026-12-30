@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 import 'look_bench.dart';
 import 'programs.dart';
@@ -133,9 +133,8 @@ void main() {
   });
 
   test("the rows of the sun's own maps are the block of the shader", () {
-    final text = File(
-      'shaders/Vibrant/bodies/fog_inject.glsl',
-    ).readAsStringSync();
+    final text = File('shaders/Vibrant/bodies/fog_inject.glsl')
+        .readAsStringSync();
     final block = text.split('uniform SunMaps {')[1].split('}')[0];
     var rows = 0;
     for (final m in RegExp(r'vec4 \w+(?:\[(\d)\])?;').allMatches(block)) {
@@ -145,15 +144,16 @@ void main() {
     expect(LookLight().sunMaps, isNull);
   });
 
-  const effects = '../../../../packages/mcsm_look_scene/shaders/effects/bodies';
+  const effects = '../../../packages/mcsm_look_scene/shaders/effects/bodies';
 
   // The types and sizes of the members of the block [name].
   List<String> members(String path, String name) => [
     for (final m
         in RegExp(r'^\s+(u?vec4) \w+(\[\d+\])?;', multiLine: true).allMatches(
-          File(
-            path,
-          ).readAsStringSync().split('uniform $name {')[1].split('}')[0],
+          File(path)
+              .readAsStringSync()
+              .split('uniform $name {')[1]
+              .split('}')[0],
         ))
       '${m[1]}${m[2] ?? ''}',
   ];
@@ -162,9 +162,8 @@ void main() {
     expect(members('shaders/Vibrant/bodies/fog_inject.glsl', 'LightList'), [
       for (final size in ['128', '128', '128', '128', '256']) 'uvec4[$size]',
     ]);
-    final list = File(
-      '$effects/buffer_light_env_data_high.glsl',
-    ).readAsStringSync();
+    final list = File('$effects/buffer_light_env_data_high.glsl')
+        .readAsStringSync();
     expect(
       [for (final m in RegExp(r'uvec4 \w+\[(\d+)\]').allMatches(list)) m[1]],
       ['128', '128', '128', '128', '256'],
@@ -276,7 +275,7 @@ void main() {
 
   test('a scene takes the values of its group', () {
     FogValues of(String scene) => VibrantValues.read(
-      (file) => File('../../look/$file').readAsStringSync(),
+      (file) => File('../look/$file').readAsStringSync(),
       scene,
       displayValues: false,
     ).fog;

@@ -1,6 +1,6 @@
 import 'package:lectern_mod/host.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// The settings of a player on a screen of [lines].
 class _Settings implements PlayerOrders {
@@ -8,7 +8,7 @@ class _Settings implements PlayerOrders {
     _host = PlayerHost.direct(
       () => VibrantPlayer(startsLow: mac),
       this,
-      folders: const ModFolders(own: '../..', data: 'none', cache: 'none'),
+      folders: const ModFolders(own: '..', data: 'none', cache: 'none'),
       log: fail,
     )..display(Display(lines: lines));
   }

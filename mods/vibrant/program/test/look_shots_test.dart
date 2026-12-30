@@ -1,5 +1,5 @@
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// The shots of a scene with a mood of their own.
 void main() {

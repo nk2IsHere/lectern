@@ -42,8 +42,8 @@ typedef BounceQuality = ({
 /// The light of the surroundings of the shown scene in one builder.
 class VibrantBounce {
   /// The light with the values of the look's folder [_folder]. The cut scenes
-  /// are kept in [store], by default a folder of the player's data.
-  VibrantBounce(this._folder, {required String store}) : _store = store;
+  /// are kept in [_store], by default a folder of the player's data.
+  VibrantBounce(this._folder, {required this._store});
   final String _folder;
   final String _store;
 

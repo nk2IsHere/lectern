@@ -23,10 +23,10 @@ const vibrantOutput = 'vibrant_generated';
 
 /// Registers the screens when the game folder points to the mod. The
 /// programs load with the app's own, which the first renderer loads. Call it
-/// before that.
-void registerVibrantScreens() {
+/// before that. A mod that runs [asProgram] brings the shaders in its file.
+void registerVibrantScreens({bool asProgram = false}) {
   if (vibrantFolder() == null) return;
-  if (!FramePrograms.outputs.contains(vibrantOutput)) {
+  if (!asProgram && !FramePrograms.outputs.contains(vibrantOutput)) {
     FramePrograms.outputs.add(vibrantOutput);
   }
   UiSettingsExtensions.register(VibrantEditorTool());

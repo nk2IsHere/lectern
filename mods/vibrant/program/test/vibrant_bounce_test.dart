@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:lectern_mod/look.dart' show SceneGeometry, ScenePlace;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh;
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
+import 'package:vibrant_program/vibrant.dart';
 
 import 'look_bench.dart';
 import 'programs.dart';
@@ -269,9 +269,8 @@ scenes:
   });
 
   test('a pane has a mark without sides and the sky has none', () {
-    final g = cut(
-      set([('floor', 0), ('glass', 2), ('lamp', 4), ('sky', 90)]),
-    )!.grid;
+    final g = cut(set([('floor', 0), ('glass', 2), ('lamp', 4), ('sky', 90)]))!
+        .grid;
     // The sky would make the cells higher.
     expect(g.origin.y + g.ny * g.cell, lessThan(9));
     final pane = g.words.sublist(g.marksAt, g.sidesAt);
@@ -406,7 +405,7 @@ scenes:
   });
 
   test('the shipped values are read and a wrong one gives its place', () {
-    String text(String file) => File('../../look/$file').readAsStringSync();
+    String text(String file) => File('../look/$file').readAsStringSync();
     BounceValues of(String scene) =>
         VibrantValues.read(text, scene, displayValues: false).bounce;
     expect(of('adv_none').on, isFalse);
@@ -577,9 +576,11 @@ scenes:
       // Lectern reads the scenes. The last one was let go of for the others by
       // then and comes back from its file.
       const scenes = ['adv_cut', 'adv_a', 'adv_b', 'adv_c'];
-      int files() => Directory(
-        '${tmp.path}/store',
-      ).listSync(recursive: true).whereType<File>().length;
+      int files() =>
+          Directory('${tmp.path}/store')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .length;
       for (final scene in [...scenes, 'adv_cut']) {
         final waits = lightOf(scene);
         for (var i = 0; i < 500 && identical(lightOf(scene), waits); i++) {

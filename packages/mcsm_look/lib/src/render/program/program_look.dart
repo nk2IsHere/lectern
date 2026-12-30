@@ -44,9 +44,10 @@ JoinLook directLook(Look Function() look) =>
       onLog: onLog,
     );
 
-/// Joins the part of the running program [handle]. A scene's first frame reads
+/// Joins the part of the running program [handle]. A call that takes longer than
+/// [limit] milliseconds ends the look, 0 for never. A scene's first frame reads
 /// the look's files, which takes a slow computer some time.
-JoinLook programLook(ProgramHandle handle) =>
+JoinLook programLook(ProgramHandle handle, {int limit = 250}) =>
     ({
       required input,
       required output,
@@ -58,7 +59,7 @@ JoinLook programLook(ProgramHandle handle) =>
       input: input,
       output: output,
       requests: requests,
-      limit: 250,
+      limit: limit,
       onAsk: onAsk,
       onLog: onLog,
     );
@@ -95,6 +96,15 @@ final class ProgramLook extends FrameLook {
 
   @override
   FrameLookPasses open() => ProgramLookPasses(this);
+
+  // alloc-cold: once per isolate
+  /// Ends the parts of all looks in this isolate. An isolate that ends without it
+  /// would keep the programs of the mods loaded.
+  static void leaveAll() {
+    for (final passes in [...ProgramLookPasses._open]) {
+      passes.leave();
+    }
+  }
 }
 
 /// The mod's look in one builder of frames.
@@ -112,6 +122,7 @@ final class ProgramLookPasses extends FrameLookPasses {
       'folders': look.folders.toJson(),
       'faces': LookInputs().light.faces,
     });
+    _open.add(this);
     if (!_call(lookBindCall)) return;
     final from = _values();
     _keys = from.all(null, from.text);
@@ -119,6 +130,12 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   final ProgramLook look;
   late final HostPart _part;
+
+  /// The parts of this isolate that run.
+  static final _open = <ProgramLookPasses>{};
+
+  @override
+  void close() => leave();
   late final _orders = LookOrders(
     program: look.program,
     hasProgram: look.hasProgram,
@@ -144,6 +161,7 @@ final class ProgramLookPasses extends FrameLookPasses {
   void leave() {
     if (_over) return;
     _over = true;
+    _open.remove(this);
     _surfacesVersion = _gradeVersion = -1;
     _entry = null;
     _part.leave();

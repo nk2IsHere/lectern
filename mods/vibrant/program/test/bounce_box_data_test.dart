@@ -3,8 +3,8 @@ library;
 
 import 'package:mcsm_look/mcsm_look.dart' show scenePlaces;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// The boxes of the table, whose cells have the same width at every start.
 void main() {

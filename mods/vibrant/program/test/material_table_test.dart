@@ -1,17 +1,17 @@
 import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 void main() {
   final shipped = MaterialTable.read(
-    File('../../look/materials.yml').readAsStringSync(),
+    File('../look/materials.yml').readAsStringSync(),
   );
 
   test('a mesh of its own name is a lamp and its white texture is none', () {
     final table = MaterialTable.read(
-      File('../../look/materials.yml').readAsStringSync(),
+      File('../look/materials.yml').readAsStringSync(),
     );
     final beam = table.lampOfMesh('obj_coneWitherstormA')!;
     expect(beam.beam, isTrue);
@@ -235,7 +235,7 @@ materials:
     // The moods of the shipped scenes change with the taste of who edits them.
     String read(String f) => f == 'scenes.yml'
         ? 'adv_lamps: {mood: lamp_room}\nadv_dusk: {mood: evening_forest}'
-        : File('../../look/$f').readAsStringSync();
+        : File('../look/$f').readAsStringSync();
     BakedSceneLight? of(String scene) =>
         bakedSceneLight(VibrantValues.read(read, scene, displayValues: true));
     expect(of('adv_withoutAMood'), isNull);

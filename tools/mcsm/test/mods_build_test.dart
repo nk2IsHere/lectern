@@ -96,16 +96,8 @@ void main() {
     'shaders that include those of a package come out as the player has them',
     () async {
       final repo = mcsmRepo()!;
-      final mod = Directory('${work.path}/mod/program')
-        ..createSync(recursive: true);
-      Link(
-        '${mod.path}/shaders',
-      ).createSync('$repo/mods/vibrant/packages/mcsm_vibrant_mod/shaders');
-      Link('${mod.path}/.dart_tool').createSync('$repo/.dart_tool');
-      final data = File('${work.path}/mod/metadata.yml')
-        ..writeAsStringSync('program: {includes: [prismarine_gi]}\n');
       final tools = ModTools.of(engine), to = '${work.path}/out';
-      expect(await buildModShaders('${work.path}/mod', to, tools), 31);
+      expect(await buildModShaders('$repo/mods/vibrant', to, tools), 31);
       final cooked = Directory('$repo/apps/mcsm_player/vibrant_generated');
       if (cooked.existsSync()) {
         final files = cooked
@@ -126,9 +118,17 @@ void main() {
           );
         }
       }
-      data.writeAsStringSync('program: {includes: [mcsm_paths]}\n');
+      final mod = '${work.path}/mod';
+      Directory('$mod/program').createSync(recursive: true);
+      Link(
+        '$mod/program/shaders',
+      ).createSync('$repo/mods/vibrant/program/shaders');
+      Link('$mod/program/.dart_tool').createSync('$repo/.dart_tool');
+      File(
+        '$mod/metadata.yml',
+      ).writeAsStringSync('program: {includes: [mcsm_paths]}\n');
       await expectLater(
-        buildModShaders('${work.path}/mod', to, tools),
+        buildModShaders(mod, to, tools),
         refused('no package mcsm_paths with'),
       );
     },

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 import 'package:yaml/yaml.dart';
 
 VibrantValues _read(
@@ -15,7 +15,7 @@ VibrantValues _read(
 );
 
 void main() {
-  String shipped(String file) => File('../../look/$file').readAsStringSync();
+  String shipped(String file) => File('../look/$file').readAsStringSync();
 
   test('a scene takes the default, then its mood, then its own values', () {
     const files = {
@@ -71,7 +71,7 @@ light: {ambient: [1, 2, 3]}
 
   test('each mood and each scene of the mod reads', () {
     final moods = {
-      for (final f in Directory('../../look/moods').listSync())
+      for (final f in Directory('../look/moods').listSync())
         f.uri.pathSegments.last.replaceAll('.yml', ''),
     };
     final scenes = loadYaml(shipped('scenes.yml')) as Map;

@@ -2,14 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// The list of the look's pipeline states that the mod ships.
 void main() {
   final list = PipelineStateList.fromJson(
-    (jsonDecode(File('../../look/states.json').readAsStringSync()) as Map)
-        .cast(),
+    (jsonDecode(File('../look/states.json').readAsStringSync()) as Map).cast(),
   );
   List<PipelineState> all([int reflections = 1]) =>
       list.statesWith(reflections);
@@ -33,8 +32,8 @@ void main() {
   test('its programs are among the sources of the app', () {
     const folders = [
       'shaders',
-      '../../../../packages/mcsm_look_scene/shaders/effects',
-      '../../../../packages/mcsm_look_scene/shaders/frame',
+      '../../../packages/mcsm_look_scene/shaders/effects',
+      '../../../packages/mcsm_look_scene/shaders/frame',
     ];
     final sources = <String, String?>{};
     for (final s in list.states) {

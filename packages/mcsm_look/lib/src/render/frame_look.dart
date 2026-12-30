@@ -81,6 +81,10 @@ abstract class FrameLookPasses {
   /// [into], from [FrameInput.sceneColour]. The depth of field and the
   /// scene's own grading read the result.
   void compose(LookInputs f, RenderPassPlan into);
+
+  // alloc-cold: a change of the player's options.
+  /// The builder no longer uses the look.
+  void close() {}
 }
 
 /// The looks registered in this isolate. Each isolate that builds plans
@@ -112,6 +116,7 @@ abstract final class FrameLooks {
   /// select the same look and receives them.
   static LookSlot? slotOf(Map<String, Object?> prefs, LookSlot? had) {
     final look = _all[prefs[key]];
+    if (had != null && !identical(had.look, look)) had.passes.close();
     if (look == null) return null;
     final slot = identical(had?.look, look) ? had! : LookSlot(look);
     slot.passes.optionsChanged(prefs);

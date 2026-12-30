@@ -197,9 +197,8 @@ class LookLayers {
                   when t.phase != own)
                 (
                   t.phase,
-                  _valuesOf([
-                    moodLayer(LookLayerKind.mood, value, from),
-                  ]).map((k, v) => MapEntry(k, v.$1)),
+                  _valuesOf([moodLayer(LookLayerKind.mood, value, from)])
+                      .map((k, v) => MapEntry(k, v.$1)),
                 ),
         ];
         if (found.isEmpty) return;

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 /// The day, the evening and the night of a mood.
 void main() {
@@ -152,7 +152,7 @@ adv_c: {mood: cellar}
   });
 
   test('every mood of the mod reads at every time', () {
-    for (final f in Directory('../../look/moods').listSync()) {
+    for (final f in Directory('../look/moods').listSync()) {
       final mood = f.uri.pathSegments.last.replaceAll('.yml', '');
       // Without a sun of its own a baked scene keeps its shipped soft shadows.
       if (!const {'default', LookLayers.bakedMood}.contains(mood)) {
@@ -166,7 +166,7 @@ adv_c: {mood: cellar}
         VibrantValues.read(
           (f) => f == 'scenes.yml'
               ? 'adv_a: {mood: $mood, time: ${t.name}}'
-              : File('../../look/$f').readAsStringSync(),
+              : File('../look/$f').readAsStringSync(),
           'adv_a',
           displayValues: true,
         );

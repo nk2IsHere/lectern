@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 import 'look_bench.dart';
 import 'programs.dart';
@@ -15,9 +15,8 @@ class _Frames {
   _Frames(String weather, {this.fogs = true, this.displayValues = false}) {
     final folder = Directory.systemTemp.createTempSync('weather');
     addTearDown(() => folder.deleteSync(recursive: true));
-    File(
-      '${folder.path}/edits.yml',
-    ).writeAsStringSync('scenes: {adv_beaconTown: {$weather}}');
+    File('${folder.path}/edits.yml')
+        .writeAsStringSync('scenes: {adv_beaconTown: {$weather}}');
     look = openVibrant(data: folder.path)
       ..optionsChanged({if (!fogs) vibrantShaftsKey: 'off'});
   }
@@ -110,7 +109,7 @@ void main() {
     VibrantValues of(String own) => VibrantValues.read(
       (f) => f == 'scenes.yml'
           ? 'adv_a: {$own}'
-          : File('../../look/$f').readAsStringSync(),
+          : File('../look/$f').readAsStringSync(),
       'adv_a',
       displayValues: false,
     );

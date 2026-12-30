@@ -1,7 +1,7 @@
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 import 'look_bench.dart';
 import 'programs.dart';

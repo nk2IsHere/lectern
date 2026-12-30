@@ -26,8 +26,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
-const _out =
-    '../../mods/vibrant/packages/mcsm_vibrant_mod/lib/src/bounce_boxes.g.dart';
+const _out = '../../mods/vibrant/program/lib/src/bounce_boxes.g.dart';
 
 /// The widest cells of a scene that keeps small ones although its cameras see
 /// farther, and the smallest ones of scenes that would lose a part of the view
