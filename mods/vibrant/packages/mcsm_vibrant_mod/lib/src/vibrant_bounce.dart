@@ -244,6 +244,10 @@ class VibrantBounce {
     probes: _quality!.probes,
   );
 
+  /// Whether a frame waits for the cells of its scene, for a tool whose frames
+  /// must not depend on the time that an isolate takes.
+  static bool waits = false;
+
   // alloc-cold: once per scene.
   void _load(LookInputs f, BounceValues v) {
     final key = _keyOf(f.scene, v);
@@ -256,6 +260,10 @@ class VibrantBounce {
       return _keep(key, null);
     }
     final scene = f.scene, store = _store ?? mcsmPath('cache/bounce');
+    if (waits) {
+      final kept = BounceStore(store).read(BounceStore.nameOf(set));
+      return _keep(key, kept ?? buildBounceCopy(set));
+    }
     Isolate.run(() => loadBounceCopy(set, BounceStore(store))).then(
       (c) => _keep(key, c),
       onError: (Object e) {

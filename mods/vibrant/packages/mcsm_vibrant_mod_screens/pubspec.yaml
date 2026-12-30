@@ -19,6 +19,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  mcsm_paths:
+    path: ../../../../packages/mcsm_paths
 dependency_overrides:
   # Flutter GPU's Dart side with the patched engine's calls, from prismarine
   # (third_party/flutter_gpu/PATCHES.md there).

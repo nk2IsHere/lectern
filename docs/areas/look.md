@@ -1256,6 +1256,10 @@ programs, while another scene shows.
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;
   - `--cursor` draws the game's cursor at cursor 0, which `--lua=<t>:CursorSetPos(Vector(x, y, 0))` moves.
+- `mcsm_game`'s `tool/look_plans.dart <overlay>...` checks a change of a look that must not change its frames. It starts
+  the scenes of the debug menu without a GPU and prints a digest of the whole plan of some frames: every pass with its
+  programs, targets, bindings and bytes. The frames wait for the cells of the bounce light (`VibrantBounce.waits`). Two
+  runs give the same lines. `--write=<dir>` writes the plans as text for `diff`.
 - The refusal census counts the draws that no effect draws. `tool/refusal_census.dart <overlay>...` (`sceneRefusals`)
   lists every scene of an S2 overlay whole as the slice gives it, hidden agents and the UI scenes included, through
   the player's warm-up, and exits 1 on a refused draw. A scene whose agents come only from its `.fscene`, such as the
