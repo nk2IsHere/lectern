@@ -463,6 +463,22 @@ return function(game)
     FreeCombat.Bow(enemy, both[1], both[2])
   end
 
+  -- A thing on the head by which one knows an enemy. The mod's code moves it.
+  local function crown(enemy)
+    local mesh = FreeCombat.Hat(enemy)
+    if not mesh or not ResourceExists(mesh) then
+      return
+    end
+    local hat = enemy.freeCombatHat
+    if not hat then
+      hat = AgentCreate(AgentGetName(enemy) .. "_hat", "module_renderable.prop", nil, nil, AgentGetScene(enemy), false, true)
+      AgentSetProperty(hat, "D3D Mesh", mesh)
+      table.insert(things, hat)
+      enemy.freeCombatHat = hat
+    end
+    FreeCombat.Hat(enemy, hat)
+  end
+
   FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
     own = own ~= "" and own or nil
     local enemy = mine and free(kind, health > 0, own)
@@ -483,6 +499,7 @@ return function(game)
         if mine and enemy.freeCombat then
           dress(enemy, own)
           arm(enemy)
+          crown(enemy)
         end
       end)
     end

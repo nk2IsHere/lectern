@@ -8,6 +8,7 @@ import 'crowd.dart';
 import 'dice.dart';
 import 'foe.dart';
 import 'ground.dart';
+import 'leap.dart' show Lane;
 import 'space_ground.dart';
 
 /// The facts of the fight that an enemy decides by. Each one whom enemies fight
@@ -31,8 +32,14 @@ final class FoeView {
   /// The places of those who wait in a crowd.
   final arc = Arc();
 
+  /// The way of one who leaps at that one.
+  final lane = Lane();
+
   /// The place of the one whom they fight and the way along which that one looks.
   double x = 0, y = 0, z = 0, look = 0;
+
+  /// The way along which the camera looks.
+  double view = 0;
 
   /// The enemy at which that one swings now, or null.
   Foe? busyWith;

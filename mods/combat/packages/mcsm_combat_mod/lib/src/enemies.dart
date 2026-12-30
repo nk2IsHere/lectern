@@ -14,6 +14,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'ground.dart';
 import 'guests.dart';
+import 'leap.dart';
 import 'pretend.dart' show Act;
 import 'target.dart';
 import 'waves.dart';
@@ -164,11 +165,13 @@ final class Enemies {
       ..y = f.y
       ..z = f.z
       ..look = f.gait.trunk
+      ..view = f.follow.yaw
       ..busyWith = f.attack.busyWith
       ..sinceAttack += dt
       ..sinceShot += dt;
     f.ground.lead(f.x, f.y, f.z);
     _around(dt);
+    view.lane.look(all);
     for (var i = 0; i < targets.length; i++) {
       final t = targets[i], v = t.view;
       v
@@ -183,6 +186,7 @@ final class Enemies {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive) {
+        o.hat?.place(s, o);
         if (o.archer?.bow != null) o.archer!.ends(s);
         if (o.dying < 0) continue;
         o.fall(dt, view, s);
@@ -192,7 +196,9 @@ final class Enemies {
       if (o.pretence.begins) _pretends(o);
       o
         ..update(dt, viewOf(o))
-        ..write();
+        ..write()
+        ..hat?.place(s, o);
+      if (o.leap case final l? when l.missed) _dazes(o, l);
       o.fromPlayer = o.target == null ? o.away : _wayTo(o);
       if (o.begins) {
         f.tells.attacks(o);
@@ -224,6 +230,12 @@ final class Enemies {
       out: libm.atan2(dx, dz),
       far: math.sqrt(dx * dx + dz * dz),
     );
+  }
+
+  /// A leap of [o] missed, and it stumbles where it landed.
+  void _dazes(Foe o, Leap l) {
+    final to = o.gait.trunk;
+    fight.openings.open(o, l.values.dazed, libm.sin(to), libm.cos(to), 0.15);
   }
 
   /// Shows the fuse [u] of the bomb [o] and lets it go off.

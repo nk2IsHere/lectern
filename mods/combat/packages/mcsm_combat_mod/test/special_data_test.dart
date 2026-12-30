@@ -130,65 +130,128 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
-  test('a small one stands before it leaps, and a dodge lets it pass', () {
+  test('a small one gets a free way, crouches and leaps, and a miss opens it', () {
     final g = inHorde(), f = fightOf(g)!;
     for (var i = 0; i < 60; i++) {
       frame(g);
     }
-    final o = comes(g, 'SmallZombie', 2);
+    final o = comes(g, 'SmallZombie', 2), leap = o.leap!, k = leap.values;
+    num scale(GameAgent a) =>
+        g.propsOf(a).get(symbolOfLua('Render Global Scale'))!.value! as num;
+    expect(scale(o.agent), closeTo(0.56, 1e-6));
+    // It has a pumpkin on its head.
+    final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
+    expect(isShown(g, hat), isTrue);
+    final at = hat.world.$1;
+    expect(at.y - o.y, inInclusiveRange(0.7, 1.0));
     expect(
-      g.propsOf(o.agent).get(symbolOfLua('Render Global Scale'))!.value,
-      closeTo(0.56, 1e-6),
+      math.sqrt(math.pow(at.x - o.x, 2) + math.pow(at.z - o.z, 2)),
+      lessThan(0.3),
     );
     final kHearts = symbolOfLua('Health - Current');
     double hearts() =>
         (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
 
-    /// Lets it attack from 4.4 m before Jesse, who does [each] frame something.
-    /// Returns the way that it stood and the way of its leap.
-    (double, double) attack(void Function(double left) each) {
+    /// Lets it leap over two others between it and Jesse, who does [each] frame
+    /// something. Returns the seconds of the crouch, the way that it went then
+    /// and the height of the leap.
+    (double, double, double) attack(void Function(double left) each) {
       do {
-        frame(g, one: o, away: 4.4);
+        frame(g, one: o, away: 4);
         o.pause = 3;
-      } while (f.sinceHurt < 1.5 || o.striking >= 0 || o.stagger > 0);
+      } while (f.sinceHurt < 1.5 || leap.isOn || o.stagger > 0);
+      final to = f.follow.yaw;
+      final between = f.foes
+          .where((p) => p.alive && p.values.rows && p.armour == null)
+          .take(2)
+          .toList();
+      for (final (i, p) in between.indexed) {
+        final r = 1.8 + i;
+        p.feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r);
+        p.write();
+      }
       o
         ..pause = 0
         ..takeTurn(f.eyes);
-      for (var i = 0; i < 120 && o.striking < 0; i++) {
-        g.tick(1 / 60);
-      }
-      expect(o.striking, greaterThanOrEqualTo(0));
-      var x = o.x, z = o.z, stood = 0.0, way = 0.0;
-      while (o.striking >= 0) {
-        each(o.landsIn);
+      void waits() {
         for (final p in f.foes) {
           if (!identical(p, o)) p.pause = 3;
         }
         g.tick(1 / 60);
-        final went = math.sqrt(math.pow(o.x - x, 2) + math.pow(o.z - z, 2));
-        o.striking < o.values.waits && o.striking >= 0
-            ? stood += went
-            : way += went;
+      }
+
+      for (var i = 0; i < 200 && !leap.isOn; i++) {
+        waits();
+      }
+      expect(leap.phase, LeapPhase.crouches);
+      expect(o.away, inInclusiveRange(k.from, k.to));
+      expect(f.eyes.lane.isFree(f.eyes), isTrue);
+      var x = o.x, z = o.z, stood = 0.0, time = 0.0, high = 0.0;
+      while (leap.isOn) {
+        each(o.landsIn);
+        final low = leap.phase == LeapPhase.crouches;
+        waits();
+        if (low && leap.phase == LeapPhase.crouches) {
+          time += 1 / 60;
+          stood += math.sqrt(math.pow(o.x - x, 2) + math.pow(o.z - z, 2));
+        }
         x = o.x;
         z = o.z;
+        high = math.max(high, o.feet.height);
       }
-      return (stood, way);
+      return (time, stood, high);
     }
 
     final had = hearts();
-    final (stood, way) = attack((_) {});
+    final (time, stood, high) = attack((_) {});
+    expect(time, closeTo(k.crouch, 0.05));
     expect(stood, lessThan(0.5));
-    expect(way, greaterThan(2.5));
+    expect(high, inInclusiveRange(1, 1.3));
     expect(hearts(), lessThan(had));
-    // A dodge to the side as it leaves the ground.
+    // It does not stay under the feet of Jesse.
+    for (var i = 0; i < 24; i++) {
+      g.tick(1 / 60);
+    }
+    expect(o.away, greaterThan(1.4));
+    // A dodge to the side as it comes down.
     final left = hearts(), dodges = f.dodge.count;
     attack((to) {
       final now = to >= 0 && to < 0.08 && f.dodge.count == dodges;
       final keys = g.controls.keysDown;
       now ? keys.addAll([0x41, 0x43]) : keys.clear();
     });
+    g.controls.keysDown.clear();
     expect(f.dodge.count, dodges + 1);
     expect(hearts(), greaterThanOrEqualTo(left));
+    expect(o.isOpen, isTrue);
+    expect(f.openings.left(o), greaterThan(0.4));
+    expect(errors, isEmpty);
+  }, skip: skip);
+
+  test('a small one does not leap from outside the frame', () {
+    final g = inHorde(), f = fightOf(g)!;
+    for (var i = 0; i < 60; i++) {
+      frame(g);
+    }
+    final o = comes(g, 'SmallZombie', 2);
+    var seen = 0.0;
+    for (var i = 0; i < 600 && !o.leap!.isOn; i++) {
+      for (final p in f.foes) {
+        if (!identical(p, o)) p.pause = 3;
+      }
+      if (i < 120) {
+        final to = f.follow.yaw + math.pi;
+        o.feet.place(f.x + math.sin(to) * 5, f.y, f.z + math.cos(to) * 5);
+        o.write();
+      }
+      g.tick(1 / 60);
+      if (i < 120) expect(o.turn, isFalse);
+      seen = o.away;
+    }
+    // It comes around Jesse by itself.
+    expect(o.leap!.isOn, isTrue);
+    expect(f.enemies.director.sees(o), isTrue);
+    expect(seen, lessThan(5));
     expect(errors, isEmpty);
   }, skip: skip);
 

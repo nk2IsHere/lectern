@@ -283,15 +283,27 @@ void main() {
     var swings = 0;
     for (; row.any((o) => o.alive) && swings < 5; swings++) {
       final a = f.follow.yaw;
-      for (final (i, o) in row.indexed) {
-        final to = a + (i - 1) * 0.6;
-        if (!o.alive) continue;
-        o.feet.place(f.x + math.sin(to) * 1.6, f.y, f.z + math.cos(to) * 1.6);
-        o.write();
+      // They stay there until the blade is past them.
+      void stands() {
+        for (final (i, o) in row.indexed) {
+          final to = a + (i - 1) * 0.6;
+          if (!o.alive) continue;
+          o
+            ..feet.place(
+              f.x + math.sin(to) * 1.6,
+              f.y,
+              f.z + math.cos(to) * 1.6,
+            )
+            ..pause = 3
+            ..write();
+        }
       }
+
+      stands();
       g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
       final had = {for (final o in row) o: o.health};
       for (var i = 0; i < 60; i++) {
+        if (i < 20) stands();
         g.tick(1 / 60);
         for (final o in row) {
           if (swings == 0 && o.health < had[o]! && !order.contains(o)) {

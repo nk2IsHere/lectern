@@ -430,6 +430,19 @@ final class CombatState extends GameExtensionState implements FightTells {
         ..push(a.values.arrow);
       return 2;
     });
+    // The file of the hat of an enemy, or nothing. With another agent it is its
+    // hat.
+    fn('Hat', (L) {
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), h = f?.hat;
+      if (h == null) return 0;
+      final thing = ctx.toAgent(L.arg(2));
+      if (thing != null) {
+        h.take(ctx.session, thing, f!.agent);
+        return 0;
+      }
+      L.push(h.values.mesh);
+      return 1;
+    });
     // The things that the player holds and the arrows, for the scripts to make.
     // The first list has their names and the second one their meshes.
     fn('Things', (L) {

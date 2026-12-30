@@ -16,6 +16,8 @@ import 'body.dart';
 import 'bomb.dart' show Fuse;
 import 'feet.dart';
 import 'gait.dart';
+import 'hat.dart';
+import 'leap.dart';
 import 'names.dart';
 import 'pretend.dart';
 import 'push.dart';
@@ -29,7 +31,7 @@ final _health = symbolOfLua('Health - Current');
 final class Foe {
   Foe(this.agent, this.values, {this.canStop = true, this.added = false})
     : gait = Gait(values.steps) {
-    body = BodyLayers(gait);
+    body = BodyLayers(gait, stances: [?leap?.low]);
     _adopt(first: true);
   }
 
@@ -65,6 +67,7 @@ final class Foe {
 
   /// The place as the fight wrote it last.
   final _wrote = Float64List(7);
+  Float64List get wrote => _wrote;
   final _now = Float64List(7);
 
   /// Whether it takes part and lives.
@@ -123,6 +126,10 @@ final class Foe {
 
   /// The bow that the fight moves for it.
   late final archer = values.archer.isEmpty ? null : Archer(values.archer);
+
+  /// The leaps of one that has no blow, and the thing on its head.
+  late final leap = values.leap.isEmpty ? null : Leap(values.leap);
+  late final hat = values.hat.isEmpty ? null : Hat(values.hat);
 
   /// Whether it gets turns to attack.
   bool get attacks => values.manner != Manner.blast;
@@ -257,7 +264,7 @@ final class Foe {
 
   /// Whether it can have the turn now, after the last one of its manner.
   bool mayBegin(FoeView v) {
-    final since = values.manner == Manner.shoot ? v.sinceShot : v.sinceAttack;
+    final since = values.isFar ? v.sinceShot : v.sinceAttack;
     return since >= values.gap * v.pause * (eager ? 0.5 : 1);
   }
 
@@ -265,7 +272,7 @@ final class Foe {
     pretence.stop();
     turn = true;
     turnTime = waited = 0;
-    if (values.manner == Manner.shoot) v.sinceShot = 0;
+    if (values.isFar) v.sinceShot = 0;
   }
 
   void _loseTurn(double seconds, FoeView v) {
@@ -331,14 +338,21 @@ final class Foe {
     _asked = _reached = _landed = false;
     _arm.forget();
     final k = values;
-    _windRate = view.windup > 0
+    _windRate = leap != null
+        ? k.strike / leap!.begins()
+        : view.windup > 0
         ? math.min(k.rate, k.strike / view.windup)
         : k.rate;
     _attack = c?..timeScale = _windRate;
   }
 
   /// The blow did harm to the player.
-  void landed() => _landed = true;
+  void landed() {
+    _landed = true;
+    final way = leap?.values.back ?? 0;
+    if (way == 0) return;
+    push.start(-libm.sin(_yaw), -libm.cos(_yaw), way, 0.4, 0.2);
+  }
 
   /// A chore [c] of a hit plays for [seconds].
   void flinch(Controller c, double seconds) {
@@ -426,6 +440,7 @@ final class Foe {
     // It looks at the player in every state, so its steps go to all sides.
     var look = libm.atan2(dx, dz);
     fuse?.update(dt, away);
+    leap?.update(dt, v, busy: turn || striking >= 0);
     if (striking >= 0) {
       look = _strike(dt, look, v);
     } else if (stagger <= 0) {
@@ -456,11 +471,14 @@ final class Foe {
   double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
-    final k = values, had = striking;
+    final k = values;
     striking += dt * (striking < k.strike ? _windRate : k.rate);
-    if (k.leaps > 0 && had < k.waits && striking >= k.waits) feet.jump(k.leaps);
     if (striking >= k.strike) _attack?.timeScale = k.rate;
-    if (striking < k.strikeEnd && k.manner == Manner.press) {
+    if (leap case final l?) {
+      reaches = l.strikes(this, v, landed: _landed) && !_reached;
+      if (reaches) _reached = true;
+      if (!l.flies && l.phase != LeapPhase.crouches) look = _yaw;
+    } else if (striking < k.strikeEnd && k.manner == Manner.press) {
       // It comes on with the blow, straight ahead from the time on at which it
       // turns no more. Thus a step aside or back is enough.
       final on = striking < k.follow;
@@ -544,9 +562,11 @@ final class Foe {
   void _press(double dt, FoeView v) {
     final k = values;
     if (turn) {
-      if (k.leaps > 0 && away < k.from && turnTime < 0.8) {
-        // It needs some room for its leap.
-        _toward((x - v.x) / away, (z - v.z) / away, k.steps.walk);
+      if (leap case final l?) {
+        final there = l.runs(this, v, k.steps.walk);
+        _toward(l.vx, l.vz, 1);
+        if (there) _begin(v);
+        if (l.givesUp) _loseTurn(1, v);
       } else if (away <= k.begin) {
         _begin(v);
       } else {
@@ -608,7 +628,8 @@ final class Foe {
     }
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
     final from = wrapAngle(libm.atan2(-nx, -nz) - v.look);
-    final left = wrapAngle(_side * 2.2 - from);
+    // One who leaps waits where the player sees it.
+    final left = wrapAngle(_side * (leap == null ? 2.2 : 0.6) - from);
     // Around the player it goes the way that does not cross the front.
     final around = left.abs() < 0.2
         ? 0.0
@@ -741,6 +762,9 @@ final class Foe {
 
   /// Leaves the others and the player some room.
   void _keepApart(FoeView v) {
+    if (v.lane.clears(this, v)) {
+      return _toward(v.lane.x, v.lane.z, values.steps.walk);
+    }
     for (var i = 0; i < v.foes.length; i++) {
       final o = v.foes[i];
       if (identical(o, this) || !o.alive) continue;
@@ -761,8 +785,9 @@ final class Foe {
   void _go(double dt, FoeView v, double look) {
     final k = values.steps, stands = _wx == 0 && _wz == 0;
     final share = easeShare(dt, stands ? k.stop : k.start);
-    vx += (_wx - vx) * share;
-    vz += (_wz - vz) * share;
+    final flies = leap?.flies ?? false;
+    vx = flies ? leap!.vx : vx + (_wx - vx) * share;
+    vz = flies ? leap!.vz : vz + (_wz - vz) * share;
     if (vx * vx + vz * vz < 1e-3) vx = vz = 0;
     _move(dt, v);
     // It turns with some weight.
@@ -778,8 +803,9 @@ final class Foe {
     final still = vx == 0 && vz == 0 && px == 0 && pz == 0;
     if (still && !feet.inAir && values.room <= 0) return;
     // Nobody is pushed or goes into those who only stand there.
-    v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, 1);
-    if (!push.on && values.room > 0) _clear(v);
+    final flies = leap?.flies ?? false;
+    v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, flies ? 0 : 1);
+    if (!push.on && !flies && values.room > 0) _clear(v);
     final fromX = x, fromZ = z;
     feet.move(v.ground, v.crowd.x - x, v.crowd.z - z, dt);
     if (!feet.free) {
@@ -893,6 +919,8 @@ final class Foe {
     fuse?.snapWrite(w);
     armour?.snapWrite(w);
     archer?.snapWrite(w);
+    leap?.snapWrite(w);
+    hat?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
   }
@@ -958,6 +986,8 @@ final class Foe {
     fuse?.snapRead(r);
     armour?.snapRead(r);
     archer?.snapRead(r);
+    leap?.snapRead(r);
+    hat?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
   }

@@ -2,7 +2,9 @@
 import 'archer.dart' show ArcherValues;
 import 'armour.dart' show ArmourValues;
 import 'bomb.dart' show BombValues;
+import 'hat.dart' show HatValues;
 import 'impact.dart' show SoundPick;
+import 'leap.dart' show LeapValues;
 import 'pretend.dart' show PretendValues;
 import 'sweep.dart' show SweepValues;
 import 'values.dart';
@@ -297,7 +299,8 @@ final class FoeValues {
       near = v.number('near', 1.1),
       lunge = v.number('lunge', 1),
       waits = v.number('waits', 0),
-      leaps = v.number('leaps', 0),
+      leap = LeapValues(v.part('leap')),
+      hat = HatValues(v.part('hat')),
       size = v.number('size', 1),
       eager = v.number('eager', 0),
       alone = v.flag('alone'),
@@ -352,9 +355,16 @@ final class FoeValues {
   /// which it still comes during it.
   final double begin, near;
 
-  /// The speed of its steps in a blow against the usual one, the time of the
-  /// attack until which it stands and the height of a leap that begins then.
-  final double lunge, waits, leaps;
+  /// The speed of its steps in a blow against the usual one, and the time of the
+  /// attack until which it stands.
+  final double lunge, waits;
+
+  /// The leap of one that has it in place of a blow, and the thing on its head.
+  final LeapValues leap;
+  final HatValues hat;
+
+  /// Whether its attack comes from afar.
+  bool get isFar => manner == Manner.shoot || !leap.isEmpty;
 
   /// How much more a turn of it is worth, for one that the player shall meet
   /// before the others.
