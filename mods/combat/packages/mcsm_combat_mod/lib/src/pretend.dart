@@ -1,9 +1,9 @@
 // What an enemy does while another one attacks. A crowd that only waits looks
 // harmless, thus each of them does something every few seconds.
-import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'dice.dart';
@@ -142,8 +142,7 @@ final class Pretence {
     side += act == Act.aside
         ? clampDouble(_goal - side, -2.6 * dt, 2.6 * dt)
         : _way * values.circles * dt;
-    // alloc: no box in the compiled code
-    var to = values.sways * math.sin(_sway * 1.7);
+    var to = values.sways * libm.sin(_sway * 1.7);
     switch (act) {
       case Act.aside:
         if ((_goal - side).abs() < 0.05 || _time > 1) act = Act.none;

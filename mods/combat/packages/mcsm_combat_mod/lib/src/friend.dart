@@ -132,6 +132,9 @@ final class Friend extends Target {
     gait.stand(_yaw);
     _rest = _dice.between(0.5, 1.5);
     _calls = _dice.between(1.5, 3);
+    // They do not all beat one at the same time.
+    final k = friends.values, all = friends.all;
+    _help = k.helpsEvery * all.indexOf(this) / all.length;
     final e = s.runtime.engine;
     for (final m in body.start(e, a.name, a.scene.name, s.animations)) {
       s.log('Free Combat: the game has no clip $m');
@@ -187,6 +190,7 @@ final class Friend extends Target {
     _noHarm = math.max(0.0, _noHarm - dt);
     _rest = math.max(0.0, _rest - dt);
     _calls -= dt;
+    if (friends.isLong) _help = math.max(0.0, _help - dt);
     if (state == FriendState.needs) _lookAround();
     _goOnState(s);
     _choose();
@@ -497,11 +501,28 @@ final class Friend extends Target {
     }
     final stops = o.hit(dx, dz, push, k, stops: true, flies: false);
     f.impact.says(o.values.struck, 0.8 * _loud);
-    // One in need only holds them off, and the most of the dead are the player's.
+    if (state == FriendState.needs) return _helpsItself(o, harm, stops);
+    // The most of the dead are the player's.
     if (state != FriendState.fights || !friends.mayKill) return;
     if (!f.tells.strikes(o, harm, stops: stops)) return;
     friends.kills++;
     _cheers = _dice.roll() < 0.5;
+  }
+
+  /// The seconds until it can beat one of its ring.
+  double _help = 0;
+
+  /// The harm that beats any enemy, in whole swings of the player.
+  static const _whole = 9.0;
+
+  /// One in need only holds its ring off. In a fight that takes long it beats one
+  /// of them now and then, and its usual blows count for the last one.
+  void _helpsItself(Foe o, double harm, bool stops) {
+    if (!friends.isLong || !ring.contains(o)) return;
+    final whole = _help <= 0;
+    if (!whole && ring.length > 1) return;
+    if (whole) _help = friends.values.helpsEvery;
+    fight.tells.strikes(o, whole ? _whole : harm, stops: stops);
   }
 
   /// Whether it has something to say about its last blow.
@@ -677,7 +698,7 @@ final class Friend extends Target {
       ..f64(_stand.time)
       ..int_(of(goal))
       ..int_(_act)
-      ..doubles([since, health, _noHarm, _time, _rate, _ends, _share])
+      ..doubles([since, health, _noHarm, _time, _rate, _ends, _share, _help])
       ..doubles([_rest, _think, _calls, _vx, _vz, _yaw, _dx, _dz]);
     _dice.snapWrite(w);
     feet.snapWrite(w);
@@ -712,6 +733,7 @@ final class Friend extends Target {
     _rate = d[4];
     _ends = d[5];
     _share = d[6];
+    _help = d[7];
     _rest = e[0];
     _think = e[1];
     _calls = e[2];

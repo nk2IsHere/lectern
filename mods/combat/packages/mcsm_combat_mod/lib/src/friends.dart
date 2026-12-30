@@ -43,6 +43,11 @@ final class Friends {
   /// Whether somebody needed help at the beginning.
   late final bool _begins = all.any((f) => f.size > 0);
 
+  /// The seconds of the fight, and whether it takes so long that those in need
+  /// help themselves.
+  double _time = 0;
+  bool get isLong => values.helpsFrom > 0 && _time >= values.helpsFrom;
+
   /// The enemies who live.
   int alive = 0;
 
@@ -100,6 +105,7 @@ final class Friends {
   void update(GameSession s, double dt) {
     if (all.isEmpty) return;
     _quiet += dt;
+    _time += dt;
     // An enemy that the player hits turns to the player.
     final hit = fight.attack.lastHit;
     if (hit != null && hit.target != null && fight.attack.sinceHit < 0.1) {
@@ -235,7 +241,7 @@ final class Friends {
       ..int_(kills)
       ..int_(alive)
       ..boolean(_pushed)
-      ..doubles([_quiet, _next])
+      ..doubles([_quiet, _next, _time])
       ..list([..._said], w.int_);
     for (final f in all) {
       f.snapWrite(w);
@@ -250,6 +256,7 @@ final class Friends {
     final d = r.doubles();
     _quiet = d[0];
     _next = d[1];
+    _time = d[2];
     final said = <int>[];
     r.listInto(said, r.int_);
     _said
