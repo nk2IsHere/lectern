@@ -177,12 +177,27 @@ class LookEdits {
 
   void _save() => _timer ??= Timer(delay, flush);
 
+  /// The copy of the edits from before the look became a program of its own.
+  static String firstOf(String path) =>
+      path.replaceFirst(RegExp(r'\.yml$'), '.before-program.yml');
+
+  /// Copies the edits that are there once in a data folder, before the first
+  /// change of them. A copy that cannot be made stops the change.
+  void _keepFirst(File file) {
+    final first = File(firstOf(path));
+    if (!file.existsSync() || first.existsSync()) return;
+    // No half of a copy may count as the whole one.
+    file.copySync('${first.path}.new');
+    File('${first.path}.new').renameSync(first.path);
+  }
+
   /// Writes a change that still waits for its [delay].
   void flush() {
     if (_timer == null) return;
     _timer!.cancel();
     _timer = null;
     final file = File(path);
+    _keepFirst(file);
     // The builders of the frames read the file from other isolates, which
     // never see half of it this way.
     final next = File('$path.new');

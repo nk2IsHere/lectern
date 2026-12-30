@@ -53,6 +53,30 @@ void main() {
 
   test('a sample of edits comes back whole', () => roundTrip(_sample));
 
+  test('the first change of a data folder keeps a copy of the edits', () {
+    LookEdits open(String path) => LookEdits(path, changed: () {});
+    void change(LookEdits edits, double value) => edits
+      ..set(EditTarget.scene, 'adv_a', 'fog.sun', value)
+      ..flush();
+    for (final folder in ['one', 'two']) {
+      final file = File('${work.path}/$folder/edits.yml');
+      final first = File(LookEdits.firstOf(file.path));
+      expect(first.path, endsWith('$folder/edits.before-program.yml'));
+      file
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_sample);
+      change(open(file.path), 1);
+      expect(first.readAsStringSync(), _sample);
+      change(open(file.path), 2);
+      expect(first.readAsStringSync(), _sample);
+    }
+    // A player without edits gets none.
+    final none = '${work.path}/none/edits.yml';
+    change(open(none), 1);
+    expect(File(none).existsSync(), isTrue);
+    expect(File(LookEdits.firstOf(none)).existsSync(), isFalse);
+  });
+
   final own = [
     File(mcsmPath('vibrant/edits.yml')),
     if (Directory(mcsmPath('evidence/vibrant/owner-moods')) case final d

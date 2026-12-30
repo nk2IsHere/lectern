@@ -19,6 +19,9 @@ final class Hdr extends Player with HdrOptions {
   late (bool, bool, double, double) _known;
 
   @override
+  bool get drawsLast => true;
+
+  @override
   void start() => _known = _range;
 
   @override

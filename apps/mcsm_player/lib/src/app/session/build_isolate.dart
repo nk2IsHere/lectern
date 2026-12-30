@@ -19,6 +19,8 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 
 import '../../mods.dart';
 import '../../sim/isolate_sim.dart' show threadCpuNanos;
+import '../mods/programs/mod_programs.dart';
+import '../mods/programs/running_mods.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
@@ -50,7 +52,14 @@ class BuildIsolate {
     final exits = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
-      (replies.sendPort, slice, prefs, kind, PlayerMods.root),
+      (
+        replies.sendPort,
+        slice,
+        prefs,
+        kind,
+        PlayerMods.root,
+        [...ModPrograms.running.values],
+      ),
       onError: errors.sendPort,
       onExit: exits.sendPort,
       debugName: 'mcsm plan build',
@@ -339,11 +348,11 @@ class BuildIsolate {
   bool _closing = false;
 
   static Future<void> _main(
-    (SendPort, String, RenderPrefs, PlanKind, String?) args,
+    (SendPort, String, RenderPrefs, PlanKind, String?, List<RunningMod>) args,
   ) async {
-    final (reply, slice, prefs, kind, modsRoot) = args;
+    final (reply, slice, prefs, kind, modsRoot, running) = args;
     PlayerMods.root = modsRoot;
-    registerBuildMods();
+    registerBuildMods(running: running);
     // The build store's workers run their part of a frame in the frame's role.
     CasterStore.workers = buildWorkers;
     CasterStore.onWorkerThread = raiseThreadQos;
@@ -414,6 +423,7 @@ class BuildIsolate {
           store.close();
           vertexBlocks = null;
           blocks.dispose();
+          ProgramLook.leaveAll();
           Isolate.exit();
         case ('snap', final FrameSnapshot f):
           kind = 'snap';

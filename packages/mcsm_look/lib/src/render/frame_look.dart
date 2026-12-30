@@ -5,7 +5,8 @@
 // builder's own passes alone.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/look_host.dart' show FrameInput;
+import 'package:lectern_mod/look_host.dart'
+    show CameraCut, FrameInput, LookMesh;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../post/look_grade.dart';
@@ -15,7 +16,8 @@ import 'frame_source.dart';
 import 'look_light.dart';
 import 'surface_look.dart';
 
-export 'package:lectern_mod/look_host.dart' show FrameInput;
+export 'package:lectern_mod/look_host.dart'
+    show CameraCut, FrameInput, LookMesh;
 
 /// A build-time mod's look.
 abstract class FrameLook {
@@ -79,6 +81,10 @@ abstract class FrameLookPasses {
   /// [into], from [FrameInput.sceneColour]. The depth of field and the
   /// scene's own grading read the result.
   void compose(LookInputs f, RenderPassPlan into);
+
+  // alloc-cold: a change of the player's options.
+  /// The builder no longer uses the look.
+  void close() {}
 }
 
 /// The looks registered in this isolate. Each isolate that builds plans
@@ -101,6 +107,10 @@ abstract final class FrameLooks {
   /// Registers [look] in this isolate.
   static void register(FrameLook look) => _all[look.id] = look;
 
+  /// Removes the look [id]. A builder that has it keeps it until its options
+  /// change.
+  static void unregister(String id) => _all.remove(id);
+
   /// Removes every look, for a test that runs without them.
   static void clear() => _all.clear();
 
@@ -110,6 +120,7 @@ abstract final class FrameLooks {
   /// select the same look and receives them.
   static LookSlot? slotOf(Map<String, Object?> prefs, LookSlot? had) {
     final look = _all[prefs[key]];
+    if (had != null && !identical(had.look, look)) had.passes.close();
     if (look == null) return null;
     final slot = identical(had?.look, look) ? had! : LookSlot(look);
     slot.passes.optionsChanged(prefs);
@@ -124,10 +135,6 @@ final class LookSlot {
   final FrameLookPasses passes;
   final inputs = LookInputs();
 }
-
-/// A mesh of the shown scene, the file `meshes/<stem>.glb` at the matrix
-/// [world] of 16 floats by columns.
-typedef LookMesh = ({String stem, Float32List world});
 
 /// The inputs of one frame for a look and the calls that add its passes. The
 /// builder fills the object anew for each frame.
@@ -623,56 +630,10 @@ final class _Instances {
   );
 }
 
-/// Finds the cuts of the shown camera from frame to frame. A cut is a change
-/// of the camera's agent, a move of more than [farthest] or a turn of more
-/// than 60 degrees within one frame.
-final class CameraCut {
-  static const farthest = 4.0;
-  static const _leastDot = 0.5;
-
-  String? _agent;
-
-  /// The place of the last camera and the direction in which it looks.
-  // alloc: once per view
-  final place = Float64List(6);
-  String? get agent => _agent;
-
+/// The cuts of the game's camera.
+extension CameraStateCut on CameraCut {
   /// Returns true when the view of [camera] does not continue the one of the
   /// last call.
-  bool next(CameraState camera) {
-    final p = camera.position, r = camera.rotation;
-    final x = r[0], y = r[1], z = r[2], w = r[3];
-    // The forward axis, the rotation of (0, 0, 1).
-    final fx = 2 * (x * z + w * y);
-    final fy = 2 * (y * z - w * x);
-    final fz = 1 - 2 * (x * x + y * y);
-    return nextAt(camera.agent, p[0], p[1], p[2], fx, fy, fz);
-  }
-
-  /// The same for a camera [agent] at `x y z` that looks along `fx fy fz`.
-  bool nextAt(
-    String agent,
-    double x,
-    double y,
-    double z,
-    double fx,
-    double fy,
-    double fz,
-  ) {
-    final was = place;
-    final dx = x - was[0], dy = y - was[1], dz = z - was[2];
-    final cut =
-        agent != _agent ||
-        dx * dx + dy * dy + dz * dz > farthest * farthest ||
-        fx * was[3] + fy * was[4] + fz * was[5] < _leastDot;
-    _agent = agent;
-    was
-      ..[0] = x
-      ..[1] = y
-      ..[2] = z
-      ..[3] = fx
-      ..[4] = fy
-      ..[5] = fz;
-    return cut;
-  }
+  bool next(CameraState camera) =>
+      nextTurned(camera.agent, camera.position, camera.rotation);
 }

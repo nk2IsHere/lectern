@@ -2,6 +2,8 @@
 // (lectern_mod) runs on the thread that builds the frames and describes values
 // and passes over shared memory (docs/areas/look.md "A look as a program").
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:lectern_mod/look_host.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -13,6 +15,7 @@ import '../frame_source.dart';
 import '../sky_paint.dart';
 import '../surface_look.dart';
 import 'look_orders.dart';
+import 'scene_files.dart';
 
 /// Makes the part [lookPart] of a mod, with the functions that serve it.
 typedef JoinLook =
@@ -41,9 +44,10 @@ JoinLook directLook(Look Function() look) =>
       onLog: onLog,
     );
 
-/// Joins the part of the running program [handle]. A scene's first frame reads
+/// Joins the part of the running program [handle]. A call that takes longer than
+/// [limit] milliseconds ends the look, 0 for never. A scene's first frame reads
 /// the look's files, which takes a slow computer some time.
-JoinLook programLook(ProgramHandle handle) =>
+JoinLook programLook(ProgramHandle handle, {int limit = 250}) =>
     ({
       required input,
       required output,
@@ -55,7 +59,7 @@ JoinLook programLook(ProgramHandle handle) =>
       input: input,
       output: output,
       requests: requests,
-      limit: 250,
+      limit: limit,
       onAsk: onAsk,
       onLog: onLog,
     );
@@ -65,9 +69,10 @@ final class ProgramLook extends FrameLook {
   ProgramLook(
     this.id, {
     required this.join,
+    required this.folders,
     this.program = _same,
     this.hasProgram = _any,
-    required this.log,
+    this.log,
   });
   static String _same(String program) => program;
   static bool _any(String program) => true;
@@ -75,6 +80,7 @@ final class ProgramLook extends FrameLook {
   @override
   final String id;
   final JoinLook join;
+  final ModFolders folders;
 
   /// The name that a stage of the mod has in Lectern, where the shaders of a
   /// mod's file have its id in front.
@@ -83,28 +89,47 @@ final class ProgramLook extends FrameLook {
   /// Whether Lectern has a stage. A pass of the mod with another one is left
   /// out.
   final bool Function(String program) hasProgram;
-  final void Function(String line) log;
+
+  /// Takes the lines of the mod's mistakes. Without it they are warnings of the
+  /// next frame.
+  final void Function(String line)? log;
 
   @override
   FrameLookPasses open() => ProgramLookPasses(this);
+
+  // alloc-cold: once per isolate
+  /// Ends the parts of all looks in this isolate. An isolate that ends without it
+  /// would keep the programs of the mods loaded.
+  static void leaveAll() {
+    for (final passes in [...ProgramLookPasses._open]) {
+      passes.leave();
+    }
+  }
 }
 
 /// The mod's look in one builder of frames.
 final class ProgramLookPasses extends FrameLookPasses {
   // alloc-cold: once per builder
   ProgramLookPasses(this.look) {
-    _part = look.join(
-      input: LookFacts.words * 8,
-      output: 1 << 16,
-      requests: 1 << 12,
-      onAsk: _serve,
-      onLog: _log,
-    );
-    final faces = LookInputs().light.faces;
-    _part.input
-      ..reserve(faces.length * 4)
-      ..singles.setAll(0, faces)
-      ..used = faces.length * 4;
+    try {
+      _part = look.join(
+        input: LookFacts.words * 8,
+        output: 1 << 16,
+        requests: 1 << 12,
+        onAsk: _serve,
+        onLog: _log,
+      );
+    } on ProgramException catch (e) {
+      // A program that ended before, or a look that does not start.
+      _over = true;
+      _log(e.reason);
+      return;
+    }
+    writeJson(_input, {
+      'folders': look.folders.toJson(),
+      'faces': LookInputs().light.faces,
+    });
+    _open.add(this);
     if (!_call(lookBindCall)) return;
     final from = _values();
     _keys = from.all(null, from.text);
@@ -112,6 +137,12 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   final ProgramLook look;
   late final HostPart _part;
+
+  /// The parts of this isolate that run.
+  static final _open = <ProgramLookPasses>{};
+
+  @override
+  void close() => leave();
   late final _orders = LookOrders(
     program: look.program,
     hasProgram: look.hasProgram,
@@ -124,11 +155,20 @@ final class ProgramLookPasses extends FrameLookPasses {
   bool get isEnded => _over;
   bool _over = false;
 
+  // The areas of the part, whose memory is freed with its end. A write after it
+  // would change what the process has there by then.
+  ProgramArea get _input => _alive.input;
+  ProgramArea get _output => _alive.output;
+  ProgramArea get _requests => _alive.requests;
+  HostPart get _alive =>
+      _over ? throw StateError('The look ${look.id} has ended.') : _part;
+
   // alloc-cold: once per builder
   /// Ends the part.
   void leave() {
     if (_over) return;
     _over = true;
+    _open.remove(this);
     _surfacesVersion = _gradeVersion = -1;
     _entry = null;
     _part.leave();
@@ -139,12 +179,14 @@ final class ProgramLookPasses extends FrameLookPasses {
   int _throws = 0;
   static const _mostThrows = 10;
 
-  final _logged = <String>{};
+  final _logged = <String>{}, _lines = <String>[];
 
   // alloc-cold: a mistake of the mod
   /// Logs [text] once, as a mistake comes back with every frame.
   void _log(String text) {
-    if (_logged.add(text)) look.log('look ${look.id}: $text');
+    if (!_logged.add(text)) return;
+    final line = 'look ${look.id}: $text';
+    look.log == null ? _lines.add(line) : look.log!(line);
   }
 
   // The calls.
@@ -164,12 +206,16 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   /// Runs a call of a frame with the facts of [f] and carries out its orders.
   void _frameCall(int number, LookInputs f, {RenderPassPlan? into}) {
+    if (_lines.isNotEmpty) {
+      _lines.forEach(f.warn);
+      _lines.clear();
+    }
     if (_over) return;
     _inputs = f;
     _facts(f);
     if (!_call(number)) return;
     try {
-      _orders.run(_part.output, f, into);
+      _orders.run(_output, f, into);
     } catch (e) {
       // An order that no frame can have. Those before it stay.
       // alloc: a mistake of the mod
@@ -182,7 +228,7 @@ final class ProgramLookPasses extends FrameLookPasses {
   int _tableTaken = -1, _surfacesTaken = -2, _gradeTaken = -2;
 
   void _answers() {
-    final words = _part.output.ints;
+    final words = _output.ints;
     _surfacesVersion = words[answerSurfaces];
     _tableVersion = words[answerTable];
     _gradeVersion = words[answerGrade];
@@ -194,10 +240,10 @@ final class ProgramLookPasses extends FrameLookPasses {
   void _threw() {
     if (++_throws < _mostThrows) {
       // The numbers that the call gave hold for the next ones.
-      _orders.run(_part.output, _inputs, null, namesOnly: true);
+      _orders.run(_output, _inputs, null, namesOnly: true);
       return;
     }
-    look.log('look ${look.id}: ended after $_throws mistakes');
+    _log('ended after $_throws mistakes');
     leave();
   }
 
@@ -215,12 +261,12 @@ final class ProgramLookPasses extends FrameLookPasses {
   @override
   void optionsChanged(Map<String, Object?> prefs) {
     if (_over) return;
-    writeJson(_part.input, {
+    writeJson(_input, {
       for (final MapEntry(:key, :value) in prefs.entries)
         if (value != null) key: '$value',
     });
     if (!_call(lookOptionsCall)) return;
-    _orders.run(_part.output, null, null);
+    _orders.run(_output, null, null);
     _answers();
   }
 
@@ -231,7 +277,7 @@ final class ProgramLookPasses extends FrameLookPasses {
   void beforeFrame(String scene, CameraState camera, FrameSource source) {
     if (_over) return;
     _source = source;
-    final own = camera.game ?? camera, input = _part.input;
+    final own = camera.game ?? camera, input = _input;
     final words = input.ints, numbers = input.floats;
     words
       ..[shotScene] = _text(scene)
@@ -250,7 +296,7 @@ final class ProgramLookPasses extends FrameLookPasses {
           : (value == true ? 1 : 0);
     }
     if (!_call(lookFrameCall)) return;
-    _orders.run(_part.output, null, null);
+    _orders.run(_output, null, null);
     _answers();
   }
 
@@ -284,7 +330,7 @@ final class ProgramLookPasses extends FrameLookPasses {
   // The facts.
 
   void _facts(LookInputs f) {
-    final area = _part.input, words = area.ints, numbers = area.floats;
+    final area = _input, words = area.ints, numbers = area.floats;
     final view = f.view, light = f.light, sky = light.sky;
     words
       ..[LookFacts.scene] = _text(f.scene)
@@ -363,7 +409,7 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   // alloc-cold: a scene or a cut
   int _serve(int number) => switch (LookRequest.values[number]) {
-    LookRequest.text => _answerText(_all[_part.requests.ints[0]]),
+    LookRequest.text => _answerText(_all[_requests.ints[0]]),
     LookRequest.shownAgents => _answerText(
       [
         for (final a in _source?.agents ?? const <SceneAgent>[])
@@ -372,12 +418,14 @@ final class ProgramLookPasses extends FrameLookPasses {
     ),
     LookRequest.folder => _answerText(_inputs?.folder ?? ''),
     LookRequest.meshes => _meshes(),
+    LookRequest.fileSizes => _fileSizes(),
+    LookRequest.geometry => _geometry(),
   };
 
   // alloc-cold: as above
   int _answerText(String text) {
     final bytes = utf8.encode(text);
-    _part.requests
+    _requests
       ..reserve(bytes.length)
       ..bytes.setAll(0, bytes)
       ..used = bytes.length;
@@ -387,24 +435,59 @@ final class ProgramLookPasses extends FrameLookPasses {
   // alloc-cold: once per scene
   int _meshes() {
     final all = _inputs?.meshes() ?? const <LookMesh>[];
-    final to = LookWriter(_part.requests, (_) => 0);
+    final to = LookWriter(_requests, (_) => 0);
     for (final (:stem, :world) in all) {
       to.text(stem);
       for (final v in world) {
         to.number(v);
       }
     }
-    _part.requests.used = to.at << 3;
+    _requests.used = to.at << 3;
     return all.length;
+  }
+
+  // alloc-cold: once per scene
+  int _fileSizes() {
+    final f = _inputs, to = LookWriter(_requests, (_) => 0);
+    if (f == null) return 0;
+    final all = sceneFileSizes(f.folder, f.scene, f.meshes());
+    all.forEach(to.integer);
+    return all.length;
+  }
+
+  // alloc-cold: once per scene
+  int _geometry() {
+    final from = LookReader(_requests, _orders.texture);
+    final now = from.flag(null);
+    final scene = from.text(null), folder = from.text(null);
+    final meshes = [
+      for (var n = from.integer(null); n > 0; n--)
+        (
+          stem: from.text(null),
+          world: Float32List.fromList(from.numbers(null)),
+        ),
+    ];
+    final mail = NativeMail();
+    if (now) {
+      giveSceneGeometry((folder, scene, meshes, mail.address));
+    } else {
+      Isolate.spawn(giveSceneGeometry, (
+        folder,
+        scene,
+        meshes,
+        mail.address,
+      ), debugName: 'scene geometry');
+    }
+    return mail.address;
   }
 
   // The values.
 
   // alloc-cold: a change of the look or of a scene
   LookReader _values() {
-    _orders.run(_part.output, null, null);
-    return LookReader(_part.output, _orders.texture)
-      ..at = _part.output.ints[answerValues];
+    _orders.run(_output, null, null);
+    return LookReader(_output, _orders.texture)
+      ..at = _output.ints[answerValues];
   }
 
   // alloc-cold: as above
@@ -415,7 +498,7 @@ final class ProgramLookPasses extends FrameLookPasses {
     T Function(LookWire w, T? v) of,
   ) {
     if (_over) return null;
-    _part.input.ints
+    _input.ints
       ..[0] = _text(scene)
       ..[1] = flag ? 1 : 0;
     if (!_call(number)) return null;
@@ -439,7 +522,7 @@ final class ProgramLookPasses extends FrameLookPasses {
       return;
     }
     final whole = _tableVersion != _tableTaken || _surfaces == null;
-    _part.input.ints[0] = whole ? 1 : 0;
+    _input.ints[0] = whole ? 1 : 0;
     if (!_call(lookSurfacesCall)) return;
     final from = _values();
     final lights = from.integer(null), shadows = from.integer(null);

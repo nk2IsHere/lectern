@@ -25,6 +25,7 @@ workspace:
   - mods/hdr/program
   - mods/ui/packages/mcsm_ui_mod
   - mods/vibrant/packages/mcsm_vibrant_mod
+  - mods/vibrant/program
   - apps/mcsm_shadow
   - tools/mcsm
   - tools/profiler

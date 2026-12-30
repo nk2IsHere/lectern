@@ -63,8 +63,10 @@ final RandomAccessFile? _logFile = () {
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
   FrameOutputs.offscreen = _opt(argv, 'capture') != null;
-  await ModPrograms.start('hdr', log: log);
-  registerBuildMods(screens: true);
+  for (final id in ModPrograms.shipped) {
+    await ModPrograms.start(id, log: log);
+  }
+  registerBuildMods(screens: true, running: ModPrograms.running.values);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
   UiSettingsExtensions.register(FrameRateLimitSetting());
   UiSettingsExtensions.register(FrameDeliverySetting());

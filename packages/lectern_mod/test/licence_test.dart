@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 /// The packages that lectern_mod may use. All are under free licences without
 /// a condition for the programs that use them.
 const _allowed = {
+  'ffi',
   'lectern_mod',
   'prismarine_frame',
   'prismarine_math',

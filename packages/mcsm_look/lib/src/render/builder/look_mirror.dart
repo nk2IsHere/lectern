@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
-import '../frame_look.dart' show CameraCut;
+import '../frame_look.dart' show CameraCut, CameraStateCut;
 import '../frame_source.dart' show CameraState;
 import '../surface_look.dart';
 import '../tables/effect_table.g.dart';

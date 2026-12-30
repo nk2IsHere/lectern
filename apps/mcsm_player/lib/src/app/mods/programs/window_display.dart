@@ -5,62 +5,92 @@
 // paper white of its own (the HDR output's design in docs/superpowers/specs).
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:lectern_mod/host.dart' show Display, DisplayRange;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 
-/// Follows the display and switches the window's range.
+/// Follows the display and switches the window's range, for all mods.
 final class WindowDisplay {
   /// [offscreen] is a run that draws into files. Its window stays as it is.
-  WindowDisplay({
-    required this.offscreen,
-    required this.onDisplay,
-    required this.onShown,
-    double? capturePeak,
-  }) : _display = Display(
-         nits: !Platform.isMacOS,
-         offscreen: offscreen,
-         capturePeak: offscreen ? capturePeak : null,
-       );
+  WindowDisplay({required this.offscreen, double? capturePeak})
+    : _display = Display(
+        lines: _lines(),
+        nits: !Platform.isMacOS,
+        offscreen: offscreen,
+        capturePeak: offscreen ? capturePeak : null,
+      );
 
   static const _channel = MethodChannel('mcsm/display');
 
   final bool offscreen;
 
-  /// Called after each change of [display].
-  final void Function(Display display) onDisplay;
+  /// The window of this run.
+  static final shared = WindowDisplay(
+    offscreen: FrameOutputs.offscreen,
+    capturePeak: double.tryParse(
+      Platform.environment['MCSM_HDR_CAPTURE'] ?? '',
+    ),
+  );
 
-  /// Called when the window shows the range that was asked for last, or has
+  static int _lines() {
+    final views = PlatformDispatcher.instance.views;
+    final height = views.isEmpty ? 0 : views.first.display.size.height.round();
+    return height > 0 ? height : 1080;
+  }
+
+  final _displayed = <Object, void Function(Display display)>{};
+  final _shown = <Object, void Function()>{};
+
+  /// Calls [onDisplay] of the mod [by] after each change of [display], and
+  /// [onShown] when the window shows the range that was asked for last, or has
   /// given it up.
-  final void Function() onShown;
+  void listen(
+    Object by, {
+    required void Function(Display display) onDisplay,
+    required void Function() onShown,
+  }) {
+    _displayed[by] = onDisplay;
+    _shown[by] = onShown;
+  }
+
+  /// Forgets the mod [by] and gives its range back.
+  void leave(Object by) {
+    _displayed.remove(by);
+    _shown.remove(by);
+    final had = _range?.hdr ?? false;
+    if (_ranges.remove(by) != null && had) unawaited(_showRange());
+  }
 
   Display _display;
   Display get display => _display;
 
-  DisplayRange? _range;
+  /// The range that each mod asked for, the last one at the end.
+  final _ranges = <Object, DisplayRange>{};
 
-  /// The displays of all mods, as the runner tells one place of a change.
-  static final _started = <WindowDisplay>{};
+  /// The range of the window, which is the last one beyond white, else the last
+  /// one.
+  DisplayRange? get _range {
+    DisplayRange? out;
+    for (final r in _ranges.values) {
+      if (r.hdr || !(out?.hdr ?? false)) out = r;
+    }
+    return out;
+  }
+
+  bool _started = false;
 
   /// Asks the runner for the display and follows its changes.
   void start() {
-    _started.add(this);
+    if (_started) return;
+    _started = true;
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'changed') {
-        for (final d in [..._started]) {
-          d._take(call.arguments);
-        }
-      }
+      if (call.method == 'changed') _take(call.arguments);
       return null;
     });
     _channel.invokeMethod<Object?>('range').then(_take, onError: (_) {});
-  }
-
-  /// Follows no more changes, and gives a range beyond white back.
-  void stop() {
-    _started.remove(this);
-    if (!offscreen && (_range?.hdr ?? false)) unawaited(_switch(false));
   }
 
   void _take(Object? answer) {
@@ -83,6 +113,7 @@ final class WindowDisplay {
     double? peak,
   }) {
     _display = Display(
+      lines: _lines(),
       nits: _display.nits,
       canShowHdr: canShowHdr,
       headroom: headroom ?? _display.headroom,
@@ -92,17 +123,26 @@ final class WindowDisplay {
       offscreen: _display.offscreen,
       capturePeak: _display.capturePeak,
     );
-    onDisplay(_display);
+    for (final f in [..._displayed.values]) {
+      f(_display);
+    }
   }
 
-  /// Switches the window's surfaces to [range]. A window without its swapchain
+  /// Switches the window's surfaces to [range] for the mod [by].
+  Future<void> show(Object by, DisplayRange range) {
+    _ranges
+      ..remove(by)
+      ..[by] = range;
+    return _showRange();
+  }
+
+  /// Switches the window's surfaces to [_range]. A window without its swapchain
   /// yet is asked again a few times. A display that cannot show HDR then
   /// counts as SDR.
-  Future<void> show(DisplayRange range) async {
-    _range = range;
+  Future<void> _showRange() async {
     if (!offscreen) {
       for (var attempt = 0; ; attempt++) {
-        final hdr = _display.canShowHdr && _range!.hdr;
+        final hdr = _display.canShowHdr && (_range?.hdr ?? false);
         final shown = await _switch(hdr);
         if (shown >= 0 || !hdr) break;
         if (attempt == 5) {
@@ -114,7 +154,9 @@ final class WindowDisplay {
         await Future<void>.delayed(const Duration(milliseconds: 500));
       }
     }
-    onShown();
+    for (final f in [..._shown.values]) {
+      f();
+    }
   }
 
   Future<int> _switch(bool hdr) async {
@@ -122,8 +164,8 @@ final class WindowDisplay {
       final r = await _channel.invokeMethod<Object?>('setRange', {
         'hdr': hdr,
         'headroom': hdr ? _display.headroom : 0.0,
-        'paperWhite': _range!.paperWhite,
-        'peak': _range!.peak,
+        'paperWhite': _range?.paperWhite ?? _display.paperWhite,
+        'peak': _range?.peak ?? _display.peak,
       });
       return r is int ? r : 0;
     } on MissingPluginException {

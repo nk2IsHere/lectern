@@ -1007,7 +1007,14 @@ background and one after another. No code of one runs before the player confirme
   After a run that ended early no program starts before the player answered the question in the main menu.
 
 Several mods can have a last pass. The one that started last draws while it is active (`FrameOutputs`), and each
-follows the display. The programs of a mod's `shaders/` load as it starts (`FramePrograms.addMod`).
+follows the display. The window has one range for all of them (`WindowDisplay`): the last one beyond white, until its
+mod gives it up or ends. The programs of a mod's `shaders/` load as it starts (`FramePrograms.addMod`).
+
+A session gives its build isolate the running mods (`RunningMod`), which joins their looks there. A mod with the part
+`Player` chooses its look by an option in its own rows. A look without that part has no such row and draws for as long as
+its mod is on, over the look that the options choose (`ModPrograms.renderPrefs`). Its own folders are
+`mods/.data/<id>/` for what the player made and `cache/mods/<id>/` of the data folder. A program whose id another
+running mod has does not start.
 
 The header of a recording names each mod of the player with its version, the hash of its files and that of its program,
 and under `programs` those of Lectern's own compiled mods. The name of a snapshot has the player's mods with the hash

@@ -1,3 +1,5 @@
+import 'package:prismarine_frame/prismarine_frame.dart' show FrameRole;
+
 /// The sky of a scene in a look. The colours are linear light before the
 /// camera's exposure.
 final class SkyColours {
@@ -23,6 +25,9 @@ final class SkyColours {
     this.scene = '',
     this.sceneLight = 0,
   });
+
+  /// The block with the rows of the frame's sky, which Lectern gives.
+  static final role = FrameRole('LookSky');
 
   /// The colours above and at the horizon, the power of the way between them
   /// and the share of the shipped dome that they replace.

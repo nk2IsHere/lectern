@@ -95,6 +95,12 @@ class _Source implements FrameSource {
   dynamic noSuchMethod(Invocation i) => null;
 }
 
+const sampleFolders = mod.ModFolders(
+  own: '/mod',
+  data: '/data/mod',
+  cache: '/data/cache',
+);
+
 final _table = SurfaceTable(
   fallback: const SurfaceValues(),
   materials: const [
@@ -153,15 +159,21 @@ const _sky = SkyColours(
   scene: 'adv_one',
 );
 
-final _words = InlineBuffer(
-  Uint8List.fromList([for (var i = 0; i < 64; i++) i]),
-  constant: true,
-);
+final _words = InlineBuffer(_native(), constant: true);
+Uint8List _native() {
+  final bytes = mod.NativeBytes.at(mod.NativeBytes.make(64), 64);
+  for (var i = 0; i < 64; i++) {
+    bytes[i] = i;
+  }
+  return bytes;
+}
+
 final _white = ConstantTexture(
   'R8G8B8A8_UNORM',
   Uint8List.fromList([255, 255, 255, 255]),
 );
 final _bins = Uint8List(64);
+final _kept = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
 
 class BuiltInSample extends FrameLook {
   @override
@@ -243,7 +255,11 @@ class _BuiltIn extends FrameLookPasses {
       'wide',
       'Sample/wide.comp',
       const [4, 4, 1],
-      blocks: {'Values': f.block('values', _bytes), 'List': ?list},
+      blocks: {
+        'Values': f.block('values', _bytes),
+        'List': ?list,
+        'Kept': _kept,
+      },
       textures: {'depth': f[FrameInput.depth]!, 'white': _white},
       samplers: const {5: LookInputs.linear},
       storage: {'bright': f.image('bright')},
@@ -312,7 +328,7 @@ class Sample extends mod.Look {
       _lights = int.parse(options['Sample - Lights']!);
 
   @override
-  void beforeFrame(mod.LookShot shot, mod.LookFrame frame) {
+  void beforeFrame(mod.LookShot shot, mod.SceneFrame frame) {
     if (shot.scene != _scene) {
       _surfaces =
           _surfaces?.renewed() ??
@@ -345,11 +361,12 @@ class Sample extends mod.Look {
       scene == 'adv_one' ? _sky : null;
 
   @override
-  void beforeOpaque(mod.LookFrame f) {
+  void beforeOpaque(mod.SceneFrame f) {
     if (f.reset) {
       final (:stem, :world) = f.meshes().single;
       if (stem != 'mesh_zombie' || world[0] != 2) throw StateError(stem);
       if (f.folder != '/scenes') throw StateError(f.folder);
+      if (folders.data != '/data/mod') throw StateError(folders.data);
     }
     f
       ..volume('cells', 8, 4, 2, 'R32_UINT')
@@ -364,7 +381,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void afterOpaque(mod.LookFrame f) {
+  void afterOpaque(mod.SceneFrame f) {
     final scene = f[FrameInput.sceneColour]!, list = f.light.list;
     _values
       ..[0] = f.view.position[0]
@@ -385,7 +402,11 @@ class Sample extends mod.Look {
       'wide',
       'Sample/wide.comp',
       const [4, 4, 1],
-      blocks: {'Values': f.block('values', _bytes), 'List': ?list},
+      blocks: {
+        'Values': f.block('values', _bytes),
+        'List': ?list,
+        'Kept': _kept,
+      },
       textures: {'depth': f[FrameInput.depth]!, 'white': _white},
       samplers: const [5],
       storage: {'bright': f.image('bright')},
@@ -394,7 +415,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void beforePost(mod.LookFrame f) {
+  void beforePost(mod.SceneFrame f) {
     final to = f[FrameInput.sceneColour]! as TargetTexture;
     f
       ..warn('a line of the look')
@@ -425,7 +446,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void compose(mod.LookFrame f) => f.draw(
+  void compose(mod.SceneFrame f) => f.draw(
     'compose',
     'Sample/compose.frag',
     intoScene: true,
@@ -442,7 +463,7 @@ class Sample extends mod.Look {
 class Stumbling extends Sample {
   int _frames = 0;
   @override
-  void beforePost(mod.LookFrame f) {
+  void beforePost(mod.SceneFrame f) {
     if (_frames++ == 2) {
       f.draw(
         'new',
@@ -466,7 +487,7 @@ class Stumbling extends Sample {
 
 class Broken extends mod.Look {
   @override
-  void beforePost(mod.LookFrame frame) => throw StateError('a mistake');
+  void beforePost(mod.SceneFrame frame) => throw StateError('a mistake');
   @override
-  void compose(mod.LookFrame frame) => throw StateError('another one');
+  void compose(mod.SceneFrame frame) => throw StateError('another one');
 }

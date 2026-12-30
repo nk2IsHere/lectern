@@ -1,38 +1,17 @@
 name: mcsm_vibrant_mod
-description: "The vibrant mod's look: its bloom, auto exposure and filmic grading as passes of the frame plan, their shaders and the values of each scene, registered with the looks of mcsm_look."
+description: "Vibrant Visuals inside a program of Lectern, without a file of the mod: its look registered with the looks of mcsm_look, for the tools and tests."
 publish_to: none
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.13.0
 resolution: workspace
 dependencies:
+  lectern_mod:
+    path: ../../../../packages/lectern_mod
   mcsm_look:
     path: ../../../../packages/mcsm_look
   mcsm_paths:
     path: ../../../../packages/mcsm_paths
-  mcsm_space:
-    path: ../../../../packages/mcsm_space
-  prismarine_assets:
-    git:
-      url: https://github.com/nk2IsHere/prismarine.git
-      path: packages/prismarine_assets
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
-  prismarine_frame:
-    git:
-      url: https://github.com/nk2IsHere/prismarine.git
-      path: packages/prismarine_frame
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
-  prismarine_gi:
-    git:
-      url: https://github.com/nk2IsHere/prismarine.git
-      path: packages/prismarine_gi
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
-  vector_math: ^2.1.4
-  yaml: ^3.1.2
+  vibrant_program:
+    path: ../../program
 dev_dependencies:
   lints: ^6.1.0
-  prismarine_shaders:
-    git:
-      url: https://github.com/nk2IsHere/prismarine.git
-      path: packages/prismarine_shaders
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
-  test: ^1.33.0

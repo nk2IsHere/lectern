@@ -107,7 +107,10 @@ enum LookOrder {
   /// Gives a storage that belongs to no buffer a number.
   storage,
 
-  /// Forgets a texture or a storage with its bytes.
+  /// Gives a block with bytes that never change a number.
+  keptBlock,
+
+  /// Forgets a texture, a storage or a kept block with its bytes.
   forget,
 
   /// Uses a buffer in this frame. Its bytes are there when they are new.
@@ -144,6 +147,13 @@ const drawReplaces = 0, drawAdds = 1, drawCovers = 2;
 // A block is the text of its role's name, or one of these that Lectern made.
 const lightListBlock = -1, lampsBlock = -2, sunMapsBlock = -3;
 
+/// The number of the first block that keeps its bytes. The next ones count
+/// down.
+const firstKeptBlock = -16;
+
+/// The length of bytes that stand at an address behind it, as a flag.
+const atAddress = 1 << 40;
+
 enum LookRequest {
   /// The text with a number, which the facts have for the first time.
   text,
@@ -156,4 +166,11 @@ enum LookRequest {
 
   /// The folder of the scene's files.
   folder,
+
+  /// The bytes of the scene's own file and of those of its meshes.
+  fileSizes,
+
+  /// Reads meshes in an isolate of Lectern, or at once. The answer is the
+  /// address of the mail that gets them.
+  geometry,
 }

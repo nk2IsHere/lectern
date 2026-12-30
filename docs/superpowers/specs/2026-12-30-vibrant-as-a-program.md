@@ -1,6 +1,6 @@
 # Vibrant Visuals as a program
 
-Status: plan (2026-12-30), steps 1 to 4 are done. It is step 5 of the
+Status: plan (2026-12-30), steps 1 to 6 are done. It is step 5 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at da84323fc of the branch `compiled-mods`.
 
 ## Result
@@ -35,7 +35,7 @@ Both packages of the mod have 85 and 23 tests. The look's own package uses `mcsm
 | Values of the surfaces by texture | Values | 63 to 1,652 questions a frame, most 6,840 | Order, one table for all scenes |
 | Light, baked light, sky and grading of a scene | Values | At a change | Order |
 | Agents and their places, for the cases of a scene and for the cells | Values | At a cut and once per scene | Request |
-| Meshes and textures of the scene, for the cells | Files | Once per scene | Library in the mod |
+| Meshes and textures of the scene, for the cells | Files | Once per scene | Request, read by an isolate of Lectern |
 | Pipeline states made ahead, 289 KB of numbers | Description | Once per change of the options | Order of the part `Player` |
 | Rows in the settings, presets | Values | At a change | Rows of the part `Player`, as HDR has them |
 | Editor: fields, colour pad, clock, sun pad, jumps, clipboard | Flutter | While it is open | A new panel of Lectern, see below |
@@ -164,10 +164,11 @@ isolate, which writes its result into plain memory and sets a mark. The part loo
   is Lectern's, where such a pause stops the window too. In a program it stops only the frame's plan.
 - Not tried without a compiled library and on other systems.
 
-The reading of meshes and textures goes into `lectern_mod` as a library, compiled into the mod like the rays of
-`mcsm_space`. It ties a mod's file to the form of our converted data. A new form needs a new number of the interface,
-which refuses the old file with a message. The cells of Free Combat stay a service of Lectern as planned. They are
-another grid with other content.
+Lectern reads the meshes and textures. The plan first had this reading as a library in the mod. It cannot be one: the
+reader of our archives and the decoder of BC7 textures are native libraries, which a program compiled alone does not
+have. An isolate of Lectern now reads the scene once the mod's isolate finds no file with its cells. It gives triangles,
+small textures and the places of the agents as plain data. The mod's file therefore does not depend on the form of our
+converted data. The cells of Free Combat stay a service of Lectern as planned. They are another grid with other content.
 
 The files in the cache keep their form and their keys. Nobody has to compute the cells again.
 

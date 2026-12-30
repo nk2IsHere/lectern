@@ -10,6 +10,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_render/prismarine_render.dart' show PresentProgram;
 
+import 'mod_states.dart';
 import 'window_display.dart';
 
 /// The [PlayerHost] of the mod [id] as the renderer's last pass and as an
@@ -17,17 +18,23 @@ import 'window_display.dart';
 final class ModPlayer extends UiSettingsExtension
     with ChangeNotifier
     implements FrameOutput, PlayerOrders {
-  /// Makes the part with [join]. [window] gets the ranges that it asks for.
+  /// Makes the part of the mod in [folder] with [join]. [window] gets the ranges
+  /// that it asks for. [states] makes its pipeline states.
   ModPlayer(
     this.id,
     PlayerHost Function(PlayerOrders orders) join, {
-    required WindowDisplay Function(ModPlayer mod) window,
+    required this.folder,
+    required this.window,
     this.screens,
-  }) {
+    ModStates? states,
+  }) : _states = states ?? ModStates.shared {
     _host = join(this);
-    this.window = window(this);
-    _host.display(this.window.display);
+    window.listen(this, onDisplay: _host.display, onShown: refresh);
+    _host.display(window.display);
   }
+
+  final String folder;
+  final ModStates _states;
 
   final String id;
 
@@ -37,7 +44,7 @@ final class ModPlayer extends UiSettingsExtension
   late final PlayerHost _host;
 
   /// The display and the range of the window.
-  late final WindowDisplay window;
+  final WindowDisplay window;
 
   /// The options of the place that asked for rows or a page last.
   UiOptions? _options;
@@ -47,6 +54,9 @@ final class ModPlayer extends UiSettingsExtension
 
   /// The start of the ids of the mod's pages in the menus.
   String get _pages => 'mod:$id:';
+
+  /// Whether the mod may draw the last pass of a frame.
+  bool get drawsLast => _host.drawsLast;
 
   /// The reason that the part ended, or null while it runs.
   String? get endReason => _host.endReason;
@@ -58,12 +68,10 @@ final class ModPlayer extends UiSettingsExtension
   void leave() {
     FrameOutputs.unregister(this);
     UiSettingsExtensions.unregister(this);
-    window.stop();
-    if (!_host.isEnded) _host.leave();
+    window.leave(this);
+    _states.wish(id, folder, null);
+    _host.leave();
   }
-
-  /// Takes the display after a change.
-  void displayChanged(Display display) => _host.display(display);
 
   /// Lets the renderers take the render options again.
   void refresh() => notifyListeners();
@@ -83,7 +91,7 @@ final class ModPlayer extends UiSettingsExtension
   List<UiSetting> rows(String tab, UiOptions options) {
     _options = options;
     return [
-      for (final row in _host.settings(tab))
+      for (final row in _host.settings(tab, preparing: _states.progressOf(id)))
         switch (row) {
           ChoiceRow() => UiSettingChoice(
             row.id,
@@ -91,6 +99,7 @@ final class ModPlayer extends UiSettingsExtension
             description: row.description,
             values: row.values,
             index: row.index,
+            defaultIndex: row.defaultIndex,
             onChanged: row.onChanged,
           ),
           SliderRow() => UiSettingSlider(
@@ -100,6 +109,7 @@ final class ModPlayer extends UiSettingsExtension
             value: row.value,
             step: row.step,
             text: row.text,
+            defaultValue: row.defaultValue,
             onChanged: row.onChanged,
           ),
           ButtonRow() => UiSettingButton(
@@ -142,13 +152,17 @@ final class ModPlayer extends UiSettingsExtension
   void closePage() => _options?.back();
 
   @override
-  void showRange(DisplayRange range) => unawaited(window.show(range));
+  void showRange(DisplayRange range) => unawaited(window.show(this, range));
 
   @override
   void lastPassChanged() => notifyListeners();
 
   @override
   void ended(String reason) => onEnd?.call(reason);
+
+  @override
+  void pipelineStatesChanged() =>
+      _states.wish(id, folder, _host.pipelineStates);
 
   // The last pass.
 

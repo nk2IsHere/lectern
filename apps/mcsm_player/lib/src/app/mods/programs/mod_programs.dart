@@ -3,7 +3,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:lectern_mod/host.dart' show PlayerHost, modApi, playerPart;
+import 'package:lectern_mod/host.dart'
+    show ModFolders, Player, PlayerHost, modApi;
+import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -13,6 +15,7 @@ import 'package:prismarine_programs/host.dart';
 import '../player_programs.dart' show PlayerPrograms, RunningProgram;
 import 'half_float_image.dart';
 import 'mod_player.dart';
+import 'running_mods.dart';
 import 'window_display.dart';
 
 /// The compiled mods of this run.
@@ -20,8 +23,12 @@ abstract final class ModPrograms {
   /// The file of a mod that `mcsm mods build` makes.
   static const file = 'program.dill';
 
-  /// The mods that run, by id.
-  static final running = <String, ModPlayer>{};
+  /// The compiled mods that come with Lectern, in the order of their start.
+  static const shipped = ['hdr', 'vibrant'];
+
+  /// The mods that run in this isolate, by id. The other isolates of a session
+  /// get them at their start.
+  static final running = <String, RunningMod>{};
 
   /// The reason why a mod does not run, by its id.
   static final problems = <String, String>{};
@@ -46,6 +53,10 @@ abstract final class ModPrograms {
     return null;
   }
 
+  /// The folders of the mod [id], whose files are in [folder].
+  static ModFolders foldersOf(String id, String folder) =>
+      ModFolders(own: folder, data: mcsmPath(id), cache: mcsmPath('cache'));
+
   /// Starts the compiled mod [id] in the player's isolate and registers it with
   /// the settings and the renderer. Returns false when it does not run, with a
   /// line in [log]. Call it before the first frame's programs load.
@@ -69,7 +80,28 @@ abstract final class ModPrograms {
     return false;
   }
 
-  static Future<ModPlayer> _start(
+  /// Makes the part beside the game of a mod whose code is in Lectern still, in
+  /// this isolate and without a program. Its files are in [folder].
+  static void registerInside(
+    String id,
+    Player Function() player, {
+    required String folder,
+    required void Function(String line) log,
+  }) => UiSettingsExtensions.register(
+    ModPlayer(
+      id,
+      (orders) => PlayerHost.direct(
+        player,
+        orders,
+        folders: foldersOf(id, folder),
+        log: (text) => log('mod $id: $text'),
+      ),
+      folder: folder,
+      window: WindowDisplay.shared,
+    ),
+  );
+
+  static Future<RunningMod> _start(
     String id,
     String folder,
     void Function(String line) log,
@@ -93,7 +125,9 @@ abstract final class ModPrograms {
     if (Directory('$folder/shaders').existsSync()) {
       FramePrograms.modFolders[id] = '$folder/shaders';
     }
-    return _join(id, folder, program, log);
+    final mod = RunningMod(id, program.handle, foldersOf(id, folder));
+    if (mod.hasPlayer) await _join(mod, program.handle, log);
+    return mod;
   }
 
   static Future<Program> _run(
@@ -116,31 +150,52 @@ abstract final class ModPrograms {
     if (ProgramSupport.current.refusal case final reason?) {
       throw ProgramException(reason);
     }
+    // The id is the name of its shaders, its look and its pages.
+    if (running.containsKey(m.id)) {
+      throw ProgramException('Another mod with the id ${m.id} runs.');
+    }
     final program = await _run(m.id, await _library(kernel), log);
     try {
       if (Directory('${m.dir}/shaders').existsSync()) {
         await FramePrograms.addMod(m.id, '${m.dir}/shaders');
       }
-      return _Trusted(
+      final mod = RunningMod(
         m.id,
-        program,
-        program.handle.parts.contains(playerPart)
-            ? await _join(m.id, m.dir, program, log)
-            : null,
+        program.handle,
+        ModFolders(
+          own: m.dir,
+          data: '${PlayerMods.root}/${PlayerMods.dataFolder}/${m.id}',
+          cache: mcsmPath('cache/mods/${m.id}'),
+        ),
       );
+      final player = mod.hasPlayer
+          ? await _join(mod, program.handle, log)
+          : null;
+      running[m.id] = mod..registerLook();
+      return _Trusted(m.id, program, player);
     } on Object {
       unawaited(program.stop());
       rethrow;
     }
   }
 
-  /// Makes the part [Player] of [program] in this isolate and registers it.
+  /// The player's render options [prefs] for the renderers. A mod that has a look
+  /// and no settings to choose it draws while it runs, the one started last
+  /// before the others.
+  static Map<String, String> renderPrefs(Map<String, String> prefs) {
+    for (final mod in running.values.toList().reversed) {
+      if (mod.hasLookAlone) return {...prefs, FrameLooks.key: mod.id};
+    }
+    return prefs;
+  }
+
+  /// Makes the part [Player] of [mod] in this isolate and registers it.
   static Future<ModPlayer> _join(
-    String id,
-    String folder,
-    Program program,
+    RunningMod mod,
+    ProgramHandle program,
     void Function(String line) log,
   ) async {
+    final id = mod.id, folder = mod.folders.own;
     final screens = Directory('$folder/screens').existsSync()
         ? await ModScreens.load([_files(id, folder)])
         : null;
@@ -151,25 +206,20 @@ abstract final class ModPrograms {
     final player = ModPlayer(
       id,
       (orders) => PlayerHost.join(
-        program.handle,
+        program,
         orders,
+        folders: mod.folders,
         log: (text) => log('mod $id: $text'),
       ),
-      window: (mod) => WindowDisplay(
-        offscreen: FrameOutputs.offscreen,
-        capturePeak: double.tryParse(
-          Platform.environment['MCSM_HDR_CAPTURE'] ?? '',
-        ),
-        onDisplay: mod.displayChanged,
-        onShown: mod.refresh,
-      ),
+      folder: folder,
+      window: WindowDisplay.shared,
       screens: screens,
     );
     ModBrightMask.makeImage = halfFloatImage;
     if (Platform.environment['MCSM_HDR_PROBE'] != null) {
       ModBrightMask.onShown = player.window.probe;
     }
-    FrameOutputs.register(player);
+    if (player.drawsLast) FrameOutputs.register(player);
     UiSettingsExtensions.register(player);
     return player;
   }
@@ -223,6 +273,8 @@ final class _Trusted implements RunningProgram {
   @override
   Future<void> stop() async {
     _player?.leave();
+    ModPrograms.running.remove(_id);
+    FrameLooks.unregister(_id);
     FramePrograms.modFolders.remove(_id);
     await _program.stop();
   }

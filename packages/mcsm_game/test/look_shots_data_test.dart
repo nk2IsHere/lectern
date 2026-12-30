@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:lectern_mod/look.dart' show LookShot;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -20,9 +21,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('shots');
     addTearDown(() => dir.deleteSync(recursive: true));
     final edits = File('${dir.path}/edits.yml');
-    FrameLooks.register(
-      VibrantLook('../../mods/vibrant/look', edits: edits.path),
-    );
+    FrameLooks.register(vibrantLook('../../mods/vibrant', data: dir.path));
     readLampsAtOnce = true;
 
     /// The sun of the frames between 8 and 11 seconds, and the starts of the
@@ -62,7 +61,11 @@ void main() {
         source.scene = 'adv_theEnd.scene';
         final c = source.camera;
         if (c == null) continue;
-        if (watch.nextOf('adv_theEnd', c)) starts.add(watch.start!);
+        final shot = LookShot()
+          ..agent = c.agent
+          ..position.setAll(0, c.position)
+          ..rotation.setAll(0, c.rotation);
+        if (watch.nextOf('adv_theEnd', shot)) starts.add(watch.start!);
         if (g.runtime.time < 8) continue;
         builder.build(source);
         seen.add((

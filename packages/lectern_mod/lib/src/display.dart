@@ -1,6 +1,7 @@
 /// The display that shows Lectern's window.
 final class Display {
   const Display({
+    this.lines = 1080,
     this.nits = false,
     this.canShowHdr = false,
     this.headroom = 1,
@@ -12,7 +13,8 @@ final class Display {
   });
 
   Display.fromJson(Map<String, Object?> j)
-    : nits = j['nits']! as bool,
+    : lines = j['lines']! as int,
+      nits = j['nits']! as bool,
       canShowHdr = j['canShowHdr']! as bool,
       headroom = (j['headroom']! as num).toDouble(),
       headroomNow = (j['headroomNow']! as num).toDouble(),
@@ -20,6 +22,9 @@ final class Display {
       peak = (j['peak']! as num).toDouble(),
       offscreen = j['offscreen']! as bool,
       capturePeak = (j['capturePeak'] as num?)?.toDouble();
+
+  /// The height of the screen in its own pixels.
+  final int lines;
 
   /// Whether the system gives the brightness in nits, as Windows and Linux
   /// do. macOS gives it relative to its own white, as [headroom].
@@ -45,6 +50,7 @@ final class Display {
   final double? capturePeak;
 
   Map<String, Object?> toJson() => {
+    'lines': lines,
     'nits': nits,
     'canShowHdr': canShowHdr,
     'headroom': headroom,
