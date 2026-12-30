@@ -366,7 +366,7 @@ effects: {from: 4.5, gone: 2.2, behind: [], after: 1.2, over: 1.5}
 difficulty:
   easy: {turns: 1, gap: 1, attention: 1.2, behind: 5, windup: 0.6, parry: 0.28, breath: 0.9, harm: 0.25, low: 5, low_harm: 0.4, pause: 1.6, more: 0}
   normal: {turns: 2, gap: 0.5, attention: 0.8, behind: 3, windup: 0.45, parry: 0.2, breath: 0.6, harm: 0.5, low: 4, low_harm: 0.5, pause: 1.2, more: 1}
-  hard: {turns: 3, gap: 0.3, attention: 0.5, behind: 1.5, windup: 0.35, parry: 0.14, breath: 0.3, harm: 0.5, pause: 0.7, more: 1.5}
+  hard: {turns: 3, gap: 0.3, attention: 0.5, behind: 1.5, windup: 0.35, parry: 0.18, breath: 0.6, harm: 0.43, pause: 0.7, more: 1.5}
 
 # The figures of the scene without a part in the fight, by the beginnings of the names of their skeletons. As the fight
 # begins none of them is within `from` m of Jesse, and later none within `near` m. Those far away stay.
