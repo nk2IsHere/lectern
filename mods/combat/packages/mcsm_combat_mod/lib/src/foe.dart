@@ -311,6 +311,15 @@ final class Foe {
     push.start(dx, dz, way, 0.35, 0);
   }
 
+  /// It lets the arms down again in the wind-up of its blow.
+  void breaksOff(FoeView v) {
+    _attack?.fadeOut(0.15);
+    _attack = null;
+    striking = -1;
+    begins = false;
+    _loseTurn(0.6, v);
+  }
+
   bool get isOpen => opened > 0;
 
   /// A blast throws it along [dx], [dz] over [way], up by [hop].

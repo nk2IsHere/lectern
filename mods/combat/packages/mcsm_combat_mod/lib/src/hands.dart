@@ -431,10 +431,12 @@ final class Hands {
   }
 
   /// Whether the shield stops a blow from the way [dx], [dz].
-  bool stops(double dx, double dz) {
-    if (raised < 0.99) return false;
+  bool stops(double dx, double dz) => raised >= 0.99 && covers(dx, dz);
+
+  /// Whether that way is within the angle of the shield less [margin].
+  bool covers(double dx, double dz, {double margin = 0}) {
     final from = wrapAngle(libm.atan2(dx, dz) - fight.gait.trunk);
-    return from.abs() <= _s.angle;
+    return from.abs() <= _s.angle - margin;
   }
 
   /// The shield takes a blow that goes along [dx], [dz], of the enemy [by] or of

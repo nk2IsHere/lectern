@@ -29,6 +29,64 @@ final class Director {
   /// The seconds for which nobody begins a blow at the player.
   double _rest = 0;
 
+  /// The seconds for which the shield is up, and those since the enemy that comes
+  /// from behind it gave a sound.
+  double _guards = 0, _sinceWarned = 9;
+  Foe? _warned;
+
+  /// The seconds of a raised shield in which nobody comes from behind it, and
+  /// those from the sound of one who does to its turn.
+  static const _behindFrom = 2.0, _warns = 0.7;
+
+  /// How far within the angle of the shield one has to be for a turn, as both go
+  /// on until its blow lands.
+  static const _margin = 0.35;
+
+  /// Whether [o] gets no turn as the shield is up and does not cover its way. Such
+  /// a blow cannot be stopped, thus it comes only when nobody is on the other
+  /// side, and after a sound.
+  bool _isBehindShield(Foe o) =>
+      _guards > 0 &&
+      !fight.hands.covers(o.x - fight.x, o.z - fight.z, margin: _margin);
+
+  /// Goes on with the shield. Those behind it leave their turn.
+  void _guard(double dt) {
+    final f = fight, all = f.foes;
+    _sinceWarned = math.min(9, _sinceWarned + dt);
+    _guards = f.hands.raised > 0.5 ? _guards + dt : 0;
+    if (_guards == 0) {
+      _warned = null;
+      return;
+    }
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (o.target != null || identical(o, _warned) || !_isBehindShield(o)) {
+        continue;
+      }
+      if (o.turn && o.striking < 0 && !o.begins) o.yields(f.eyes);
+      // A blow that is about to land as the shield goes up lands.
+      final lands = f.hands.covers(o.x - f.x, o.z - f.z) || o.landsIn < 0.15;
+      if (o.striking >= 0 && !lands) o.breaksOff(f.eyes);
+    }
+  }
+
+  /// Whether [o], behind the raised shield, may come now. It gives a sound first.
+  bool _mayComeBehind(Foe o) {
+    final all = fight.foes;
+    if (_guards < _behindFrom) return false;
+    for (var i = 0; i < all.length; i++) {
+      final p = all[i];
+      if (!p.alive || p.target != null || p.away > 4) continue;
+      if (!_isBehindShield(p)) return false;
+    }
+    if (!identical(_warned, o)) {
+      _warned = o;
+      _sinceWarned = 0;
+      fight.impact.says(o.values.pretend.voices, 1);
+    }
+    return _sinceWarned >= _warns;
+  }
+
   /// The player opened an enemy by a parry or a dodge and has a moment for it.
   /// Those on their way to a blow leave their turn.
   void rests() {
@@ -55,7 +113,11 @@ final class Director {
 
   /// Whether the player has [o] before the camera and near.
   bool isBefore(Foe o) =>
-      o.target == null && o.attacks && o.away < before && sees(o);
+      o.target == null &&
+      o.attacks &&
+      o.away < before &&
+      sees(o) &&
+      !_isBehindShield(o);
 
   /// Goes on by [dt] seconds.
   void update(double dt) {
@@ -66,6 +128,7 @@ final class Director {
     }
     _bump();
     if (fight.stage.isOver) return;
+    _guard(dt);
     // Nobody begins a blow at one who lies there.
     if (!fight.thrown.isSafe && _rest <= 0) {
       _give();
@@ -116,12 +179,14 @@ final class Director {
         if (!sees(o) && (hidden > 0 || _sinceHidden < k.behind)) continue;
         if (taken > 0 && f.eyes.sinceAttack < k.gap) continue;
       }
-      final worth = _worth(o, near: near);
+      // Those whom the shield covers come first.
+      final worth = _worth(o, near: near) - (_isBehindShield(o) ? 100 : 0);
       if (worth <= best) continue;
       best = worth;
       next = o;
     }
     if (next == null) return;
+    if (_isBehindShield(next) && !_mayComeBehind(next)) return;
     if (taken >= turns) {
       // One that is still on its way leaves its turn to the one before the
       // player.
@@ -145,9 +210,15 @@ final class Director {
       if (!sees(o)) {
         if (o.leap != null || _sinceHidden < fight.setting.behind) continue;
       }
-      if (next == null || o.waited > next.waited) next = o;
+      final behind = _isBehindShield(o);
+      final other = next != null && _isBehindShield(next);
+      if (next == null || !behind && other || o.waited > next.waited) {
+        if (behind && next != null && !other) continue;
+        next = o;
+      }
     }
     if (next == null) return;
+    if (_isBehindShield(next) && !_mayComeBehind(next)) return;
     if (!sees(next)) _sinceHidden = 0;
     next.takeTurn(v);
   }
@@ -229,13 +300,18 @@ final class Director {
     }
   }
 
-  void snapWrite(SnapWriter w) =>
-      w.doubles([_sinceHidden, _rest, ..._sinceAct]);
+  void snapWrite(SnapWriter w) => w
+    ..doubles([_sinceHidden, _rest, _guards, _sinceWarned, ..._sinceAct])
+    ..int_(_warned == null ? -1 : fight.foes.indexOf(_warned!));
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
     _sinceHidden = d[0];
     _rest = d[1];
-    _sinceAct.setRange(0, _sinceAct.length, d, 2);
+    _guards = d[2];
+    _sinceWarned = d[3];
+    _sinceAct.setRange(0, _sinceAct.length, d, 4);
+    final i = r.int_();
+    _warned = i < 0 ? null : fight.foes[i];
   }
 }
