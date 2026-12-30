@@ -30,7 +30,7 @@ steps:
 # The room between bodies. The middles of two grown ones are `apart` at least, and one who strikes comes on to `blow`. The
 # heads and the trunks keep `room` where their poses have them, for which two bodies stand up to `most` apart. An enemy goes
 # out of Jesse with up to `yields` m/s, and Jesse keeps the share `walks` of the speed against those in the way.
-bodies: {apart: 1.1, blow: 0.85, room: 0.03, most: 2, yields: 9, walks: 0.34}
+bodies: {apart: 1.1, blow: 0.85, room: 0.03, most: 2.5, yields: 9, walks: 0.34}
 
 # The sword. A swing at the share t of the cooldown does `least + (1 - least) t²` of its harm, and a whole one takes one
 # point of an enemy's health. The blade hits the bodies on its way.

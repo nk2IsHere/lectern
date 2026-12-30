@@ -21,7 +21,7 @@ final class BodiesValues {
     : apart = v.number('apart', 1.1),
       blow = v.number('blow', 1),
       room = v.number('room', 0.03),
-      most = v.number('most', 2),
+      most = v.number('most', 2.5),
       yields = v.number('yields', 9),
       walks = v.number('walks', 0.34) {
     v.check();
@@ -189,7 +189,7 @@ final class Bodies {
   void snapRead(SnapReader r) => _frame = r.int_();
 
   /// The distance from which on two are not near.
-  static const _far = 2.6;
+  static const _far = 2.8;
 
   /// The passes in a frame, as one who goes out of a body can come into the next.
   static const _passes = 3;
