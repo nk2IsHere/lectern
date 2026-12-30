@@ -13,7 +13,7 @@ extension _RealtimeGc on _PlayerAppState {
     // collection there delays both.
     busy: () => _busy || (widget.session.renderer?.awaitingRecord ?? false),
     othersBusy: _othersBusy,
-    frameMicros: _PlayerAppState._frameMicros(),
+    frameMicros: DisplayInterval.micros(),
     idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
     idleMaxBytes: (widget.gcIdle?.$2 ?? 0) << 20,
     onIdle: (ran, ms, budgetMs) {

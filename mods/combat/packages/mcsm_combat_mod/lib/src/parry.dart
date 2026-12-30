@@ -67,7 +67,7 @@ final class Parry {
 
   /// The seconds in which a blow is parried.
   double get window =>
-      fight.setting.parry + (fight.hands.hasShield ? 0 : values.bare);
+      fight.setting.parry + (fight.hands.hasShield ? 0.0 : values.bare);
 
   bool get isOpen => since < window;
 

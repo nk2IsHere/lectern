@@ -86,7 +86,7 @@ final class Sweep {
   bool passed(double dx, double dz) {
     if (dx * dx + dz * dz > values.reach * values.reach) return false;
     final at = wrapAngle(libm.atan2(dx, dz) - face) / values.angle;
-    return at.abs() <= 0.5 && at * (side == 0 ? 1 : side) + 0.5 <= head;
+    return at.abs() <= 0.5 && at * (side == 0 ? 1.0 : side) + 0.5 <= head;
   }
 
   void snapWrite(SnapWriter w) => w

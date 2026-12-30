@@ -246,7 +246,7 @@ final class FightCamera {
       if (!o.alive || o.striking < 0 || o.target != null) continue;
       final d = depth(o.x, o.y, o.z);
       // One at the side of the lens is not in the frame.
-      if (d > 0.6) out = math.min(out, d);
+      if (d > 0.6 && d < out) out = d;
     }
     return out;
   }

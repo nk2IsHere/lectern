@@ -269,6 +269,7 @@ final class FollowCamera {
   /// of it as keeps the head in the frame. It comes after a step in the time
   /// [after] in place of the usual one, and goes [back] at once. With [keeps] it
   /// stays at the side of the view.
+  @pragma('vm:prefer-inline')
   void update(
     double dt,
     double px,
@@ -282,8 +283,38 @@ final class FollowCamera {
     double? after,
     double back = 0,
     bool keeps = false,
-  }) {
-    final v = values, time = after ?? v.follow;
+  }) => _update(
+    dt,
+    px,
+    py,
+    pz,
+    distance,
+    height,
+    aside,
+    room,
+    over,
+    after ?? values.follow,
+    back,
+    keeps,
+  );
+
+  /// [update] with fixed parameters, as numbers in a call with optional ones are
+  /// boxed.
+  void _update(
+    double dt,
+    double px,
+    double py,
+    double pz,
+    double distance,
+    double height,
+    double aside,
+    CameraRoom room,
+    double over,
+    double time,
+    double back,
+    bool keeps,
+  ) {
+    final v = values;
     _x.to(px, time, dt);
     _y.to(py, math.min(time, v.follow) * 2, dt);
     _z.to(pz, time, dt);
@@ -397,7 +428,7 @@ final class FollowCamera {
       _bad[way] = 9;
       return;
     }
-    var bad = 0.18 * up.abs() + (_isWide(way) ? 0.2 : 0);
+    var bad = 0.18 * up.abs() + (_isWide(way) ? 0.2 : 0.0);
     if (_sideOf(way) != _own) bad += 0.25;
     var qy = ey;
     if (up > 0) {
@@ -519,7 +550,7 @@ final class FollowCamera {
     _wants += dt;
     // A wall lets it go soon. For a veil and the way back it has time.
     final hurry = gain > 0.5 && _rooms[_way] < 0.9 * _distance.value;
-    if (_wants < (hurry ? 0.06 : 0.7) || _since < (hurry ? 0.5 : 2)) return;
+    if (_wants < (hurry ? 0.06 : 0.7) || _since < (hurry ? 0.5 : 2.0)) return;
     _way = best;
     _pace = hurry ? _around : _slow;
     _wants = _since = 0;
@@ -641,12 +672,11 @@ final class FollowCamera {
   /// Goes up where the camera is too near to the head.
   void _rise(double px, double ey, double pz, CameraRoom room, double dt) {
     final n = values.near, dx = x - px, dz = z - pz, high = y - ey;
-    final need = math.sqrt(math.max(0, n * n - dx * dx - dz * dz)) - high;
+    final need = math.sqrt(math.max(0.0, n * n - dx * dx - dz * dz)) - high;
     // It begins softly.
     const soft = 0.4;
-    final by = need > soft
-        ? need
-        : math.pow(math.max(0.0, need + soft), 2) / 4 / soft;
+    final part = math.max(0.0, need + soft);
+    final by = need > soft ? need : part * part / 4 / soft;
     final to = by > 0.01 ? by * room.free(px, y, pz, px, y + by, pz) : 0.0;
     dt < 0
         ? _over.set(to)

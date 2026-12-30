@@ -119,12 +119,12 @@ final class Leap {
     final k = values, from = libm.atan2(o.x - v.x, o.z - v.z);
     final off = wrapAngle(from - v.view);
     // Beside the middle, where the body of the player does not hide it.
-    final to = clampDouble(off.abs(), 0.2, 0.6) * (off < 0 ? -1 : 1);
+    final to = clampDouble(off.abs(), 0.2, 0.6) * (off < 0 ? -1.0 : 1.0);
     final r = (k.from + k.to) / 2;
     final dx = v.x + libm.sin(v.view + to) * r - o.x;
     final dz = v.z + libm.cos(v.view + to) * r - o.z;
     final d = math.sqrt(dx * dx + dz * dz);
-    final speed = walk * math.min(1, d / 0.4);
+    final speed = walk * math.min(1.0, d / 0.4);
     vx = d < 0.1 ? 0 : dx / d * speed;
     vz = d < 0.1 ? 0 : dz / d * speed;
     final there = o.away > k.from && o.away < k.to && off.abs() < 0.7;

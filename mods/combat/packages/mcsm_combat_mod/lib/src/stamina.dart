@@ -35,7 +35,7 @@ final class Stamina {
   /// Takes [points] without a pause of what comes back, as for an answer to a
   /// blow.
   void take(double points) {
-    left = math.max(0, left - points);
+    left = math.max(0.0, left - points);
     if (left <= 0) tired = true;
   }
 
@@ -51,8 +51,8 @@ final class Stamina {
     if (runs) take(values.sprint * dt);
     _since += dt;
     final whole = clampDouble(_since - values.wait, 0, dt);
-    final back = whole + (_light ? values.slow * (dt - whole) : 0);
-    final speed = values.back * (runs ? values.run : 1);
+    final back = whole + (_light ? values.slow * (dt - whole) : 0.0);
+    final speed = values.back * (runs ? values.run : 1.0);
     left = math.min(values.most, left + speed * back);
     if (left >= values.again) tired = false;
   }
