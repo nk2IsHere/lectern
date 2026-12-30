@@ -265,7 +265,8 @@ final class Foe {
   /// Whether it can have the turn now, after the last one of its manner.
   bool mayBegin(FoeView v) {
     final since = values.isFar ? v.sinceShot : v.sinceAttack;
-    return since >= values.gap * v.pause * (eager ? 0.5 : 1.0);
+    return since >= values.gap * v.pause * (eager ? 0.5 : 1.0) &&
+        (!values.isFar || v.isOpen(this));
   }
 
   void takeTurn(FoeView v) {
@@ -509,7 +510,7 @@ final class Foe {
         toward(l.vx, l.vz, 1);
         if (there) asks(v);
         if (l.givesUp) _loseTurn(1, v);
-      } else if (away <= k.begin) {
+      } else if (away <= k.begin && v.isOpen(this)) {
         asks(v);
       } else {
         _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1.0));

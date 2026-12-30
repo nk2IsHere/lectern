@@ -10,6 +10,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show rootOf, sizeOf, wrapAngle;
 import 'pretend.dart';
+import 'siege.dart';
 import 'target.dart';
 import 'values_fight.dart';
 
@@ -88,8 +89,13 @@ final class Director {
     Foe? coming;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
-      if (!o.alive || !o.turn || o.target != null) continue;
-      if (o.values.alone) continue;
+      if (!o.alive || !o.turn) continue;
+      // Who breaks a block of the player is an attacker too.
+      if (o.target is Breach) {
+        taken++;
+        others++;
+      }
+      if (o.target != null || o.values.alone) continue;
       taken++;
       if (!sees(o)) hidden++;
       if (isBefore(o)) continue;

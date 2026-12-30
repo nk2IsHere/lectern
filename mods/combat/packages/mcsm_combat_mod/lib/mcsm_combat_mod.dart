@@ -58,6 +58,7 @@ export 'src/push.dart';
 export 'src/reach.dart';
 export 'src/shooter.dart';
 export 'src/shown.dart';
+export 'src/siege.dart';
 export 'src/space_ground.dart';
 export 'src/stage.dart';
 export 'src/stamina.dart';

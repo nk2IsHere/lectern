@@ -30,6 +30,7 @@
     mesh: obj_blockCobblestoneA.d3dmesh
     icon: ui_icon_cobblestone
     places: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
+    struck: [{any: ["event:/Common/Com SFX/Telltale custom SFX/Imp_axe_stone_1", "event:/Common/Com SFX/Telltale custom SFX/Imp_axe_stone_2", "event:/Common/Com SFX/Telltale custom SFX/Imp_axe_stone_3"], volume: 0.7}]
     breaks: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}

@@ -41,6 +41,15 @@ final class FoeView {
   /// The way along which the camera looks.
   double view = 0;
 
+  /// How much wider than a body that one is.
+  double wide = 0;
+
+  /// Whether blocks of the player are there, and whether nothing of them is
+  /// between [o] and that one.
+  bool built = false;
+  bool isOpen(Foe o) =>
+      !built || ground.flight(o.x, o.y + 1.1, o.z, x, y + 1.1, z) >= 1;
+
   /// The enemy at which that one swings now, or null.
   Foe? busyWith;
 
@@ -77,6 +86,9 @@ abstract class Target {
   /// The fight as the enemies of this one see it. The target keeps its place and
   /// its look there.
   final FoeView view;
+
+  /// Whether enemies can fight this one at all now.
+  bool get isThere => true;
 
   /// Whether one of them may begin a blow now, and the least seconds between two.
   bool get mayBeHit;

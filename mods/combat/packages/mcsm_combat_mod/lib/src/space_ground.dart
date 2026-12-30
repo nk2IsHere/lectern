@@ -204,7 +204,7 @@ final class SpaceGround implements Ground {
     }
     final f = blocks.floors, p = f.at(ax, y, az, up: 1.1);
     if (p < 0 || f.marks[p] & _only != _only) return double.infinity;
-    if (_ways.goal >= 0 && _ways.field[p] >= SpaceWays.far) {
+    if (!isShut && _ways.goal >= 0 && _ways.field[p] >= SpaceWays.far) {
       return double.infinity;
     }
     final c = f.columns[p];
@@ -325,6 +325,17 @@ final class SpaceGround implements Ground {
       ..[1] = _hit.y
       ..[2] = _hit.z;
     return true;
+  }
+
+  /// Whether blocks shut the player off, so that no way leads to him from where
+  /// the enemies are.
+  bool isShut = false;
+
+  /// Whether a way leads from [x], [y], [z] to the place of [lead], as far as one
+  /// knows.
+  bool leads(double x, double y, double z) {
+    final p = blocks.floors.at(x, y, z);
+    return p < 0 || _ways.goal < 0 || _ways.field[p] < SpaceWays.far;
   }
 
   /// Whether the fight goes on at [x], [y], [z], as the ground there is in its

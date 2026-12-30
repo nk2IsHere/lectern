@@ -6,15 +6,21 @@ import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'feet.dart';
 import 'fight.dart';
 import 'float_key.dart';
 import 'gait.dart' show rootOf;
 import 'impact.dart' show SoundPick;
 import 'shown.dart';
+import 'siege.dart';
 import 'space_ground.dart';
 import 'values.dart';
 
 final _size = symbolOfLua('Render Global Scale');
+final _colour = symbolOfLua('Render Diffuse Color');
+
+/// The way along the texture of the cracks, whose stages lie in 16 rows.
+final _stage = symbolOfLua('fx_mcBlockBreak - Move V');
 
 /// The values of building.
 final class BlockValues {
@@ -23,14 +29,20 @@ final class BlockValues {
       icon = v.text('icon'),
       count = v.number('count', 0).toInt(),
       most = v.number('most', 12).toInt(),
-      every = v.number('every', 0.2),
       ahead = v.number('ahead', 1.7),
       reach = v.number('reach', 3),
       high = v.number('high', 2).toInt(),
       wide = v.number('wide', 2).toInt(),
       early = v.number('early', 0.4),
-      pops = v.number('pops', 0.14) {
+      pops = v.number('pops', 0.14),
+      holds = v.number('holds', 4),
+      crack = v.text('crack'),
+      stages = v.numbers('stages', const [2, 5, 8]),
+      every = v.number('every', 0.2),
+      breakers = v.number('breakers', 3).toInt(),
+      rest = v.number('rest', 0.9) {
     places = SoundPick.list(v, 'places');
+    struck = SoundPick.list(v, 'struck');
     breaks = SoundPick.list(v, 'breaks');
     v.check();
   }
@@ -59,7 +71,18 @@ final class BlockValues {
 
   /// The seconds in which a new block comes to its size.
   final double pops;
-  late final List<SoundPick> places, breaks;
+
+  /// The blows of an enemy that a block takes, the mesh of the cracks and the
+  /// stage of its texture after each blow but the last.
+  final double holds;
+  final String crack;
+  final List<double> stages;
+
+  /// The most enemies who break blocks at once, and the least seconds between two
+  /// blows of one of them.
+  final int breakers;
+  final double rest;
+  late final List<SoundPick> places, struck, breaks;
 }
 
 /// A block that is there.
@@ -67,11 +90,19 @@ final class Block {
   Block(this.bx, this.by, this.bz, this.agent);
 
   /// Its place in the blocks of the space, and what the frame shows of it.
-  final int bx, by, bz;
+  final int bx, bz;
+  int by;
   final GameAgent agent;
 
   /// The seconds since it came.
   double age = 0;
+
+  /// The blows that it took, and what shows its cracks.
+  double hits = 0;
+  GameAgent? crack;
+
+  /// How far it still has to fall, and how fast it does.
+  double drop = 0, _speed = 0;
 }
 
 /// The blocks of [fight].
@@ -79,7 +110,7 @@ final class Block {
 /// A press puts one block before the player or, in a jump, under the feet. The
 /// held key goes on with a wall across the look: first up, then to the sides.
 final class Blocks {
-  Blocks(this.fight) : left = fight.values.blocks.count;
+  Blocks(this.fight) : left = fight.values.blocks.count, siege = Siege(fight);
   final Fight fight;
   BlockValues get values => fight.values.blocks;
 
@@ -90,6 +121,9 @@ final class Blocks {
   /// The agents that no block has.
   final _agents = <GameAgent>[];
 
+  /// The cracks that no block has.
+  final _cracks = <GameAgent>[];
+
   /// The seconds until the held key puts the next one, and those since a press
   /// in a jump, or -1.
   double _wait = 0, _press = -1;
@@ -98,6 +132,12 @@ final class Blocks {
   /// while the key is held.
   int tx = 0, ty = 0, tz = 0;
   bool aims = false;
+
+  /// The blocks that enemies struck since the last frame.
+  final struck = <Block>[];
+
+  /// The enemies who break them.
+  final Siege siege;
 
   /// What is there before the ground of a restored fight is.
   List<int> _put = const [];
@@ -113,17 +153,27 @@ final class Blocks {
   // alloc-cold: once per fight
   /// The names and the meshes of what the scripts have to make.
   static List<(String, String)> things(BlockValues v) => [
-    if (v.mesh.isNotEmpty && v.count > 0)
+    if (v.mesh.isNotEmpty && v.count > 0) ...[
       for (var i = 0; i < v.most; i++) ('block', v.mesh),
+      if (v.crack.isNotEmpty)
+        for (var i = 0; i < v.breakers + 1; i++) ('crack', v.crack),
+    ],
   ];
 
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
   bool take(GameSession s, String name, GameAgent a) {
-    if (name != 'block') return false;
+    if (name != 'block' && name != 'crack') return false;
     lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
     show(s, a, false);
-    _agents.add(a);
+    if (name == 'block') {
+      _agents.add(a);
+      return true;
+    }
+    s.runtime.agentTransientSet(a.name, entry: a.data)
+      ..setLocal(_colour, 'Color', const [0.03, 0.02, 0.01, 1.0])
+      ..setLocal(_size, 'float', 0.98);
+    _cracks.add(a);
     return true;
   }
 
@@ -137,8 +187,13 @@ final class Blocks {
 
   /// Goes on by [dt] seconds with the keys of the player.
   void update(GameSession s, double dt) {
+    for (var i = 0; i < struck.length; i++) {
+      strikes(s, struck[i]);
+    }
+    struck.clear();
     for (var i = 0; i < all.length; i++) {
       final b = all[i];
+      if (b.drop > 0) _drops(b, dt);
       if (b.age >= values.pops) continue;
       b.age += dt;
       _pop(s, b);
@@ -171,21 +226,31 @@ final class Blocks {
     _wait = values.every;
     if (_agents.isEmpty || !space!.put(tx, ty, tz)) return;
     left--;
+    // alloc: once per block
     final b = Block(tx, ty, tz, _agents.removeLast()), g = space!;
     all.add(b);
-    b.agent.placeWorld(
-      g.xOf(tx) + 0.5,
-      g.yOf(ty) + 0.5,
-      g.zOf(tz) + 0.5,
-      0,
-      0,
-      0,
-      1,
-    );
+    _stand(b, g);
     show(s, b.agent, true);
     _pop(s, b);
     fight.impact.says(values.places, 1);
     fight.did.add('build');
+  }
+
+  /// Shows the block [b] at its place in the space [g].
+  void _stand(Block b, SpaceBlocks g) {
+    final x = g.xOf(b.bx) + 0.5, y = g.yOf(b.by) + 0.5 + b.drop;
+    final z = g.zOf(b.bz) + 0.5;
+    b.agent.placeWorld(x, y, z, 0, 0, 0, 1);
+    b.crack?.placeWorld(x, y, z, 0, 0, 0, 1);
+  }
+
+  /// Goes on with the fall of [b]. A body on it falls by itself.
+  void _drops(Block b, double dt) {
+    b
+      .._speed += Feet.gravity * dt
+      ..drop = math.max(0.0, b.drop - b._speed * dt);
+    if (b.drop == 0) b._speed = 0;
+    if (space case final g?) _stand(b, g);
   }
 
   /// A new block is a little larger for a moment before it has its size.
@@ -329,14 +394,84 @@ final class Blocks {
       ? p - low - 1
       : 0;
 
+  /// The block at the place [x], [y], [z], or null.
+  Block? blockAt(double x, double y, double z) {
+    final g = space;
+    if (g == null) return null;
+    final bx = g.blockX(x), by = g.blockY(y), bz = g.blockZ(z);
+    for (var i = 0; i < all.length; i++) {
+      final b = all[i];
+      if (b.bx == bx && b.by == by && b.bz == bz) return b;
+    }
+    return null;
+  }
+
+  /// The block on the way from [ax], [ay], [az] to [bx], [by], [bz], or null when
+  /// none is there or the scene itself is before it.
+  Block? between(
+    double ax,
+    double ay,
+    double az,
+    double bx,
+    double by,
+    double bz,
+  ) {
+    final g = space;
+    if (g == null || all.isEmpty) return null;
+    if (!g.grid.ray(ax, ay, az, bx, by, bz, _hit, mask: SpaceKind.body)) {
+      return null;
+    }
+    return blockAt(
+      _hit.x - _hit.nx * 0.05,
+      _hit.y - _hit.ny * 0.05,
+      _hit.z - _hit.nz * 0.05,
+    );
+  }
+
   // alloc-cold: some times in a fight
-  /// Breaks the block [b].
+  /// An enemy strikes the block [b]. Its cracks grow until it breaks.
+  void strikes(GameSession s, Block b) {
+    if (!all.contains(b)) return;
+    b.hits++;
+    if (b.hits >= values.holds) return breaks(s, b);
+    fight.impact.says(values.struck, 1);
+    if (b.crack == null && _cracks.isNotEmpty) {
+      b.crack = _cracks.removeLast();
+      show(s, b.crack!, true);
+    }
+    final a = b.crack;
+    if (a == null) return;
+    final n = math.min(b.hits.toInt(), values.stages.length) - 1;
+    setFloat(s, a, _stage, values.stages[n] / 16);
+    if (space case final g?) _stand(b, g);
+  }
+
+  // alloc-cold: some times in a fight
+  /// Breaks the block [b]. Those on it come down.
   void breaks(GameSession s, Block b) {
     if (!all.remove(b)) return;
-    space?.take(b.bx, b.by, b.bz);
+    final g = space;
+    g?.take(b.bx, b.by, b.bz);
     show(s, b.agent, false);
     _agents.add(b.agent);
+    if (b.crack case final a?) {
+      show(s, a, false);
+      _cracks.add(a);
+    }
     fight.impact.says(values.breaks, 1);
+    if (g == null) return;
+    for (var y = b.by + 1; ; y++) {
+      final i = all.indexWhere(
+        (o) => o.bx == b.bx && o.bz == b.bz && o.by == y,
+      );
+      if (i < 0) return;
+      g
+        ..take(b.bx, y, b.bz)
+        ..put(b.bx, y - 1, b.bz);
+      all[i]
+        ..by = y - 1
+        ..drop += 1;
+    }
   }
 
   // alloc-cold: once per snapshot
@@ -345,14 +480,18 @@ final class Blocks {
       ..int_(left)
       ..doubles([_wait, _press])
       ..list(_agents, w.ref)
+      ..list(_cracks, w.ref)
       ..list(all, (b) {
         w
           ..int_(b.bx)
           ..int_(b.by)
           ..int_(b.bz)
           ..ref(b.agent)
-          ..f64(b.age);
+          ..ref(b.crack)
+          ..doubles([b.age, b.hits, b.drop, b._speed]);
       });
+    w.list(struck, (b) => w.int_(all.indexOf(b)));
+    siege.snapWrite(w);
   }
 
   // alloc-cold: once per restore
@@ -363,10 +502,20 @@ final class Blocks {
     _press = d[1];
     r
       ..listInto(_agents, r.ref<GameAgent>)
+      ..listInto(_cracks, r.ref<GameAgent>)
       ..listInto(all, () {
         final x = r.int_(), y = r.int_(), z = r.int_();
-        return Block(x, y, z, r.ref<GameAgent>())..age = r.f64();
+        final b = Block(x, y, z, r.ref<GameAgent>())
+          ..crack = r.ref<GameAgent?>();
+        final d = r.doubles();
+        return b
+          ..age = d[0]
+          ..hits = d[1]
+          ..drop = d[2]
+          .._speed = d[3];
       });
+    r.listInto(struck, () => all[r.int_()]);
+    siege.snapRead(r);
     _put = [
       for (final b in all) ...[b.bx, b.by, b.bz],
     ];

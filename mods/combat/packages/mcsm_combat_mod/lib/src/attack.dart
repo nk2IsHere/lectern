@@ -343,6 +343,13 @@ final class Attack {
         a.fromPlayer > values.sweep.reach;
   }
 
+  /// Whether a block of the player is between the player and [o].
+  bool _isShut(Foe o) {
+    final f = fight;
+    return f.blocks.all.isNotEmpty &&
+        f.blocks.between(f.x, f.y + 1.2, f.z, o.x, o.y + 1, o.z) != null;
+  }
+
   /// Hits the enemies that the blade reached since the last frame, in the order
   /// in which it got to them.
   void _reach() {
@@ -374,7 +381,7 @@ final class Attack {
       while (blade.next()) {
         for (var i = 0; i < f.foes.length; i++) {
           final o = f.foes[i], k = o.values;
-          if (!_may(o)) continue;
+          if (!_may(o) || _isShut(o)) continue;
           if (blade.touches(o.x, o.y, o.z, k.body + values.wide, k.height)) {
             _hit(o);
           }
@@ -386,7 +393,9 @@ final class Attack {
     if (done < 0 || !_wide || !sweep.goes(done, blade.turned)) return;
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
-      if (_may(o) && sweep.passed(o.x - f.x, o.z - f.z)) _hit(o);
+      if (_may(o) && sweep.passed(o.x - f.x, o.z - f.z) && !_isShut(o)) {
+        _hit(o);
+      }
     }
   }
 
