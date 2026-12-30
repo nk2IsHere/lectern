@@ -2,9 +2,9 @@
 // It runs on a sample and on copies of the edits in the data folder.
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_vibrant_mod_screens/mcsm_vibrant_mod_screens.dart';
+import 'package:test/test.dart';
+import 'package:vibrant_program/vibrant.dart';
 
 const _sample = '''
 # The values that the editor of the look changed, over the ones of the files

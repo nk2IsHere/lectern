@@ -20,6 +20,10 @@ const pageInputCall = 7;
 
 /// Gives the folders of the mod and asks what the part does. It comes first.
 const aboutCall = 8;
+const toolCall = 9;
+const toolInputCall = 10;
+const toolClosedCall = 11;
+const wokenCall = 12;
 
 // The input of a step, as 64-bit floats.
 const frameRenderer = 0;

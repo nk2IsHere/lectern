@@ -13,3 +13,4 @@ export 'src/player.dart' show PageInput, Player;
 export 'src/player_host.dart';
 export 'src/protocol.dart' show modApi, playerPart;
 export 'src/rows.dart' show ButtonRow, ChoiceRow, SettingRow, SliderRow;
+export 'src/tool.dart' hide ToolPart, ToolSend;

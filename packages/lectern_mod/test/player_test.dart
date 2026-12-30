@@ -109,6 +109,14 @@ final class _Mod extends Player {
 final class _Lectern implements PlayerOrders {
   @override
   void ended(String reason) => ends.add(reason);
+  @override
+  void toolChanged() {}
+  @override
+  void copyText(String text) {}
+  @override
+  void refreshLook() {}
+  @override
+  void wakeAfter(Duration delay) {}
 
   final ends = <String>[];
 

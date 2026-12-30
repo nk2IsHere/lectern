@@ -1,7 +1,7 @@
 part of 'realtime_mode.dart';
 
 // The dock on the right of the game with its handle. It holds the F1 panel or
-// the tool of a build-time mod.
+// the tools of mods.
 extension _PanelDock on _PlayerAppState {
   /// Whether something stands beside the game.
   bool get _docked => _panel || _tool.view != null;
@@ -32,8 +32,8 @@ extension _PanelDock on _PlayerAppState {
   }
 }
 
-/// The tool of a build-time mod beside the game, such as the look's editor,
-/// and the game as the tool sees it.
+/// The tools of mods beside the game, such as the look's editor,
+/// and the game as they see it.
 class _LookTool implements UiToolHost, UiOptions, JumpHost {
   _LookTool(this._app);
   final _PlayerAppState _app;
@@ -41,6 +41,13 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
   /// The open tool. It stays the same widget, so that the frames of the game
   /// do not build it again.
   Widget? view;
+
+  /// The layer of [view], for the shots of an unattended run.
+  final layer = GlobalKey();
+
+  /// The number of the tool that a run opens by itself, counted from 1
+  /// (`MCSM_TOOL`), or null.
+  int? _asked = int.tryParse(Platform.environment['MCSM_TOOL'] ?? '');
 
   @override
   final ValueNotifier<String?> scene = ValueNotifier(null);
@@ -60,7 +67,7 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
     lookEntry.value = session.renderer?.lookEntry;
     final agent = session.view.shownCamera?.agent;
     if (camera == null || agent == null) return;
-    if (LookJumps.reopens) _reopen();
+    if (LookJumps.reopens || _asked != null) _reopen();
     // The view's camera is mirrored in z.
     final p = camera.position, f = camera.forward;
     final cut = _cut.nextAt(agent, p.x, p.y, -p.z, f.x, f.y, -f.z);
@@ -177,15 +184,21 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
     if (view != null) return close();
     scene.value = _shown(_session);
     held.value = _app.widget.debug.paused;
-    final tool = UiSettingsExtensions.toolOf(this);
-    if (tool == null) {
+    final tools = UiSettingsExtensions.toolsOf(this);
+    if (tools.isEmpty) {
       _app.widget.log?.call('look editor: no mod of this game has one');
       return;
     }
     _app
       .._panelSet(() {
         _app._panel = false;
-        view = RepaintBoundary(child: tool);
+        view = RepaintBoundary(
+          key: layer,
+          child: tools.length == 1
+              ? tools.single.view
+              : ToolTabs(tools, at: (_asked ?? 1) - 1),
+        );
+        _asked = null;
       })
       .._letGo();
   }

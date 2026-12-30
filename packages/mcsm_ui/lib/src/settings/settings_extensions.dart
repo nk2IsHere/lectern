@@ -99,6 +99,9 @@ abstract class UiSettingsExtension {
   /// null for a mod without one.
   Widget? tool(UiToolHost host) => null;
 
+  /// The name of that tool beside others.
+  String get toolTitle => '';
+
   /// Takes the player's render options at the start of the player and after
   /// each change.
   void optionsChanged(Map<String, String> prefs) {}
@@ -136,13 +139,11 @@ abstract final class UiSettingsExtensions {
     return null;
   }
 
-  /// Returns the tool of the first extension that has one, or null.
-  static Widget? toolOf(UiToolHost host) {
-    for (final e in _all) {
-      if (e.tool(host) case final w?) return w;
-    }
-    return null;
-  }
+  /// Returns the tools of all extensions.
+  static List<UiTool> toolsOf(UiToolHost host) => [
+    for (final e in _all)
+      if (e.tool(host) case final view?) (title: e.toolTitle, view: view),
+  ];
 
   /// Gives every extension the player's render options [prefs].
   static void optionsChanged(Map<String, String> prefs) {
@@ -158,6 +159,9 @@ abstract final class UiSettingsExtensions {
     _prefs = null;
   }
 }
+
+/// A tool beside the running game with its name.
+typedef UiTool = ({String title, Widget view});
 
 /// The start of the shot on the screen, the camera's agent with its place and
 /// the direction in which it looked at the last cut, `x y z` each in the game's
