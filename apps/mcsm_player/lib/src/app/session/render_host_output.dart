@@ -22,12 +22,12 @@ final class _Output {
     };
     // S1's back buffer holds display values, S2's linear light.
     _displayValues = kind == PlanKind.ttEffects;
-    FrameOutputs.output?.addListener(_changed);
+    FrameOutputs.changes.addListener(_changed);
     if (!identical(prefsOf(prefs), prefs)) _host.setPrefs(prefs);
   }
 
   void close() {
-    FrameOutputs.output?.removeListener(_changed);
+    FrameOutputs.changes.removeListener(_changed);
     _state?.close();
     _state = null;
   }

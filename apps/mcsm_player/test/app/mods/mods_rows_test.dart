@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lectern_mod/look.dart' show Look, ModFolders, SceneFrame;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/mods/mods_rows.dart';
 import 'package:mcsm_player/src/app/mods/play_mods.dart';
+import 'package:mcsm_player/src/app/mods/programs/mod_programs.dart';
+import 'package:mcsm_player/src/app/mods/programs/running_mods.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
@@ -36,6 +39,11 @@ final class _Main extends ModsView {
   Map<String, String> leftOut(PlayerMod m) => left;
 }
 
+final class _Look extends Look {
+  @override
+  void compose(SceneFrame frame) {}
+}
+
 /// The rows of the Mods page in the main menu and in play.
 void main() {
   test('a save shows two of its mods and the number of the others', () {
@@ -58,6 +66,26 @@ void main() {
   );
   T row<T extends UiSetting>(UiSettingsTab t, String id) =>
       t.rows.firstWhere((r) => r.id == id) as T;
+
+  test('a mod with a look and no settings says that it changes the look', () {
+    f.three();
+    final v = _Main();
+    const text = 'Changes the look of the whole game while it is on.';
+    String about() =>
+        row<UiSettingCheck>(modsTab(v), modRowId('play_clock')).description;
+    expect(about(), isNot(contains(text)));
+    addTearDown(ModPrograms.running.clear);
+    ModPrograms.running['play_clock'] = RunningMod.inside(
+      'play_clock',
+      const ModFolders(own: '', data: '', cache: ''),
+      look: _Look.new,
+    );
+    expect(about(), contains(text));
+    expect(
+      row<UiSettingCheck>(modsTab(v), modRowId('longer_choices')).description,
+      isNot(contains(text)),
+    );
+  });
 
   test('the list and the states', () {
     final v = _Main();

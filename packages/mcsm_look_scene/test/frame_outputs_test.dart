@@ -9,8 +9,14 @@ void main() {
 
   test('the last active output draws, and one that goes gives way', () {
     expect(FrameOutputs.output, isNull);
+    // A renderer that opens before the first mod hears of it.
+    var heard = 0;
+    void hear() => heard++;
+    FrameOutputs.changes.addListener(hear);
+    addTearDown(() => FrameOutputs.changes.removeListener(hear));
     final low = _Output('low'), high = _Output('high');
     FrameOutputs.register(low);
+    expect(heard, 1);
     final joined = FrameOutputs.output!;
     var changes = 0;
     joined.addListener(() => changes++);

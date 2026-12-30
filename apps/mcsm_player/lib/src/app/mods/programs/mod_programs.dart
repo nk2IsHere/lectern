@@ -125,10 +125,20 @@ abstract final class ModPrograms {
     if (Directory('$folder/shaders').existsSync()) {
       FramePrograms.modFolders[id] = '$folder/shaders';
     }
-    final mod = RunningMod(id, program.handle, foldersOf(id, folder));
+    final mod = _mod(id, program, foldersOf(id, folder));
     if (mod.hasPlayer) await _join(mod, program.handle, log);
     return mod;
   }
+
+  // Nobody waits for a frame of a run that draws into files, whose looks may do
+  // slow work at once.
+  static RunningMod _mod(String id, Program program, ModFolders folders) =>
+      RunningMod(
+        id,
+        program.handle,
+        folders,
+        lookLimit: FrameOutputs.offscreen ? 0 : 250,
+      );
 
   static Future<Program> _run(
     String id,
@@ -159,9 +169,9 @@ abstract final class ModPrograms {
       if (Directory('${m.dir}/shaders').existsSync()) {
         await FramePrograms.addMod(m.id, '${m.dir}/shaders');
       }
-      final mod = RunningMod(
+      final mod = _mod(
         m.id,
-        program.handle,
+        program,
         ModFolders(
           own: m.dir,
           data: '${PlayerMods.root}/${PlayerMods.dataFolder}/${m.id}',
