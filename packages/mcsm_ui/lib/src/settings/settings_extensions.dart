@@ -59,6 +59,10 @@ abstract class UiToolHost {
   /// The shot of that scene on the screen, or null before the first one.
   ValueListenable<UiShot?> get shot;
 
+  /// The entry of the look's files whose values the frame has, such as a case
+  /// of its scene, or null for those of the scene itself.
+  ValueListenable<String?> get lookEntry;
+
   /// Whether the scenes of this game hold display values and baked light.
   bool get displayValues;
 

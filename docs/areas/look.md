@@ -916,8 +916,10 @@ those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus dar
 comes. With `within: [x0, z0, x1, z1]` a case holds while the camera stands on that ground, as in a scene with a room
 and a yard. The look tests both at each cut, so that no shot changes its light. With `fight: true` a case holds while a
 fight of the mod Free Combat runs, which the property `Free Combat` of the camera's agent tells. There the player turns
-the camera to places that no shot of the game shows. A shot with an entry of its own wins. The editor shows a case as the shot on the screen. A case with `like` has the mood and the values of another scene. The
-previews of the next episode show several places in one scene, each a group of agents, and
+the camera to places that no shot of the game shows. A shot with an entry of its own wins. The editor shows a case as
+the shot on the screen. The look runs in the build isolate, thus the frame's plan carries the entry that the look used
+(`FrameLookPasses.entry`, `BuiltPlan.lookEntry`) to the window's isolate. A case with `like` has the mood and the
+values of another scene. The previews of the next episode show several places in one scene, each a group of agents, and
 `adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}` gives each its own light.
 
 Some scenes come back later in the story. Ep205 plays its last chapters in the town and in the office of the Admin's

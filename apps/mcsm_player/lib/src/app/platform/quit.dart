@@ -23,15 +23,18 @@ Never quitPlayer(int code) {
   exit(code);
 }
 
-/// Runs [last] and ends the player when its window closes on Linux, whose
-/// runner asks for it here instead of destroying the window.
+/// Runs [last] when the player is to end on Linux and macOS, whose runners ask
+/// for it here. On Linux the window closes and the player ends here. On macOS
+/// the system asks the player to quit, as for a closed window, Cmd+Q or a
+/// logout, and the runner ends it after the answer.
 void onWindowClosed(void Function() last) {
-  if (!Platform.isLinux) return;
+  if (!Platform.isLinux && !Platform.isMacOS) return;
   const MethodChannel('mcsm/quit').setMethodCallHandler((_) async {
     try {
       last();
     } finally {
-      quitPlayer(0);
+      if (Platform.isLinux) quitPlayer(0);
     }
+    return null;
   });
 }

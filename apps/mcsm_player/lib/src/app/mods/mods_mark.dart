@@ -2,7 +2,6 @@
 // from before the session opens until it ends. A mark that the start of
 // Lectern finds means that Lectern ended during such a session.
 import 'dart:io';
-import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -29,12 +28,17 @@ abstract final class ModsMark {
   /// Reads the mark that the last run left. From then on a quit of the
   /// program, such as a closed window, deletes the mark of this run and
   /// keeps the values of the player scripts.
+  ///
+  /// Lectern then ends its process itself, here on Windows and in the runner on
+  /// macOS. The other answer to the request would shut the engine and Dart
+  /// down, and Dart waits without end for the parts of the mods that are
+  /// programs of their own.
   static void start() {
     _left = _file?.existsSync() ?? false;
     _quit ??= AppLifecycleListener(
       onExitRequested: () async {
         _end();
-        return AppExitResponse.exit;
+        quitPlayer(0);
       },
     );
     onWindowClosed(_end);

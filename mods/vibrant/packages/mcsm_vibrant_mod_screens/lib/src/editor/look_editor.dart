@@ -85,7 +85,7 @@ class _LookEditorState extends State<LookEditor> {
   Widget build(BuildContext context) => Material(
     color: const Color(0xF0181A1F),
     child: ListenableBuilder(
-      listenable: Listenable.merge([_host.scene, _host.shot]),
+      listenable: Listenable.merge([_host.scene, _host.shot, _host.lookEntry]),
       builder: (context, _) => _panel(context, _host.scene.value),
     ),
   );
@@ -145,10 +145,10 @@ class _LookEditorState extends State<LookEditor> {
     _shot = s == null
         ? null
         : LookShots.find(shots, s.camera, [...s.at, ...s.toward]);
-    // A case of the scene stands where the shot has no entry.
-    if (LookShots.shown case final on?
-        when _shot == null &&
-            LookShots.sceneOf(on).toLowerCase() == scene.toLowerCase()) {
+    // A case of the scene stands where the shot has no entry. The frame can
+    // still have the entry of a shot that the person has just removed.
+    final on = _host.lookEntry.value;
+    if (_shot == null && LookLayers.casesOf(_read, scene).containsKey(on)) {
       _shot = on;
     }
     var n = 1;

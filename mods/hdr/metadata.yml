@@ -1,8 +1,10 @@
-# hdr: the game's picture in HDR on displays that can show it, for both seasons. The game folder points to it with a
-# file hdr.yml (path: mods/hdr). Its Dart, in packages/, is compiled into the player: the output pass's settings and
-# curve, the Display tab's rows, the setup screen and the calls to the runner's display bridge (mcsm_hdr_mod)
-# (the HDR output's design in docs/superpowers/specs). It holds no game data and lies on top of no overlay.
+# hdr: the game's frames in HDR on displays that can show it, for both seasons. The game folder points to it with a file
+# hdr.yml (path: mods/hdr). It is a program of its own (docs/superpowers/specs/2026-12-30-compiled-mods-design.md).
+# program/ has its Dart and its shader, from which mcsm mods build makes program.dill and shaders/, and screens/ its
+# setup page. It holds no game data and lies on top of no overlay.
 dependencies: []
+# The mod's program, which mcsm mods build makes from program/: the number of its interface and its Dart.
+program: {api: 1, dart: 3.13.5}
 # The packages of the mod's code and the packages whose extension points it uses: a commit that changed one of them
 # after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
-packages: [mcsm_hdr_mod, mcsm_look_scene, mcsm_ui, mcsm_look]
+packages: [lectern_mod, mcsm_look_scene, mcsm_ui, mcsm_look]

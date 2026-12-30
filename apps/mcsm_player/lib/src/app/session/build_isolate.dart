@@ -148,6 +148,7 @@ class BuildIsolate {
         final PlanMessage? message,
         final List<String> warnings,
         final Map<String, double> timings,
+        final String? lookEntry,
         final String? error,
       ):
         // Read now, in arrival order: each message may name objects the
@@ -167,6 +168,7 @@ class BuildIsolate {
             message: message?.index,
             potential: read?.$2 ?? const [],
             warnings: warnings,
+            lookEntry: lookEntry,
             timings: {
               ...timings,
               'decode': sw.elapsedMicroseconds / 1000,
@@ -489,6 +491,7 @@ class BuildIsolate {
                 'encode': sw.elapsedMicroseconds / 1000 - buildMs,
                 'snapApply': applyMs,
               },
+              b.lookEntry,
               null,
             ));
             trace?.build(id, start, built, encoded, PlanTrace.now);
@@ -500,6 +503,7 @@ class BuildIsolate {
               null,
               const <String>[],
               const <String, double>{},
+              null,
               '$e\n$st',
             ));
           }

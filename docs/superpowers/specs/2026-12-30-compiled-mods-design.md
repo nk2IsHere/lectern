@@ -71,21 +71,25 @@ load of 8 to 14. Every way ran in every one of the 1,000 frames and all gave the
 ```
 combat/
   metadata.yml
+  program/              the author's Dart code and shaders, not a part of the finished mod
   program.dill          the mod's code for every system, made by its author
   shaders/              its programs as precompiled bundles (optional)
+  screens/              its pages (optional)
   fights/, s1/, options.yml, *.lua …          as in every mod
 ```
 
 ```yaml
-program: {file: program.dill, api: 1, dart: 3.13.5, parts: [game, screens]}
+program: {api: 1, dart: 3.13.5}
 ```
 
-- `mcsm mods build` makes `program.dill` from the author's packages. It is Dart's kernel, the same for every system
-  and CPU. A small program has 1.3 MB without its source texts, 0.7 MB compressed. The author needs Dart and our
-  package `lectern_mod`, not Lectern's code.
+- `mcsm mods build` makes `program.dill` from `program/lib/main.dart` and its packages, and `shaders/` for Metal and
+  Vulkan from `program/shaders/`. The file is Dart's kernel, the same for every system and CPU. A small program has 1.3
+  MB without its source texts, 0.7 MB compressed. It holds no path of the author's computer.
+- The author needs Dart 3.13.5, our package `lectern_mod` and Lectern. The tool is a part of Lectern, which also brings
+  the kernel file of the libraries of Dart and Flutter that fits its engine. This file has 10.4 MB, 3.3 MB compressed.
+  It holds nothing of Lectern. The compiler beside it has 15.2 MB for both CPUs of a Mac, 4.4 MB compressed.
 - `api` is the number of the interface, `dart` the version that the file was made with. Kernel files belong to one
   version of Dart. When Lectern moves to a new Dart, authors build their mods again. The page says so then.
-- `parts` names the places in which the mod takes part.
 
 ## Loading
 
@@ -161,7 +165,8 @@ The call and the call back are one native function of a few lines in the package
 ## The interface
 
 The package `lectern_mod` hides the channel. An author sees classes such as `Game`, `Agent`, `Look` and `Screen`. The
-interface has three parts, one for each isolate of Lectern that a mod can join.
+interface has three parts, one for each isolate of Lectern that a mod can join. The first one that exists is `Player`,
+which HDR needs.
 
 ### Game
 
@@ -182,13 +187,21 @@ It joins the making of a frame's plan. A mod describes passes and Lectern draws 
 - Facts: the scene, the camera, the lights, the options and the ids of the frame's textures.
 - Orders: the values of the surfaces and lamps, passes at the six points of today's `FrameLookPasses` and the grading. A
   pass has a program of the mod's shaders, its textures and targets by id and the bytes of its values.
-- The last pass before the display is a pass like the others with the display's facts, which HDR needs.
 - A pass that does not change is sent once and kept.
 
-### Screens
+### Player
 
+It joins the isolate that draws the window. A mod has one of it beside the game and it goes on while no episode runs.
+
+- Facts: the player's options, the display with its range, the inputs on the mod's pages.
 - Rows on the settings pages and the values of options, as data.
-- Screens as `rfw` files, which the mods of players have already.
+- The last pass of a frame before the display: whether the mod draws it, its program and the bytes of its values. This
+  pass is drawn in the window's isolate and not where the plan is made. In the part Look a mod such as HDR would need
+  its state twice, once for its rows and once for the pass.
+- Orders: an option to set, a page to open or to close, the range that the window shows.
+- Lectern keeps the calls to the runner's display bridge, since a mod has no channels of Flutter. It also writes the EXR
+  file of a captured frame beyond white, for every mod with such a pass.
+- Pages as `rfw` files, which the mods of players have already.
 - A drawing list for what `rfw` cannot do: images, texts, shapes, meshes and programs with their places, painted by one
   painter of Lectern. The prompts, the reticle and the fight's display need it.
 
@@ -235,9 +248,10 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 2. In prismarine: the start of a program, the compile step, the channel with its limits and tests of its speed inside a
    running game.
 3. HDR, the smallest one: the file, the last pass, its settings rows. It proves the whole way from the author's folder
-   to a frame. Lectern's own end by `quitPlayer` belongs to this step, with its check.
+   to a frame. Lectern's own end by `quitPlayer` belongs to this step, with its check. The built-in HDR leaves the app
+   only when the engine release with the patch is in use, since no other engine starts the mod.
 4. The game part with Free Combat. It is the largest piece. From here on a new version of the fight is one file.
-5. The look part with Vibrant Visuals.
+5. The look part with Vibrant Visuals ([plan](2026-12-30-vibrant-as-a-program.md)).
 6. The Mods page with the states and the warning. It comes before any mod by others can be added.
 7. The screens part with `mods/ui`.
 8. The guide for authors, a small example mod and signed updates of our mods.
@@ -278,4 +292,3 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
   and not marked. If the callable went away, the patch of the engine would export two functions for the same work,
   over the VM's `Dart_CreateIsolateInGroup` and `Dart_ShutdownIsolate`.
 - Windows: Dart's ELF loader there is used by the engine for the app itself. The patch is not tried on it yet.
-- The number of passes that Vibrant Visuals changes in each frame and thus the bytes of its orders.

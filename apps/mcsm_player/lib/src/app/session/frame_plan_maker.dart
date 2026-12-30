@@ -101,6 +101,7 @@ class FramePlanMaker implements PlanMaker {
       potential: plan == null ? const [] : passes.potentialDraws,
       warnings: passes.warnings,
       timings: {...passes.timings},
+      lookEntry: passes.look?.passes.entry,
     );
   }
 

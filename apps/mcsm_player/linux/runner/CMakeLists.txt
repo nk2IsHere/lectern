@@ -10,6 +10,7 @@ add_executable(${BINARY_NAME}
   "display_bridge.cc"
   "main.cc"
   "my_application.cc"
+  "term_signal.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 

@@ -64,6 +64,10 @@ mkdir -p "$folder/tools"
 cp -a "$work/mcsm/bundle/." "$folder/tools/"
 cp "$PRISMARINE_IMPELLERC" "$folder/tools/bin/impellerc"
 cp -a "$(dirname "$PRISMARINE_IMPELLERC")/shader_lib" "$folder/tools/bin/shader_lib"
+# The compiler for the mods that are programs of their own and the kernel file
+# of the libraries of Dart and Flutter, which `mcsm mods build` reads.
+cp "$(dirname "$PRISMARINE_IMPELLERC")/gen_snapshot" "$folder/tools/bin/gen_snapshot"
+cp "$(dirname "$PRISMARINE_IMPELLERC")/flutter_patched_sdk/platform_strong.dill" "$folder/tools/bin/"
 
 # The files that the tools and the player read at run time, at their paths in
 # the repository, and bundle.json, which marks the release, in data/.
@@ -72,13 +76,20 @@ cd "$repo"
 for m in mods/*/metadata.yml; do
   d=$(dirname "$m")
   mkdir -p "$res/$d"
-  rsync -a --exclude packages "$d/" "$res/$d/"
+  rsync -a --exclude packages --exclude program "$d/" "$res/$d/"
 done
 rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
   packages/*/THIRD_PARTY_NOTICES.md packages/mcsm_lua/LICENSE-lua "$res/"
 cat > "$res/bundle.json" <<EOF
 {"version": "$version", "commit": "$commit", "engine": "$engine", "target": "linux-$cpu"}
 EOF
+# The mods of Lectern that are programs of their own, with their libraries for
+# this CPU.
+for m in mods/*/program/lib/main.dart; do
+  d=${m%/program/lib/main.dart}
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build "$d" --to="$res/$d" --library="$res"
+done
+"$folder/tools/bin/mcsm" mods shipped
 
 base=$name-$version-linux-$cpu
 tar -C "$work" -czf "$out/$base.tar.gz" "$name"

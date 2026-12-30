@@ -1,0 +1,12 @@
+name: hdr_program
+description: "The program of the HDR mod: its options and rows, the range that it asks the display for and the values of its last pass. mcsm mods build makes the mod's program.dill from it."
+publish_to: none
+environment:
+  sdk: ^3.13.0
+resolution: workspace
+dependencies:
+  lectern_mod:
+    path: ../../../packages/lectern_mod
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

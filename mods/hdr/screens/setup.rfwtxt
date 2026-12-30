@@ -1,0 +1,58 @@
+// The setup of the HDR output in three steps. program/lib/src/hdr_setup.dart
+// gives its values. The logo of the first and last steps is Season Two's of
+// its recaps, 1024 texels square, of which the band from row 362 to 662 holds
+// the letters.
+import core;
+import lectern;
+
+widget root = Stack(fit: "expand", children: [
+  switch data.step.white {
+    true: Positioned(start: 260.0, top: 180.0, width: 1400.0, height: 520.0, child: white()),
+    default: Positioned(start: 460.0, top: 280.0, width: 1000.0, height: 280.0,
+      child: BrightMask(
+        name: "ui_previouslyOn_titleLogo",
+        left: 0.015625, top: 0.353515625, right: 0.984375, bottom: 0.646484375,
+        mask: data.logo.mask, field: data.logo.field)),
+  },
+  // The two forms have other widgets at their roots. Going from one to the
+  // other gives the focus to the slider, or to Next without one.
+  switch data.slider.shown {
+    true: Stack(fit: "expand", children: [
+      Positioned(start: 0.0, end: 0.0, top: 760.0, child: Center(
+        child: SettingSlider(value: data.slider.value, step: 0.02, width: 540.0, autofocus: true,
+          onChange: event "slide" { item: "slider" }, onPress: event "next" { item: "slider" }))),
+      hint(),
+      buttons(focus: false),
+    ]),
+    default: SizedBoxExpand(child: Stack(fit: "expand", children: [
+      hint(),
+      buttons(focus: true),
+    ])),
+  },
+]);
+
+widget hint = Positioned(start: 0.0, end: 0.0, top: 830.0, child: Center(
+  child: Text(text: data.step.text, style: "label", width: 1200.0, align: "center")));
+
+widget buttons = Positioned(start: 0.0, end: 0.0, top: 940.0, child: Center(
+  child: Row(mainAxisSize: "min", children: [
+    StoneButton(label: "Back", onPress: event "back" { item: "back" }),
+    SizedBox(width: 40.0),
+    StoneButton(label: data.step.next, autofocus: args.focus, onPress: event "next" { item: "next" }),
+  ])));
+
+// Key art beside a panel of the menus with its greys and white text, in the
+// range up to paper white.
+widget white = Row(crossAxisAlignment: "stretch", children: [
+  Expanded(flex: 3, child: Picture(name: "ui_carouselDisplay_imageEpisode1", fit: "cover")),
+  Expanded(flex: 2, child: Panel(color: "#e0101010", padding: [0.0], child:
+    Column(mainAxisAlignment: "center", children: [
+      Text(text: "Paper White", style: "label", width: 500.0, align: "center"),
+      SizedBox(height: 24.0),
+      FittedBox(fit: "scaleDown", child: Row(mainAxisSize: "min", children: [
+        grey(color: "#404040"), grey(color: "#808080"), grey(color: "#c0c0c0"), grey(color: "#ffffff"),
+      ])),
+    ]))),
+]);
+
+widget grey = Panel(color: args.color, width: 60.0, height: 60.0, padding: [0.0]);

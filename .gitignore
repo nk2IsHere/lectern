@@ -5,6 +5,9 @@ build/
 __pycache__/
 node_modules/
 /data/
+# The files that `mcsm mods build` makes of a mod's program.
+/mods/*/program.dill
+/mods/*/shaders/
 /.env
 .claude/
 private/

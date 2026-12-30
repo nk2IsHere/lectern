@@ -472,6 +472,9 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
 | `Zoomed` | `from`, `to`, `child`, inside a `PanZoom`. The child shows while the scale is at least `from` and below `to` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+| `SettingSlider` | `value` from 0 to 1, `step`, `width`, `autofocus`, `onChange`, `onPress` for Enter: the slider of the settings without a row |
+| `StoneButton` | `label`, `width`, `autofocus`, `onPress`: the button of Lectern's own pages |
+| `BrightMask` | `name` of a texture of the game's menus, `left`, `top`, `right` and `bottom` of the part to use, as shares of its size, `mask` and `field`: the shape of the texture at the brightness `mask` over `field`. 1 is white and an HDR display shows more |
 
 `ListView`, `GridView` and `SingleChildScrollView` scroll with the wheel, and with the up and down keys or a pad where
 the screen has no button in that direction. They have these arguments beside those of rfw:

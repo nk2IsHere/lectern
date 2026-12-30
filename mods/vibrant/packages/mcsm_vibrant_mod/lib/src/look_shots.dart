@@ -115,10 +115,6 @@ abstract final class LookShots {
 
   static bool isShot(String name) => name.contains('/');
 
-  /// The entry of the shot or the case on the screen, or null for the scene's
-  /// own values.
-  static String? shown;
-
   // alloc-cold: once per cut of a scene with cases
   /// Returns the first of [cases] that holds with [agents], the camera at [at]
   /// and a free [fight], or null.

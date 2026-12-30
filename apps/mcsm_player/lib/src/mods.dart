@@ -3,7 +3,6 @@
 // extensions (docs/areas/runtime.md "Extensions").
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
-import 'package:mcsm_hdr_mod/mcsm_hdr_mod.dart';
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
@@ -21,7 +20,6 @@ void registerBuildMods({bool screens = false}) {
   if (screens) {
     registerUiModScreens();
     registerCombatModScreens();
-    registerHdrMod();
     registerVibrantScreens();
     ModScreenErrors.install();
   }

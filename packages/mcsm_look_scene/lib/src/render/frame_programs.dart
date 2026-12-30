@@ -89,6 +89,11 @@ class FramePrograms {
   /// of its own adds the folder of its entry before the set is [load]ed.
   static final outputs = ['shaders_generated', 'effects_generated'];
 
+  /// The folders of the programs of mods by the mod's id, which
+  /// `mcsm mods build` makes. A program has the id `<mod>:<id in the folder>`.
+  /// Add one before the set is [load]ed.
+  static final modFolders = <String, String>{};
+
   /// Loads the set through [asset] and [text] (the app's asset bundle:
   /// `rootBundle.load`, `rootBundle.loadString`), every shard of each group
   /// of programs of [outputs] for this computer's backend, into [loaded].
@@ -138,7 +143,37 @@ class FramePrograms {
         );
       }
     }
-    return loaded = FramePrograms(libraries, records);
+    final set = FramePrograms(libraries, records);
+    for (final MapEntry(key: mod, value: folder) in modFolders.entries) {
+      await set._addMod(mod, folder, backend);
+    }
+    return loaded = set;
+  }
+
+  /// Adds the programs of [mod] in [folder] under their own ids.
+  Future<void> _addMod(String mod, String folder, String backend) async {
+    final json =
+        (jsonDecode(File('$folder/records.json').readAsStringSync()) as Map)
+            .cast<String, Object?>();
+    final libraries = <gpu.ShaderLibrary>[];
+    for (final f in Directory('$folder/bundle/$backend').listSync()) {
+      if (f is! File || !f.path.endsWith('.shaderbundle.gz')) continue;
+      final bytes = Uint8List.fromList(gzip.decode(f.readAsBytesSync()));
+      final lib = await gpu.ShaderLibrary.fromBytes(
+        ByteData.sublistView(bytes),
+      );
+      if (lib == null) throw StateError('the programs ${f.path} did not load');
+      libraries.add(lib);
+    }
+    for (final MapEntry(key: id, :value) in json.entries) {
+      final shader = libraries.map((l) => l[id]).nonNulls.firstOrNull;
+      if (shader == null) throw StateError('$folder has no program $id');
+      _shaders['$mod:$id'] = shader;
+      records['$mod:$id'] = ShaderRecord(
+        (value as Map).cast<String, Object?>(),
+        builtIn(mod, id),
+      );
+    }
   }
 
   /// The build of program [id] of the asset folder [out] as a record reads

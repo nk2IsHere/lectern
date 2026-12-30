@@ -47,6 +47,9 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
 
   @override
   final ValueNotifier<UiShot?> shot = ValueNotifier(null);
+
+  @override
+  final ValueNotifier<String?> lookEntry = ValueNotifier(null);
   final _cut = CameraCut();
   String? _cutScene;
 
@@ -54,6 +57,7 @@ class _LookTool implements UiToolHost, UiOptions, JumpHost {
   /// cuts from the start, so that a tool that opens within a shot has its
   /// start.
   void watch(Session session, ViewCamera? camera) {
+    lookEntry.value = session.renderer?.lookEntry;
     final agent = session.view.shownCamera?.agent;
     if (camera == null || agent == null) return;
     if (LookJumps.reopens) _reopen();
