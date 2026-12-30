@@ -87,6 +87,7 @@ import '../run_trace.dart';
 import '../session/render_host.dart' show RenderHostHidden;
 import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
+import 'display_interval.dart';
 import 'frame_log.dart';
 import 'gap_stats.dart';
 import 'look_jumps.dart';
@@ -277,32 +278,6 @@ class _PlayerAppState extends State<PlayerApp>
   final _vsync = VsyncInterval();
   int _paceTicks = 0;
   double _simMs = 0;
-
-  /// The display's frame interval (60 Hz where it isn't known).
-  static int _frameMicros() {
-    final views = ui.PlatformDispatcher.instance.views;
-    final hz = views.isEmpty ? 0.0 : _refreshRate(views.first);
-    return hz >= 24 ? (1e6 / hz).round() : 16667;
-  }
-
-  /// [view]'s display's refresh rate, 0 when the embedder names no display
-  /// for it (Linux's GTK embedder under a headless Wayland compositor:
-  /// `FlutterView.display` then fails its null check).
-  static double _refreshRate(ui.FlutterView view) {
-    try {
-      return view.display.refreshRate;
-    } on TypeError {
-      return 0;
-    }
-  }
-
-  /// The display's frame interval in seconds, unrounded, 0 where it isn't
-  /// known.
-  static double _displaySeconds() {
-    final views = ui.PlatformDispatcher.instance.views;
-    final hz = views.isEmpty ? 0.0 : _refreshRate(views.first);
-    return hz >= 24 ? 1 / hz : 0;
-  }
 
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
@@ -768,7 +743,7 @@ class _PlayerAppState extends State<PlayerApp>
     _vsync.add(now.inMicroseconds);
     if (_busy) return;
     if (_paceTicks++ & 127 == 0) {
-      _pace.setInterval(_vsync.intervalSeconds(_displaySeconds()));
+      _pace.setInterval(_vsync.intervalSeconds(DisplayInterval.seconds()));
     }
     // The player's frame rate limit, from the next step; `--pace` wins.
     if (widget.pace == null) {
