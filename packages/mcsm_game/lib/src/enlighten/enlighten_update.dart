@@ -36,6 +36,8 @@ void disposeEnlighten(GameSession s) {
   _updates[s] = null;
 }
 
+final _enlightenData = symbolOfLua('Render Scene Enlighten Data');
+
 /// A scene with Enlighten data and its solver.
 class EnlightenLive {
   EnlightenLive(this.scene, this.solver, this.materials, this.dusters);
@@ -312,15 +314,17 @@ class EnlightenUpdate {
   }
 
   // alloc-cold: once per scene and agent count
-  static void _findProbeLit(EnlightenLive l, GameScene scene) => l
+  void _findProbeLit(EnlightenLive l, GameScene scene) => l
     ..probeLitOf = scene.agents.length
     ..probeLit = [
       for (final a in scene.agents)
         if (_probeLit(a)) a,
     ];
 
-  static bool _probeLit(GameAgent a) =>
-      switch ((a.data.json['keys'] as Map?)?['Render Scene Enlighten Data']) {
+  /// The property as the session has it. A script that makes an agent can set it
+  /// in the same frame.
+  bool _probeLit(GameAgent a) =>
+      switch (session.propsOf(a).get(_enlightenData)?.value) {
         {'mFlags': final num f} => f.toInt() & 1 != 0,
         _ => false,
       };
