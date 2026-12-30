@@ -45,11 +45,15 @@ final class Stamina {
     _light = false;
   }
 
-  void update(double dt) {
+  /// Goes on by [dt] seconds. While the player [runs] near enemies it costs, and
+  /// only a part comes back.
+  void update(double dt, {bool runs = false}) {
+    if (runs) take(values.sprint * dt);
     _since += dt;
     final whole = clampDouble(_since - values.wait, 0, dt);
     final back = whole + (_light ? values.slow * (dt - whole) : 0);
-    left = math.min(values.most, left + values.back * back);
+    final speed = values.back * (runs ? values.run : 1);
+    left = math.min(values.most, left + speed * back);
     if (left >= values.again) tired = false;
   }
 

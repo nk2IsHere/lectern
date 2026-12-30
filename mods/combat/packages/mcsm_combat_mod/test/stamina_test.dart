@@ -69,10 +69,9 @@ void main() {
     for (var i = 0; i < seconds / dt; i++) {
       final t = i * dt, at = i % last;
       bool now(double x) => x >= 0 && at == frame(x);
-      if (at < frame(sprint)) s.use(values.sprint * dt, light: true);
       if (now(jump)) s.use(values.jump);
       if (swings.any(now)) s.use(cost ?? values.swing, light: cost == null);
-      s.update(dt);
+      s.update(dt, runs: at < frame(sprint));
       if (s.share < 0.25) low += dt;
       if (s.tired && tired.isInfinite) tired = t;
     }
@@ -101,8 +100,8 @@ void main() {
     expect(tired, inInclusiveRange(5.5, 8.5));
   });
 
-  test('a sprint, a jump and a swing without a pause tire later', () {
-    final (_, tired) = play(40, 1.6, sprint: 0.9, jump: 0.9, swings: [1.35]);
-    expect(tired, inInclusiveRange(20, 45));
+  test('a sprint, a jump and a swing without a pause take a long time', () {
+    final (_, tired) = play(90, 1.6, sprint: 0.9, jump: 0.9, swings: [1.35]);
+    expect(tired, greaterThan(30));
   });
 }

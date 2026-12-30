@@ -219,6 +219,7 @@ final class StaminaValues {
       draw = v.number('draw', 10),
       wait = v.number('wait', 0.35),
       slow = v.number('slow', 0),
+      run = v.number('run', 1),
       back = v.number('back', 40),
       again = v.number('again', 25),
       ownBar = v.text('bar') == 'own' {
@@ -242,8 +243,8 @@ final class StaminaValues {
   final double wait, back, again;
 
   /// The share of that speed at which it comes back before, after a light use: a
-  /// whole swing, a sprint or a dodge.
-  final double slow;
+  /// whole swing or a dodge. The other one is that of a sprint near enemies.
+  final double slow, run;
 
   /// Whether the screen of the mod draws the bar, for a game without one.
   final bool ownBar;

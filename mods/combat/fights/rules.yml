@@ -114,8 +114,9 @@ stamina:
   jump: 3
   block: 10           # a hit on the shield
   draw: 10            # a second with a drawn bow, after the first one
-  wait: 0.35          # the time after the last use before it comes back. After a whole swing, a sprint or a dodge it comes back
-  slow: 0.1           # at this share of the speed before
+  wait: 0.35          # the time after the last use before it comes back. After a whole swing or a dodge it comes back at
+  slow: 0.1           # this share of the speed before, and in a sprint near enemies at this one
+  run: 0.25
   back: 40            # in a second
   again: 25
   bar: game           # its bar on the screen. `own` is one of the mod in the same look, for a season without one
