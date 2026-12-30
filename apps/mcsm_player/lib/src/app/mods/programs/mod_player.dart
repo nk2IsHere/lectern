@@ -51,6 +51,9 @@ final class ModPlayer extends UiSettingsExtension
   /// The reason that the part ended, or null while it runs.
   String? get endReason => _host.endReason;
 
+  /// Called with the reason when the part ends by itself.
+  void Function(String reason)? onEnd;
+
   /// Ends the part and takes it out of the renderer and the settings.
   void leave() {
     FrameOutputs.unregister(this);
@@ -143,6 +146,9 @@ final class ModPlayer extends UiSettingsExtension
 
   @override
   void lastPassChanged() => notifyListeners();
+
+  @override
+  void ended(String reason) => onEnd?.call(reason);
 
   // The last pass.
 

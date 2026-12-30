@@ -293,6 +293,40 @@ void main() {
     expect(tester.takeException(), isNull);
   }, skip: skip);
 
+  testWidgets('a pad works the warning, with Cancel first', (tester) async {
+    f.mod('a', title: 'A', program: 'one');
+    final m = await openMods(tester);
+    final pad = UiPadNavigator();
+    Future<void> press(UiPadButtons b) async {
+      const frame = Duration(milliseconds: 16);
+      pad
+        ..update(b, frame)
+        ..update(const UiPadButtons(), frame);
+      await _settle(tester);
+    }
+
+    const down = UiPadButtons(down: true), a = UiPadButtons(accept: true);
+    await press(down);
+    await press(down);
+    // Right turns the mod on, which asks.
+    const right = UiPadButtons(right: true);
+    await press(right);
+    expect(m.pages.last, 'settings:program');
+    await press(a);
+    expect(m.pages.last, 'settings');
+    expect(mod('a').isConfirmed, isFalse);
+    await press(right);
+    await press(const UiPadButtons(back: true));
+    expect(m.pages.last, 'settings');
+    expect(ran, isEmpty);
+    await press(right);
+    await press(down);
+    await press(a);
+    await runs(tester);
+    expect(ran, ['a one']);
+    expect(tester.takeException(), isNull);
+  }, skip: skip);
+
   testWidgets('long names and many episodes stay in the panel', (tester) async {
     f.mod(
       'long',
@@ -337,6 +371,8 @@ void main() {
 final class _Program implements RunningProgram {
   @override
   String? get endReason => null;
+  @override
+  void Function(String reason)? onEnd;
   @override
   Future<void> stop() async {}
 }

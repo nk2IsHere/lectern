@@ -18,15 +18,17 @@ void main() {
   late PlayerPrograms programs;
 
   /// What each start got, the text of the program, and what ended.
-  late List<String> ran, ended;
+  late List<String> ran, ended, lines;
   late Future<void> Function(String text) during;
   setUp(() {
     f = ModsFixture();
     ran = [];
     ended = [];
+    lines = [];
     during = (_) async {};
     programs = PlayerPrograms(
       copies: '${f.tmp.path}/copies',
+      log: lines.add,
       run: (m, kernel) async {
         final text = kernel.readAsStringSync();
         await during(text);
@@ -177,6 +179,23 @@ void main() {
     expect(ran, hasLength(4));
   });
 
+  test('a program that ends while it runs is told once', () async {
+    f.mod('a', title: 'A', program: 'one');
+    confirm('a');
+    PlayerMods.setOn('a', true);
+    await programs.sync();
+    var told = 0;
+    programs.addListener(() => told++);
+    _Program.reason = 'It hung.';
+    addTearDown(() => _Program.reason = null);
+    _Program.last!.onEnd!('It hung.');
+    expect(told, 0, reason: 'the call can come from a build');
+    await Future<void>.value();
+    expect(told, 1);
+    expect(stage('a'), ProgramStage.stopped);
+    expect(lines.last, 'mod a: stopped. It hung.');
+  });
+
   test('a program that ended says so and starts again when asked', () async {
     f.mod('a', title: 'A', program: 'one');
     confirm('a');
@@ -260,13 +279,19 @@ void main() {
 }
 
 final class _Program implements RunningProgram {
-  _Program(this._stopped);
+  _Program(this._stopped) {
+    last = this;
+  }
+
+  static _Program? last;
 
   final void Function() _stopped;
   static String? reason;
 
   @override
   String? get endReason => reason;
+  @override
+  void Function(String reason)? onEnd;
   @override
   Future<void> stop() async => _stopped();
 }

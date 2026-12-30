@@ -213,6 +213,9 @@ final class _Trusted implements RunningProgram {
   final ModPlayer? _player;
 
   @override
+  set onEnd(void Function(String reason) told) => _player?.onEnd = told;
+
+  @override
   String? get endReason =>
       _player?.endReason ??
       (_program.handle.isEnded ? 'Lectern ended it.' : null);
