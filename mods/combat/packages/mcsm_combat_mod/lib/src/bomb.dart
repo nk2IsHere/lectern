@@ -115,11 +115,12 @@ final class Fuse {
     _byHit = lit = false;
   }
 
-  /// Goes on by [dt] seconds at the distance [away] from the player.
-  void update(double dt, double away) {
+  /// Goes on by [dt] seconds at the distance [away] from the player. It does not
+  /// light itself while it is [quiet].
+  void update(double dt, double away, {required bool quiet}) {
     bursts = false;
     if (!burns) {
-      if (away < values.lights) light(byHit: false);
+      if (!quiet && away < values.lights) light(byHit: false);
       return;
     }
     since += dt;

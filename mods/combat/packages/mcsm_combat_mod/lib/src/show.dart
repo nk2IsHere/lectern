@@ -15,6 +15,7 @@ import 'show_values.dart';
 import 'shown.dart';
 
 final _size = symbolOfLua('Render Global Scale');
+final _axes = symbolOfLua('Render Axis Scale');
 
 /// A thing of a show that a script made. It has a place, a turn and a size. The
 /// middle of its mesh is [middle] above the origin of the mesh.
@@ -33,6 +34,12 @@ final class ShowPart {
     shown = on;
     show(s, agent, on);
   }
+
+  // alloc-cold: once per thing and fight
+  /// Makes it [x], [y] and [z] times as long along its sides.
+  void axes(GameSession s, double x, double y, double z) => s.runtime
+      .agentTransientSet(agent.name, entry: agent.data)
+      .setLocal(_axes, 'Vector3', [x, y, z]);
 
   // alloc-cold: some frames of a show
   void sizes(GameSession s, double size) {
@@ -159,6 +166,7 @@ final class Shows {
         o.wait -= dt;
       }
     }
+    fight.eyes.quiet = on;
     _since = on ? 0 : _since + dt;
     _next -= dt;
     if (on || _next > 0 || _since < _apart || fight.stage.isOver) return;
@@ -222,14 +230,28 @@ final class Shows {
     return fight.ground.flight(c.x, c.y, c.z, x, y, z) > 0.95;
   }
 
-  /// Whether the player sees the place [x], [y], [z] well: in the middle two
-  /// thirds of the frame and between [near] and [far] from the camera.
-  bool seesWell(double x, double y, double z, double near, double far) {
+  /// Whether the player sees the place [x], [y], [z] well: in the middle [part]
+  /// of the frame and between [near] and [far] from the camera.
+  bool seesWell(
+    double x,
+    double y,
+    double z,
+    double near,
+    double far, {
+    double part = 2 / 3,
+  }) {
     final c = fight.follow, dx = x - c.x, dz = z - c.z;
     final way = dx * dx + dz * dz;
     if (way < near * near || way > far * far || !sees(x, y, z)) return false;
-    final off = wrapAngle(libm.atan2(dx, dz) - c.yaw).abs();
-    return libm.tan(off) < libm.tan(fight.lens.side) * 2 / 3;
+    return offAt(x, z) < part;
+  }
+
+  /// How far from the middle of the frame the place [x], [z] is, from 0 there to 1
+  /// at its side. It is 9 behind the camera.
+  double offAt(double x, double z) {
+    final c = fight.follow;
+    final off = wrapAngle(libm.atan2(x - c.x, z - c.z) - c.yaw).abs();
+    return off > 1.4 ? 9 : libm.tan(off) / libm.tan(fight.lens.side);
   }
 
   /// The distance from [x], [z] to the nearest of the player and the friends but
@@ -252,6 +274,7 @@ final class Shows {
     for (final o in all) {
       o.end(s);
     }
+    fight.eyes.quiet = false;
   }
 
   void snapWrite(SnapWriter w) {
@@ -268,5 +291,6 @@ final class Shows {
     for (final o in all) {
       o.snapRead(r);
     }
+    fight.eyes.quiet = all.any((o) => o.isBig);
   }
 }

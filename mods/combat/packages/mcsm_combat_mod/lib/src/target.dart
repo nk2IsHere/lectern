@@ -50,6 +50,9 @@ final class FoeView {
   bool isOpen(Foe o) =>
       !built || ground.flight(o.x, o.y + 1.1, o.z, x, y + 1.1, z) >= 1;
 
+  /// Whether a friend has a show on. No bomb comes near and lights itself then.
+  bool quiet = false;
+
   /// The enemy at which that one swings now, or null.
   Foe? busyWith;
 

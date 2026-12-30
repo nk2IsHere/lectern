@@ -81,7 +81,7 @@ void main() {
   test('a friend builds a machine, which shoots into the crowd', () {
     final (g, f, m) = stage<Machine>();
     final parts = things(g, f, 'machine');
-    expect(parts, hasLength(8));
+    expect(parts, hasLength(10));
     expect(parts.any((a) => isShown(g, a)), isFalse);
     rows(f, m.friend, 8);
     m.wait = 0;
@@ -137,8 +137,8 @@ void main() {
     }
     expect(seen, containsAll(MachinePhase.values.skip(2)));
     // One part after the other: the block of the friend, the wall of two times two,
-    // the dispensers and the lever.
-    expect(order, [1, 3, 5, 6, 7, 8]);
+    // the dispensers, each with its face, and the lever.
+    expect(order, [1, 3, 5, 7, 9, 10]);
     // The friend stands on its block as it shoots, and on the ground again.
     expect(stood, closeTo(1, 0.05));
     expect(m.friend.agent!.world.$1.y - ground, closeTo(0, 0.1));
@@ -157,7 +157,7 @@ void main() {
 
   test('a friend throws TNT into the crowd, away from all of ours', () {
     final (g, f, c) = stage<Charge>();
-    rows(f, c.friend, 8.5);
+    rows(f, c.friend, 7.5);
     c.wait = 0;
     for (var i = 0; i < 120 && !c.isOn; i++) {
       frame(g);
@@ -243,7 +243,7 @@ void main() {
       goesOn(g, part.name);
     }
     final (h, k, c) = stage<Charge>();
-    rows(k, c.friend, 8.5);
+    rows(k, c.friend, 7.5);
     c.wait = 0;
     for (var i = 0; i < 300 && c.phase != ChargePhase.flies; i++) {
       frame(h);

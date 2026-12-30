@@ -21,7 +21,7 @@ import 'shown.dart' show lightAs;
 enum MachinePhase { off, runs, builds, pulls, fires, stays, falls }
 
 /// The kinds of the parts, in the order of their meshes in the values.
-enum _Kind { base, wood, block, lever }
+enum _Kind { base, wood, block, face, lever }
 
 /// A part of the machine: its middle from the middle of the machine on the ground,
 /// its turn forward and the step in which it comes.
@@ -38,8 +38,10 @@ const _spots = <_Spot>[
   (kind: _Kind.base, x: 0.5, y: 0.5, over: 0, step: 1),
   (kind: _Kind.wood, x: -0.5, y: 1.5, over: 0, step: 2),
   (kind: _Kind.wood, x: 0.5, y: 1.5, over: 0, step: 2),
-  (kind: _Kind.block, x: -0.5, y: 2.5, over: _quarter, step: 3),
-  (kind: _Kind.block, x: 0.5, y: 2.5, over: _quarter, step: 4),
+  (kind: _Kind.block, x: -0.5, y: 2.5, over: 0, step: 3),
+  (kind: _Kind.block, x: 0.5, y: 2.5, over: 0, step: 4),
+  (kind: _Kind.face, x: -0.5, y: 2.5, over: 0, step: 3),
+  (kind: _Kind.face, x: 0.5, y: 2.5, over: 0, step: 4),
   (kind: _Kind.lever, x: -1, y: 2.5, over: -_quarter, step: 5),
 ];
 
@@ -68,7 +70,7 @@ final class Machine extends Show {
   final _puffs = <Puff>[];
   Lamp? _lamp;
 
-  static const _steps = 6, _lever = 7;
+  static const _steps = 6, _lever = 9;
 
   /// The place of the friend beside it, from which the right hand gets to the
   /// lever, and the height of the holes of the dispensers.
@@ -98,7 +100,8 @@ final class Machine extends Show {
       switch (k.kind) {
         _Kind.base => ('machine', values.base, ''),
         _Kind.wood => ('machine', values.wood, ''),
-        _Kind.block => ('machine', values.block, values.front),
+        _Kind.block => ('machine', values.block, values.stone),
+        _Kind.face => ('machine', values.face, values.front),
         _Kind.lever => ('machine', values.lever, ''),
       },
     ('glow', '', ''),
@@ -118,16 +121,16 @@ final class Machine extends Show {
       return true;
     }
     if (name != 'machine' || _parts.length == _spots.length) return false;
-    final p = _part(a, _parts.length)..shown = true;
+    final p = ShowPart(a)..shown = true;
     lightAs(s, fight.player, a);
     p.shows(s, false);
+    // The face of a dispenser is the upper side of a very flat block.
+    if (_spots[_parts.length].kind == _Kind.face) p.axes(s, 1, _flat, 1);
     _parts.add(p);
     return true;
   }
 
-  // alloc-cold: once per thing and fight
-  ShowPart _part(GameAgent a, int i) =>
-      ShowPart(a, middle: _spots[i].kind == _Kind.block ? values.middle : 0);
+  static const _flat = 0.02;
 
   void _to(MachinePhase next) {
     phase = next;
@@ -338,7 +341,22 @@ final class Machine extends Show {
     }
     final k = _spots[i];
     _world(k.x, -back);
-    _parts[i].place(_wx, y + k.y + up, _wz, yaw, k.over);
+    _place(i, _wx, y + k.y + up, _wz, yaw, k.over);
+  }
+
+  /// Puts the middle of the block of the part [i] there. A face is at the front
+  /// of its block.
+  void _place(int i, double x, double y, double z, double yaw, double over) {
+    final p = _parts[i];
+    if (_spots[i].kind != _Kind.face) return p.place(x, y, z, yaw, over);
+    final out = 0.5 * p.size, flat = out * libm.cos(over);
+    p.place(
+      x + flat * libm.sin(yaw),
+      y - out * libm.sin(over),
+      z + flat * libm.cos(yaw),
+      yaw,
+      over + _quarter,
+    );
   }
 
   void _placeLever({required bool down}) {
@@ -417,20 +435,23 @@ final class Machine extends Show {
     final size = end < 0 ? 1.0 : (end > 0.98 ? 0.02 : 1 - end);
     final flown = t < 0.75 ? t : 0.75, turned = t < 0.7 ? t : 0.7;
     for (var i = 0; i < _parts.length; i++) {
-      final k = _spots[i], a = i * 2.4 + 0.4, out = 1.1 + 0.25 * (i % 3);
+      final k = _spots[i];
+      // A face goes with its block.
+      final n = k.kind == _Kind.face ? i - 2 : i;
+      final a = n * 2.4 + 0.4, out = 1.1 + 0.25 * (n % 3);
       _world(k.x + libm.sin(a) * out * flown, libm.cos(a) * out * flown);
       final low = 0.5 * size + 0.02;
-      final high = k.y + (2.2 + 0.4 * (i % 2)) * t - 9 * t * t;
-      final turn = k.over + (i.isEven ? 3.0 : -3.0) * turned;
-      _parts[i]
-        ..place(
-          _wx,
-          y + (high > low ? high : low),
-          _wz,
-          yaw + a * t * 0.3,
-          turn,
-        )
-        ..sizes(s, size);
+      final high = k.y + (2.2 + 0.4 * (n % 2)) * t - 9 * t * t;
+      final turn = k.over + (n.isEven ? 3.0 : -3.0) * turned;
+      _parts[i].sizes(s, size);
+      _place(
+        i,
+        _wx,
+        y + (high > low ? high : low),
+        _wz,
+        yaw + a * t * 0.3,
+        turn,
+      );
     }
   }
 
@@ -477,12 +498,12 @@ final class Machine extends Show {
     _side = d[5];
     _step = r.uint();
     _volley = r.uint();
-    var i = 0;
-    r.listInto(_parts, () {
-      return _part(r.ref<GameAgent>(), i++)
+    r.listInto(
+      _parts,
+      () => ShowPart(r.ref<GameAgent>())
         ..shown = r.boolean()
-        ..size = r.doubles()[0];
-    });
+        ..size = r.doubles()[0],
+    );
     r.listInto(_puffs, () => Puff(r.ref<GameAgent>(), values.smoke));
     final lamp = r.ref<GameAgent?>();
     _lamp = lamp == null ? null : Lamp(lamp);

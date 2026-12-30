@@ -440,7 +440,7 @@ final class Foe {
     _climbs = false;
     // It looks at the player in every state, so its steps go to all sides.
     var look = libm.atan2(dx, dz);
-    fuse?.update(dt, away);
+    fuse?.update(dt, away, quiet: v.quiet);
     leap?.update(dt, v, busy: turn || striking >= 0);
     if (striking >= 0) {
       look = _strike(dt, look, v);
@@ -451,8 +451,9 @@ final class Foe {
         case Manner.shoot:
           shooter!.update(dt, v);
         case Manner.blast:
-          final slow = fuse!.burns ? values.bomb.creeps : 1.0;
-          if (away > 1) _follow(v, values.steps.walk * slow);
+          final burns = fuse!.burns, slow = burns ? values.bomb.creeps : 1.0;
+          final near = v.quiet && !burns ? values.bomb.stops : 1.0;
+          if (away > near) _follow(v, values.steps.walk * slow);
       }
       _keepApart(v);
     }

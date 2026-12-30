@@ -106,6 +106,7 @@
 - from: ep102
   files:
     - textures/obj_dispenser.ktx2
+    - textures/obj_dispenserSide.ktx2
     - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.glb
     - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.json
     - animations/skM1_jesse/skM1_action_nohrTossesTNTDownAtJesse.glb

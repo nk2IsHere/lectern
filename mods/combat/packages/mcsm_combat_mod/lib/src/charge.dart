@@ -136,30 +136,42 @@ final class Charge extends Show {
     fight.impact.says(values.fuse, 1);
   }
 
-  /// Finds the thickest part of the crowd that the player sees, away from all of
-  /// ours.
-  bool _find() {
+  /// Finds the thickest part of the crowd in the middle half of the frame, away
+  /// from all of ours. For the throw itself, [now], one enemy is enough, and a
+  /// place outside of that half counts less, as the player may have turned.
+  bool _find({bool now = false}) {
     final k = values, f = fight, shows = friend.friends.shows;
     // After a time a smaller group is enough.
-    final least = wait > -3 ? k.least : (wait > -6 ? k.least - 1 : 2);
-    var most = least - 1;
+    final least = now
+        ? 1
+        : wait > -3
+        ? k.least
+        : (wait > -6 ? k.least - 1 : 2);
+    final near = now ? 4.5 : 6.0, far = now ? 15.0 : 13.0;
+    var best = 0.0, found = false;
     for (final o in f.foes) {
       if (!o.alive || o.target != null) continue;
-      final ox = o.x - f.x, oz = o.z - f.z, off = rootOf(ox * ox + oz * oz);
+      final ox = o.x - f.x, oz = o.z - f.z, way = rootOf(ox * ox + oz * oz);
       // At its place and somewhat behind it, as the crowd is close to the player.
       for (var i = 0; i < 3; i++) {
-        final on = off < 0.1 ? 1.0 : 1 + i * 0.9 / off;
+        final on = way < 0.1 ? 1.0 : 1 + i * 0.9 / way;
         final px = f.x + ox * on, pz = f.z + oz * on, n = _around(px, pz);
-        if (n <= most || !_may(px, pz)) continue;
-        if (!shows.stands(px, pz) || !shows.sees(px, f.y + 1, pz)) continue;
-        most = n;
+        final off = shows.offAt(px, pz) - 0.5;
+        final worth = off > 0 ? n - 12 * off : n + 0.0;
+        if (n < least || found && worth <= best || !_may(px, pz)) continue;
+        // The whole of the blast is in the frame.
+        final part = now ? 0.85 : 0.5;
+        if (!shows.seesWell(px, f.y + 1, pz, near, far, part: part)) continue;
+        if (!shows.stands(px, pz)) continue;
+        found = true;
+        best = worth;
         x = px;
         y = f.y;
         z = pz;
       }
     }
     look = libm.atan2(x - goX, z - goZ);
-    return most >= least;
+    return found;
   }
 
   /// The number of enemies that its blast would kill there.
@@ -171,6 +183,16 @@ final class Charge extends Show {
       if (dx * dx + dz * dz < 3 * 3) n++;
     }
     return n;
+  }
+
+  /// Moves the place away from the player, who came near to it.
+  void _keepOff() {
+    final dx = x - fight.x, dz = z - fight.z, d = rootOf(dx * dx + dz * dz);
+    final far = values.clear[0];
+    if (d >= far) return;
+    x = fight.x + (d < 0.1 ? far : dx / d * far);
+    z = fight.z + (d < 0.1 ? 0 : dz / d * far);
+    look = libm.atan2(x - goX, z - goZ);
   }
 
   /// Whether the place is far enough from all of ours and in reach.
@@ -212,7 +234,10 @@ final class Charge extends Show {
         _carry(s, math.min(1.0, time / 0.22));
         if (time < k.lifts) return;
         // The crowd and the player have gone on.
-        if (!_find() && time < k.lifts + _holds) return;
+        if (!_find(now: true)) {
+          if (time < k.lifts + _holds) return;
+          _keepOff();
+        }
         _to(ChargePhase.tosses);
         friend
           ..acts(1, from: k.begin)
