@@ -26,6 +26,10 @@ abstract class FrameLook {
 /// A [FrameLook]'s passes in one builder. The builder calls the pass points
 /// once for each frame that shows a 3D scene, in the order of the methods.
 abstract class FrameLookPasses {
+  /// The entry of the look's files whose values the last frame had, such as a
+  /// shot or a case of its scene, or null for those of the scene itself.
+  String? get entry => null;
+
   /// Takes the player's options [prefs] at the start and after each change.
   void optionsChanged(Map<String, Object?> prefs) {}
 

@@ -16,6 +16,7 @@ final class BuiltPlan {
     this.warnings = const [],
     this.timings = const {},
     this.message,
+    this.lookEntry,
   });
   final FramePlan? plan;
 
@@ -26,6 +27,10 @@ final class BuiltPlan {
   final List<DrawPlan> potential;
   final List<String> warnings;
   final Map<String, double> timings;
+
+  /// The entry of the look's files whose values the frame has
+  /// (FrameLookPasses.entry).
+  final String? lookEntry;
 }
 
 /// A listing's next draws to make ready, whether the scene is listed whole,

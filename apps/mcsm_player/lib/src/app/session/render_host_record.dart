@@ -6,6 +6,21 @@ part of 'render_host.dart';
 /// recorded after the step asked for the next plan (perf.md "The frame
 /// pipeline").
 extension RecordHold on RenderHost {
+  /// [b]'s warnings and build timings.
+  void _report(BuiltPlan b) {
+    // Formatted only when new (perf: a kept draw's warnings come with every
+    // frame when plans are made on this isolate).
+    final warnings = b.warnings;
+    for (var i = 0; i < warnings.length; i++) {
+      if (_rendererWarned.add(warnings[i])) {
+        _once('renderer: ${warnings[i]}');
+      }
+    }
+    lookEntry = b.lookEntry;
+    lastBuildMs = (b.timings['build'] ?? 0) + (b.timings['encode'] ?? 0);
+    if (onTiming != null) b.timings.forEach(_timing_);
+  }
+
   /// Holds the record of the plans that arrive until [releaseRecords]. Holds
   /// nothing in a capture.
   void holdRecords() {
