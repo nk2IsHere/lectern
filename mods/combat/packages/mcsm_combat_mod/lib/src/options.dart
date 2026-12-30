@@ -1,5 +1,4 @@
 // The player's options for the fights, from the mod's page.
-import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// The options of one fight.
@@ -14,16 +13,16 @@ final class FightOptions {
   // alloc-cold: once per fight
   /// Those of the table [options] of a script.
   factory FightOptions.of(Object? options) {
-    if (options is! LuaTable) return const FightOptions();
-    String text(String name, String otherwise) => switch (options.get(name)) {
+    if (options is! Map<String, Object?>) return const FightOptions();
+    String text(String name, String otherwise) => switch (options[name]) {
       final Object v => '$v'.toLowerCase(),
       _ => otherwise,
     };
     return FightOptions(
       difficulty: text('difficulty', 'normal'),
       camera: text('camera', 'light'),
-      signs: options.get('signs') != false,
-      taps: options.get('taps') == true,
+      signs: options['signs'] != false,
+      taps: options['taps'] == true,
     );
   }
 

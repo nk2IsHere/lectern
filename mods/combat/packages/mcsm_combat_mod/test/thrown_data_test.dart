@@ -7,6 +7,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'horde.dart';
 
 /// What the blast of a creeper does to Jesse, before the fortress of Ep105.
@@ -48,7 +50,10 @@ void main() {
     for (var i = 0; i < 60; i++) {
       frame(g);
     }
-    f.tells.comes('CreeperSpawn', f.x, f.y, f.z - 9, health: 5);
+    within(
+      g,
+      () => f.tells.comes('CreeperSpawn', f.x, f.y, f.z - 9, health: 5),
+    );
     frame(g);
     final bomb = f.foes.singleWhere((o) => o.fuse != null);
     bomb.fuse!.light(byHit: true);

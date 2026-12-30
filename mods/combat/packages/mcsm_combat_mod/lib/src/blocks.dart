@@ -2,9 +2,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_space/mcsm_space.dart';
+import 'package:lectern_mod/game.dart';
+import 'package:lectern_mod/space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -12,14 +11,12 @@ import 'block_values.dart';
 import 'bridge.dart';
 import 'feet.dart';
 import 'fight.dart';
-import 'float_key.dart';
 import 'gait.dart' show rootOf;
-import 'shown.dart';
 import 'siege.dart';
 import 'space_ground.dart';
 
-final _size = symbolOfLua('Render Global Scale');
-final _colour = symbolOfLua('Render Diffuse Color');
+const _size = Property('Render Global Scale');
+const _colour = Property('Render Diffuse Color');
 
 /// A block that is there.
 final class Block {
@@ -118,21 +115,26 @@ final class Blocks {
 
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
-  bool take(GameSession s, String name, Agent a) {
+  bool take(String name, Agent a) {
     if (name != 'block' && name != 'crack') return false;
-    if (_agents.isEmpty && all.isEmpty) _measure(s);
-    lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
-    show(s, a, false);
+    if (_agents.isEmpty && all.isEmpty) _measure();
+    a
+      ..lightLike(_likeInHand)
+      ..show(false);
     if (name == 'block') {
       _agents.add(a);
       return true;
     }
-    s.runtime.agentTransientSet(a.name, entry: a.data)
-      ..setLocal(_colour, 'Color', const [0.03, 0.02, 0.01, 1.0])
-      ..setLocal(_size, 'float', 0.98);
+    a
+      ..setColour(_colour, 0.03, 0.02, 0.01)
+      ..setNumber(_size, 0.98);
     _cracks.add(a);
     return true;
   }
+
+  /// The thing whose light a block has that is no part of the scene.
+  Agent get _likeInHand =>
+      fight.attack.swordOf(fight.game.session) ?? fight.player;
 
   /// The middle of the mesh, which can stand on its origin.
   List<double> _middle = const [0, 0, 0];
@@ -141,29 +143,28 @@ final class Blocks {
   double get rise => _middle[1];
 
   // alloc-cold: once per fight
-  void _measure(GameSession s) {
-    final b = meshBox(s.slice.root, values.mesh);
+  void _measure() {
+    final b = fight.game.meshBox(values.mesh);
     if (b == null) return;
     _middle = [for (var i = 0; i < 3; i++) (b[i] + b[3 + i]) / 2];
   }
 
   // alloc-cold: once per fight
   /// Gives the block in the hand [a] its size and its place there.
-  void fits(GameSession s, Agent a) {
-    _measure(s);
+  void fits(Agent a) {
+    _measure();
     final k = values.size, at = values.at;
-    s.runtime
-        .agentTransientSet(a.name, entry: a.data)
-        .setLocal(_size, 'float', k);
-    a.setLocal(
-      at[0] - _middle[0] * k,
-      at[1] - _middle[1] * k,
-      at[2] - _middle[2] * k,
-      0,
-      0,
-      0,
-      1,
-    );
+    a
+      ..setNumber(_size, k)
+      ..placeLocal(
+        at[0] - _middle[0] * k,
+        at[1] - _middle[1] * k,
+        at[2] - _middle[2] * k,
+        0,
+        0,
+        0,
+        1,
+      );
   }
 
   // alloc-cold: once per restore
@@ -180,9 +181,9 @@ final class Blocks {
   }
 
   /// Goes on by [dt] seconds with the keys of the player.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     for (var i = 0; i < struck.length; i++) {
-      strikes(s, struck[i]);
+      strikes(struck[i]);
     }
     struck.clear();
     for (var i = 0; i < all.length; i++) {
@@ -190,7 +191,7 @@ final class Blocks {
       if (b.drop > 0) _drops(b, dt);
       if (b.age >= values.pops) continue;
       b.age += dt;
-      _pop(s, b);
+      _pop(b);
       if (space case final g?) _stand(b, g);
     }
     aims = false;
@@ -213,7 +214,7 @@ final class Blocks {
     if (fight.feet.inAir) {
       final beside = _aimAtLook(walls: true);
       aims = beside || _aimUnder();
-      if (wants && aims && (beside || _isUnder)) _puts(s, under: !beside);
+      if (wants && aims && (beside || _isUnder)) _puts(under: !beside);
       return;
     }
     // Before the next block of the held button the screen shows its place.
@@ -223,11 +224,11 @@ final class Blocks {
       aims = _aimAhead();
       if (aims && wants) _walls = true;
     }
-    if (aims && wants) _puts(s, under: false);
+    if (aims && wants) _puts(under: false);
   }
 
   /// Puts a block to the place that was found.
-  void _puts(GameSession s, {required bool under}) {
+  void _puts({required bool under}) {
     _press = -1;
     _wait = values.every;
     if (_agents.isEmpty || !space!.put(tx, ty, tz)) return;
@@ -236,9 +237,9 @@ final class Blocks {
     // alloc: once per block
     final b = Block(tx, ty, tz, _agents.removeLast(), _presses);
     all.add(b);
-    lit(s, b.agent, b);
-    show(s, b.agent, true);
-    _pop(s, b);
+    lit(b.agent, b);
+    b.agent.show(true);
+    _pop(b);
     _stand(b, g);
     fight
       ..impact.says(values.places, 1)
@@ -250,12 +251,13 @@ final class Blocks {
   /// Gives [a], the block [b] or a piece of it, the light of the ground there, as
   /// a part of the scene has it. Without a light map on that ground it keeps the
   /// light of the things in the player's hands.
-  void lit(GameSession s, Agent a, Block b) {
+  void lit(Agent a, Block b) {
     if (space?.lightUnder(b.bx, b.by, b.bz, _under) ?? false) {
-      belongs(s, a, _under);
+      a.bakedLight(_under[0], _under[1], _under[2]);
     } else {
-      belongs(s, a, null);
-      lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
+      a
+        ..noBakedLight()
+        ..lightLike(_likeInHand);
     }
   }
 
@@ -264,8 +266,8 @@ final class Blocks {
     final x = g.xOf(b.bx) + 0.5, y = g.yOf(b.by) + 0.5 + b.drop;
     final z = g.zOf(b.bz) + 0.5;
     final k = _sizeOf(b), m = _middle;
-    b.agent.placeWorld(x - m[0] * k, y - m[1] * k, z - m[2] * k, 0, 0, 0, 1);
-    b.crack?.placeWorld(x, y, z, 0, 0, 0, 1);
+    b.agent.place(x - m[0] * k, y - m[1] * k, z - m[2] * k, 0, 0, 0, 1);
+    b.crack?.place(x, y, z, 0, 0, 0, 1);
   }
 
   /// Goes on with the fall of [b]. A body on it falls by itself.
@@ -283,7 +285,7 @@ final class Blocks {
     return t >= 1 ? 1 : 0.72 + 0.6 * t - 0.32 * t * t;
   }
 
-  void _pop(GameSession s, Block b) => setFloat(s, b.agent, _size, _sizeOf(b));
+  void _pop(Block b) => b.agent.setNumber(_size, _sizeOf(b));
 
   /// Finds the place under the feet of a player in the air.
   bool _aimUnder() {
@@ -437,14 +439,14 @@ final class Blocks {
   // alloc-cold: once per blast
   /// A blast at [x], [y], [z] breaks all blocks within [radius]. Whatever goes off
   /// in a fight comes through here.
-  void blast(GameSession s, double x, double y, double z, double radius) {
+  void blast(double x, double y, double z, double radius) {
     final g = space;
     if (g == null) return;
     for (var i = all.length - 1; i >= 0; i--) {
       final b = all[i];
       final dx = _apart(x, g.xOf(b.bx)), dy = _apart(y, g.yOf(b.by));
       final dz = _apart(z, g.zOf(b.bz));
-      if (rootOf(dx * dx + dy * dy + dz * dz) <= radius) breaks(s, b);
+      if (rootOf(dx * dx + dy * dy + dz * dz) <= radius) breaks(b);
     }
   }
 
@@ -490,38 +492,37 @@ final class Blocks {
 
   // alloc-cold: some times in a fight
   /// An enemy strikes the block [b]. Its cracks grow until it breaks.
-  void strikes(GameSession s, Block b) {
+  void strikes(Block b) {
     if (!all.contains(b)) return;
     b.hits++;
-    if (b.hits >= values.holds) return breaks(s, b);
+    if (b.hits >= values.holds) return breaks(b);
     fight.impact.says(values.struck, 1);
     if (b.crack == null && _cracks.isNotEmpty) {
-      b.crack = _cracks.removeLast();
-      show(s, b.crack!, true);
+      b.crack = _cracks.removeLast()..show(true);
     }
     final a = b.crack;
     if (a == null) return;
     final n = math.min(b.hits.toInt(), values.stages.length) - 1;
-    setFloat(s, a, values.stage, values.stages[n]);
+    a.setNumber(values.stage, values.stages[n]);
     if (space case final g?) _stand(b, g);
   }
 
   // alloc-cold: some times in a fight
   /// Breaks the block [b]. Those on it come down.
-  void breaks(GameSession s, Block b) {
+  void breaks(Block b) {
     if (!all.remove(b)) return;
     final g = space;
     g?.take(b.bx, b.by, b.bz);
-    show(s, b.agent, false);
+    b.agent.show(false);
     _agents.add(b.agent);
     if (b.crack case final a?) {
-      show(s, a, false);
+      a.show(false);
       _cracks.add(a);
     }
     fight.impact.says(values.breaks, 1);
     if (g == null) return;
     fight.blasts.crumble(
-      s,
+      fight.game.session,
       values.pieces,
       g.xOf(b.bx) + 0.5,
       g.yOf(b.by),

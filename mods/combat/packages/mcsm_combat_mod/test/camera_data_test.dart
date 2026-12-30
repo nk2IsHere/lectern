@@ -7,6 +7,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'street.dart';
 
 /// What the camera of a fight does beside its follow, in the street of Ep202.
@@ -149,7 +151,7 @@ void main() {
       g.tick(1 / 60);
     }
     expect(near(), inInclusiveRange(0.25, 0.8));
-    f.camera.end(g);
+    within(g, () => f.camera.end(g));
     expect(near(), closeTo(own is num ? own.toDouble() : 0.25, 1e-6));
   }, skip: skip);
 

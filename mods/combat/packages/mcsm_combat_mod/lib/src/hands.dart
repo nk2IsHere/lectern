@@ -151,7 +151,7 @@ final class Hands {
         _nock = a;
       case 'held':
         _block = a;
-        fight.blocks.fits(s, a);
+        fight.blocks.fits(a);
       default:
         arrows.take(a);
     }

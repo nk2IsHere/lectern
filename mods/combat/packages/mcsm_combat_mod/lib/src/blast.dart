@@ -199,7 +199,7 @@ final class Blasts {
     double? breaks,
   }) {
     _now = k;
-    fight.blocks.blast(s, x, y, z, breaks ?? k.breaks);
+    fight.blocks.blast(x, y, z, breaks ?? k.breaks);
     _Light? light;
     for (final l in _shines) {
       if (light == null || l.since < 0 || l.since > light.since) light = l;
@@ -277,7 +277,7 @@ final class Blasts {
     for (final p in _pieces) {
       if (left == 0) return;
       if (p.kind != kind || p.since >= 0 || !p.agent.alive) continue;
-      if (of != null) fight.blocks.lit(s, p.agent, of);
+      if (of != null) fight.blocks.lit(p.agent, of);
       _fly(s, p, k, x, y, z, left--, from: 0.5);
     }
   }

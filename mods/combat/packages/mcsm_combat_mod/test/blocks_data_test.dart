@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'boxes.dart';
+import 'calls.dart';
 import 'horde.dart';
 
 final _value = symbolOfLua('Render Light Map Color');
@@ -220,9 +221,8 @@ void main() {
     expect((one.$1 - two.$1).abs() + (one.$3 - two.$3).abs(), 1);
     expect(one.$2, two.$2);
     // Held on one place it can go up there, but no block comes at its side.
-    f.blocks
-      ..blast(g, f.x, f.y, f.z, 60)
-      ..left = 8;
+    within(g, () => f.blocks.blast(f.x, f.y, f.z, 60));
+    f.blocks.left = 8;
     waits(g, 0.2);
     waits(g, 1.5, [use]);
     expect({for (final b in f.blocks.all) (b.bx, b.bz)}, hasLength(1));
@@ -240,7 +240,7 @@ void main() {
       expect(f.y, closeTo(y + n, 0.1));
     }
     // A blast at the foot of it sends the player down.
-    f.blocks.blast(g, f.x + 1.5, y, f.z, 2.5);
+    within(g, () => f.blocks.blast(f.x + 1.5, y, f.z, 2.5));
     waits(g, 1.2);
     expect(f.blocks.all, isEmpty);
     expect(f.y, closeTo(y, 0.05));
@@ -392,7 +392,7 @@ void main() {
     for (final o in fightOf(b)!.blocks.all) {
       expect(isShown(b, o.agent), isTrue);
     }
-    f.blocks.blast(a, f.x, f.y, f.z, 60);
+    within(a, () => f.blocks.blast(f.x, f.y, f.z, 60));
     expect((f.blocks.all.length, f.blocks.space!.count), (0, 0));
     expect(errors, isEmpty);
   }, skip: noHorde);

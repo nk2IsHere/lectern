@@ -2,8 +2,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_space/mcsm_space.dart';
+import 'package:lectern_mod/camera.dart';
+import 'package:lectern_mod/space.dart';
 
 import 'gait.dart' show rootOf;
 import 'ground.dart';
@@ -15,7 +15,6 @@ import 'values.dart';
 final class SpaceGround implements Ground {
   // alloc-cold: once per fight and restore
   SpaceGround._(
-    this.set,
     this.blocks,
     this._ways,
     this._only,
@@ -25,15 +24,15 @@ final class SpaceGround implements Ground {
   );
 
   // alloc-cold: once per fight and restore
-  /// The ground of [space], which was cut from [set]. The fight stays in the
+  /// The ground of [space], which was cut out of [box]. The fight stays in the
   /// [limits] of its place, or else in the walk [boxes]. Without both it stays in
-  /// the box of the set. The camera has the spaces [thick] and [thin] of
-  /// [thinOf], or else the whole one. The blocks of [put] are there from the
-  /// start.
+  /// the box. The camera has the space [thick] without what it goes through and
+  /// [thin] with that alone, or else the whole one. The blocks of [put] are there
+  /// from the start.
   factory SpaceGround(
-    SpaceSet set,
+    List<double> box,
     SceneSpace space,
-    WalkBoxes? boxes, {
+    WalkTriangles? boxes, {
     LimitValues? limits,
     SceneSpace? thick,
     SceneSpace? thin,
@@ -44,9 +43,9 @@ final class SpaceGround implements Ground {
       boxes = null;
       at.mark(PlaceMark.limits, (x, _, z) => limits.holds(x, z));
     } else if (boxes != null) {
-      markWalkBoxes(at, boxes);
+      boxes.markOn(at);
     } else {
-      final [x0, _, z0, x1, _, z1] = set.box;
+      final [x0, _, z0, x1, _, z1] = box;
       at.mark(
         PlaceMark.limits,
         (x, _, z) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1,
@@ -55,7 +54,6 @@ final class SpaceGround implements Ground {
     live.restore(put);
     final only = boxes != null ? PlaceMark.boxes : PlaceMark.limits;
     return SpaceGround._(
-      set,
       live,
       live.ways(only: only),
       only,
@@ -65,36 +63,12 @@ final class SpaceGround implements Ground {
     );
   }
 
-  // alloc-cold: once per fight and restore
-  /// Splits [set] into what stops a camera and the meshes whose names begin with
-  /// one of [thin], through which a camera goes. Null without such a mesh.
-  static ({SpaceSet thick, SpaceSet thin})? thinOf(
-    SpaceSet set,
-    List<String> thin,
-  ) {
-    SpaceSet only({required bool isThin}) => (
-      folder: set.folder,
-      meshes: [
-        for (final m in set.meshes)
-          if (thin.any(m.stem.toLowerCase().startsWith) == isThin) m,
-      ],
-      rules: set.rules,
-      box: set.box,
-      cell: set.cell,
-      walkers: set.walkers,
-    );
-    final own = only(isThin: true);
-    if (own.meshes.isEmpty) return null;
-    return (thick: only(isThin: false), thin: own);
-  }
-
   // alloc-cold: once per fight
-  /// What the space of the shown scene is cut from, around the [limits], around
-  /// the walk boxes or around the place [x], [y], [z]. Null without a scene.
-  static SpaceSet? setOf(
-    GameSession s,
+  /// The box out of which the space of a fight is cut: around the [limits],
+  /// around the walk [boxes] or around the place [x], [y], [z].
+  static List<double> boxOf(
     SpaceValues v,
-    WalkBoxes? boxes,
+    WalkTriangles? boxes,
     double x,
     double y,
     double z, [
@@ -103,21 +77,9 @@ final class SpaceGround implements Ground {
     final a = v.around;
     final box = limits != null && !limits.isEmpty
         ? limits.box(y)
-        : (boxes == null ? null : walkBoxesBox(boxes));
-    return spaceSetOf(
-      s,
-      box: box ?? [x - a, y - a / 2, z - a, x + a, y + a / 2, z + a],
-      counts: (agent) {
-        final name = agent.toLowerCase();
-        if (v.leave.any(name.startsWith)) return false;
-        if (v.take.any(name.startsWith)) return true;
-        return null;
-      },
-    );
+        : boxes?.box();
+    return box ?? [x - a, y - a / 2, z - a, x + a, y + a / 2, z + a];
   }
-
-  /// What the space was cut from, for a snapshot.
-  final SpaceSet set;
 
   /// The space of this fight, with the blocks that come into it.
   final SpaceBlocks blocks;
@@ -126,7 +88,7 @@ final class SpaceGround implements Ground {
   final SpaceGrid? _thick, _thin;
   final SpaceWays _ways;
   final int _only;
-  final WalkBoxes? _boxes;
+  final WalkTriangles? _boxes;
   late final _body = SpaceBody()
     ..floors = blocks.floors
     ..only = _only;
@@ -371,7 +333,6 @@ final class SpaceGround implements Ground {
   // alloc-cold: once per target
   @override
   Ground twin() => SpaceGround._(
-    set,
     blocks,
     blocks.ways(only: _only),
     _only,

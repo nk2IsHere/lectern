@@ -71,6 +71,7 @@ export 'src/prowl.dart';
 export 'src/pull.dart';
 export 'src/push.dart';
 export 'src/reach.dart';
+export 'src/script_table.dart';
 export 'src/shooter.dart';
 export 'src/show.dart';
 export 'src/show_values.dart';

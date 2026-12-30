@@ -8,6 +8,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'frames.dart';
 import 'horde.dart';
 
@@ -93,7 +95,7 @@ void main() {
       expect(rowsOf(plan, d, 'TtPrepassInfo'), view, reason: d.label);
     }
     // The game's own camera has every leaf again.
-    f.end(g);
+    within(g, () => f.end(g));
     final after = frameOf(g, hordeSlice);
     expect(rowsOf(after, drawsOf(after, 'main').first, 'ViewInfo')[9], 0);
     expect(cutsOf(after).values.toSet(), isNot(contains(2.0)));

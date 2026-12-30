@@ -3,11 +3,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
+import 'package:lectern_mod/game.dart' show Agent, Game, SceneCut;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
-import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -105,12 +103,12 @@ abstract interface class FightTells {
 /// The fight of [player] at a place with [values].
 final class Fight implements Solid {
   Fight(
+    this.game,
     this.values,
     this.player,
     Agent view,
     this.tells, {
     required int seed,
-    required this.spaces,
     this.options = const FightOptions(),
     this.name = '',
   }) : _seed = seed,
@@ -149,6 +147,7 @@ final class Fight implements Solid {
     blocks = Blocks(this);
   }
 
+  final Game game;
   final FightValues values;
   final FightOptions options;
   final int _seed;
@@ -333,12 +332,12 @@ final class Fight implements Solid {
   Ground get ground => eyes.ground;
   bool _placed = false;
 
-  /// The spaces of the session's scenes, what that of this one is cut from and
-  /// the frames until the fight has it. It loads for that time, and each
-  /// computer has it in the same frame.
-  final SceneSpaces spaces;
-  SpaceSet? _set;
-  int _setIn = 0;
+  /// What the space of the scene is cut from, the box around that and the frames
+  /// until the fight has it. It loads for that time, and each computer has it in
+  /// the same frame.
+  SceneCut? _cut;
+  List<double> _box = const [];
+  int _cutIn = 0;
   static const _loads = 45;
   final _at = Float64List(7);
 
@@ -347,19 +346,20 @@ final class Fight implements Solid {
   void begin(GameSession s, double look) {
     player.liveInto(_at, 0);
     feet.place(_at[0], _at[1], _at[2]);
-    _place(s);
-    _set = SpaceGround.setOf(
-      s,
-      values.space,
-      s.walkBoxesOf(player.live),
+    _place();
+    final k = values.space;
+    _box = SpaceGround.boxOf(
+      k,
+      game.walkPlaces(player),
       x,
       y,
       z,
       values.place.limits,
     );
-    if (_set case final set?) {
-      _setIn = _loads;
-      _prepare(set);
+    _cut = game.cutOf(_box, take: k.take, leave: k.leave);
+    if (_cut case final cut?) {
+      _cutIn = _loads;
+      _prepare(cut);
     }
     gait.stand(look);
     final missing = body.start(
@@ -403,9 +403,9 @@ final class Fight implements Solid {
   }
 
   // alloc-cold: once per fight and restore
-  void _place(GameSession s) {
+  void _place() {
     _placed = true;
-    enemies.ground = switch (s.walkBoxesOf(player.live)) {
+    enemies.ground = switch (game.walkPlaces(player)) {
       final b? when values.place.limits.isEmpty => WalkGround(
         b,
         margin: values.camera.wall,
@@ -415,29 +415,29 @@ final class Fight implements Solid {
   }
 
   // alloc-cold: once per fight and restore
-  /// Lets the space of [set] load, and those of its parts for the camera.
-  void _prepare(SpaceSet set) {
-    spaces.prepare(set);
-    if (SpaceGround.thinOf(set, values.space.thin) case final parts?) {
-      spaces
-        ..prepare(parts.thick)
-        ..prepare(parts.thin);
+  /// Lets the space of [cut] load, and those of its parts for the camera. A camera
+  /// goes through the meshes whose names begin with one of the values.
+  void _prepare(SceneCut cut) {
+    cut.prepare();
+    if (cut.split(values.space.thin) case final parts?) {
+      parts.others.prepare();
+      parts.these.prepare();
     }
   }
 
   // alloc-cold: once per fight and restore
   /// Takes the blocks of the scene for the ground.
-  void _takeSpace(GameSession s, SpaceSet set) {
-    final space = spaces.take(set);
+  void _takeSpace(SceneCut cut) {
+    final space = cut.take();
     if (space == null) return;
-    final parts = SpaceGround.thinOf(set, values.space.thin);
+    final parts = cut.split(values.space.thin);
     enemies.ground = SpaceGround(
-      set,
+      _box,
       space,
-      s.walkBoxesOf(player.live),
+      game.walkPlaces(player),
       limits: values.place.limits,
-      thick: parts == null ? null : spaces.take(parts.thick),
-      thin: parts == null ? null : spaces.take(parts.thin),
+      thick: parts?.others.take(),
+      thin: parts?.these.take(),
       put: blocks.takePut(),
     )..isShut = blocks.siege.wasShut;
   }
@@ -496,8 +496,8 @@ final class Fight implements Solid {
     final dt = s.dt * player.scene.timeScale;
     if (_restored) _again(s);
     if (!(dt > 0) || !player.alive) return;
-    if (!_placed) _place(s);
-    if (_setIn > 0 && --_setIn == 0) _takeSpace(s, _set!);
+    if (!_placed) _place();
+    if (_cutIn > 0 && --_cutIn == 0) _takeSpace(_cut!);
     controls.read(s, values.look, dt);
     camera.turn(dt);
     if (controls.trigger) press();
@@ -520,7 +520,7 @@ final class Fight implements Solid {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
-    blocks.update(s, dt);
+    blocks.update(dt);
     eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
     _jump(dt);
@@ -575,25 +575,21 @@ final class Fight implements Solid {
     );
   }
 
-  /// The bytes of the set and the state of the ways from a snapshot.
-  Uint8List? _setBytes;
+  /// The bytes of the cut and the state of the ways from a snapshot.
+  Uint8List? _cutBytes;
   List<double> _ways = const [];
 
   // alloc-cold: once per restore
   void _again(GameSession s) {
     _restored = false;
-    _place(s);
-    if (_setBytes case final bytes?) {
-      _set = spaceSetFromBytes(
-        bytes,
-        folder: s.runtime.slice.root,
-        rules: declaredSpaceRules(gameDeclarations()),
-      );
-      _setBytes = null;
-      if (_setIn > 0) {
-        _prepare(_set!);
+    _place();
+    if (_cutBytes case final bytes?) {
+      final cut = _cut = game.cutOfBytes(bytes);
+      _cutBytes = null;
+      if (_cutIn > 0) {
+        _prepare(cut);
       } else {
-        _takeSpace(s, _set!);
+        _takeSpace(cut);
         if (ground case final SpaceGround g when _ways.isNotEmpty) {
           g.restore(_ways);
         }
@@ -874,11 +870,12 @@ final class Fight implements Solid {
     stage.snapWrite(w);
     others.snapWrite(w);
     blocks.snapWrite(w);
-    final set = _set;
+    final cut = _cut;
     w
-      ..boolean(set != null)
-      ..uint(_setIn);
-    if (set != null) w.bytes(spaceSetToBytes(set));
+      ..boolean(cut != null)
+      ..doubles(_box)
+      ..uint(_cutIn);
+    if (cut != null) w.bytes(cut.bytes);
     w.doubles(switch (ground) {
       final SpaceGround g => g.state,
       _ => const [],
@@ -945,8 +942,9 @@ final class Fight implements Solid {
     others.snapRead(r);
     blocks.snapRead(r);
     final had = r.boolean();
-    _setIn = r.uint();
-    if (had) _setBytes = r.bytes();
+    _box = r.doubles();
+    _cutIn = r.uint();
+    if (had) _cutBytes = r.bytes();
     _ways = r.doubles();
   }
 }

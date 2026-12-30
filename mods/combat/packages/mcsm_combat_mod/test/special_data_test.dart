@@ -7,6 +7,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'horde.dart';
 
 /// The enemies of the mod's own kinds, before the fortress of Ep105.
@@ -36,7 +38,7 @@ void main() {
   /// Lets one of [kind] come and waits until it is there.
   Foe comes(GameSession g, String kind, double health) {
     final f = fightOf(g)!;
-    f.tells.comes(kind, f.x, f.y, f.z - 9, health: health);
+    within(g, () => f.tells.comes(kind, f.x, f.y, f.z - 9, health: health));
     for (var i = 0; i < 6; i++) {
       frame(g);
     }

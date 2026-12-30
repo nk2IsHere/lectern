@@ -131,6 +131,12 @@ abstract class Game extends ProgramPart {
   /// also has the game's objects.
   Agent agentOf(int id, String name) => _link._agent(id, name);
 
+  // alloc-cold: as above
+  /// The same for a function of the scripts, and the row and its use of what
+  /// plays.
+  ScriptCallback callbackOf(int id) => ScriptCallback._(_link, id);
+  (int, int) rowOf(Playing p) => (p._id, p._use);
+
   // alloc-cold: once per fight
   /// The agents in the scene of [like].
   List<SceneAgent> agentsBeside(Agent like) {

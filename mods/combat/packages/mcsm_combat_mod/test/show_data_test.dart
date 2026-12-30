@@ -10,6 +10,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show slicePulledSource;
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'horde.dart';
 
 /// The showy acts of the friends in the horde of Ep105.
@@ -261,7 +263,7 @@ void main() {
     final (g, f, v) = stage<Vault>();
     // One of each kind that a landing meets.
     for (final k in ['ArmouredZombie', 'SmallZombie', 'CreeperSpawn']) {
-      f.tells.comes(k, f.x, f.y, f.z - 20, health: 4);
+      within(g, () => f.tells.comes(k, f.x, f.y, f.z - 20, health: 4));
       for (var i = 0; i < 6; i++) {
         frame(g);
       }

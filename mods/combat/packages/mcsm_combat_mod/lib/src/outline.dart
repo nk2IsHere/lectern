@@ -1,6 +1,6 @@
 // What the frame shows of the outline of the next block. The screen draws it over
 // the frame, thus the parts behind something have to be found here.
-import 'package:mcsm_space/mcsm_space.dart';
+import 'package:lectern_mod/space.dart';
 
 import 'fight.dart';
 import 'reach.dart';

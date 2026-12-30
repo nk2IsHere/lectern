@@ -2,7 +2,7 @@
 // camera goes.
 import 'dart:typed_data';
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/camera.dart';
 import 'package:prismarine_math/clamp.dart';
 
 import 'gait.dart' show rootOf;
@@ -97,7 +97,7 @@ final class WalkGround with StraightWay implements Ground {
   WalkGround(this.boxes, {this.margin = 1})
     : _room = WalkRoom(boxes, margin: margin);
   final double margin;
-  final WalkBoxes boxes;
+  final FlatPlaces boxes;
   final WalkRoom _room;
 
   // alloc-cold: once per target

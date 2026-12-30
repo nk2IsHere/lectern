@@ -1,5 +1,5 @@
 // The values of the blocks that the player puts into the place of a fight.
-import 'package:mcsm_game/mcsm_game.dart' show symbolOfLua;
+import 'package:lectern_mod/game.dart' show Property;
 
 import 'blast.dart' show BlastValues;
 import 'impact.dart' show SoundPick;
@@ -27,7 +27,7 @@ final class BlockValues {
       pieces = BlastValues(v.part('pieces')) {
     final c = v.part('cracks'), rows = c.number('of', 16);
     crack = c.text('mesh');
-    stage = symbolOfLua('${c.text('texture')} - Move V');
+    stage = Property('${c.text('texture')} - Move V');
     stages = [
       for (final n in c.numbers('stages', const [2, 5, 8])) n / rows,
     ];
@@ -83,7 +83,7 @@ final class BlockValues {
   /// The mesh of the cracks, the property that moves its texture, and how far it
   /// is moved after each blow but the last.
   late final String crack;
-  late final int stage;
+  late final Property stage;
   late final List<double> stages;
 
   /// The most enemies who break blocks at once, and the least seconds between two

@@ -7,6 +7,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'enemies.dart';
 import 'horde.dart';
 import 'street.dart' show play;
@@ -101,7 +103,7 @@ void main() {
       }
     }
     for (final o in [...p.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => stateOf(g).blasted(o, 9));
     }
     waits(g, 3);
     expect(p.state, FriendState.fights);
@@ -162,7 +164,7 @@ void main() {
     expect(f.did, contains('friends'));
     final q = f.friends.all[0];
     for (final o in [...q.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => stateOf(g).blasted(o, 9));
     }
     waits(g, 0.5);
     expect(hud('friend1', 'shown'), isNull);
@@ -178,7 +180,7 @@ void main() {
     expect(f.stage.isOver, isFalse);
     for (final p in f.friends.all) {
       for (final o in [...p.ring]) {
-        stateOf(g).blasted(o, 9);
+        within(g, () => stateOf(g).blasted(o, 9));
       }
     }
     final had = f.foes.length;
@@ -210,7 +212,7 @@ void main() {
     final [_, bow, hands] = f.friends.all;
     waits(g, 1);
     for (final o in [...bow.ring, ...hands.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => stateOf(g).blasted(o, 9));
     }
     var arrows = 0, far = 0.0, pushed = 0.0;
     waits(g, 30, (f) {
@@ -295,12 +297,12 @@ void main() {
     final g = inHorde(), f = fightOf(g)!, p = f.friends.all.first;
     waits(g, 1);
     for (final o in [...p.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => stateOf(g).blasted(o, 9));
     }
     waits(g, 3);
     p.health = 1;
     waits(g, 3);
-    p.reached(f.foes.firstWhere((o) => o.alive));
+    within(g, () => p.reached(f.foes.firstWhere((o) => o.alive)));
     expect(p.state, FriendState.down);
     waits(g, 1);
     expect(f.foes.where((o) => identical(o.target, p)), isEmpty);
@@ -344,19 +346,19 @@ void main() {
     goesOn('all in need');
     final [p, q, r] = f.friends.all;
     for (final o in [...p.ring]) {
-      stateOf(a).blasted(o, 9);
+      within(a, () => stateOf(a).blasted(o, 9));
     }
     waits(a, 2.5);
     expect(p.state, FriendState.fights);
     // One who lies there, beside those in need.
     p.health = 1;
     waits(a, 2.5);
-    p.reached(f.foes.firstWhere((o) => o.alive));
+    within(a, () => p.reached(f.foes.firstWhere((o) => o.alive)));
     waits(a, 0.5);
     expect(p.state, FriendState.down);
     goesOn('one is free and fell');
     for (final o in [...q.ring, ...r.ring]) {
-      stateOf(a).blasted(o, 9);
+      within(a, () => stateOf(a).blasted(o, 9));
     }
     waits(a, 5);
     expect(f.enemies.rush, greaterThan(5));
@@ -384,7 +386,7 @@ void main() {
     final f = fightOf(g)!;
     waits(g, 1);
     for (final o in [...f.friends.all.first.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => stateOf(g).blasted(o, 9));
     }
     waits(g, 3);
     expect(f.stage.inNeed, 2);

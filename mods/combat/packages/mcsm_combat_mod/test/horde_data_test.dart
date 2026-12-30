@@ -10,6 +10,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'enemies.dart';
 import 'horde.dart';
 
@@ -249,7 +251,7 @@ void main() {
         if (o.alive && o.away > 4 && o.away < 6) o,
     ]..sort((p, q) => around(q) - around(p));
     final middle = all.first, x = middle.x + 0.9, z = middle.z;
-    f.tells.comes('CreeperSpawn', x, f.y, z, health: 5);
+    within(a, () => f.tells.comes('CreeperSpawn', x, f.y, z, health: 5));
     a.tick(1 / 60);
     final bomb = f.foes.singleWhere((o) => o.fuse != null);
     expect(bomb.agent.name, startsWith('freeCombat_Creeper'));

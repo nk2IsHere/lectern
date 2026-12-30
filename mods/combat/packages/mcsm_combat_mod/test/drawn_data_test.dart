@@ -11,6 +11,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+
 import 'frames.dart';
 import 'places.dart';
 import 'street.dart';
@@ -65,7 +67,10 @@ void main() {
       frame();
     }
     for (final (i, k) in kinds.indexed) {
-      f.tells.comes(k, f.x + 2.0 * i - 2, f.y, f.z - 6, health: 4);
+      within(
+        g,
+        () => f.tells.comes(k, f.x + 2.0 * i - 2, f.y, f.z - 6, health: 4),
+      );
     }
     for (var i = 0; i < 60; i++) {
       frame();
