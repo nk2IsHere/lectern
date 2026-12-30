@@ -48,7 +48,7 @@ void main() {
     bool look = true,
     List<double>? eye,
   }) async {
-    FrameLooks.register(VibrantLook('../../mods/vibrant/look'));
+    FrameLooks.register(vibrantLook('../../mods/vibrant', data: 'none'));
     readLampsAtOnce = true;
     final g = GameSession(
       slice,

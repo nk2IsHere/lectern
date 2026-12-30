@@ -8,6 +8,7 @@ final class ModsFixture {
   ModsFixture() : tmp = Directory.systemTemp.createTempSync('mods_page') {
     PlayerMods.shipped = false;
     PlayerMods.root = root;
+    ModTrust.path = '${slashed(tmp.path)}/trusted.json';
   }
 
   final Directory tmp;
@@ -46,6 +47,9 @@ final class ModsFixture {
     String options = '',
     String player = '',
     String? dir,
+    String? program,
+    int programApi = ModProgram.lecternApi,
+    String? programDart,
   }) {
     final to = '${dir ?? root}/$id';
     void write(String name, String text) => File('$to/$name')
@@ -55,8 +59,10 @@ final class ModsFixture {
       'metadata.yml',
       'api: $api\ntitle: "$title"\nauthor: Ann Example\nversion: "$version"\n'
           'dependencies: [$deps]\ndescription: "$description"\n'
-          'player: [$player]\n',
+          'player: [$player]\n'
+          '${program == null ? '' : 'program: {api: $programApi, dart: ${programDart ?? ModProgram.lecternDart}}\n'}',
     );
+    if (program != null) write(ModProgram.file, program);
     if (options.isNotEmpty) write('options.yml', options);
     write('init.lua', 'local x = 1\n');
     PlayerMods.forget();
@@ -100,7 +106,58 @@ final class ModsFixture {
     );
   }
 
+  /// Four mods with programs, one that runs, one that waits for the player, one
+  /// for another version and one that does not compile.
+  void programs() {
+    mod(
+      'better_bows',
+      title: 'Better Bows',
+      version: '2.0',
+      description: 'A bow that shows where the arrow will land.',
+      options: options,
+      program: 'runs',
+    );
+    mod(
+      'rain_and_fog',
+      title: 'Rain and Fog',
+      version: '0.8',
+      deps: 's1',
+      description: 'Weather for the scenes outside.',
+      program: 'waits',
+    );
+    mod(
+      'old_camera',
+      title: 'Free Camera',
+      version: '1.1',
+      description: 'Moves the camera with the mouse.',
+      program: 'old',
+      programApi: ModProgram.lecternApi + 1,
+      programDart: '3.12.0',
+    );
+    mod(
+      'speed_run',
+      title: 'Speed Run Timer',
+      description: 'Counts the time of each episode.',
+      program: 'broken',
+    );
+    mod(
+      'play_clock',
+      title: 'Play Clock',
+      version: '1.2',
+      description: 'Shows a small clock in a corner of the screen.',
+    );
+    for (final id in ['better_bows', 'old_camera', 'speed_run']) {
+      final m = PlayerMods.all().firstWhere((m) => m.id == id);
+      ModTrust.add(m.dir, m.programHash);
+    }
+    PlayerMods.forget();
+    for (final m in [...PlayerMods.all()]) {
+      PlayerMods.setOn(m.id, true);
+    }
+  }
+
   void close() {
+    ModTrust.path = null;
     PlayerMods.root = null;
     tmp.deleteSync(recursive: true);
   }

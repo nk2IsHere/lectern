@@ -212,6 +212,7 @@ final class UiSettingsChanges extends ChangeNotifier {
         onOpen: r.onOpen,
         switchable: r.switchable,
         status: r.status,
+        kind: r.kind,
         warning: r.warning,
         onChanged: (v) {
           before(r.value, (x) => r.onChanged(x as bool));

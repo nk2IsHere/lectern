@@ -184,6 +184,13 @@ final class SessionExtensions {
     for (final st in states) ...st.snapObjects,
   ];
 
+  // alloc-cold: once per session.
+  void dispose() {
+    for (final st in states) {
+      st.dispose();
+    }
+  }
+
   /// The id of extension [i] in a snapshot's header.
   String _snapId(int i) => states[i].snapId ?? extensions[i].id;
 

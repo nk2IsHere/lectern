@@ -135,7 +135,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   test('the kinds come from the rules and the materials', () {
-    final s = SceneSpace.of(
+    final s = cutSceneSpace(
       setOf([
         ('ground', 0),
         ('block', 4),
@@ -226,7 +226,7 @@ void main() {
     expect(live.put(live.blockX(4), live.blockY(0.5), live.blockZ(4)), isTrue);
     expect(at(4, 4, 1), [is_(2.25), is_(0), is_(0)]);
     expect(at(22, 10, 3), isNull);
-    expect(SceneSpace.of(setOf([('ground', 0)]))!.light, isNull);
+    expect(cutSceneSpace(setOf([('ground', 0)]))!.light, isNull);
   });
 
   test('a full disk keeps nothing', () async {

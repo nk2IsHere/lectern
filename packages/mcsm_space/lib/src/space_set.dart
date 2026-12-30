@@ -2,13 +2,12 @@
 // disk.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/space.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:vector_math/vector_math_64.dart';
 
 import 'mesh_parts.dart';
 import 'space_cutter.dart';
-import 'space_grid.dart';
-import 'space_ways.dart';
 
 /// A mesh of a scene, the file `meshes/<stem>.glb` at the matrix [world] of 16
 /// floats by columns.

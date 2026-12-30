@@ -22,9 +22,8 @@ final class _Output {
     };
     // S1's back buffer holds display values, S2's linear light.
     _displayValues = kind == PlanKind.ttEffects;
-    final o = FrameOutputs.output;
-    o?.addListener(_changed);
-    if ((o?.active ?? false) || !volumesWritable) _host.setPrefs(prefs);
+    FrameOutputs.output?.addListener(_changed);
+    if (!identical(prefsOf(prefs), prefs)) _host.setPrefs(prefs);
   }
 
   void close() {
@@ -33,12 +32,12 @@ final class _Output {
     _state = null;
   }
 
-  /// Returns [prefs] for the plan makers as the output gives them, with the
+  /// Returns [prefs] for the plan makers as the mods give them, with the
   /// limits of the GPU.
   // alloc-cold: a change of the render options
   Map<String, String> prefsOf(Map<String, String> prefs) {
     _prefs = prefs;
-    final out = FrameOutputs.renderPrefs(prefs);
+    final out = FrameOutputs.renderPrefs(ModPrograms.renderPrefs(prefs));
     return volumesWritable ? out : {...out, FrameLooks.noVolumesKey: '1'};
   }
 

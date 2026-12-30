@@ -161,7 +161,7 @@ void main() {
       ..update(1 / 60, 0, 0, 0, 4.3, 2.3, 0.95, const OpenRoom());
     expect(c.x, closeTo(-4.27, 0.02));
     expect(c.z, closeTo(0.95, 1e-9));
-    final f = c.rotation.rotate(const Vec(0, 0, 1));
+    final f = Quat.fromEuler(c.tilt, c.yaw, 0).rotate(const Vec(0, 0, 1));
     expect(f.x, closeTo(math.cos(c.tilt), 1e-6));
     expect(f.y, lessThan(0));
   });

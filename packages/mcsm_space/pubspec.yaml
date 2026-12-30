@@ -1,17 +1,19 @@
 name: mcsm_space
-description: The space of a scene as a grid of blocks, cut from its converted meshes, with rays, free room, floors and ways over it (pure Dart).
+description: The cut of a scene's converted meshes into a space of blocks, its light and its files (pure Dart). The questions to a space are in lectern_mod.
 publish_to: none
 environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_paths:
     path: ../mcsm_paths
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
   vector_math: ^2.1.4
 dev_dependencies:
   lints: ^6.1.0

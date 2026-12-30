@@ -2,6 +2,8 @@
 /// scenes, the engine API and the frame (pure Dart over mcsm_lua).
 library;
 
+export 'package:lectern_mod/camera.dart';
+
 export 'package:prismarine_replay/prismarine_replay.dart'
     hide HostChange, ReplaySnapshots, ReplayStart, openReplay;
 
@@ -30,6 +32,8 @@ export 'src/ecs/store_world.dart';
 export 'src/enlighten/enlighten_update.dart'
     show EnlightenUpdate, disposeEnlighten, enlightenOf;
 export 'src/ext/extension.dart';
+export 'src/ext/program/game_program.dart';
+export 'src/ext/program/kept_places.dart';
 export 'src/ext/session_extensions.dart';
 export 'src/ext/ui_extension_view.dart';
 export 'src/input/autopilot.dart';
@@ -41,7 +45,6 @@ export 'src/input/pad.dart';
 export 'src/input/player_control.dart';
 export 'src/input/qte_probe.dart';
 export 'src/look/camera_shift.dart' show CameraCurve, CameraPose, CameraShift;
-export 'src/look/follow_camera.dart';
 export 'src/look/material_runtime_props.dart';
 export 'src/look/mesh_box.dart';
 export 'src/look/runtime_frame_source.dart';
@@ -96,4 +99,3 @@ export 'src/ui/text2.dart' show textLineProgress;
 export 'src/util/math3d.dart';
 export 'src/walk/idle_pins.dart';
 export 'src/walk/walk_boxes.dart';
-export 'src/walk/walk_room.dart';

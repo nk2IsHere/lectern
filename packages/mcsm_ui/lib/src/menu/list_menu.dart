@@ -97,10 +97,15 @@ class UiMenuPage {
     this.onBack,
     this.focus,
     this.path = const [],
+    this.top = UiListLayout.firstItemTop,
   });
 
   final String id;
   final String header;
+
+  /// The top of the first item in reference pixels. A page with a text over its
+  /// items has them lower.
+  final double top;
 
   /// The breadcrumb of the page's way back at the top left, its last part
   /// the page's own name. The [header] stands for it when empty.
@@ -167,7 +172,7 @@ class UiListMenu extends StatelessWidget {
         Positioned(
           left: 0,
           width: centreX * 2 * px,
-          top: UiListLayout.firstItemTop * px,
+          top: page.top * px,
           bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
           child: UiRowList(
             key: ValueKey(page.id),

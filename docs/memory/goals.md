@@ -71,8 +71,8 @@ Done goals leave this page: their results are in the area docs and their choices
 
 ### Mods not compiled into the player
 
-- Build-time mods (`mods/ui`, `mods/hdr`) are Dart packages compiled into the player. Every build carries the code of all of them, and a change to one needs a new build; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", no good solution known yet). Candidates: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as its own isolate group, a plugin boundary in prismarine.
-- Status: an experiment with Dart's dynamic modules is planned in the [design of the player scripts](../superpowers/specs/2026-12-22-player-scripts-design.md). The owner decides with its numbers. The screens of mods that players add come first and show how much Dart the build-time mods still need.
+- Our mods with Dart are separate files and not a part of the executable (owner, 2026-12-02 and 2026-12-30). A change to one needs no new build of Lectern, and others can write such mods.
+- Status: [designed](../superpowers/specs/2026-12-30-compiled-mods-design.md): each mod is a program of its own that is compiled alone on load. Measured with plain Dart at the speed of built-in code. In work: the engine's patch. All our mods follow, HDR first (owner, 2026-12-30).
 
 ## Performance
 

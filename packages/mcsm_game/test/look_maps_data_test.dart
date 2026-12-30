@@ -16,7 +16,7 @@ void main() {
   final ep102 = convertedSlice('ep102_male', season: 's1');
 
   test('a pose that holds for one frame does not draw the kept maps anew', () {
-    FrameLooks.register(VibrantLook('../../mods/vibrant/look'));
+    FrameLooks.register(vibrantLook('../../mods/vibrant', data: 'none'));
     readLampsAtOnce = true;
     final g = GameSession(
       ep102,

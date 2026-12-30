@@ -1,0 +1,478 @@
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:typed_data';
+
+import 'package:prismarine_programs/program.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import '../space/scene_space.dart';
+import '../walk/walk_triangles.dart';
+import 'block.dart';
+import 'layout.dart';
+
+part 'agent.dart';
+part 'link.dart';
+part 'lua.dart';
+part 'playing.dart';
+part 'scene_cut.dart';
+
+/// The keys, the pad and the mouse in a frame of the game.
+final class GameInput {
+  GameInput._(this._link);
+  final GameLink _link;
+
+  int _word(int at) => _link._frame.ints[at];
+
+  /// The number of the held keys, and the code of the held key [i].
+  int get keyCount => _word(frameKeyCount);
+  int key(int i) => _word(frameKeys + i);
+
+  /// Whether the key with [code] is held.
+  bool isDown(int code) {
+    for (var i = keyCount - 1; i >= 0; i--) {
+      if (key(i) == code) return true;
+    }
+    return false;
+  }
+
+  /// The number of the events that wait for the scripts in this frame, and the
+  /// code of the event [i], such as of a turn of the wheel.
+  int get eventCount => _word(frameEventCount);
+  int event(int i) => _word(frameEvents + i);
+
+  /// The way of the mouse in widths of the view, to the right and down, while
+  /// [Game.holdPointer] is on.
+  double get right => _link._frame.floats[frameTravelRight];
+  double get down => _link._frame.floats[frameTravelDown];
+
+  /// Whether the player has a pad.
+  bool get hasPad => _word(framePad) != 0;
+
+  /// The buttons of the pad, a bit for each number.
+  int get buttons => _word(framePadButtons);
+  bool isPressed(int button) => buttons >> button & 1 != 0;
+
+  /// The sticks, 0 to 65535 with 32767 at rest and y down. Both triggers share
+  /// the last one, the left one up from the middle and the right one down.
+  int get leftX => _word(framePadLeftX);
+  int get leftY => _word(framePadLeftY);
+  int get rightX => _word(framePadRightX);
+  int get rightY => _word(framePadRightY);
+  int get triggers => _word(framePadTriggers);
+}
+
+/// The part of a mod that takes part in the game. Lectern makes one for each
+/// running game. It is a part of recordings and saves, thus the same input
+/// has to give the same frames.
+///
+/// Its methods run on Lectern's own thread in the order in which Lectern
+/// calls them. They cannot wait for a future. Take random numbers from [seed].
+///
+/// Lectern carries out the orders of the mod in their order when a method
+/// returns and before it serves a request that reads the scene or starts a
+/// script. A request is a call that returns something of the game, about a
+/// microsecond each. The other values are read from shared memory.
+abstract class Game extends ProgramPart {
+  late final GameLink _link = GameLink._(ask);
+
+  /// The input of this frame.
+  late final GameInput controls = GameInput._(_link);
+
+  double _fact(int word) => _link._frame.floats[word];
+
+  /// The seconds of this frame in the game's time, 0 while it stands.
+  double get seconds => _fact(frameSeconds);
+
+  /// The game's clock in seconds.
+  double get clock => _fact(frameClock);
+
+  /// Runs at each frame of the game, after the input and before the scripts.
+  void frame() {}
+
+  /// Runs at the end of the frame, after the scripts and the scenes. A mod
+  /// fills its screen here. It is not a part of recordings and changes nothing
+  /// of the game.
+  void shown() {}
+
+  /// The table of the scripts that has [functions], or null for none.
+  String? get functionTable => null;
+
+  /// The mod's functions for the scripts of the game and of its own. Lectern
+  /// asks for them at each new Lua state.
+  Map<String, ScriptFunction> get functions => const {};
+  Map<String, ScriptFunction> _functions = const {};
+
+  /// The game started its scripts anew. The [ScriptCallback]s of before are
+  /// gone.
+  void scriptsStarted() {}
+
+  /// Writes the state of the mod for a save of Lectern. Agents, chores, clips
+  /// and callbacks go in as references.
+  void save(SnapWriter to) {}
+
+  /// Reads what [save] wrote, in a new part.
+  void restore(SnapReader from) {}
+
+  // The requests.
+
+  int get seed => _link._send(GameRequest.seed);
+
+  // alloc-cold: some times in a fight
+  /// The agent [name], or null.
+  Agent? agent(String name) {
+    _link._give
+      ..begin()
+      ..text(name);
+    return _link._request(GameRequest.agent) == 0 ? null : _link._readAgent();
+  }
+
+  // alloc-cold: once per fight
+  /// The agents in the scene of [like].
+  List<SceneAgent> agentsBeside(Agent like) {
+    _link._give
+      ..begin()
+      ..integer(like.id);
+    final count = _link._request(GameRequest.agentsOf);
+    return [
+      for (var i = 0; i < count; i++)
+        (
+          agent: _link._readAgent()!,
+          kind: _link._take.text(),
+          skeleton: _link._take.text(),
+        ),
+    ];
+  }
+
+  /// Carries out the orders so far and fills the facts of the watched agents
+  /// again.
+  void refresh() => _link._send(GameRequest.refresh);
+
+  /// Reads whether the frame has each of [agents], into [Agent.isShown].
+  void readShown(List<Agent> agents) {
+    final to = _link._give
+      ..begin()
+      ..integer(agents.length);
+    for (var i = 0; i < agents.length; i++) {
+      to.integer(agents[i].id);
+    }
+    _link._request(GameRequest.readShown);
+  }
+
+  /// Reads the pose of the first [count] of [bones] as the last frame had it.
+  void readBones(List<Bone> bones, [int? count]) {
+    final n = count ?? bones.length, to = _link._give;
+    to
+      ..begin()
+      ..integer(n);
+    for (var i = 0; i < n; i++) {
+      to.integer(bones[i]._id);
+    }
+    _link._request(GameRequest.readBones);
+  }
+
+  // alloc-cold: some times in a fight
+  /// Plays the chore [file] with the [priority], or returns null without it.
+  /// [roles] gives the agents by the names in the chore, `__skip` for nobody.
+  Chore? play(
+    String file, {
+    required int priority,
+    Map<String, String> roles = const {},
+  }) {
+    final to = _link._give
+      ..begin()
+      ..text(file)
+      ..integer(priority)
+      ..integer(roles.length);
+    for (final MapEntry(:key, :value) in roles.entries) {
+      to
+        ..text(key)
+        ..text(value);
+    }
+    return _chore(_link._request(GameRequest.play));
+  }
+
+  // alloc-cold: some times in a fight
+  /// The chore of the game that plays and whose file begins with [name] in
+  /// lower case, or null.
+  Chore? playing(String name) {
+    _link._give
+      ..begin()
+      ..text(name);
+    return _chore(_link._request(GameRequest.playing));
+  }
+
+  // alloc-cold: some times in a fight
+  Chore? _chore(int row) =>
+      row < 0 ? null : Chore._(_link, row, _link._take.integer());
+
+  // alloc-cold: once per fight
+  /// Puts the clip [name] on the [groups] of the body of [agent]. It begins
+  /// with the weight 0 at the time 0, which the mod moves.
+  Clip clip(
+    Agent agent,
+    String name, {
+    required int priority,
+    required List<BoneGroup> groups,
+  }) {
+    final to = _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..text(name)
+      ..integer(priority)
+      ..integer(groups.length);
+    for (final g in groups) {
+      to.integer(g.index);
+    }
+    final row = _link._request(GameRequest.clip), take = _link._take;
+    return Clip._(_link, row, take.integer(), isFound: take.flag());
+  }
+
+  // alloc-cold: once per fight
+  /// Turns the [joints] of [agent] by a [JointTurn.angle], of which each has
+  /// its share.
+  JointTurn turn(
+    Agent agent,
+    List<String> joints,
+    List<double> shares, {
+    required int priority,
+  }) {
+    _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..integer(priority)
+      ..texts(joints)
+      ..numbers(shares);
+    final row = _link._request(GameRequest.turn), take = _link._take;
+    return JointTurn._(_link, row, take.integer(), take.integer());
+  }
+
+  // alloc-cold: once per fight
+  /// Gives the [joints] of [agent] a pose. It begins with the weight 0.
+  JointPose pose(Agent agent, List<String> joints, {required int priority}) {
+    _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..integer(priority)
+      ..texts(joints);
+    final row = _link._request(GameRequest.pose), take = _link._take;
+    return JointPose._(
+      _link,
+      row,
+      take.integer(),
+      take.integer(),
+      joints.length,
+    );
+  }
+
+  // alloc-cold: once per clip
+  /// The way of the root joint in the clip [name] of [agent] in [parts] even
+  /// steps, or null without the clip.
+  ClipPath? clipPath(Agent agent, String name, int parts) {
+    _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..text(name)
+      ..integer(parts);
+    if (_link._request(GameRequest.clipPath) == 0) return null;
+    return ClipPath._(_link._take.number(), _link._take.numbers());
+  }
+
+  // alloc-cold: some times in a fight
+  /// Loads the chore [file] and the clip [clip] of [agent] ahead, since the
+  /// first use of either can take some milliseconds.
+  void readAhead(String file, {Agent? agent, String clip = ''}) {
+    _link._give
+      ..begin()
+      ..text(file)
+      ..integer(agent?.id ?? -1)
+      ..text(clip);
+    _link._request(GameRequest.readAhead);
+  }
+
+  // alloc-cold: once per fight
+  /// The walk boxes of the scene of [agent] as they are now, or null.
+  WalkTriangles? walkPlaces(Agent agent) {
+    _link._give
+      ..begin()
+      ..integer(agent.id);
+    if (_link._request(GameRequest.walkPlaces) == 0) return null;
+    final take = _link._take;
+    return WalkTriangles(take.numbers(), take.numbers(), take.bytes());
+  }
+
+  // alloc-cold: once per fight
+  /// What the space of the shown scene is cut from, within [box], the lowest
+  /// corner and then the highest one. An agent whose name begins with one of
+  /// [take] counts in any case and one of [leave] never. Null without a scene.
+  SceneCut? cutOf(
+    List<double> box, {
+    List<String> take = const [],
+    List<String> leave = const [],
+  }) {
+    _link._give
+      ..begin()
+      ..numbers(box)
+      ..texts(take)
+      ..texts(leave);
+    final id = _link._request(GameRequest.space);
+    return id < 0 ? null : SceneCut._(_link, id, _link._take.bytes());
+  }
+
+  // alloc-cold: once per restore
+  /// The cut with these [SceneCut.bytes].
+  SceneCut cutOfBytes(Uint8List bytes) {
+    _link._give
+      ..begin()
+      ..bytes(bytes);
+    return SceneCut._(_link, _link._request(GameRequest.spaceOfBytes), bytes);
+  }
+
+  // The orders.
+
+  /// Plays the sound [event] at the end of the frame with [volume].
+  void sound(String event, double volume) {
+    final text = _link._text(event);
+    _link
+      .._order(GameOrder.sound, 2)
+      .._int(text)
+      .._double(volume);
+  }
+
+  /// The factor of everything that the player hears.
+  set loudness(double value) => _link
+    .._order(GameOrder.loudness, 1)
+    .._double(value);
+
+  /// Keeps the pointer in the middle and gives the way of the mouse to
+  /// [GameInput.right] and [GameInput.down].
+  void holdPointer(bool on) => _link
+    .._order(GameOrder.holdPointer, 1)
+    .._int(on ? 1 : 0);
+
+  /// Sends the [changes] of the mod's screen, the bytes of its model.
+  void screen(Uint8List changes) =>
+      _link._bytesOrder(GameOrder.screen, changes);
+
+  // alloc-cold: a line of the log
+  /// Writes a line into the log.
+  void log(String line) => _link._textOrder(GameOrder.log, line);
+
+  // The calls of Lectern.
+
+  @override
+  void step() {
+    _link._refresh();
+    frame();
+  }
+
+  // alloc-cold: all calls but the one of [shown] come some times in a fight
+  @override
+  int call(int number) {
+    if (number == bindCall) {
+      _link._bind(input.ints[0]);
+      _link._refresh();
+      return 0;
+    }
+    _link._refresh();
+    final give = _link._give, take = _link._take..begin();
+    switch (number) {
+      case shownCall:
+        shown();
+      case luaCall:
+        scriptsStarted();
+        _functions = functions;
+        give
+          ..begin()
+          ..text(functionTable ?? '')
+          ..texts(_functions.keys)
+          ..end();
+      case functionCall:
+        final name = take.text();
+        final values = ScriptValues._(this, _readValue(_link)! as List);
+        final results = _functions[name]!(values);
+        give.begin();
+        _writeValue(give, results);
+        give.end();
+      case saveCall:
+        final to = SnapWriter(_snaps);
+        save(to);
+        to.finish();
+        give
+          ..begin()
+          ..bytes(to.takeBytes())
+          ..end();
+      case restoreCall:
+        final from = SnapReader(_snaps, take.bytes());
+        restore(from);
+        from.finish();
+      default:
+        return super.call(number);
+    }
+    return 0;
+  }
+
+  /// The references that a save can hold.
+  late final SnapRegistry _snaps = SnapRegistry()
+    ..codec<Agent>(
+      'agent',
+      writeNew: (w, a) => w.uint(a.id),
+      make: (r) => _link._known(r.uint())!,
+    )
+    ..codec<Chore>(
+      'chore',
+      writeNew: _writePlaying,
+      make: (r) => Chore._(_link, r.uint(), r.uint()),
+    )
+    ..codec<Clip>(
+      'clip',
+      writeNew: (w, c) {
+        _writePlaying(w, c);
+        w.boolean(c.isFound);
+      },
+      make: (r) => Clip._(_link, r.uint(), r.uint(), isFound: r.boolean()),
+    )
+    ..codec<JointTurn>(
+      'turn',
+      writeNew: (w, t) {
+        _writePlaying(w, t);
+        w.uint(t._turn);
+      },
+      make: (r) => JointTurn._(_link, r.uint(), r.uint(), r.uint()),
+    )
+    ..codec<JointPose>(
+      'pose',
+      writeNew: (w, p) {
+        _writePlaying(w, p);
+        w
+          ..uint(p._pose)
+          ..uint(p.count);
+      },
+      make: (r) => JointPose._(_link, r.uint(), r.uint(), r.uint(), r.uint()),
+    )
+    ..codec<Watched>(
+      'watched',
+      writeNew: (w, v) => w
+        ..uint(v._row)
+        ..uint(v.agent.id)
+        ..str(v.property.name),
+      make: (r) => Watched._(
+        _link,
+        r.uint(),
+        _link._known(r.uint())!,
+        Property(r.str()),
+      ),
+    )
+    ..codec<ScriptCallback>(
+      'callback',
+      writeNew: (w, c) => w.uint(c.id),
+      make: (r) => ScriptCallback._(_link, r.uint()),
+    );
+
+  static void _writePlaying(SnapWriter w, Playing p) => w
+    ..uint(p._id)
+    ..uint(p._use);
+}
+
+/// An agent with its kind, such as `character` or `mesh`, and the file of its
+/// skeleton or an empty text.
+typedef SceneAgent = ({Agent agent, String kind, String skeleton});

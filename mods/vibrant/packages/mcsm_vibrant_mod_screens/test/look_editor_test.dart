@@ -41,6 +41,8 @@ class _Host implements UiToolHost, UiOptions {
   @override
   final ValueNotifier<UiShot?> shot = ValueNotifier(null);
   @override
+  final ValueNotifier<String?> lookEntry = ValueNotifier(null);
+  @override
   bool displayValues = false;
   @override
   final ValueNotifier<bool> held = ValueNotifier(false);
@@ -422,6 +424,34 @@ void main() {
     await tester.tap(find.text('Reset All (1)'));
     await tester.pump(LookEdits.delay);
     expect(File(file).readAsStringSync(), isNot(contains('adv_beaconTown/1')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a case on the screen is the shot of the editor', (tester) async {
+    final host = await show(tester);
+    host.shot.value = (camera: 'cam', at: [1, 2, 3], toward: [0, 0, 1]);
+    host.lookEntry.value = 'adv_beaconTown/evening';
+    await tester.pump();
+    expect(find.text('adv_beaconTown, shot evening'), findsOneWidget);
+    await tester.tap(find.text('This Shot'));
+    await tester.pump();
+    await tester.tap(find.text('End'));
+    await tester.pump();
+    await tester.tap(find.text('The End'));
+    await tester.pump(LookEdits.delay);
+    final edits = loadYaml(File(file).readAsStringSync()) as Map;
+    expect(edits['scenes'], {
+      'adv_beaconTown/evening': {'mood': 'the_end'},
+    });
+
+    // The next cut ends the case.
+    host.lookEntry.value = null;
+    await tester.pump();
+    expect(find.text('adv_beaconTown'), findsOneWidget);
+    // An entry that stands in no file is no case.
+    host.lookEntry.value = 'adv_beaconTown/9';
+    await tester.pump();
+    expect(find.text('adv_beaconTown'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

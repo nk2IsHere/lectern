@@ -345,4 +345,45 @@ Mod.EveryTick(function() n = n + 1 _G.n = n end)
     });
     expect(lines, contains(contains('was recorded')));
   }, skip: skip);
+
+  test('a recording and a snapshot name the program of a mod', () {
+    ModTrust.path = '${root.path}/../trusted.json';
+    addTearDown(() => ModTrust.path = null);
+    mod('one', {
+      'metadata.yml':
+          'title: One\napi: 1\nversion: "1.0"\ndependencies: [s1, s2]\n'
+          'program: {api: ${ModProgram.lecternApi}, '
+          'dart: ${ModProgram.lecternDart}}\n',
+      'program.dill': 'first',
+    });
+    final m = PlayerMods.all().singleWhere((m) => m.id == 'one');
+    ModTrust.add(m.dir, m.programHash);
+    PlayerMods.forget();
+    PlayerMods.setOn('one', true);
+    final g = start();
+    final header =
+        jsonDecode(InputRecorder(g, seed: 1).lines.first)
+            as Map<String, Object?>;
+    final listed = (header['mods']! as List).single as Map;
+    expect(listed['version'], '1.0');
+    expect(listed['program'], m.programHash.substring(0, 16));
+    final key = g.prismUi!.mods!.key;
+    expect(key, contains('one 1.0'));
+    // Another program gives another name in both, and a replay says so.
+    File('${m.dir}/program.dill').writeAsStringSync('second');
+    PlayerMods.forget();
+    final other = PlayerMods.all().singleWhere((m) => m.id == 'one');
+    ModTrust.add(other.dir, other.programHash);
+    PlayerMods.forget();
+    final h = start();
+    expect(h.prismUi!.mods!.key, isNot(key));
+    h.extensions.routeStarted(header);
+    expect(lines, contains(contains('was recorded with the mod one')));
+    h.extensions.routeStarted({
+      'programs': [
+        {'id': 'hdr', 'program': '0123456789abcdef'},
+      ],
+    });
+    expect(lines, contains(contains('recorded with the program hdr')));
+  }, skip: skip);
 }

@@ -16,6 +16,7 @@
 
 #include "display_bridge.h"
 #include "flutter/generated_plugin_registrant.h"
+#include "term_signal.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -134,18 +135,29 @@ static gboolean end_process(gpointer user_data) {
   _exit(0);
 }
 
-// The window's button to close. The player ends the process itself, since GTK
-// would take the view apart under the engine's threads, which crashes. A second
-// press or a player that does not answer ends it at once.
-static gboolean window_delete_cb(GtkWidget* window, GdkEvent* event,
-                                 gpointer user_data) {
+// Whether the player was asked to end.
+static bool g_quits = false;
+
+// Asks the player to do its last work and to end the process. One that does
+// not answer is ended after 3 seconds.
+static gboolean ask_to_quit(gpointer user_data) {
   MyApplication* self = MY_APPLICATION(user_data);
-  static bool asked = false;
-  if (asked || self->quit_channel == nullptr) end_process(nullptr);
-  asked = true;
+  if (g_quits) return G_SOURCE_REMOVE;
+  g_quits = true;
   fl_method_channel_invoke_method(self->quit_channel, "quit", nullptr, nullptr,
                                   nullptr, nullptr);
   g_timeout_add(3000, end_process, nullptr);
+  return G_SOURCE_REMOVE;
+}
+
+// The window's button to close. The player ends the process itself, since GTK
+// would take the view apart under the engine's threads, which crashes. A second
+// press ends it at once.
+static gboolean window_delete_cb(GtkWidget* window, GdkEvent* event,
+                                 gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (g_quits || self->quit_channel == nullptr) end_process(nullptr);
+  ask_to_quit(self);
   return TRUE;
 }
 
@@ -274,6 +286,7 @@ static void my_application_activate(GApplication* application) {
       fl_method_channel_new(fl_engine_get_binary_messenger(engine), "mcsm/quit",
                             FL_METHOD_CODEC(codec));
   self->display_channel = display_bridge_new(view);
+  on_term_signal(ask_to_quit, self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }

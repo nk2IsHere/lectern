@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart' show sliceGameFile;
 import 'package:prismarine_kept/prismarine_kept.dart';
 
-import '../frame_look.dart' show CameraCut;
+import '../frame_look.dart' show CameraCut, CameraStateCut;
 import '../lighting/lamp_beam.dart';
 import '../lighting/lamp_places.dart';
 import '../lighting/light_env.dart';

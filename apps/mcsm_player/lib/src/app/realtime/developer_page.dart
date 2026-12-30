@@ -264,6 +264,7 @@ extension _DeveloperPage on _PlayerAppState {
           _closeDeveloper();
           PlayerMods.forget();
           PlayerScripts.shared?.sync(force: true);
+          unawaited(PlayerPrograms.shared?.sync(again: true));
           _continue(null);
         },
         description:

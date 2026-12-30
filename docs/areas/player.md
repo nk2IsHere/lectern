@@ -108,13 +108,14 @@ sets it. The version is the player's pubspec `version:`.
 | Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-<cpu>.zip` of the folder `<Name>\`, with the C++ runtime's DLLs, for `x64` or `arm64` |
 | Linux | `tools/release/linux.sh`, on Ubuntu 24.04 as in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-<cpu>.tar.gz` of the folder and `<Name>-<version>-linux-<cpu>.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`), for `x64` or `arm64` |
 
-`tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file,
-the version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
+`tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file, the
+version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
 checkout's version, commit and engine, the bundled `mcsm` and impellerc started with only the system's folders on
 `PATH`, the base game's declarations in the resources as the checkout has them and read by the bundled `mcsm` (`mcsm
-game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`,
-twice, the second time from its cache of compiled entries) and, with `--player`, the player's start over an empty
-data folder with its line of the declarations, up to the setup's main menu. A player or a tool that does not read the
+game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`, twice,
+the second time from its cache of compiled entries), the libraries of the compiled mods (`mcsm mods shipped`) and, with
+`--player`, the player's start over a data folder without a game, with its line of the declarations and the start of
+the compiled mods without a compile, up to the setup's main menu. A player or a tool that does not read the
 declarations stops at its start.
 
 #### Making a release
@@ -957,16 +958,72 @@ Display and the main menu's first start without `--menu-press`, has S2's gamma s
 (`ui_gamma_image`). A game folder without S2, such as one whose conversion has made only S1 so far, shows S1's title
 scaled to the same near black.
 
-HDR output is the build-time mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md) "The mod"),
-on when the game folder points to it (`hdr.yml`). On a display that can show HDR it adds HDR (off by default), Peak
+HDR output is the mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)), on when the game
+folder points to it (`hdr.yml`). It is a program of its own ("Compiled mods" below). On a display that can show HDR it adds HDR (off by default), Peak
 Brightness, Paper White (Windows and Linux), a three-step HDR Setup and Glowing Particles (400 % by default on S2's
 flames, sparks and glows, [look](look.md)), kept as `Player - HDR*` and `Player - Paper White`. While HDR is on, the
 window's surfaces hold extended sRGB in half floats and the output pass applies the brightness, maps the highlights
 toward the display's peak and encodes the picture. On macOS the peak follows the display's EDR headroom, which the
 runner reports once a second, easing over half a second. On Windows a surface switch at the start retries five times
-while the view has no swapchain, then stays SDR with a log line. A build-time mod extends the player through
-`UiSettingsExtensions` (mcsm_ui: rows, pages and the render options), `FrameOutputs` (mcsm_look_scene: the renderer's
-last pass) and the runners' channel `mcsm/display` (`range`, `changed`, `setRange`; [engine](engine.md)).
+while the view has no swapchain, then stays SDR with a log line. A captured frame in this range also goes into an EXR file of linear light (`capture_range.dart`).
+A mod extends the player through `UiSettingsExtensions` (mcsm_ui: rows, pages and the render options) and
+`FrameOutputs` (mcsm_look_scene: the renderer's last pass). The runners' channel `mcsm/display` has the display's range
+and switches the window's (`range`, `changed`, `setRange`; [engine](engine.md)).
+
+#### Compiled mods
+
+A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). `mods/hdr` is
+the first one. Its Dart is in `program/`, a package on `packages/lectern_mod`, the interface that a mod's author uses.
+`mcsm mods build <folder>` makes `program.dill` and `shaders/` from it, which are not in git. The mod's shaders can
+include those of the packages that its `metadata.yml` lists as `includes` of `program`. `prismarine cook` makes both
+files for a checkout and the release scripts for a release, which also holds the library that the program compiles to,
+one for each CPU (`ShippedPrograms`). Its name has the hash of `program.dill` and the CPU. It has no part of the
+compiler, whose file changes when the app is signed. `mcsm mods shipped` checks that the compilers in the release have
+the version that made the libraries. The release scripts end with an error when it fails.
+
+`ModPrograms.start` (`lib/src/app/mods/programs/`) starts a program of Lectern's own `mods/` before the first frame's
+shaders load. It compiles a program without a library into
+`programs/` of the data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine
+start none. The log has the reason in a line `mod hdr: not started`.
+
+`ModPlayer` joins the program's part in the UI isolate. It is the renderer's `FrameOutput` and an extension of the
+settings. The mod gives its rows, the values of its pages and the values of its last pass as data. Lectern draws them.
+A page is a file of the mod's `screens/` (`ModPage`). `WindowDisplay` is the bridge to the runner's channel.
+`MCSM_HDR_PROBE` logs the values that a page's bright mask has in the window's surface.
+
+The programs in the player's mods folder start by `PlayerPrograms` (`lib/src/app/mods/player_programs.dart`), in the
+background and one after another. No code of one runs before the player confirmed that very file:
+
+- `ModTrust` (`mcsm_paths`) keeps the SHA-256 of each confirmed `program.dill` in `trusted_programs.json` of the data
+  folder. It is outside of the mods folder, so a folder that somebody copies there brings no answer of its own.
+- `PlayerMod.runs` says whether a mod takes part. A mod whose program waits for the player, or was made for another
+  interface or another Dart, is off as a whole, with its scripts and files too.
+- `PlayerPrograms` reads the file once, compares the hash of these bytes and compiles a copy of them, so a file that
+  changes in between does not run. A file that changed ends the running program at the next `sync`: as Settings
+  opens, as a mod is added or switched, at the start of an episode and by Reload Mods.
+- With Developer Options, My Own Work on the mod's page marks its folder. A changed program there is confirmed by
+  itself. A new version through Add a Mod and Remove take the mark away.
+- The mark of a session with mods (`ModsMark`) is set before the first program starts and stays until Lectern ends.
+  After a run that ended early no program starts before the player answered the question in the main menu.
+
+Several mods can have a last pass. The one that started last draws while it is active (`FrameOutputs`), and each
+follows the display. The window has one range for all of them (`WindowDisplay`): the last one beyond white, until its
+mod gives it up or ends. The programs of a mod's `shaders/` load as it starts (`FramePrograms.addMod`).
+
+A session gives its build isolate the running mods (`RunningMod`), which joins their looks there. A mod with the part
+`Player` chooses its look by an option in its own rows. A look without that part has no such row and draws for as long as
+its mod is on, over the look that the options choose (`ModPrograms.renderPrefs`). Its own folders are
+`mods/.data/<id>/` for what the player made and `cache/mods/<id>/` of the data folder. A program whose id another
+running mod has does not start.
+
+The header of a recording names each mod of the player with its version, the hash of its files and that of its program,
+and under `programs` those of Lectern's own compiled mods. The name of a snapshot has the player's mods with the hash
+of their files. A replay with another hash logs it, and the README of a report by F7 lists them.
+
+Dart does not end while a part is alive. Lectern therefore ends its process itself when the system asks it to exit
+(`ModsMark`), such as for a closed window or Cmd+Q. On Linux a SIGTERM, as from a logout, takes the way of the closed
+window (`linux/runner/term_signal.cc`). A process whose main thread hangs ends 5 s after it, a second SIGTERM ends it
+at once.
 
 #### The Mods page
 
@@ -986,6 +1043,13 @@ title, the author, the seasons, the parts of Lectern that its player script uses
 the story and the saves. For an installed mod it shows both versions. Cancel has the focus. A mod that a check refuses
 shows its reason and nothing is installed. The mod's own texts go through `plainMarkup`, which keeps the characters of
 the game's markup as plain text.
+
+Each row says Program or Script in grey, the mods of Lectern's own code none. A mod with a program asks on a page of
+its own (`ProgramWarning`) in place of the popup, with Cancel in the focus: as it is added, and as its switch goes on
+while it waits. Its words are those of the design. The author's name has a line that nobody checked it. The states of
+such a mod are Confirm, Confirm again after a change of its file, Other version with both numbers, Compiling, Does not
+compile with the compiler's words, and Stopped. Add a Mod refuses one for another version. The panel of every row on the
+page of such a mod has the first sentence of the warning.
 
 In play the same tab shows the mods with their switches greyed and "Change mods from the main menu.". Only the options
 change there, and Copy Error works. The page keeps the value in `mods.json` and sends it to the sim as an event of the
@@ -1353,6 +1417,9 @@ or episode replaces the mod's own (`PlayerMod.file`).
 | `Picture` | `name` (of `pictures/<name>.png` of the mod, else of the season's UI textures), `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
 | `PanZoom` | `width` and `height` of the content, `x` and `y` of its point in the middle, `scale`, `minScale`, `maxScale`, `children` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+| `SettingSlider` | `value` from 0 to 1, `step`, `width`, `autofocus`, `onChange` (its event carries `value`), `onPress` (Enter). It is the slider of the settings without a row |
+| `StoneButton` | `label`, `width`, `autofocus`, `onPress`. It is the button of Lectern's own pages |
+| `BrightMask` | `name` (of the season's UI textures), `left`, `top`, `right`, `bottom` (shares of its size), `mask` and `field` (values in extended sRGB, 1 for white) |
 
 - **Data.** `data.<item>.<key>` is a value of the screen's item. The items `nodes#1`, `nodes#2` and so on are the list
   `data.nodes` in the order of their numbers, for a loop such as `...for n in data.nodes:`. Each entry has its item's
@@ -1590,8 +1657,8 @@ and pads on Windows need a run on the desktop.
   `pointer_scroll_test.dart`, `row_actions_test.dart`, `settings_changes_test.dart` and `credits_roll_test.dart`
   (mcsm_ui), `prompt_art_test.dart` (the mod's screens), `ui_pause_data_test.dart` (the mod), the app's `audio_output_test.dart`, `bindings_test.dart`,
   `credits_data_test.dart`, `game_menu_data_test.dart`, `menu_delete_data_test.dart`, `save_delete_data_test.dart` and
-  `debug/frame_recorder_test.dart`, `mods/` (the Mods page, which writes its pictures into the folder of
-  `MCSM_MODS_SHOTS`) and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
+  `debug/frame_recorder_test.dart`, `mods/` (the Mods page and the programs of mods, which write their frames into the
+  folder of `MCSM_MODS_SHOTS`) and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
 - The D1 reference and the capture sets ([testing](testing.md)). Real-time checks with recorded frames run one player at
   a time on the Mac.
 - An unattended real run of the main menu: `--background=on --menu-press=…` with `--window`, `--shot-scale=display` and

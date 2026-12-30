@@ -935,8 +935,10 @@ those names is visible (`LookShots.caseOf`). `adv_ellieCourtyard/storm` thus dar
 comes. With `within: [x0, z0, x1, z1]` a case holds while the camera stands on that ground, as in a scene with a room
 and a yard. The look tests both at each cut, so that no shot changes its light. With `fight: true` a case holds while a
 fight of the mod Free Combat runs, which the property `Free Combat` of the camera's agent tells. There the player turns
-the camera to places that no shot of the game shows. A shot with an entry of its own wins. The editor shows a case as the shot on the screen. A case with `like` has the mood and the values of another scene. The
-previews of the next episode show several places in one scene, each a group of agents, and
+the camera to places that no shot of the game shows. A shot with an entry of its own wins. The editor shows a case as
+the shot on the screen. The look runs in the build isolate, thus the frame's plan carries the entry that the look used
+(`FrameLookPasses.entry`, `BuiltPlan.lookEntry`) to the window's isolate. A case with `like` has the mood and the
+values of another scene. The previews of the next episode show several places in one scene, each a group of agents, and
 `adv_nextTimeOnMC101/nether: {while: [group_nether], like: adv_theNetherTransition}` gives each its own light.
 
 Some scenes come back later in the story. Ep205 plays its last chapters in the town and in the office of the Admin's
@@ -1139,8 +1141,10 @@ the scene's ambient colours, in the moods whose section `bounce` turns it `on`. 
 ambient light of the scene, as the rig is made for it and the walls would tint the skin (`litEffect`). The lightmaps
 stay, as they have the lamps that are baked into them.
 
-- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate reads the converted meshes (`readMeshParts` of
-  `mcsm_space`) and textures of the sets that the scene draws (`LookInputs.meshes`). It cuts a part of the scene into at most ten million cells of a half, one
+- **Cells** (`bounce_grid.dart`, `bounce_volume.dart`). An isolate of the look (`bounce_loader.dart`) takes them from their
+  file or cuts them. Lectern reads the converted meshes and textures of the sets that the scene draws for it
+  (`readSceneGeometry`, `packages/mcsm_look/lib/src/render/program/scene_files.dart`), as the archives and the textures
+  need native code, which a mod's program cannot bring. It cuts a part of the scene into at most ten million cells of a half, one
   or two blocks that line up with the blocks. The part is the box of the scene in `bounce_boxes.g.dart`, which holds
   what its cameras see. `packages/mcsm_game/tool/bounce_boxes.dart` measures it along the first minute of each scene of
   the debug menu. A scene has half-unit cells where a box of them loses at most 5 % of the seen surfaces, or 1 % when
@@ -1216,8 +1220,9 @@ their constants, the vertex buffers, the blends, the depth, the cull and the for
 - **Making.** `LookStates` (`packages/mcsm_look_scene/lib/src/render/look_states.dart`) asks the engine for the states
   every 8 ms, 8 at a time in the menu and 2 in play. The threads of the engine make them (`StateMaker`, engine patch
   0056). On an engine without that patch nothing is made ahead. The warm-up of a scene asks for its states the same way.
-- **Start.** `VibrantSettings.optionsChanged` starts the work as the player starts with the look on, as it is switched
-  on and as an option of it changes. A state that the driver still has in its cache is ready at once. An update of the
+- **Start.** The mod's part beside the game gives its wish (`VibrantPlayer.pipelineStates`): the list, the options that
+  are off and the reflections. `ModStates` in the player starts the work with the look on, as it is switched on and as an
+  option of it changes. A state that the driver still has in its cache is ready at once. An update of the
   player, the driver or the engine therefore needs no mark of its own.
 - **Order.** A predicted scene goes first. The switch to a scene waits up to 6 s for the states of that scene and the
   UI thread goes on meanwhile.
@@ -1229,6 +1234,34 @@ their constants, the vertex buffers, the blends, the depth, the cull and the for
 
 A listing of a scene ahead of its open takes the light and the sky of that scene (`listedSurfaces`), which choose its
 programs, while another scene shows.
+
+#### A look as a program
+
+A mod that is a program of its own can give the look
+([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Look`
+(`packages/lectern_mod/lib/look.dart`) stands behind a `ProgramLook`, which is registered as any other `FrameLook`
+(`packages/mcsm_look/lib/src/render/program/`). Vibrant Visuals is written for it and still a part of Lectern, whose
+isolates make it from its constructor ([plan](../superpowers/specs/2026-12-30-vibrant-as-a-program.md), steps 1 to 6).
+
+- **Calls.** Lectern calls the part at the hooks of `FrameLookPasses`, up to six times a frame, and once for the light,
+  the baked light or the sky of a scene. Each call for passes has the facts of the frame in its input: the camera, the
+  light with its lamps, the sky and a bit for each texture of the frame (`LookFacts`).
+- **Passes.** The mod's `SceneFrame` has the methods of `LookInputs`. Each writes an order. `LookOrders` carries them out
+  on the `LookInputs` of the frame after the call. Texts, textures and storages get a number by an order at their first
+  use. A `LookPass` keeps the maps of a pass while its order stays the same. A stage that Lectern lacks costs the passes
+  with it and gives a warning.
+- **Values.** The surfaces are a table of patterns with values (`SurfaceTable`), which Lectern matches itself. Each
+  answer has the versions of the surfaces, their table and the grading. Lectern asks for the values when a version
+  changes. One function lists the values of a class for both ways (`look_values.dart`).
+- **Requests.** The visible agents, the meshes of the scene with the sizes of their files and the folder, once per cut
+  or scene. `readGeometry` lets an isolate of Lectern read meshes with small textures. It gives them as plain data
+  (`SceneGeometry`) to a `NativeMail`, a place in memory where any isolate of the mod can wait for them.
+- **A throw.** The passes of the call are left out. Numbers that it gave stay, as both sides count them. Without a last
+  pass of the mod the scene is copied as it is. The tenth throw ends the look of that builder.
+- **The cost.** 25 passes with 8 blocks of 1,280 bytes take 16 µs more than the same ones inside Lectern, as machine
+  code on an Apple M2 Pro. The part ran without a program, whose five calls take 1.3 to 2 µs each.
+- **The check.** `program_look_test.dart` has a small look with a pass of each kind in both forms and compares their
+  plans.
 
 ## How to check it
 
@@ -1254,6 +1287,10 @@ programs, while another scene shows.
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;
   - `--cursor` draws the game's cursor at cursor 0, which `--lua=<t>:CursorSetPos(Vector(x, y, 0))` moves.
+- `mcsm_game`'s `tool/look_plans.dart <overlay>...` checks a change of a look that must not change its frames. It starts
+  the scenes of the debug menu without a GPU and prints a digest of the whole plan of some frames: every pass with its
+  programs, targets, bindings and bytes. The frames wait for the cells of the bounce light (`vibrantWaitKey`). Two
+  runs give the same lines. `--write=<dir>` writes the plans as text for `diff`.
 - The refusal census counts the draws that no effect draws. `tool/refusal_census.dart <overlay>...` (`sceneRefusals`)
   lists every scene of an S2 overlay whole as the slice gives it, hidden agents and the UI scenes included, through
   the player's warm-up, and exits 1 on a refused draw. A scene whose agents come only from its `.fscene`, such as the
@@ -1274,6 +1311,11 @@ programs, while another scene shows.
 
 ## Open items
 
+- With the look on, a frame of Ep105's `adv_jungleFortressNight` costs 2.4 ms more on the CPU in Lectern's own builders,
+  4.35 against 1.96 ms in the median, as machine code on an M2 Pro. The look's own code takes 0.02 ms of it. The cause is
+  not looked for.
+- A release has to build the compiled mods on a Mac with Xcode. Elsewhere their Metal shaders are source text, which
+  macOS compiles when the mod loads.
 - The environments of the scenes were seen in stills of the player on the RTX 4060 Ti at 1920 by 1080, up to six of each.
   Not seen for sure: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden

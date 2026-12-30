@@ -58,7 +58,7 @@ void main() {
 
   test("the look's folder holds the same body", () {
     final copy = File(
-      '../../mods/vibrant/packages/mcsm_vibrant_mod/shaders/Vibrant/bodies/'
+      '../../mods/vibrant/program/shaders/Vibrant/bodies/'
       'look_sky.glsl',
     );
     expect(copy.readAsStringSync(), body);

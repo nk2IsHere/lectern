@@ -19,6 +19,18 @@ const playerModMaxBytes = 8 << 30;
 /// The most bytes of one file, a picture or a text.
 const playerModMaxPicture = 512 << 20, playerModMaxText = 32 << 20;
 
+/// The most bytes of a compiled mod's program or of its shaders.
+const playerModMaxProgram = 64 << 20;
+
+/// Whether [path] is the program of a compiled mod or holds its shaders.
+bool isProgramFile(String path) =>
+    path == ModProgram.file ||
+    path.startsWith('shaders/bundle/') && path.endsWith('.shaderbundle.gz');
+
+/// Whether [path] belongs to the source of a compiled mod, which its author's
+/// folder has beside the finished files. It stays out of the installed mod.
+bool isProgramSource(String path) => path.startsWith('${ModProgram.source}/');
+
 const _meshes = {'.glb', '.gltf', '.fbx', '.obj', '.d3dmesh'};
 const _sounds = {'.wav', '.ogg', '.mp3', '.flac', '.fsb', '.bank'};
 const _animations = {'.anm', '.chore', '.skl'};
@@ -84,6 +96,14 @@ String _shown(String path) {
 void checkModFile(String path, int size) {
   final ext = extensionOf(path);
   final file = _shown(path);
+  if (isProgramFile(path)) {
+    if (size > playerModMaxProgram) {
+      throw ModRefused(
+        'The file $file is larger than ${playerModMaxProgram >> 20} MB.',
+      );
+    }
+    return;
+  }
   if (!playerModKinds.contains(ext)) {
     final what = _meshes.contains(ext)
         ? 'is a mesh. Mods cannot replace meshes yet'
@@ -92,7 +112,8 @@ void checkModFile(String path, int size) {
         : _animations.contains(ext)
         ? 'is an animation. Mods cannot replace animations yet'
         : _code.contains(ext)
-        ? 'is a program. The code of a mod is Lua source alone'
+        ? 'is code. A mod holds Lua source or a ${ModProgram.file} that mcsm '
+              'mods build made'
         : 'is no file of a mod. A mod holds ${playerModKinds.join(', ')} '
               'files';
     throw ModRefused('The file $file $what.');

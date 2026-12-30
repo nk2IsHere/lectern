@@ -30,12 +30,12 @@ void main() {
     grade.write(post, displayValues: false);
     final f = Float32List.sublistView(post);
     final own = {
-      LookGrade.shareAt,
-      LookGrade.factorAt,
-      LookGrade.saturationAt,
-      LookGrade.contrastAt,
-      LookGrade.shoulderAt,
-      ...LookGrade.liftAt,
+      GradeFloats.shareAt,
+      GradeFloats.factorAt,
+      GradeFloats.saturationAt,
+      GradeFloats.contrastAt,
+      GradeFloats.shoulderAt,
+      ...GradeFloats.liftAt,
     };
     expect(own, hasLength(8));
     for (var i = 0; i < f.length; i++) {
@@ -45,9 +45,9 @@ void main() {
         expect(f[i], had[i], reason: 'float $i');
       }
     }
-    expect(f[LookGrade.shareAt], 0.75);
+    expect(f[GradeFloats.shareAt], 0.75);
     // The curve doubles a middle grey. The levels come after the grading.
-    expect(f[LookGrade.factorAt], closeTo(2, 1e-4));
+    expect(f[GradeFloats.factorAt], closeTo(2, 1e-4));
   });
 
   test('the program reads the values where the block holds them', () {
@@ -65,14 +65,14 @@ void main() {
       row += int.parse(m[2] ?? '1');
     }
     expect(row, framePostVec4s);
-    expect(at['stages']! * 4 + 3, LookGrade.shareAt);
-    expect(at['levels']! * 4 + 3, LookGrade.factorAt);
-    expect(at['vignette']! * 4 + 3, LookGrade.saturationAt);
-    expect((at['rgbToe']! + 3) * 4 + 3, LookGrade.contrastAt);
-    expect(at['rgbShoulder']! * 4 + 3, LookGrade.shoulderAt);
+    expect(at['stages']! * 4 + 3, GradeFloats.shareAt);
+    expect(at['levels']! * 4 + 3, GradeFloats.factorAt);
+    expect(at['vignette']! * 4 + 3, GradeFloats.saturationAt);
+    expect((at['rgbToe']! + 3) * 4 + 3, GradeFloats.contrastAt);
+    expect(at['rgbShoulder']! * 4 + 3, GradeFloats.shoulderAt);
     expect([
       for (var i = 1; i < 4; i++) (at['rgbShoulder']! + i) * 4 + 3,
-    ], LookGrade.liftAt);
+    ], GradeFloats.liftAt);
   });
 
   test('the curve keeps a middle grey, rises and stays below white', () {

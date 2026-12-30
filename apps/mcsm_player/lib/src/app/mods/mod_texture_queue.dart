@@ -33,7 +33,7 @@ final class ModTextureQueue {
 
   /// Looks for mods with files to prepare and prepares them.
   void look() {
-    if (_closed || PlayerMods.all().every((m) => !m.on)) return;
+    if (_closed || PlayerMods.all().every((m) => !m.runs)) return;
     _failed.clear();
     _again = true;
     _work ??= _run().whenComplete(() => _work = null);
@@ -46,7 +46,7 @@ final class ModTextureQueue {
       if (_closed) return;
       _changed();
       for (final m in PlayerMods.all()) {
-        if (!_left.contains(m.id) || !m.on) continue;
+        if (!_left.contains(m.id) || !m.runs) continue;
         final done = await _job.run(m);
         if (_closed) return;
         if (_job.failure case final f? when !done) _failed[m.id] = f;
@@ -72,7 +72,7 @@ final class ModTextureQueue {
       ? null
       : _job.mod?.id == m.id
       ? (done: _job.done, all: _job.all)
-      : m.on && _left.contains(m.id)
+      : m.runs && _left.contains(m.id)
       ? (done: 0, all: 0)
       : null;
 

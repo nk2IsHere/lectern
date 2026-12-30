@@ -22,12 +22,14 @@ import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import '../brightness.dart';
 import '../debug/saves.dart' show launcherData;
+import '../developer_options.dart';
 import '../launch/args.dart' show InputDevice;
 import '../launch/audio_output.dart' show AudioOutputChoice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../mods/menu_mods.dart';
 import '../mods/mods_rows.dart' show modPageOf, modRowId, modsTabId;
+import '../mods/program_warning.dart' show programPageId;
 import '../mods/scripts/player_scripts.dart' show PlayerScripts;
 import '../mods/scripts/script_screens.dart';
 import '../platform/active_input.dart' show ActiveInputWatch;
@@ -640,6 +642,12 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
   }
 
   @override
+  void openProgram() => open(programPageId);
+
+  @override
+  bool get developer => developerOptionsOn(options.renderPrefs);
+
+  @override
   void modGone(PlayerMod m) {
     settingsChanges
       ..forget(modsTabId, modRowId(m.id))
@@ -700,6 +708,7 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
     }
     if (pages.length < 2) return;
     if (_closeModPage(pages.last)) return;
+    if (pages.last == programPageId) mods.popupClosed();
     // Save Files' previews render only while it shows.
     if (pages.last == 'saves') widget.previews?.drop();
     setState(pages.removeLast);

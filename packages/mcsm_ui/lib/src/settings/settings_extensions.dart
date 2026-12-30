@@ -59,6 +59,10 @@ abstract class UiToolHost {
   /// The shot of that scene on the screen, or null before the first one.
   ValueListenable<UiShot?> get shot;
 
+  /// The entry of the look's files whose values the frame has, such as a case
+  /// of its scene, or null for those of the scene itself.
+  ValueListenable<String?> get lookEntry;
+
   /// Whether the scenes of this game hold display values and baked light.
   bool get displayValues;
 
@@ -105,10 +109,19 @@ abstract class UiSettingsExtension {
 abstract final class UiSettingsExtensions {
   static final _all = <UiSettingsExtension>[];
 
-  /// Registers [e] once in this isolate.
+  /// The options as they were given last, or null before the first time.
+  static Map<String, String>? _prefs;
+
+  /// Registers [e] once in this isolate. One that comes while the player runs
+  /// gets the options at once.
   static void register(UiSettingsExtension e) {
-    if (!_all.contains(e)) _all.add(e);
+    if (_all.contains(e)) return;
+    _all.add(e);
+    if (_prefs case final prefs?) e.optionsChanged(prefs);
   }
+
+  /// Takes [e] away again.
+  static void unregister(UiSettingsExtension e) => _all.remove(e);
 
   /// Returns the rows of every extension for the tab [tab].
   static List<UiSetting> rowsOf(String tab, UiOptions options) => [
@@ -133,13 +146,17 @@ abstract final class UiSettingsExtensions {
 
   /// Gives every extension the player's render options [prefs].
   static void optionsChanged(Map<String, String> prefs) {
+    _prefs = prefs;
     for (final e in _all) {
       e.optionsChanged(prefs);
     }
   }
 
   /// Removes every extension, for a test that runs without them.
-  static void clear() => _all.clear();
+  static void clear() {
+    _all.clear();
+    _prefs = null;
+  }
 }
 
 /// The start of the shot on the screen, the camera's agent with its place and

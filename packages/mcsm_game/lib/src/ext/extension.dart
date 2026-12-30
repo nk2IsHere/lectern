@@ -116,6 +116,9 @@ abstract class GameExtensionState {
 
   /// Its state as JSON for a debug dump, or null for none.
   Object? dump() => null;
+
+  /// Runs at the end of the session, to free what is no Dart object.
+  void dispose() {}
 }
 
 /// An extension's replica of its frame parts in a view of the game.

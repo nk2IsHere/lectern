@@ -1,4 +1,4 @@
-engine: engine-deb287481e3c-prismarine19
+engine: engine-deb287481e3c-prismarine20
 flutter: 3.47.7
 shaders:
   # Our own programs of the parts both seasons draw one way (the one-builder
@@ -24,7 +24,7 @@ shaders:
   # The programs of the vibrant mod's look (mods/vibrant), which draws in the
   # place of the grading while its option is on.
   vibrant:
-    package: mcsm_vibrant_mod
+    package: vibrant_program
     programs: shaders
     includes: [prismarine_gi]
     out: vibrant_generated
@@ -46,6 +46,18 @@ assets:
       ../../packages/mcsm_chore/lib, ../../packages/mcsm_convert/lib, ../../packages/mcsm_flow/lib,
       ../../packages/mcsm_look/lib, ../../packages/mcsm_math/lib, ../../packages/mcsm_particles/lib,
       ../../packages/mcsm_paths/lib, ../../packages/mcsm_setup/lib, ../../packages/telltale/lib, ../../pubspec.lock]
+  # The program and the shaders of the HDR mod, which Lectern starts from
+  # mods/hdr (docs/superpowers/specs/2026-12-30-compiled-mods-design.md).
+  hdr:
+    run: [build/mcsm-tool/bundle/bin/mcsm, mods, build, ../../mods/hdr]
+    out: ../../mods/hdr/program.dill
+    inputs: [../../mods/hdr/program, ../../packages/lectern_mod/lib, ../../pubspec.lock]
+  # The same for Vibrant Visuals.
+  vibrant:
+    run: [build/mcsm-tool/bundle/bin/mcsm, mods, build, ../../mods/vibrant]
+    out: ../../mods/vibrant/program.dill
+    inputs: [../../mods/vibrant/program, ../../mods/vibrant/metadata.yml, ../../packages/lectern_mod/lib,
+      ../../packages/mcsm_paths/lib, ../../pubspec.lock]
   # The game folder (converted/game/ of the data folder) brought up to date
   # from the installs (s1/, s2/ beside the repo): a season without a folder
   # made whole, an episode whose slicer changed made again, cooked records

@@ -1,0 +1,66 @@
+// The mods that run as programs of their own, as the other isolates of a session
+// get them.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:lectern_mod/host.dart' show playerPart;
+import 'package:lectern_mod/look.dart' show Look;
+import 'package:lectern_mod/look_host.dart' show ModFolders, lookPart;
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_programs/host.dart' show ProgramHandle;
+
+/// A mod whose program runs. An isolate can receive it and make parts of it.
+final class RunningMod {
+  RunningMod(this.id, ProgramHandle this.handle, this.folders)
+    : hasPlayer = handle.parts.contains(playerPart),
+      _look = handle.parts.contains(lookPart) ? programLook(handle) : null,
+      _stages = _stagesOf(folders.own);
+
+  /// A mod with [look] alone whose code is in Lectern, for tests.
+  RunningMod.inside(this.id, this.folders, {required Look Function() look})
+    : handle = null,
+      hasPlayer = false,
+      _look = directLook(look),
+      _stages = _stagesOf(folders.own);
+
+  final String id;
+
+  /// The program, or null for a mod whose code is in Lectern.
+  final ProgramHandle? handle;
+  final ModFolders folders;
+
+  /// Whether the mod has a part beside the game, which has its settings.
+  final bool hasPlayer;
+  final JoinLook? _look;
+
+  /// The stages of the mod's own shaders.
+  final Set<String> _stages;
+
+  static Set<String> _stagesOf(String folder) {
+    final records = File('$folder/shaders/records.json');
+    return records.existsSync()
+        ? {...(jsonDecode(records.readAsStringSync()) as Map).keys.cast()}
+        : const {};
+  }
+
+  /// Whether the mod has a look that draws as long as the mod runs, as it has no
+  /// settings to choose it.
+  bool get hasLookAlone =>
+      _look != null && !hasPlayer && !(handle?.isEnded ?? false);
+
+  /// Registers the look of the mod with the looks of this isolate, when it has
+  /// one.
+  void registerLook() {
+    if (_look case final join?) {
+      FrameLooks.register(
+        ProgramLook(
+          id,
+          join: join,
+          folders: folders,
+          // FramePrograms has them with the mod's id in front.
+          program: (stage) => _stages.contains(stage) ? '$id:$stage' : stage,
+        ),
+      );
+    }
+  }
+}

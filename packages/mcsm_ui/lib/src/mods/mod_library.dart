@@ -12,6 +12,8 @@ import '../settings/settings_screen.dart' show UiSettingsLayout;
 import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
 import '../widgets/list_items.dart';
+import 'mod_bright_mask.dart';
+import 'mod_controls.dart';
 import 'mod_core_widgets.dart';
 import 'mod_list.dart';
 import 'mod_pan_zoom.dart';
@@ -64,6 +66,9 @@ const _lectern = <String, Widget Function(BuildContext, _Source)>{
   'PanZoom': _panZoom,
   'Zoomed': _zoomed,
   'Line': _line,
+  'SettingSlider': _settingSlider,
+  'StoneButton': _stoneButton,
+  'BrightMask': _brightMask,
 };
 
 /// A widget's arguments with whole numbers and decimals alike. The UI model
@@ -398,6 +403,34 @@ Widget _zoomed(BuildContext context, _Source s) => ModZoomed(
   from: s.number('from') ?? 0,
   to: s.number('to') ?? double.infinity,
   child: s.child(['child']),
+);
+
+Widget _settingSlider(BuildContext context, _Source s) => ModSettingSlider(
+  value: s.number('value') ?? 0,
+  step: (s.number('step') ?? 0.1).clamp(0.001, 1).toDouble(),
+  width: s.number('width') ?? UiSettingsLayout.sliderWidth,
+  autofocus: s.flag('autofocus') ?? false,
+  onChange: s.valued('onChange'),
+  onPress: s.voidHandler(['onPress']),
+);
+
+Widget _stoneButton(BuildContext context, _Source s) => ModStoneButton(
+  label: s.text('label'),
+  width: s.number('width'),
+  autofocus: s.flag('autofocus') ?? false,
+  onPress: s.voidHandler(['onPress']),
+);
+
+Widget _brightMask(BuildContext context, _Source s) => ModBrightMask(
+  name: s.text('name'),
+  region: Rect.fromLTRB(
+    s.number('left') ?? 0,
+    s.number('top') ?? 0,
+    s.number('right') ?? 1,
+    s.number('bottom') ?? 1,
+  ),
+  mask: s.number('mask') ?? 1,
+  field: s.number('field') ?? 0,
 );
 
 Widget _line(BuildContext context, _Source s) => ModLine(

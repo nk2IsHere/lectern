@@ -1,0 +1,37 @@
+// The sRGB curve continued above white and mirrored below 0, in which a frame
+// for a display of a high dynamic range is encoded.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+/// Returns the sRGB encoding of the linear value [x], mirrored below 0 and
+/// continued above 1.
+double srgbEncode(double x) {
+  final a = x.abs();
+  final e = a <= 0.0031308
+      ? a * 12.92
+      : 1.055 * math.pow(a, 1 / 2.4).toDouble() - 0.055;
+  return x < 0 ? -e : e;
+}
+
+/// Returns the linear value of the sRGB encoded value [x], mirrored below 0
+/// and continued above 1.
+double srgbDecode(double x) {
+  final a = x.abs();
+  final d = a <= 0.04045 ? a / 12.92 : math.pow((a + 0.055) / 1.055, 2.4);
+  return (x < 0 ? -d : d).toDouble();
+}
+
+/// Returns the share of the pixels of [rgba] with a colour channel above
+/// paper white and the largest channel value.
+({double share, double largest}) rangeAbove(Float32List rgba) {
+  var above = 0;
+  var largest = 0.0;
+  final n = rgba.length ~/ 4;
+  for (var p = 0; p < n; p++) {
+    final r = rgba[p * 4], g = rgba[p * 4 + 1], b = rgba[p * 4 + 2];
+    final m = math.max(r, math.max(g, b));
+    if (m > 1) above++;
+    if (m > largest) largest = m;
+  }
+  return (share: n == 0 ? 0 : above / n, largest: largest);
+}

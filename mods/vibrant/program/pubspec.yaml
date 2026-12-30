@@ -1,0 +1,34 @@
+name: vibrant_program
+description: "The program of the Vibrant Visuals mod: the passes, the bounce light and the values of its look, and its rows in the settings. mcsm mods build makes the mod's program.dill from it."
+publish_to: none
+environment:
+  sdk: ^3.13.0
+resolution: workspace
+dependencies:
+  ffi: ^2.2.0
+  lectern_mod:
+    path: ../../../packages/lectern_mod
+  mcsm_paths:
+    path: ../../../packages/mcsm_paths
+  prismarine_gi:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_gi
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+  vector_math: ^2.1.4
+  yaml: ^3.1.2
+dev_dependencies:
+  mcsm_look:
+    path: ../../../packages/mcsm_look
+  lints: ^6.1.0
+  prismarine_frame:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_frame
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+  prismarine_shaders:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_shaders
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+  test: ^1.33.0

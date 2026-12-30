@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'program_state.dart';
 import 'scripts/player_scripts.dart' show PlayerScripts;
 import 'scripts/script_screens.dart' show ScriptScreens;
 
@@ -37,6 +38,18 @@ abstract class ModsView {
 
   /// The images of [m] that replace no texture, each with its reason.
   Map<String, String> leftOut(PlayerMod m) => const {};
+
+  /// The state of the program of [m], which has one.
+  ProgramState programOf(PlayerMod m) => (
+    stage: m.isConfirmed ? ProgramStage.ready : ProgramStage.waits,
+    reason: '',
+  );
+
+  /// Whether the player may mark a folder as own work, with Developer Options.
+  bool get developer => false;
+
+  /// Marks the folder of [m] as the player's own work, or takes the mark away.
+  void setOwn(PlayerMod m, bool on) {}
 
   /// The session of the errors, in words.
   String get session => 'the last session';
@@ -169,6 +182,9 @@ ModState modState(ModsView v, PlayerMod m) {
           'to use it.',
     );
   }
+  if (m.program != null) {
+    if (_program(v.programOf(m)) case final s?) return s;
+  }
   if (!m.on) return (state: 'Off', status: '', warning: null);
   final e = v.errorsOf(m);
   if (e == null) return _textures(v, m);
@@ -186,6 +202,51 @@ ModState modState(ModsView v, PlayerMod m) {
     warning: 'Errors in ${v.session}. The first one is $first',
   );
 }
+
+/// The state of a mod by its program, or null when nothing keeps that from
+/// running.
+ModState? _program(ProgramState p) => switch (p.stage) {
+  ProgramStage.ready => null,
+  ProgramStage.waits => (
+    state: 'Off until you confirm it',
+    status: 'Confirm',
+    warning:
+        'This mod is a program and stays off until you confirm it. Turn it on '
+        'to read what that means.',
+  ),
+  ProgramStage.changed => (
+    state: 'Off until you confirm it again',
+    status: 'Confirm again',
+    warning:
+        'The file of this mod has changed since you confirmed it, so it stays '
+        'off. Turn it on to confirm it again.',
+  ),
+  ProgramStage.otherVersion => (
+    state: 'Made for another version of Lectern',
+    status: 'Other version',
+    warning:
+        '${p.reason} The author of the mod has to build it again for this '
+        'version.',
+  ),
+  ProgramStage.compiles => (
+    state: 'Compiling',
+    status: 'Compiling',
+    warning: 'Lectern is compiling this mod for your computer.',
+  ),
+  ProgramStage.broken => (
+    state: 'Does not compile',
+    status: 'Does not compile',
+    warning:
+        'The file of this mod is damaged or was made by another version. Ask '
+        'its author for a new one, with the text of Copy Error on the page of '
+        'this mod. The compiler says: ${_short(p.reason, 300)}',
+  ),
+  ProgramStage.stopped => (
+    state: 'Stopped',
+    status: 'Stopped',
+    warning: 'The program of this mod stopped. ${_short(p.reason, 400)}',
+  ),
+};
 
 /// The state of a mod without errors, by its textures.
 ModState _textures(ModsView v, PlayerMod m) {
@@ -314,11 +375,13 @@ UiSetting _modRow(ModsView v, PlayerMod m) {
   return UiSettingCheck(
     modRowId(m.id),
     modName(m),
-    value: m.on && m.problem == null,
+    value: m.runs,
     onChanged: (on) => v.setOn(m, on),
     onOpen: () => v.open(m),
-    switchable: v.fixed == null && m.problem == null,
+    switchable:
+        v.fixed == null && m.problem == null && (m.program?.fits ?? true),
     status: s.status,
+    kind: m.program != null ? 'Program' : (m.shipped ? '' : 'Script'),
     warning: [?s.warning, ?v.fixed].join('\n\n').nullIfEmpty,
     description: _about(v, m),
   );
@@ -361,9 +424,16 @@ UiSettingsPage modPage(
   );
 }
 
+/// [text] for the panel of a row on the page of [m]. A mod of the player with a
+/// program has the first sentence of its warning under each.
+String _noted(PlayerMod m, String text) => [
+  if (text.isNotEmpty) text,
+  if (m.program != null && !m.shipped) '$programTitle. $programCan',
+].join('\n\n');
+
 UiSetting _optionRow(ModsView v, PlayerMod m, ModOption o) {
   final id = 'option:${o.id}', label = _short(o.label, 40);
-  final description = plainMarkup(o.description);
+  final description = _noted(m, plainMarkup(o.description));
   final value = m.options[o.id] ?? o.defaultValue;
   void set(Object x) => v.setOption(m, o, x);
   switch (o.kind) {
@@ -411,13 +481,32 @@ String _number(Object value) => value is! num
 List<UiSetting> _actions(ModsView v, PlayerMod m) {
   final ids = [for (final x in _yours()) x.id];
   final at = ids.indexOf(m.id), fixed = v.fixed;
-  final place = [
-    'When two mods change the same thing, the mod nearer to the top of the '
-        'list wins.',
-    if (!m.shipped) 'This mod is number ${at + 1} of ${ids.length}.',
-  ].join(' ');
+  final place = _noted(
+    m,
+    [
+      'When two mods change the same thing, the mod nearer to the top of the '
+          'list wins.',
+      if (!m.shipped) 'This mod is number ${at + 1} of ${ids.length}.',
+    ].join(' '),
+  );
   final under = m.shipped ? 'Your own mods always come first.' : null;
   return [
+    if (v.developer && m.program != null && !m.shipped)
+      UiSettingCheck(
+        'ownWork',
+        'My Own Work',
+        value: ModTrust.isOwn(m.dir),
+        onChanged: (on) => v.setOwn(m, on),
+        description: _noted(
+          m,
+          'Lectern starts this mod again after each change of its program and '
+          'does not ask you. Use it for the folder of a mod that you write '
+          'yourself. It needs Developer Options.',
+        ),
+        disabled:
+            fixed ??
+            (m.isConfirmed ? null : 'Turn on and confirm the mod first.'),
+      ),
     UiSettingButton(
       'moveUp',
       'Move Up',
@@ -442,7 +531,7 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       'Open Folder',
       action: 'Open',
       onPressed: () => v.openModFolder(m),
-      description: 'Shows the files of this mod.',
+      description: _noted(m, 'Shows the files of this mod.'),
       disabled: fixed,
     ),
     UiSettingButton(
@@ -450,9 +539,11 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       'Copy Error',
       action: v.copied == m.id ? 'Copied' : 'Copy',
       onPressed: () => v.copyError(m),
-      description:
-          'Copies the error of this mod with the versions of the mod and of '
-          'Lectern. Send it to the author of the mod.',
+      description: _noted(
+        m,
+        'Copies the error of this mod with the versions of the mod and of '
+        'Lectern. Send it to the author of the mod.',
+      ),
       disabled: modError(v, m) == null ? 'No errors so far.' : null,
     ),
     UiSettingButton(
@@ -460,7 +551,10 @@ List<UiSetting> _actions(ModsView v, PlayerMod m) {
       'Remove',
       action: 'Remove',
       onPressed: () => v.remove(m),
-      description: 'Deletes this mod and its options. Lectern asks first.',
+      description: _noted(
+        m,
+        'Deletes this mod and its options. Lectern asks first.',
+      ),
       disabled:
           fixed ??
           (m.shipped
@@ -482,7 +576,11 @@ String playedWith(List<String> titles) {
 /// The error of [m] that Copy Error copies, or null.
 String? modError(ModsView v, PlayerMod m) =>
     m.problem ??
+    (m.program == null ? null : _programError(v.programOf(m))) ??
     switch (v.errorsOf(m)?.text) {
       final t? when t.isNotEmpty => t,
       _ => null,
     };
+
+String? _programError(ProgramState p) =>
+    p.reason.isEmpty || p.stage == ProgramStage.otherVersion ? null : p.reason;
