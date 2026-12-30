@@ -223,7 +223,7 @@ class VibrantPasses extends FrameLookPasses {
     _surfaces = _surfaces?.renewed();
   }
 
-  MaterialTable? _surfaces;
+  TableSurfaces? _surfaces;
   String? _surfacesProblem;
 
   int _bounceVersion = 0;
@@ -253,10 +253,10 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of an option.
-  MaterialTable? _readSurfaces(String file, MaterialTable? last) {
+  TableSurfaces? _readSurfaces(String file, TableSurfaces? last) {
     try {
-      return MaterialTable.read(
-        File(file).readAsStringSync(),
+      return TableSurfaces(
+        MaterialTable.read(File(file).readAsStringSync()),
         light: _lightOf,
         listed: (scene) => _lightOf(scene, shown: false),
         baked: _bakedOf,

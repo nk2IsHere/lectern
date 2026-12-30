@@ -4,11 +4,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/look.dart' show SkyColours, SkyPart;
 import 'package:prismarine_frame/prismarine_frame.dart' show FrameRole;
 
-/// What a material of the sky draws. The order is the one of the numbers that
-/// the shaders read.
-enum SkyPart { none, dome, clouds, disc, stars, halo }
+export 'package:lectern_mod/look.dart' show SkyColours, SkyPart;
 
 /// The sky of a scene in a look, as the block `LookSky`. The colours are linear
 /// light before the camera's exposure. A builder turns it to the disc of the
@@ -65,6 +64,31 @@ final class SkyPaint {
         (_grey(zenith[0], zenith[1], zenith[2]) +
             _grey(horizon[0], horizon[1], horizon[2]));
   }
+
+  /// The sky of [c].
+  SkyPaint.of(SkyColours c)
+    : this(
+        zenith: c.zenith,
+        horizon: c.horizon,
+        blend: c.blend,
+        share: c.share,
+        warm: c.warm,
+        warmShare: c.warmShare,
+        warmPower: c.warmPower,
+        warmHeight: c.warmHeight,
+        haze: c.haze,
+        hazeFrom: c.hazeFrom,
+        halo: c.halo,
+        haloStrength: c.haloStrength,
+        haloSize: c.haloSize,
+        disc: c.disc,
+        stars: c.stars,
+        clouds: c.clouds,
+        cloudSun: c.cloudSun,
+        cloudShade: c.cloudShade,
+        scene: c.scene,
+        sceneLight: c.sceneLight,
+      );
 
   /// The scene that the sky is for, whose light on its own dome dims or
   /// brightens this one ([takeLight]).

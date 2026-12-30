@@ -5,6 +5,11 @@ environment:
   sdk: ^3.13.0
 resolution: workspace
 dependencies:
+  prismarine_frame:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_frame
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

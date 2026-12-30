@@ -6,36 +6,12 @@ import 'package:yaml/yaml.dart';
 
 import 'vibrant_values.dart';
 
-/// The surfaces of the look by the name of the base texture.
-class MaterialTable extends SurfaceLook {
-  MaterialTable._(
-    this._fallback,
-    this._entries,
-    this._meshes,
-    this._light,
-    this._listed,
-    this._baked,
-    this._sky,
-    this.blockLights,
-    this.blockShadows,
-    this.reflections,
-  );
-
-  /// Reads the text [yaml] of a materials.yml. [light] gives the light of a
-  /// scene and [listed] that of a scene that is listed only. At most [blockLights] glowing blocks light a frame and
-  /// [blockShadows] of them cast shadows. [reflections] chooses the march of
-  /// the screen's reflections. Throws a [FormatException] for a
-  /// text of another form.
-  factory MaterialTable.read(
-    String yaml, {
-    SurfaceLight Function(String scene)? light,
-    SurfaceLight Function(String scene)? listed,
-    BakedSceneLight? Function(String scene)? baked,
-    SkyPaint? Function(String scene, bool displayValues)? sky,
-    int blockLights = 0,
-    int blockShadows = 0,
-    int reflections = 0,
-  }) {
+/// The reader of the look's materials, by the name of the base texture.
+abstract final class MaterialTable {
+  // alloc-cold: once per change of an option.
+  /// Reads the values from the text [yaml] of `materials.yml`. Throws a
+  /// [FormatException] that names the place of a wrong value.
+  static SurfaceTable read(String yaml) {
     final doc = loadYaml(yaml);
     if (doc is! Map) {
       throw const FormatException('materials.yml is not a map of sections.');
@@ -53,13 +29,13 @@ class MaterialTable extends SurfaceLook {
       final List<Object?> l => l,
       _ => throw const FormatException('materials.yml: meshes is not a list.'),
     };
-    return MaterialTable._(
-      _values(const {}, own, where: 'fallback'),
-      [
+    return SurfaceTable(
+      fallback: _values(const {}, own, where: 'fallback'),
+      materials: [
         for (final (i, e) in list.indexed)
           if (e case {'match': final List<Object?> patterns})
             (
-              [for (final p in patterns) _pattern('$p')],
+              [for (final p in patterns) '$p'],
               _values(own, e, where: 'entry ${i + 1}'),
             )
           else
@@ -67,105 +43,21 @@ class MaterialTable extends SurfaceLook {
               'materials.yml: entry ${i + 1} has no list of patterns in match.',
             ),
       ],
-      [
+      meshes: [
         for (final (i, e) in meshes.indexed)
           if (e case {
             'match': final List<Object?> patterns,
             'lamp': final Map<Object?, Object?> lamp,
           })
-            (
-              [for (final p in patterns) _pattern('$p')],
-              _lamp(lamp, 'mesh ${i + 1}'),
-            )
+            ([for (final p in patterns) '$p'], _lamp(lamp, 'mesh ${i + 1}'))
           else
             throw FormatException(
               'materials.yml: mesh ${i + 1} has no list of patterns in match '
               'or no lamp.',
             ),
       ],
-      light ?? (_) => SurfaceLight(),
-      listed ?? light ?? (_) => SurfaceLight(),
-      baked ?? (_) => null,
-      sky ?? (_, _) => null,
-      blockLights,
-      blockShadows,
-      reflections,
     );
   }
-
-  // alloc-cold: a change of the light of a scene.
-  /// Returns the same surfaces as another object, which makes every draw take
-  /// its light again.
-  MaterialTable renewed() => MaterialTable._(
-    _fallback,
-    _entries,
-    _meshes,
-    _light,
-    _listed,
-    _baked,
-    _sky,
-    blockLights,
-    blockShadows,
-    reflections,
-  );
-
-  final SurfaceValues _fallback;
-  final List<(List<RegExp>, SurfaceValues)> _entries;
-  final List<(List<RegExp>, LampValues)> _meshes;
-  final SurfaceLight Function(String scene) _light, _listed;
-  final BakedSceneLight? Function(String scene) _baked;
-  final SkyPaint? Function(String scene, bool displayValues) _sky;
-  final _byTexture = <String, SurfaceValues>{};
-
-  @override
-  SurfaceValues valuesOf(LookMaterial material) => ofTexture(
-    material.base?.stem ?? material.textures['diffuseTexture']?.stem ?? '',
-  );
-
-  @override
-  SurfaceValues? valuesOfTexture(String texture) => ofTexture(texture);
-
-  @override
-  SurfaceLight lightOf(String scene) => _light(scene);
-
-  @override
-  SurfaceLight listedLightOf(String scene) => _listed(scene);
-
-  @override
-  BakedSceneLight? bakedLightOf(String scene) => _baked(scene);
-
-  @override
-  SkyPaint? skyOf(String scene, {required bool displayValues}) =>
-      _sky(scene, displayValues);
-
-  @override
-  final int blockLights, blockShadows, reflections;
-
-  @override
-  LampValues? lampOf(String texture) => ofTexture(texture).lamp;
-
-  // alloc-cold: once per primitive of an agent.
-  @override
-  LampValues? lampOfMesh(String mesh) {
-    for (final (patterns, lamp) in _meshes) {
-      if (patterns.any((p) => p.hasMatch(mesh))) return lamp;
-    }
-    return null;
-  }
-
-  /// Returns the values of the base texture [name].
-  SurfaceValues ofTexture(String name) => _byTexture[name] ??= _find(name);
-
-  // alloc-cold: once per texture.
-  SurfaceValues _find(String name) {
-    for (final (patterns, values) in _entries) {
-      if (patterns.any((p) => p.hasMatch(name))) return values;
-    }
-    return _fallback;
-  }
-
-  static RegExp _pattern(String p) =>
-      RegExp('^${p.split('*').map(RegExp.escape).join('.*')}\$');
 
   static const _numbersOf = {
     'metalness',

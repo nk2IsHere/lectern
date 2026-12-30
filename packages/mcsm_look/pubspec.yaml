@@ -5,6 +5,8 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_paths:
     path: ../mcsm_paths
   mcsm_math:

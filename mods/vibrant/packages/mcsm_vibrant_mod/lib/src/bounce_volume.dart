@@ -254,7 +254,7 @@ GiVolume _probesOf(BounceGrid g, List<double>? played, int most) {
 void _meshesOf(
   String folder,
   LookMesh mesh,
-  MaterialTable table,
+  SurfaceTable table,
   Map<String, GiTexture?> textures,
   List<GiMesh> solid,
   List<GiMesh> panes,

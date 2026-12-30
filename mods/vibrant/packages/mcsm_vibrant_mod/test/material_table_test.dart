@@ -16,7 +16,7 @@ void main() {
     final beam = table.lampOfMesh('obj_coneWitherstormA')!;
     expect(beam.beam, isTrue);
     expect(table.lampOfMesh('obj_logical_sunBeam'), isNull);
-    expect(table.lampOf('color_FFFFFF'), isNull);
+    expect(table.ofTexture('color_FFFFFF').lamp, isNull);
   });
 
   test('the first entry that matches takes a texture', () {
