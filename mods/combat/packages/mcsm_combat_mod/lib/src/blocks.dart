@@ -42,10 +42,11 @@ final class BlockValues {
       every = v.number('every', 0.2),
       breakers = v.number('breakers', 3).toInt(),
       rest = v.number('rest', 0.9),
-      pieces = BlastValues(v.part('pieces')),
-      byBlast = v.part('gains').number('blast', 0).toInt(),
-      byArmour = v.part('gains').number('armour', 0).toInt() {
-    v.part('gains').check();
+      pieces = BlastValues(v.part('pieces')) {
+    final g = v.part('gains');
+    byBlast = g.number('blast', 0).toInt();
+    byArmour = g.number('armour', 0).toInt();
+    g.check();
     places = SoundPick.list(v, 'places');
     struck = SoundPick.list(v, 'struck');
     breaks = SoundPick.list(v, 'breaks');
@@ -90,7 +91,7 @@ final class BlockValues {
 
   /// How many the player gets when a creeper goes off and when one with an armour
   /// is beaten.
-  final int byBlast, byArmour;
+  late final int byBlast, byArmour;
 
   /// The small pieces of a broken one.
   final BlastValues pieces;

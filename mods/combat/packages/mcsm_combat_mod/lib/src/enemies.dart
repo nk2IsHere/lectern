@@ -133,7 +133,7 @@ final class Enemies {
     for (final o in all) {
       if (!identical(o.agent, a)) continue;
       o.look(s, fight.values.names);
-      if (o.died) fight.stage.dead++;
+      if (o.died) _counts(o);
       if (o.dying < 0) o.end();
     }
     _forget();
@@ -177,11 +177,16 @@ final class Enemies {
   late final bool Function(GameAgent a) fights = _isOne;
   bool _isOne(GameAgent a) => of(a) != null;
 
+  void _counts(Foe o) {
+    fight.stage.dead++;
+    if (o.armour != null) fight.blocks.gains(fight.values.blocks.byArmour);
+  }
+
   /// Reads which of them live, and counts the dead.
   void look(GameSession s) {
     for (var i = 0; i < all.length; i++) {
       final o = all[i]..look(s, fight.values.names);
-      if (o.died) fight.stage.dead++;
+      if (o.died) _counts(o);
     }
   }
 
@@ -294,6 +299,7 @@ final class Enemies {
     }
     if (!u.bursts) return;
     burst(fight, o);
+    fight.blocks.gains(fight.values.blocks.byBlast);
     final k = o.values.bomb;
     fight.blasts.start(
       s,
