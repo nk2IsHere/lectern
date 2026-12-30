@@ -172,6 +172,9 @@ class VibrantPasses extends FrameLookPasses {
   bool _fight = false;
 
   @override
+  String? get entry => _shot;
+
+  @override
   void beforeFrame(String scene, CameraState camera, FrameSource source) {
     // alloc: once per scene
     final watch = _watches[scene] ??= ShotWatch();
@@ -213,7 +216,6 @@ class VibrantPasses extends FrameLookPasses {
         fight: _fight,
       );
     }
-    LookShots.shown = shot;
     if (shot == _shot) return;
     _shot = shot;
     _scene = null;

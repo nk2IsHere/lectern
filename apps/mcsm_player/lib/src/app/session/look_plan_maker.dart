@@ -111,7 +111,8 @@ class LookPlanMaker implements PlanMaker {
     builder.look
       ..shown = shown
       ..views = views;
-    return BuiltPlan(builder.build(source));
+    final plan = builder.build(source);
+    return BuiltPlan(plan, lookEntry: builder.passes.look?.passes.entry);
   }
 
   @override

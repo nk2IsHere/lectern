@@ -449,19 +449,9 @@ class RenderHost {
     return _record(b, seq);
   }
 
-  /// [b]'s warnings and build timings.
-  void _report(BuiltPlan b) {
-    // Formatted only when new (perf: a kept draw's warnings come with every
-    // frame when plans are made on this isolate).
-    final warnings = b.warnings;
-    for (var i = 0; i < warnings.length; i++) {
-      if (_rendererWarned.add(warnings[i])) {
-        _once('renderer: ${warnings[i]}');
-      }
-    }
-    lastBuildMs = (b.timings['build'] ?? 0) + (b.timings['encode'] ?? 0);
-    if (onTiming != null) b.timings.forEach(_timing_);
-  }
+  /// The entry of the look's files whose values the last plan has
+  /// (FrameLookPasses.entry).
+  String? lookEntry;
 
   /// The last arrived plan's build and encode, the last record and the
   /// last finished frame's own time on the GPU, in ms (the frame pacing's
