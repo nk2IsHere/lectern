@@ -95,7 +95,7 @@ void main() {
     final g = inHorde(), f = fightOf(g)!;
     final screen = FightHud();
     Object? hud(String item, String key) {
-      screen.show(f, g.clock);
+      screen.show(g, f, g.clock);
       return screen.model.get(fightScreenName, item, key);
     }
 

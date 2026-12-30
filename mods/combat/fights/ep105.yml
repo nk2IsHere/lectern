@@ -25,7 +25,7 @@
   node: cs_fightSetup
   # The first shield of the season.
   holds: [shield]
-  hints: {fights: [cs_failFightHorde], names: [guard, build, parry]}
+  hints: {fights: [cs_failFightHorde], names: [guard, build, pillar, parry]}
   blocks:
     mesh: obj_blockCobblestoneA.d3dmesh
     icon: ui_icon_cobblestone

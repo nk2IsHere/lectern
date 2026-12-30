@@ -12,6 +12,7 @@ export 'src/arrows.dart';
 export 'src/attack.dart';
 export 'src/beside.dart';
 export 'src/blast.dart';
+export 'src/block_values.dart';
 export 'src/blocks.dart';
 export 'src/body.dart';
 export 'src/bomb.dart';

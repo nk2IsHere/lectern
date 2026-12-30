@@ -138,15 +138,14 @@ void main() {
     if (h.hasBow) {
       press([0x32], () => h.bowOut, '2');
       press([2], () => h.power > 0.3, 'the right button draws the bow');
-      bool shows(String icon) => switch (g.scenes.findAgent(icon)) {
-        final a? => !a.hidden,
-        null => false,
-      };
-      expect(shows('ui_combat_weaponItem'), isTrue, reason: 'its picture');
       press([0x31], () => !h.bowOut, '1');
-      expect(shows('ui_combat_weaponItem'), isFalse);
-      expect(shows('ui_combat_weaponIcon'), isTrue);
     }
+    press([0x33], () => h.blocksOut, '3');
+    final had = f.blocks.left;
+    press([2], () => f.blocks.left < had, 'the right button puts a block');
+    press([0x31], () => !h.blocksOut, '1');
+    // The screen of the mod draws the picture of the game's icon.
+    expect(g.scenes.findAgent('ui_combat_weaponIcon')?.hidden, isTrue);
     final yaw = f.follow.yaw;
     g
       ..controls.hostCursor = (x: 0.6, y: 0.5)

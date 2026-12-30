@@ -15,19 +15,19 @@ const _keys = {
   'attack': UiInput.mouse(1),
   'guard': UiInput.mouse(2),
   'jump': UiInput.key(0x20),
-  'build': UiInput.key(0x65),
   'sprint': UiInput.key(0x200000102),
   'sword': UiInput.key(0x31),
   'bow': UiInput.key(0x32),
+  'blocks': UiInput.key(0x33),
 };
 const _pad = {
   'attack': UiInput.pad(UiInput.padRightTrigger),
   'guard': UiInput.pad(UiInput.padLeftTrigger),
   'jump': UiInput.pad(0),
-  'build': UiInput.pad(2),
   'sprint': UiInput.pad(1),
-  'sword': UiInput.pad(5),
+  'sword': UiInput.pad(4),
   'bow': UiInput.pad(5),
+  'blocks': UiInput.pad(5),
 };
 
 /// The text of the hint [name], in which [input] gives the label of an action.
@@ -44,17 +44,20 @@ String? hintText(String name, String Function(String action) input) =>
       'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
       'armour' => 'Armour breaks from above, by a parry or a blast.',
-      'build' => '${input('build')} puts a block, in a jump under your feet.',
+      'build' => '${input('blocks')}: the blocks. ${input('guard')} puts one.',
+      'pillar' => 'Jump and ${input('guard')}: a block under your feet.',
       'bow' =>
         '${input('bow')}: the bow. Hold ${input('guard')}, let go to shoot.',
       _ => null,
     };
 
+/// The input that does [action] now, or null where the player took it away.
+UiInput? fightInput(String action) =>
+    UiActiveInput.fight.shown((UiActiveInput.pad ? _pad : _keys)[action]!);
+
 /// The label of the input that does [action] now.
 String _label(String action) {
-  final pad = UiActiveInput.pad;
-  final input = (pad ? _pad : _keys)[action]!;
-  final bound = UiActiveInput.fight.shown(input);
+  final bound = fightInput(action);
   return bound == null
       ? 'A key of your own'
       : uiInputLabel(bound, UiActiveInput.style);

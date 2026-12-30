@@ -6,6 +6,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart' show GameAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'block_values.dart';
 import 'body.dart' show letGo;
 import 'gait.dart' show rootOf;
 import 'parry.dart' show ParryValues;
@@ -182,7 +183,7 @@ final class ShieldArm {
   }
 }
 
-/// The right arm with the sword across the body.
+/// The right arm with the sword across the body or with a block in the hand.
 final class SwordArm {
   SwordArm(this.values);
   final ParryValues values;
@@ -191,6 +192,28 @@ final class SwordArm {
 
   /// The flat side of the blade faces the enemy.
   final _flat = Turn()..set(0, 0, math.sqrt1_2, math.sqrt1_2);
+
+  /// Holds a block before the body. [puts], 0 to 1, moves the arm out to put it
+  /// ahead or [under] the feet.
+  void carry(
+    BlockValues k,
+    Turn chest, {
+    required double puts,
+    required bool under,
+  }) {
+    final a = k.carry, b = under ? k.under : k.puts, t = puts;
+    final u = a.upper, f = a.lower, v = b.upper, g = b.lower;
+    arm
+      ..fold(
+        ShieldArm._mix(u[0], v[0], t),
+        ShieldArm._mix(u[1], v[1], t),
+        ShieldArm._mix(u[2], v[2], t),
+        ShieldArm._mix(f[0], g[0], t),
+        ShieldArm._mix(f[1], g[1], t),
+        ShieldArm._mix(f[2], g[2], t),
+      )
+      ..lay(chest);
+  }
 
   /// Holds the sword across. [weapon] is its agent in the hand, whose blade lies
   /// along its +z.

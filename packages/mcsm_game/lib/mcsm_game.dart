@@ -43,6 +43,7 @@ export 'src/input/qte_probe.dart';
 export 'src/look/camera_shift.dart' show CameraCurve, CameraPose, CameraShift;
 export 'src/look/follow_camera.dart';
 export 'src/look/material_runtime_props.dart';
+export 'src/look/mesh_box.dart';
 export 'src/look/runtime_frame_source.dart';
 export 'src/look/runtime_particles.dart';
 export 'src/look/scene_refusals.dart';

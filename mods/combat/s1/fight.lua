@@ -30,17 +30,18 @@ local kLight = "Render EnvLight Group"
 local kCreeper, kSkeleton = "CreeperSpawn", "SkeletonSpawn"
 local kKinds = { "ZombieSpawn", kCreeper, kSkeleton }
 
--- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
--- the others.
+-- The scene with the game's icon of the weapon. Lectern's screen draws the picture of the icon beside those of the other
+-- things that Jesse can take, thus none of the game's own shows. The game's thread would show them again.
 local kIcons = "ui_combat.scene"
-local kIcon, kMouse = "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse"
-local kOthers = {
+local kIconAgents = {
   "ui_combat_arrowLeft",
   "ui_combat_arrowRight",
+  "ui_combat_weaponIcon",
   "ui_combat_weaponIcon2",
   "ui_combat_weaponSwapArrows",
   "ui_combat_weaponSwapController",
   "ui_combat_weaponSwapController2",
+  "ui_combat_weaponSwapMouse",
   "ui_combat_weaponSwapMouse2",
   "ui_combat_weaponSwapTouch",
   "ui_combat_weaponSwapTouch2",
@@ -85,6 +86,8 @@ return function(game)
         end
         if name == "shield" or name == "bow" then
           AgentAttachToNode(thing, player, "wrist_L")
+        elseif name == "held" then
+          AgentAttachToNode(thing, player, "wrist_R")
         end
         table.insert(things, thing)
         FreeCombat.Thing(name, thing)
@@ -123,10 +126,7 @@ return function(game)
   end)
 
   local function frame()
-    hide(kIcon, false)
-    -- The button that the icon shows for a pad jumps in a free fight.
-    hide(kMouse, not Input_UseCursor())
-    for _, name in ipairs(kOthers) do
+    for _, name in ipairs(kIconAgents) do
       hide(name, true)
     end
   end
@@ -586,10 +586,10 @@ return function(game)
 
   -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
   -- buttons for it.
-  -- The key E builds. On a pad the first button jumps, the second one dodges, the third one builds and the left trigger
-  -- raises the shield. These are their codes, as not every episode has the names of all.
+  -- On a pad the first one jumps, the second one dodges and the left trigger uses what Jesse holds. These are their codes,
+  -- as not every episode has the names of all.
   local function isOther(code)
-    return code == 69 or code == 512 or code == 513 or code == 514 or code == 520
+    return code == 512 or code == 513 or code == 520
   end
   local primary = _G[game.attack]
   _G[game.attack] = function(event, ...)

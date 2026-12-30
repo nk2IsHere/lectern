@@ -240,7 +240,7 @@ final class Fight {
     return switch (n) {
       'guard' => things.contains('shield'),
       'bow' => things.contains('bow'),
-      'build' => blocks.isOn,
+      'build' || 'pillar' => blocks.isOn,
       _ => true,
     };
   });
@@ -609,9 +609,12 @@ final class Fight {
       for (final (_, _, texture) in o.things) texture,
   ];
 
-  /// The player presses the attack. With the bow the held button draws it.
+  /// The player presses the attack. With the bow the held button draws it, and one
+  /// with blocks in the hand takes the sword for it.
   void press() {
-    if (!hands.bowOut) attack.sword.press();
+    if (hands.bowOut) return;
+    if (hands.blocksOut) hands.takeSword();
+    attack.sword.press();
   }
 
   /// The factor of the harm to the player. With friends to free the fight is

@@ -6,8 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import 'fight_blocks.dart';
 import 'fight_hint.dart';
+import 'fight_slots.dart';
 
 /// The bar of the stamina where the game has none: the share that is `left`, the
 /// share up to which it shows the last use, whether all of it was used and the
@@ -216,9 +216,9 @@ class FightScreen extends StatelessWidget {
         ),
       ),
     );
-    final hint = fightHint(this.context), blocks = blocksCell(this.context);
-    if (hint == null && blocks == null) return view;
-    return IgnorePointer(child: Stack(children: [view, ?blocks, ?hint]));
+    final hint = fightHint(this.context), cells = slotCells(this.context);
+    if (hint == null && cells.isEmpty) return view;
+    return IgnorePointer(child: Stack(children: [view, ...cells, ?hint]));
   }
 
   /// Counts the textures of the bar that came. The screen is built again only as
@@ -677,8 +677,8 @@ class FightPainter extends CustomPainter {
   static const _side = 64.0, _top = 64.0, _low = 930.0;
 
   /// The room of the hearts, the bar and the hint at the upper left, and that of
-  /// the weapon at the lower right, from its corner of the frame.
-  static const _hearts = Offset(820, 380), _weapon = Offset(480, 310);
+  /// three cells at the lower right, from its corner of the frame.
+  static const _hearts = Offset(820, 380), _weapon = Offset(620, 310);
 
   /// The place of the mark at the edge for one outside of the frame on [way],
   /// the next one along the edge where the game's own signs are.
