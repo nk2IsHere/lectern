@@ -299,8 +299,10 @@ bad command line exits with code 64.
 
 `--menu-press` presses the main menu's buttons by id, a second apart once its texts are read (`MCSM_MENU_PRESS_MS` sets
 the time) and saves each page's picture before its press under `runs/menu-<stamp>/` (`MCSM_MENU_SHOTS=<n>` saves every
-n-th only, 0 none). `back` goes back a page. `up` and `down` move the focus and `left` and `right` change the focused
-value as the arrow keys do. On the episode select a card's id such as `ep205` selects that card, `action` presses its
+n-th only, 0 none). `wait` presses nothing and `wait:<ms>` waits that long more. `enter`, `delete` and `delete2` are
+Enter, Delete and Shift with Delete on the focused control. `back` goes back a page. `up` and `down` move the focus and
+`left` and `right` change the focused value as the arrow keys do. `page`, `home` and `end` scroll a credits roll.
+`unclean` asks about the mods after a run that ended by itself, which a run with presses does not do on its own. On the episode select a card's id such as `ep205` selects that card, `action` presses its
 button, `more` opens its More Options and `debug:<script>[:<n>]` starts the selected episode in a new playthrough as the
 n-th button of its shipped debug menu with that script does. On the settings a tab's id (`controls`, `audio`, `display`,
 `graphics`, `gameplay`) shows that tab and a row's id presses that row. `device:pad` and `device:keys` show those glyphs

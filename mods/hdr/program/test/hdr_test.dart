@@ -38,6 +38,8 @@ final class _Lectern implements PlayerOrders {
   @override
   void pipelineStatesChanged() {}
   @override
+  void ended(String reason) {}
+  @override
   void openPage(String name) => page = name;
   @override
   void closePage() => page = null;
