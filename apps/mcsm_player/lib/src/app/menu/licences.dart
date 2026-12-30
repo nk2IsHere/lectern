@@ -63,11 +63,13 @@ var _noticesAdded = false;
 /// the Licences tab lists them under, in the app's assets.
 const _notices = {
   'ISPC Texture Compressor and bcdec': 'bc7',
+  'libm (musl, FreeBSD and Sun)': 'libm',
   'Lua 5.2.3': 'lua',
   'minimp3': 'minimp3',
   'stb_vorbis': 'stb_vorbis',
   'flutter_scene shaders': 'flutter_scene',
   'Monocraft': 'monocraft',
+  'prismarine': 'prismarine',
   'TelltaleToolKit version database': 'telltaletoolkit',
 };
 
