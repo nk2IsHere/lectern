@@ -217,6 +217,43 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('the TNT comes to the player as well while the camera is far back', () {
+    final (g, f, c) = stage<Charge>();
+    double lens() {
+      final dx = f.follow.x - f.x, dz = f.follow.z - f.z;
+      return math.sqrt(dx * dx + dz * dz);
+    }
+
+    // The crowd around the player sends the camera back.
+    for (var i = 0; i < 300 && lens() < 7; i++) {
+      var n = 0;
+      for (final o in f.foes) {
+        if (!o.alive || o.target != null || n == 14) continue;
+        final a = n * 0.45, d = 2.4 + 0.5 * (n % 3);
+        o
+          ..feet.place(f.x + math.sin(a) * d, f.y, f.z + math.cos(a) * d)
+          ..pause = 3
+          ..write();
+        n++;
+      }
+      frame(g);
+    }
+    expect(lens(), greaterThan(7));
+    rows(f, c.friend, 7);
+    c.wait = 0;
+    for (var i = 0; i < 40 && !c.isOn; i++) {
+      frame(g);
+    }
+    expect(c.phase, ChargePhase.runs);
+    expect(lens(), greaterThan(6));
+    final jx = c.x - f.x, jz = c.z - f.z;
+    expect(math.sqrt(jx * jx + jz * jz), inInclusiveRange(5, 9));
+    expect(f.friends.shows.offAt(c.x, c.z), lessThan(0.5));
+    final dx = c.x - f.follow.x, dz = c.z - f.follow.z;
+    expect(math.sqrt(dx * dx + dz * dz), greaterThan(lens()));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a friend leaps over the heads and throws all around the landing', () {
     final (g, f, v) = stage<Vault>();
     // One of each kind that a landing meets.
