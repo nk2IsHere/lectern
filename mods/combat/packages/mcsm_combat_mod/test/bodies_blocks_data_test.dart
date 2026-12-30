@@ -69,9 +69,13 @@ void main() {
     }
     final cx = s.xOf(b.bx) + 0.5, cz = s.zOf(b.bz) + 0.5;
     f.feet.place(cx + 0.3, f.y, cz);
-    final all = crowd(f, 4), x = f.x, z = f.z;
+    final all = crowd(f, 4), x = f.x, z = f.z, had = f.hearts;
     var moved = 0.0, held = 0;
     for (var i = 0; i < 180; i++) {
+      // The others stay away, as a blow would throw the player off.
+      for (final (n, o) in f.foes.indexed) {
+        if (o.alive && !all.contains(o)) o.feet.place(cx + 20 + n, low, cz);
+      }
       for (final (i, o) in all.indexed) {
         final (dx, dz) = sides[i];
         o
@@ -83,6 +87,7 @@ void main() {
       moved = math.max(moved, (f.x - x).abs() + (f.z - z).abs());
     }
     expect(held, greaterThan(0));
+    expect(f.hearts, had, reason: 'no blow in this test');
     expect(moved, lessThan(0.01));
     expect(f.y, closeTo(low + 1, 0.1));
     expect(errors, isEmpty);
