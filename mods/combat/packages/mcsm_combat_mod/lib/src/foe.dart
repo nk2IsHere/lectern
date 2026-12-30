@@ -313,6 +313,12 @@ final class Foe implements Solid {
         (!values.isFar || v.isOpen(this));
   }
 
+  /// The seconds until a blow of it can land when it comes on straight.
+  double get comesIn {
+    final k = values, way = math.max(0.0, away - k.begin);
+    return way / (k.steps.walk * _pace) + k.strike;
+  }
+
   void takeTurn(FoeView v) {
     pretence.stop();
     turn = true;
