@@ -8,9 +8,9 @@
 #   tools/release/check.sh <bundle> [--player] [--work=<folder>]
 #
 # The bundle is a .dmg, .zip, .tar.gz or .AppImage of the checkout's version.
-# --player also starts the player unattended over an empty data folder, checks
-# its line of the declarations and waits up to 120 s for the setup's main menu, on Linux in the session of
-# WAYLAND_DISPLAY or DISPLAY. --work is the folder of the copy.
+# --player also starts the player over a data folder without a game, checks its
+# declarations and compiled mods and waits up to 120 s for the setup's menu, on
+# Linux in the session of WAYLAND_DISPLAY or DISPLAY. --work is the copy's folder.
 
 # The checks are strings for eval, whose variables shellcheck does not see.
 # shellcheck disable=SC2034
@@ -189,6 +189,12 @@ if ((player)); then
   # The display of the session goes to the player too.
   for v in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND; do
     [[ -n ${!v:-} ]] && extra+=("$v=${!v}")
+  done
+  # The player starts the compiled mods that its game folder points to.
+  mkdir -p "$work/data/converted/game"
+  for m in "$repo"/mods/*/program/lib/main.dart; do
+    m=$(basename "${m%/program/lib/main.dart}")
+    echo "path: mods/$m" > "$work/data/converted/game/$m.yml"
   done
   logpath=$log
   [[ $file == *-windows-* ]] && logpath=$(cygpath -m "$log")

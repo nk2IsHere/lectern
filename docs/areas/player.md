@@ -108,13 +108,13 @@ sets it. The version is the player's pubspec `version:`.
 | Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-<cpu>.zip` of the folder `<Name>\`, with the C++ runtime's DLLs, for `x64` or `arm64` |
 | Linux | `tools/release/linux.sh`, on Ubuntu 24.04 as in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-<cpu>.tar.gz` of the folder and `<Name>-<version>-linux-<cpu>.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`), for `x64` or `arm64` |
 
-`tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file,
-the version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
+`tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file, the
+version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
 checkout's version, commit and engine, the bundled `mcsm` and impellerc started with only the system's folders on
 `PATH`, the base game's declarations in the resources as the checkout has them and read by the bundled `mcsm` (`mcsm
-game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`,
-twice, the second time from its cache of compiled entries), the libraries of the compiled mods (`mcsm mods shipped`)
-and, with `--player`, the player's start over an empty data folder with its line of the declarations and the start of
+game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`, twice,
+the second time from its cache of compiled entries), the libraries of the compiled mods (`mcsm mods shipped`) and, with
+`--player`, the player's start over a data folder without a game, with its line of the declarations and the start of
 the compiled mods without a compile, up to the setup's main menu. A player or a tool that does not read the
 declarations stops at its start.
 
