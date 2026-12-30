@@ -280,7 +280,7 @@ final class FollowCamera {
     double aside,
     CameraRoom room, {
     double over = 0,
-    double? after,
+    double after = -1,
     double back = 0,
     bool keeps = false,
   }) => _update(
@@ -293,7 +293,7 @@ final class FollowCamera {
     aside,
     room,
     over,
-    after ?? values.follow,
+    after < 0 ? values.follow : after,
     back,
     keeps,
   );
@@ -347,7 +347,7 @@ final class FollowCamera {
     CameraRoom room,
   ) {
     final v = values, dx = x - px, dz = z - pz;
-    final flat = math.sqrt(dx * dx + dz * dz);
+    final flat = _root(dx * dx + dz * dz);
     final edge = y + flat * libm.tan(v.half - tilt);
     // It begins softly before the head is at the edge.
     const soft = 0.2;
@@ -381,7 +381,11 @@ final class FollowCamera {
     final floor = _y.value + v.ground;
     if (_ty >= floor) return;
     // A look up goes along the ground and comes nearer.
-    final k = clampDouble((hy - floor) / math.max(hy - _ty, 1e-6), 0, 1);
+    final k = clampDouble(
+      (hy - floor) / math.max<double>(hy - _ty, 1e-6),
+      0,
+      1,
+    );
     _tx = hx + (_tx - hx) * k;
     _ty = hy + (_ty - hy) * k;
     _tz = hz + (_tz - hz) * k;
@@ -441,13 +445,13 @@ final class FollowCamera {
     final cx = px + (_tx - px) * k, cy = qy + (_ty - qy) * k;
     final cz = pz + (_tz - pz) * k;
     final dx = cx - px, dy = cy - ey, dz = cz - pz;
-    final d = math.sqrt(dx * dx + dy * dy + dz * dz);
-    bad += 2 * (1 - k) + 2 * math.max(0.0, v.near + 0.4 - d);
+    final d = _root(dx * dx + dy * dy + dz * dz);
+    bad += 2 * (1 - k) + 2 * math.max<double>(0.0, v.near + 0.4 - d);
     if (up > 0 && room.free(px, ey, pz, cx, cy, cz) < 0.98) bad += 1;
     // What is nearer than the frame begins does not cover the view.
     final flat = libm.cos(_tilt), down = libm.sin(_tilt);
     final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
-    final skip = math.min(v.clip, 0.7 * d) / math.max(d, 1e-6);
+    final skip = math.min(v.clip, 0.7 * d) / math.max<double>(d, 1e-6);
     final ox = cx + (px - cx) * skip, oy = cy + (ey - cy) * skip;
     final oz = cz + (pz - cz) * skip;
     if (room.clear(ox, oy, oz, px, ey, pz) < 1) bad += 0.45;
@@ -465,7 +469,7 @@ final class FollowCamera {
     }
     _bad[way] = bad + _veils(ox, oy, oz, px, ey, pz, room);
     final gx = _tx - px, gy = _ty - qy, gz = _tz - pz;
-    _rooms[way] = k * math.sqrt(gx * gx + gy * gy + gz * gz);
+    _rooms[way] = k * _root(gx * gx + gy * gy + gz * gz);
   }
 
   /// How bad the things with a veil are that are before the view from [cx], [cy],
@@ -513,6 +517,10 @@ final class FollowCamera {
   /// in which a leaf covers much of the frame.
   static const _lowest = 1.9, _at = 2.5;
 
+  /// Whether the camera may take the way [w], which is one of the side of the
+  /// view alone if it [keeps] there.
+  bool _may(int w, bool keeps) => !keeps || _sideOf(w) == _own && !_isWide(w);
+
   /// Chooses the way around what is behind the character.
   void _choose(
     double dt,
@@ -530,13 +538,14 @@ final class FollowCamera {
       _asks = (_asks + 1) % _ways;
     }
     if (!all) _judge(_way, px, py, pz, room);
-    bool may(int w) => !keeps || _sideOf(w) == _own && !_isWide(w);
     var best = _way;
     for (var i = 0; i < _ways; i++) {
-      if (may(i) && (_bad[i] < _bad[best] || !may(best))) best = i;
+      if (_may(i, keeps) && (_bad[i] < _bad[best] || !_may(best, keeps))) {
+        best = i;
+      }
     }
     _since += dt;
-    if (all || !may(_way)) {
+    if (all || !_may(_way, keeps)) {
       if (best != _way) _since = 0;
       _way = best;
       _wants = 0;
@@ -592,7 +601,7 @@ final class FollowCamera {
         ? ey + high * room.free(px, ey, pz, px, ey + high, pz)
         : ey;
     final dx = _tx - px, dy = _ty - qy, dz = _tz - pz;
-    final far = math.max(math.sqrt(dx * dx + dy * dy + dz * dz), 1e-6);
+    final far = math.max(_root(dx * dx + dy * dy + dz * dz), 1e-6);
     if (cuts) {
       _back.set(far * _room(px, pz, px, qy, pz, room, 1));
       _calm = 0;
@@ -642,7 +651,7 @@ final class FollowCamera {
   /// for a moment as the camera turns between trunks.
   void _slips(double px, double ey, double pz, CameraRoom room, double dt) {
     final dx = px - x, dy = ey - y, dz = pz - z;
-    final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+    final d = _root(dx * dx + dy * dy + dz * dz);
     final flat = libm.cos(tilt) * _lens, down = libm.sin(tilt) * _lens;
     final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
     final most = d - values.near;
@@ -672,7 +681,7 @@ final class FollowCamera {
   /// Goes up where the camera is too near to the head.
   void _rise(double px, double ey, double pz, CameraRoom room, double dt) {
     final n = values.near, dx = x - px, dz = z - pz, high = y - ey;
-    final need = math.sqrt(math.max(0.0, n * n - dx * dx - dz * dz)) - high;
+    final need = _root(math.max<double>(0.0, n * n - dx * dx - dz * dz)) - high;
     // It begins softly.
     const soft = 0.4;
     final part = math.max(0.0, need + soft);
@@ -684,7 +693,7 @@ final class FollowCamera {
     y += _over.value;
     lift += _over.value;
     final dy = y - ey;
-    away = math.sqrt(dx * dx + dy * dy + dz * dz);
+    away = _root(dx * dx + dy * dy + dz * dz);
   }
 
   /// The time in which the camera goes around a wall, the one for another side
@@ -703,6 +712,10 @@ final class FollowCamera {
 
   /// The height of the lowest part of the character that the frame keeps.
   static const _hips = 0.9;
+
+  @pragma('vm:prefer-inline')
+  // alloc: one instruction in the compiled code, no box
+  static double _root(double v) => math.sqrt(v);
 
   static double _wrap(double a) {
     const turn = 2 * math.pi;

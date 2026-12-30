@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_math/clamp.dart';
 
+import 'gait.dart' show rootOf;
 import 'values.dart';
 
 /// The values of the place of a fight.
@@ -185,11 +186,11 @@ final class LimitValues {
           ? 0.0
           : clampDouble(((x - ax) * ex + (z - az) * ez) / all, 0, 1);
       final dx = ax + ex * t - x, dz = az + ez * t - z;
-      final d = math.sqrt(dx * dx + dz * dz);
+      final d = rootOf(dx * dx + dz * dz);
       if (d >= least) continue;
       least = d;
       // On the side itself the way out is across it.
-      final long = math.sqrt(all) * _turn;
+      final long = rootOf(all) * _turn;
       _outX = d < 1e-6 ? -ez / long : dx / d;
       _outZ = d < 1e-6 ? ex / long : dz / d;
     }

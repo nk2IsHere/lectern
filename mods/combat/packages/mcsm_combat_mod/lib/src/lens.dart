@@ -7,6 +7,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'float_key.dart';
 import 'gait.dart' show easeShare;
 
 final _view = symbolOfLua('Field of View');
@@ -33,9 +34,7 @@ final class Lens {
   // alloc-cold: once per fight
   void begin(GameSession s, GameAgent camera) => _set(s, camera);
 
-  void _set(GameSession s, GameAgent camera) => s.runtime
-      .agentTransientSet(camera.name, entry: camera.data)
-      .setLocal(_view, 'float', now);
+  void _set(GameSession s, GameAgent camera) => setFloat(s, camera, _view, now);
 
   /// Goes to the share [closer] nearer than the usual view.
   void update(GameSession s, GameAgent camera, double dt, double closer) {
@@ -43,7 +42,6 @@ final class Lens {
     if (now == goal) return;
     now += (goal - now) * easeShare(dt, 0.12);
     if ((now - goal).abs() < 0.01) now = goal;
-    // alloc: some frames of a draw
     _set(s, camera);
   }
 
@@ -83,10 +81,7 @@ final class NearPlane {
     if (now > depth - _body) _now.set(math.max(_least, depth - _body));
     if ((now - _set).abs() < 0.005) return;
     _set = now;
-    // alloc: the frames in which it changes
-    s.runtime
-        .agentTransientSet(camera.name, entry: camera.data)
-        .setLocal(_plane, 'float', now);
+    setFloat(s, camera, _plane, now);
   }
 
   static const _least = 0.25;

@@ -8,7 +8,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show sizeOf, wrapAngle;
+import 'gait.dart' show rootOf, sizeOf, wrapAngle;
 import 'pretend.dart';
 import 'target.dart';
 import 'values_fight.dart';
@@ -153,7 +153,7 @@ final class Director {
         3 * look +
         o.values.eager +
         (o.noHarm > 0 || o.sinceStop < 1.5 ? 2.0 : 0.0) +
-        math.min(2.0, o.waited * 0.5) -
+        math.min<double>(2.0, o.waited * 0.5) -
         o.away * 0.2;
   }
 
@@ -196,11 +196,11 @@ final class Director {
     for (var i = 0; i < all.length; i++) {
       final o = all[i], px = o.push.stepX, pz = o.push.stepZ;
       if (!o.push.on || px * px + pz * pz < 0.03 * 0.03) continue;
-      final way = math.sqrt(px * px + pz * pz);
+      final way = rootOf(px * px + pz * pz);
       for (var n = 0; n < all.length; n++) {
         final p = all[n];
         if (identical(p, o) || !p.alive || p.push.on) continue;
-        final dx = p.x - o.x, dz = p.z - o.z, d = math.sqrt(dx * dx + dz * dz);
+        final dx = p.x - o.x, dz = p.z - o.z, d = rootOf(dx * dx + dz * dz);
         if (d > 1 || d < 1e-3 || dx * px + dz * pz < 0.4 * d * way) continue;
         p.bumped(dx / d, dz / d);
       }

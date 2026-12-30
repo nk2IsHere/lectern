@@ -165,7 +165,7 @@ final class Attack {
     _run = f.sprinting && sword.kind == whole;
     _way = _done = 0;
     if (aimed case final o?) {
-      final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
+      final dx = o.x - f.x, dz = o.z - f.z, d = rootOf(dx * dx + dz * dz);
       if (d > 1e-3) {
         _dx = dx / d;
         _dz = dz / d;
@@ -265,7 +265,7 @@ final class Attack {
     var way = _way * (share(_done) - from);
     if (aimed case final o? when o.alive) {
       final dx = o.x - fight.x, dz = o.z - fight.z;
-      way = clampDouble(math.sqrt(dx * dx + dz * dz) - values.stepTo, 0, way);
+      way = clampDouble(rootOf(dx * dx + dz * dz) - values.stepTo, 0, way);
     }
     stepX = _dx * way;
     stepZ = _dz * way;
@@ -313,7 +313,7 @@ final class Attack {
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
       if (!o.alive) continue;
-      final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
+      final dx = o.x - f.x, dz = o.z - f.z, d = rootOf(dx * dx + dz * dz);
       if (d > values.reach) continue;
       final off = wrapAngle(libm.atan2(dx, dz) - aim).abs();
       if (off > cone && d > 0.9) continue;
@@ -348,6 +348,7 @@ final class Attack {
   void _reach() {
     final w = _weapon, f = fight, clip = _clip;
     if (w == null || !w.alive) return;
+    // alloc: a constant, which has its box once
     final a = _at..fillRange(0, 7, 0);
     w.worldInto(a, 0);
     final x = a[3], y = a[4], z = a[5], q = a[6];
@@ -409,7 +410,7 @@ final class Attack {
     final full = _touched.length <= k.sweep.most || identical(o, aimed);
     if (_wide) sweep.met = true;
     final dx = o.x - f.x, dz = o.z - f.z;
-    final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
+    final d = math.max(1e-3, rootOf(dx * dx + dz * dz));
     final way = whole ? (_run ? k.sprintPush : k.push) : k.weak.push;
     final stops = o.hit(
       dx / d,
@@ -445,7 +446,7 @@ final class Attack {
   /// The blade or an arrow bounces off the armour [k] of [o].
   void bounces(Foe o, ArmourValues k) {
     final f = fight, dx = o.x - f.x, dz = o.z - f.z;
-    final d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
+    final d = math.max(1e-3, rootOf(dx * dx + dz * dz));
     if (_run) f.endSprint();
     o.noHarm = 0.25;
     if (o.striking < 0) o.push.start(dx / d, dz / d, k.push, 0.2, 0);

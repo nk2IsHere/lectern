@@ -275,10 +275,10 @@ final class Hands {
     _aim();
     final dx = _line.bx - _at[0], dy = _line.by - _at[1];
     final dz = _line.bz - _at[2];
-    final way = math.max(0.5, math.sqrt(dx * dx + dy * dy + dz * dz));
+    final way = math.max(0.5, rootOf(dx * dx + dy * dy + dz * dz));
     final speed = k.slow + (k.fast - k.slow) * p, t = way / speed;
     // It goes a little up for the fall. A weak shot falls short.
-    final rise = f.values.arrows.falls * math.min(t, 0.8) / 2;
+    final rise = f.values.arrows.falls * math.min<double>(t, 0.8) / 2;
     final a = arrows.shoot(
       _at[0],
       _at[1],
@@ -338,7 +338,7 @@ final class Hands {
     _hand
       ..setProduct(_hand, _turn)
       ..normalize();
-    final l = math.sqrt(k[0] * k[0] + k[1] * k[1] + k[2] * k[2]);
+    final l = rootOf(k[0] * k[0] + k[1] * k[1] + k[2] * k[2]);
     _low.setFacing(k[0] / l, k[1] / l, k[2] / l);
     _to
       ..setFacing(0, -libm.sin(f.follow.tilt), flat)
@@ -353,7 +353,7 @@ final class Hands {
     final n = _nock;
     if (n == null || drawn < 0) return;
     // The arrow goes back with the string.
-    _to.rotate(0, 0, 0.3 - 0.27 * math.min(1.0, drawn / _b.full));
+    _to.rotate(0, 0, 0.3 - 0.27 * math.min<double>(1.0, drawn / _b.full));
     n.placeWorld(
       _at[0] + _to.vx,
       _at[1] + _to.vy,
@@ -386,7 +386,7 @@ final class Hands {
   /// The shield takes a blow that goes along [dx], [dz], of the enemy [by] or of
   /// an arrow.
   void block(Foe? by, double dx, double dz) {
-    final f = fight, d = math.sqrt(dx * dx + dz * dz);
+    final f = fight, d = rootOf(dx * dx + dz * dz);
     final wx = d < 1e-3 ? 0.0 : dx / d, wz = d < 1e-3 ? 0.0 : dz / d;
     blocks++;
     sinceBlock = 0;

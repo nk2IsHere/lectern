@@ -7,7 +7,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 
 // alloc-cold: once per body
 /// The hips of [sk] and the first and the last joint of [arm], as the skeleton
@@ -118,10 +118,10 @@ final class MovingEdge extends Line {
       ..[0] = x
       ..[1] = z
       ..[2] = libm.atan2(ux, uz)
-      ..[3] = math.sqrt(ux * ux + uz * uz)
+      ..[3] = rootOf(ux * ux + uz * uz)
       ..[4] = ay
       ..[5] = libm.atan2(vx, vz)
-      ..[6] = math.sqrt(vx * vx + vz * vz)
+      ..[6] = rootOf(vx * vx + vz * vz)
       ..[7] = by
       ..[8] = time;
     if (_known < 2) _known++;
@@ -142,12 +142,12 @@ final class MovingEdge extends Line {
     if (t1 <= t0 || t1 < from || t0 >= to) return false;
     _from = clampDouble((from - t0) / (t1 - t0), 0, 1);
     _to = clampDouble((to - t0) / (t1 - t0), 0, 1);
-    final turn = wrapAngle(_is[5] - _was[5]) * math.max(_is[6], _was[6]);
+    final turn =
+        wrapAngle(_is[5] - _was[5]) * math.max<double>(_is[6], _was[6]);
     final out = _is[6] - _was[6], up = _is[7] - _was[7];
     final gx = _is[0] - _was[0], gz = _is[1] - _was[1];
     final way =
-        math.sqrt(turn * turn + out * out + up * up) +
-        math.sqrt(gx * gx + gz * gz);
+        rootOf(turn * turn + out * out + up * up) + rootOf(gx * gx + gz * gz);
     _steps = math.min(60, 1 + (way * (_to - _from) / _stride).ceil());
     _step = 0;
     return true;

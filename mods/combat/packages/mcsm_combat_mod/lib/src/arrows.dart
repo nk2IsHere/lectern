@@ -8,6 +8,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
+import 'gait.dart' show rootOf;
 import 'reach.dart';
 import 'turn.dart';
 
@@ -145,7 +146,7 @@ final class Arrows {
     if (a.harms) {
       final v = fight.values.arrows;
       final dx = a.x - fight.x, dz = a.z - fight.z;
-      final near = 1 - math.sqrt(dx * dx + dz * dz) / 20;
+      final near = 1 - rootOf(dx * dx + dz * dz) / 20;
       if (near > 0.1) fight.tells.sound(v.lands, near);
     }
     a
@@ -157,7 +158,7 @@ final class Arrows {
   /// Whether it meets a body on its way to [nx], [ny], [nz], of which the share
   /// [free] is free.
   bool _meets(Arrow a, double nx, double ny, double nz, double free) {
-    final speed = math.sqrt(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
+    final speed = rootOf(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
     final back = speed < 1e-3 ? 0.0 : _long / speed;
     final wide = fight.values.arrows.wide;
     _line.set(
@@ -207,7 +208,7 @@ final class Arrows {
 
   // alloc-cold: once per hit
   void _hit(Arrow a, Foe o) {
-    final f = fight, flat = math.sqrt(a.vx * a.vx + a.vz * a.vz);
+    final f = fight, flat = rootOf(a.vx * a.vx + a.vz * a.vz);
     final by = a.by;
     if (o.armour case final k? when k.isWhole) {
       if (by == null) f.attack.bounces(o, k.values);
@@ -244,7 +245,7 @@ final class Arrows {
   void _sendBack(Arrow a, Foe foe) {
     final k = fight.values, speed = k.arrows.speed;
     final dx = foe.x - a.x, dz = foe.z - a.z;
-    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final flat = math.max(0.1, rootOf(dx * dx + dz * dz));
     a
       ..from = a.by = null
       ..age = 0
@@ -281,7 +282,7 @@ final class Arrows {
       a.agent.placeWorld(0, -500, 0, 0, 0, 0, 1);
       return;
     }
-    final l = math.sqrt(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
+    final l = rootOf(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
     if (l < 1e-3) {
       _turn.setFacing(0, 0, 1);
     } else if (a.flies && !a.harms) {

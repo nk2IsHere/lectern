@@ -27,6 +27,7 @@ final class WalkRoom implements CameraRoom {
     double bz,
   ) {
     final dx = bx - ax, dy = by - ay, dz = bz - az;
+    // alloc: one instruction in the compiled code, no box
     final way = math.sqrt(dx * dx + dz * dz);
     if (way < 1e-3) return 1;
     var ok = 0.0, at = 0.0;
@@ -47,7 +48,7 @@ final class WalkRoom implements CameraRoom {
       }
       ok = k;
       // The way over the rest of the margin is free in each direction.
-      at += math.max(0, margin - off - _step);
+      at += math.max<double>(0, margin - off - _step);
     }
     return 1;
   }

@@ -10,7 +10,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show easeShare, wrapAngle;
+import 'gait.dart' show easeShare, rootOf, wrapAngle;
 import 'lens.dart';
 import 'pull.dart';
 import 'values.dart';
@@ -125,14 +125,15 @@ final class FightCamera {
   void _behind(double dt) {
     final k = values, f = fight;
     if (!f.controls.byPad || _still < k.behindAfter) return;
-    final speed = math.sqrt(f.vx * f.vx + f.vz * f.vz);
+    final speed = rootOf(f.vx * f.vx + f.vz * f.vz);
     if (speed < 1) return;
     for (var i = 0; i < f.foes.length; i++) {
       if (f.foes[i].alive && f.foes[i].fromPlayer < k.behindFrom) return;
     }
     final off = wrapAngle(libm.atan2(f.vx, f.vz) - follow.yaw);
     // It begins softly, and a way straight to the camera turns nothing.
-    final part = math.min(1.0, _still - k.behindAfter) * math.min(1, speed / 4);
+    final part =
+        math.min(1.0, _still - k.behindAfter) * math.min<double>(1, speed / 4);
     follow.turn(k.behindSpeed * libm.sin(off) * part * dt, 0);
   }
 
@@ -195,7 +196,7 @@ final class FightCamera {
     final k = values, d = f.dodge, on = d.moves;
     _dodges.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
     final leap = _dodges.value < 1e-3 ? 0.0 : clampDouble(_dodges.value, 0, 1);
-    final toIt = leap * math.max(0.0, -d.ahead);
+    final toIt = leap * math.max<double>(0.0, -d.ahead);
     // The one that attacks has to be seen.
     final by = watched = _attacker;
     by == null ? follow.rest() : follow.watch(by.x, by.y + 1.2, by.z);
@@ -214,7 +215,7 @@ final class FightCamera {
       // An aim has no weight. The camera comes after a leap to the side later, so
       // that one sees it, and sooner after one back, which goes to it.
       after:
-          k.follow * (1 - math.max(f.hands.aims, 0.7 * toIt)) +
+          k.follow * (1 - math.max<double>(f.hands.aims, 0.7 * toIt)) +
           k.later * leap * d.aside,
       back: k.dodgeBack * leap,
       // The bow is at the right side.
@@ -234,19 +235,22 @@ final class FightCamera {
     final f = fight, c = follow;
     final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
     final st = libm.sin(c.tilt), ct = libm.cos(c.tilt);
-    double depth(double x, double y, double z) {
+    var out = 0.0;
+    // The player is the first one.
+    for (var i = -1; i < f.foes.length; i++) {
+      var x = f.x, y = f.feet.shown, z = f.z;
+      if (i >= 0) {
+        final o = f.foes[i];
+        if (!o.alive || o.striking < 0 || o.target != null) continue;
+        x = o.x;
+        y = o.y;
+        z = o.z;
+      }
       final flat = ((x - c.x) * sn + (z - c.z) * cs) * ct;
       // The head or the feet, whichever is nearer.
-      return flat - math.max((y + 1.7 - c.y) * st, (y - c.y) * st);
-    }
-
-    var out = depth(f.x, f.feet.shown, f.z);
-    for (var i = 0; i < f.foes.length; i++) {
-      final o = f.foes[i];
-      if (!o.alive || o.striking < 0 || o.target != null) continue;
-      final d = depth(o.x, o.y, o.z);
+      final d = flat - math.max<double>((y + 1.7 - c.y) * st, (y - c.y) * st);
       // One at the side of the lens is not in the frame.
-      if (d > 0.6 && d < out) out = d;
+      if (i < 0 || d > 0.6 && d < out) out = d;
     }
     return out;
   }

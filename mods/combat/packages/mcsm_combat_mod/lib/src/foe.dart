@@ -431,7 +431,7 @@ final class Foe {
     }
     if (_moved) _adopt();
     final dx = v.x - x, dz = v.z - z;
-    away = math.sqrt(dx * dx + dz * dz);
+    away = rootOf(dx * dx + dz * dz);
     noHarm = math.max(0.0, noHarm - dt);
     stagger = math.max(0.0, stagger - dt);
     sinceStop = math.min(9, sinceStop + dt);
@@ -540,7 +540,7 @@ final class Foe {
         continue;
       }
       final dx = gx - px, dy = gy - py, dz = gz - pz;
-      final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+      final d = rootOf(dx * dx + dy * dy + dz * dz);
       final k = d < 1e-3 ? 0.0 : values.armLonger / d;
       final ex = gx + dx * k, ey = gy + dy * k, ez = gz + dz * k;
       _arm.move(c.time, a[0], a[2], px, py, pz, ex, ey, ez);
@@ -674,7 +674,7 @@ final class Foe {
     }
     final k = values;
     if (_moves) {
-      final gx = _gx - x, gz = _gz - z, d = math.sqrt(gx * gx + gz * gz);
+      final gx = _gx - x, gz = _gz - z, d = rootOf(gx * gx + gz * gz);
       if (d < 0.4 || _goes > 2.5 || away < k.flee * 0.6 && _goes > 0.7) {
         _moves = false;
         _think = v.dice.between(0.2, 0.8);
@@ -745,7 +745,7 @@ final class Foe {
     if (v.dice.roll() < 0.5) _side = -_side;
   }
 
-  static double _way(double x, double z) => math.sqrt(x * x + z * z);
+  static double _way(double x, double z) => rootOf(x * x + z * z);
 
   /// Goes the way of the ground to the player.
   void _follow(FoeView v, double speed) {

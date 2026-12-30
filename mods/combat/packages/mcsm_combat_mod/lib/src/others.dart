@@ -1,13 +1,13 @@
 // The figures of the scene that have no part in a fight. One who walks past the
 // player and cannot be hit looks like an enemy that ignores the player. So
 // nobody without a part is near while the fight runs.
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
+import 'gait.dart' show rootOf;
 import 'shown.dart';
 import 'values.dart';
 
@@ -84,7 +84,7 @@ final class Others {
       if (!a.alive || _away.contains(a) || !isShown(s, a)) continue;
       a.worldInto(_at, 0);
       final dx = _at[0] - f.x, dy = _at[1] - f.y, dz = _at[2] - f.z;
-      if (math.sqrt(dx * dx + dy * dy + dz * dz) > near) continue;
+      if (rootOf(dx * dx + dy * dy + dz * dz) > near) continue;
       if (f.enemies.of(a) == null) _take(s, a);
     }
   }

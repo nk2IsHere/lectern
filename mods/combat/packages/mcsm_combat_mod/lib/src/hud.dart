@@ -52,9 +52,8 @@ final class FightHud {
 
   /// Goes on with the ages of the signs.
   void _age(Fight f, double dt) {
-    double older(double age) => math.min(over, age + dt);
-    _hit = f.hits > _hits ? 0 : older(_hit);
-    _crit = f.criticals > _criticals ? 0 : older(_crit);
+    _hit = f.hits > _hits ? 0 : math.min(over, _hit + dt);
+    _crit = f.criticals > _criticals ? 0 : math.min(over, _crit + dt);
     _hits = f.hits;
     _criticals = f.criticals;
     _beat = f.stamina.tired ? _beat + dt : 0;

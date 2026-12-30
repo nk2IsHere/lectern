@@ -84,7 +84,7 @@ final class Leap {
   bool get isOn => flies || phase == LeapPhase.crouches;
 
   /// The seconds in the air.
-  late final double _flight = 2 * math.sqrt(2 * values.height / Feet.gravity);
+  late final double _flight = 2 * rootOf(2 * values.height / Feet.gravity);
 
   /// The distance to the player at which it lands, and the one in which it hits.
   static const _lands = 0.55, _hits = 0.85;
@@ -123,8 +123,8 @@ final class Leap {
     final r = (k.from + k.to) / 2;
     final dx = v.x + libm.sin(v.view + to) * r - o.x;
     final dz = v.z + libm.cos(v.view + to) * r - o.z;
-    final d = math.sqrt(dx * dx + dz * dz);
-    final speed = walk * math.min(1.0, d / 0.4);
+    final d = rootOf(dx * dx + dz * dz);
+    final speed = walk * math.min<double>(1.0, d / 0.4);
     vx = d < 0.1 ? 0 : dx / d * speed;
     vz = d < 0.1 ? 0 : dz / d * speed;
     final there = o.away > k.from && o.away < k.to && off.abs() < 0.7;
@@ -149,7 +149,7 @@ final class Leap {
         if (time < values.crouch) return false;
         final on = values.ahead * _flight;
         final dx = v.x + _speedX * on - o.x, dz = v.z + _speedZ * on - o.z;
-        final d = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+        final d = math.max(0.1, rootOf(dx * dx + dz * dz));
         final way = math.max(0.0, d - _lands) / _flight / d;
         vx = dx * way;
         vz = dz * way;
@@ -214,7 +214,7 @@ final class Lane {
   /// infinity behind its ends. The last [short] metres do not count.
   double _beside(Foe o, FoeView v, double short) {
     final l = of!, dx = v.x - l.x, dz = v.z - l.z;
-    final d = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final d = math.max(0.1, rootOf(dx * dx + dz * dz));
     x = dz / d;
     z = -dx / d;
     final ox = o.x - l.x, oz = o.z - l.z;

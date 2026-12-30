@@ -7,7 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'dodge_values.dart';
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 import 'values_fight.dart' show Manner;
 
 /// The dodge of a fight's player.
@@ -115,8 +115,8 @@ final class Dodge {
 
   /// The share of the way after [t] seconds. It is the fastest at the beginning.
   double _done(double t) {
-    final left = 1 - math.min(1.0, math.max(0.0, t / time));
-    return 1 - left * math.sqrt(left);
+    final left = 1 - math.min<double>(1.0, math.max<double>(0.0, t / time));
+    return 1 - left * rootOf(left);
   }
 
   /// Gives the body the clip, which goes on while the body leaves it for the

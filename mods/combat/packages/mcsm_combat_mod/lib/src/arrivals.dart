@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:prismarine_math/libm.dart' as libm;
 
 import 'fight.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 
 /// Looks for the places at which more enemies come into [fight].
 final class Arrivals {
@@ -22,8 +22,8 @@ final class Arrivals {
     final f = fight;
     final (mx, mz) = f.values.place.limits.middle;
     final dx = f.x - mx, dz = f.z - mz;
-    double behind(List<double> p) => (p[0] - f.x) * dx + (p[1] - f.z) * dz;
-    return behind(a) >= behind(b) ? a : b;
+    final first = (a[0] - f.x) * dx + (a[1] - f.z) * dz;
+    return first >= (b[0] - f.x) * dx + (b[1] - f.z) * dz ? a : b;
   }
 
   /// Looks for a place on the ground that the player does not see, into [at].
@@ -50,7 +50,7 @@ final class Arrivals {
       }
       if (!ground.nearest(px, f.y, pz, at).isFinite) continue;
       final tx = at[0], ty = at[1] + 1.2, tz = at[2];
-      final dx = tx - x, dz = tz - z, away = math.sqrt(dx * dx + dz * dz);
+      final dx = tx - x, dz = tz - z, away = rootOf(dx * dx + dz * dz);
       if (away < 8.5 || f.eyes.crowd.clear(tx, tz, 1.5)) continue;
       if (late > 4 || late > 1.5 && away > 15) return true;
       final off = wrapAngle(libm.atan2(tx - c.x, tz - c.z) - c.yaw).abs();

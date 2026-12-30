@@ -7,7 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 import 'impact.dart' show SoundPick;
 import 'values.dart';
 
@@ -104,7 +104,7 @@ final class Parry {
   /// The guard meets a blow that goes along [dx], [dz], of the enemy [by] or of
   /// an arrow.
   void meets(Foe? by, double dx, double dz) {
-    final k = values, d = math.max(1e-3, math.sqrt(dx * dx + dz * dz));
+    final k = values, d = math.max(1e-3, rootOf(dx * dx + dz * dz));
     count++;
     sinceHit = 0;
     fight.did.add('parry');

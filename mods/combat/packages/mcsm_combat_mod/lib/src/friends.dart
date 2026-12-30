@@ -9,6 +9,7 @@ import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
 import 'friend_values.dart';
+import 'gait.dart' show rootOf;
 
 /// The friends of [fight].
 final class Friends {
@@ -69,7 +70,7 @@ final class Friends {
       final o = all[i];
       if (identical(o, who) || o.agent == null) continue;
       final dx = o.x - px, dz = o.z - pz;
-      bad += 2 * math.max(0.0, 2 - math.sqrt(dx * dx + dz * dz));
+      bad += 2 * math.max<double>(0.0, 2 - rootOf(dx * dx + dz * dz));
     }
     return bad;
   }
@@ -153,7 +154,7 @@ final class Friends {
       var best = 9.0;
       for (var n = 0; n < all.length; n++) {
         final f = all[n], dx = f.x - fight.x, dz = f.z - fight.z;
-        final d = math.sqrt(dx * dx + dz * dz);
+        final d = rootOf(dx * dx + dz * dz);
         if (f.state != FriendState.fights || d >= best) continue;
         best = d;
         who = f;
@@ -182,7 +183,7 @@ final class Friends {
       for (var i = 0; i < foes.length; i++) {
         final o = foes[i];
         if (!o.alive || !o.attacks) continue;
-        final dx = o.x - f.x, dz = o.z - f.z, d = math.sqrt(dx * dx + dz * dz);
+        final dx = o.x - f.x, dz = o.z - f.z, d = rootOf(dx * dx + dz * dz);
         if (identical(o.target, f)) {
           own++;
           if (d > 11) fight.enemies.turnTo(o, null);

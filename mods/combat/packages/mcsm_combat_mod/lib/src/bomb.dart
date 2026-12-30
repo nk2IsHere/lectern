@@ -8,6 +8,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'blast.dart';
 import 'fight.dart';
 import 'foe.dart';
+import 'gait.dart' show rootOf;
 import 'impact.dart' show SoundPick;
 import 'thrown.dart' show Blow;
 import 'values.dart';
@@ -134,6 +135,7 @@ final class Fuse {
   double get size {
     if (!burns) return 1;
     final t = since / values.time, late = _late;
+    // alloc: no box in the compiled code
     final beat = 0.5 + 0.5 * math.sin(t * t * 26);
     return 1 + values.swells * (0.25 * t * beat * (1 - late) + late);
   }
@@ -163,7 +165,7 @@ void burst(Fight f, Foe o) {
   // The scripts take the dead out of the list.
   for (final e in [...f.foes]) {
     if (identical(e, o) || !e.alive) continue;
-    final dx = e.x - o.x, dz = e.z - o.z, d = math.sqrt(dx * dx + dz * dz);
+    final dx = e.x - o.x, dz = e.z - o.z, d = rootOf(dx * dx + dz * dz);
     if (d > k.staggers) continue;
     final way = math.max(d, 0.1), ex = dx / way, ez = dz / way;
     if (d > k.takes) {
@@ -180,7 +182,7 @@ void burst(Fight f, Foe o) {
   }
   final dx = f.x - o.x, dz = f.z - o.z, way = math.max(o.away, 0.1);
   final cx = f.follow.x - o.x, cz = f.follow.z - o.z;
-  final far = math.max(0.1, math.sqrt(cx * cx + cz * cz)), see = k.blast;
+  final far = math.max(0.1, rootOf(cx * cx + cz * cz)), see = k.blast;
   final push = see.camera * math.max(0.0, 1 - o.away / see.far);
   f.impact.away(cx / far, cz / far, push);
   // Who dodges it feels the shake alone.

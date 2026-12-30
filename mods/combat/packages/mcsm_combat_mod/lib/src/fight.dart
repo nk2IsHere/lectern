@@ -610,7 +610,7 @@ final class Fight {
     if (by != null) {
       by.worldInto(_at, 0);
       final dx = x - _at[0], dz = z - _at[2];
-      final d = math.sqrt(dx * dx + dz * dz);
+      final d = rootOf(dx * dx + dz * dz);
       if (d > 1e-3) {
         push.start(dx / d, dz / d, values.hurt.push, 0.3, values.hurt.hop);
       }
@@ -697,6 +697,7 @@ final class Fight {
     if (_healing < 0.5) return;
     _healing -= 0.5;
     hearts = math.min(most, hearts + 0.5);
+    // alloc: every half of a heart that comes back
     s.propsOf(player).set(_health, hearts);
   }
 
@@ -721,7 +722,7 @@ final class Fight {
       ..[1] = (c.forward * cs + c.right * sn) * top;
     values.place.limits.slow(x, z, _at);
     final wx = _at[0], wz = _at[1];
-    _wants = math.sqrt(wx * wx + wz * wz);
+    _wants = rootOf(wx * wx + wz * wz);
     final slow = wx == 0 && wz == 0 ? k.stop : k.start;
     final share = easeShare(dt, feet.inAir ? values.jump.steer : slow);
     vx += (wx - vx) * share;
@@ -745,7 +746,7 @@ final class Fight {
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
       if (!f.alive) continue;
-      final dx = nx - f.x, dz = nz - f.z, d = math.sqrt(dx * dx + dz * dz);
+      final dx = nx - f.x, dz = nz - f.z, d = rootOf(dx * dx + dz * dz);
       if (d >= _body || d < 1e-3) continue;
       nx = f.x + dx / d * _body;
       nz = f.z + dz / d * _body;

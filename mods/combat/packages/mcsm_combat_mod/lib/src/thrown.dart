@@ -8,7 +8,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 import 'values.dart';
 
 /// What a blast does to the player, by the distance.
@@ -235,7 +235,7 @@ final class Thrown {
   /// The share of a way after the share [u] of its time, fast at first.
   static double _part(double u) {
     final left = 1 - clampDouble(u, 0, 1);
-    return 1 - left * math.sqrt(left);
+    return 1 - left * rootOf(left);
   }
 
   /// Leans the trunk away from the blast by [angle], in [there] seconds, and

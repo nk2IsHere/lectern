@@ -11,7 +11,8 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'armour.dart' show ArmourValues;
 import 'dice.dart';
 import 'fight.dart';
-import 'gait.dart' show wrapAngle;
+import 'float_key.dart';
+import 'gait.dart' show rootOf, wrapAngle;
 import 'shown.dart';
 import 'values.dart';
 
@@ -298,15 +299,14 @@ final class Blasts {
   void _pass(GameSession s, _Piece p, double x, double y, double z) {
     final d = _dice, w = p.way, c = fight.follow;
     final cx = c.x - x, cz = c.z - z;
-    final way = math.max(0.5, math.sqrt(cx * cx + cz * cz));
+    final way = math.max(0.5, rootOf(cx * cx + cz * cz));
     final side = d.between(0.25, 0.9) * (d.roll() < 0.5 ? -1 : 1);
     final gx = cx + cz / way * side, gz = cz - cx / way * side;
     // It is at the lens after this time, and lands somewhat later.
     final t = way / d.between(13, 18), high = c.y + d.between(-0.6, 0.35);
     final up = (high - y - 0.4) / t + _gravity * t / 2;
     final ends =
-        (up + math.sqrt(math.max(0.0, up * up + 2 * _gravity * 0.4))) /
-        _gravity;
+        (up + rootOf(math.max(0.0, up * up + 2 * _gravity * 0.4))) / _gravity;
     p
       ..since = 0
       ..stay = ends + 0.3
@@ -377,7 +377,7 @@ final class Blasts {
       final up = w[o - 1], high = w[o - 3];
       final height =
           under + p.size / 2 * (libm.cos(turn).abs() + libm.sin(turn).abs());
-      final speed = math.sqrt(
+      final speed = rootOf(
         math.max(0.0, up * up + 2 * _gravity * (high - height)),
       );
       w
@@ -401,9 +401,8 @@ final class Blasts {
   /// The seconds in which a piece gets small before it is gone.
   static const _goes = 0.35;
 
-  static void _scale(GameSession s, GameAgent a, double size) => s.runtime
-      .agentTransientSet(a.name, entry: a.data)
-      .setLocal(_size, 'float', size);
+  static void _scale(GameSession s, GameAgent a, double size) =>
+      setFloat(s, a, _size, size);
 
   /// Goes on by [dt] seconds.
   void update(GameSession s, double dt) {
@@ -442,14 +441,14 @@ final class Blasts {
         : _lights.first;
     final on = t <= k.flash + k.glow;
     p.setLocal(own.on, 'bool', on);
-    if (!on) return p.setLocal(own.strength, 'float', 0.0);
+    if (!on) return setFloat(s, a, own.strength, 0);
     final white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
     final c = white ? k.white : k.fire;
-    p
-      ..setLocal(own.colour, 'Color', [c[0], c[1], c[2], 1.0])
-      ..setLocal(own.strength, 'float', white ? k.bright : k.warm * left * left)
-      ..setLocal(own.reach, 'float', k.reach);
-    if (identical(own, _lights.first)) p.setLocal(_whole, 'float', k.whole);
+    // alloc: the frames in which a blast shines
+    p.setLocal(own.colour, 'Color', [c[0], c[1], c[2], 1.0]);
+    setFloat(s, a, own.strength, white ? k.bright : k.warm * left * left);
+    setFloat(s, a, own.reach, k.reach);
+    if (identical(own, _lights.first)) setFloat(s, a, _whole, k.whole);
   }
 
   /// The seconds in which the smoke has the colour of the fire, those until it
@@ -461,31 +460,36 @@ final class Blasts {
     if (_burns > _over) return _clear(s);
     final t = clampDouble((_burns - _fire) / (_sooty - _fire), 0, 1);
     final c = k.fire, d = k.soot;
-    double part(int i) => 1.6 * c[i] + (d[i] - 1.6 * c[i]) * t;
-    final left = (k.clears - _burns) / math.max(0.01, k.clears - _fire);
+    final red = _part(c[0], d[0], t), green = _part(c[1], d[1], t);
+    final blue = _part(c[2], d[2], t);
+    final left = (k.clears - _burns) / math.max<double>(0.01, k.clears - _fire);
     final dense = _burns < _fire
         ? 1.0
-        : k.dense * math.sqrt(clampDouble(left, 0, 1));
+        : k.dense * rootOf(clampDouble(left, 0, 1));
     for (var i = 0; i < _smoke.length; i++) {
       final a = _smoke[i];
       if (!a.alive) continue;
+      final own = s.runtime.agentTransientSet(a.name, entry: a.data);
       // alloc: the frames in which a blast burns
-      s.runtime.agentTransientSet(a.name, entry: a.data)
-        ..setLocal(_tint, 'Color', [part(0), part(1), part(2), 1.0])
-        ..setLocal(_alpha, 'float', dense);
+      own.setLocal(_tint, 'Color', [red, green, blue, 1.0]);
+      setFloat(s, a, _alpha, dense);
     }
     if (_burns > 0) return;
     for (var i = 0; i < _poofs.length; i++) {
       final a = _poofs[i];
       if (!a.alive) continue;
+      final own = s.runtime.agentTransientSet(a.name, entry: a.data);
       // alloc: once per blast
-      s.runtime.agentTransientSet(a.name, entry: a.data)
-        ..setLocal(_tint, 'Color', [d[0], d[1], d[2], 1.0])
-        ..setLocal(_alpha, 'float', k.dense)
-        ..setLocal(_livesLeast, 'float', 0.4)
-        ..setLocal(_lives, 'float', 0.8);
+      own.setLocal(_tint, 'Color', [d[0], d[1], d[2], 1.0]);
+      setFloat(s, a, _alpha, k.dense);
+      setFloat(s, a, _livesLeast, 0.4);
+      setFloat(s, a, _lives, 0.8);
     }
   }
+
+  /// A part of the colour on the way from the fire [c] to the soot [d].
+  static double _part(double c, double d, double t) =>
+      1.6 * c + (d - 1.6 * c) * t;
 
   // alloc-cold: once per blast
   /// Gives the emitters back what is their own.

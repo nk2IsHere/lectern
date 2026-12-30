@@ -1,9 +1,10 @@
 // The characters of the scene that do not fight. The fighters go around them.
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'gait.dart' show rootOf;
 
 /// The room of the friends of the player and of others who only stand there.
 final class Crowd {
@@ -50,7 +51,7 @@ final class Crowd {
     var moved = false;
     for (var i = 0; i < _count; i++) {
       final dx = x - _places[2 * i], dz = z - _places[2 * i + 1];
-      final d = math.sqrt(dx * dx + dz * dz);
+      final d = rootOf(dx * dx + dz * dz);
       if (d >= room || d < 1e-3) continue;
       x = _places[2 * i] + dx / d * room;
       z = _places[2 * i + 1] + dz / d * room;

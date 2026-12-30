@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_space/mcsm_space.dart';
 
+import 'gait.dart' show rootOf;
 import 'ground.dart';
 import 'place.dart';
 import 'values.dart';
@@ -206,7 +207,7 @@ final class SpaceGround implements Ground {
       ..[1] = f.heights[p]
       ..[2] = f.zOf(c);
     final dx = out[0] - ax, dz = out[2] - az;
-    return off + math.sqrt(dx * dx + dz * dz);
+    return off + rootOf(dx * dx + dz * dz);
   }
 
   @override
@@ -227,7 +228,7 @@ final class SpaceGround implements Ground {
       jump = _way.jump;
       length = _way.distance;
     }
-    final dx = gx - x, dz = gz - z, d = math.sqrt(dx * dx + dz * dz);
+    final dx = gx - x, dz = gz - z, d = rootOf(dx * dx + dz * dz);
     out
       ..[0] = d > 1e-6 ? dx / d : 0
       ..[1] = d > 1e-6 ? dz / d : 0

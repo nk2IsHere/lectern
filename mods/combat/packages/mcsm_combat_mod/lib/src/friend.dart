@@ -300,7 +300,7 @@ final class Friend extends Target {
     return out;
   }
 
-  static double _long(double x, double z) => math.sqrt(x * x + z * z);
+  static double _long(double x, double z) => rootOf(x * x + z * z);
 
   /// Finds the enemy that it fights, and begins a blow or a guard.
   void _choose() {
@@ -613,19 +613,22 @@ final class Friend extends Target {
     var bad = 0.0;
     if (goal case final o?) {
       final d = _long(o.x - px, o.z - pz), middle = (way.near + way.far) / 2;
-      bad += math.max(0.0, d - way.far) + 0.4 * math.max(0.0, d - middle);
-      bad += 2 * math.max(0.0, way.near - d);
+      bad +=
+          math.max(0.0, d - way.far) + 0.4 * math.max<double>(0.0, d - middle);
+      bad += 2 * math.max<double>(0.0, way.near - d);
     }
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
       if (!o.alive) continue;
-      bad += 2 * math.max(0.0, way.keeps - _long(o.x - px, o.z - pz));
+      bad += 2 * math.max<double>(0.0, way.keeps - _long(o.x - px, o.z - pz));
     }
     if (state == FriendState.needs) {
       final home = _long(values.at[0] - px, values.at[1] - pz);
-      bad += 5 * math.max(0.0, home - 1) + 20 * math.max(0.0, home - 2.5);
+      bad +=
+          5 * math.max<double>(0.0, home - 1) +
+          20 * math.max<double>(0.0, home - 2.5);
     }
-    bad += 3 * math.max(0.0, k.room - _long(f.x - px, f.z - pz));
+    bad += 3 * math.max<double>(0.0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;

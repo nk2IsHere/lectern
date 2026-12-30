@@ -7,6 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart' show GameAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show letGo;
+import 'gait.dart' show rootOf;
 import 'parry.dart' show ParryValues;
 import 'turn.dart';
 import 'values_hold.dart';
@@ -94,8 +95,8 @@ final class Arm {
   /// Lets the upper arm go along [ux], [uy], [uz] and the lower one along
   /// [fx], [fy], [fz]. The lengths of both do not count.
   void fold(double ux, double uy, double uz, double fx, double fy, double fz) {
-    final u = 1 / math.sqrt(ux * ux + uy * uy + uz * uz);
-    final f = 1 / math.sqrt(fx * fx + fy * fy + fz * fz);
+    final u = 1 / rootOf(ux * ux + uy * uy + uz * uz);
+    final f = 1 / rootOf(fx * fx + fy * fy + fz * fz);
     _upper
       ..setBetween(_dx, _dy, _dz, ux * u, uy * u, uz * u)
       ..setProduct(_upper, _rest);
@@ -150,16 +151,24 @@ final class ShieldArm {
 
   /// The front of the mesh is its +z side, and its back of wood has the handle.
   static void _facing(Turn t, List<double> d) {
-    final l = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    final l = rootOf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     t.setFacing(d[0] / l, d[1] / l, d[2] / l);
   }
 
   void _fold(double raised) {
-    final a = values.low, b = values.up, k = raised, j = 1 - raised;
-    double u(int i) => a.upper[i] * j + b.upper[i] * k;
-    double f(int i) => a.lower[i] * j + b.lower[i] * k;
-    arm.fold(u(0), u(1), u(2), f(0), f(1), f(2));
+    final a = values.low, b = values.up, k = raised, u = a.upper, f = a.lower;
+    final v = b.upper, g = b.lower;
+    arm.fold(
+      _mix(u[0], v[0], k),
+      _mix(u[1], v[1], k),
+      _mix(u[2], v[2], k),
+      _mix(f[0], g[0], k),
+      _mix(f[1], g[1], k),
+      _mix(f[2], g[2], k),
+    );
   }
+
+  static double _mix(double low, double up, double k) => low * (1 - k) + up * k;
 
   /// Holds the shield, [raised] from 0 to 1. A blow on it pushes the arm back by
   /// [jolt], 0 to 1.

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'gait.dart' show rootOf;
 import 'values.dart';
 
 /// The keys of the game for a fight, as Windows numbers them. The player binds
@@ -77,33 +78,26 @@ final class FightControls {
   /// Reads the input of the frame of [dt] seconds.
   void read(GameSession s, LookValues look, double dt) {
     final keys = s.controls.keysDown;
-    bool down(List<int> of) {
-      for (var i = 0; i < of.length; i++) {
-        if (keys.contains(of[i])) return true;
-      }
-      return false;
-    }
-
     right =
-        (down(FightKeys.right) ? 1.0 : 0.0) -
-        (down(FightKeys.left) ? 1.0 : 0.0);
+        (_isDown(keys, FightKeys.right) ? 1.0 : 0.0) -
+        (_isDown(keys, FightKeys.left) ? 1.0 : 0.0);
     forward =
-        (down(FightKeys.forward) ? 1.0 : 0.0) -
-        (down(FightKeys.back) ? 1.0 : 0.0);
-    sprint = down(FightKeys.sprint);
+        (_isDown(keys, FightKeys.forward) ? 1.0 : 0.0) -
+        (_isDown(keys, FightKeys.back) ? 1.0 : 0.0);
+    sprint = _isDown(keys, FightKeys.sprint);
     var dashes = sprint;
     travel.take(s);
     lookRight = travel.right * look.mouse;
     lookDown = travel.down * look.mouse;
     if (lookRight != 0 || lookDown != 0) byPad = false;
-    attackHeld = down(FightKeys.attack);
-    guard = down(FightKeys.guard);
+    attackHeld = _isDown(keys, FightKeys.attack);
+    guard = _isDown(keys, FightKeys.guard);
     slot = 0;
     for (var i = 0; i < FightKeys.slots.length; i++) {
       if (keys.contains(FightKeys.slots[i])) slot = i + 1;
     }
-    var jumps = down(FightKeys.jump), swap = false, shoots = false;
-    final dodges = down(FightKeys.dodge);
+    var jumps = _isDown(keys, FightKeys.jump), swap = false, shoots = false;
+    final dodges = _isDown(keys, FightKeys.dodge);
     final twice = _twice(dt);
     if (s.controls.pad case final pad?) {
       _readPad(pad, look, dt);
@@ -126,11 +120,18 @@ final class FightControls {
     _dodgeHeld = dodges;
     dash = dashes && !_dashHeld;
     _dashHeld = dashes;
-    final length = math.sqrt(right * right + forward * forward);
+    final length = rootOf(right * right + forward * forward);
     if (length > 1) {
       right /= length;
       forward /= length;
     }
+  }
+
+  static bool _isDown(Set<int> keys, List<int> of) {
+    for (var i = 0; i < of.length; i++) {
+      if (keys.contains(of[i])) return true;
+    }
+    return false;
   }
 
   /// Whether the player pressed a way of the keys twice.
@@ -153,35 +154,38 @@ final class FightControls {
   }
 
   void _readPad(PadState pad, LookValues look, double dt) {
-    const half = 32767.5;
-    double axis(int v) => (v + 0.5) / half - 1;
-    final lx = axis(pad.lx), ly = -axis(pad.ly);
-    final walk = math.sqrt(lx * lx + ly * ly);
+    final lx = _axis(pad.lx), ly = -_axis(pad.ly);
+    final walk = rootOf(lx * lx + ly * ly);
     if (walk > _dead) {
       final k = math.min(1.0, (walk - _dead) / (0.95 - _dead)) / walk;
       right += lx * k;
       forward += ly * k;
     }
     if (pad.pressed(PadState.buttonL3)) sprint = true;
-    final rx = axis(pad.rx), ry = axis(pad.ry);
-    final turn = math.sqrt(rx * rx + ry * ry);
+    final rx = _axis(pad.rx), ry = _axis(pad.ry);
+    final turn = rootOf(rx * rx + ry * ry);
     var wantRight = 0.0, wantDown = 0.0;
     if (turn > _dead) {
       byPad = true;
       final t = math.min(1.0, (turn - _dead) / (0.97 - _dead));
-      final k = t * math.sqrt(t) / turn;
+      final k = t * rootOf(t) / turn;
       wantRight = rx * k * look.stick;
       wantDown = ry * k * look.stick * 0.6;
     }
     // A stick that is let go stops at once, and one that is pushed builds up.
-    double toward(double from, double to) => to.abs() < from.abs()
-        ? to
-        : from + (to - from) * math.min(1, dt / 0.09);
-    _stickRight = toward(_stickRight, wantRight);
-    _stickDown = toward(_stickDown, wantDown);
+    _stickRight = _toward(_stickRight, wantRight, dt);
+    _stickDown = _toward(_stickDown, wantDown, dt);
     lookRight += _stickRight * dt;
     lookDown += _stickDown * dt;
   }
+
+  static double _toward(double from, double to, double dt) =>
+      to.abs() < from.abs()
+      ? to
+      : from + (to - from) * math.min<double>(1, dt / 0.09);
+
+  /// The way of an axis of a stick, -1 to 1.
+  static double _axis(int v) => (v + 0.5) / 32767.5 - 1;
 
   static const _dead = 0.16;
 

@@ -1,7 +1,8 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:prismarine_math/libm.dart' as libm;
+
+import 'gait.dart' show rootOf;
 
 /// A rotation whose numbers change in place, thus a frame makes none.
 final class Turn {
@@ -61,7 +62,7 @@ final class Turn {
   /// Sets this to the turn that brings +z to the direction [zx], [zy], [zz] of
   /// length 1 and +y as near to the height as that allows.
   void setFacing(double zx, double zy, double zz) {
-    final flat = math.sqrt(zx * zx + zz * zz);
+    final flat = rootOf(zx * zx + zz * zz);
     final yaw = libm.atan2(zx, zz) / 2, pitch = libm.atan2(-zy, flat) / 2;
     final sy = libm.sin(yaw), cy = libm.cos(yaw);
     final sp = libm.sin(pitch), cp = libm.cos(pitch);
@@ -99,7 +100,7 @@ final class Turn {
   void normalize() => _norm(x, y, z, w);
 
   void _norm(double qx, double qy, double qz, double qw) {
-    final l = math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+    final l = rootOf(qx * qx + qy * qy + qz * qz + qw * qw);
     if (l < 1e-9) return set(0, 0, 0, 1);
     set(qx / l, qy / l, qz / l, qw / l);
   }

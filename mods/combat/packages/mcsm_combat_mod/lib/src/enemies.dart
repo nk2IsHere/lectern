@@ -11,7 +11,9 @@ import 'bomb.dart';
 import 'dice.dart';
 import 'director.dart';
 import 'fight.dart';
+import 'float_key.dart';
 import 'foe.dart';
+import 'gait.dart' show rootOf;
 import 'ground.dart';
 import 'guests.dart';
 import 'leap.dart';
@@ -235,7 +237,7 @@ final class Enemies {
 
   double _wayTo(Foe o) {
     final dx = o.x - fight.x, dz = o.z - fight.z;
-    return math.sqrt(dx * dx + dz * dz);
+    return rootOf(dx * dx + dz * dz);
   }
 
   void _around(double dt) {
@@ -248,7 +250,7 @@ final class Enemies {
       x,
       z,
       out: libm.atan2(dx, dz),
-      far: math.sqrt(dx * dx + dz * dz),
+      far: rootOf(dx * dx + dz * dz),
     );
   }
 
@@ -270,9 +272,9 @@ final class Enemies {
     }
     final a = o.agent, size = u.size;
     if (size != 1 || u.isOver) {
-      // alloc: the frames in which a fuse burns
-      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-      u.isOver ? p.remove(_size) : p.setLocal(_size, 'float', size);
+      u.isOver
+          ? s.runtime.agentTransientSet(a.name, entry: a.data).remove(_size)
+          : setFloat(s, a, _size, size);
     }
     if (!u.bursts) return;
     burst(fight, o);
@@ -311,7 +313,7 @@ final class Enemies {
     final to = o.gait.trunk;
     final ax = o.x + libm.sin(to) * 0.5, az = o.z + libm.cos(to) * 0.5;
     final ay = o.y + 1.35, dx = f.x - ax, dz = f.z - az;
-    final flat = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+    final flat = math.max(0.1, rootOf(dx * dx + dz * dz));
     final off = view.dice.between(-k.spread, k.spread);
     final sn = libm.sin(off), cs = libm.cos(off), v = k.speed / flat;
     arrows.shoot(

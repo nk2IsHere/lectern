@@ -72,14 +72,16 @@ final class Hat {
     // its nod.
     final x = j[12] * k, y = j[13] * k + values.up, z = j[14] * k;
     final half = libm.atan2(at[4], at[6]);
+    final sine = math.sin(half); // alloc: no box in the compiled code
+    final cosine = math.cos(half); // alloc: no box in the compiled code
     a.placeWorld(
       at[0] + x * cs + z * sn,
       at[1] + y,
       at[2] - x * sn + z * cs,
       0,
-      math.sin(half),
+      sine,
       0,
-      math.cos(half),
+      cosine,
     );
   }
 

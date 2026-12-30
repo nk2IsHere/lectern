@@ -195,7 +195,7 @@ final class Beside {
     final hx = _hopX * _hop, hz = _hopZ * _hop;
     feet.move(fight.ground, (_vx + hx) * dt, (_vz + hz) * dt, dt);
     final movedX = (x - fromX) / dt, movedZ = (z - fromZ) / dt;
-    _hop *= math.max(0.0, 1 - 5 * dt);
+    _hop *= math.max<double>(0.0, 1 - 5 * dt);
     if (!feet.free) {
       _think = _hop = 0;
       _vx = movedX;
@@ -218,7 +218,7 @@ final class Beside {
 
   static const _turns = 5.0;
 
-  static double _way(double x, double z) => math.sqrt(x * x + z * z);
+  static double _way(double x, double z) => rootOf(x * x + z * z);
 
   void _write(GameAgent a) {
     final h = body.yaw / 2;
@@ -250,9 +250,9 @@ final class Beside {
   /// Chooses the best of some ways, one of which is to stay.
   void _choose() {
     const step = 0.9;
-    final goal = hunt?.goal;
-    _homeX = goal?.$1 ?? values.at[0];
-    _homeZ = goal?.$2 ?? values.at[1];
+    final h = hunt, wants = h != null && h.wants();
+    _homeX = wants ? h.goalX : values.at[0];
+    _homeZ = wants ? h.goalZ : values.at[1];
     var best = _bad(x, z) - 0.15;
     final hadX = _dx, hadZ = _dz;
     _dx = _dz = 0;
@@ -281,10 +281,11 @@ final class Beside {
       final near = k.keeps + 0.4 - _way(o.x - px, o.z - pz);
       if (near > 0) bad += near * near;
     }
-    bad += 2 * math.max(0.0, k.room - _way(f.x - px, f.z - pz));
+    bad += 2 * math.max<double>(0.0, k.room - _way(f.x - px, f.z - pz));
     final home = _way(_homeX - px, _homeZ - pz);
     // Some way from its place is as good as the place.
-    bad += (hunt?.isOn ?? false ? 1.2 : 0.3) * math.max(0.0, home - 0.4);
+    bad +=
+        (hunt?.isOn ?? false ? 1.2 : 0.3) * math.max<double>(0.0, home - 0.4);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;
   }

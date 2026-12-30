@@ -105,7 +105,7 @@ final class Impact {
   /// The way of the camera along its view in this frame.
   double get push => _since < _in
       ? _way * _since / _in
-      : _way * math.max(0.0, 1 - (_since - _in) / _out);
+      : _way * math.max<double>(0.0, 1 - (_since - _in) / _out);
   static const _in = 0.03, _out = 0.13;
 
   /// A swing begins with the share [part] of its loudness, as a sweep if it is

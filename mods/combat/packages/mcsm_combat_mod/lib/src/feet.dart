@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'gait.dart' show rootOf;
 import 'ground.dart';
 
 /// The place of a body's feet, with its jumps and its falls.
@@ -53,7 +54,7 @@ final class Feet {
   /// Jumps [height] units high, unless the feet are in the air.
   bool jump(double height) {
     if (inAir) return false;
-    rises = math.sqrt(2 * gravity * height);
+    rises = rootOf(2 * gravity * height);
     return true;
   }
 

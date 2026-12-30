@@ -11,7 +11,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'beside.dart';
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show wrapAngle;
+import 'gait.dart' show rootOf, wrapAngle;
 import 'impact.dart' show SoundPick;
 import 'target.dart';
 import 'values.dart';
@@ -94,12 +94,17 @@ final class Hunt extends Target {
   @override
   void reached(Foe o) {}
 
-  /// The place where it wants to be, or null for its own.
-  (double, double)? get goal {
+  /// The place where it wants to be, as [wants] found it last.
+  double goalX = 0, goalZ = 0;
+
+  /// Finds the place where it wants to be. False for its own.
+  bool wants() {
     final f = fight;
     switch (phase) {
       case HuntPhase.runs:
-        return (_treeX, _treeZ);
+        goalX = _treeX;
+        goalZ = _treeZ;
+        return true;
       case HuntPhase.saved:
         // Beside the player, on the side away from the nearest enemy.
         Foe? near;
@@ -110,9 +115,11 @@ final class Hunt extends Target {
         final to = near == null
             ? f.follow.yaw + math.pi / 2
             : libm.atan2(f.x - near.x, f.z - near.z);
-        return (f.x + libm.sin(to) * 1.7, f.z + libm.cos(to) * 1.7);
+        goalX = f.x + libm.sin(to) * 1.7;
+        goalZ = f.z + libm.cos(to) * 1.7;
+        return true;
       case HuntPhase.waits || HuntPhase.bolts || HuntPhase.over:
-        return null;
+        return false;
     }
   }
 
@@ -135,6 +142,7 @@ final class Hunt extends Target {
         final o = hunter!;
         if (!o.alive || o.health < _least - 1e-6) return _ends(saved: true);
         if (time > k.time || f.stage.isOver) {
+          // alloc: once per hunt
           s.propsOf(o.agent).set(_health, _had);
           return _ends(saved: false);
         }
@@ -152,8 +160,8 @@ final class Hunt extends Target {
 
   void _says(List<SoundPick> all, double part) {
     final f = fight, dx = prey.x - f.x, dz = prey.z - f.z;
-    final away = math.sqrt(dx * dx + dz * dz);
-    f.impact.says(all, part * math.max(0.55, 1 - away / 25));
+    final away = rootOf(dx * dx + dz * dz);
+    f.impact.says(all, part * math.max<double>(0.55, 1 - away / 25));
   }
 
   /// It hops out of the way of each blow.
@@ -182,7 +190,7 @@ final class Hunt extends Target {
       if (!o.alive || !free || o.stagger > 0 || o.fromPlayer < 2.2) continue;
       if (o.values.manner != Manner.press || o.armour != null) continue;
       final dx = o.x - prey.x, dz = o.z - prey.z;
-      final d = math.sqrt(dx * dx + dz * dz);
+      final d = rootOf(dx * dx + dz * dz);
       if (d > 14 || d >= least) continue;
       least = d;
       best = o;
@@ -215,11 +223,11 @@ final class Hunt extends Target {
     double ux = 0, uz = 0;
     for (final (px, pz) in [(o.x, o.z), (f.follow.x, f.follow.z)]) {
       final dx = px - tx, dz = pz - tz;
-      final d = math.max(0.1, math.sqrt(dx * dx + dz * dz));
+      final d = math.max(0.1, rootOf(dx * dx + dz * dz));
       ux += dx / d;
       uz += dz / d;
     }
-    final u = math.max(0.1, math.sqrt(ux * ux + uz * uz));
+    final u = math.max(0.1, rootOf(ux * ux + uz * uz));
     _treeX = tx + ux / u;
     _treeZ = tz + uz / u;
     f.enemies.turnTo(o, this);

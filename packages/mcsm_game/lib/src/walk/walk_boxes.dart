@@ -468,7 +468,7 @@ class WalkBoxes {
         pz = ez;
       }
       if (left && right) {
-        way = math.sqrt(edge);
+        way = math.sqrt(edge); // alloc: one instruction, no box
       } else {
         px = x;
         pz = z;

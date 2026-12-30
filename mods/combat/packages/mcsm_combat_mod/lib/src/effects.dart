@@ -1,6 +1,7 @@
 // The effects of the scene of a fight, such as smoke and frost.
 import 'package:mcsm_game/mcsm_game.dart';
 
+import 'float_key.dart';
 import 'values.dart';
 
 /// The values of the effects while a fight runs.
@@ -75,10 +76,6 @@ final class Effects {
   /// The distance that the columns have now, in steps of a tenth of a metre.
   int _now = -1;
 
-  static void _set(GameSession s, GameAgent a, int key, double v) => s.runtime
-      .agentTransientSet(a.name, entry: a.data)
-      .setLocal(key, 'float', v);
-
   // alloc-cold: once per fight and restore
   /// Finds the columns in the scene of [player].
   void find(GameAgent player) {
@@ -102,12 +99,12 @@ final class Effects {
         if (from is! num) continue;
         // An effect that fades from farther away keeps that.
         if (from < values.from) {
-          _set(s, a, _froms[i], values.from);
-          _set(s, a, _gones[i], values.gone);
+          setFloat(s, a, _froms[i], values.from);
+          setFloat(s, a, _gones[i], values.gone);
         }
         if (change == null) continue;
-        _set(s, a, _sizes[i], change.size);
-        _set(s, a, _biases[i], -change.back);
+        setFloat(s, a, _sizes[i], change.size);
+        setFloat(s, a, _biases[i], -change.back);
       }
     }
   }
@@ -122,8 +119,8 @@ final class Effects {
       final a = _columns[i];
       if (!a.alive) continue;
       // alloc: the camera went nearer or farther
-      _set(s, a, _froms.first, to / 10 + values.over);
-      _set(s, a, _gones.first, to / 10);
+      setFloat(s, a, _froms.first, to / 10 + values.over);
+      setFloat(s, a, _gones.first, to / 10);
     }
   }
 

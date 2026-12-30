@@ -1,10 +1,11 @@
 // The place of a fight, on which its bodies stand and between whose walls the
 // camera goes.
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
+
+import 'gait.dart' show rootOf;
 
 /// The ground of a fight. Everything that the fight asks about its place goes
 /// through it.
@@ -72,7 +73,7 @@ base mixin StraightWay {
   }
 
   double way(double x, double y, double z, Float64List out) {
-    final dx = _x - x, dz = _z - z, d = math.sqrt(dx * dx + dz * dz);
+    final dx = _x - x, dz = _z - z, d = rootOf(dx * dx + dz * dz);
     out
       ..[0] = d > 1e-6 ? dx / d : 0
       ..[1] = d > 1e-6 ? dz / d : 0

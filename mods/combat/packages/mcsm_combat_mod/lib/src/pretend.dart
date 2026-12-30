@@ -142,6 +142,7 @@ final class Pretence {
     side += act == Act.aside
         ? clampDouble(_goal - side, -2.6 * dt, 2.6 * dt)
         : _way * values.circles * dt;
+    // alloc: no box in the compiled code
     var to = values.sways * math.sin(_sway * 1.7);
     switch (act) {
       case Act.aside:

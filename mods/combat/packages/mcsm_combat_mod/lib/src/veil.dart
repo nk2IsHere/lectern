@@ -1,6 +1,5 @@
 // What is between the camera and the player. Bodies and trees fade out while they
 // are in the way, and the player too where the camera has no room.
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -9,6 +8,8 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
+import 'float_key.dart';
+import 'gait.dart' show rootOf;
 import 'lens.dart';
 import 'space_ground.dart';
 
@@ -82,7 +83,7 @@ final class Veils {
   /// on the way keeps a part of itself, as it may be about to strike.
   void _fadeBodies(GameSession s, double dt, Fight f) {
     final cx = f.follow.x, cz = f.follow.z;
-    final dx = f.x - cx, dz = f.z - cz, way = math.sqrt(dx * dx + dz * dz);
+    final dx = f.x - cx, dz = f.z - cz, way = rootOf(dx * dx + dz * dz);
     if (way < 1e-3) return;
     final fx = dx / way, fz = dz / way;
     for (var i = 0; i < _bodies.length; i++) {
@@ -193,11 +194,10 @@ final class Veils {
 
   /// Lets the share [shown] of [a] and of all that hangs on it show.
   static void _show(GameSession s, GameAgent a, double shown) {
-    final p = s.runtime.agentTransientSet(a.name, entry: a.data);
     if (shown >= 1) {
-      p.remove(_alpha);
+      s.runtime.agentTransientSet(a.name, entry: a.data).remove(_alpha);
     } else {
-      p.setLocal(_alpha, 'float', shown);
+      setFloat(s, a, _alpha, shown);
     }
     final kids = a.children;
     for (var i = 0; i < kids.length; i++) {

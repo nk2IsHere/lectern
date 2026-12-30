@@ -22,6 +22,11 @@ double wrapAngle(double a) {
 @pragma('vm:prefer-inline')
 double sizeOf(double v) => v < 0 ? -v : v;
 
+/// The square root of [v].
+@pragma('vm:prefer-inline')
+// alloc: one instruction in the compiled code, no box
+double rootOf(double v) => math.sqrt(v);
+
 /// The share of the way to a goal after [dt] with the time [seconds] to most of
 /// it.
 double easeShare(double dt, double seconds) =>
@@ -129,7 +134,7 @@ final class Gait {
   ) {
     final v = values;
     trunk = wrapAngle(trunk + wrapAngle(look - trunk) * easeShare(dt, 0.05));
-    final speed = math.sqrt(vx * vx + vz * vz);
+    final speed = rootOf(vx * vx + vz * vz);
     if (speed > 0.25) {
       _turning = false;
       final course = libm.atan2(vx, vz);
@@ -162,7 +167,10 @@ final class Gait {
     moving += clampDouble(want - moving, -dt / 0.2, dt / 0.15);
     final paced = _turning ? 1.5 * stride * moving : speed;
     phase +=
-        steps * dt * paced / math.max(stride * math.max(moving, 0.15), 0.1);
+        steps *
+        dt *
+        paced /
+        math.max<double>(stride * math.max<double>(moving, 0.15), 0.1);
     phase -= 12 * (phase / 12).floorToDouble();
     final clips = v.clips;
     _lean = 0;

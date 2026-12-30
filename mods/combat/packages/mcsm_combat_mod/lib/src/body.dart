@@ -322,6 +322,7 @@ final class BodyLayers {
   void apply() {
     final g = gait, clips = g.values.clips;
     _stack(_legs, g.weights, g.moving);
+    // alloc: a constant, which has its box once
     _sums.fillRange(0, _sums.length, 0);
     for (var i = 0; i < clips.length; i++) {
       _legs[i].time = g.times[i];
