@@ -3,6 +3,9 @@
 A mod is a folder, or a zip of it. It can run Lua beside the game's own scripts, add screens and replace textures. It
 needs no build and no tools other than a text editor. A mod runs on Windows, Linux and macOS alike.
 
+A mod can also be [a program of its own](#a-mod-that-is-a-program), written in Dart. It can do more and needs a build.
+The player gets a warning before it runs. Prefer Lua where it is enough.
+
 [mods/dialog_log](../mods/dialog_log) comes with Lectern and is a complete mod in six short files. Its `init.lua` sends
 the lines of dialog and the player's choices, its `player.lua` keeps them and its screen shows them at a key and from the
 pause menu. [mods/flowchart](../mods/flowchart) is a larger one, with a chart that the player moves and zooms.
@@ -674,6 +677,170 @@ The shapes are `Default` (closed), `AA`, `EE`, `I`, `O`, `U`, `FV`, `LL`, `MM` a
 `SS` and `TH`. A line with lip sync of its own keeps it. The log of a run lists a line without any as `no lipsync` with
 its number.
 
+## A mod that is a program
+
+A program is Dart code that Lectern compiles on the player's computer. It can add rows to the settings, draw over each
+finished frame with a shader and use every library of Dart. Lectern cannot check or limit it. It can read, change and
+delete the player's files as any other program can. Lectern says this before it adds the mod and starts nothing of it
+until the player agrees. It asks again when the file changes.
+
+[mods/examples/colour_strength](../mods/examples/colour_strength) is a complete one. It adds a slider for the strength
+of the game's colours and draws the frames with a shader of 25 lines.
+
+### From an empty folder
+
+You need git, Dart in the version of your Lectern and the `mcsm` tool. This version of Lectern has Dart 3.13.5. `mcsm`
+is part of Lectern:
+
+| System | File |
+|---|---|
+| macOS | `Lectern.app/Contents/Helpers/bin/mcsm` |
+| Linux | `tools/bin/mcsm` in Lectern's folder |
+| Windows | `tools\bin\mcsm.exe` in Lectern's folder |
+
+1. Make a folder `hello_program` with the file `metadata.yml`. `program` has the version of the interface and that of
+   Dart:
+
+   ```yaml
+   title: Hello Program
+   author: Your Name
+   version: "1.0"
+   api: 1
+   dependencies: [s1, s2]
+   program: {api: 1, dart: 3.13.5}
+   ```
+
+2. Add `program/pubspec.yaml`. The package `lectern_mod` is the interface of Lectern:
+
+   ```yaml
+   name: hello_program
+   publish_to: none
+   environment:
+     sdk: ^3.13.0
+   dependencies:
+     lectern_mod:
+       git:
+         url: https://github.com/nk2IsHere/lectern.git
+         path: packages/lectern_mod
+   ```
+
+3. Add `program/lib/main.dart`:
+
+   ```dart
+   import 'package:lectern_mod/lectern_mod.dart';
+
+   void main(List<String> arguments, Object? start) =>
+       runMod(start, player: Hello.new);
+
+   final class Hello extends Player {
+     static const _option = 'Hello Program - Presses';
+
+     int get _presses => int.tryParse(options[_option] ?? '') ?? 0;
+
+     @override
+     List<SettingRow> settings(String tab) => [
+       if (tab == 'gameplay')
+         ButtonRow(
+           'hello',
+           'Hello',
+           description: 'You pressed the button $_presses times.',
+           action: 'Press',
+           onPressed: () => options.set(_option, '${_presses + 1}'),
+         ),
+     ];
+   }
+   ```
+
+4. Get the packages and build the program:
+
+   ```
+   cd hello_program/program
+   dart pub get
+   cd ../..
+   mcsm mods build hello_program
+   ```
+
+   The build writes `hello_program/program.dill`. The same file runs on Windows, Linux and macOS.
+
+5. In Lectern open Settings, Mods and press Choose Folder at Add a Mod. Read the warning and press I Trust It, Add It.
+   Lectern compiles the program once, which takes a few seconds.
+6. Settings, Gameplay now has the row Hello at its end.
+
+Lectern copied the folder into its own. While you work on the mod, turn on Enable Developer Options in Settings,
+Gameplay. Then open the mod's page in Settings, Mods and turn on My Own Work. Open Folder there shows Lectern's copy.
+Build into it after each change:
+
+```
+mcsm mods build hello_program --to=<the folder that Open Folder shows>
+```
+
+Leave the settings and open them again, or press Reload Mods. Lectern takes the new program without another question. It
+never does this for a mod without My Own Work.
+
+### The files
+
+| Path | Content |
+|---|---|
+| `program/` | The source. Lectern does not need it and leaves it out when it adds the mod |
+| `program/lib/main.dart` | The start of the program. Its `main` calls `runMod` |
+| `program/shaders/` | The shaders, in folders of your own. Start their names with the id of the mod |
+| `program.dill` | The built program |
+| `shaders/` | The built shaders |
+| `LICENSE` | The licence of your mod, if you add one |
+
+A mod that is a program can have all other files of this guide too, such as `init.lua` and `screens/`.
+
+### The part Player
+
+`runMod` gets the parts of the mod. The part `Player` works beside the game, in the main menu and during play. Extend it
+and override what you need:
+
+| Member | Purpose |
+|---|---|
+| `options[name]` | The value of an option of the player as a text, or null |
+| `options.set(name, value)` | Sets an option. Start the names of your own ones with the title of your mod |
+| `optionsChanged()` | Runs at the start and after each change of an option |
+| `settings(tab)` | The rows for a tab, with `ChoiceRow`, `SliderRow` and `ButtonRow`. The tabs are `controls`, `audio`, `display`, `graphics` and `gameplay` |
+| `drawsLast` | True for a mod that draws over the finished frames |
+| `lastPass` | The shader for that, or null to show the frames as they are |
+| `drawFrame(frame)` | The bytes of the shader's block for one frame |
+| `display`, `displayChanged()` | The facts of the display |
+| `openPage(name)`, `page(name)`, `pageInput(name, input)` | A page of the mod. Its widgets are in `screens/<name>.rfwtxt` |
+| `folders.data`, `folders.cache` | The folders for the mod's own files |
+
+The comments in `lectern_mod` describe each member. There are two more parts. `Game` in `package:lectern_mod/game.dart`
+works inside an episode and `Look` in `package:lectern_mod/look.dart` draws the 3D scenes. Both can still change, and
+this guide does not describe them yet.
+
+### Shaders
+
+A shader is GLSL 4.60 for one pixel of the frame. `program/shaders/colour_strength/film.frag` of the example shows the
+form. It has these parts:
+
+- One uniform block with the values of the mod. `LastPass` has its name and `drawFrame` returns its bytes.
+- `uniform texture2D source; // t0` and `uniform sampler s0;` are the finished frame. The comment `// t0` must stay.
+- `layout(location = 0) out vec4` is the new colour.
+
+`frame.displayValues` is false for a frame with linear light. The shader then has to encode it, as the example does. It
+also applies `frame.brightness`, the Brightness setting of the player.
+
+### Rules for a program
+
+- A call of the mod must return soon. Lectern waits for it. A longer call than 50 ms ends the mod.
+- Three calls in a row that throw end the mod too. The mod's row in Settings, Mods then shows Stopped and its page has
+  the reason. Turn the mod off and on to start it again.
+- `drawFrame` runs for each frame. Keep the list of its values and make no new objects in it.
+- A crash in native code, such as from `dart:ffi`, ends Lectern. The next start asks the player about the mods and
+  starts no program before the answer.
+- `print` writes into the log of Lectern.
+- After a change of `api` or of Dart in Lectern, the row shows Other version until you build the mod again.
+
+### The licence of your mod
+
+`lectern_mod` is under the MIT licence and Lectern under the GPL 3. A mod that uses only `lectern_mod` does not fall
+under the GPL, thus you choose the licence of your mod. The example is under the MIT licence for everybody to start
+from.
+
 ## Limits
 
 - A mod has 1,000,000 steps in each tick of the game. A step is a call of a Lua function or a turn of a loop. A mod
@@ -681,7 +848,7 @@ its number.
 - `player.lua` has 20,000 steps in each frame of play and 1,000,000 at its start, in the main menu and as an episode
   opens or ends. It is then stopped until the mods change or Lectern starts again.
 - A string can have 16 MB.
-- Meshes, sounds, new animations, shaders and new episodes are not possible in API 1.
+- Meshes, sounds, new animations and new episodes are not possible in API 1. Shaders need a mod that is a program.
 - Lectern cannot undo what a mod writes into a save. Start the names of your own values with the mod's id.
 
 ## Finding mistakes

@@ -1004,7 +1004,16 @@ background and one after another. No code of one runs before the player confirme
 - With Developer Options, My Own Work on the mod's page marks its folder. A changed program there is confirmed by
   itself. A new version through Add a Mod and Remove take the mark away.
 - The mark of a session with mods (`ModsMark`) is set before the first program starts and stays until Lectern ends.
-  After a run that ended early no program starts before the player answered the question in the main menu.
+  After a run that ended early no program starts before the player answered the question in the main menu. The mod's row
+  shows Not started until then, and turning the mod off and on asks again. The press `unclean` of `--menu-press` shows
+  the question in an unattended run.
+- `RunningProgram.onEnd` reports the end of a running program with its reason. The log gets a line and the settings lose
+  the mod's rows at once. `ModLog` writes at most 20 texts of a mod in each second and counts the rest.
+- The rows of a mod can be in Controls, Audio, Display, Graphics and Gameplay (`UiSettingsExtensions.rowsOf`).
+
+[docs/modding.md](../modding.md) is the guide for authors. `mods/examples/colour_strength` is its example, a slider and
+a last pass. It is under the MIT licence as `packages/lectern_mod` is, and `licence_test.dart` there keeps every package
+of Lectern out of that package.
 
 Several mods can have a last pass. The one that started last draws while it is active (`FrameOutputs`), and each
 follows the display. The window has one range for all of them (`WindowDisplay`): the last one beyond white, until its
