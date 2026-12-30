@@ -690,6 +690,16 @@ final class Fight implements Solid {
     _spent = 0.35;
   }
 
+  /// How far the ground is under the feet after a step of [dx], [dz], or 0 in the
+  /// air.
+  double dropsBy(double dx, double dz) {
+    if (feet.inAir) return 0;
+    ground.step(x, y, z, dx, dz, _there);
+    return y - _there[3];
+  }
+
+  final _there = Float64List(4);
+
   /// How far the keys go along the way [dx], [dz], from -1 to 1.
   double goesTo(double dx, double dz) {
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw), c = controls;

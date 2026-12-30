@@ -336,6 +336,35 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('the step of a swing stops at the edge of a block, a walk does not', () {
+    final g = inHorde(), f = fightOf(g)!, y = f.y;
+    stands(g, 1);
+    waits(g, 2 / 60, [sword]);
+    final x = f.x, z = f.z;
+    var went = 0.0, swings = 0;
+    for (var i = 0; i < 300; i++) {
+      // One stands before the block in the middle of the look.
+      final to = f.follow.yaw, o = f.foes.firstWhere((o) => o.alive);
+      for (final (n, e) in f.foes.indexed) {
+        final r = identical(e, o) ? 2.6 : 20.0 + n;
+        e
+          ..feet.place(x + math.sin(to) * r, y, z + math.cos(to) * r)
+          ..write();
+      }
+      if (i % 60 == 0) click(g);
+      g.tick(1 / 60);
+      if (f.attack.steps) swings++;
+      went = math.max(went, (f.x - x).abs() + (f.z - z).abs());
+      expect(f.y, closeTo(y + 1, 0.06), reason: '$i');
+    }
+    expect((went > 0.3, went < 0.85, swings > 0), (true, true, true));
+    for (var i = 0; i < 60; i++) {
+      waits(g, 1 / 60, [0x57]);
+    }
+    expect(f.y, closeTo(y, 0.1));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a snapshot has the blocks, and the space without them is whole', () {
     final a = inHorde(), f = taken(a), reg = gameSnapRegistry();
     waits(a, 0.7, [use]);

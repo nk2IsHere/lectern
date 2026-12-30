@@ -269,7 +269,12 @@ final class Attack {
     }
     stepX = _dx * way;
     stepZ = _dz * way;
+    // Who chose to stand on a block stays there in a swing.
+    if (fight.dropsBy(stepX, stepZ) > _edge) stepX = stepZ = _way = 0;
   }
+
+  /// The height of an edge over which the step of a swing does not go.
+  static const _edge = 0.5;
 
   /// The turn from [aim] to the way of the swing. A swing where the player looks
   /// turns a little alone.

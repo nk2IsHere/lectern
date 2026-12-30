@@ -340,17 +340,19 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
     whose stand has one side ahead, as an archer's, has `side_ahead`: its hips keep near to that stand. The session moves
     the time of the mod's clips on as they fade out at the end (`letGo`), else they would stay on the body.
-  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of Jesse
-    and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of the heads
-    and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a blow. The pose
-    of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but for a blow, which
-    counts as the hand touches (`Foe.handGap`). Enemies in Jesse's way slide aside, and Jesse keeps a third of the speed.
-    Jesse and the friends give way only to one that a wall holds, and never to one below their block or behind a block.
-    `bodies_data_test.dart` measures the drawn boxes in the horde and in the street, and `bodies_blocks_data_test.dart`
-    has the blocks.
-  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
-    the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
-    to the enemy of the swing. A look by hand ends the pull at once.
+  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of
+    Jesse and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of
+    the heads and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a
+    blow. The pose of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but
+    for a blow, which counts as the hand touches (`Foe.handGap`). From the ground the hands get to the legs of
+    somebody on one block, and nobody there gets to one on two blocks. Enemies in Jesse's way slide aside, and Jesse
+    keeps a third of the speed. Jesse and the friends give way only to one that a wall holds, and never to one below
+    their block or behind a block. `bodies_data_test.dart` measures the drawn boxes in the horde and in the street,
+    and `bodies_blocks_data_test.dart` has the blocks.
+  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy
+    that the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of
+    the way to the enemy of the swing. A look by hand ends the pull at once. The step of a swing stops at an edge of
+    more than half a block (`Fight.dropsBy`), as the player chose to stand there. A walk and a dodge go over it.
   - The camera (`FollowCamera`) weighs 16 ways around what is behind Jesse: over each shoulder, farther to the side,
     lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most
     and back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and
