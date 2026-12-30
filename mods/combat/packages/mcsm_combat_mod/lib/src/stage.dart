@@ -28,8 +28,8 @@ final class Stage {
   /// The chore of the place, and the one that is the clock of the game.
   Controller? _chore, _clock;
 
-  /// The agents that are away, and whether the game shows each of them.
-  final _away = <GameAgent>[], _shown = <bool>[];
+  /// The agents that are out of the frame.
+  final _away = <GameAgent>[];
 
   /// The enemies that died so far.
   int dead = 0;
@@ -79,17 +79,7 @@ final class Stage {
       if (!values.hides.any(a.nameLower.startsWith)) continue;
       if (own.contains(a.name)) continue;
       _away.add(a);
-      _shown.add(false);
-    }
-    _hide(s);
-  }
-
-  void _hide(GameSession s) {
-    for (var i = 0; i < _away.length; i++) {
-      final a = _away[i];
-      if (!a.alive || !isShown(s, a)) continue;
-      _shown[i] = true;
-      show(s, a, false);
+      vanish(s, a, on: true);
     }
   }
 
@@ -97,7 +87,6 @@ final class Stage {
   /// end until the goal is reached. True in the frame in which the next scene
   /// may begin.
   bool update(GameSession s, double dt) {
-    _hide(s);
     if (goal <= 0) return false;
     if (_over < 0 && dead >= goal) _over = 0;
     final was = _over;
@@ -135,11 +124,10 @@ final class Stage {
     final own = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..remove(_free);
     if (sharp) own.remove(_blur);
-    for (var i = 0; i < _away.length; i++) {
-      if (_shown[i]) show(s, _away[i], true);
+    for (final a in _away) {
+      vanish(s, a, on: false);
     }
     _away.clear();
-    _shown.clear();
   }
 
   void snapWrite(SnapWriter w) => w
@@ -148,8 +136,7 @@ final class Stage {
     ..uint(dead)
     ..f64(_over)
     ..f64(_empty)
-    ..list(_away, w.ref)
-    ..list(_shown, w.boolean);
+    ..list(_away, w.ref);
 
   void snapRead(SnapReader r) {
     _chore = r.ref<Controller?>();
@@ -158,6 +145,5 @@ final class Stage {
     _over = r.f64();
     _empty = r.f64();
     r.listInto(_away, r.ref<GameAgent>);
-    r.listInto(_shown, r.boolean);
   }
 }
