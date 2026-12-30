@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:lectern_mod/lectern_mod.dart' show ModFolders;
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -26,7 +27,14 @@ void main() {
 
   GameSession session(JoinGame join) {
     GameExtensions.clear();
-    GameExtensions.register(GameProgram('walker', version: 1, join: join));
+    GameExtensions.register(
+      GameProgram(
+        'walker',
+        version: 1,
+        join: join,
+        folders: const ModFolders(own: 'the folder', data: '', cache: ''),
+      ),
+    );
     return GameSession(slice, timeSeed: fixedTimeSeed, log: log.add)
       ..setDevice(1920, 1080)
       ..controls.focused = true
@@ -173,6 +181,13 @@ return Walker.Begin("Jesse")''';
       expect(g.scenes.findAgent('Petra')!.hidden, isTrue);
       expect(one('Walker.Seed()'), isNotEmpty);
       expect(one('Walker.Mesh("nobody")'), 'nil');
+      final [own, last, scene] = lua(
+        g,
+        'local own, all, scene = Walker.About("Jesse") '
+        'return own, all[1], scene',
+      );
+      expect([own, last], ['the folder', startsWith('ep105')]);
+      expect(scene.toLowerCase(), 'adv_junglefortressnight.scene');
       expect(one('Walker.Line(0)'), 'nil');
       lua(g, 'Walker.Camera(true)');
       expect(g.render.ownCamera, isTrue);

@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The horde around a player who only stands there.

@@ -44,6 +44,7 @@ final class GameProgram extends GameExtension {
     required this.join,
     this.applies = _always,
     this.hasScreen = false,
+    this.folders = const ModFolders(own: '', data: '', cache: ''),
   });
   static bool _always(GameSession session) => true;
 
@@ -53,6 +54,8 @@ final class GameProgram extends GameExtension {
   final int version;
   final JoinGame join;
   final bool Function(GameSession session) applies;
+
+  final ModFolders folders;
 
   /// Whether the mod sends the changes of a screen's model.
   final bool hasScreen;
@@ -100,7 +103,7 @@ final class GameProgramState extends GameExtensionState {
     _memory = HostMemory();
     rows = HostRows(session, _memory);
     orders = HostOrders(session, rows, _log);
-    _requests = HostRequests(session, rows, orders);
+    _requests = HostRequests(session, rows, orders, program.folders);
     _part = program.join(input: 8, onAsk: _requests.serve, onLog: _log.add);
     _part.input
       ..ints[0] = _memory.address

@@ -9,7 +9,6 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'boxes.dart';
-import 'calls.dart';
 import 'game_side.dart';
 import 'horde.dart';
 
@@ -72,12 +71,12 @@ void main() {
     () {
       final g = inHorde();
       final f = taken(g), h = f.hands;
-      GameAgent? held() => f.player.scene.agents
+      GameAgent? held() => f.player.live.scene.agents
           .where((a) => a.name.contains('held'))
           .firstOrNull;
       final blade = within(g, () => f.attack.weapon)!;
       expect((h.slot, isShown(g, blade)), (Hands.building, false));
-      expect(isShown(g, g.handle(held()!)), isTrue);
+      expect(isShown(g, held()!), isTrue);
       expect(f.blocks.aims, isTrue, reason: 'the outline without a button');
       // No shield with them.
       f.blocks.left = 0;
@@ -90,7 +89,7 @@ void main() {
       g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
       waits(g, 2 / 60);
       expect((h.slot, f.attack.plays), (Hands.sword, true));
-      expect((isShown(g, blade), isShown(g, g.handle(held()!))), (true, false));
+      expect((isShown(g, blade), isShown(g, held()!)), (true, false));
       waits(g, 1);
       // The wheel goes through all that is there, on and back.
       void wheel(int code) {

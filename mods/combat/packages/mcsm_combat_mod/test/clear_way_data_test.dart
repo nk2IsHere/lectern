@@ -3,13 +3,12 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'frames.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// What the camera of a fight leaves out before the player.

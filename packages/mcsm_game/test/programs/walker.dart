@@ -174,6 +174,7 @@ final class Walker extends Game {
         ..fade(0.5);
       return const [];
     },
+    'About': (v) => [folders.own, episode, v.agent(0)!.scene],
     'Seed': (v) => [seed.toDouble()],
     'Throw': (v) => throw StateError('the walker throws'),
     'ThrowInFrames': (v) {

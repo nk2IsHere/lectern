@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:lectern_mod/game.dart';
 
-import 'combat_state.dart';
+import 'combat_part.dart';
 import 'options.dart';
 
 /// The global of the game's Lua with the functions of [scriptFunctions].
@@ -11,7 +11,7 @@ const combatTable = 'FreeCombat';
 
 // alloc-setup: once per Lua state
 /// The functions of [m] by their names in [combatTable].
-Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
+Map<String, ScriptFunction> scriptFunctions(CombatPart m) => {
   'Begin': (v) {
     final a = v.agent(0);
     return [

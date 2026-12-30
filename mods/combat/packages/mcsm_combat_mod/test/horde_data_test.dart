@@ -10,7 +10,6 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'enemies.dart';
 import 'game_side.dart';
 import 'horde.dart';
@@ -110,11 +109,7 @@ void main() {
       most = math.max(most, alive.length);
       if (a.clock > from + 1) {
         for (final n in const ['Petra', 'Axel', 'Olivia']) {
-          expect(
-            isShown(a, a.handle(a.scenes.findAgent(n)!)),
-            isFalse,
-            reason: n,
-          );
+          expect(isShown(a, a.scenes.findAgent(n)!), isFalse, reason: n);
         }
       }
       // Nobody stands in another one, but for those whom a hit throws.
@@ -265,7 +260,7 @@ void main() {
     final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
     final before = f.stage.dead;
     List<GameAgent> made(String kind) => [
-      for (final g in f.player.scene.agents)
+      for (final g in f.player.live.scene.agents)
         if (RegExp('^freeCombat_[0-9]+$kind').hasMatch(g.name)) g,
     ];
     double value(GameAgent g, String key) =>
@@ -331,7 +326,7 @@ void main() {
       pushed = math.max(pushed, f.impact.awayX.abs() + f.impact.awayZ.abs());
       for (final p in earth) {
         // The small ones fly past the camera.
-        if (isShown(a, a.handle(p)) && value(p, 'Render Global Scale') > 0.15) {
+        if (isShown(a, p) && value(p, 'Render Global Scale') > 0.15) {
           high = math.max(high, p.world.$1.y - f.y);
         }
       }
@@ -353,8 +348,7 @@ void main() {
     expect(high, inInclusiveRange(1, 3));
     final lies = [
       for (final p in earth)
-        if (isShown(a, a.handle(p)) && value(p, 'Render Global Scale') > 0.15)
-          p,
+        if (isShown(a, p) && value(p, 'Render Global Scale') > 0.15) p,
     ];
     expect(lies, hasLength(14));
     for (final p in lies) {
@@ -363,7 +357,7 @@ void main() {
     for (var i = 0; i < 200; i++) {
       a.tick(1 / 60);
     }
-    expect(earth.where((p) => isShown(a, a.handle(p))), isEmpty);
+    expect(earth.where((p) => isShown(a, p)), isEmpty);
     expect(f.foes.where((o) => o.alive && o.fuse != null), isEmpty);
     expect(isShown(a, bomb.agent), isFalse);
     expect(plays(a, 'creeperflashingwhite'), isFalse);

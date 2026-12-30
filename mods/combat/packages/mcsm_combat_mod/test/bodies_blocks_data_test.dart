@@ -7,7 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// Bodies beside the blocks of the player. Nobody is pushed off a block or away

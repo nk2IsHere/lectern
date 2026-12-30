@@ -1,7 +1,8 @@
 // The requests of a mod in the middle of its call.
 import 'package:lectern_mod/host.dart';
 import 'package:mcsm_chore/mcsm_chore.dart' as chore;
-import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show SliceOverlays, gameDeclarations;
 import 'package:mcsm_space/mcsm_space.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
@@ -18,7 +19,8 @@ import 'script_values.dart';
 const _groups = ['AG_Root', 'AG_BodyLower', 'AG_BodyUpper'];
 
 final class HostRequests {
-  HostRequests(this.session, this.rows, this.orders);
+  HostRequests(this.session, this.rows, this.orders, this.folders);
+  final ModFolders folders;
   final GameSession session;
   final HostRows rows;
   final HostOrders orders;
@@ -39,6 +41,7 @@ final class HostRequests {
       GameRequest.readBones => _readBones(),
       GameRequest.readShown => _readShown(),
       GameRequest.readAgents => _readAgents(),
+      GameRequest.about => _about(),
       GameRequest.seed => session.time(),
       GameRequest.agent => _agent(take.text()),
       GameRequest.agentsOf => _agentsOf(take.integer()),
@@ -64,6 +67,7 @@ final class HostRequests {
       GameRequest.takeSpace => _takeSpace(take.integer()),
       GameRequest.callFunction => _callFunction(take.integer()),
       GameRequest.picture => _picture(take.integer()),
+      GameRequest.sceneOf => _sceneOf(take.integer()),
       GameRequest.meshBox => _meshBox(take.text()),
       GameRequest.lineClip => _lineClip(take.integer()),
       GameRequest.clipPose => _clipPose(),
@@ -71,6 +75,16 @@ final class HostRequests {
     };
     give.end();
     return answer;
+  }
+
+  // alloc-cold: once per part
+  int _about() {
+    rows.memory.give
+      ..text(folders.own)
+      ..text(folders.data)
+      ..text(folders.cache)
+      ..texts(SliceOverlays.of(session.slice.root).stackNames);
+    return 0;
   }
 
   // alloc-cold: a block that is too small
@@ -472,6 +486,12 @@ final class HostRequests {
     if (line == null) return 0;
     rows.memory.give.text(line.clip);
     return 1;
+  }
+
+  // alloc-cold: some times in a fight
+  int _sceneOf(int id) {
+    rows.memory.give.text(rows.agents[id].scene.name);
+    return 0;
   }
 
   // alloc-cold: some times in a fight

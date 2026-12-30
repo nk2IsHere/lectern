@@ -7,7 +7,6 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'game_side.dart';
 import 'places.dart';
 import 'street.dart';
@@ -50,7 +49,7 @@ void main() {
     }
     expect(o.health, 1);
     final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
-    expect(isShown(g, g.handle(hat)), isTrue);
+    expect(isShown(g, hat), isTrue);
     expect(hat.world.$1.y - o.y, inInclusiveRange(0.7, 1.0));
     // It leaps within some seconds and hits one who only stands there.
     var had = 0.0, high = 0.0;
@@ -71,7 +70,7 @@ void main() {
       frame(g);
     }
     expect(o.alive, isFalse);
-    expect(isShown(g, g.handle(hat)), isFalse);
+    expect(isShown(g, hat), isFalse);
     expect(errors, isEmpty);
   }, skip: noPlace(town));
 }

@@ -1,29 +1,438 @@
-// The mod's part of the game. Lectern runs its step in each frame.
+// The combat mod's part of the game. It has the fight that runs, its functions
+// for the scripts and what a fight tells them.
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:lectern_mod/game.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
-import 'combat_state.dart';
+import 'attack.dart';
+import 'bomb.dart' show BombValues;
+import 'fight.dart';
+import 'foe.dart';
+import 'hud.dart';
+import 'options.dart';
+import 'place.dart';
 import 'script_table.dart';
+import 'values.dart';
+import 'waves.dart' show Waves;
 
-/// The part of the mod in one game.
-final class CombatPart extends Game {
-  CombatPart(this._state) {
-    state = _state;
-  }
-  final CombatState _state;
+/// The mod's id, the name of its folder.
+const combatMod = 'combat';
 
+/// The mod in one game.
+base class CombatPart extends Game implements FightTells {
   @override
   String get functionTable => combatTable;
 
   @override
-  late final Map<String, ScriptFunction> functions = scriptFunctions(_state);
+  Map<String, ScriptFunction> get functions => scriptFunctions(this);
+
+  // alloc-cold: once per Lua state
+  /// A new Lua state starts without a fight.
+  @override
+  void scriptsStarted() {
+    end();
+    onHit = onAttack = onReach = onMore = onClear = onOpen = onBurst = null;
+  }
+
+  /// The places with a fight of the mod in this episode.
+  late final places = _readPlaces();
+
+  /// The fight that runs, or null.
+  Fight? fight;
+
+  /// The functions of the mod's Lua that give a hit, an attack and the blow of
+  /// an enemy to the game.
+  ScriptCallback? onHit, onAttack, onReach;
+
+  /// Those that bring another enemy, that go on with the story and that show an
+  /// enemy that stands open.
+  ScriptCallback? onMore, onClear, onOpen, onBurst;
+
+  // alloc-cold: once per fight
+  /// Begins the fight of [player] with the player's [options], for which the game
+  /// has the chore [rail] and with [starts] a start on it. False in a place that
+  /// the mod does not know.
+  bool begin(
+    Agent player,
+    FightOptions options, {
+    String rail = '',
+    bool starts = true,
+  }) {
+    if (fight != null) return true;
+    final values = placeOf(player, rail);
+    if (values == null) return false;
+    final view = agent(values.cameraAgent);
+    if (view == null) return false;
+    _options = options;
+    final lost = values.names.lost;
+    player
+      ..watch()
+      ..read();
+    view
+      ..watch()
+      ..read();
+    _name = switch (lost == null ? null : player.value(lost)) {
+      final String n when n.isNotEmpty => n,
+      _ => values.place.lost,
+    };
+    final atStart = _toStart(player, values.place, starts);
+    _seed = seed;
+    final f = fight = _new(values, player, view)..starts = atStart;
+    player.keepPlace(true);
+    f.begin(_firstLook(player..read()));
+    return true;
+  }
+
+  // alloc-cold: once per fight
+  /// Puts [player] to the start of the [place]. False for a fight that goes on
+  /// after a scene in its middle, where that scene left the player. The game
+  /// [starts] it with a time of its line, else it goes on.
+  bool _toStart(Agent player, PlaceValues place, bool starts) {
+    if (!place.hasStart) return true;
+    final [x, y, z, look] = place.start;
+    if (!starts && place.goesOn) {
+      if (place.limits.near(player.x, player.z) case (final nx, final nz)) {
+        final p = Float64List(7);
+        player
+          ..worldInto(p)
+          ..place(nx, p[1], nz, p[3], p[4], p[5], p[6]);
+        return false;
+      }
+    }
+    final half = look * math.pi / 360;
+    player.place(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    return true;
+  }
+
+  // alloc-cold: once per fight
+  /// The values of the place in which [player] is. A scene with several fights
+  /// has them by the chore [rail] of the game.
+  FightValues? placeOf(Agent player, [String rail = '']) {
+    final file = player.scene.toLowerCase(), dot = file.lastIndexOf('.');
+    final scene = dot < 0 ? file : file.substring(0, dot);
+    final own = rail.toLowerCase();
+    bool fits(FightValues p) {
+      final chore = p.place.stage.chore.toLowerCase();
+      return p.scene == scene && (own.isEmpty || chore.isEmpty || chore == own);
+    }
+
+    return places.where(fits).lastOrNull;
+  }
+
+  /// The kind of the enemy [a] in the game, or null.
+  String? kindOf(Agent a) {
+    final name = fight!.values.names.kind;
+    return switch (name == null ? null : a.value(name)) {
+      final String kind => kind,
+      _ => null,
+    };
+  }
+
+  /// The player's options and the name of the fight that runs.
+  FightOptions _options = const FightOptions();
+  String _name = '';
+  int _seed = 0;
+
+  Fight _new(FightValues values, Agent player, Agent view) => Fight(
+    this,
+    values,
+    player,
+    view,
+    this,
+    seed: _seed,
+    options: _options,
+    name: _name,
+  );
+
+  /// The way that [player] faces as a fight begins.
+  double _firstLook(Agent player) {
+    final at = Float64List(7), one = Float32List(1);
+    player.worldInto(at);
+    double round(double v) {
+      one[0] = v;
+      return one[0];
+    }
+
+    // In the single precision of the game.
+    final x = at[3], y = at[4], z = at[5], w = at[6];
+    final u = round(2 * round(y)), v = round(-2 * round(x));
+    return libm.atan2(
+      round(round(w * u) - round(z * v)),
+      round(1 + round(round(x * v) - round(y * u))),
+    );
+  }
+
+  // alloc-cold: once per fight
+  void end() {
+    final f = fight;
+    if (f == null) return;
+    f.end();
+    fight = null;
+    _hears(1);
+    f.player.keepPlace(false);
+  }
+
+  // alloc-cold: once per hit
+  @override
+  void hit(FoeHit hit) {
+    final f = onHit, now = fight;
+    if (f == null || now == null) return;
+    f.call([
+      hit.foe.agent,
+      hit.harm,
+      hit.swing + 1.0,
+      hit.stops,
+      // Whether the mod has sounds in the place of the game's.
+      now.values.impact.hit.isNotEmpty,
+    ]);
+    now.impact.hit(hit, last: hit.foe.hasNoHealth);
+  }
+
+  // alloc-cold: once per attack
+  @override
+  void attacks(Foe foe) {
+    // It is as loud as the enemy is near.
+    final k = foe.values;
+    sound(k.sound, math.max(0.25, 1 - foe.fromPlayer / 24));
+    if (k.chore.isEmpty) return _tell(onAttack, foe);
+    final c = play(k.chore, priority: 300, roles: _roles(foe));
+    foe.attackBegan(c, fight!.eyes);
+    if (c != null) fight?.playOnUpperOf(c, foe);
+  }
+
+  // alloc-cold: once per attack and feint
+  /// Who plays which part in the chore of an attack of [foe]. An archer has the
+  /// name of the game's one there, and its arrow is the fight's.
+  Map<String, String> _roles(Foe foe) {
+    final name = foe.agent.name, a = foe.archer;
+    if (a == null) return {'default': name};
+    return {
+      'default': name,
+      foe.values.role: name,
+      a.values.plays: a.bow ?? '__skip',
+      'obj_arrowA': '__skip',
+    };
+  }
+
+  // alloc-cold: once per feint
+  @override
+  void feints(Foe foe) {
+    final k = foe.values.pretend;
+    final c = play(k.chore, priority: 290, roles: _roles(foe))?..volume = 0;
+    foe.pretence.plays(c);
+    if (c != null) fight?.playOnUpperOf(c, foe);
+  }
+
+  // alloc-cold: once per sound
+  @override
+  void sound(String event, double volume) {
+    if (event.isNotEmpty) super.sound(event, volume);
+  }
+
+  // alloc-cold: once per blow
+  @override
+  void reached(Foe foe) => _tell(onReach, foe);
+
+  /// What the player did in the fights so far that comes with a hint.
+  final _known = <String>{};
 
   @override
-  void scriptsStarted() => _state.scriptsStarted();
+  bool isNew(String what) => _known.add(what);
+
+  // alloc-cold: once per parry and dodge
+  @override
+  void opened(Foe foe) {
+    final name = foe.values.stumble;
+    if (name.isEmpty) return _tell(onOpen, foe);
+    final c = play(name, priority: 300, roles: {'default': foe.agent.name});
+    if (c == null) return;
+    // As long as it is open. The parry has the sounds.
+    c
+      ..speed = math.min(1, c.length / foe.opened)
+      ..volume = 0;
+    c.onPart(foe.agent, BodyPart.upperAndLegs);
+  }
+
+  // alloc-cold: once per enemy
+  @override
+  void comes(String kind, double x, double y, double z, {double health = 0}) {
+    final f = onMore, like = fight?.values.foes[kind]?.like ?? '';
+    if (f == null) return;
+    // A kind of the mod's own is made of one of the game's.
+    final own = kind.startsWith(Waves.own);
+    f.call([
+      if (own) kind.substring(1) else if (like.isEmpty) kind else like,
+      x,
+      y,
+      z,
+      health,
+      if (own) Waves.own else if (like.isEmpty) '' else kind,
+    ]);
+  }
+
+  // alloc-cold: once per armour
+  @override
+  void breaks(Foe foe) {
+    final f = fight, a = foe.armour;
+    if (f == null || a == null || !a.isWhole) return;
+    a.breaks(foe.agent);
+    f.impact.says(a.values.breaks, 1);
+    f.blasts.shatter(a.values, foe.x, foe.y, foe.z);
+  }
+
+  // alloc-cold: once per fuse
+  @override
+  void lights(Foe foe) {
+    final c = play(
+      foe.values.bomb.flash,
+      priority: 200,
+      roles: {'default': foe.agent.name},
+    );
+    foe.fuse!.plays(c?..volume = 0);
+  }
+
+  // alloc-cold: once per blast
+  @override
+  void bursts(Foe foe) {
+    explodes(foe.values.bomb, foe.x, foe.y, foe.z);
+    _tell(onBurst, foe);
+  }
+
+  // alloc-cold: once per blast
+  @override
+  void explodes(BombValues bomb, double x, double y, double z) {
+    final at = agent(bomb.at);
+    at?.place(x, y + 0.8, z, 0, 0, 0, 1);
+    if (bomb.effect.isNotEmpty) play(bomb.effect, priority: 0);
+  }
+
+  // alloc-cold: once per enemy and blast
+  @override
+  void blasted(Foe foe, double harm) {
+    onHit?.call([foe.agent, harm, 1.0, true, true, true]);
+  }
+
+  // alloc-cold: once per hit of a friend
+  @override
+  bool strikes(Foe foe, double harm, {required bool stops}) {
+    final f = onHit;
+    if (f == null) return false;
+    f.call([foe.agent, harm, 1.0, stops, true]);
+    return foe.hasNoHealth;
+  }
+
+  // alloc-cold: once per fight
+  @override
+  void cleared() => onClear?.call();
+
+  void _tell(ScriptCallback? f, Foe foe) => f?.call([foe.agent]);
+
+  // alloc-cold: once per part
+  List<FightValues> _readPlaces() {
+    final out = <FightValues>[], notes = <String>[];
+    FightFile? read(String name) {
+      final f = File('${folders.own}/$name');
+      return f.existsSync() ? (name: name, text: f.readAsStringSync()) : null;
+    }
+
+    final rules = [
+      ?read('fights/rules.yml'),
+      // Those of the season, in the season's own folder.
+      for (final n in episode) ?read('$n/fights/rules.yml'),
+    ];
+    for (final n in episode) {
+      final f = read('fights/$n.yml');
+      if (f != null) out.addAll(FightValues.read(rules, f, notes));
+    }
+    for (final n in notes) {
+      log('ScriptError: Free Combat: fights: $n');
+    }
+    return out;
+  }
 
   @override
-  void frame() => _state.steps();
+  void frame() {
+    final f = fight;
+    if (f == null) return;
+    if (!f.player.exists || !f.view.exists) {
+      fight = null;
+      _hears(1);
+      movesCamera(false);
+      holdPointer(false);
+      return;
+    }
+    f.step();
+    _hears(f.thrown.loudness);
+  }
+
+  /// The share of all sounds that the player hears.
+  double _loudness = 1;
+  void _hears(double share) {
+    if (share == _loudness) return;
+    _loudness = share;
+    loudness = share;
+  }
+
+  final _hud = FightHud();
 
   @override
-  void shown() => _state.shows();
+  void shown() {
+    final f = fight;
+    // The menu of a paused game has the screen alone.
+    f != null && f.player.exists && f.player.sceneSpeed > 0
+        ? _hud.show(f, clock)
+        : _hud.hide(clock);
+    if (_hud.model.takeDelta() case final changes?) screen(changes);
+  }
+
+  // alloc-cold: a save
+  @override
+  void save(SnapWriter to) {
+    final f = fight;
+    to
+      ..ref(onHit)
+      ..ref(onAttack)
+      ..ref(onReach)
+      ..ref(onMore)
+      ..ref(onClear)
+      ..ref(onOpen)
+      ..ref(onBurst)
+      ..strs([..._known])
+      ..f64(_loudness)
+      ..boolean(f != null);
+    if (f == null) return;
+    to
+      ..str(_name)
+      ..int_(_seed)
+      ..uint(places.indexOf(f.values))
+      ..ref(f.player)
+      ..ref(f.view);
+    _options.snapWrite(to);
+    f.snapWrite(to);
+  }
+
+  // alloc-cold: a restore
+  @override
+  void restore(SnapReader from) {
+    onHit = from.ref<ScriptCallback?>();
+    onAttack = from.ref<ScriptCallback?>();
+    onReach = from.ref<ScriptCallback?>();
+    onMore = from.ref<ScriptCallback?>();
+    onClear = from.ref<ScriptCallback?>();
+    onOpen = from.ref<ScriptCallback?>();
+    onBurst = from.ref<ScriptCallback?>();
+    _known.addAll(from.strs());
+    _loudness = from.f64();
+    if (!from.boolean()) return;
+    _name = from.str();
+    _seed = from.int_();
+    final v = places[from.uint()];
+    final player = from.ref<Agent>(), view = from.ref<Agent>();
+    _options = FightOptions.snapMake(from);
+    fight = _new(v, player, view)..snapRead(from);
+  }
 }

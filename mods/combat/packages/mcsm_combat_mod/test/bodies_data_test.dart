@@ -8,7 +8,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'boxes.dart';
-import 'calls.dart';
+import 'game_side.dart';
 import 'places.dart';
 import 'street.dart' show fightOf, registerStreet;
 

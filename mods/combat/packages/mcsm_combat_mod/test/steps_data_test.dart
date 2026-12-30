@@ -8,6 +8,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'steps.dart';
 import 'street.dart' show mods;
 import 'values.dart';
@@ -15,7 +16,7 @@ import 'values.dart';
 /// The feet of the player and of each kind of enemy on the ground, by the clips
 /// of the game.
 void main() {
-  setUpAll(registerCombatMod);
+  setUpAll(registerCombat);
 
   for (final (season, episode, agent, kind) in const [
     ('s1', 'ep105', 'Zombie01', 'ZombieSpawn'),

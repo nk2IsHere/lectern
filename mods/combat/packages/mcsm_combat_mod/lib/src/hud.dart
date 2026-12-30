@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:lectern_mod/game.dart' show Agent, Game;
-import 'package:mcsm_space/mcsm_space.dart' show SpaceBlocks;
+import 'package:lectern_mod/space.dart' show SpaceBlocks;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_ui/prismarine_ui.dart';

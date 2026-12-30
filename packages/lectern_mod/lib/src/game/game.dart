@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
-import 'package:prismarine_programs/program.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import '../mod_folders.dart';
+import '../mod_part.dart';
 import '../space/scene_space.dart';
 import '../walk/walk_triangles.dart';
 import 'block.dart';
@@ -72,7 +73,7 @@ final class GameInput {
 /// returns and before it serves a request that reads the scene or starts a
 /// script. A request is a call that returns something of the game, about a
 /// microsecond each. The other values are read from shared memory.
-abstract class Game extends ProgramPart {
+abstract class Game extends ModPart {
   late final GameLink _link = GameLink._(ask);
 
   /// The input of this frame.
@@ -115,6 +116,23 @@ abstract class Game extends ProgramPart {
 
   // The requests.
 
+  // alloc-cold: once per part
+  late final (ModFolders, List<String>) _about = () {
+    _link._send(GameRequest.about);
+    final take = _link._take;
+    return (
+      ModFolders(own: take.text(), data: take.text(), cache: take.text()),
+      take.texts(),
+    );
+  }();
+
+  /// The folders of the mod.
+  ModFolders get folders => _about.$1;
+
+  /// The names of the folders of the game that the episode has, such as `ep105`
+  /// and `s1`. The files of an earlier one come before those of a later one.
+  List<String> get episode => _about.$2;
+
   int get seed => _link._send(GameRequest.seed);
 
   // alloc-cold: some times in a fight
@@ -125,18 +143,6 @@ abstract class Game extends ProgramPart {
       ..text(name);
     return _link._request(GameRequest.agent) == 0 ? null : _link._readAgent();
   }
-
-  // alloc-cold: the first use of an agent
-  /// The agent [id] with its [name], for a mod in Lectern's own isolate that
-  /// also has the game's objects.
-  Agent agentOf(int id, String name) => _link._agent(id, name);
-
-  // alloc-cold: as above
-  /// The same for a function of the scripts, and the row and its use of what
-  /// plays.
-  ScriptCallback callbackOf(int id) => ScriptCallback._(_link, id);
-  // alloc-cold: as above
-  (int, int) rowOf(Playing p) => (p._id, p._use);
 
   // alloc-cold: once per fight
   /// The agents in the scene of [like].
@@ -428,14 +434,14 @@ abstract class Game extends ProgramPart {
   // The calls of Lectern.
 
   @override
-  void step() {
+  void runStep() {
     _link._refresh();
     frame();
   }
 
   // alloc-cold: all calls but the one of [shown] come some times in a fight
   @override
-  int call(int number) {
+  int runCall(int number) {
     if (number == bindCall) {
       _link._bind(input.ints[0]);
       _link._refresh();
@@ -474,38 +480,28 @@ abstract class Game extends ProgramPart {
         restore(from);
         from.finish();
       default:
-        return super.call(number);
+        return super.runCall(number);
     }
     return 0;
   }
 
   /// The references that a save can hold.
-  late final SnapRegistry _snaps = _codecs(SnapRegistry(), '', () => _link);
-
-  // alloc-cold: once per app
-  /// Adds these references to the registry of a game whose state holds the
-  /// objects of a mod in Lectern's own isolate, the mod that [now] returns.
-  static void addTo(SnapRegistry reg, String prefix, Game Function() now) =>
-      _codecs(reg, prefix, () => now()._link);
+  late final SnapRegistry _snaps = _codecs(SnapRegistry(), () => _link);
 
   // alloc-cold: once per part
-  static SnapRegistry _codecs(
-    SnapRegistry reg,
-    String prefix,
-    GameLink Function() link,
-  ) => reg
+  static SnapRegistry _codecs(SnapRegistry reg, GameLink Function() link) => reg
     ..codec<Agent>(
-      '${prefix}agent',
+      'agent',
       writeNew: (w, a) => w.uint(a.id),
       make: (r) => link()._known(r.uint())!,
     )
     ..codec<Chore>(
-      '${prefix}chore',
+      'chore',
       writeNew: _writePlaying,
       make: (r) => Chore._(link(), r.uint(), r.uint()),
     )
     ..codec<Clip>(
-      '${prefix}clip',
+      'clip',
       writeNew: (w, c) {
         _writePlaying(w, c);
         w.boolean(c.isFound);
@@ -513,7 +509,7 @@ abstract class Game extends ProgramPart {
       make: (r) => Clip._(link(), r.uint(), r.uint(), isFound: r.boolean()),
     )
     ..codec<JointTurn>(
-      '${prefix}turn',
+      'turn',
       writeNew: (w, t) {
         _writePlaying(w, t);
         w.uint(t._turn);
@@ -521,7 +517,7 @@ abstract class Game extends ProgramPart {
       make: (r) => JointTurn._(link(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<JointPose>(
-      '${prefix}pose',
+      'pose',
       writeNew: (w, p) {
         _writePlaying(w, p);
         w
@@ -531,7 +527,7 @@ abstract class Game extends ProgramPart {
       make: (r) => JointPose._(link(), r.uint(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<Watched>(
-      '${prefix}watched',
+      'watched',
       writeNew: (w, v) => w
         ..uint(v._row)
         ..uint(v.agent.id)
@@ -544,7 +540,7 @@ abstract class Game extends ProgramPart {
       ),
     )
     ..codec<ScriptCallback>(
-      '${prefix}callback',
+      'callback',
       writeNew: (w, c) => w.uint(c.id),
       make: (r) => ScriptCallback._(link(), r.uint()),
     );

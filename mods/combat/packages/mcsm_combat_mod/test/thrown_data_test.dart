@@ -7,7 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// What the blast of a creeper does to Jesse, before the fortress of Ep105.
@@ -89,10 +89,7 @@ void main() {
       final y = f.player.world.$1.y - f.y + m.storage[13];
       low = math.min(low, y);
       high = math.max(high, y);
-      quiet = math.min(
-        quiet,
-        (g.extensions.stateOf(combatMod)! as CombatState).loudness,
-      );
+      quiet = math.min(quiet, stateOf(g)!.loudness);
       final cam = f.view.world.$2.rotate(const Vec(0, 0, 1));
       shook = math.max(shook, wrapAngle(math.atan2(cam.x, cam.z) - yaw).abs());
     }

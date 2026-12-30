@@ -169,6 +169,7 @@ enum GameRequest {
 
   /// Carries out the orders and fills the facts again.
   refresh,
+  about,
   seed,
   agent,
   agentsOf,
@@ -197,6 +198,7 @@ enum GameRequest {
   takeSpace,
   callFunction,
   picture,
+  sceneOf,
   meshBox,
   lineClip,
   clipPose,

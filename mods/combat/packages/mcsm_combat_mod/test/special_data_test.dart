@@ -7,7 +7,6 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'game_side.dart';
 import 'horde.dart';
 
@@ -123,8 +122,8 @@ void main() {
     expect(isShown(g, suit) || isShown(g, helmet), isFalse);
     expect(meshShown(g, o.agent.live, 'skM1_zombie_torso'), isTrue);
     final shards = [
-      for (final p in f.player.scene.agents)
-        if (p.name.contains('shard') && isShown(g, g.handle(p))) p,
+      for (final p in f.player.live.scene.agents)
+        if (p.name.contains('shard') && isShown(g, p)) p,
     ];
     expect(shards, hasLength(10));
     swing();
@@ -143,7 +142,7 @@ void main() {
     expect(scale(o.agent.live), closeTo(0.56, 1e-6));
     // It has a pumpkin on its head.
     final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
-    expect(isShown(g, g.handle(hat)), isTrue);
+    expect(isShown(g, hat), isTrue);
     final at = hat.world.$1;
     expect(at.y - o.y, inInclusiveRange(0.7, 1.0));
     expect(

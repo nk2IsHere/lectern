@@ -3,10 +3,10 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// The arrows of a fight in the street of Ep202.

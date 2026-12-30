@@ -12,7 +12,6 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'enemies.dart';
 import 'game_side.dart';
 
@@ -24,7 +23,7 @@ void main() {
 
   setUpAll(() {
     registerUiMod();
-    registerCombatMod();
+    registerCombat();
     final dir = Directory.systemTemp.createTempSync('combat');
     File('${dir.path}/${PlayerMods.stateFile}').writeAsStringSync(
       jsonEncode({
@@ -73,11 +72,9 @@ void main() {
     return g;
   }
 
-  Fight? fightOf(GameSession g) =>
-      (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+  Fight? fightOf(GameSession g) => partOf(g)?.fight;
 
-  List<FightValues> fightsOf(GameSession g) =>
-      (g.extensions.stateOf(combatMod)! as CombatState).places;
+  List<FightValues> fightsOf(GameSession g) => partOf(g)!.places;
 
   bool plays(GameSession g, String chore) => g.runtime.engine.playing.any(
     (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),
@@ -210,7 +207,7 @@ void main() {
     GameAgent pig() => g.scenes.findAgent('Reuben')!;
     final first = fightOf(g)!.beside.single;
     expect((first.x, first.z), (207.9, 5.9));
-    expect(isShown(g, g.handle(pig())), isTrue);
+    expect(isShown(g, pig()), isTrue);
     // The scene of the first hit has him at its own place.
     until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
     for (var i = 0; i < 60; i++) {
@@ -225,7 +222,7 @@ void main() {
       g.tick(1 / 60);
     }
     expect((b.x, b.z), (207.9, 5.9));
-    expect(isShown(g, g.handle(pig())), isTrue);
+    expect(isShown(g, pig()), isTrue);
     double off(Foe o) {
       final q = pig().world.$2.rotate(const Vec(0, 0, 1));
       final to = math.atan2(o.x - b.x, o.z - b.z);
@@ -253,8 +250,7 @@ void main() {
       expect((d.x, d.z, d.body.yaw), (b.x, b.z, b.body.yaw));
       most = math.max(most, b.near);
       expect(
-        isShown(g, g.handle(pig())) &&
-            isShown(c, g.handle(c.scenes.findAgent('Reuben')!)),
+        isShown(g, pig()) && isShown(c, c.scenes.findAgent('Reuben')!),
         isTrue,
       );
     }

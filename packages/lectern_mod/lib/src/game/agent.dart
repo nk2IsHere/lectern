@@ -48,6 +48,9 @@ final class Agent {
   Float64List get _facts => _link._agents.floats;
   int get _flags => _link._agents.ints[_row + agentFlags];
 
+  /// Whether it is an agent of [game], for a test with several of them.
+  bool isOf(Game game) => identical(_link, game._link);
+
   /// Whether the game still has it.
   bool get exists => _flags & agentExists != 0;
 
@@ -153,6 +156,16 @@ final class Agent {
       for (var i = 0; i < count; i++)
         Joint._(take.text(), take.integer(), take.numbers()),
     ];
+  }
+
+  // alloc-cold: some times in a fight
+  /// The file of its scene, such as `adv_beaconTown.scene`.
+  String get scene {
+    _link._give
+      ..begin()
+      ..integer(id);
+    _link._request(GameRequest.sceneOf);
+    return _link._take.text();
   }
 
   // alloc-cold: some times in a fight

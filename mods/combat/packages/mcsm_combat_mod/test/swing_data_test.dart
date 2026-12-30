@@ -7,7 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
+import 'game_side.dart';
 import 'street.dart';
 
 /// Where a swing of the player goes, in the street of Ep202.

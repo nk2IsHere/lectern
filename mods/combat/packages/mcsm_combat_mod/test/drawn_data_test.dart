@@ -11,7 +11,6 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
-import 'calls.dart';
 import 'frames.dart';
 import 'game_side.dart';
 import 'places.dart';
@@ -86,7 +85,7 @@ void main() {
       r'^freeCombat_\d+[a-z]|^freeCombat_suit|_hat$|_thing\d$',
     );
     final things = [
-      for (final a in f.player.scene.agents)
+      for (final a in f.player.live.scene.agents)
         if (a.alive && own.hasMatch(a.name) && hasMesh(a)) a,
     ];
     for (final n in has) {
@@ -95,7 +94,7 @@ void main() {
     // All of them stand before the camera, each in a place of its own.
     final to = f.follow.yaw, sn = math.sin(to), cs = math.cos(to);
     for (final (i, a) in things.indexed) {
-      show(g, g.handle(a), true);
+      show(g, a, true);
       if (a.parent != null) continue;
       final side = i % 15 - 7.0, up = 0.6 * (i ~/ 15);
       a.placeWorld(

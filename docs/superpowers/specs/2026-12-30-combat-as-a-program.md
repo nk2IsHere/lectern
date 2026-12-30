@@ -1,6 +1,6 @@
 # Free Combat as a program
 
-Status: plan (2026-12-30), steps 1 to 3 are done. It is step 4 of the
+Status: steps 1 to 6 are done (2026-12-31). It is step 4 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at 2c692511e of the branch `combat`.
 
 ## Result
@@ -126,6 +126,18 @@ Every step ends with a mod that works and with the same fingerprints of the reco
 | 6 | The mod runs as a part that Lectern makes directly in its own isolate, with the tests on it | **Closed** until its recordings are equal |
 | 7 | The mod runs as a file, compiled alone. Both forms are there. Measured on Linux in the horde at 3840 × 2160 against the limit of 0.2 ms | Open, in the new form |
 | 8 | The built-in form leaves Lectern when a release has the engine with patch 0057 | Open |
+
+Steps 4 to 6 as they went:
+
+- The scripts came before the cells, since a mod can ask for something in a call of Lectern alone. Steps 5 and 6 were
+  one, as only the start of the mod still knew the session after step 4.
+- The interface got what the fight needed: the box of a mesh, the pose of a clip, the clip of a line, the place of a
+  bone in the skeleton, the folders of the mod and of the episode, the scene of an agent, a light that joins those of a
+  scene, a chore that begins anew, the word that the mod moves the camera and a pointer that is free in a menu.
+- An agent that another one holds, such as an enemy of Ep105, gets a place that the game rounds. The mod reads the
+  places back before it parts the bodies (`readAgents`).
+- The recordings are equal in every frame, also with a snapshot after a third. The tick of the horde takes 2.59 ms and
+  took 2.51 ms. A frame makes 6 KB more garbage.
 
 From step 5 to the end of step 6 nobody else changes the mod's Dart code. Branches with new fights are merged before
 step 5 or written again in the new form after step 6. The `.yml` files are free in every step. The files of a group in
