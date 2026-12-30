@@ -218,14 +218,14 @@ bow:
   push: 0.8
   shoots: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Arrows/sfx_JesseBow_Shoot
 
-# The blocks with which Jesse builds, `count` of them in a fight and `most` at once. A press puts one `ahead` metres before
-# Jesse, or with a look down where the middle of the frame shows a place within `reach`. The held key puts one every so many seconds: a wall
-# across the look, `high` blocks high and `wide` blocks to each side of the middle. In a jump the block comes under the
-# feet, for which a press waits for the time `early`. A new block has its size after the time `pops`. A place without a
-# `mesh` has none. Enemies to whom no way leads break the blocks, at most `breakers` at once and each with `rest` seconds
-# between two blows. A block `holds` so many blows, and after each one it shows the next of the `stages` of the cracks. What
-# stands on a broken one comes down. A creeper that goes off leaves some more (`gains`), and so does a beaten enemy with
-# an armour.
+# The blocks with which Jesse builds, `count` of them in a fight and `most` at once. A press puts one `ahead` metres
+# before Jesse, or with a look down where the middle of the frame shows a place within `reach`. The held key puts one
+# every so many seconds: a wall across the look, `high` blocks high and `wide` blocks to each side of the middle. In a
+# jump the block comes under the feet, for which a press waits for the time `early`. A new block has its size after the
+# time `pops`. A place without a `mesh` has none. Enemies to whom no way leads break the blocks, at most `breakers` at
+# once and each with `rest` seconds between two blows. A block `holds` so many blows, and after each one it shows the
+# next of the `stages` of the `cracks`, rows of their texture. What stands on a broken one comes down. A creeper that
+# goes off leaves some more (`gains`), and so does a beaten enemy with an armour.
 blocks:
   mesh: obj_blockCobblestoneA201.d3dmesh
   icon: ui_icon_cobblestone
@@ -242,8 +242,7 @@ blocks:
   holds: 4
   breakers: 3
   rest: 0.9
-  crack: fx_blockBreak.d3dmesh
-  stages: [2, 5, 8]
+  cracks: {mesh: fx_blockBreak.d3dmesh, texture: fx_mcBlockBreak, stages: [2, 5, 8], of: 16}
   pieces: {count: 7, size: [0.1, 0.2], up: [1.5, 3.5], out: [0.3, 1.1], stay: 0.9}
   places: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
   struck: [{any: ["event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Dig/Revamp_DigStone"], volume: 0.7}]

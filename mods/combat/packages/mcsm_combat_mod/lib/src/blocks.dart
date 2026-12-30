@@ -20,9 +20,6 @@ import 'values.dart';
 final _size = symbolOfLua('Render Global Scale');
 final _colour = symbolOfLua('Render Diffuse Color');
 
-/// The way along the texture of the cracks, whose stages lie in 16 rows.
-final _stage = symbolOfLua('fx_mcBlockBreak - Move V');
-
 /// The values of building.
 final class BlockValues {
   BlockValues(ValueMap v)
@@ -37,12 +34,17 @@ final class BlockValues {
       early = v.number('early', 0.4),
       pops = v.number('pops', 0.14),
       holds = v.number('holds', 4),
-      crack = v.text('crack'),
-      stages = v.numbers('stages', const [2, 5, 8]),
       every = v.number('every', 0.2),
       breakers = v.number('breakers', 3).toInt(),
       rest = v.number('rest', 0.9),
       pieces = BlastValues(v.part('pieces')) {
+    final c = v.part('cracks'), rows = c.number('of', 16);
+    crack = c.text('mesh');
+    stage = symbolOfLua('${c.text('texture')} - Move V');
+    stages = [
+      for (final n in c.numbers('stages', const [2, 5, 8])) n / rows,
+    ];
+    c.check();
     final g = v.part('gains');
     byBlast = g.number('blast', 0).toInt();
     byArmour = g.number('armour', 0).toInt();
@@ -78,11 +80,14 @@ final class BlockValues {
   /// The seconds in which a new block comes to its size.
   final double pops;
 
-  /// The blows of an enemy that a block takes, the mesh of the cracks and the
-  /// stage of its texture after each blow but the last.
+  /// The blows of an enemy that a block takes.
   final double holds;
-  final String crack;
-  final List<double> stages;
+
+  /// The mesh of the cracks, the property that moves its texture, and how far it
+  /// is moved after each blow but the last.
+  late final String crack;
+  late final int stage;
+  late final List<double> stages;
 
   /// The most enemies who break blocks at once, and the least seconds between two
   /// blows of one of them.
@@ -461,7 +466,7 @@ final class Blocks {
     final a = b.crack;
     if (a == null) return;
     final n = math.min(b.hits.toInt(), values.stages.length) - 1;
-    setFloat(s, a, _stage, values.stages[n] / 16);
+    setFloat(s, a, values.stage, values.stages[n]);
     if (space case final g?) _stand(b, g);
   }
 
