@@ -15,6 +15,7 @@ import 'hunt.dart' show HuntValues;
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'names.dart';
+import 'others.dart' show OthersValues;
 import 'parry.dart';
 import 'place.dart';
 import 'pull.dart';
@@ -387,6 +388,7 @@ final class FightValues {
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
       space = SpaceValues(v.part('space')),
+      others = OthersValues(v.part('others')),
       sword = SwordValues(v.part('sword')),
       stamina = StaminaValues(v.part('stamina')),
       jump = JumpValues(v.part('jump')),
@@ -448,6 +450,7 @@ final class FightValues {
   final StepValues steps;
   final LookValues look;
   final SpaceValues space;
+  final OthersValues others;
   final SwordValues sword;
   final StaminaValues stamina;
   final JumpValues jump;

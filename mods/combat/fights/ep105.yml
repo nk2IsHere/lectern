@@ -17,8 +17,8 @@
   come: [[-7, 3], [-3, 2.5], [1, 2.5], [5, 2.5], [9, 3], [13, 4], [-8.5, 8], [-5.5, 30.5], [12.5, 18], [12, 35], [11, 44.5],
          [1.5, 44.5]]
   # The game ends the fight by this chore of 22 seconds. It waits until as many zombies are
-  # dead, by the setting.
-  goal: {dead: {easy: 26, normal: 56, hard: 76}, holds: env_jungleFortressNight_cs_fightHorde_1}
+  # dead, by the setting. With the friends on it waits until all of them are free and so many seconds longer (`after`).
+  goal: {dead: {easy: 26, normal: 56, hard: 76}, after: 12, holds: env_jungleFortressNight_cs_fightHorde_1}
   lost: cs_failFightHorde
   # The dialog of the fight. It gets a checkpoint, as the game has none for the two minutes before and after it.
   node: cs_fightSetup
@@ -85,3 +85,35 @@
           hurt:
             - any: ["event:/Common/Com NV's/Petra/NV_Petra_Pain_light", "event:/Common/Com NV's/Petra/NV_Petra_Pain_Oof",
                     "event:/Common/Com NV's/Petra/NV_Petra_Pain_medium"]
+      - agent: Olivia
+        way: bow
+        holds: [obj_bowOlivia]
+        at: [2, 23]
+        ring: 4
+        says:
+          call: [367095920]
+          thanks: [367064061, 367411709]
+          fights: [367408037]
+          warns: [367323046]
+        voices:
+          attack:
+            - any: ["event:/Common/Com NV's/Olivia/NV_Olivia_exert_light_1", "event:/Common/Com NV's/Olivia/NV_Olivia_exert_light_3",
+                    "event:/Common/Com NV's/Olivia/NV_Olivia_exert_light_5", "event:/Common/Com NV's/Olivia/NV_Olivia_exert_med_2"]
+              volume: 0.7
+          hurt:
+            - any: ["event:/Common/Com NV's/Olivia/NV_Olivia_exert_med_1", "event:/Common/Com NV's/Olivia/NV_Olivia_exert_med_3",
+                    "event:/Common/Com NV's/Olivia/NV_Olivia_exert_med_5"]
+      - agent: Axel
+        way: hands
+        at: [10, 9]
+        ring: 5
+        says:
+          call: [367363783]
+          thanks: [367218478, 367411710]
+          fights: [367407988, 367218649]
+        voices:
+          attack:
+            - any: ["event:/Common/Com NV's/Axel/NV_Axel_Uuh!", "event:/Common/Com NV's/Axel/NV_Axel_Uuh!_2",
+                    "event:/Common/Com NV's/Axel/NV_Axel_Ahh!", "event:/Common/Com NV's/Axel/NV_Axel_Aaargh!"]
+          hurt:
+            - any: ["event:/Common/Com NV's/Axel/NV_Axel_Ooof", "event:/Common/Com NV's/Axel/NV_Axel_Uuh!_3"]

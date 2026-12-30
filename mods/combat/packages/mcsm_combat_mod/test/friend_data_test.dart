@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'enemies.dart';
 import 'horde.dart';
 
 /// The friends in the horde of Ep105.
@@ -47,15 +48,20 @@ void main() {
     var kept = 0;
     waits(g, 10, (f) {
       hears(f);
-      if (p.ring.length == p.values.ring) kept++;
-      expect(way(p, p.values.at[0], p.values.at[1]), lessThan(2.5));
+      if (f.friends.all.every((p) => p.ring.length == p.size)) kept++;
+      for (final p in f.friends.all) {
+        expect(way(p, p.values.at[0], p.values.at[1]), lessThan(4));
+      }
     });
     // It keeps the ring busy without a dead one, and calls.
     expect(kept, greaterThan(500));
-    expect(lines, contains(p.agent!.name.toUpperCase()));
+    expect(lines, isNotEmpty);
     expect((p.state, f.friends.kills), (FriendState.needs, 0));
-    for (final o in p.ring) {
-      expect(way(p, o.x, o.z), lessThan(5));
+    for (final p in f.friends.all) {
+      expect(isShown(g, p.agent!), isTrue);
+      for (final o in p.ring) {
+        expect(way(p, o.x, o.z), lessThan(6));
+      }
     }
     for (final o in [...p.ring]) {
       stateOf(g).blasted(o, 9);
@@ -74,13 +80,67 @@ void main() {
       most = math.max(most, theirs);
       expect(theirs, lessThan(12));
     });
-    expect(near, greaterThan(60 * 20));
+    expect(near, greaterThan(60 * 15));
     expect(blows, greaterThan(150));
     expect(most, greaterThan(0));
     // A fifth of the dead are its, and a creeper has others.
     expect(f.friends.kills, lessThanOrEqualTo(0.2 * f.stage.dead + 1));
     expect(f.stage.dead, greaterThan(before));
     expect(f.friends.kills, greaterThan(0));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('the end of the fight waits until all of them are free', () {
+    final g = inHorde(), f = fightOf(g)!, after = f.values.place.goal.after;
+    waits(g, 1);
+    expect(f.stage.inNeed, 3);
+    f.stage.dead = 200;
+    waits(g, 4);
+    expect(f.stage.isOver, isFalse);
+    for (final p in f.friends.all) {
+      for (final o in [...p.ring]) {
+        stateOf(g).blasted(o, 9);
+      }
+    }
+    waits(g, after - 1);
+    expect((f.stage.inNeed, f.stage.isOver), (0, false));
+    waits(g, 1.5);
+    expect(f.stage.isOver, isTrue);
+    // The next scene has the three again.
+    for (var i = 0; i < 60 * 4 && fightOf(g) != null; i++) {
+      g.tick(1 / 60);
+    }
+    expect(fightOf(g), isNull);
+    for (var i = 0; i < 60; i++) {
+      g.tick(1 / 60);
+    }
+    expect(plays(g, 'amb_killskeletonpetra'), isTrue);
+    expect(g.scenes.findAgent('Petra')!.hidden, isFalse);
+    expect(layersOf(g), isEmpty);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('one with a bow shoots from afar, one without a weapon pushes', () {
+    final g = inHorde(), f = fightOf(g)!;
+    final [_, bow, hands] = f.friends.all;
+    waits(g, 1);
+    for (final o in [...bow.ring, ...hands.ring]) {
+      stateOf(g).blasted(o, 9);
+    }
+    var arrows = 0, far = 0.0, pushed = 0.0;
+    waits(g, 30, (f) {
+      for (final a in f.hands.arrows.all) {
+        if (!identical(a.by, bow) || a.age > 1e-9) continue;
+        arrows++;
+        if (bow.goal case final o?) far = math.max(far, way(bow, o.x, o.z));
+      }
+      if (hands.goal case final o? when o.push.on) {
+        pushed = math.max(pushed, way(hands, o.x, o.z));
+      }
+    });
+    expect(arrows, greaterThan(5));
+    expect(far, greaterThan(4));
+    expect(pushed, greaterThan(2.5));
     expect(errors, isEmpty);
   }, skip: noHorde);
 

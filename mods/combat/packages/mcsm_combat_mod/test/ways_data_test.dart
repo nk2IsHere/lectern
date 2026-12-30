@@ -7,9 +7,9 @@ import 'dart:math' as math;
 
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'places.dart';
 import 'street.dart';
 
 /// The camera on ways that were played, in the blocks of their scenes. A row of a
@@ -20,32 +20,8 @@ void main() {
   setUpAll(registerStreet);
 
   /// The blocks of a scene as the fight at the dialog [node] has them.
-  (SpaceGround, FollowValues) fightAt(
-    String slice,
-    String season,
-    String script,
-    String dialog,
-    String node,
-  ) {
-    mods(on: true);
-    final g =
-        GameSession(
-            convertedSlice(slice, season: season),
-            timeSeed: fixedTimeSeed,
-            log: (_) {},
-          )
-          ..setDevice(1920, 1080)
-          ..controls.focused = true;
-    g
-      ..bootDebugEntry(g.bootEpisodeSet, script, null)
-      ..drive = DriveScript([
-        DriveStep(
-          'GetTotalTime() > 8',
-          'local id = Dialog_GetCurrentID() if id then DlgStop(id) end '
-              "Game_SetSceneDialog('$dialog') "
-              "Dialog_Run('$dialog', '$node', false)",
-        ),
-      ]);
+  (SpaceGround, FollowValues) fightAt(Place place, String node) {
+    final g = sessionIn(place, node);
     while (g.clock < 60) {
       g.tick(1 / 60);
       final f = fightOf(g);
@@ -145,49 +121,21 @@ void main() {
     }
   }
 
-  Object skip(String slice, String season) {
-    final dir = convertedSlice(slice, season: season);
-    return Directory(dir).existsSync() ? false : 'no slice at $dir';
-  }
-
   test('the camera is calm in the horde', () {
-    check(
-      fightAt(
-        'ep105_male',
-        's1',
-        'JungleFortressNight',
-        'env_jungleFortressNight.dlog',
-        'cs_fightSetup',
-      ),
-      ['horde', 'horde_still'],
-    );
-  }, skip: skip('ep105_male', 's1'));
+    check(fightAt(horde, 'cs_fightSetup'), ['horde', 'horde_still']);
+  }, skip: noPlace(horde));
 
   test('the camera is calm in the first night', () {
-    check(
-      fightAt(
-        'ep101_male',
-        's1',
-        'Wilderness',
-        'env_wilderness.dlog',
-        'cs_combatBegins',
-      ),
-      ['night', 'night_still'],
-    );
-  }, skip: skip('ep101_male', 's1'));
+    check(fightAt(wilderness, 'cs_combatBegins'), ['night', 'night_still']);
+  }, skip: noPlace(wilderness));
 
   test('the camera is calm in the street', () {
-    check(
-      fightAt(
-        'ep202_male',
-        's2',
-        'BeaconTownRebuilt',
-        'env_beaconTownRebuilt.dlog',
-        'cs_fightZombies',
-      ),
-      ['street_1', 'street_2', 'street_3'],
-    );
-  }, skip: noStreet);
+    check(fightAt(town, 'cs_fightZombies'), [
+      'street_1',
+      'street_2',
+      'street_3',
+    ]);
+  }, skip: noPlace(town));
 }
 
 /// How often the distance goes in by more than 0.7 m and out again within three

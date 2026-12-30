@@ -11,7 +11,9 @@ final class FriendBlow {
       at = v.number('at', 0.4),
       ends = v.number('ends', 0.8),
       rate = v.number('rate', 1.3),
+      least = v.number('least', 0),
       reach = v.number('reach', 2),
+      arrow = v.number('arrow', 0),
       wide = v.angle('wide', 50),
       most = v.number('most', 1).toInt(),
       push = v.number('push', 0.8),
@@ -24,14 +26,17 @@ final class FriendBlow {
   /// from which on the body goes back to its steps, and the speed of the clip.
   final double begin, at, ends, rate;
 
-  /// How far it reaches, the angle to each side, and the most enemies that it
-  /// hits.
-  final double reach, wide;
+  /// The distance to the enemy for this blow, the angle to each side, and the
+  /// most enemies that it hits.
+  final double least, reach, wide;
   final int most;
 
   /// The way over which it pushes an enemy, and its harm in whole swings of the
   /// player.
   final double push, harm;
+
+  /// The speed of the arrow that it lets fly, or 0 for a blow of the hands.
+  final double arrow;
 }
 
 /// What a friend does with the whole body beside the blows.
@@ -57,21 +62,28 @@ final class FriendWay {
     : steps = v.has('steps') ? StepValues(v.part('steps')) : steps,
       blows = [for (final b in v.list('blows')) FriendBlow(b)],
       acts = [for (final a in FriendAct.values) ActClip(v.part(a.name))],
+      stand = v.text('stand'),
+      aims = v.flag('aims'),
       near = v.number('near', 1.4),
       far = v.number('far', 1.9),
+      keeps = v.number('keeps', 1.1),
       from = v.number('from', 0.7),
       to = v.number('to', 1.8),
       guards = v.number('guards', 0.5) {
     v.check();
   }
   final StepValues steps;
+
+  /// The clip in which it stands, and whether the arms keep it in the steps too.
+  final String stand;
+  final bool aims;
   final List<FriendBlow> blows;
 
   /// The clips of the acts in the order of [FriendAct].
   final List<ActClip> acts;
 
-  /// The distance to the enemy that it fights.
-  final double near, far;
+  /// The distance to the enemy that it fights, and the least one to any other.
+  final double near, far, keeps;
 
   /// The seconds between two blows, and the share of the blows of enemies that it
   /// stops.
@@ -88,9 +100,14 @@ final class FriendWay {
 final class FriendValues {
   FriendValues(ValueMap v, Map<String, FriendWay> ways)
     : agent = v.text('agent'),
+      fights = v.texts('fights'),
       holds = [for (final n in v.texts('holds')) n.toLowerCase()],
       at = v.numbers('at', const [0, 0]),
       ring = v.number('ring', 4).toInt(),
+      rings = {
+        for (final k in v.part('rings').keys)
+          k: v.part('rings').number(k, 0).toInt(),
+      },
       way = ways[v.text('way', 'sword')],
       lines = {
         for (final k in v.part('says').keys)
@@ -103,13 +120,17 @@ final class FriendValues {
     v.check();
   }
 
-  /// Its name, the things that it holds, and the x and the z of its place.
+  /// Its name, the fights of the place in which it is there, all of them for an
+  /// empty list, the things that it holds, and the x and the z of its place.
   final String agent;
+  final List<String> fights;
   final List<String> holds;
   final List<double> at;
 
-  /// The enemies around it at the beginning, 0 for one who needs no help.
+  /// The enemies around it at the beginning, 0 for one who needs no help, and
+  /// those in some of the fights of the place by their names.
   final int ring;
+  final Map<String, int> rings;
 
   /// How it fights. Null for a way that the rules do not have.
   final FriendWay? way;
@@ -129,6 +150,7 @@ final class FriendsValues {
       room = v.number('room', 2.2),
       near = v.number('near', 5),
       sees = v.number('sees', 7),
+      stays = v.number('stays', 11),
       share = v.number('share', 0.2),
       draws = v.number('draws', 0.33),
       each = v.number('each', 3).toInt(),
@@ -149,8 +171,9 @@ final class FriendsValues {
   static bool tried = false;
 
   /// The distance that they keep to the player, the one to which they come when
-  /// they have nobody to fight, and the one within which they see an enemy.
-  final double room, near, sees;
+  /// they have nobody to fight, the one within which they see an enemy, and the one
+  /// of an enemy to the player beyond which they leave him.
+  final double room, near, sees, stays;
 
   /// The most of the dead that are theirs, the most of the enemies who fight them,
   /// and the most who fight one of them.

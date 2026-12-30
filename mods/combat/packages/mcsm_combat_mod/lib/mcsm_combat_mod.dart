@@ -44,6 +44,7 @@ export 'src/jump.dart';
 export 'src/lens.dart';
 export 'src/names.dart';
 export 'src/options.dart';
+export 'src/others.dart';
 export 'src/parry.dart';
 export 'src/part_chores.dart';
 export 'src/place.dart';

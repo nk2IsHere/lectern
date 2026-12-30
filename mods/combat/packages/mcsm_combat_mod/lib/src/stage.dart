@@ -1,11 +1,10 @@
 // The scene of a fight while it runs. The clock of the game waits until enough
-// enemies are dead, and those who have no part in the fight are away.
+// enemies are dead.
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'place.dart';
-import 'shown.dart';
 
 final _blur = symbolOfLua('Depth Of Field Enabled');
 
@@ -28,11 +27,16 @@ final class Stage {
   /// The chore of the place, and the one that is the clock of the game.
   Controller? _chore, _clock;
 
-  /// The agents that are out of the frame.
-  final _away = <GameAgent>[];
-
   /// The enemies that died so far.
   int dead = 0;
+
+  /// The friends who still need help, or -1 in a fight without friends, and the
+  /// seconds since all of them are free.
+  int inNeed = -1;
+  double _freed = 0;
+
+  bool get _isReached =>
+      inNeed < 0 ? dead >= goal : inNeed == 0 && _freed >= values.goal.after;
 
   /// The seconds since the last of them that the goal asks for died, or -1.
   double _over = -1;
@@ -75,12 +79,6 @@ final class Stage {
     final set = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..setLocal(_free, 'float', 1.0);
     if (sharp) set.setLocal(_blur, 'bool', false);
-    for (final a in view.scene.agents) {
-      if (!values.hides.any(a.nameLower.startsWith)) continue;
-      if (own.contains(a.name)) continue;
-      _away.add(a);
-      vanish(s, a, on: true);
-    }
   }
 
   /// Goes on by [dt] seconds. The clock of the game stands shortly before its
@@ -88,7 +86,8 @@ final class Stage {
   /// may begin.
   bool update(GameSession s, double dt) {
     if (goal <= 0) return false;
-    if (_over < 0 && dead >= goal) _over = 0;
+    if (inNeed == 0) _freed += dt;
+    if (_over < 0 && _isReached) _over = 0;
     final was = _over;
     if (_over >= 0) _over += dt;
     final k = values.goal.holds;
@@ -124,10 +123,6 @@ final class Stage {
     final own = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..remove(_free);
     if (sharp) own.remove(_blur);
-    for (final a in _away) {
-      vanish(s, a, on: false);
-    }
-    _away.clear();
   }
 
   void snapWrite(SnapWriter w) => w
@@ -136,7 +131,8 @@ final class Stage {
     ..uint(dead)
     ..f64(_over)
     ..f64(_empty)
-    ..list(_away, w.ref);
+    ..f64(_freed)
+    ..int_(inNeed);
 
   void snapRead(SnapReader r) {
     _chore = r.ref<Controller?>();
@@ -144,6 +140,7 @@ final class Stage {
     dead = r.uint();
     _over = r.f64();
     _empty = r.f64();
-    r.listInto(_away, r.ref<GameAgent>);
+    _freed = r.f64();
+    inNeed = r.int_();
   }
 }
