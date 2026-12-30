@@ -242,6 +242,7 @@ blocks:
   rest: 0.9
   crack: fx_blockBreak.d3dmesh
   stages: [2, 5, 8]
+  pieces: {count: 7, size: [0.1, 0.2], up: [1.5, 3.5], out: [0.3, 1.1], stay: 0.9}
   places: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
   struck: [{any: ["event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Dig/Revamp_DigStone"], volume: 0.7}]
   breaks: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]

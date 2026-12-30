@@ -332,10 +332,11 @@ final class SpaceGround implements Ground {
   bool isShut = false;
 
   /// Whether a way leads from [x], [y], [z] to the place of [lead], as far as one
-  /// knows.
+  /// knows. One outside of the limits comes in by itself.
   bool leads(double x, double y, double z) {
-    final p = blocks.floors.at(x, y, z);
-    return p < 0 || _ways.goal < 0 || _ways.field[p] < SpaceWays.far;
+    final f = blocks.floors, p = f.at(x, y, z);
+    if (p < 0 || _ways.goal < 0 || f.marks[p] & _only != _only) return true;
+    return _ways.field[p] < SpaceWays.far;
   }
 
   /// Whether the fight goes on at [x], [y], [z], as the ground there is in its

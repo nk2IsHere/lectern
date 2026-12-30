@@ -132,11 +132,13 @@ void main() {
         if (b.crack case final a? when isShown(g, a)) cracks++;
       }
     }
-    expect(f.blocks.all, isEmpty);
-    expect(heights, containsAll([3, 2, 1, 0]));
+    // From the last one a blow throws the player down.
+    expect(heights, containsAll([3, 2, 1]));
     expect((breakers, cracks > 60), (3, true));
-    waits(g, 1);
-    expect(f.foes.where((o) => o.target is Breach), isEmpty);
+    for (var i = 0; i < 40; i++) {
+      g.tick(1 / 60);
+    }
+    expect(f.foes.where((o) => o.alive && o.target is Breach), isEmpty);
     expect(errors, isEmpty);
   }, skip: noHorde);
 

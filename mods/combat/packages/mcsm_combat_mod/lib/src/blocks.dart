@@ -6,6 +6,7 @@ import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'blast.dart';
 import 'feet.dart';
 import 'fight.dart';
 import 'float_key.dart';
@@ -40,7 +41,11 @@ final class BlockValues {
       stages = v.numbers('stages', const [2, 5, 8]),
       every = v.number('every', 0.2),
       breakers = v.number('breakers', 3).toInt(),
-      rest = v.number('rest', 0.9) {
+      rest = v.number('rest', 0.9),
+      pieces = BlastValues(v.part('pieces')),
+      byBlast = v.part('gains').number('blast', 0).toInt(),
+      byArmour = v.part('gains').number('armour', 0).toInt() {
+    v.part('gains').check();
     places = SoundPick.list(v, 'places');
     struck = SoundPick.list(v, 'struck');
     breaks = SoundPick.list(v, 'breaks');
@@ -82,6 +87,13 @@ final class BlockValues {
   /// blows of one of them.
   final int breakers;
   final double rest;
+
+  /// How many the player gets when a creeper goes off and when one with an armour
+  /// is beaten.
+  final int byBlast, byArmour;
+
+  /// The small pieces of a broken one.
+  final BlastValues pieces;
   late final List<SoundPick> places, struck, breaks;
 }
 
@@ -155,6 +167,7 @@ final class Blocks {
   static List<(String, String)> things(BlockValues v) => [
     if (v.mesh.isNotEmpty && v.count > 0) ...[
       for (var i = 0; i < v.most; i++) ('block', v.mesh),
+      for (var i = 0; i < 3 * v.pieces.count; i++) ('chip', v.mesh),
       if (v.crack.isNotEmpty)
         for (var i = 0; i < v.breakers + 1; i++) ('crack', v.crack),
     ],
@@ -183,6 +196,11 @@ final class Blocks {
     final out = _put;
     _put = const [];
     return out;
+  }
+
+  /// The player gets [n] more, up to the most.
+  void gains(int n) {
+    if (isOn) left = math.min(left + n, values.most - all.length);
   }
 
   /// Goes on by [dt] seconds with the keys of the player.
@@ -460,6 +478,13 @@ final class Blocks {
     }
     fight.impact.says(values.breaks, 1);
     if (g == null) return;
+    fight.blasts.crumble(
+      s,
+      values.pieces,
+      g.xOf(b.bx) + 0.5,
+      g.yOf(b.by),
+      g.zOf(b.bz) + 0.5,
+    );
     for (var y = b.by + 1; ; y++) {
       final i = all.indexWhere(
         (o) => o.bx == b.bx && o.bz == b.bz && o.by == y,

@@ -223,7 +223,15 @@ void explode(
       f.tells.blasted(e, k.points);
     }
   }
-  final dx = f.x - x, dz = f.z - z, away = rootOf(dx * dx + dz * dz);
+  final dx = f.x - x, dz = f.z - z;
+  var away = rootOf(dx * dx + dz * dz), covered = false;
+  if (f.blocks.all.isNotEmpty) {
+    // One on a pillar is farther away, and a block between them is as good as a
+    // shield.
+    final y = of?.y ?? f.feet.ground, high = f.y - y;
+    away = rootOf(away * away + high * high);
+    covered = f.blocks.between(x, y + 0.8, z, f.x, f.y + 1.1, f.z) != null;
+  }
   final cx = f.follow.x - x, cz = f.follow.z - z;
   final far = math.max(0.1, rootOf(cx * cx + cz * cz)), see = k.blast;
   final push = see.camera * math.max(0.0, 1 - away / see.far);
@@ -231,7 +239,7 @@ void explode(
   // Who dodges it feels the shake alone.
   final blow = f.dodge.isSafe
       ? Blow.none
-      : f.thrown.blowAt(away, guarded: f.hands.stops(-dx, -dz));
+      : f.thrown.blowAt(away, guarded: covered || f.hands.stops(-dx, -dz));
   harms?.call(blow);
   final way = math.max(away, 0.1);
   f.thrown.meets(blow, dx / way, dz / way, away);

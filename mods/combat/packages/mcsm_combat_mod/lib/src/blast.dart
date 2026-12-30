@@ -113,11 +113,11 @@ final class _Light {
 /// A piece of the ground. Its whole way is known as it starts: a flight and two
 /// bounces to its place, where it lies on a face.
 final class _Piece {
-  _Piece(this.agent, {this.isShard = false});
+  _Piece(this.agent, this.kind);
   final GameAgent agent;
 
-  /// Whether it is a piece of an armour.
-  final bool isShard;
+  /// What it is a piece of: `earth`, `shard` of an armour or `chip` of a block.
+  final String kind;
   double since = -1;
 
   /// Its size, the place of its start, the way over the ground, the way of its
@@ -171,8 +171,8 @@ final class Blasts {
     switch (name) {
       case 'light':
         _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
-      case 'earth' || 'shard':
-        _pieces.add(_Piece(a, isShard: name == 'shard'));
+      case 'earth' || 'shard' || 'chip':
+        _pieces.add(_Piece(a, name));
         lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
         show(s, a, false);
       default:
@@ -235,7 +235,7 @@ final class Blasts {
     for (final p in _pieces) {
       if (left == 0) break;
       if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
-      if (p.isShard) continue;
+      if (p.kind != 'earth') continue;
       left--;
       left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
     }
@@ -247,13 +247,25 @@ final class Blasts {
     _now ??= k.pieces;
     var i = 0;
     for (final p in _pieces) {
-      if (!p.isShard || !p.agent.alive) continue;
+      if (p.kind != 'shard' || !p.agent.alive) continue;
       s.runtime.agentTransientSet(p.agent.name, entry: p.agent.data).setLocal(
         _colourOf,
         'Color',
         [...k.tint, 1.0],
       );
       _fly(s, p, k.pieces, x, y, z, i++, from: 1.1);
+    }
+  }
+
+  // alloc-cold: some times in a fight
+  /// Lets some small pieces [k] of a block fall apart around [x], [y], [z].
+  void crumble(GameSession s, BlastValues k, double x, double y, double z) {
+    _now ??= k;
+    var left = k.count;
+    for (final p in _pieces) {
+      if (left == 0) return;
+      if (p.kind != 'chip' || p.since >= 0 || !p.agent.alive) continue;
+      _fly(s, p, k, x, y, z, left--, from: 0.5);
     }
   }
 
@@ -526,7 +538,7 @@ final class Blasts {
       ..list(_pieces, (p) {
         w
           ..ref(p.agent)
-          ..boolean(p.isShard)
+          ..str(p.kind)
           ..doubles([p.since, p.size, p.x, p.z, p.dx, p.dz, p.heading, p.stay])
           ..doubles(p.way);
       })
@@ -554,7 +566,7 @@ final class Blasts {
         () => _Light(Lamp(r.ref<GameAgent>()))..since = r.f64(),
       )
       ..listInto(_pieces, () {
-        final p = _Piece(r.ref<GameAgent>(), isShard: r.boolean());
+        final p = _Piece(r.ref<GameAgent>(), r.str());
         final d = r.doubles();
         p
           ..since = d[0]
