@@ -27,6 +27,7 @@ import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/profiling.dart';
 import 'debug/saves.dart';
+import 'developer_options.dart';
 import 'launch/args.dart';
 import 'launch/audio_output.dart';
 import 'launch/launcher.dart';
@@ -43,6 +44,7 @@ import 'menu/menu_volumes.dart';
 import 'menu/next_episode_popup.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
+import 'mods/player_programs.dart';
 import 'mods/scripts/play_session.dart' show episodeIdOf;
 import 'mods/scripts/player_scripts.dart' show PlayerScripts;
 import 'platform/active_input.dart';
@@ -475,6 +477,10 @@ class _PlayerHostState extends State<PlayerHost> {
       a.renderPrefs = _settings.renderPrefs;
     }
     UiSettingsExtensions.optionsChanged(a.renderPrefs);
+    if (PlayerPrograms.shared case final programs?) {
+      programs.developer = developerOptionsOn(a.renderPrefs);
+      unawaited(programs.sync());
+    }
     // The saved audio output holds for every output that this run starts.
     _audioChoice.apply();
     // The menus' glyphs start on the chosen device and then follow the
