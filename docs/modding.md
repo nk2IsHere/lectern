@@ -807,6 +807,7 @@ and override what you need:
 | `drawFrame(frame)` | The bytes of the shader's block for one frame |
 | `display`, `displayChanged()` | The facts of the display |
 | `openPage(name)`, `page(name)`, `pageInput(name, input)` | A page of the mod. Its widgets are in `screens/<name>.rfwtxt` |
+| `screens`, `drawScreen(name, values, to)` | The screens over the game that the mod draws itself, see below |
 | `folders.data`, `folders.cache` | The folders for the mod's own files |
 
 The comments in `lectern_mod` describe each member. There are two more parts. `Game` in `package:lectern_mod/game.dart`
@@ -826,12 +827,50 @@ The mod applies `frame.brightness`, the Brightness setting of the player, as the
 false for a frame with linear light, which the shader has to encode. Season Two has such frames when the `look` of
 `LastPass` has `Render - Extended Range`, the option for a pass that shows more than white.
 
+### A screen of your own drawing
+
+A file in `screens/` has widgets. A program can also draw a screen over the game by itself: boxes, lines, arcs, ways of
+lines, pictures and fonts of the game, the buttons that the player has set and notes that look like the game's own.
+[mods/examples/play_clock](../mods/examples/play_clock) draws a small clock this way.
+
+1. List the names of the screens in `screens`.
+2. Open one in `init.lua` with `PrismUI.Open("clock")` and fill it with `PrismUI.Set("clock", "clock", "title",
+   "Playing")`. It needs no file in `screens/`.
+3. Draw it in `drawScreen`:
+
+   ```dart
+   @override
+   List<String> get screens => const ['clock'];
+
+   @override
+   void drawScreen(String name, ScreenValues values, Drawing to) {
+     to
+       ..colour(0xB0202020)
+       ..rect(to.width - 220, 40, to.width - 40, 100)
+       ..colour(0xFFFFFFFF)
+       ..text(values.text('clock', 'title') ?? '', to.width - 130, 70, ax: 0.5, ay: 0.5);
+   }
+   ```
+
+Lectern calls `drawScreen` when a value changes, when the window gets another size and when the player takes a pad or
+the mouse. A drawing that moves by itself calls `to.again()` in each frame, as the clock does.
+
+- Places and lengths count in a view of 1080 lines. `to.width` is 1920 in a window of 16 to 9 and more in a wider one.
+- A colour stays for everything after it. `shade(0xFFFFFF, 0.5)` takes the opacity as a share.
+- `begin`, `moveTo`, `lineTo` and `close` make a way of lines, `fill` and `stroke` draw it. Make a way that stays the
+  same once as a `Shape` and draw it with `shape`.
+- `push` and `pop` keep the place, the turn and the size. Texts, buttons and notes cannot be in such a group.
+- `button(InputDevice.pad, 0, x, y)` shows the button that the player has set for the A of the pad, in the style of his
+  pad. `to.pad` is true while he uses one. `Drawing.label` gives the name of such an input inside a text.
+- `picture` takes a texture of the game's menus by its name. List those of the first frame in `pictures`. `lacks` is
+  true for one that the player's game does not have.
+
 ### Rules for a program
 
 - A call of the mod must return soon. Lectern waits for it. A longer call than 50 ms ends the mod.
 - Three calls in a row that throw end the mod too. The mod's row in Settings, Mods then shows Stopped and its page has
   the reason. Turn the mod off and on to start it again.
-- `drawFrame` runs for each frame. Keep the list of its values and make no new objects in it.
+- `drawFrame` runs for each frame and `drawScreen` for many. Keep lists, texts and shapes and make no new objects in them.
 - A crash in native code, such as from `dart:ffi`, ends Lectern. The next start asks the player about the mods and
   starts no program before the answer.
 - `print` writes into the log of Lectern.

@@ -1,6 +1,6 @@
 # The game's interface as a program
 
-Status: plan (2026-12-30), nothing is built. It is step 7 of the [design of compiled
+Status: plan (2026-12-30), steps 1 and 2 are done and step 3 for the part `Player`. It is step 7 of the [design of compiled
 mods](2026-12-30-compiled-mods-design.md) for `mods/ui` at 2f0a8c8a6 of the branch `mods-page`.
 
 ## Result
@@ -140,6 +140,18 @@ its files alone: the modules, the art and the lists. The check "The executable h
 way.
 
 ### The drawing
+
+It is built a little differently than planned here:
+
+- The part `Player` alone draws, in the window. The part `Game` fills the values of a screen as before, and they go with
+  the frame. So does the drawing, since Lectern asks for it when the values of the shown frame change.
+- A drawing is a whole screen and not a widget inside a file of rfw. It has the game's fonts, the buttons of the player
+  and notes of its own. Thus a file was not needed for them.
+- A place beside a text needs no table of widths. A text can hang on its place by its middle, its right or its lower
+  end.
+- A list has no fixed limit. The call's limit of 50 ms stands for one.
+
+The plan was:
 
 - A new widget `Drawing` in the library `lectern` of rfw, with the `name` of the drawing. It can cover the view or be a
   part of a page. A mod with Lua cannot fill it, a program can.
