@@ -1,6 +1,6 @@
 # Vibrant Visuals as a program
 
-Status: plan (2026-12-30), nothing has moved. It is step 5 of the
+Status: plan (2026-12-30), steps 1 to 4 are done. It is step 5 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at da84323fc of the branch `compiled-mods`.
 
 ## Result
@@ -9,7 +9,7 @@ Status: plan (2026-12-30), nothing has moved. It is step 5 of the
   process) are both in prismarine20.
 - The mod holds no GPU object today. It describes its passes in the build isolate and Lectern's renderer runs them. The
   program keeps this split and writes the description into shared memory.
-- The move adds about 10 to 13 µs a frame on the CPU, calculated from measured prices. The mod's own work is 19 to 33 µs
+- The move adds about 25 µs a frame on the CPU, the sum of two measured prices. The mod's own work is 19 to 33 µs
   a frame today. The GPU gets the same passes.
 - A player's computer needs no shader compiler for it. The mod's file carries the 31 shaders for Metal and Vulkan,
   332 KB together. They take 12 s to compile on the author's Mac.
@@ -141,10 +141,8 @@ What the program adds in each frame:
 | | µs |
 |---|---|
 | Five calls, 1.3 to 2 µs each | 7 to 10 |
-| Writing 24 rows with 78 bindings and 10 KB, measured in a small loop | 0.4 |
-| Reading and comparing them, measured in the same loop | 1.4 |
-| Facts, at most 9 KB | about 1, estimated |
-| Sum | 10 to 13 |
+| 25 passes with 8 blocks of 1,280 bytes and the facts, written, read and carried out, measured with step 4 | 16 |
+| Sum | 23 to 26 |
 
 - The mod's garbage in a program is not measured. It is dearer there than in Lectern. The hooks make little of it in a
   steady frame, since their lists are kept.
@@ -211,10 +209,10 @@ GPU.
 
 | Step | Work | Check | The mod for others |
 |---|---|---|---|
-| 1 | The tool for the plans and references of all scenes of the capture list, with the bounce light computed at once. The test with a copy of `edits.yml` | Two runs are equal | Open |
-| 2 | Lectern: matching of surface values moves from `MaterialTable` into `mcsm_look` | Plans equal | Open but `material_table.dart` |
-| 3 | `mcsm mods build`: shared shader files. The shaders with the mod's id in front | The shaders are equal byte for byte to the cooked ones | Open |
-| 4 | `lectern_mod`: the part `Look` with its facts, rows and the reader in Lectern. A small test look with one pass of each kind | Tests, 5 calls and 24 passes stay below 20 µs on the Mac | Open |
+| 1 | The tool for the plans (`look_plans.dart`), over the first entry of each script in the debug menus of all episodes, with the bounce light computed at once. The test with a copy of `edits.yml` | Two runs are equal | Open |
+| 2 | The classes of the values and the matching of materials move into `lectern_mod`, which both sides use | Plans equal | Open but `material_table.dart` |
+| 3 | `mcsm mods build`: shared shader files | The shaders are equal byte for byte to the cooked ones | Open |
+| 4 | `lectern_mod`: the part `Look` with its facts, orders and the reader in Lectern. A mod's shader gets its name in Lectern there. A small test look with one pass of each kind | Tests, 25 passes add 16 µs on the Mac without the price of the calls | Open |
 | 5 | The mod's Dart code changes to the interface. The part runs directly in Lectern's isolate, with the bounce light's cells through plain memory | Plans equal in all scenes | **Closed** for the Dart files of `mcsm_vibrant_mod` |
 | 6 | Settings, presets and pipeline states move into the part `Player` | The rows are equal to today's. All states are made before play | Closed for `vibrant_settings.dart` and `vibrant_states.dart` |
 | 7 | The mod as a file, compiled alone, beside the built-in form. The editor still belongs to Lectern | Plans equal. Frames equal on Linux and the Mac. Time at 3840 × 2160 on the RTX within 0.2 ms | Open, in the new form |
@@ -257,6 +255,6 @@ A change in prismarine is not needed either. A helper for the memory between a p
 
 | | |
 |---|---|
-| Measured | The counts of passes, bindings, bytes and questions. The time of the hooks and of the plan. The price of a row. The time and size of the shaders. A part with an isolate of its own. The price of a call, from the design |
+| Measured | The counts of passes, bindings, bytes and questions. The time of the hooks and of the plan. The price of the passes over the border. The time and size of the shaders. A part with an isolate of its own. The price of a call, from the design |
 | Read from the code | That no GPU object is in the mod, the hooks and their isolates, the settings and the editor, the fault with the cases, the loading of shaders, equal work on the GPU |
 | Not checked | Anything with a window or a GPU. Linux and Windows. The first scene of a program on a slow computer. The mod's garbage in a program. The start without a compiled library with an isolate of the part. Whether some code removes unknown options |

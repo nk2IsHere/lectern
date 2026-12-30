@@ -31,6 +31,11 @@ dependencies:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
       ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+  prismarine_programs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_programs
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

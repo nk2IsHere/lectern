@@ -1232,6 +1232,31 @@ their constants, the vertex buffers, the blends, the depth, the cull and the for
 A listing of a scene ahead of its open takes the light and the sky of that scene (`listedSurfaces`), which choose its
 programs, while another scene shows.
 
+#### A look as a program
+
+A mod that is a program of its own can give the look ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)).
+Its part `Look` (`packages/lectern_mod/lib/look.dart`) stands behind a `ProgramLook`, which is registered as any other
+`FrameLook` (`packages/mcsm_look/lib/src/render/program/`). Nothing in Lectern uses it yet. Vibrant Visuals moves to it
+by its [plan](../superpowers/specs/2026-12-30-vibrant-as-a-program.md), whose steps 1 to 4 are done.
+
+- **Calls.** Lectern calls the part at the hooks of `FrameLookPasses`, up to six times a frame, and once for the light,
+  the baked light or the sky of a scene. Each call for passes has the facts of the frame in its input: the camera, the
+  light with its lamps, the sky and a bit for each texture of the frame (`LookFacts`).
+- **Passes.** The mod's `LookFrame` has the methods of `LookInputs`. Each writes an order. `LookOrders` carries them out
+  on the `LookInputs` of the frame after the call. Texts, textures and storages get a number by an order at their first
+  use. A `LookPass` keeps the maps of a pass while its order stays the same. A stage that Lectern lacks costs the passes
+  with it and gives a warning.
+- **Values.** The surfaces are a table of patterns with values (`SurfaceTable`), which Lectern matches itself. Each
+  answer has the versions of the surfaces, their table and the grading. Lectern asks for the values when a version
+  changes. One function lists the values of a class for both ways (`look_values.dart`).
+- **Requests.** The visible agents, the meshes of the scene and the folder of its files, once per cut or scene.
+- **A throw.** The passes of the call are left out. Numbers that it gave stay, as both sides count them. Without a last
+  pass of the mod the scene is copied as it is. The tenth throw ends the look of that builder.
+- **The cost.** 25 passes with 8 blocks of 1,280 bytes take 16 µs more than the same ones inside Lectern, as machine
+  code on an Apple M2 Pro. The part ran without a program, whose five calls take 1.3 to 2 µs each.
+- **The check.** `program_look_test.dart` has a small look with a pass of each kind in both forms and compares their
+  plans.
+
 ## How to check it
 
 - The D1 reference (`dart apps/mcsm_player/tool/d1_check.dart compare`) must stay byte-identical unless a change means
@@ -1280,6 +1305,11 @@ programs, while another scene shows.
 
 ## Open items
 
+- With the look on, a frame of Ep105's `adv_jungleFortressNight` costs 2.4 ms more on the CPU in Lectern's own builders,
+  4.35 against 1.96 ms in the median, as machine code on an M2 Pro. The look's own code takes 0.02 ms of it. The cause is
+  not looked for.
+- A release has to build the compiled mods on a Mac with Xcode. Elsewhere their Metal shaders are source text, which
+  macOS compiles when the mod loads.
 - The environments of the scenes were seen in stills of the player on the RTX 4060 Ti at 1920 by 1080, up to six of each.
   Not seen for sure: the cases `adv_ellieInterior/storm`, `adv_sorenValleyDestroyed/storm`, `adv_wonderlandSpire/admin`,
   `adv_beaconTownTwisted/ashes`, `adv_terminalControlCenter/colossi` and `adv_creepyGraveyardTrap/fire`, the wool garden

@@ -1,0 +1,478 @@
+// The look of a mod that is a program of its own. Its part `Look`
+// (lectern_mod) runs on the thread that builds the frames and describes values
+// and passes over shared memory (docs/areas/look.md "A look as a program").
+import 'dart:convert';
+
+import 'package:lectern_mod/look_host.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_programs/host.dart';
+
+import '../../post/look_grade.dart';
+import '../frame_look.dart';
+import '../frame_source.dart';
+import '../sky_paint.dart';
+import '../surface_look.dart';
+import 'look_orders.dart';
+
+/// Makes the part [lookPart] of a mod, with the functions that serve it.
+typedef JoinLook =
+    HostPart Function({
+      required int input,
+      required int output,
+      required int requests,
+      required int Function(int number) onAsk,
+      required void Function(String text) onLog,
+    });
+
+/// Makes the part of [look] in this isolate, without a program.
+JoinLook directLook(Look Function() look) =>
+    ({
+      required input,
+      required output,
+      required requests,
+      required onAsk,
+      required onLog,
+    }) => HostPart.direct(
+      look,
+      input: input,
+      output: output,
+      requests: requests,
+      onAsk: onAsk,
+      onLog: onLog,
+    );
+
+/// Joins the part of the running program [handle]. A scene's first frame reads
+/// the look's files, which takes a slow computer some time.
+JoinLook programLook(ProgramHandle handle) =>
+    ({
+      required input,
+      required output,
+      required requests,
+      required onAsk,
+      required onLog,
+    }) => handle.join(
+      lookPart,
+      input: input,
+      output: output,
+      requests: requests,
+      limit: 250,
+      onAsk: onAsk,
+      onLog: onLog,
+    );
+
+/// The look [id] of a mod, whose part [join] makes for each builder of frames.
+final class ProgramLook extends FrameLook {
+  ProgramLook(
+    this.id, {
+    required this.join,
+    this.program = _same,
+    this.hasProgram = _any,
+    required this.log,
+  });
+  static String _same(String program) => program;
+  static bool _any(String program) => true;
+
+  @override
+  final String id;
+  final JoinLook join;
+
+  /// The name that a stage of the mod has in Lectern, where the shaders of a
+  /// mod's file have its id in front.
+  final String Function(String program) program;
+
+  /// Whether Lectern has a stage. A pass of the mod with another one is left
+  /// out.
+  final bool Function(String program) hasProgram;
+  final void Function(String line) log;
+
+  @override
+  FrameLookPasses open() => ProgramLookPasses(this);
+}
+
+/// The mod's look in one builder of frames.
+final class ProgramLookPasses extends FrameLookPasses {
+  // alloc-cold: once per builder
+  ProgramLookPasses(this.look) {
+    _part = look.join(
+      input: LookFacts.words * 8,
+      output: 1 << 16,
+      requests: 1 << 12,
+      onAsk: _serve,
+      onLog: _log,
+    );
+    final faces = LookInputs().light.faces;
+    _part.input
+      ..reserve(faces.length * 4)
+      ..singles.setAll(0, faces)
+      ..used = faces.length * 4;
+    if (!_call(lookBindCall)) return;
+    final from = _values();
+    _keys = from.all(null, from.text);
+  }
+
+  final ProgramLook look;
+  late final HostPart _part;
+  late final _orders = LookOrders(
+    program: look.program,
+    hasProgram: look.hasProgram,
+  );
+  List<String> _keys = const [];
+
+  /// Whether the mod runs no more calls. The frames then have the shipped
+  /// surfaces and the scene as it is. The memory of the part is gone, thus
+  /// nothing may write facts into it.
+  bool get isEnded => _over;
+  bool _over = false;
+
+  // alloc-cold: once per builder
+  /// Ends the part.
+  void leave() {
+    if (_over) return;
+    _over = true;
+    _surfacesVersion = _gradeVersion = -1;
+    _entry = null;
+    _part.leave();
+  }
+
+  /// The calls that threw so far. Other calls of a frame go well between them,
+  /// thus the part's own count of those in a row does not end it.
+  int _throws = 0;
+  static const _mostThrows = 10;
+
+  final _logged = <String>{};
+
+  // alloc-cold: a mistake of the mod
+  /// Logs [text] once, as a mistake comes back with every frame.
+  void _log(String text) {
+    if (_logged.add(text)) look.log('look ${look.id}: $text');
+  }
+
+  // The calls.
+
+  /// Runs the call [number]. False when the mod did not finish it.
+  bool _call(int number) {
+    switch (_part.call(number)) {
+      case ProgramCall.done:
+        return true;
+      case ProgramCall.threw:
+        _threw();
+      case ProgramCall.ended:
+        _ended();
+    }
+    return false;
+  }
+
+  /// Runs a call of a frame with the facts of [f] and carries out its orders.
+  void _frameCall(int number, LookInputs f, {RenderPassPlan? into}) {
+    if (_over) return;
+    _inputs = f;
+    _facts(f);
+    if (!_call(number)) return;
+    try {
+      _orders.run(_part.output, f, into);
+    } catch (e) {
+      // An order that no frame can have. Those before it stay.
+      // alloc: a mistake of the mod
+      _log('$e');
+    }
+    _answers();
+  }
+
+  int _surfacesVersion = -1, _tableVersion = -1, _gradeVersion = -1;
+  int _tableTaken = -1, _surfacesTaken = -2, _gradeTaken = -2;
+
+  void _answers() {
+    final words = _part.output.ints;
+    _surfacesVersion = words[answerSurfaces];
+    _tableVersion = words[answerTable];
+    _gradeVersion = words[answerGrade];
+    final entry = words[answerEntry];
+    _entry = entry < 0 ? null : _orders.text(entry);
+  }
+
+  // alloc-cold: a mistake of the mod
+  void _threw() {
+    if (++_throws < _mostThrows) {
+      // The numbers that the call gave hold for the next ones.
+      _orders.run(_part.output, _inputs, null, namesOnly: true);
+      return;
+    }
+    look.log('look ${look.id}: ended after $_throws mistakes');
+    leave();
+  }
+
+  // alloc-cold: the end of the mod
+  void _ended() {
+    _log('ended. ${_part.endReason}');
+    leave();
+  }
+
+  @override
+  String? get entry => _entry;
+  String? _entry;
+
+  // alloc-cold: a change of the options
+  @override
+  void optionsChanged(Map<String, Object?> prefs) {
+    if (_over) return;
+    writeJson(_part.input, {
+      for (final MapEntry(:key, :value) in prefs.entries)
+        if (value != null) key: '$value',
+    });
+    if (!_call(lookOptionsCall)) return;
+    _orders.run(_part.output, null, null);
+    _answers();
+  }
+
+  FrameSource? _source;
+  LookInputs? _inputs;
+
+  @override
+  void beforeFrame(String scene, CameraState camera, FrameSource source) {
+    if (_over) return;
+    _source = source;
+    final own = camera.game ?? camera, input = _part.input;
+    final words = input.ints, numbers = input.floats;
+    words
+      ..[shotScene] = _text(scene)
+      ..[shotAgent] = _text(own.agent)
+      ..[shotKeyCount] = _keys.length;
+    for (var i = 0; i < 3; i++) {
+      numbers[shotCamera + i] = own.position[i];
+    }
+    for (var i = 0; i < 4; i++) {
+      numbers[shotCamera + 3 + i] = own.rotation[i];
+    }
+    for (var i = 0; i < _keys.length; i++) {
+      final value = own.keys(_keys[i]);
+      numbers[shotKeys + i] = value is num
+          ? value.toDouble()
+          : (value == true ? 1 : 0);
+    }
+    if (!_call(lookFrameCall)) return;
+    _orders.run(_part.output, null, null);
+    _answers();
+  }
+
+  @override
+  void beforeScene(LookInputs f) => _frameCall(lookSceneCall, f);
+  @override
+  void beforeOpaque(LookInputs f) => _frameCall(lookBeforeOpaqueCall, f);
+  @override
+  void afterOpaque(LookInputs f) => _frameCall(lookAfterOpaqueCall, f);
+  @override
+  void beforePost(LookInputs f) => _frameCall(lookBeforePostCall, f);
+
+  @override
+  void compose(LookInputs f, RenderPassPlan into) {
+    final before = into.draws.length;
+    _frameCall(lookComposeCall, f, into: into);
+    if (into.draws.length > before) return;
+    // Nothing of the mod shows the scene. Its frame goes on as it is.
+    final colour = f[FrameInput.sceneColour];
+    if (colour == null) return;
+    f.draw(
+      'scene',
+      'post/scene_copy.frag',
+      into: into,
+      textures: _copied..['source'] = colour,
+    );
+  }
+
+  final _copied = <String, TextureRef>{};
+
+  // The facts.
+
+  void _facts(LookInputs f) {
+    final area = _part.input, words = area.ints, numbers = area.floats;
+    final view = f.view, light = f.light, sky = light.sky;
+    words
+      ..[LookFacts.scene] = _text(f.scene)
+      ..[LookFacts.width] = f.width
+      ..[LookFacts.height] = f.height
+      ..[LookFacts.flags] =
+          (f.displayValues ? LookFacts.displayValues : 0) |
+          (f.displayOutput ? LookFacts.displayOutput : 0) |
+          (f.extendedRange ? LookFacts.extendedRange : 0) |
+          (f.reset ? LookFacts.reset : 0) |
+          (f.listing ? LookFacts.listing : 0) |
+          (f.placed ? LookFacts.placed : 0) |
+          (light.list == null ? 0 : LookFacts.hasLightList) |
+          (light.lamps == null ? 0 : LookFacts.hasLamps) |
+          (light.sunMaps == null ? 0 : LookFacts.hasSunMaps) |
+          (sky == null ? 0 : LookFacts.hasSky) |
+          (sky != null && sky.covers ? LookFacts.skyCovers : 0) |
+          (sky != null && sky.hazes ? LookFacts.skyHazes : 0)
+      ..[LookFacts.roles] = _orders.takeInputs(f)
+      ..[LookFacts.cascades] = light.cascades
+      ..[LookFacts.cascadeLayers] = light.cascadeLayers
+      ..[LookFacts.lampCount] = light.lampCount;
+    numbers
+      ..[LookFacts.step] = f.step
+      ..[LookFacts.exposureStops] = f.exposureStops
+      ..[LookFacts.gradingStops] = f.gradingStops
+      ..[LookFacts.lens] = view.tanX
+      ..[LookFacts.lens + 1] = view.tanY
+      ..[LookFacts.lens + 2] = view.near
+      ..[LookFacts.lens + 3] = view.far
+      ..[LookFacts.fogDensity] = light.fogDensity
+      ..[LookFacts.fogStart] = light.fogStart
+      ..[LookFacts.fogOpacity] = light.fogOpacity;
+    for (var i = 0; i < 3; i++) {
+      numbers
+        ..[LookFacts.position + i] = view.position[i]
+        ..[LookFacts.right + i] = view.right[i]
+        ..[LookFacts.up + i] = view.up[i]
+        ..[LookFacts.forward + i] = view.forward[i]
+        ..[LookFacts.keyColour + i] = light.keyColour[i]
+        ..[LookFacts.keyDirection + i] = light.keyDirection[i]
+        ..[LookFacts.shadowBias + i] = light.shadowBias[i]
+        ..[LookFacts.disc + i] = light.disc[i]
+        ..[LookFacts.fogColour + i] = light.fogColour[i]
+        ..[LookFacts.ambient + i] = light.ambient[i];
+    }
+    for (var i = 0; i < 4; i++) {
+      numbers[LookFacts.tint + i] = light.tint[i];
+      words[LookFacts.mask + i] = light.mask[i];
+    }
+    if (sky != null) {
+      final rows = sky.values;
+      for (var i = 0; i < LookFacts.skyRows; i++) {
+        numbers[LookFacts.sky + i] = rows[i];
+      }
+      numbers[LookFacts.skyLight] = sky.light;
+    }
+    final lamps = light.sources;
+    for (var i = 0, n = light.lampCount * LookFacts.lampNumbers; i < n; i++) {
+      numbers[LookFacts.lamps + i] = lamps[i];
+    }
+  }
+
+  // The texts that the facts give by their numbers.
+  final _texts = <String, int>{}, _all = <String>[];
+
+  int _text(String text) => _texts[text] ?? _newText(text);
+
+  // alloc-cold: a scene or a camera of the game for the first time
+  int _newText(String text) {
+    _all.add(text);
+    return _texts[text] = _all.length - 1;
+  }
+
+  // The requests.
+
+  // alloc-cold: a scene or a cut
+  int _serve(int number) => switch (LookRequest.values[number]) {
+    LookRequest.text => _answerText(_all[_part.requests.ints[0]]),
+    LookRequest.shownAgents => _answerText(
+      [
+        for (final a in _source?.agents ?? const <SceneAgent>[])
+          if (a.visible) a.name,
+      ].join('\n'),
+    ),
+    LookRequest.folder => _answerText(_inputs?.folder ?? ''),
+    LookRequest.meshes => _meshes(),
+  };
+
+  // alloc-cold: as above
+  int _answerText(String text) {
+    final bytes = utf8.encode(text);
+    _part.requests
+      ..reserve(bytes.length)
+      ..bytes.setAll(0, bytes)
+      ..used = bytes.length;
+    return bytes.length;
+  }
+
+  // alloc-cold: once per scene
+  int _meshes() {
+    final all = _inputs?.meshes() ?? const <LookMesh>[];
+    final to = LookWriter(_part.requests, (_) => 0);
+    for (final (:stem, :world) in all) {
+      to.text(stem);
+      for (final v in world) {
+        to.number(v);
+      }
+    }
+    _part.requests.used = to.at << 3;
+    return all.length;
+  }
+
+  // The values.
+
+  // alloc-cold: a change of the look or of a scene
+  LookReader _values() {
+    _orders.run(_part.output, null, null);
+    return LookReader(_part.output, _orders.texture)
+      ..at = _part.output.ints[answerValues];
+  }
+
+  // alloc-cold: as above
+  T? _valueOf<T extends Object>(
+    int number,
+    String scene,
+    bool flag,
+    T Function(LookWire w, T? v) of,
+  ) {
+    if (_over) return null;
+    _part.input.ints
+      ..[0] = _text(scene)
+      ..[1] = flag ? 1 : 0;
+    if (!_call(number)) return null;
+    final from = _values();
+    return from.maybe<T>(null, (_) => of(from, null));
+  }
+
+  TableSurfaces? _surfaces;
+
+  @override
+  SurfaceLook? get surfaces {
+    if (_surfacesVersion != _surfacesTaken) _takeSurfaces();
+    return _surfaces;
+  }
+
+  // alloc-cold: a change of the look or of a scene's light
+  void _takeSurfaces() {
+    _surfacesTaken = _surfacesVersion;
+    if (_over || _surfacesVersion < 0) {
+      _surfaces = null;
+      return;
+    }
+    final whole = _tableVersion != _tableTaken || _surfaces == null;
+    _part.input.ints[0] = whole ? 1 : 0;
+    if (!_call(lookSurfacesCall)) return;
+    final from = _values();
+    final lights = from.integer(null), shadows = from.integer(null);
+    final reflections = from.integer(null);
+    _tableTaken = _tableVersion;
+    _surfaces = TableSurfaces(
+      whole ? surfaceTable(from, null) : _surfaces!.table,
+      light: (scene) =>
+          _valueOf(lookLightCall, scene, false, surfaceLight) ?? SurfaceLight(),
+      listed: (scene) =>
+          _valueOf(lookLightCall, scene, true, surfaceLight) ?? SurfaceLight(),
+      baked: (scene) => _valueOf(lookBakedCall, scene, false, bakedLight),
+      sky: (scene, displayValues) =>
+          switch (_valueOf(lookSkyCall, scene, displayValues, skyColours)) {
+            final c? => SkyPaint.of(c),
+            null => null,
+          },
+      blockLights: lights,
+      blockShadows: shadows,
+      reflections: reflections,
+    );
+  }
+
+  LookGrade? _grade;
+
+  @override
+  LookGrade? get grade {
+    if (_gradeVersion != _gradeTaken) {
+      _gradeTaken = _gradeVersion;
+      _grade = _gradeVersion < 0
+          ? null
+          : _valueOf(lookGradeCall, '', false, lookGrade);
+    }
+    return _grade;
+  }
+}
