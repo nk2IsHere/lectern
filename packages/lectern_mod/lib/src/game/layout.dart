@@ -197,4 +197,5 @@ enum GameRequest {
   picture,
   meshBox,
   lineClip,
+  clipPose,
 }

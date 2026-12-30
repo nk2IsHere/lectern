@@ -65,6 +65,7 @@ final class HostRequests {
       GameRequest.picture => _picture(take.integer()),
       GameRequest.meshBox => _meshBox(take.text()),
       GameRequest.lineClip => _lineClip(take.integer()),
+      GameRequest.clipPose => _clipPose(),
       GameRequest.grow => 0,
     };
     give.end();
@@ -282,6 +283,28 @@ final class HostRequests {
     return 1;
   }
 
+  // alloc-cold: once per clip
+  int _clipPose() {
+    final take = rows.memory.take, a = rows.agents[take.integer()];
+    final name = take.text(), time = take.number();
+    final c = session.runtime.engine.clipFor(a.name, '$name.anm');
+    final joints = _skeletonOf(a)?.joints;
+    if (c == null || joints == null) return 0;
+    rows.memory.give.numbers([
+      for (final j in joints)
+        if (c.sample(j.name, time) ?? j.rest case final now) ...[
+          now.translation.x,
+          now.translation.y,
+          now.translation.z,
+          now.rotation.x,
+          now.rotation.y,
+          now.rotation.z,
+          now.rotation.w,
+        ],
+    ]);
+    return 1;
+  }
+
   chore.SkeletonData? _skeletonOf(GameAgent a) => switch (a.data.skeleton) {
     final file? => session.slice.skeleton(file),
     null => null,
@@ -303,10 +326,11 @@ final class HostRequests {
   // alloc-cold: once per bone
   int _bone(int id, String name) {
     final a = rows.agents[id], symbol = chore.symbolOf(name);
-    for (final j in _skeletonOf(a)?.joints ?? const <chore.SkeletonJoint>[]) {
-      if (j.name == name || j.name == symbol) return rows.bone(a, j.name);
-    }
-    return -1;
+    final all = _skeletonOf(a)?.joints ?? const <chore.SkeletonJoint>[];
+    final at = all.indexWhere((j) => j.name == name || j.name == symbol);
+    if (at < 0) return -1;
+    rows.memory.give.integer(at);
+    return rows.bone(a, all[at].name);
   }
 
   // alloc-cold: some times in a fight

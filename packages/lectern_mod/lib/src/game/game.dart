@@ -135,6 +135,7 @@ abstract class Game extends ProgramPart {
   /// The same for a function of the scripts, and the row and its use of what
   /// plays.
   ScriptCallback callbackOf(int id) => ScriptCallback._(_link, id);
+  // alloc-cold: as above
   (int, int) rowOf(Playing p) => (p._id, p._use);
 
   // alloc-cold: once per fight
@@ -286,6 +287,21 @@ abstract class Game extends ProgramPart {
       ..integer(parts);
     if (_link._request(GameRequest.clipPath) == 0) return null;
     return ClipPath._(_link._take.number(), _link._take.numbers());
+  }
+
+  // alloc-cold: once per clip
+  /// The place and the turn of each joint of [Agent.skeleton] in the clip [name]
+  /// at the time [seconds], as x, y, z and x, y, z, w against its parent. A joint
+  /// that the clip does not move is at rest. Null without the clip.
+  Float64List? clipPose(Agent agent, String name, [double seconds = 0]) {
+    _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..text(name)
+      ..number(seconds);
+    return _link._request(GameRequest.clipPose) == 0
+        ? null
+        : _link._take.numbers();
   }
 
   // alloc-cold: some times in a fight
@@ -454,60 +470,73 @@ abstract class Game extends ProgramPart {
   }
 
   /// The references that a save can hold.
-  late final SnapRegistry _snaps = SnapRegistry()
+  late final SnapRegistry _snaps = _codecs(SnapRegistry(), '', () => _link);
+
+  // alloc-cold: once per app
+  /// Adds these references to the registry of a game whose state holds the
+  /// objects of a mod in Lectern's own isolate, the mod that [now] returns.
+  static void addTo(SnapRegistry reg, String prefix, Game Function() now) =>
+      _codecs(reg, prefix, () => now()._link);
+
+  // alloc-cold: once per part
+  static SnapRegistry _codecs(
+    SnapRegistry reg,
+    String prefix,
+    GameLink Function() link,
+  ) => reg
     ..codec<Agent>(
-      'agent',
+      '${prefix}agent',
       writeNew: (w, a) => w.uint(a.id),
-      make: (r) => _link._known(r.uint())!,
+      make: (r) => link()._known(r.uint())!,
     )
     ..codec<Chore>(
-      'chore',
+      '${prefix}chore',
       writeNew: _writePlaying,
-      make: (r) => Chore._(_link, r.uint(), r.uint()),
+      make: (r) => Chore._(link(), r.uint(), r.uint()),
     )
     ..codec<Clip>(
-      'clip',
+      '${prefix}clip',
       writeNew: (w, c) {
         _writePlaying(w, c);
         w.boolean(c.isFound);
       },
-      make: (r) => Clip._(_link, r.uint(), r.uint(), isFound: r.boolean()),
+      make: (r) => Clip._(link(), r.uint(), r.uint(), isFound: r.boolean()),
     )
     ..codec<JointTurn>(
-      'turn',
+      '${prefix}turn',
       writeNew: (w, t) {
         _writePlaying(w, t);
         w.uint(t._turn);
       },
-      make: (r) => JointTurn._(_link, r.uint(), r.uint(), r.uint()),
+      make: (r) => JointTurn._(link(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<JointPose>(
-      'pose',
+      '${prefix}pose',
       writeNew: (w, p) {
         _writePlaying(w, p);
         w
           ..uint(p._pose)
           ..uint(p.count);
       },
-      make: (r) => JointPose._(_link, r.uint(), r.uint(), r.uint(), r.uint()),
+      make: (r) => JointPose._(link(), r.uint(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<Watched>(
-      'watched',
+      '${prefix}watched',
       writeNew: (w, v) => w
         ..uint(v._row)
         ..uint(v.agent.id)
         ..str(v.property.name),
       make: (r) => Watched._(
-        _link,
+        link(),
         r.uint(),
-        _link._known(r.uint())!,
+        link()._known(r.uint())!,
         Property(r.str()),
       ),
     )
     ..codec<ScriptCallback>(
-      'callback',
+      '${prefix}callback',
       writeNew: (w, c) => w.uint(c.id),
-      make: (r) => ScriptCallback._(_link, r.uint()),
+      make: (r) => ScriptCallback._(link(), r.uint()),
     );
 
   static void _writePlaying(SnapWriter w, Playing p) => w

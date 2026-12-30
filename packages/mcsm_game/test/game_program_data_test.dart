@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_programs/host.dart';
@@ -149,6 +150,19 @@ return Walker.Begin("Jesse")''';
       );
       expect(double.parse(length), greaterThan(0));
       expect(count, '49');
+      const walk = 'skM1_minecraftGM_walk';
+      final sk = g.slice.skeleton(jesse.data.skeleton!)!.joints;
+      final clip = g.runtime.engine.clipFor('Jesse', '$walk.anm')!;
+      final [at0, joints, w0] = lua(
+        g,
+        'local h, n, q = Walker.Pose("Jesse", "$walk") return h, n, q[4]',
+      );
+      final name = sk[int.parse(at0)].name;
+      expect(
+        [name, int.parse(joints)],
+        [anyOf('head', symbolOf('head')), sk.length],
+      );
+      expect(double.parse(w0), closeTo(clip.sample(name, 0)!.rotation.w, 1e-6));
       final beside = lua(g, 'local n, l = Walker.Beside("Jesse") return n, #l');
       expect(int.parse(beside[0]), jesse.scene.agents.length);
       expect(int.parse(beside[1]), greaterThan(3));

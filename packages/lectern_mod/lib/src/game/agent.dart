@@ -138,7 +138,8 @@ final class Agent {
       ..integer(id)
       ..text(joint);
     final row = _link._request(GameRequest.bone);
-    return row < 0 ? null : Bone._(_link, row, this);
+    if (row < 0) return null;
+    return Bone._(_link, row, this, _link._take.integer());
   }
 
   // alloc-cold: once per agent
@@ -376,10 +377,13 @@ final class Joint {
 
 /// The bone of an agent. [Game.readBones] reads where it is.
 final class Bone {
-  Bone._(this._link, this._id, this.agent) : _row = _id * boneWords;
+  Bone._(this._link, this._id, this.agent, this.index) : _row = _id * boneWords;
   final GameLink _link;
   final int _id, _row;
   final Agent agent;
+
+  /// Its place in [Agent.skeleton].
+  final int index;
 
   /// Whether it had a pose at the last read.
   bool get isKnown => _link._bones.floats[_row + 15] != 0;
@@ -393,7 +397,7 @@ final class Bone {
   double get z => this[14];
 
   /// Writes the 16 numbers of the matrix into [out].
-  void matrixInto(List<double> out) {
+  void matrixInto(Float64List out) {
     final all = _link._bones.floats;
     for (var i = 0; i < 16; i++) {
       out[i] = all[_row + i];

@@ -79,6 +79,17 @@ final class Walker extends Game {
       p?.at(p.count - 1, _at);
       return [p?.length, p?.count.toDouble(), _at[2]];
     },
+    // The turn of the head in the first frame of a clip, by its place in the
+    // skeleton.
+    'Pose': (v) {
+      final a = v.agent(0)!, head = a.bone('head')!.index;
+      final all = clipPose(a, v.text(1)!)!;
+      return [
+        head.toDouble(),
+        all.length / 7,
+        [for (var i = 3; i < 7; i++) all[7 * head + i]],
+      ];
+    },
     'Beside': (v) {
       final all = agentsBeside(v.agent(0)!);
       return [
