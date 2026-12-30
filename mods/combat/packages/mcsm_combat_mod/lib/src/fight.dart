@@ -785,7 +785,7 @@ final class Fight implements Solid {
       nz = eyes.crowd.z;
     }
     // The enemies in the way go aside, and that takes a part of the speed.
-    bodies.slows(nx - x, nz - z);
+    bodies.slows(nx - x, nz - z, _wants * dt);
     final fromX = x, fromZ = z;
     feet.move(ground, bodies.stepX, bodies.stepZ, dt);
     // The steps follow the way that a wall leaves, without the push of a hit.

@@ -172,6 +172,60 @@ void main() {
     expect(back / steps, lessThan(0.01));
   }, skip: noPlace(horde));
 
+  test('nor does the player at a wall, who gets out along it', () {
+    final g = sessionIn(horde, 'cs_fightSetup'), f = begin(g);
+    // Back to the first wall, with the horde ahead.
+    g.controls.keysDown.add(0x53);
+    for (var i = 0; i < 1200 && f.feet.free; i++) {
+      ring(f, 40);
+      frame(g);
+    }
+    g.controls.keysDown.clear();
+    expect(f.feet.free, isFalse);
+    final near = <Foe>[];
+    for (final o in ring(f, 40).take(6)) {
+      final a = f.follow.yaw + (near.length - 2.5) * 0.45;
+      o
+        ..feet.place(f.x + math.sin(a) * 1.6, f.y, f.z + math.cos(a) * 1.6)
+        ..pause = 0
+        ..write();
+      near.add(o);
+    }
+    var most = 0.0, bad = 0, back = 0, steps = 0, frames = 0;
+    var (px, pz, vx, vz) = (f.x, f.z, 0.0, 0.0);
+    void looks() {
+      frames++;
+      final d = deepest(g, f).$1;
+      most = math.max(most, d);
+      if (d > 0.03) bad++;
+      final nx = f.x - px, nz = f.z - pz;
+      steps++;
+      if (nx * vx + nz * vz < -1e-5) back++;
+      (px, pz, vx, vz) = (f.x, f.z, nx, nz);
+    }
+
+    for (var i = 0; i < 240; i++) {
+      frame(g);
+      looks();
+    }
+    expect(back / steps, lessThan(0.02));
+    final x = f.x, z = f.z;
+    var way = 0.0;
+    g.controls.keysDown.add(0x44);
+    for (var i = 0; i < 90; i++) {
+      frame(g);
+      looks();
+      way = math.max(
+        way,
+        math.sqrt(math.pow(f.x - x, 2) + math.pow(f.z - z, 2)),
+      );
+    }
+    g.controls.keysDown.clear();
+    expect(way, greaterThan(1.5 * f.values.steps.walk / 3));
+    expect(bad / frames, lessThan(0.02));
+    expect(most, lessThan(0.15));
+  }, skip: noPlace(horde));
+
   test('the hand of a blow that hits is at the player', () {
     final g = sessionIn(horde, 'cs_fightSetup'), f = begin(g);
     var hits = 0;

@@ -425,9 +425,9 @@ final class Bodies {
   }
 
   /// The step of the player of [x], [z] among the bodies in the way. They go
-  /// aside, and the player keeps a part of the speed.
+  /// aside, and the player keeps a part of the step of a free way, [wants].
   double stepX = 0, stepZ = 0;
-  void slows(double x, double z) {
+  void slows(double x, double z, double wants) {
     stepX = x;
     stepZ = z;
     final f = fight, foes = f.foes, all = rootOf(x * x + z * z);
@@ -443,8 +443,11 @@ final class Bodies {
       stepX -= dx / d * into * (1 - values.walks);
       stepZ -= dz / d * into * (1 - values.walks);
     }
-    // Never less than its part of the way that the player wants.
-    final along = (stepX * x + stepZ * z) / all, least = all * values.walks;
+    // The next step begins with the speed of this one, thus its part is that of
+    // the free way and not of the step.
+    final along = (stepX * x + stepZ * z) / all, k = values.walks;
+    var least = (all > wants ? all : wants) * k;
+    if (least > all) least = all;
     if (along >= least) return;
     stepX += x / all * (least - along);
     stepZ += z / all * (least - along);
