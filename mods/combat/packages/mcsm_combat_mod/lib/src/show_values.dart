@@ -183,7 +183,7 @@ final class VaultValues {
       jumps = v.number('jumps', 0.9),
       lands = v.number('lands', 1.6),
       ends = v.number('ends', 2.1),
-      grip = v.numbers('grip', const []),
+      grip = v.numbers('grip', const [0, 0, 0, 0, 0, 0, 0]),
       reach = v.numbers('reach', const [1.4, 3.6]),
       least = v.number('least', 3).toInt(),
       takes = v.number('takes', 2.4),
@@ -202,7 +202,7 @@ final class VaultValues {
   final double begin, jumps, lands, ends;
 
   /// The place and the turn of the weapon in the hand for the clip, x, y, z and
-  /// the four numbers of the turn, or empty for its own.
+  /// the four numbers of the turn, or all 0 for its own.
   final List<double> grip;
 
   /// The least and the most way of the leap, and the least enemies around the

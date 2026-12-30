@@ -218,7 +218,7 @@ final class Vault extends Show {
   /// Gives the weapon the grip of the clip, or its own back without [on].
   void _holds({required bool on}) {
     final all = friend.weapons;
-    if (all.isEmpty || values.grip.length != 7) return;
+    if (all.isEmpty || values.grip.every((n) => n == 0)) return;
     final t = all.first, k = on ? values.grip : _grip;
     if (on && !_held) {
       _grip
