@@ -196,6 +196,30 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('nobody comes to a place where another one still stands', () {
+    final g = inHorde(), f = fightOf(g)!, arrivals = Arrivals(f);
+    var i = 0;
+    while (!arrivals.find() && i < 300) {
+      i++;
+    }
+    final [x, _, z] = arrivals.at;
+    final o = f.foes.firstWhere((o) => o.alive);
+    o.feet.place(x, f.y, z);
+    for (var i = 0; i < 300; i++) {
+      if (!arrivals.find()) continue;
+      final dx = arrivals.at[0] - x, dz = arrivals.at[2] - z;
+      expect(math.sqrt(dx * dx + dz * dz), greaterThan(0.9));
+    }
+    // It is free again as that one has gone on.
+    o.feet.place(x + 3, f.y, z);
+    var free = false;
+    for (var i = 0; i < 300 && !free; i++) {
+      final found = arrivals.find();
+      free = found && arrivals.at[0] == x && arrivals.at[2] == z;
+    }
+    expect(free, isTrue);
+  }, skip: noHorde);
+
   test('the blast of a creeper takes the zombies around it along', () {
     mods(on: true);
     final a = night(), reg = gameSnapRegistry();

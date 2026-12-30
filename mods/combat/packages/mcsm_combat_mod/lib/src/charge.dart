@@ -105,8 +105,16 @@ final class Charge extends Show {
   }
 
   /// Whether the player sees the one who throws well at that place.
-  bool _isGood(double px, double pz) =>
-      friend.friends.shows.seesWell(px, fight.y + 2.2, pz, 4, 10);
+  bool _isGood(double px, double pz) {
+    final far = math.max(10.0, _toLens + 3);
+    return friend.friends.shows.seesWell(px, fight.y + 2.2, pz, 4, far);
+  }
+
+  /// The distance from the camera to the player. It grows with the crowd.
+  double get _toLens {
+    final f = fight, c = f.follow, dx = f.x - c.x, dz = f.z - c.z;
+    return rootOf(dx * dx + dz * dz);
+  }
 
   /// Finds the nearest place before the player where one sees the throw well.
   bool _findStand() {
@@ -147,7 +155,8 @@ final class Charge extends Show {
         : wait > -3
         ? k.least
         : (wait > -6 ? k.least - 1 : 2);
-    final near = now ? 4.5 : 6.0, far = now ? 15.0 : 13.0;
+    // Near the player and never between him and the camera, wherever that is.
+    final near = _toLens, far = now ? 11.0 : 9.0;
     var best = 0.0, found = false;
     for (final o in f.foes) {
       if (!o.alive || o.target != null) continue;
@@ -156,12 +165,14 @@ final class Charge extends Show {
       for (var i = 0; i < 3; i++) {
         final on = way < 0.1 ? 1.0 : 1 + i * 0.9 / way;
         final px = f.x + ox * on, pz = f.z + oz * on, n = _around(px, pz);
+        final jx = px - f.x, jz = pz - f.z;
+        if (jx * jx + jz * jz > far * far) continue;
         final off = shows.offAt(px, pz) - 0.5;
         final worth = off > 0 ? n - 12 * off : n + 0.0;
         if (n < least || found && worth <= best || !_may(px, pz)) continue;
         // The whole of the blast is in the frame.
         final part = now ? 0.85 : 0.5;
-        if (!shows.seesWell(px, f.y + 1, pz, near, far, part: part)) continue;
+        if (!shows.seesWell(px, f.y + 1, pz, near, 18, part: part)) continue;
         if (!shows.stands(px, pz)) continue;
         found = true;
         best = worth;

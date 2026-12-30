@@ -8,6 +8,7 @@ export 'src/arc.dart';
 export 'src/archer.dart';
 export 'src/armour.dart';
 export 'src/arms.dart';
+export 'src/arrivals.dart';
 export 'src/arrows.dart';
 export 'src/attack.dart';
 export 'src/beside.dart';
