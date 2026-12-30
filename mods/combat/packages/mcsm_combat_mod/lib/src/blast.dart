@@ -169,12 +169,11 @@ final class Blasts {
   bool take(String name, Agent a) {
     switch (name) {
       case 'light':
-        _shines.add(_Light(Lamp(a..watch())));
+        _shines.add(_Light(Lamp(a)));
         a.joinLights(fight.player);
       case 'earth' || 'shard' || 'chip':
         _pieces.add(_Piece(a, name));
         a
-          ..watch()
           ..lightLike(fight.attack.weapon ?? fight.player)
           ..show(false);
       default:
@@ -203,7 +202,7 @@ final class Blasts {
       if (light == null || l.since < 0 || l.since > light.since) light = l;
       if (l.since < 0) break;
     }
-    if (light != null && light.agent.exists) {
+    if (light != null) {
       light
         ..since = 0
         ..agent.place(x, y + 1.1, z, 0, 0, 0, 1);
@@ -233,7 +232,7 @@ final class Blasts {
     var left = k.count + past;
     for (final p in _pieces) {
       if (left == 0) break;
-      if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.exists) continue;
+      if (p.since >= 0 && p.since < p.stay * 0.6) continue;
       if (p.kind != 'earth') continue;
       left--;
       left < k.count ? _fly(p, k, x, y, z, left) : _pass(p, x, y, z);
@@ -246,7 +245,7 @@ final class Blasts {
     _now ??= k.pieces;
     var i = 0;
     for (final p in _pieces) {
-      if (p.kind != 'shard' || !p.agent.exists) continue;
+      if (p.kind != 'shard') continue;
       final t = k.tint;
       p.agent.setColour(_colourOf, t[0], t[1], t[2]);
       _fly(p, k.pieces, x, y, z, i++, from: 1.1);
@@ -268,7 +267,7 @@ final class Blasts {
     var left = k.count;
     for (final p in _pieces) {
       if (left == 0) return;
-      if (p.kind != kind || p.since >= 0 || !p.agent.exists) continue;
+      if (p.kind != kind || p.since >= 0) continue;
       if (of != null) fight.blocks.lit(p.agent, of);
       _fly(p, k, x, y, z, left--, from: 0.5);
     }
@@ -470,7 +469,6 @@ final class Blasts {
   /// Moves the piece [p], which turns forward on its way.
   void _move(_Piece p, double dt) {
     final a = p.agent, w = p.way, was = p.since;
-    if (!a.exists) return;
     p.since += dt;
     if (p.since > p.stay) {
       final left = 1 - (p.since - p.stay) / _goes;

@@ -28,6 +28,9 @@ final class HostRows {
   /// The numbers of the agents whose facts each call fills.
   final watched = <int>[];
   final values = <WatchedValue>[];
+
+  /// The rows of [values] whose agent the game still has.
+  final _open = <int>[];
   final bones = <({GameAgent agent, String joint})>[];
   final functions = <LuaFunction>[];
 
@@ -78,8 +81,10 @@ final class HostRows {
   int watchValue(int id, String name) {
     values.add((agent: agents[id], name: name, key: symbolOfLua(name)));
     memory.values.reserve(values.length * valueWords * 8);
-    readValue(values.length - 1);
-    return values.length - 1;
+    final row = values.length - 1;
+    _open.add(row);
+    readValue(row);
+    return row;
   }
 
   // alloc-cold: a request
@@ -173,11 +178,20 @@ final class HostRows {
   /// Fills the rows of the watched agents and values, of what plays and of the
   /// walk boxes.
   void readAll() {
-    for (var i = 0; i < watched.length; i++) {
-      readAgent(watched[i]);
+    // One that is gone is read once more. The last row takes its place.
+    for (var i = watched.length - 1; i >= 0; i--) {
+      final id = watched[i];
+      readAgent(id);
+      if (agents[id].alive) continue;
+      watched[i] = watched.last;
+      watched.length--;
     }
-    for (var i = 0; i < values.length; i++) {
-      readValue(i);
+    for (var i = _open.length - 1; i >= 0; i--) {
+      final row = _open[i];
+      readValue(row);
+      if (values[row].agent.alive) continue;
+      _open[i] = _open.last;
+      _open.length--;
     }
     for (var i = 0; i < playing.length; i++) {
       // The values of a layer are the mod's own.
@@ -399,6 +413,9 @@ final class HostRows {
 
   /// Fills all rows once the snapshot is read.
   void restored() {
+    _open
+      ..clear()
+      ..addAll([for (var i = 0; i < values.length; i++) i]);
     for (var i = 0; i < agents.length; i++) {
       readAgent(i);
     }

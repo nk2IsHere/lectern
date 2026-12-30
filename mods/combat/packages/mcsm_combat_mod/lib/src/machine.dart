@@ -120,7 +120,7 @@ final class Machine extends Show {
       return true;
     }
     if (name != 'machine' || _parts.length == _spots.length) return false;
-    final p = ShowPart(a..watch())..shown = true;
+    final p = ShowPart(a)..shown = true;
     a.lightLike(fight.player);
     p.shows(false);
     // The face of a dispenser is the upper side of a very flat block.
@@ -458,7 +458,7 @@ final class Machine extends Show {
   @override
   void end() {
     for (final p in _parts) {
-      if (p.agent.exists) p.shows(false);
+      p.shows(false);
     }
     _lamp?.shine(values.glow, 0, values.shines);
     friend.lift = 0;

@@ -77,7 +77,7 @@ final class Charge extends Show {
   @override
   bool take(String name, Agent a) {
     if (name != 'charge' && name != 'flash') return false;
-    final p = _part(a..watch())..shown = true;
+    final p = _part(a)..shown = true;
     a.lightLike(fight.player);
     p.shows(false);
     name == 'charge' ? _block = p : _white = p;
@@ -360,7 +360,6 @@ final class Charge extends Show {
   @override
   void end() {
     for (final p in [?_block, ?_white]) {
-      if (!p.agent.exists) continue;
       p
         ..shows(false)
         ..sizes(values.size);
