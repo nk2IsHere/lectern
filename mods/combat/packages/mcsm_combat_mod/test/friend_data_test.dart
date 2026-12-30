@@ -242,7 +242,7 @@ void main() {
 
     waits(a, 5);
     goesOn('all in need');
-    final p = f.friends.all.first;
+    final [p, q, r] = f.friends.all;
     for (final o in [...p.ring]) {
       stateOf(a).blasted(o, 9);
     }
@@ -255,6 +255,12 @@ void main() {
     waits(a, 0.5);
     expect(p.state, FriendState.down);
     goesOn('one is free and fell');
+    for (final o in [...q.ring, ...r.ring]) {
+      stateOf(a).blasted(o, 9);
+    }
+    waits(a, 5);
+    expect(f.enemies.rush, greaterThan(5));
+    goesOn('the push');
     expect(errors, isEmpty);
   }, skip: noHorde);
 
