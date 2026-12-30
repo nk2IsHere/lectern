@@ -179,10 +179,16 @@ final class HostOrders {
         final on = i[at] != 0;
         if (holdsPointer && !on) travel.release(session);
         holdsPointer = on;
+      case GameOrder.movesCamera:
+        _movesCamera(i[at] != 0);
+      case GameOrder.joinLights:
+        joinLightsOf(session, rows.agents[i[at]], rows.agents[i[at + 1]]);
       case GameOrder.log:
         session.log(_textAt(orders, at));
     }
   }
+
+  void _movesCamera(bool on) => session.render.ownCamera = on;
 
   void _put(int id, int text, String type, Object value) {
     final a = rows.agents[id], key = _key(text);
@@ -248,6 +254,7 @@ final class HostOrders {
     kept.clear();
     if (holdsPointer) travel.release(session);
     holdsPointer = false;
+    _movesCamera(false);
     loudness = 1;
     sounds.clear();
   }
@@ -258,6 +265,7 @@ final class HostOrders {
     w
       ..f64(loudness)
       ..boolean(holdsPointer)
+      ..boolean(session.render.ownCamera)
       ..strs(kept.names)
       ..list(_onParts, (p) {
         w
@@ -277,6 +285,7 @@ final class HostOrders {
   void snapRead(SnapReader r) {
     loudness = r.f64();
     holdsPointer = r.boolean();
+    _movesCamera(r.boolean());
     _names = r.strs();
     r.listInto(
       _onParts,

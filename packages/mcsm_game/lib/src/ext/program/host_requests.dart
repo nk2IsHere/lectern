@@ -5,6 +5,7 @@ import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
 import 'package:mcsm_space/mcsm_space.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import '../../look/mesh_box.dart';
 import '../../lua/objects.dart' show symbolOfLua;
 import '../../scenes/scenes.dart';
 import '../../session/session.dart';
@@ -62,6 +63,8 @@ final class HostRequests {
       GameRequest.takeSpace => _takeSpace(take.integer()),
       GameRequest.callFunction => _callFunction(take.integer()),
       GameRequest.picture => _picture(take.integer()),
+      GameRequest.meshBox => _meshBox(take.text()),
+      GameRequest.lineClip => _lineClip(take.integer()),
       GameRequest.grow => 0,
     };
     give.end();
@@ -419,6 +422,22 @@ final class HostRequests {
     // The script can have changed anything.
     rows.readAll();
     return 0;
+  }
+
+  // alloc-cold: once per mesh
+  int _meshBox(String mesh) {
+    final box = meshBox(session.slice.root, mesh);
+    if (box == null) return 0;
+    rows.memory.give.numbers(box);
+    return 1;
+  }
+
+  // alloc-cold: once per line
+  int _lineClip(int id) {
+    final line = session.slice.lineById(id);
+    if (line == null) return 0;
+    rows.memory.give.text(line.clip);
+    return 1;
   }
 
   // alloc-cold: some times in a fight

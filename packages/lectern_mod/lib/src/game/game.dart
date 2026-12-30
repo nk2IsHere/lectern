@@ -294,6 +294,30 @@ abstract class Game extends ProgramPart {
     _link._request(GameRequest.readAhead);
   }
 
+  // alloc-cold: once per mesh
+  /// The lowest and then the highest corner of the mesh file [mesh], or null
+  /// without it.
+  List<double>? meshBox(String mesh) {
+    _link._give
+      ..begin()
+      ..text(mesh);
+    return _link._request(GameRequest.meshBox) == 0
+        ? null
+        : _link._take.numbers();
+  }
+
+  // alloc-cold: once per line
+  /// The name of the clip of the mouth in the line [id] of the game's dialogs,
+  /// or null without the line. Its chore is `say_<id>.chore`.
+  String? lineClip(int id) {
+    _link._give
+      ..begin()
+      ..integer(id);
+    return _link._request(GameRequest.lineClip) == 0
+        ? null
+        : _link._take.text();
+  }
+
   // alloc-cold: once per fight
   /// The walk boxes of the scene of [agent], or null. Whether a triangle is
   /// usable is a fact like those of the watched agents. Ask for them again in
@@ -353,6 +377,12 @@ abstract class Game extends ProgramPart {
   /// [GameInput.right] and [GameInput.down].
   void holdPointer(bool on) => _link
     .._order(GameOrder.holdPointer, 1)
+    .._int(on ? 1 : 0);
+
+  /// Says that the mod moves the camera now. The game then holds no frame for the
+  /// camera of a chore that ends.
+  void movesCamera(bool on) => _link
+    .._order(GameOrder.movesCamera, 1)
     .._int(on ? 1 : 0);
 
   /// Sends the [changes] of the mod's screen, the bytes of its model.

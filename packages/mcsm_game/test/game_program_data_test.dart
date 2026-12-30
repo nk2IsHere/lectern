@@ -158,6 +158,12 @@ return Walker.Begin("Jesse")''';
       expect(g.extensions.loudness, 0.25);
       expect(g.scenes.findAgent('Petra')!.hidden, isTrue);
       expect(one('Walker.Seed()'), isNotEmpty);
+      expect(one('Walker.Mesh("nobody")'), 'nil');
+      expect(one('Walker.Line(0)'), 'nil');
+      lua(g, 'Walker.Camera(true)');
+      expect(g.render.ownCamera, isTrue);
+      lua(g, 'Walker.Camera(false)');
+      expect(g.render.ownCamera, isFalse);
       expect(log.where((l) => l.contains('Error')), isEmpty);
     });
 

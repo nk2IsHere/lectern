@@ -140,6 +140,12 @@ final class Walker extends Game {
         a.value(_health),
       ];
     },
+    'Mesh': (v) => [meshBox(v.text(0)!)],
+    'Line': (v) => [lineClip(v.number(0)!.toInt())],
+    'Camera': (v) {
+      movesCamera(v.isTrue(0));
+      return const [];
+    },
     'Sound': (v) {
       sound('event:/walker', 0.5);
       loudness = 0.25;

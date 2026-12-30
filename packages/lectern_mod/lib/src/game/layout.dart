@@ -157,6 +157,8 @@ enum GameOrder {
   loudness,
   screen,
   holdPointer,
+  movesCamera,
+  joinLights,
   log,
 }
 
@@ -193,4 +195,6 @@ enum GameRequest {
   takeSpace,
   callFunction,
   picture,
+  meshBox,
+  lineClip,
 }

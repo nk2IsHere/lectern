@@ -319,11 +319,19 @@ final class Agent {
     .._int(id)
     .._double(share);
 
-  /// Lets the lights that reach [other] reach this one.
+  /// Lets the lights that reach [other] reach this one, and the light that comes
+  /// back from the scene.
   void lightLike(Agent other) => _link
     .._order(GameOrder.lightLike, 2)
     .._int(id)
     .._int(other.id);
+
+  /// Lets this light, which a script made, reach all that the lights in the scene
+  /// of [figure] reach. It is off until the mod turns it on.
+  void joinLights(Agent figure) => _link
+    .._order(GameOrder.joinLights, 2)
+    .._int(id)
+    .._int(figure.id);
 
   /// Gives it the baked light [red], [green], [blue] of a scene everywhere, as
   /// a part of the scene.
