@@ -105,7 +105,7 @@ final class Blocks {
     if (v.mesh.isNotEmpty && v.count > 0) ...[
       ('held', v.mesh),
       for (var i = 0; i < v.most; i++) ('block', v.mesh),
-      for (var i = 0; i < 3 * v.pieces.count; i++) ('chip', v.mesh),
+      for (var i = 0; i < 2 * v.pieces.count; i++) ('chip', v.mesh),
       if (v.crack.isNotEmpty)
         for (var i = 0; i < v.breakers + 1; i++) ('crack', v.crack),
     ],
@@ -131,6 +131,9 @@ final class Blocks {
 
   /// The middle of the mesh, which can stand on its origin.
   List<double> _middle = const [0, 0, 0];
+
+  /// The height of that.
+  double get rise => _middle[1];
 
   // alloc-cold: once per fight
   void _measure(GameSession s) {

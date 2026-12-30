@@ -252,8 +252,8 @@ blocks:
   holds: 4
   breakers: 3
   rest: 0.9
-  cracks: {mesh: fx_blockBreak.d3dmesh, texture: fx_mcBlockBreak, stages: [2, 5, 8], of: 16}
-  pieces: {count: 7, size: [0.1, 0.2], up: [1.5, 3.5], out: [0.3, 1.1], stay: 0.9}
+  cracks: {mesh: fx_blockBreak.d3dmesh, texture: fx_mcBlockBreak, stages: [4, 7, 9], of: 16}
+  pieces: {count: 12, size: [0.14, 0.27], up: [2.5, 5], out: [0.5, 1.7], stay: 1.1}
   places: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
   struck: [{any: ["event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Dig/Revamp_DigStone"], volume: 0.7}]
   breaks: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]

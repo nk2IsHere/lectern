@@ -506,14 +506,18 @@ final class Blasts {
         ch = libm.cos(h),
         sf = libm.sin(f),
         cf = libm.cos(f);
+    final x = ch * sf, y = sh * cf, z = -sh * sf, q = ch * cf;
+    // The mesh of a block can stand on its origin, and a piece turns around its
+    // middle.
+    final off = p.kind == 'chip' ? p.size * fight.blocks.rise : 0.0;
     a.placeWorld(
-      p.x + p.dx * along,
-      height,
-      p.z + p.dz * along,
-      ch * sf,
-      sh * cf,
-      -sh * sf,
-      ch * cf,
+      p.x + p.dx * along - off * 2 * (x * y - q * z),
+      height - off * (1 - 2 * (x * x + z * z)),
+      p.z + p.dz * along - off * 2 * (y * z + q * x),
+      x,
+      y,
+      z,
+      q,
     );
   }
 
