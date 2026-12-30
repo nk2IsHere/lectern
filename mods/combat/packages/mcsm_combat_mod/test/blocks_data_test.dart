@@ -323,16 +323,15 @@ void main() {
     final g = inHorde(), f = fightOf(g)!, y = f.y;
     stands(g, 2);
     final hearts = f.hearts;
-    var on = 0, blows = 0;
+    var on = 0, near = 0;
     while (f.y > y + 1.9 && on < 60 * 20) {
       on++;
       g.tick(1 / 60);
-      blows += f.foes
-          .where((o) => o.alive && o.target == null && o.striking == 0)
-          .length;
+      // Those at the foot strike at the blocks or wait. Both count.
+      if (f.foes.where((o) => o.alive && o.fromPlayer < 1.8).length > 1) near++;
       if (f.y > y + 1.9) expect(f.hearts, hearts);
     }
-    expect((on > 120, blows > 0), (true, true), reason: '$on $blows');
+    expect((on > 120, near > 60), (true, true), reason: '$on $near');
     expect(errors, isEmpty);
   }, skip: noHorde);
 
