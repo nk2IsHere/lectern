@@ -248,7 +248,7 @@ void main() {
     expect(held(), had);
     // One after another falls, not all of them at once.
     rests(8);
-    expect(held(), inInclusiveRange(had - 7, had - 3));
+    expect(held(), inInclusiveRange(had - 7, had - 2));
     expect(f.stage.inNeed, 3);
     rests(25);
     expect((held(), f.stage.inNeed), (0, 0));

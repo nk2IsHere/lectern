@@ -13,6 +13,7 @@ import 'body.dart' show letGo;
 import 'foe.dart';
 import 'foe_body.dart';
 import 'gait.dart' show easeShare, rootOf, sizeOf, wrapAngle;
+import 'impact.dart' show SoundPick;
 import 'leap.dart' show LeapPhase;
 import 'legs.dart';
 import 'target.dart' show FoeView;
@@ -30,7 +31,12 @@ final class CrawlValues {
       narrow = v.number('narrow', 0.85),
       turns = v.angle('turns', 45),
       crouch = v.number('crouch', 0.24),
-      back = v.number('back', 0.2) {
+      back = v.number('back', 0.2),
+      step = SoundPick.list(v, 'step'),
+      jump = SoundPick.list(v, 'jump'),
+      lands = SoundPick.list(v, 'lands'),
+      falls = SoundPick.list(v, 'falls'),
+      dies = SoundPick.list(v, 'dies') {
     v.check();
   }
 
@@ -51,11 +57,15 @@ final class CrawlValues {
   /// How far the body goes down and back before a leap.
   final double crouch, back;
 
+  /// The sounds of a step of four feet, of a leap and its end, and of a body that
+  /// falls on its back, after a parry and in its death.
+  final List<SoundPick> step, jump, lands, falls, dies;
+
   bool get isEmpty => clip.isEmpty;
 }
 
 /// How the body lies.
-enum _Pose { stands, crouches, flies, lies, dazed }
+enum _Pose { stands, crouches, flies, climbs, lies, dazed }
 
 /// The body of one enemy that crawls.
 final class CrawlingBody extends FoeBody {
@@ -148,10 +158,37 @@ final class CrawlingBody extends FoeBody {
     _known = false;
   }
 
+  /// The pose of the last frame, by which it knows what begins.
+  _Pose _was = _Pose.stands;
+
+  /// Finds the sound of this frame.
+  void _hear(_Pose now) {
+    final legs = _legs!, k = values, begins = now != _was;
+    if (_foe.dying >= 0) {
+      if (begins && now == _Pose.lies) _says(k.dies, 1);
+    } else if (begins && now == _Pose.lies) {
+      _says(k.falls, 1);
+    } else if (_foe.feet.landed > 2) {
+      _says(k.lands, 1);
+    } else if (begins && now == _Pose.flies && _foe.feet.rises > 2) {
+      _says(k.jump, 1);
+    } else if (legs.stepped) {
+      _says(k.step, 0.6 + 0.4 * libm.sin(_time * 7));
+    }
+    legs.stepped = false;
+  }
+
+  void _says(List<SoundPick> all, double part) {
+    if (all.isEmpty) return;
+    says = all;
+    loud = part;
+  }
+
   _Pose get _now {
     final o = _foe;
     if (_over > 0) return _Pose.lies;
     if (o.isOpen) return _Pose.dazed;
+    if (o.climb?.isOn ?? false) return _Pose.climbs;
     return switch (o.leap?.phase) {
       LeapPhase.crouches => _Pose.crouches,
       _ when o.feet.inAir => _Pose.flies,
@@ -195,7 +232,10 @@ final class CrawlingBody extends FoeBody {
       pose();
       legs.stands(v.ground, o.y);
     }
-    final free = now == _Pose.flies || now == _Pose.lies;
+    _hear(now);
+    _was = now;
+    legs.climbs = now == _Pose.climbs && !o.climb!.isOver;
+    final free = now == _Pose.flies || now == _Pose.lies || legs.climbs;
     legs
       ..speedX = _vx
       ..speedZ = _vz
@@ -207,7 +247,9 @@ final class CrawlingBody extends FoeBody {
   void _turn(double dt, double look) {
     final v = rootOf(_vx * _vx + _vz * _vz), o = _foe;
     var to = look;
-    if (v > 0.6 && o.striking < 0 && !o.isOpen && !o.push.on) {
+    if (o.climb case final c? when c.isOn) {
+      to = c.yaw;
+    } else if (v > 0.6 && o.striking < 0 && !o.isOpen && !o.push.on) {
       final off = wrapAngle(libm.atan2(_vx, _vz) - look);
       // Backwards it keeps its look.
       final part = clampDouble((2.6 - sizeOf(off)) / 0.8, 0, 1);
@@ -267,6 +309,13 @@ final class CrawlingBody extends FoeBody {
         pitch = -0.1;
         roll = 0.05 * part * part * libm.sin(_time * 55);
         w = 16;
+      case _Pose.climbs:
+        // Along the wall, the belly to it.
+        final up = !o.climb!.isOver;
+        rise = up ? 0.28 : 0.05;
+        pitch = up ? -1.4 : -0.3;
+        roll = 0;
+        w = 17;
       case _Pose.flies:
         rise = 0;
         pitch = clampDouble(-o.feet.rises * 0.07, -0.55, 0.5);
@@ -283,10 +332,11 @@ final class CrawlingBody extends FoeBody {
         roll = 0.05 * libm.sin(_time * 14);
         w = 22;
     }
-    if (o.feet.landed > 2)
+    if (o.feet.landed > 2) {
       _rises -= math.min<double>(3.2, o.feet.landed * 0.35);
+    }
     _rises += _force(_rise, _rises, rise, w) * dt;
-    _rise = clampDouble(_rise + _rises * dt, -0.34, 0.3);
+    _rise = clampDouble(_rise + _rises * dt, -0.34, 0.35);
     _shifts += _force(_shift, _shifts, shift, w) * dt;
     _shift += _shifts * dt;
     _pitches += _force(_pitch, _pitches, pitch, w) * dt;
@@ -373,6 +423,7 @@ final class CrawlingBody extends FoeBody {
       ..ref(_layer)
       ..boolean(_known)
       ..boolean(_rights)
+      ..uint(_was.index)
       ..doubles([_yaw, _faces, _rise, _shift, _pitch, _roll, _over, _time])
       ..doubles([_rises, _shifts, _pitches, _rolls, _vx, _vz, _spin, _hop])
       ..doubles([_wasX, _wasY, _wasZ])
@@ -385,6 +436,7 @@ final class CrawlingBody extends FoeBody {
     _layer = r.ref<JointPose?>();
     _known = r.boolean();
     _rights = r.boolean();
+    _was = _Pose.values[r.uint()];
     final a = r.doubles(), b = r.doubles(), c = r.doubles(), d = r.doubles();
     _yaw = a[0];
     _faces = a[1];

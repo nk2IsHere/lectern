@@ -13,8 +13,10 @@ import 'archer.dart';
 import 'armour.dart';
 import 'bodies.dart';
 import 'bomb.dart' show Fuse;
+import 'climb.dart';
 import 'crawler.dart';
 import 'feet.dart';
+import 'flank.dart';
 import 'foe_arm.dart';
 import 'foe_body.dart';
 import 'gait.dart';
@@ -185,6 +187,9 @@ final class Foe implements Solid {
   late final leap = values.leap.isEmpty ? null : Leap(values.leap);
   late final hat = values.hat.isEmpty ? null : Hat(values.hat);
 
+  /// The climbs of one that goes up walls.
+  late final climb = values.climbs <= 0 ? null : Climb(this, values.climbs);
+
   /// The way around the player of one that prowls.
   late final prowl = values.prowl.isEmpty ? null : Prowl(this);
 
@@ -207,7 +212,7 @@ final class Foe implements Solid {
 
   /// The distance that it keeps while it waits, and its row in a crowd around
   /// the player, 0 for the first one.
-  double _ring = 3;
+  double ring = 3;
   int row = 0;
 
   /// The angle of its place in the row against the middle of the arc.
@@ -223,7 +228,7 @@ final class Foe implements Solid {
     body.stand(_yaw);
     pause = view.dice.between(0, 0.5);
     pretence.begin(view.dice);
-    _ring = view.dice.between(values.from, values.to);
+    ring = view.dice.between(values.from, values.to);
     side = view.dice.roll() < 0.5 ? -1 : 1;
     if (!values.rows) return;
     _pace = view.dice.between(1 - values.paces, 1 + values.paces);
@@ -513,7 +518,7 @@ final class Foe implements Solid {
     leap?.update(dt, v, busy: turn || striking >= 0);
     if (striking >= 0) {
       look = _strike(dt, look, v);
-    } else if (stagger <= 0) {
+    } else if (stagger <= 0 && !(climb?.isOn ?? false)) {
       switch (values.manner) {
         case Manner.press:
           _press(dt, v);
@@ -611,7 +616,7 @@ final class Foe implements Solid {
       follow(v, k.steps.walk * _pace);
       return;
     }
-    k.rows ? _stand(dt, v) : _flank(dt, v);
+    k.rows ? _stand(dt, v) : flank(dt, v);
   }
 
   /// Goes to its place in the row, which moves a little all the time. It goes
@@ -651,56 +656,17 @@ final class Foe implements Solid {
   /// Whether it asked for an attack that has not begun yet.
   bool _asked = false;
 
-  /// Goes around the player to the side or the back.
-  void _flank(double dt, FoeView v) {
-    think -= dt;
-    if (think <= 0) {
-      think = v.dice.between(1.6, 3.4);
-      _ring = v.dice.between(values.from, values.to);
-      side = _freeSide(v);
-    }
-    final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
-    final from = wrapAngle(libm.atan2(-nx, -nz) - v.look);
-    // One who leaps waits where the player sees it.
-    final left = wrapAngle(side * (leap == null ? 2.2 : 0.6) - from);
-    // Around the player it goes the way that does not cross the front.
-    final around = left.abs() < 0.2
-        ? 0.0
-        : (left.abs() > 2.6 ? side : left.sign);
-    final near = clampDouble((away - _ring) / 0.8, -1, 1);
-    final speed = values.steps.walk * 0.85;
-    _wx = (nx * near - nz * around) * speed;
-    _wz = (nz * near + nx * around) * speed;
-    final all = _way(_wx, _wz);
-    if (all > speed) {
-      _wx *= speed / all;
-      _wz *= speed / all;
-    }
-  }
-
-  /// The side of the player with fewer others, 1 for the left one.
-  double _freeSide(FoeView v) {
-    var left = 0.0;
-    for (var i = 0; i < v.foes.length; i++) {
-      final o = v.foes[i];
-      if (identical(o, this) || !o.alive) continue;
-      final a = wrapAngle(libm.atan2(o.x - v.x, o.z - v.z) - v.look);
-      if (a.abs() > 0.4) left += a.sign;
-    }
-    if (left == 0) {
-      final a = wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look);
-      if (a.abs() > 0.3) return a.sign;
-      return v.dice.roll() < 0.5 ? -1 : 1;
-    }
-    return left > 0 ? -1 : 1;
-  }
-
   static double _way(double x, double z) => rootOf(x * x + z * z);
 
   /// Goes the way of the ground to the player.
   void follow(FoeView v, double speed) {
-    v.ground.way(x, y, z, v.at);
+    final way = v.ground.way(x, y, z, v.at);
     climbs = v.at[2] > 0;
+    if (climb != null && v.built && way > 1.2 * away) {
+      // Straight over the walls is shorter.
+      climbs = true;
+      return toward((v.x - x) / away, (v.z - z) / away, speed);
+    }
     toward(v.at[0], v.at[1], speed);
   }
 
@@ -760,6 +726,13 @@ final class Foe implements Solid {
 
   void _move(double dt, FoeView v) {
     if (push.on) push.update(dt);
+    if (climb case final c?) {
+      if (c.isOn && push.on) c.ends();
+      if (c.update(dt, v)) {
+        vx = vz = 0;
+        return;
+      }
+    }
     final px = push.on ? push.stepX : 0.0, pz = push.on ? push.stepZ : 0.0;
     final still = vx == 0 && vz == 0 && px == 0 && pz == 0;
     if (still && !feet.inAir && values.room <= 0) return;
@@ -772,7 +745,12 @@ final class Foe implements Solid {
     if (!feet.free) {
       // The edge of the ground turns the way around the player.
       if (!(shooter?.moves ?? false)) side = -side;
-      if (climbs && !push.on) feet.jump(1.15);
+      final climber = push.on || flies ? null : climb;
+      if (climber != null) {
+        climber.begins(v, _wx, _wz);
+      } else if (climbs && !push.on) {
+        feet.jump(1.15);
+      }
     }
     // The way out of the room of others takes no speed along.
     final most = math.max(_steps, _way(vx, vz));
@@ -870,7 +848,7 @@ final class Foe implements Solid {
       ..boolean(added)
       ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health, held])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
-      ..doubles([side, think, _ring, _yaw])
+      ..doubles([side, think, ring, _yaw])
       ..uint(row)
       ..doubles([aside, _pace, _off, _offAside, opened, _windRate, handGap])
       ..doubles([stopX, stopZ, stopLeft])
@@ -897,6 +875,7 @@ final class Foe implements Solid {
     leap?.snapWrite(w);
     hat?.snapWrite(w);
     prowl?.snapWrite(w);
+    climb?.snapWrite(w);
     body.snapWrite(w);
     shape.snapWrite(w);
   }
@@ -927,7 +906,7 @@ final class Foe implements Solid {
     dying = b[6];
     side = c[0];
     think = c[1];
-    _ring = c[2];
+    ring = c[2];
     _yaw = c[3];
     row = r.uint();
     final own = r.doubles();
@@ -967,6 +946,7 @@ final class Foe implements Solid {
     leap?.snapRead(r);
     hat?.snapRead(r);
     prowl?.snapRead(r);
+    climb?.snapRead(r);
     body.snapRead(r);
     shape.snapRead(r);
   }

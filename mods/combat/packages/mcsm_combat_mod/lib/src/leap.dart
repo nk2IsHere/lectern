@@ -83,11 +83,57 @@ final class Leap {
   /// Whether the frame is its own, so that no other one begins a blow.
   bool get isOn => flies || phase == LeapPhase.crouches;
 
-  /// The seconds in the air.
-  late final double _flight = 2 * rootOf(2 * values.height / Feet.gravity);
+  /// The height of the bow and the seconds in the air.
+  late double _high = values.height, _flight = _seconds(values.height, 0);
+
+  /// The seconds until a leap of the height [high] is down at the height [to].
+  static double _seconds(double high, double to) =>
+      (rootOf(2 * Feet.gravity * high) +
+          rootOf(2 * Feet.gravity * math.max<double>(0.0, high - to))) /
+      Feet.gravity;
+
+  /// How much higher a bow gets for one that climbs, over walls and up to a player
+  /// on a pillar.
+  static const _higher = 3.0;
+
+  /// Finds a bow that ends at the height of the player and is over what the player
+  /// built. False without one.
+  bool _finds(Foe o, FoeView v) {
+    if (o.climb == null || !v.built) return true;
+    final up = v.y - o.y, most = values.height + _higher;
+    for (var h = math.max(values.height, up + 0.7); h <= most; h += 0.6) {
+      if (!_isFree(o, v, h, _seconds(h, up))) continue;
+      _high = h;
+      _flight = _seconds(h, up);
+      return true;
+    }
+    return false;
+  }
+
+  /// Whether nothing is in a bow of the height [high] that takes [all] seconds.
+  bool _isFree(Foe o, FoeView v, double high, double all) {
+    final rises = rootOf(2 * Feet.gravity * high);
+    var x = o.x, y = o.y + 0.4, z = o.z;
+    for (var i = 1; i <= _parts; i++) {
+      final s = i / _parts, t = all * s;
+      final tx = o.x + (v.x - o.x) * s, tz = o.z + (v.z - o.z) * s;
+      final ty = o.y + 0.4 + rises * t - Feet.gravity * t * t / 2;
+      if (v.ground.flight(x, y, z, tx, ty, tz) < 1) return false;
+      x = tx;
+      y = ty;
+      z = tz;
+    }
+    return true;
+  }
+
+  static const _parts = 6;
 
   /// The distance to the player at which it lands, and the one in which it hits.
   static const _lands = 0.55, _hits = 1.0;
+
+  /// How far over and under the feet of the player its own ones are as it hits. On
+  /// its way up beside a pillar it does not.
+  static const _tall = 1.6, _under = 0.6;
 
   void _goes(LeapPhase next) {
     phase = next;
@@ -128,7 +174,7 @@ final class Leap {
     vx = d < 0.1 ? 0 : dx / d * speed;
     vz = d < 0.1 ? 0 : dz / d * speed;
     final there = o.away > k.from && o.away < k.to && off.abs() < 0.7;
-    return there && v.lane.isFree(v);
+    return there && !o.feet.inAir && v.lane.isFree(v) && _finds(o, v);
   }
 
   /// Whether it waited too long for a free way.
@@ -153,10 +199,13 @@ final class Leap {
         final way = math.max(0.0, d - _lands) / _flight / d;
         vx = dx * way;
         vz = dz * way;
-        o.feet.jump(values.height);
+        o.feet.jump(_high);
         _goes(LeapPhase.flies);
       case LeapPhase.flies:
-        if (time < 0.1 || o.feet.inAir) return o.away < _hits;
+        if (time < 0.1 || o.feet.inAir) {
+          final up = o.y - v.y;
+          return o.away < _hits && up > -_under && up < _tall;
+        }
         missed = !landed;
         vx = vz = 0;
         _goes(LeapPhase.stands);
@@ -168,7 +217,7 @@ final class Leap {
   void snapWrite(SnapWriter w) => w
     ..uint(phase.index)
     ..doubles([time, vx, vz, low.share, low.time])
-    ..doubles([_speedX, _speedZ, _wasX, _wasZ])
+    ..doubles([_speedX, _speedZ, _wasX, _wasZ, _high, _flight])
     ..boolean(missed);
 
   void snapRead(SnapReader r) {
@@ -185,6 +234,8 @@ final class Leap {
     _speedZ = p[1];
     _wasX = p[2];
     _wasZ = p[3];
+    _high = p[4];
+    _flight = p[5];
     missed = r.boolean();
   }
 }

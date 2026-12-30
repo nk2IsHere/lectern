@@ -8,6 +8,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 
+import 'climb.dart' show Climb;
 import 'crawler.dart' show CrawlValues;
 import 'gait.dart' show rootOf, sizeOf;
 import 'ground.dart';
@@ -75,6 +76,12 @@ final class Legs {
   final _steps = Float64List.fromList([-1, -1]);
   int _last = 0;
   bool _free = false;
+
+  /// Whether the feet go up a wall, and whether a group came to the ground.
+  bool climbs = false, stepped = false;
+
+  /// The place in the steps on a wall, in cycles.
+  double _cycle = 0;
 
   /// Whether the foot [i] stands on the ground.
   bool stand(int i) => !_free && _steps[_groupOf[i]] < 0;
@@ -228,7 +235,8 @@ final class Legs {
     if (free) {
       if (!_free) _steps[0] = _steps[1] = -1;
       _free = true;
-      return _hangs(dt, onBack, rises, time);
+      climbs ? _goesUp(dt) : _hangs(dt, onBack, rises, time);
+      return;
     }
     if (_free) _lands(on, y);
     final v = rootOf(speedX * speedX + speedZ * speedZ) / _size, k = values;
@@ -248,6 +256,7 @@ final class Legs {
       if (s < 1) continue;
       _steps[g] = -1;
       _last = g;
+      stepped = true;
     }
     final fade = libm.exp(-dt / 0.03);
     for (var i = 0; i < count; i++) {
@@ -368,6 +377,32 @@ final class Legs {
         y = front ? 0.12 - 0.5 * down : -0.46 + 0.06 * down;
         z = front ? hz * 0.9 + 0.1 : hz * (1.15 - 0.15 * down);
       }
+      _own
+        ..[o] += (x - _own[o]) * share
+        ..[o + 1] += (y - _own[o + 1]) * share
+        ..[o + 2] += (z - _own[o + 2]) * share;
+    }
+  }
+
+  /// The feet go up a wall that is under the belly. Those of one group hold it
+  /// while the others reach on.
+  void _goesUp(double dt) {
+    const reach = 0.2;
+    final was = _cycle;
+    // The feet on the wall fall back as fast as the body rises.
+    _cycle += dt * Climb.speed / (4 * reach * _size);
+    if ((was * 2).floorToDouble() != (_cycle * 2).floorToDouble()) {
+      stepped = true;
+    }
+    _cycle -= _cycle.floorToDouble();
+    final share = 1 - libm.exp(-dt / 0.04);
+    for (var i = 0; i < count; i++) {
+      final o = 3 * i, at = _cycle + 0.5 * _groupOf[i];
+      final part = at - at.floorToDouble(), holds = part < 0.5;
+      final u = holds ? part * 2 : part * 2 - 1;
+      final along = holds ? 1 - 2 * u : 2 * u - 1;
+      final x = _homes[o] * 0.8, z = _homes[o + 2] * 0.75 + reach * along;
+      final y = -0.3 + (holds ? 0.0 : values.lift * libm.sin(math.pi * u));
       _own
         ..[o] += (x - _own[o]) * share
         ..[o + 1] += (y - _own[o + 1]) * share
@@ -521,11 +556,12 @@ final class Legs {
     ..._steps,
     _last + 0.0,
     _free ? 1 : 0,
+    _cycle,
   ];
 
   // alloc-cold: a restore
   void takeState(List<double> s) {
-    if (s.length != 13 * count + 4) return;
+    if (s.length != 13 * count + 5) return;
     var at = 0;
     void take(Float64List to) {
       to.setRange(0, to.length, s, at);
@@ -535,5 +571,6 @@ final class Legs {
     [_feet, _from, _to, _own, _hang, _steps].forEach(take);
     _last = s[at].toInt();
     _free = s[at + 1] != 0;
+    _cycle = s[at + 2];
   }
 }

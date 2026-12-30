@@ -174,6 +174,20 @@ final class SpaceGround implements Ground {
   }
 
   @override
+  double edge(double x, double y, double z, double up) {
+    final g = blocks.grid;
+    for (var h = 0.5; h <= up + 0.01; h += 0.5) {
+      final top = g.groundAt(x, y + h, z, half: 0.25, down: h - 0.05);
+      if (!top.isFinite) continue;
+      final b = blocks;
+      if (b.indexOf(b.blockX(x), b.blockY(top - 0.5), b.blockZ(z)) < 0) break;
+      final fits = g.fits(x, top, z, half: 0.25, height: 0.9);
+      return fits && holds(x, top, z) ? top : double.infinity;
+    }
+    return double.infinity;
+  }
+
+  @override
   double under(double x, double y, double z) {
     final h = blocks.grid.groundAt(x, y + 1.1, z, half: 0.04, down: 2.2);
     // A wall that goes on, or nothing at all.
@@ -197,7 +211,8 @@ final class SpaceGround implements Ground {
 
   @override
   double headroom(double x, double y, double z) =>
-      blocks.grid.headroom(x, y, z, 4);
+      // The feet can be blocks over the ground as a jump begins.
+      blocks.grid.headroom(x, y, z, 7);
 
   @override
   double nearest(double x, double y, double z, Float64List out) {

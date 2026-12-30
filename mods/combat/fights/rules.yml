@@ -389,7 +389,10 @@ enemies:
   # `crawl` has its steps, in which each foot stays on the ground, its crouch and how it lies on its back.
   CombatSpider_Enabled:
     manner: press
-    struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 0.9}]
+    struck:
+      - {any: [Damage/SFX_stab_spider_gore_01, Damage/SFX_stab_spider_gore_02, Damage/SFX_stab_spider_gore_03, Damage/SFX_stab_spider_gore_04], volume: 1.2}
+      - {any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 0.7}
+    sound: "event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Mobs/Spiders/sfx_Spider_charge"
     from: 3.2
     to: 4.8
     begin: 5
@@ -397,12 +400,14 @@ enemies:
     body: 0.5
     height: 0.8
     room: 1.3
-    alone: true
+    eager: 2
     gap: 2.2
     again: 1.8
     goes_on: 1.6
     harm: 1
-    hint: small
+    hint: spider
+    drops: 7          # in a fight that goes on it falls from this height to a place that Jesse sees
+    climbs: 3.2       # the height of a wall that it gets over
     leap: {height: 1.0, from: 3, to: 5, crouch: 0.55, lane: 0.9, waits: 4, ahead: 0, dazed: 1.1, back: 1.6}
     prowl:
       speed: 0.75       # the share of its speed with which it circles
@@ -420,6 +425,11 @@ enemies:
       turns: 45         # it turns this far from its look to the way that it goes
       crouch: 0.24      # so far down and back before a leap
       back: 0.2
+      step: [{any: [Mobs/Spiders/fs_spider_step_multi], volume: 0.35}]
+      jump: [{any: [Mobs/Spiders/sfx_Spider_jump], volume: 1}]
+      lands: [{any: [Mobs/Spiders/sfx_Spider_land_A, Mobs/Spiders/sfx_Spider_land_B], volume: 0.9}]
+      falls: [{any: [Damage/SFX_stab_throw_body_spider], volume: 1}]
+      dies: [{any: [Mobs/Spiders/sfx_Spider_stabbed_damage], volume: 1}]
     steps: {walk: 4.6, start: 0.07, stop: 0.05}
 
 # The hints of the keys at the top left. A place lists the `fights` that show them, by the dialogs that the game runs as Jesse
@@ -505,6 +515,10 @@ camera:
     group: {distance: 5.5, height: 3.0, aside: 0.6}
     crowd: {distance: 7.0, height: 4.6, aside: 0.6}
     bow: {distance: 3.3, height: 2.0, aside: 1.25}
+  # An enemy whose body is as low as `body` and up to `near` metres away has the camera look `dips` degrees farther down from
+  # as much higher around Jesse, `up` higher, `back` farther away and `aside` farther to its side. So it is in the frame over
+  # the slots and beside the blade. A body from `grown` on and one farther than `far` do nothing of this.
+  low: {body: 0.9, grown: 1.5, near: 4, far: 6.5, dips: 22, up: 0, back: 0.8, aside: 0.4, time: 0.35}
   # The soft pull to the enemy that Jesse hits, by a part of the angle to it: `mouse` for a look by the mouse and `stick`
   # for one by the stick, times `strong` with the option Strong. An enemy that gets its turn counts by the share `waits`.
   # The pull has at most `speed` degrees a second and `most` degrees in one swing. It leaves out an enemy within `from`

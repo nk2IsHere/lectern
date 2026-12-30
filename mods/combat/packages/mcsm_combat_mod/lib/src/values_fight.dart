@@ -336,6 +336,9 @@ final class FoeValues {
       highest = v.number('highest', 9),
       flee = v.number('flee', 0),
       again = v.number('again', 1.2),
+      health = v.number('health', 0),
+      drops = v.number('drops', 0),
+      climbs = v.number('climbs', 0),
       goesOn = v.number('goes_on', 0.5),
       gap = v.number('gap', 0),
       harm = v.number('harm', 1),
@@ -429,6 +432,16 @@ final class FoeValues {
   /// The distance under which a shooter goes away.
   final double flee;
 
+  /// The points of its health, or 0 for those that the game gives it.
+  final double health;
+
+  /// The height from which it falls into a fight that goes on, or 0 for one that
+  /// comes on foot from where the player does not see it.
+  final double drops;
+
+  /// The height of a wall that it can climb, or 0.
+  final double climbs;
+
   /// The seconds from a missed blow or a shot to the next attack, and those
   /// after a hit.
   final double again, goesOn;
@@ -516,11 +529,12 @@ final class DifficultyValues {
   final double parry, breath;
 }
 
-/// A wave of enemies beside those of the story.
+/// A wave of enemies beside those of the story, or of some of those.
 final class WaveValues {
   WaveValues(ValueMap v)
     : after = v.number('after', -1),
       left = v.number('left', -1).round(),
+      own = [for (final n in v.texts('own')) n.toLowerCase()],
       add = [
         for (final k in v.part('add').keys) (k, v.part('add').number(k, 1)),
       ] {
@@ -535,4 +549,8 @@ final class WaveValues {
 
   /// The kinds of its enemies and their numbers.
   final List<(String, double)> add;
+
+  /// The lower-case names of those of the story that come with it and are not
+  /// there before.
+  final List<String> own;
 }

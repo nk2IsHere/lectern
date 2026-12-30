@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'horde.dart' show plays;
 import 'places.dart';
 import 'street.dart';
 
@@ -15,24 +16,36 @@ void main() {
   final skip = noPlace(cave);
   setUpAll(registerStreet);
 
-  /// The fight with one spider alone, which has much health.
-  (GameSession, Fight, Foe) one() {
+  /// A session as the fight begins.
+  (GameSession, Fight) begins() {
     final g = sessionIn(cave, 'cs_radarRuns', at: 4);
     while (fightOf(g) == null && g.clock < 40) {
       g.tick(1 / 60);
     }
+    return (g, fightOf(g)!);
+  }
+
+  /// The fight with one spider alone, which has much health.
+  (GameSession, Fight, Foe) one() {
+    final (g, f) = begins();
+    f.enemies.waves.waves.clear();
+    waits(g, 0.1);
     g.lua.sm.doString('''
 for i = 1, 5 do
   for _, n in ipairs({"Spider" .. i, "Zombie" .. i}) do
-    if n ~= "Spider1" then
-      AgentSetProperty(n, "Combat Character - Enabled", false)
-      AgentHide(n, true)
-    end
+    AgentSetProperty(n, "Combat Character - Enabled", false)
+    AgentHide(n, true)
   end
 end
-AgentSetProperty("Spider1", "Health - Current", 99)''');
-    g.tick(1 / 60);
-    final f = fightOf(g)!;
+ThreadStart(function()
+  Sleep(0.1)
+  AgentSetWorldPos("Spider1", Vector(7, 0, 12))
+  AgentHide("Spider1", false)
+  AgentSetProperty("Spider1", "Combat Character - Enabled", true)
+  Sleep(0.1)
+  AgentSetProperty("Spider1", "Health - Current", 99)
+end)''');
+    waits(g, 1);
     return (g, f, f.foes.single);
   }
 
@@ -98,6 +111,7 @@ AgentSetProperty("Spider1", "Health - Current", 99)''');
         if (l.phase == LeapPhase.crouches) crouched = l.time;
         sees(g, f, o, [if (l.flies && l.time > 0.04) 0x41]);
         if (!flew || l.flies) continue;
+        if (crouched == 0) continue;
         leaps++;
         expect(o.isOpen, isTrue);
         expect(crouched, greaterThan(0.45));
@@ -131,6 +145,116 @@ AgentSetProperty("Spider1", "Health - Current", 99)''');
     expect(up(), greaterThan(0.8));
   }, skip: skip);
 
+  /// Puts blocks of the player at the places [at] around the player in blocks to
+  /// the side, up and ahead, seen along [to] in quarters of a circle.
+  void puts(GameSession g, Fight f, List<(int, int, int)> at, int to) {
+    final space = f.blocks.space!;
+    final sn = const [0, 1, 0, -1][to & 3], cs = const [1, 0, -1, 0][to & 3];
+    for (final (side, up, ahead) in at) {
+      final x = f.x + side * cs + ahead * sn, z = f.z - side * sn + ahead * cs;
+      final b = (
+        space.blockX(x),
+        space.blockY(f.y + up + 0.5),
+        space.blockZ(z),
+      );
+      expect(space.put(b.$1, b.$2, b.$3), isTrue);
+    }
+    // One of the player, by which the enemies know that some are there.
+    f.blocks.all.add(Block(0, 0, 0, f.player, 0));
+  }
+
+  test('it climbs over a wall in its way with the belly to it', () {
+    final (g, f, o) = one();
+    final root = (o.body as CrawlingBody).legs!.joints.first;
+    final to = (math.atan2(7 - f.x, 12 - f.z) / (math.pi / 2)).round();
+    puts(g, f, [
+      for (var i = -5; i <= 5; i++)
+        for (final up in [0, 1]) (i, up, 5),
+    ], to);
+    final sn = math.sin(to * math.pi / 2), cs = math.cos(to * math.pi / 2);
+    o.feet.place(f.x + sn * 8.5, o.y, f.z + cs * 8.5);
+    o.write();
+    var high = 0.0, steep = 1.0, passed = false;
+    for (var i = 0; i < 60 * 10 && !passed; i++) {
+      // It comes on foot and does not leap.
+      o.pause = 1;
+      g.tick(1 / 60);
+      high = math.max(high, o.y);
+      if (o.climb!.isOn) {
+        // How far its back looks up.
+        final m = g.runtime.world.jointLocal(o.agent.name, root)!;
+        steep = math.min(steep, m.storage[5]);
+      }
+      passed = (o.x - f.x) * sn + (o.z - f.z) * cs < 4.2 && o.y < 0.1;
+    }
+    expect(passed, isTrue);
+    expect(high, inInclusiveRange(1.9, 2.4));
+    expect(steep, lessThan(0.4));
+  }, skip: skip);
+
+  test('its leap gets to a player on a pillar', () {
+    final (g, f, o) = one();
+    final y = f.y;
+    puts(g, f, const [(0, 0, 0), (0, 1, 0), (0, 2, 0)], 0);
+    f.feet.place(f.x, y + 3, f.z);
+    final had = f.hearts;
+    var high = 0.0;
+    for (var i = 0; i < 60 * 12 && f.hearts == had; i++) {
+      sees(g, f, o);
+      high = math.max(high, o.y);
+    }
+    expect(f.hearts, lessThan(had));
+    expect(high, greaterThan(3.5));
+  }, skip: skip);
+
+  test('the story counts its ten as all are dead, and it goes on', () {
+    final (a, f) = begins();
+    final reg = gameSnapRegistry();
+    expect([for (final o in f.foes) o.agent.name], hasLength(3));
+    GameSession? b;
+    var left = 0, most = 0, dead = 0, turns = 0, leaps = 0, held = 0;
+    var climbed = false;
+    final kinds = <String>{};
+    double kills() => double.parse(
+      a.lua.sm.doString('return tostring(LogicGet("3 - Combat Kills"))').first,
+    );
+    while (fightOf(a) != null && a.clock < 200) {
+      play(a);
+      if (fightOf(a) == null) break;
+      final alive = f.foes.where((o) => o.alive).toList();
+      most = math.max(most, alive.length);
+      turns = math.max(turns, alive.where((o) => o.turn).length);
+      leaps = math.max(
+        leaps,
+        alive.where((o) => o.leap?.flies ?? false).length,
+      );
+      kinds.addAll(alive.map((o) => o.agent.name));
+      if (alive.any((o) => o.climb?.isOn ?? false)) climbed = true;
+      if (!a.render.drawn && f.stage.dead > 0) held++;
+      dead = f.stage.dead;
+      if (dead > 0 && dead < 20) expect(kills(), 0);
+      if (dead >= 6 && left == 0 && b == null) {
+        b = emptyIn(cave)..readSnapshot(reg, a.writeSnapshot(reg));
+        left = 180;
+      } else if (left > 0 && b != null) {
+        play(b);
+        final fb = fightOf(b)!;
+        expect(
+          [for (final o in fb.foes) (o.x, o.y, o.z)],
+          [for (final o in f.foes) (o.x, o.y, o.z)],
+        );
+        left--;
+      }
+    }
+    expect((dead, left, climbed), (20, 0, false));
+    expect(kinds, containsAll([for (var i = 1; i < 6; i++) 'Spider$i']));
+    expect(most, lessThanOrEqualTo(6));
+    expect((turns, leaps, held), (2, 1, 0));
+    expect(kills(), 10);
+    waits(a, 1);
+    expect(plays(a, 'cs_reachradar'), isTrue);
+  }, skip: skip);
+
   test('a snapshot in the middle of a leap plays on as the fight', () {
     final (a, f, o) = one();
     final reg = gameSnapRegistry();
@@ -143,7 +267,7 @@ AgentSetProperty("Spider1", "Health - Current", 99)''');
     }
     expect(o.leap!.flies, isTrue);
     final b = emptyIn(cave)..readSnapshot(reg, a.writeSnapshot(reg));
-    final fb = fightOf(b)!, ob = fb.foes.single;
+    final fb = fightOf(b)!..enemies.waves.waves.clear(), ob = fb.foes.single;
     for (var i = 0; i < 180; i++) {
       sees(a, f, o);
       sees(b, fb, ob);

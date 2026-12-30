@@ -7,7 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
 import 'foe.dart';
-import 'gait.dart' show easeShare;
+import 'gait.dart' show easeShare, wrapAngle;
 import 'reach.dart';
 import 'values.dart';
 
@@ -32,9 +32,40 @@ final class Views {
   /// The changes of the view so far.
   int changes = 0;
 
+  /// The share of the view of a low enemy, 0 to 1.
+  double _low = 0;
+
   ViewValues get now => _all[_now];
-  double get distance => now.distance + values.crowdBack * _room;
-  double get height => now.height + values.crowdUp * _room;
+  double get distance =>
+      now.distance + values.crowdBack * _room + values.low.back * _low;
+  double get height =>
+      now.height + values.crowdUp * _room + values.low.up * _low;
+
+  double get aside => now.aside + values.low.aside * _low;
+
+  /// How much farther down the camera looks for a low enemy.
+  double get dips => values.low.dips * _low;
+
+  /// The share of the view of a low enemy that the fight asks for. One counts by
+  /// how low it is, how near it is and how far in the frame, so that nothing jumps
+  /// as another one comes to the front. A view from high up shows it in any case.
+  double _lowest() {
+    final k = values.low, f = fight, c = f.follow, side = f.lens.side;
+    if (k.dips == 0 || f.hands.aims > 0) return 0;
+    var most = 0.0;
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i], v = o.values;
+      if (!o.alive || v.height >= k.grown || o.fromPlayer >= k.far) continue;
+      final off = wrapAngle(libm.atan2(o.x - c.x, o.z - c.z) - c.yaw).abs();
+      final part =
+          clampDouble((k.grown - v.height) / (k.grown - k.body), 0, 1) *
+          clampDouble((k.far - o.fromPlayer) / (k.far - k.near), 0, 1) *
+          clampDouble((1.3 * side - off) / (0.4 * side), 0, 1);
+      most = math.max<double>(most, part);
+    }
+    final high = (now.height - values.close.height) / 5;
+    return most * (1 - clampDouble(high, 0, 1));
+  }
 
   void update(double dt) {
     final k = values, foes = fight.foes, aims = fight.hands.aims > 0.4;
@@ -68,13 +99,15 @@ final class Views {
     }
     final to = aims ? 0.0 : clampDouble((within - 1) / 4, 0, 1);
     _room += (to - _room) * easeShare(dt, 0.6);
+    _low += (_lowest() - _low) * easeShare(dt, k.low.time);
+    if (_low < 1e-4) _low = 0;
   }
 
   void snapWrite(SnapWriter w) => w
     ..int_(_now)
     ..int_(_next)
     ..int_(changes)
-    ..doubles([_asks, _room]);
+    ..doubles([_asks, _room, _low]);
 
   void snapRead(SnapReader r) {
     _now = r.int_();
@@ -83,6 +116,7 @@ final class Views {
     final d = r.doubles();
     _asks = d[0];
     _room = d[1];
+    _low = d[2];
   }
 }
 

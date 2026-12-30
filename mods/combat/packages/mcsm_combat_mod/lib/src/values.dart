@@ -257,6 +257,38 @@ final class ViewValues {
 /// A file of fights in YAML and its name in the folder of the mod.
 typedef FightFile = ({String name, String text});
 
+/// The values of the view of a low enemy, which a camera behind the player would
+/// have under the arms and at the edge of the frame.
+final class LowValues {
+  LowValues(ValueMap v)
+    : body = v.number('body', 0.9),
+      grown = v.number('grown', 1.5),
+      near = v.number('near', 4),
+      far = v.number('far', 6),
+      dips = v.angle('dips', 0),
+      up = v.number('up', 0),
+      back = v.number('back', 0),
+      aside = v.number('aside', 0),
+      time = v.number('time', 0.35) {
+    v.check();
+  }
+
+  /// The height of a body that gets the whole of it, and that from which on there
+  /// is none of it.
+  final double body, grown;
+
+  /// The distances to the player up to which an enemy counts whole and from which
+  /// on it does not count.
+  final double near, far;
+
+  /// How far the camera looks down and goes around the player for it, and how much
+  /// it goes up, back and farther to its side.
+  final double dips, up, back, aside;
+
+  /// The time of most of the change.
+  final double time;
+}
+
 /// The values of the camera.
 final class CameraValues {
   CameraValues(ValueMap v)
@@ -292,6 +324,7 @@ final class CameraValues {
     later = dodge.number('later', 0.1);
     dodgeIn = dodge.number('in', 0.08);
     dodgeOut = dodge.number('out', 0.35);
+    low = LowValues(v.part('low'));
     for (final p in [crowds, shoulder, behind, dodge]) {
       p.check();
     }
@@ -347,6 +380,9 @@ final class CameraValues {
   /// The seconds for which somebody covers the goal until the camera goes over to
   /// the other shoulder, and those for which it stays there at least.
   late final double shoulderAfter, shoulderStays;
+
+  /// The view of an enemy that is lower than the player.
+  late final LowValues low;
 
   /// The seconds without a look by the stick after which the camera goes behind a
   /// walking player, its speed, and the distance of an enemy that keeps it.

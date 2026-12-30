@@ -6,6 +6,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'body.dart';
 import 'foe.dart';
 import 'gait.dart';
+import 'impact.dart' show SoundPick;
 import 'target.dart' show FoeView;
 
 /// The body of one enemy.
@@ -21,6 +22,11 @@ abstract class FoeBody {
   double get offX => 0;
   double get offY => 0;
   double get offZ => 0;
+
+  /// The sounds of its steps and leaps in this frame and their loudness, for the
+  /// fight to play.
+  List<SoundPick>? says;
+  double loud = 1;
 
   /// Whether its poses show a hit, a stumble and the death, so that no clip of
   /// the game does.
