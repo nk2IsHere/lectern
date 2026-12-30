@@ -650,10 +650,41 @@ with a `packages/` folder but attaches no extension logs that the game runs with
 | `snapId` | a snapshot's header, in place of the extension's id | the player's mods with their files' hashes |
 | `routeHeader`, `routeStarted(header)` | a recording's start; a replay's session before its first script | the player's mods with their options |
 | `dump()` | a debug dump | its state under its id in `state.json` |
+| `dispose()` | the end of the session | frees what is no Dart object, such as the part of a mod that is a program |
 
 On the player's side each registered extension gives an `ExtensionView` to every `GameView`
 (`GameView.extensionViews`); a view with screens gives its UI model to the player's UI layer (`GameView.shownUis`),
 which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
+
+### Mods as programs
+
+A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Game`
+(`packages/lectern_mod/lib/game.dart`) is an extension of the session by `GameProgram` (`ext/program/`). Nothing in
+Lectern uses it yet. Free Combat moves to it by its
+[plan](../superpowers/specs/2026-12-30-combat-as-a-program.md), whose steps 1 to 3 are done.
+
+- **Memory.** `HostMemory` has eleven blocks that both sides see, with their addresses in a directory
+  (`lectern_mod/lib/src/game/layout.dart`). A block is moved when it grows. The mod has numbers for agents, watched
+  values, bones, functions and for what plays, and `HostRows` has the objects behind them.
+- **A frame.** The step runs at the hook `deliverInput`. Lectern fills the facts first: the time, the input, the watched
+  agents with place, turn, holder and scene speed, the watched values and the chores that the mod holds. The mod writes
+  orders into one list and the values of its clips, turns and poses into their rows. `HostOrders` carries both out when
+  the step returns.
+- **Requests.** Lectern carries out the orders so far before it serves a request that reads the scene or starts a
+  script. It fills the facts again after a script. A script that the mod started can call functions of the mod before
+  the request returns.
+- **What plays.** The row of a chore or a clip goes to another one two frames after its end. An object of the mod for the
+  old one then says that it is over.
+- **A throw.** The orders before it stay, since a text gets its number by an order. Three calls in a row that throw end
+  the mod. `HostOrders.giveBack` then fades its clips out, takes its values off the agents and lets go of the pointer.
+- **Snapshots.** The section of a mod has the objects behind its rows and the bytes that the mod wrote with `save`. A
+  restore makes a new part, which reads them before its first call.
+- **Places.** An agent with `keepPlace` stays where the mod puts it against idles up to priority -500 (`KeptPlaces`).
+- **The cost.** A step with the counts of the horde takes 0.075 to 0.08 ms against 0.046 ms for the same work on the
+  session, as machine code on an Apple M2 Pro. It has 121 watched agents, 30 places, 180 clips, 210 turns and 6
+  requests.
+- **The check.** `game_program_data_test.dart` runs a small mod in the isolate of the session and as a program in the
+  JIT, with a snapshot in its middle.
 
 ### The UI mod and PrismUI
 

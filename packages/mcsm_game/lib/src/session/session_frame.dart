@@ -101,6 +101,7 @@ extension GameSessionFrame on GameSession {
   /// an isolate's end does not free, its Enlighten solvers with their worker
   /// threads. The session must not tick again.
   void dispose() {
+    extensions.dispose();
     stopPreloading();
     disposeEnlighten(this);
     unawaited(runtime.engine.closePoses());

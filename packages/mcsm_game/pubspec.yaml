@@ -60,6 +60,11 @@ dependencies:
     path: ../mcsm_paths
   mcsm_space:
     path: ../mcsm_space
+  prismarine_programs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_programs
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
   prismarine_replay:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

@@ -148,13 +148,15 @@ The call and the call back are one native function of a few lines in the package
 - A step is plain code. It has no futures and no timers, since its isolate has no event loop. Both work in `main`.
 - An idle mod costs nothing but a watcher, which looks at the running parts some times in a second.
 - The mods of a part run one after the other in the order of the Mods page.
-- An exception does not cross the border. Its text and its stack go to the mod's log. A step that throws has no
-  orders. The part is ended when it repeats. An exception of Lectern inside a request reaches the mod as a failed
-  request with that text.
+- An exception does not cross the border. Its text and its stack go to the mod's log. The orders before a throw stay in
+  the part `Game` and are dropped in the part `Player`. The part is ended when it repeats. An exception of Lectern
+  inside a request reaches the mod as a failed request with that text.
 - A part that does not answer in time is ended and its mod gets the state Stopped with the reason. The limit is 250 ms
   for a step of the game and 50 ms for the others. The watcher is an isolate of Lectern on another thread. It sends
   the part Dart's order to stop, which a loop of Dart code obeys at its next turn.
 - No memory is allocated in a step on Lectern's side.
+- Lectern can call the part while it serves a request of it, as a script does that the mod started. Up to eight calls
+  run inside one another. The time in which Lectern serves a request does not count for the limit.
 - A step is call 0 of a part. Other calls have numbers, such as the save and the restore of a state, a change of the
   options and the start and end of a scene. Each can have its own time limit.
 - An area grows between two calls. A mod can make room in its output during every call but a step, as for a state to

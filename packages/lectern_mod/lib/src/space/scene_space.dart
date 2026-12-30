@@ -50,6 +50,16 @@ final class SceneSpace {
     ];
   }
 
+  // alloc-cold: once per place that a mod sets up.
+  /// The bytes of [parts] in one list.
+  Uint8List bytes() {
+    final all = BytesBuilder(copy: false);
+    for (final p in parts()) {
+      all.add(Uint8List.sublistView(p));
+    }
+    return all.takeBytes();
+  }
+
   // alloc-cold: as above.
   /// Reads the bytes of [parts], or returns null for others. The space shows
   /// [all] and does not copy it.

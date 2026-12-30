@@ -32,6 +32,8 @@ export 'src/ecs/store_world.dart';
 export 'src/enlighten/enlighten_update.dart'
     show EnlightenUpdate, disposeEnlighten, enlightenOf;
 export 'src/ext/extension.dart';
+export 'src/ext/program/game_program.dart';
+export 'src/ext/program/kept_places.dart';
 export 'src/ext/session_extensions.dart';
 export 'src/ext/ui_extension_view.dart';
 export 'src/input/autopilot.dart';

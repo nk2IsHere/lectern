@@ -2,6 +2,9 @@
 library;
 
 export 'src/display.dart' show Display, DisplayRange;
+export 'src/game/block.dart';
+export 'src/game/game.dart' show Game;
+export 'src/game/layout.dart';
 export 'src/last_pass.dart' show Frame, LastPass;
 export 'src/player.dart' show PageInput, Player;
 export 'src/player_host.dart';

@@ -1,7 +1,7 @@
 # Free Combat as a program
 
-Status: plan (2026-12-30), no code. It is step 4 of the [design of compiled mods](2026-12-30-compiled-mods-design.md)
-for the mod at 2c692511e of the branch `combat`.
+Status: plan (2026-12-30), steps 1 to 3 are done. It is step 4 of the
+[design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at 2c692511e of the branch `combat`.
 
 ## Result
 
@@ -101,7 +101,7 @@ The rows of a table are read by loops over typed memory. Two rules keep the resu
 | Cutting a scene into cells, its files, the light | Lectern | Needs the game's meshes. Vibrant Visuals uses it too |
 | Rays, floors, ways and blocks over the cells | The interface package, compiled into each mod | A call into Lectern for each question is too dear. The cells go over once as the bytes of today's file, 0.2 to 0.6 MB each and up to three of them |
 | Follow camera and its easing | The interface package, compiled into each mod | Pure arithmetic whose values the fight reads 263 times a frame |
-| Taking the camera, its view and its near plane | Lectern | One order for every mod |
+| Taking the camera, its view and its near plane | Free Combat | Orders for an agent and its values, which the part `Game` has for every agent |
 | Clips and joint turns on a body with weight and time | Lectern | The chore engine has them already. A table of layers makes them open to every mod |
 | `BodyLayers`, `Gait` | Free Combat | They know swings, stances, dodges and falls. A second mod with walking bodies would show the general part |
 | A chore on a part of a body, agents that keep their place | Lectern | A set and a rule in place of two callbacks |
@@ -118,7 +118,7 @@ Every step ends with a mod that works and with the same fingerprints of the reco
 
 | Step | Work | Free Combat for others |
 |---|---|---|
-| 1 | Recordings of five whole fights, made by the hand of the tests: the horde, the horde with blocks, two of Ep202, one of Ep101. `route_bench --fingerprint` compares every pose and place. A second file has the numbers of the fight | Open |
+| 1 | Recordings of five fights, made by a hand like that of the tests: the horde, the horde with blocks, two of Ep202 and Ep101. The one with the strays ends in the fight, since the hand does not get to them. A tool compares every place, pose and value of all agents, the screen, the sounds and the event log in each frame | Open |
 | 2 | prismarine: calls while a request is served, the limit without Lectern's own work | Open |
 | 3 | Lectern: the part `Game` over the session, `mcsm_space` split into cutting and questions, the follow camera in the interface package, the set of agents that keep their place | Open |
 | 4 | The built-in mod moves to the interface in six groups, one commit each: cells (`space_ground`, `blocks`, `outline`, `siege`), layers (`body`, `foe_arm`, `arms`, `reach`), chores (`idles`, `part_chores`, `stage`, `attack`), watched agents (`veil`, `crowd`, `others`, `bodies`, `foe`), places and values (`shown`, `blast`, `lamp`, `effects`, `clear_way`, `lens` and the small ones), Lua (`combat_state`) | Open but for the files of the group that moves |
@@ -135,19 +135,18 @@ step 4 change only for one commit.
 
 1. **Scripts call the mod while the mod waits for them.** A hit starts a Lua function in the middle of the step. It
    calls `Points`, `Goal`, `Foe` and `Flinch` of the mod before it returns, 391 times in the 5,238 frames. The blow of
-   an enemy does the same with three others, 64 times. `prismarine_programs` refuses such a call today. A trial in a
-   copy of the package allows it: calls twenty deep, objects that stay whole over garbage collections in between and
-   0.75 µs for a request with a call inside, compiled and directly on the Mac. A call inside has to leave the areas of
-   the outer one as they are, which the trial does not solve. Waiting with the hits until the end of the step would
-   change the fights.
+   an enemy does the same with three others, 64 times. `prismarine_programs` allows such calls since 93b8e47, up to
+   eight inside one another. Waiting with the hits until the end of the step would change the fights.
 2. **The time limit counts Lectern's own work.** One step took 295 to 324 ms in every run with friends. It is the
    chore of the first line that a friend says, while the later lines took 1 ms at most. The limit is 250 ms and would
-   end the mod. The clock has to stop while Lectern serves a request. The slow start itself is in today's mod too. Its
+   end the mod. The clock stops now while Lectern serves a request. The slow start itself is in today's mod too. Its
    cause is not looked into. A run in the app, which loads some things ahead, is not measured.
 3. **The fight's screen.** Its 1,097 lines draw with Flutter. The model can be the mod's, the widgets stay in Lectern
    until step 7 of the design has its drawing list. Until then a new sign on the screen needs a new Lectern.
-4. **Garbage.** It is dearer in a program and the step's own is not measured. Step 6 measures it.
-5. **Lua stays Lua.** The 1,311 lines of scripts keep running in the game's Lua state. They are files of the mod
+4. **More than calculated.** The tables of the part `Game` cost 0.03 ms a frame in a load like the horde's and not 0.01
+   to 0.02 ms. It is measured with a small mod, not with the fight.
+5. **Garbage.** It is dearer in a program and the step's own is not measured. Step 6 measures it.
+6. **Lua stays Lua.** The 1,311 lines of scripts keep running in the game's Lua state. They are files of the mod
    already.
 
 ## The tests
