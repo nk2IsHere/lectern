@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 
 import 'enemies.dart';
 import 'horde.dart';
+import 'street.dart' show play;
 
 /// The friends in the horde of Ep105.
 void main() {
@@ -228,6 +229,40 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  for (final level in ['Easy', 'Normal', 'Hard']) {
+    test('no friend only stands there on $level', () {
+      mods(on: true, difficulty: level);
+      final g = night();
+      boot(g);
+      while (fightOf(g) == null && g.clock < 30) {
+        play(g);
+      }
+      final idle = <Friend, double>{}, was = <Friend, (double, double)>{};
+      final health = symbolOfLua('Health - Current');
+      var longest = 0.0, who = '';
+      while (fightOf(g) != null && g.clock < 130) {
+        play(g);
+        final f = fightOf(g);
+        if (f == null) break;
+        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        for (final p in f.friends.all) {
+          final (x, z) = was[p] ?? (p.x, p.z);
+          was[p] = (p.x, p.z);
+          final way = math.sqrt((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z));
+          final acts =
+              way > 0.3 * g.dt || p.isBusy || (p.stunt?.holds ?? false);
+          final now = idle[p] = acts ? 0 : (idle[p] ?? 0) + g.dt;
+          if (now <= longest) continue;
+          longest = now;
+          who =
+              '${p.agent?.name} ${p.state.name} with ${p.ring.length} around, '
+              'goal ${p.goal?.agent.name}, at ${g.clock}';
+        }
+      }
+      expect(longest, inInclusiveRange(0.5, 2.5), reason: who);
+    }, skip: noHorde);
+  }
+
   test('those in need help themselves when the fight takes long', () {
     final g = inHorde(), f = fightOf(g)!, all = f.friends.all;
     final from = f.values.friends.helpsFrom;
@@ -242,10 +277,11 @@ void main() {
     }
 
     rests(2);
-    final had = held();
-    expect(had, 13);
+    expect(held(), 13);
     rests(from - 3);
-    expect(held(), had);
+    // A creeper can take some of them along.
+    final had = held();
+    expect(had, inInclusiveRange(10, 13));
     // One after another falls, not all of them at once.
     rests(8);
     expect(held(), inInclusiveRange(had - 7, had - 2));
