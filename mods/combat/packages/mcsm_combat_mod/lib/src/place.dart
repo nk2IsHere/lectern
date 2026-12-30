@@ -87,6 +87,10 @@ final class GoalValues {
           d: v.part('dead').number(d, 0).round(),
       },
       after = v.number('after', 8),
+      push = {
+        for (final k in v.part('push').keys)
+          k: v.part('push').number(k, 0).round(),
+      },
       holds = v.text('holds').toLowerCase(),
       runs = v.text('runs'),
       passes = v.number('passes', 0).round() {
@@ -100,6 +104,9 @@ final class GoalValues {
   /// With friends in need the end comes so many seconds after all of them are free,
   /// in place of the number of the dead.
   final double after;
+
+  /// The enemies who come at once for a last push then, by their kinds.
+  final Map<String, int> push;
 
   /// The chore that is the clock of the game. It waits at its end.
   final String holds;

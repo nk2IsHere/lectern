@@ -90,6 +90,40 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('the player gets the goal and the way to each of them', () {
+    final g = inHorde(), f = fightOf(g)!;
+    final screen = FightHud();
+    Object? hud(String item, String key) {
+      screen.show(f, g.clock);
+      return screen.model.get(fightScreenName, item, key);
+    }
+
+    waits(g, 0.5);
+    expect(f.hints.now, 'friends');
+    for (final n in ['friend1', 'friend2', 'friend3']) {
+      expect(hud(n, 'shown'), isNotNull, reason: n);
+      expect((hud(n, 'way') == null) != (hud(n, 'right') == null), isTrue);
+    }
+    // One whom the player has found has none, and one who is free.
+    final p = f.friends.all[1];
+    f.follow.yaw = math.atan2(p.x - f.x, p.z - f.z);
+    waits(g, 0.2);
+    expect(hud('friend2', 'right'), isNotNull);
+    f.feet.place(p.x, f.y, p.z + 5);
+    waits(g, 0.2);
+    f.follow.yaw = math.pi;
+    waits(g, 0.5);
+    expect(hud('friend2', 'shown'), isNull);
+    expect(f.did, contains('friends'));
+    final q = f.friends.all[0];
+    for (final o in [...q.ring]) {
+      stateOf(g).blasted(o, 9);
+    }
+    waits(g, 0.5);
+    expect(hud('friend1', 'shown'), isNull);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('the end of the fight waits until all of them are free', () {
     final g = inHorde(), f = fightOf(g)!, after = f.values.place.goal.after;
     waits(g, 1);
@@ -102,7 +136,13 @@ void main() {
         stateOf(g).blasted(o, 9);
       }
     }
-    waits(g, after - 1);
+    final had = f.foes.length;
+    var most = 0;
+    waits(g, after - 1, (f) => most = math.max(most, f.foes.length));
+    // A last push of the crowd comes.
+    expect(f.enemies.waves.factor, 1);
+    expect(most, greaterThan(had - 13 + 8));
+    expect(f.foes.any((o) => o.fuse != null) || most > had, isTrue);
     expect((f.stage.inNeed, f.stage.isOver), (0, false));
     waits(g, 1.5);
     expect(f.stage.isOver, isTrue);

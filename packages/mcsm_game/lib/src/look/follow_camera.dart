@@ -562,7 +562,9 @@ final class FollowCamera {
       if (_tight < _moment) goal = math.max(goal, least);
       _calm = goal < _back.value + 0.01 && goal < far - 0.01 ? 0 : _calm + dt;
       if (goal < _back.value) {
-        _back.within(goal, _yields, dt, v.nearer, v.farther);
+        // From far away the same way changes less in the frame.
+        final fast = math.max(v.nearer, _haste * _back.value);
+        _back.within(goal, _yields, dt, fast, v.farther);
       } else if (_calm > v.waits ||
           goal > far - 0.01 && _back.value > far - 0.3) {
         _back.within(goal, v.back, dt, v.nearer, v.farther);
@@ -577,6 +579,7 @@ final class FollowCamera {
     y = qy + dy * k;
     z = pz + dz * k;
     lift = high;
+    _slips(px, ey, pz, room, dt);
     _rise(px, ey, pz, room, dt);
     // The head stays in the frame, and the trunk without an aim.
     final s = libm.sin(yaw), c = libm.cos(yaw);
@@ -585,6 +588,37 @@ final class FollowCamera {
     if (!keeps) low = math.max(low, libm.atan2(y - py - _hips, ahead));
     if (low - v.half > tilt) tilt = math.min(low - v.half, _steep);
   }
+
+  /// Goes past a thing that is right before the lens, which would cover the frame
+  /// for a moment as the camera turns between trunks.
+  void _slips(double px, double ey, double pz, CameraRoom room, double dt) {
+    final dx = px - x, dy = ey - y, dz = pz - z;
+    final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+    final flat = libm.cos(tilt) * _lens, down = libm.sin(tilt) * _lens;
+    final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
+    final most = d - values.near;
+    var goal = 0.0;
+    for (var i = 0; i <= 6 && i * 0.25 <= most; i++) {
+      final k = i * 0.25 / d;
+      final cx = x + dx * k, cy = y + dy * k, cz = z + dz * k;
+      if (room.free(cx, cy, cz, cx + fx, cy - down, cz + fz) < 1) continue;
+      goal = i * 0.25;
+      break;
+    }
+    dt < 0
+        ? _slip.set(goal)
+        : _slip.within(goal, goal > _slip.value ? 0.05 : 1, dt, 0.8, 30);
+    if (_slip.value < 1e-3) return;
+    final k = math.min(_slip.value, math.max(0, most)) / d;
+    x += dx * k;
+    y += dy * k;
+    z += dz * k;
+  }
+
+  /// The way past a thing before the lens, and the metres before it that are to
+  /// be free.
+  final _slip = Eased(0);
+  static const _lens = 0.7;
 
   /// Goes up where the camera is too near to the head.
   void _rise(double px, double ey, double pz, CameraRoom room, double dt) {
@@ -609,6 +643,9 @@ final class FollowCamera {
   /// without a hurry and the one in which it comes before a wall.
   static const _around = 0.3, _slow = 1.0, _yields = 0.26;
 
+  /// The share of its distance by which it can come nearer in a second.
+  static const _haste = 1.2;
+
   /// The time of the change of now.
   double _pace = _around;
 
@@ -630,7 +667,7 @@ final class FollowCamera {
 
   // alloc-cold: a snapshot
   List<Eased> get _all => [
-    _distance, _height, _aside, _x, _y, _z, _side, _up, _back, _over, //
+    _distance, _height, _aside, _x, _y, _z, _side, _up, _back, _over, _slip, //
   ];
 
   void snapWrite(SnapWriter w) {

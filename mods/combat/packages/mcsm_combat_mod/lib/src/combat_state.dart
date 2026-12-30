@@ -499,7 +499,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     fn('Harm', (L) {
       final f = fight, by = f?.enemies.of(ctx.toAgent(L.arg(1)));
       final part = by?.fuse?.part ?? 1.0;
-      L.push((f?.setting.harm ?? 1.0) * (by?.values.harm ?? 1.0) * part);
+      L.push((f?.harm ?? 1.0) * (by?.values.harm ?? 1.0) * part);
       return 1;
     });
     fn('Swing', (L) {

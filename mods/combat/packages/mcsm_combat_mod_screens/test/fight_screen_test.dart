@@ -178,8 +178,31 @@ void main() {
     expect(at(960 - x, y), 0);
   });
 
+  test(
+    'a friend in need has a quiet mark, also outside of the frame',
+    () async {
+      final at = await draw(
+        const FightFacts(
+          friends: [
+            (right: 0.2, up: 0.1, way: null, shown: 1),
+            (right: 0, up: 0, way: math.pi / 2, shown: 0.5),
+          ],
+        ),
+      );
+      final x = (480 + 0.2 * 651.8).round(), y = (270 - 0.1 * 651.8).round();
+      // Half see-through, and small.
+      expect(at(x, y) & 0xff, inInclusiveRange(110, 170));
+      expect(at(x + 10, y), 0);
+      expect(at(960 - 35, 270) & 0xff, inInclusiveRange(50, 100));
+      expect(at(35, 270), 0);
+    },
+  );
+
   test('each hint of the rules has a text with its keys', () {
     const keys = {
+      'friends': '',
+      'small': 'sprint',
+      'armour': '',
       'sweep': '',
       'attack': 'attack',
       'dodge': 'sprint',

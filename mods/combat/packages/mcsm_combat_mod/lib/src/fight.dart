@@ -331,6 +331,7 @@ final class Fight {
       b.begin(s);
     }
     friends.begin(s);
+    if (friends.inNeed > 0) hints.asks('friends', did);
     _factor = _number(s, _names.speed, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     final had = _number(s, _health, 0);
@@ -568,6 +569,11 @@ final class Fight {
   void press() {
     if (!hands.bowOut) attack.sword.press();
   }
+
+  /// The factor of the harm to the player. With friends to free the fight is
+  /// shorter, and a blow does more.
+  double get harm =>
+      setting.harm * (friends.all.isEmpty ? 1 : values.friends.harm);
 
   /// Whether an enemy can harm the player now.
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !isSafe;

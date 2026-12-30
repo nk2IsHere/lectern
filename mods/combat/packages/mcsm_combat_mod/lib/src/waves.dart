@@ -1,4 +1,6 @@
 // The enemies that a fight has beside those of the story. They come in waves.
+import 'dart:math' as math;
+
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'values_fight.dart';
@@ -34,7 +36,8 @@ final class Waves {
       final late = w.after >= 0 && _time >= w.after;
       if (alive == 0 || alive <= w.left || late) _begin(w);
     }
-    return _queue.isEmpty || _wait < 0 || alive >= most ? null : _queue.first;
+    final room = _rush > 0 ? most + _more : most;
+    return _queue.isEmpty || _wait < 0 || alive >= room ? null : _queue.first;
   }
 
   // alloc-cold: once per wave
@@ -52,16 +55,35 @@ final class Waves {
     }
   }
 
+  /// The enemies of a last push, who come close after each other, [_more] more of
+  /// them at the same time than usual.
+  int _rush = 0;
+  static const _more = 6;
+
+  // alloc-cold: once per fight
+  /// Lets the enemies [add] come at once, before all others.
+  void rushes(Map<String, int> add) {
+    if (factor <= 0) return;
+    _queue.insertAll(0, [
+      for (final (k, n) in add.entries.map((e) => (e.key, e.value)))
+        for (var i = 0; i < math.max(1, (n * factor).round()); i++) k,
+    ]);
+    _rush = _queue.length;
+    _wait = 0;
+  }
+
   /// The first one of the queue has its place. The next one follows [after]
   /// some seconds.
   void came(double after) {
     _queue.removeAt(0);
-    _wait = -after;
+    if (_rush > 0) _rush--;
+    _wait = _rush > 0 ? -after * 0.3 : -after;
   }
 
   void snapWrite(SnapWriter w) => w
     ..strs(_queue)
     ..uint(_next)
+    ..uint(_rush)
     ..f64(_time)
     ..f64(_wait);
 
@@ -70,6 +92,7 @@ final class Waves {
       ..clear()
       ..addAll(r.strs());
     _next = r.uint();
+    _rush = r.uint();
     _time = r.f64();
     _wait = r.f64();
   }

@@ -38,6 +38,7 @@ final class Stage {
   /// seconds since all of them are free.
   int inNeed = -1;
   double _freed = 0;
+  double get freedFor => _freed;
 
   bool get _isReached =>
       inNeed < 0 ? dead >= goal : inNeed == 0 && _freed >= values.goal.after;

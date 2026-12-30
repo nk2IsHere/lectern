@@ -158,7 +158,8 @@ final class FriendsValues {
       health = v.number('health', 5),
       heals = v.number('heals', 6),
       down = v.number('down', 5),
-      every = v.number('every', 1.6) {
+      every = v.number('every', 1.6),
+      harm = v.number('harm', 1) {
     final w = v.part('ways');
     final ways = {for (final k in w.keys) k: FriendWay(w.part(k), steps)};
     all = [for (final f in v.list('all')) FriendValues(f, ways)];
@@ -187,7 +188,8 @@ final class FriendsValues {
   /// it can take one more, and those for which it lies.
   final double health, heals, down;
 
-  /// The least seconds between two blows at one of them.
-  final double every;
+  /// The least seconds between two blows at one of them, and the factor of the harm
+  /// to the player in a fight with them.
+  final double every, harm;
   late final List<FriendValues> all;
 }
