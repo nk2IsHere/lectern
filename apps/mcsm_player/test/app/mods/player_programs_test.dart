@@ -260,9 +260,25 @@ void main() {
     programs.held = true;
     await programs.sync();
     expect(ran, isEmpty);
+    expect(stage('a'), ProgramStage.held);
     programs.held = false;
     await programs.sync();
     expect(ran, hasLength(1));
+  });
+
+  test('the reason of an end is in words for the player', () {
+    expect(
+      reasonOf('/a b/programs/12-34.dylib: Its main ended.'),
+      'Its main ended.',
+    );
+    expect(
+      reasonOf('player took longer than 50 ms.'),
+      'It took longer than 50 ms.',
+    );
+    expect(
+      withoutStack('Bad state: no\n#0      main (a.dart:1)\n#1  b'),
+      'Bad state: no',
+    );
   });
 
   test('the mark is set before a program starts', () async {

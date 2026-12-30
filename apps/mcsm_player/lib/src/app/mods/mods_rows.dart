@@ -241,10 +241,20 @@ ModState? _program(ProgramState p) => switch (p.stage) {
         'its author for a new one, with the text of Copy Error on the page of '
         'this mod. The compiler says: ${_short(p.reason, 300)}',
   ),
+  ProgramStage.held => (
+    state: 'Not started',
+    status: 'Not started',
+    warning:
+        'Lectern closed unexpectedly while mods were on. It starts no program '
+        'until you answer its question about that. Turn this mod off and on to '
+        'get the question again.',
+  ),
   ProgramStage.stopped => (
     state: 'Stopped',
     status: 'Stopped',
-    warning: 'The program of this mod stopped. ${_short(p.reason, 400)}',
+    warning:
+        'The program of this mod stopped. '
+        '${_short(withoutStack(p.reason), 400)}',
   ),
 };
 

@@ -82,6 +82,7 @@ final class PlayerPrograms extends ChangeNotifier {
         reason: '',
       );
     }
+    if (held) return (stage: ProgramStage.held, reason: '');
     if (_starting[m.id] == m.programHash) {
       return (stage: ProgramStage.compiles, reason: '');
     }
@@ -89,7 +90,7 @@ final class PlayerPrograms extends ChangeNotifier {
       return f.state;
     }
     if (_running[m.id]?.program.endReason case final why?) {
-      return (stage: ProgramStage.stopped, reason: why);
+      return (stage: ProgramStage.stopped, reason: reasonOf(why));
     }
     return (stage: ProgramStage.ready, reason: '');
   }
@@ -163,7 +164,7 @@ final class PlayerPrograms extends ChangeNotifier {
       _running[m.id] = (hash: hash, program: program);
       log?.call('mod ${m.id}: started');
       void ended(String reason) {
-        log?.call('mod ${m.id}: stopped. $reason');
+        log?.call('mod ${m.id}: stopped. ${reasonOf(reason)}');
         // The call that finds the end can belong to a build of the menu.
         scheduleMicrotask(notifyListeners);
       }
@@ -177,7 +178,7 @@ final class PlayerPrograms extends ChangeNotifier {
         e.reason.replaceAll(copy?.path ?? '', ModProgram.file),
       );
     } on ProgramException catch (e) {
-      _fail(m, ProgramStage.stopped, e.reason);
+      _fail(m, ProgramStage.stopped, reasonOf(e.reason));
     } on Exception catch (e) {
       _fail(m, ProgramStage.stopped, '$e');
     } finally {
