@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:lectern_mod/look_host.dart';
@@ -27,6 +28,9 @@ final class LookOrders {
   /// The bytes of a block or a buffer by the number of its name.
   final _bytes = <Uint8List?>[];
   final _buffers = <BufferRef?>[];
+
+  /// The blocks that keep their bytes, from [firstKeptBlock] down.
+  final _keptBlocks = <Uint8List?>[];
 
   /// The stages by the number of their name, empty for one that Lectern
   /// lacks.
@@ -84,6 +88,11 @@ final class LookOrders {
         case LookOrder.forget:
           if (words[from] >= 0) _textures[words[from]] = null;
           if (words[from + 1] >= 0) _storages[words[from + 1]] = null;
+          if (words[from + 2] < 0) {
+            _keptBlocks[firstKeptBlock - words[from + 2]] = null;
+          }
+        case LookOrder.keptBlock:
+          _keptBlocks.add(_bytesAt(area, from + 1));
         case LookOrder.target:
           _textures[words[from + 1]] = f!.target(
             _texts[words[from]],
@@ -185,8 +194,17 @@ final class LookOrders {
   }
 
   // alloc-cold: as above
-  Uint8List _bytesAt(ProgramArea area, int at) =>
-      area.bytes.sublist((at + 1) << 3, ((at + 1) << 3) + area.ints[at]);
+  /// A copy of the bytes at the word [at], or of those at an address of the
+  /// mod.
+  Uint8List _bytesAt(ProgramArea area, int at) {
+    final length = area.ints[at], from = (at + 1) << 3;
+    if (length & atAddress == 0) return area.bytes.sublist(from, from + length);
+    return Uint8List.fromList(
+      Pointer<Uint8>.fromAddress(
+        area.ints[at + 1],
+      ).asTypedList(length & ~atAddress),
+    );
+  }
 
   void _buffer(ProgramArea area, int from, LookInputs f) {
     final id = area.ints[from];
@@ -239,6 +257,9 @@ final class LookOrders {
   Uint8List blockOf(int id, LookInputs f) => switch (id) {
     lightListBlock => f.light.list!,
     lampsBlock => f.light.lamps!,
+    <= firstKeptBlock =>
+      _keptBlocks[firstKeptBlock - id] ??
+          (throw StateError('The look has forgotten the block $id')),
     sunMapsBlock => _sunMaps ??= f.block(
       'sun maps',
       // alloc: a view, once per frame of a scene with such maps

@@ -20,6 +20,7 @@ void main() {
   }) => ProgramLook(
     'sample',
     join: directLook(look),
+    folders: sampleFolders,
     log: log.add,
     hasProgram: hasProgram ?? (_) => true,
   );
@@ -46,7 +47,12 @@ void main() {
     );
     final own = Frames(BuiltInSample());
     final other = Frames(
-      ProgramLook('sample', join: programLook(running.handle), log: log.add),
+      ProgramLook(
+        'sample',
+        join: programLook(running.handle),
+        folders: sampleFolders,
+        log: log.add,
+      ),
     );
     for (var i = 0; i < 4; i++) {
       final scene = i < 2 ? 'adv_one' : 'adv_two';
@@ -145,6 +151,28 @@ void main() {
     expect(log.last, contains('ended after 10'));
     expect((f.passes as ProgramLookPasses).isEnded, isTrue);
     expect(f.passes.surfaces, isNull);
+  });
+
+  test('nothing touches the memory of a look that has ended', () {
+    final f = Frames(program(Sample.new));
+    f.next(0, 'adv_one');
+    final passes = f.passes as ProgramLookPasses, had = passes.surfaces!;
+    passes.leave();
+    // An access to the freed memory throws a StateError.
+    expect(had.lightOf('adv_two').sun, 1);
+    expect(had.bakedLightOf('adv_one'), isNull);
+    expect(had.skyOf('adv_one', displayValues: false), isNull);
+    passes.optionsChanged(const {'Sample - Lights': '4'});
+    for (var i = 1; i < 4; i++) {
+      final plan = f.next(i, i < 2 ? 'adv_one' : 'adv_two');
+      final last = plan.passes.last as RenderPassPlan;
+      expect(last.draws.single.pixel, 'post/scene_copy.frag');
+      expect((passes.surfaces, passes.grade, passes.entry), (null, null, null));
+    }
+    passes
+      ..beforeScene(LookInputs())
+      ..leave();
+    expect(log, isEmpty);
   });
 }
 

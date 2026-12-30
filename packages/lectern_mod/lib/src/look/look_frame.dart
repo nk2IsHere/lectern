@@ -16,10 +16,8 @@ import 'package:prismarine_programs/program.dart' show ProgramArea;
 import 'frame_input.dart';
 import 'look_layout.dart';
 import 'look_light.dart';
-
-/// A mesh that a scene draws by the name of its file, and its place as a
-/// matrix by columns.
-typedef LookMesh = ({String stem, Float32List world});
+import 'look_mesh.dart';
+import 'native_bytes.dart';
 
 /// The frame that a look adds its passes to. It has the facts of the shown
 /// scene. Its methods describe passes, which Lectern runs in their order at
@@ -220,7 +218,8 @@ final class LookFrame {
   final _buffers = <String, InlineBuffer>{};
 
   /// Gives the block [name] of this frame the bytes of [values] and returns the
-  /// block for the maps of a pass.
+  /// block for the maps of a pass. A map also takes a list of bytes itself, which
+  /// may never change from then on.
   Uint8List block(String name, Uint8List values) =>
       // alloc: once per block
       blockOf(_blocks[name] ??= FrameRole('look $name'), values);
@@ -236,14 +235,16 @@ final class LookFrame {
     return role.block;
   }
 
-  /// Lets Lectern drop [ref], a texture or a buffer with bytes of its own that
-  /// the look no longer uses.
+  /// Lets Lectern drop [ref], a texture, a buffer or a block with bytes of its
+  /// own that the look no longer uses.
   void forget(Object ref) {
     final texture = _textures.remove(ref), storage = _storages.remove(ref);
-    if (texture == null && storage == null) return;
-    _begin(LookOrder.forget, 2);
+    final block = _keptBlocks.remove(ref);
+    if (texture == null && storage == null && block == null) return;
+    _begin(LookOrder.forget, 3);
     _word(texture ?? -1);
     _word(storage ?? -1);
+    _word(block ?? 0);
   }
 
   // The passes.
@@ -388,6 +389,20 @@ final class LookFrame {
 
   static int _wordsOf(int bytes) => 1 + ((bytes + 7) >> 3);
 
+  /// The words of [values] in an order for something that stays.
+  static int _wordsOfKept(Uint8List values) =>
+      NativeBytes.addressOf(values) == null ? _wordsOf(values.length) : 2;
+
+  // alloc-cold: once per texture or buffer
+  /// The bytes of something that stays. Lectern copies those outside of the
+  /// heap itself.
+  void _keptBytes(Uint8List values) {
+    final address = NativeBytes.addressOf(values);
+    if (address == null) return _bytes(values);
+    _word(values.length | atAddress);
+    _word(address);
+  }
+
   void _bytes(Uint8List values) {
     _word(values.length);
     _area.bytes.setAll(_at << 3, values);
@@ -442,11 +457,11 @@ final class LookFrame {
         _bytes(ref.texel);
       case BufferTexture():
         final f = _text(ref.format);
-        _begin(LookOrder.texture, 3 + _wordsOf(ref.bytes.length));
+        _begin(LookOrder.texture, 3 + _wordsOfKept(ref.bytes));
         _word(id);
         _word(bytesKind);
         _word(f);
-        _bytes(ref.bytes);
+        _keptBytes(ref.bytes);
       default:
         throw ArgumentError.value(ref, 'texture', 'No look can have one');
     }
@@ -484,12 +499,12 @@ final class LookFrame {
           _word(n);
         } else {
           final f = ref.format == null ? -1 : _text(ref.format!);
-          _begin(LookOrder.storage, 4 + _wordsOf(ref.bytes.length));
+          _begin(LookOrder.storage, 4 + _wordsOfKept(ref.bytes));
           _word(id);
           _word(inlineKind);
           _word(f);
           _word(ref.constant ? 1 : 0);
-          _bytes(ref.bytes);
+          _keptBytes(ref.bytes);
         }
       default:
         throw ArgumentError.value(ref, 'storage', 'No look can have one');
@@ -507,11 +522,23 @@ final class LookFrame {
 
   int _block(Uint8List block) =>
       LookLight.numberOf(block) ??
-      _text(
-        (FrameRole.of(block) ??
-                (throw ArgumentError('A pass takes only blocks of the frame.')))
-            .name,
-      );
+      switch (FrameRole.of(block)) {
+        final role? => _text(role.name),
+        null => _keptBlocks[block] ?? _newKeptBlock(block),
+      };
+
+  /// The blocks of the look with bytes that never change.
+  final _keptBlocks = Map<Object, int>.identity(); // alloc: once per part
+  int _nextKeptBlock = firstKeptBlock;
+
+  // alloc-cold: the first use of a block
+  int _newKeptBlock(Uint8List block) {
+    final id = _nextKeptBlock--;
+    _begin(LookOrder.keptBlock, 1 + _wordsOf(block.length));
+    _word(id);
+    _bytes(block);
+    return _keptBlocks[block] = id;
+  }
 
   /// Gives the names, blocks and textures of a pass their numbers, which are
   /// orders of their own.

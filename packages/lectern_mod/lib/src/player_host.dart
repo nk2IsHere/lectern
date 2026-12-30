@@ -69,6 +69,12 @@ final class PlayerHost {
 
   final HostPart _part;
   final PlayerOrders _orders;
+  bool _left = false;
+
+  // The areas of the part, whose memory is freed when it is left.
+  ProgramArea get _input => _alive.input;
+  ProgramArea get _output => _alive.output;
+  HostPart get _alive => _left ? throw StateError('The mod was left.') : _part;
 
   LastPass? _lastPass;
   String _lastPassJson = 'null';
@@ -93,21 +99,21 @@ final class PlayerHost {
 
   /// The rows of the mod for the settings' [tab].
   List<SettingRow> settings(String tab) {
-    writeJson(_part.input, tab);
+    writeJson(_input, tab);
     if (_part.call(rowsCall) != ProgramCall.done) return _gone(const []);
     return [
-      for (final row in readJson(_part.output)! as List)
+      for (final row in readJson(_output)! as List)
         SettingRow.fromJson((row as Map).cast(), _rowSet),
     ];
   }
 
   /// The values of the page [name], by item and by key.
   Map<String, Map<String, Object>> page(String name) {
-    writeJson(_part.input, name);
+    writeJson(_input, name);
     if (_part.call(pageCall) != ProgramCall.done) return _gone(const {});
     return {
       for (final MapEntry(:key, :value)
-          in (readJson(_part.output)! as Map<String, Object?>).entries)
+          in (readJson(_output)! as Map<String, Object?>).entries)
         key: (value! as Map).cast(),
     };
   }
@@ -124,28 +130,32 @@ final class PlayerHost {
     required double brightness,
     required double seconds,
   }) {
-    _part.input.floats
+    _input.floats
       ..[frameRenderer] = renderer.toDouble()
       ..[frameDisplayValues] = displayValues ? 1 : 0
       ..[frameBrightness] = brightness
       ..[frameSeconds] = seconds;
     if (_part.step() != ProgramCall.done) return _gone(0);
-    return _part.output.used;
+    return _output.used;
   }
 
   /// The memory that holds the values of the last [drawFrame] at its start.
-  Uint8List get frameValues => _part.output.bytes;
+  Uint8List get frameValues => _output.bytes;
 
   /// Ends the part.
-  void leave() => _part.leave();
+  void leave() {
+    if (_left) return;
+    _left = true;
+    _part.leave();
+  }
 
   void _rowSet(String id, double value) => _give(rowSetCall, [id, value]);
 
   void _give(int number, Object? facts) {
     if (_part.isEnded) return;
-    writeJson(_part.input, facts);
+    writeJson(_input, facts);
     if (_part.call(number) != ProgramCall.done) return _gone(null);
-    final answer = readJson(_part.output)! as Map;
+    final answer = readJson(_output)! as Map;
     // The orders may call the mod again.
     final pass = answer['lastPass'];
     if ('$pass' != _lastPassJson) {

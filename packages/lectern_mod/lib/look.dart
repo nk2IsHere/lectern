@@ -13,11 +13,15 @@ export 'package:prismarine_frame/prismarine_frame.dart'
         TargetTexture,
         TextureRef;
 
+export 'src/look/camera_cut.dart';
 export 'src/look/frame_input.dart';
 export 'src/look/grade.dart';
 export 'src/look/lights.dart';
 export 'src/look/look.dart';
 export 'src/look/look_frame.dart' hide LookFrameCalls;
 export 'src/look/look_light.dart' hide takeLookFacts;
+export 'src/look/look_mesh.dart';
+export 'src/look/native_bytes.dart';
 export 'src/look/sky_colours.dart';
 export 'src/look/surfaces.dart';
+export 'src/mod_folders.dart';

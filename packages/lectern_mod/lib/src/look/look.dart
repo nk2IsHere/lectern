@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_programs/program.dart';
 
+import '../mod_folders.dart';
 import '../protocol.dart' show readJson;
 import 'grade.dart';
 import 'lights.dart';
@@ -66,6 +67,9 @@ abstract class Look extends ProgramPart {
     () => requests,
   );
   final _shot = LookShot();
+
+  /// The folders of the mod. They are there before the first call.
+  late final ModFolders folders;
 
   /// The names of the camera's own numbers that [LookShot.keys] has. A camera
   /// without one gives 0.
@@ -203,9 +207,11 @@ abstract class Look extends ProgramPart {
   int _change(int number) {
     switch (number) {
       case lookBindCall:
-        _frame.light.faces = Float32List.fromList(
-          input.singles.sublist(0, input.used >> 2),
-        );
+        final given = (readJson(input)! as Map).cast<String, Object?>();
+        folders = ModFolders.fromJson((given['folders']! as Map).cast());
+        _frame.light.faces = Float32List.fromList([
+          for (final v in given['faces']! as List) (v as num).toDouble(),
+        ]);
         final keys = cameraKeys;
         _shot.keys = Float64List(keys.length);
         final to = LookWriter(output, _frame.numberOf)..at = _frame.end();
