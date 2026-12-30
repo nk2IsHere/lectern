@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-29)
+# State (2026-12-30)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -47,6 +47,11 @@ Rewrite this page when a landing changes what is live or in flight; never append
   The **Flowchart** (`mods/flowchart`) and the **Dialog Log** (`mods/dialog_log`), both on by default, are the former
   examples ([design](../superpowers/specs/2026-12-22-story-mods-design.md)). The store keeps every save for them, so a
   choice plays again in a copy of the playthrough.
+- **Free Combat** (`mods/combat`, off by default, on main and in no release) replaces the game's fights with fights by
+  Minecraft's rules: free steps, a camera behind Jesse, a sword with a cooldown, shield, bow, dodge and parry, in the HUD
+  of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). It covers the
+  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. Next: building with
+  blocks, showy moves of the friends, then the other fights of the design's table.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
