@@ -2,7 +2,7 @@ name: mcsm_hdr_mod
 description: "The HDR mod's part of the player: the output pass for a display of a high dynamic range, its settings in the Display tab, its setup screen and the calls to the runner's display bridge, registered with the player's extension points."
 publish_to: none
 environment:
-  sdk: ^3.10.0
+  sdk: ^3.13.0
 dependencies:
   flutter:
     sdk: flutter
@@ -24,6 +24,10 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  hdr_program:
+    path: ../../program
+  lectern_mod:
+    path: ../../../../packages/lectern_mod
   flutter_lints: ^6.0.0
 dependency_overrides:
   # Flutter GPU's Dart side with the patched engine's calls, from prismarine

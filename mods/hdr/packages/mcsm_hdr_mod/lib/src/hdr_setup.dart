@@ -103,9 +103,8 @@ class _HdrSetupState extends State<HdrSetup> {
       return;
     }
     if (UiSliderPace.due()) {
-      UiTheme.of(
-        context,
-      ).sounds.play(c > _value ? UiSound.sliderUp : UiSound.sliderDown);
+      UiTheme.of(context).sounds
+          .play(c > _value ? UiSound.sliderUp : UiSound.sliderDown);
     }
     final o = widget.options;
     switch (_page) {

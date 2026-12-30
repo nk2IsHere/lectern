@@ -1,0 +1,6 @@
+include: ../../tools/lint/analysis/dart.yaml
+
+analyzer:
+  # The files of rfw (lib/src/rfw/README.md).
+  exclude:
+    - lib/src/rfw/**

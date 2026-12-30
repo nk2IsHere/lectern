@@ -1,0 +1,15 @@
+name: lectern_mod
+description: "The interface between Lectern and a mod that is a program of its own. A mod's author uses lectern_mod.dart and Lectern uses host.dart. It has no Flutter code."
+publish_to: none
+environment:
+  sdk: ^3.13.0
+resolution: workspace
+dependencies:
+  prismarine_programs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_programs
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.33.0

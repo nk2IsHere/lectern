@@ -50,8 +50,9 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
 
   static const _channel = MethodChannel('mcsm/display');
 
-  /// The headroom of macOS displays is relative, the rest is in nits.
-  static final relative = Platform.isMacOS;
+  /// The headroom of macOS displays is relative, the rest is in nits. A test
+  /// sets it to run the values of both.
+  static bool relative = Platform.isMacOS;
 
   /// True when the game folder points to the mod (its `hdr.yml`).
   final bool enabled;
