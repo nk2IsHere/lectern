@@ -374,8 +374,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     A whole swing, a sprint and a dodge let the stamina come back slowly at once (`Stamina.use`, `light`), and a dodge
     while a blow is on its way costs little. A hand that swings with the bar is never tired, one that clicks as fast as it
     can is so after about ten seconds.
-  - `guests` of a place are enemies of single kinds that come now and then (`Guests`). A kind of the mod's own is `like`
-    one of the game's and changes some of its values. `ArmouredZombie` wears a copy of Jesse's armour in the pose of the
+  - `guests` of a place are enemies of single kinds that come now and then (`Guests`), in all its fights or in those of
+    `fights`: the armoured one, the small one, the archer and the creeper in the horde, and the small one in the third
+    fight of the street. A kind of the mod's own is `like` one of the game's and changes some of its values. `ArmouredZombie` wears a copy of Jesse's armour in the pose of the
     zombie, and a hit from above, a parry or a blast breaks it (`Armour`). `SmallZombie` has a pumpkin on its head (`Hat`)
     and leaps (`Leap`). The others go out of its way (`Lane`), and it leaps only from inside the frame. `SkeletonSpawn`
     gets a bow and an arrow at the wrists (`Archer`), as the game's chore of a shot has an arrow that flies straight on. A
