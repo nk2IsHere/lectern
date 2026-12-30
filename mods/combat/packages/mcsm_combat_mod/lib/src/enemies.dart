@@ -133,7 +133,7 @@ final class Enemies {
     for (final o in all) {
       if (!identical(o.agent, a)) continue;
       o.look(s, fight.values.names);
-      if (o.died) fight.stage.dead++;
+      if (o.died) _counts(o);
       if (o.dying < 0) o.end();
     }
     _forget();
@@ -177,11 +177,16 @@ final class Enemies {
   late final bool Function(GameAgent a) fights = _isOne;
   bool _isOne(GameAgent a) => of(a) != null;
 
+  void _counts(Foe o) {
+    fight.stage.dead++;
+    if (o.armour != null) fight.blocks.gains(fight.values.blocks.byArmour);
+  }
+
   /// Reads which of them live, and counts the dead.
   void look(GameSession s) {
     for (var i = 0; i < all.length; i++) {
       final o = all[i]..look(s, fight.values.names);
-      if (o.died) fight.stage.dead++;
+      if (o.died) _counts(o);
     }
   }
 
@@ -196,12 +201,15 @@ final class Enemies {
       ..view = f.follow.yaw
       ..busyWith = f.attack.busyWith
       ..sinceAttack += dt
-      ..sinceShot += dt;
+      ..sinceShot += dt
+      ..built = f.blocks.all.isNotEmpty;
     f.ground.lead(f.x, f.y, f.z);
+    f.blocks.siege.update(dt);
     _around(dt);
     view.lane.look(all);
     for (var i = 0; i < targets.length; i++) {
       final t = targets[i], v = t.view;
+      if (!t.isThere) continue;
       v
         ..sinceAttack += dt
         ..sinceShot += dt
@@ -210,7 +218,10 @@ final class Enemies {
       // The ways to a figure take most of the time, thus one has them in a frame.
       if (i == _leads) v.ground.lead(v.x, v.y, v.z);
     }
-    if (++_leads >= targets.length) _leads = 0;
+    for (var i = 0; i < targets.length; i++) {
+      if (++_leads >= targets.length) _leads = 0;
+      if (targets[_leads].isThere) break;
+    }
     _wave(dt);
     rush = math.max(0.0, rush - dt);
     director.update(dt);
@@ -288,6 +299,7 @@ final class Enemies {
     }
     if (!u.bursts) return;
     burst(fight, o);
+    fight.blocks.gains(fight.values.blocks.byBlast);
     final k = o.values.bomb;
     fight.blasts.start(
       s,
@@ -311,6 +323,11 @@ final class Enemies {
   /// The blow of [o] got to the player or to the guard.
   void _reached(Foe o) {
     final f = fight, hands = f.hands;
+    // A block between them gets the blow.
+    if (view.built) {
+      final b = f.blocks.between(o.x, o.y + 1.2, o.z, f.x, f.y + 1.1, f.z);
+      if (b != null) return f.blocks.struck.add(b);
+    }
     if (f.isSafe) return;
     final dx = o.x - f.x, dz = o.z - f.z;
     if (f.parry.stops(dx, dz)) return f.parry.meets(o, -dx, -dz);

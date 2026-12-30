@@ -626,7 +626,11 @@ final class Friend extends Target {
     if (_vx * _vx + _vz * _vz < 1e-3) _vx = _vz = 0;
     final fromX = x, fromZ = z;
     feet.move(f.ground, _vx * dt, _vz * dt, dt);
-    if (!feet.free) _think = 0;
+    if (!feet.free) {
+      _think = 0;
+      // It jumps up a block that is in its way.
+      if (_climbs && _travels()) feet.jump(1.15);
+    }
     _vx = (x - fromX) / dt;
     _vz = (z - fromZ) / dt;
     if (isUp) {
@@ -662,7 +666,12 @@ final class Friend extends Target {
     fight.ground.way(x, feet.y, z, _at);
     _dx = _at[0];
     _dz = _at[1];
+    _climbs = _at[2] > 0;
   }
+
+  /// Whether the way to the player goes up a block. The way is found again before
+  /// the next step after a snapshot.
+  bool _climbs = false;
 
   /// Chooses the best of some ways, one of which is to stay.
   void _findWay() {

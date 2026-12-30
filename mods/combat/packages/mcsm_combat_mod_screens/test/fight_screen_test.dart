@@ -224,6 +224,7 @@ void main() {
       'guard': 'guard',
       'parry': 'guard',
       'jump': 'jump',
+      'build': 'build',
       'bow': 'bow',
     };
     for (final MapEntry(:key, :value) in keys.entries) {

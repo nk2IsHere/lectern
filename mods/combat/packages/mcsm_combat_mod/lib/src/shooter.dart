@@ -88,6 +88,11 @@ final class Shooter {
       var bad = off + math.max(0.0, k.from - _way(ux, uz)) * 2;
       bad += (far - 3.5).abs() * 0.3;
       if (v.crowd.clear(px, pz, 1.4)) bad += 2;
+      // It sees the player from there.
+      if (v.built &&
+          v.ground.flight(px, e.y + 1.3, pz, v.x, v.y + 1.1, v.z) < 1) {
+        bad += 5;
+      }
       final bearing = libm.atan2(ux, uz);
       for (var n = 0; n < v.foes.length; n++) {
         final o = v.foes[n];

@@ -101,6 +101,47 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  /// Jesse stands on a pillar of [n] blocks.
+  void stands(GameSession g, int n) {
+    waits(g, 1);
+    for (var i = 0; i < n; i++) {
+      waits(g, 2 / 60, [jump]);
+      waits(g, 2 / 60, [build]);
+      waits(g, 0.9);
+    }
+    expect(fightOf(g)!.blocks.all, hasLength(n));
+  }
+
+  test('enemies without a way to a pillar break it from below', () {
+    final g = inHorde(), f = fightOf(g)!, y = f.y;
+    stands(g, 3);
+    var breakers = 0, cracks = 0;
+    final heights = <int>{};
+    for (var i = 0; i < 60 * 40 && f.y > y + 0.1; i++) {
+      f.did.add('build');
+      if (f.hearts < 5) {
+        g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+      }
+      g.tick(1 / 60);
+      heights.add(f.blocks.all.length);
+      breakers = math.max(
+        breakers,
+        f.foes.where((o) => o.alive && o.target is Breach).length,
+      );
+      for (final b in f.blocks.all) {
+        if (b.crack case final a? when isShown(g, a)) cracks++;
+      }
+    }
+    // From the last one a blow throws the player down.
+    expect(heights, containsAll([3, 2, 1]));
+    expect((breakers, cracks > 60), (3, true));
+    for (var i = 0; i < 40; i++) {
+      g.tick(1 / 60);
+    }
+    expect(f.foes.where((o) => o.alive && o.target is Breach), isEmpty);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a snapshot has the blocks, and the space without them is whole', () {
     final a = inHorde(), f = fightOf(a)!, reg = gameSnapRegistry();
     waits(a, 1);

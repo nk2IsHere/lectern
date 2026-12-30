@@ -140,6 +140,7 @@ final class Fight {
     for (final b in beside) {
       if (b.hunt case final h?) enemies.targets.add(h);
     }
+    blocks = Blocks(this);
   }
 
   final FightValues values;
@@ -239,6 +240,7 @@ final class Fight {
     return switch (n) {
       'guard' => things.contains('shield'),
       'bow' => things.contains('bow'),
+      'build' => blocks.isOn,
       _ => true,
     };
   });
@@ -295,7 +297,7 @@ final class Fight {
   final parts = PartChores();
 
   /// The blocks that the player builds with.
-  late final blocks = Blocks(this);
+  late final Blocks blocks;
 
   Ground get ground => eyes.ground;
   bool _placed = false;
@@ -406,7 +408,7 @@ final class Fight {
       thick: parts == null ? null : spaces.take(parts.thick),
       thin: parts == null ? null : spaces.take(parts.thin),
       put: blocks.takePut(),
-    );
+    )..isShut = blocks.siege.wasShut;
   }
 
   void _jump(double dt) {
@@ -764,7 +766,8 @@ final class Fight {
     // An enemy stands in the way, and the player slides along it.
     for (var i = 0; i < foes.length; i++) {
       final f = foes[i];
-      if (!f.alive) continue;
+      // One at the foot of a pillar is in nobody's way on it.
+      if (!f.alive || (f.y - y).abs() > 1.5) continue;
       final dx = nx - f.x, dz = nz - f.z, d = rootOf(dx * dx + dz * dz);
       if (d >= _body || d < 1e-3) continue;
       nx = f.x + dx / d * _body;

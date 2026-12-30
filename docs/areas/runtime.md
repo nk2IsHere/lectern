@@ -376,6 +376,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
+  - The player builds with whole blocks (`Blocks`, the values `blocks`). The key puts one before Jesse, and held it
+    goes on with a wall across the look. In a jump the block comes under the feet. A look down chooses the place
+    itself. The ground of a fight is a copy of the space of the scene (`SpaceBlocks`), so bodies, arrows, the camera
+    and the ways know of a block at once. `Siege` sends up to three enemies to a block when no way leads to Jesse
+    (`SpaceGround.leads`), and `Director` counts them as attackers. For them a block is a `Target` as a friend is. Its
+    cracks are the game's `fx_blockBreak`, whose stage is the property `fx_mcBlockBreak - Move V`. What stands on a
+    broken block comes down. Every blast breaks blocks through `Blasts.start`, and a block between Jesse and a blast or
+    a blow stops it. A fight in which nobody builds plays the same to the last bit with and without all this.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - A setting of the difficulty has values against lost fights: under `low` hearts a blow does `low_harm` of its harm.

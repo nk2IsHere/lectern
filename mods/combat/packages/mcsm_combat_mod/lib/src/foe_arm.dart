@@ -69,7 +69,7 @@ final class FoeArm {
   bool reaches(FoeView v) {
     final k = _foe.values;
     if (!_edge.begin(k.strike, k.strikeEnd)) return false;
-    final r = Foe.playerBody + k.wide;
+    final r = Foe.playerBody + k.wide + v.wide;
     while (_edge.next()) {
       if (_edge.touches(v.x, v.y, v.z, r, 1.85)) return true;
     }
