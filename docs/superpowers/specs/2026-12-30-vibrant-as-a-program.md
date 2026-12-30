@@ -153,6 +153,21 @@ What the program adds in each frame:
 - The look costs 2.4 ms a frame in JungleFortressNight. Only 0.02 ms of it are in the hooks. The rest is in Lectern's
   own builders, which the move does not change. I did not look for the cause.
 
+### Measured after step 7
+
+The program was compared with the same code inside Lectern on the RTX 4060 Ti at 3840 × 2160, six scenes with the
+default options and with all at high, three rounds. The GPU takes the same time, at most 0.01 ms more. Building the
+plan of a frame takes -0.05 to 0.14 ms more in five scenes. In Beacon Town it takes 0.21 and 0.24 ms more, 4.47 against
+4.68 ms and 4.74 against 4.97, and the median gap between frames goes from 8.34 to 8.40 ms.
+
+No work is done twice there. Over the same frames of that route on an M2 Pro without a GPU, a frame takes 27.2 million
+instructions in both forms, and Lectern's own part differs by less than 0.2 %. Each frame has five calls into the mod.
+Lectern asks for the surfaces again in 3 of 1,000 frames. The facts are 17 KB, written before each of four calls, of
+which the 125 lamps are 16 KB. The answers have about 14 KB of blocks, of which nearly all have new values, since the
+bounce light of that scene does not rest. The calls take about 30 µs more than inside. The rest is time without
+instructions, thus probably memory that has left the processor's caches after a call into the other program. That cause
+is not proven. Writing the facts once a frame would save about 10 µs and is not done.
+
 ## The bounce light's cells
 
 The mod cuts each scene into cells in an isolate of its own and keeps the result in `cache/bounce`, up to 1 GB. A part

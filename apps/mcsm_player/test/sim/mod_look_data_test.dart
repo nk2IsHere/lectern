@@ -114,6 +114,7 @@ void main() {
               for (final d in p.draws) ?d.pixel,
         };
         var found = false;
+        final warnings = <String>[];
         for (var i = 0; i < 600 && !found; i++) {
           final f = await sim.frame(
             1 / 60,
@@ -122,11 +123,13 @@ void main() {
           await view.applyArrived(f.core);
           view.applyDraw(f.draw!);
           final got = await build.build(f.dt, 16 / 9);
+          warnings.addAll(got.warnings);
           if (got.plan case final plan?) {
             found = stages(plan).contains('mine:Mine/tint.frag');
           }
         }
         expect(found, isTrue, reason: '$lines');
+        expect(warnings.where((w) => w == 'a line of the look'), hasLength(1));
         // The end of the isolate waits for the part of the look.
         await build.close().timeout(const Duration(seconds: 10));
       },
@@ -140,10 +143,12 @@ void main() {
 
 class _Tint extends Look {
   @override
-  void compose(SceneFrame f) => f.draw(
-    'tint',
-    'Mine/tint.frag',
-    intoScene: true,
-    textures: {'source': f[FrameInput.sceneColour]!},
-  );
+  void compose(SceneFrame f) => f
+    ..warn('a line of the look')
+    ..draw(
+      'tint',
+      'Mine/tint.frag',
+      intoScene: true,
+      textures: {'source': f[FrameInput.sceneColour]!},
+    );
 }
