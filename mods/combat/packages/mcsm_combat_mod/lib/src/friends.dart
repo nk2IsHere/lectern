@@ -133,7 +133,7 @@ final class Friends {
   void _push(GameSession s) {
     final goal = fight.values.place.goal;
     if (_pushed || !_begins || goal.push.isEmpty) return;
-    if (fight.stage.inNeed != 0 || fight.stage.freedFor < 2) return;
+    if (fight.stage.inNeed != 0 || fight.stage.freedFor < 3) return;
     _pushed = true;
     fight.enemies.rushes(goal.push);
     for (var i = 0; i < all.length; i++) {
