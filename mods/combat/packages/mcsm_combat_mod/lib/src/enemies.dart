@@ -389,14 +389,17 @@ final class Enemies {
     // No bomb comes while a friend has a show on.
     final waits =
         view.quiet && f.values.foes[guest?.kind]?.manner == Manner.blast;
+    var came = false;
     if (guest != null && !waits && _arrivals.find()) {
+      came = true;
       guests.came(guest);
       final at = _arrivals.at;
       tells.comes(guest.kind, at[0], at[1], at[2], health: guest.health);
     }
     final kind = waves.update(dt, alive);
     f.stage.counts(dt, some: alive > 0 || waves.open);
-    if (kind != null && _arrivals.find()) {
+    // The scripts make the guest after this step, thus its place looks free.
+    if (kind != null && !came && _arrivals.find()) {
       waves.came(view.dice.between(0.3, 0.8));
       final at = _arrivals.at;
       tells.comes(kind, at[0], at[1], at[2]);

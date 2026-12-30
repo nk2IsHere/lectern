@@ -26,6 +26,16 @@ final class Arrivals {
     return first >= (b[0] - f.x) * dx + (b[1] - f.z) * dz ? a : b;
   }
 
+  /// Whether a living enemy still stands at [x], [z].
+  bool _isTaken(double x, double z) {
+    final foes = fight.foes, least = fight.values.bodies.among;
+    for (var i = 0; i < foes.length; i++) {
+      final o = foes[i], dx = o.x - x, dz = o.z - z;
+      if (o.alive && dx * dx + dz * dz < least * least) return true;
+    }
+    return false;
+  }
+
   /// Looks for a place on the ground that the player does not see, into [at].
   /// After some seconds without one, as at the end of a street, it takes one
   /// far away in the view, and then any.
@@ -52,6 +62,7 @@ final class Arrivals {
       final tx = at[0], ty = at[1] + 1.2, tz = at[2];
       final dx = tx - x, dz = tz - z, away = rootOf(dx * dx + dz * dz);
       if (away < 8.5 || f.eyes.crowd.clear(tx, tz, 1.5)) continue;
+      if (_isTaken(tx, tz)) continue;
       if (late > 4 || late > 1.5 && away > 15) return true;
       final off = wrapAngle(libm.atan2(tx - c.x, tz - c.z) - c.yaw).abs();
       if (off > 0.9 || ground.flight(c.x, c.y, c.z, tx, ty, tz) < 1) {
