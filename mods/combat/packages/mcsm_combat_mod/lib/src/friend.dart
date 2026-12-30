@@ -8,6 +8,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bodies.dart';
 import 'body.dart';
 import 'charge.dart';
 import 'dice.dart';
@@ -25,12 +26,13 @@ import 'show.dart';
 import 'shown.dart';
 import 'target.dart';
 import 'values_fight.dart' show Manner;
+import 'vault.dart';
 
 /// What a friend is about.
 enum FriendState { needs, thanks, fights, down }
 
 /// One friend of [fight].
-final class Friend extends Target {
+final class Friend extends Target implements Solid {
   Friend(this.fight, this.friends, this.values, this.way, int seed)
     : gait = Gait(way.steps),
       health = friends.values.health,
@@ -57,6 +59,8 @@ final class Friend extends Target {
       ? Machine(this, values.machine)
       : !values.charge.isEmpty
       ? Charge(this, values.charge)
+      : !values.vault.isEmpty
+      ? Vault(this, values.vault)
       : null;
 
   /// Whether the show has it for itself.
@@ -74,12 +78,35 @@ final class Friend extends Target {
   bool _hidden = false;
   final _was = Float64List(7);
 
+  /// What it holds in the hands.
+  List<GameAgent> get weapons => _things;
+
+  /// It looks along the way [to] at once.
+  void turns(double to) => _yaw = to;
+
   /// How far it stands above the ground, on a block of its show.
   double lift = 0;
 
   final feet = Feet();
+  @override
   double get x => feet.x;
+  @override
+  double get y => feet.y + lift;
+  @override
   double get z => feet.z;
+  @override
+  double get scale => 1;
+  @override
+  final shape = BodyShape();
+
+  @override
+  void shifts(Ground ground, double dx, double dz) =>
+      feet.move(ground, dx, dz, 0);
+
+  @override
+  void stands(GameSession s) {
+    if (agent case final a?) _write(a);
+  }
 
   FriendState state = FriendState.needs;
 
@@ -445,6 +472,9 @@ final class Friend extends Target {
     _start(n, from, 1, math.min(ends, body.coverLength(n) - 0.2));
   }
 
+  /// The clip of the whole body begins to end now.
+  void stops() => _ends = math.min(_ends, _time);
+
   void play(FriendAct a) {
     final i = _blows + a.index, c = way.acts[a.index];
     if (c.clip.isEmpty) return;
@@ -780,6 +810,7 @@ final class Friend extends Target {
     feet.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
+    shape.snapWrite(w);
   }
 
   /// Reads after the enemies of the fight.
@@ -823,5 +854,6 @@ final class Friend extends Target {
     feet.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
+    shape.snapRead(r);
   }
 }

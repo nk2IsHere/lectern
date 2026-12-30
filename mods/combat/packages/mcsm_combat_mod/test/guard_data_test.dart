@@ -26,7 +26,10 @@ void main() {
       for (final o in f.foes) {
         if (!o.alive) continue;
         if (near == null || o.away < near.away) near = o;
-        if (o.striking > 0 && Dodge.leftOf(o) <= left && o.away < 2.2) return o;
+        // One that comes near late in its blow leaves less time.
+        final to = Dodge.leftOf(o);
+        final comes = to <= left && to > left - 0.06;
+        if (o.striking > 0 && comes && o.away < 2.2) return o;
       }
       if (near != null) {
         final way = math.atan2(near.x - f.follow.x, near.z - f.follow.z);

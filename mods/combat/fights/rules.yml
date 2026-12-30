@@ -27,6 +27,11 @@ steps:
     - {clip: skM1_minecraftGM_walk, back: true, turned: true, at: 2.4, stride: 1.188, cycle: 0.8, middle: 0.82, arms: skM1_jesseHoldSwordReady_walkBack}
     - {clip: skM1_jesseHoldSwordReady_jogBack, back: true, at: 3.4, stride: 1.825, cycle: 0.58333, cycles: 2, middle: 0.95, lean: 12, arms: skM1_jesseHoldSwordReady_walkBack}
 
+# The room between bodies. The middles of two grown ones are `apart` at least, and one who strikes comes on to `blow`. The
+# heads and the trunks keep `room` where their poses have them, for which two bodies stand up to `most` apart. An enemy goes
+# out of Jesse with up to `yields` m/s, and Jesse keeps the share `walks` of the speed against those in the way.
+bodies: {apart: 1.1, blow: 0.85, room: 0.03, most: 2.5, yields: 9, walks: 0.34}
+
 # The sword. A swing at the share t of the cooldown does `least + (1 - least) t²` of its harm, and a whole one takes one
 # point of an enemy's health. The blade hits the bodies on its way.
 sword:
@@ -291,7 +296,7 @@ enemies:
     manner: press
     struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07, Body Falls/Bodyfall_dirty_MULTI], volume: 1.35}]
     begin: 2          # it begins an attack at this distance, in the step
-    near: 0.95        # and comes on to this one
+    near: 0.85        # and comes on to this one, as far as the bodies let it
     lunge: 1.35       # its steps in a blow are faster by this factor
     from: 2.4         # it goes around Jesse between these distances while another one attacks
     to: 3.6

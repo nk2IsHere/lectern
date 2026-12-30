@@ -1,4 +1,5 @@
 // The values of the showy acts of friends.
+import 'blast.dart' show BlastValues;
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
 import 'puff.dart' show PuffValues;
@@ -172,4 +173,64 @@ final class ChargeValues {
   late final List<SoundPick> fuse, toss, lands;
 
   bool get isEmpty => block.isEmpty;
+}
+
+/// The values of a leap into the crowd.
+final class VaultValues {
+  VaultValues(ValueMap v)
+    : times = ShowTimes(v),
+      clip = v.text('clip'),
+      begin = v.number('begin', 0),
+      jumps = v.number('jumps', 0.9),
+      lands = v.number('lands', 1.6),
+      ends = v.number('ends', 2.1),
+      grip = v.numbers('grip', const [0, 0, 0, 0, 0, 0, 0]),
+      reach = v.numbers('reach', const [1.4, 3.6]),
+      least = v.number('least', 3).toInt(),
+      takes = v.number('takes', 2.4),
+      clear = v.number('clear', 1.8),
+      harm = v.number('harm', 1),
+      throws = v.number('throws', 3),
+      hop = v.number('hop', 0.5),
+      holds = v.number('holds', 0.05),
+      dirt = BlastValues(v.part('dirt')) {
+    final s = v.part('sounds');
+    jump = SoundPick.list(s, 'jump');
+    land = SoundPick.list(s, 'land');
+    s.check();
+    v.check();
+  }
+
+  final ShowTimes times;
+
+  /// The clip and the times in it at which it begins, the feet leave the ground
+  /// and touch it again, and the body goes back to its steps.
+  final String clip;
+  final double begin, jumps, lands, ends;
+
+  /// The place and the turn of the weapon in the hand for the clip, x, y, z and
+  /// the four numbers of the turn, or all 0 for its own.
+  final List<double> grip;
+
+  late final bool turnsGrip = grip.any((n) => n != 0);
+
+  /// The least and the most way of the leap, and the least enemies around the
+  /// place of the landing.
+  final List<double> reach;
+  final int least;
+
+  /// The distance within which the landing throws one, the least one to the player
+  /// and to each friend, and the harm in whole swings of the player.
+  final double takes, clear, harm;
+
+  /// The way by which it throws one, the height of that, and the seconds for which
+  /// one stands still in the blow before.
+  final double throws, hop, holds;
+
+  /// The pieces of the ground that fly up at the landing.
+  final BlastValues dirt;
+
+  late final List<SoundPick> jump, land;
+
+  bool get isEmpty => clip.isEmpty;
 }

@@ -93,6 +93,31 @@
           fights: [367285668, 367408156]
           warns: [367408053]
           push: [367120848]
+          leaps: [367523996, 367211350, 367375596]
+        # She leaps over the heads into the crowd, turns once in the air and lands with a blow that throws all around her
+        # within `takes` m. The sword has the grip of the game's own scene for the clip.
+        vault:
+          clip: skM1_action_jesseSpinAttackKillsZombieWithSword
+          from: 5
+          every: 14
+          most: 3
+          begin: 0.7
+          jumps: 0.88
+          lands: 1.6
+          ends: 2.05
+          grip: [0, 0.014, 0.088, 0, 0.70711, 0, 0.70711]
+          reach: [1.4, 3.8]
+          least: 3
+          takes: 2.4
+          clear: 1.8
+          harm: 1
+          throws: 3
+          hop: 0.5
+          holds: 0.05     # the time for which the thrown ones stand still in the blow
+          dirt: {count: 14, size: [0.07, 0.15], up: [0.8, 1.6], out: [1.9, 2.8], stay: 1.5}   # a flat ring
+          sounds:
+            jump: [{any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_PetraJumpWhoosh_1"], volume: 1}]
+            land: [{any: ["event:/Common/Com SFX/Telltale custom SFX/Body/imp_fight_heavy_hit_blunt_06"], volume: 1.1}]
         voices:
           attack:
             - any: ["event:/Common/Com NV's/Petra/NV_Petra_Attack_Light", "event:/Common/Com NV's/Petra/NV_Petra_Attack_Light_alt",

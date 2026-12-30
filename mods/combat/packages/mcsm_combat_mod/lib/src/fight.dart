@@ -15,6 +15,7 @@ import 'attack.dart';
 import 'beside.dart';
 import 'blast.dart';
 import 'blocks.dart';
+import 'bodies.dart';
 import 'body.dart';
 import 'bomb.dart' show BombValues;
 import 'controls.dart';
@@ -100,7 +101,7 @@ abstract interface class FightTells {
 }
 
 /// The fight of [player] at a place with [values].
-final class Fight {
+final class Fight implements Solid {
   Fight(
     this.values,
     this.player,
@@ -260,9 +261,25 @@ final class Fight {
 
   /// The place of the player and the speed over the ground.
   final feet = Feet();
+  @override
   double get x => feet.x;
+  @override
   double get y => feet.y;
+  @override
   double get z => feet.z;
+  @override
+  double get scale => 1;
+  @override
+  final shape = BodyShape();
+  late final bodies = Bodies(this);
+
+  @override
+  void shifts(Ground ground, double dx, double dz) =>
+      feet.move(ground, dx, dz, 0);
+
+  @override
+  void stands(GameSession s) => _stand();
+
   double vx = 0, vz = 0;
 
   /// The speed of the steps, also of the one of a swing.
@@ -534,6 +551,7 @@ final class Fight {
       beside[i].update(s, dt);
     }
     friends.update(s, dt);
+    bodies.settle(s, dt);
     hands.arrows.update(dt);
     camera.update(s, dt);
     veils.update(s, dt, this);
@@ -778,27 +796,16 @@ final class Fight {
       nx = eyes.crowd.x;
       nz = eyes.crowd.z;
     }
-    // An enemy stands in the way, and the player slides along it.
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      // One at the foot of a pillar is in nobody's way on it.
-      if (!f.alive || (f.y - y).abs() > 1.5) continue;
-      final dx = nx - f.x, dz = nz - f.z, d = rootOf(dx * dx + dz * dz);
-      if (d >= _body || d < 1e-3) continue;
-      nx = f.x + dx / d * _body;
-      nz = f.z + dz / d * _body;
-    }
+    // The enemies in the way go aside, and that takes a part of the speed.
+    bodies.slows(nx - x, nz - z, _wants * dt);
     final fromX = x, fromZ = z;
-    feet.move(ground, nx - x, nz - z, dt);
+    feet.move(ground, bodies.stepX, bodies.stepZ, dt);
     // The steps follow the way that a wall leaves, without the push of a hit.
     _gx = (x - fromX - px) / dt;
     _gz = (z - fromZ - pz) / dt;
     vx = _gx - sx / dt;
     vz = _gz - sz / dt;
   }
-
-  /// The least distance between the middles of two bodies.
-  static const _body = 0.75;
 
   void _sprint(double dt) {
     final c = controls, ahead = c.forward > 0.5;
@@ -826,6 +833,8 @@ final class Fight {
       ..boolean(sprinting)
       ..boolean(_forward)
       ..boolean(_isRed);
+    shape.snapWrite(w);
+    bodies.snapWrite(w);
     enemies.snapWrite(w);
     blasts.snapWrite(w);
     for (final b in beside) {
@@ -893,6 +902,8 @@ final class Fight {
     sprinting = r.boolean();
     _forward = r.boolean();
     _isRed = r.boolean();
+    shape.snapRead(r);
+    bodies.snapRead(r);
     enemies.snapRead(r);
     blasts.snapRead(r);
     for (final b in beside) {

@@ -259,21 +259,23 @@ final class Blasts {
   }
 
   // alloc-cold: some times in a fight
-  /// Lets some small pieces [k] of the block [of] fall apart around [x], [y], [z].
+  /// Lets some small pieces [k] of the [kind] fall apart around [x], [y], [z],
+  /// those of a block without one. They have the light of the block [of].
   void crumble(
     GameSession s,
     BlastValues k,
     double x,
     double y,
     double z, {
-    required Block of,
+    String kind = 'chip',
+    Block? of,
   }) {
     _now ??= k;
     var left = k.count;
     for (final p in _pieces) {
       if (left == 0) return;
-      if (p.kind != 'chip' || p.since >= 0 || !p.agent.alive) continue;
-      fight.blocks.lit(s, p.agent, of);
+      if (p.kind != kind || p.since >= 0 || !p.agent.alive) continue;
+      if (of != null) fight.blocks.lit(s, p.agent, of);
       _fly(s, p, k, x, y, z, left--, from: 0.5);
     }
   }

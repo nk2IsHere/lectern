@@ -7,6 +7,7 @@ import 'package:yaml/yaml.dart';
 
 import 'beside.dart' show BesideValues;
 import 'block_values.dart';
+import 'bodies.dart';
 import 'dodge_values.dart';
 import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;
@@ -405,6 +406,7 @@ final class FightValues {
       place = PlaceValues(v),
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
+      bodies = BodiesValues(v.part('bodies')),
       space = SpaceValues(v.part('space')),
       others = OthersValues(v.part('others')),
       sword = SwordValues(v.part('sword')),
@@ -468,6 +470,7 @@ final class FightValues {
   final PlaceValues place;
   final StepValues steps;
   final LookValues look;
+  final BodiesValues bodies;
   final SpaceValues space;
   final OthersValues others;
   final SwordValues sword;

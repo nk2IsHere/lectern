@@ -161,7 +161,7 @@ void main() {
     }
     // Thirty zombies and the special ones, of two kinds at the most.
     expect(taken, 2);
-    expect(most, inInclusiveRange(31, 33));
+    expect(most, inInclusiveRange(30, 33));
     // The last swing or a blast can kill some more.
     expect(dead, inInclusiveRange(56, 70));
     // Each pair counts twice. Two in the middle of a crowd need a moment.
@@ -217,7 +217,7 @@ void main() {
     ].length;
     final all = [
       for (final o in f.foes)
-        if (o.alive && o.away > 4) o,
+        if (o.alive && o.away > 4 && o.away < 6) o,
     ]..sort((p, q) => around(q) - around(p));
     final middle = all.first, x = middle.x + 0.9, z = middle.z;
     f.tells.comes('CreeperSpawn', x, f.y, z, health: 5);

@@ -77,12 +77,19 @@ void main() {
   }, skip: noHorde);
 
   test('one behind the shield waits and gives a sound before it comes', () {
-    final (g, _, near) = ring([2.8]);
+    final (g, f, near) = ring([2.8]);
     // The pretending enemies of a crowd have the same voices. This one is alone
     // and pretends nothing.
     final said = <String>[], o = near.single;
     void frame() {
       o.pretence.stop();
+      // Those who come later stay away too.
+      for (final (i, p) in f.foes.indexed) {
+        if (identical(p, o)) continue;
+        p
+          ..pause = 99
+          ..feet.place(f.x, f.y, f.z + 30.0 + i);
+      }
       g.tick(1 / 60);
       g.extensions.stateOf(combatMod)!.takeSounds((e, _) {
         if (o.values.pretend.voices.any((p) => p.any.any(e.endsWith))) {

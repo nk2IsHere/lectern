@@ -333,11 +333,21 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the middle again. A row has places only in the directions in which one can stand, else all whose places are behind
     an edge or in a trunk stand in a heap before it. A parry and a dodge in the last moment keep new blows away for the
     time `breath` of the difficulty.
+    With the shield up the attackers are those whom it covers, as long as one is there. One from behind it comes only
+    after two seconds, and lets its voice be heard first.
   - A blow can be read: its wind-up is as long as the difficulty says. `Foe.landsIn` has the seconds until it can land.
     `Foe.open` is for a parry, after which the enemy stands open for a time.
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
     whose stand has one side ahead, as an archer's, has `side_ahead`: its hips keep near to that stand. The session moves
     the time of the mod's clips on as they fade out at the end (`letGo`), else they would stay on the body.
+  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of Jesse
+    and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of the heads
+    and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a blow. The pose
+    of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but for a blow, which
+    counts as the hand touches (`Foe.handGap`). Enemies in Jesse's way slide aside, and Jesse keeps a third of the speed.
+    Jesse and the friends give way only to one that a wall holds, and never to one below their block or behind a block.
+    `bodies_data_test.dart` measures the drawn boxes in the horde and in the street, and `bodies_blocks_data_test.dart`
+    has the blocks.
   - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
@@ -372,12 +382,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no file
     (`ChoreData.ofLine`). An episode borrows the language file, the recording and the clip of the mouth.
   - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
-    (`Machine`), and Axel throws TNT into the thickest part of the crowd (`Charge`). `Shows` starts one at a time, not
-    beside a burning creeper or a leap, only at a place that the player sees, and only with enough time left before the
-    fight can end. The last push of the crowd brings the next ones. A place is one on which each body can stand, with
-    room around it and nobody of ours before it. The things are copies of the game's meshes with a texture of their own
-    (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by `borrow.yml`. A blast of a
-    friend's TNT kills enemies alone and only throws Jesse who runs into it.
+    (`Machine`), Axel throws TNT into the thickest part of the crowd (`Charge`), and Petra leaps over the heads and
+    throws all around the place where she lands (`Vault`). `Shows` starts one at a time, 6 s after the last one, not
+    beside a burning creeper or a leap, only at a place in the middle of the frame, and only with enough time left
+    before the fight can end. No creeper comes near Jesse and lights itself while one is on. The last push of the crowd
+    brings the next ones. A place is one on which each body can stand, with room around it and nobody of ours before it.
+    A friend whose show is due leaves its enemies and runs to Jesse. The things are copies of the game's meshes with a
+    texture of their own (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by
+    `borrow.yml`. A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - `Hands` has what the player holds, the sword with the shield, the bow or the blocks. The wheel, the bumpers and the
