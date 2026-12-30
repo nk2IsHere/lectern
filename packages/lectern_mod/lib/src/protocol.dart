@@ -21,6 +21,22 @@ const pageInputCall = 7;
 /// Gives the folders of the mod and asks what the part does. It comes first.
 const aboutCall = 8;
 
+/// Draws a screen. Its input is a list of 64-bit floats, the facts below and
+/// then the changed values of the screen (`ValueOp`). Its output is a drawing
+/// (`DrawOp`) with one word before it, 1 to draw the next frame too.
+const drawCall = 9;
+
+// The facts of a drawing.
+const drawnScreen = 0;
+
+/// 1 when both sides forget the texts and shapes.
+const drawnAnew = 1;
+const drawnWidth = 2;
+const drawnHeight = 3;
+const drawnPad = 4;
+const drawnTime = 5;
+const drawnFacts = 6;
+
 // The input of a step, as 64-bit floats.
 const frameRenderer = 0;
 const frameDisplayValues = 1;

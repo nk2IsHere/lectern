@@ -132,6 +132,32 @@ Widget notificationBar({
   ),
 );
 
+/// A note of a mod in the look of the game's own, as `Drawing.note` asks for it.
+Widget drawnNote({
+  required String text,
+  required String? icon,
+  required double age,
+  required double left,
+  required double middle,
+  required double way,
+  required bool linear,
+}) {
+  final pose = left < 0.5
+      ? notificationHide(0.5 - left)
+      : notificationShow(age);
+  // The game's own notes come from above the frame, over the hearts.
+  final slid = notificationMiddle(pose.y) - notificationMiddle(4.4);
+  return notificationBar(
+    text: text,
+    icon: icon,
+    alpha: pose.alpha,
+    textAlpha: pose.textAlpha,
+    textOffset: pose.textOffset,
+    middle: middle + slid * way,
+    linear: linear,
+  );
+}
+
 /// The height of a bar with two lines of text in reference pixels.
 const notificationTwoLines = 116.0;
 

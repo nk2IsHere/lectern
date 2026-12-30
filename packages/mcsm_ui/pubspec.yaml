@@ -6,6 +6,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_look:
     path: ../mcsm_look
   mcsm_mod_screens:

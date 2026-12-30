@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:prismarine_programs/host.dart';
 
 import 'display.dart';
+import 'drawing/drawn_list.dart';
+import 'drawing/screen_values.dart';
 import 'last_pass.dart';
 import 'mod_folders.dart';
 import 'pipeline_states.dart';
@@ -37,11 +39,17 @@ abstract interface class PlayerOrders {
 
 /// Lectern's side of a mod's [Player].
 final class PlayerHost {
-  PlayerHost._(this._part, this._orders, ModFolders folders) {
+  PlayerHost._(this._part, this._orders, ModFolders folders, this._log) {
     writeJson(_input, folders.toJson());
     if (_part.call(aboutCall) != ProgramCall.done) return;
-    drawsLast = (readJson(_output)! as Map)['drawsLast'] as bool;
+    final about = readJson(_output)! as Map;
+    drawsLast = about['drawsLast'] as bool;
+    screens = (about['screens']! as List).cast();
+    pictures = (about['pictures']! as List).cast();
   }
+
+  /// The screens that the mod draws, and the pictures that it wants loaded.
+  List<String> screens = const [], pictures = const [];
 
   /// Whether the mod may draw the last pass.
   bool drawsLast = false;
@@ -63,6 +71,7 @@ final class PlayerHost {
     ),
     orders,
     folders,
+    log,
   );
 
   /// Makes the part in this isolate from its constructor, for tests.
@@ -80,6 +89,7 @@ final class PlayerHost {
     ),
     orders,
     folders,
+    log,
   );
 
   static const _inputBytes = 4096, _outputBytes = 2 * lastPassBytes;
@@ -89,6 +99,7 @@ final class PlayerHost {
 
   final HostPart _part;
   final PlayerOrders _orders;
+  final void Function(String text)? _log;
   bool _left = false;
 
   // The areas of the part, whose memory is freed when it is left.
@@ -167,6 +178,87 @@ final class PlayerHost {
 
   /// The memory that holds the values of the last [drawFrame] at its start.
   Uint8List get frameValues => _output.bytes;
+
+  // The drawings.
+
+  /// The texts and shapes of the mod's drawings.
+  final names = DrawnNames();
+  final _writer = ValuesWriter();
+  final _facts = Float64List(drawnFacts);
+  final _missing = <String>{};
+
+  /// The pictures of [_missing] that the mod does not know of yet.
+  final _lately = <String>[];
+
+  /// The state of the values that the mod has. A [ScreenSource] that saw another
+  /// one writes its whole screen.
+  int valuesVersion = 1;
+  bool _anew = true;
+
+  /// Tells the mod that the game's look has no picture [name].
+  void missing(String name) {
+    if (_missing.add(name)) _lately.add(name);
+  }
+
+  // alloc-cold: another look of the game
+  /// Lets the mod take all pictures for there again.
+  void picturesChanged() {
+    _missing.clear();
+    _lately.clear();
+    _anew = true;
+  }
+
+  /// Draws the [screen] of the mod, by its place in [screens], from [source] into
+  /// [into], which is empty when the mod threw or ended.
+  void draw(
+    int screen,
+    DrawnList into,
+    ScreenSource source, {
+    required double width,
+    required double height,
+    required bool pad,
+    required double time,
+  }) {
+    if (_left || _part.isEnded) return into.clear();
+    final anew = _anew || _writer.isFull || names.texts.length >= _mostNames;
+    if (anew) {
+      _anew = false;
+      _writer.forget();
+      names.clear();
+      valuesVersion++;
+      _lately
+        ..clear()
+        ..addAll(_missing);
+    }
+    _facts
+      ..[drawnScreen] = screen.toDouble()
+      ..[drawnAnew] = anew ? 1 : 0
+      ..[drawnWidth] = width
+      ..[drawnHeight] = height
+      ..[drawnPad] = pad ? 1 : 0
+      ..[drawnTime] = time;
+    _writer.begin(_input, _facts);
+    for (var i = 0; i < _lately.length; i++) {
+      _writer.missing(_lately[i]);
+    }
+    _lately.clear();
+    source.write(_writer, valuesVersion);
+    _writer.end();
+    if (_part.call(drawCall) != ProgramCall.done) {
+      // The mod may not have read its input to the end.
+      _anew = true;
+      into.clear();
+      return _gone(null);
+    }
+    try {
+      into.take(_output, names);
+    } on FormatException catch (e) {
+      _anew = true;
+      _log?.call(e.message);
+    }
+  }
+
+  static const _mostNames = 2000;
 
   /// Ends the part.
   void leave() {

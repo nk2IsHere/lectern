@@ -2,6 +2,13 @@
 library;
 
 export 'src/display.dart' show Display, DisplayRange;
+export 'src/drawing/draw_op.dart';
+export 'src/drawing/drawing.dart'
+    show Drawing, InputDevice, TextSide, beginDrawing, endDrawing, missingOf;
+export 'src/drawing/drawn_list.dart';
+export 'src/drawing/screen_values.dart'
+    show ScreenSource, ScreenValues, ValuesWriter;
+export 'src/drawing/shape.dart';
 export 'src/game/block.dart';
 export 'src/game/game.dart' show Game;
 export 'src/game/layout.dart';
