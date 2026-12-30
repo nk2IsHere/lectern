@@ -1,6 +1,5 @@
 // No code of a program runs before the player confirmed that very file, and
 // Lectern goes on after a program that does not run.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
