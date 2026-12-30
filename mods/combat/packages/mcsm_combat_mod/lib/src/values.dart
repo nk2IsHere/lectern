@@ -264,6 +264,7 @@ final class CameraValues {
       sharp = v.flag('sharp'),
       near = v.number('near', 1.8),
       clip = v.number('clip', 1.3),
+      clear = v.number('clear', 0),
       waits = v.number('waits', 0.5),
       nearer = v.number('nearer', 4),
       farther = v.number('farther', 2),
@@ -311,6 +312,9 @@ final class CameraValues {
 
   /// The distance from the camera at which the frame begins, 0 for the game's own.
   final double clip;
+
+  /// The radius at the player of the way that leaves leave clear, 0 for none.
+  final double clear;
 
   /// The seconds of free room before the camera goes back, and the most metres in a
   /// second by which it comes nearer and goes farther away.

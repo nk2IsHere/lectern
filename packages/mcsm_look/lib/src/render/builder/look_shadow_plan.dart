@@ -523,17 +523,7 @@ extension _TtShadowPlan on LookPasses {
     // linear depth the depth of field reads, and the glow mask draws over
     // its depth (TtShadows' merged pass, the look's default on macOS).
     targets[_n('linear_depth')] = _spec(width, height, 'R32_FLOAT');
-    final f = camera.forward;
-    view.prepass
-      ..[0] = f.x
-      ..[1] = f.y
-      ..[2] = f.z
-      ..[3] = 0;
-    final prepass = _viewRole(
-      _prepassRoles,
-      'S1 PrepassInfo',
-      view.prepassBytes,
-    );
+    final prepass = _prepassInfoOf(view);
     // Every set's depth first, then the surfaces, which test equal: the
     // caster loop runs once a pixel (occlusion_depth.frag). In the light of a
     // look a set that takes nothing from the pass has its depth alone, and a pass
@@ -556,7 +546,7 @@ extension _TtShadowPlan on LookPasses {
         if (set.hull) continue;
         final takes = set.readsOcclusion && receiving.contains(set);
         if (relit && !takes) {
-          (set.solid ? occlusion : cuts).add(_depthAlone(set));
+          (set.solid ? occlusion : cuts).add(_depthAlone(set, prepass));
           continue;
         }
         final m = takes
@@ -776,7 +766,7 @@ extension _TtShadowPlan on LookPasses {
     // alloc: a set whose occlusion draw changed
     final memo = _OcclusionMemo(
       _occlusionDrawOf(set, info, atlas, gobo, prepass, cells),
-      _occlusionDepthOf(set),
+      _occlusionDepthOf(set, prepass),
       info,
       atlas,
       gobo,
@@ -847,7 +837,7 @@ extension _TtShadowPlan on LookPasses {
 
   /// The depth of [set] without any colour, last frame's draw while the view
   /// holds.
-  DrawPlan _depthAlone(_ShadowSet set) {
+  DrawPlan _depthAlone(_ShadowSet set, Uint8List prepass) {
     final had = _aloneDraws[set.draw];
     final pixel = set.solid
         ? LookPrograms.occlusionDepthSolid
@@ -858,13 +848,18 @@ extension _TtShadowPlan on LookPasses {
         had.viewport[3] == height) {
       return had;
     }
-    return _aloneDraws[set.draw] = _occlusionDepthOf(set, pixel: pixel);
+    return _aloneDraws[set.draw] = _occlusionDepthOf(
+      set,
+      prepass,
+      pixel: pixel,
+    );
   }
 
   // alloc-cold: a set whose occlusion draw changed.
   /// [set]'s depth in the occlusion pass: its alpha test, no colour.
   DrawPlan _occlusionDepthOf(
-    _ShadowSet set, {
+    _ShadowSet set,
+    Uint8List prepass, {
     String pixel = LookPrograms.occlusionDepth,
   }) => DrawPlan(
     label: 'occlusion depth ${set.draw.label}',
@@ -885,6 +880,7 @@ extension _TtShadowPlan on LookPasses {
     pixelResources: StageResources(
       blocks: {
         'MaterialParams': set.draw.pixelResources.blocks['MaterialParams']!,
+        if (pixel == LookPrograms.occlusionDepth) 'TtPrepassInfo': prepass,
       },
       textures: {
         'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,

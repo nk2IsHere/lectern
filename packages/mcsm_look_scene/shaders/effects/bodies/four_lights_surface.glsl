@@ -9,6 +9,7 @@
 // occlusion buffer (TtShadowOcc).
 
 #include "bodies/light_map.glsl"
+#include "bodies/clear_way.glsl"
 
 // BUMP_TEXTURE's normal (vs 294 / ps 295), Telltale frame: the vertex
 // shader normalises (world tangent, w) as a 4-vector (unit tangent, |w| = 1:
@@ -47,6 +48,9 @@ void Surface(inout MaterialInputs material) {
   float a = d.a * vc.a * materialRow(M_LM).z;
 #endif
   if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) {
+    discard;
+  }
+  if (materialRow(M_MODE).z > 1.5 && clearsWay(v_viewvector, view_info.camera_forward.xyz, view_info.clear_way, 0.0)) {
     discard;
   }
   vec3 n = normalize(TtFrame(GetWorldNormal()));

@@ -151,13 +151,14 @@ extension _TtViewOcclusion on LookPasses {
       ..[_n('linear_depth')] = _spec(width, height, 'R32_FLOAT');
     final keep = _shadowScratch;
     final draws = keep.occlusion..clear(), cuts = keep.occlusionCuts..clear();
+    final prepass = _prepassInfoOf(view);
     for (var ai = 0; ai < agents.length; ai++) {
       final c = agents[ai];
       if (!c.inView) continue;
       for (var si = 0; si < c.sets.length; si++) {
         final set = c.sets[si];
         if (set.hull) continue;
-        (set.solid ? draws : cuts).add(_depthAlone(set));
+        (set.solid ? draws : cuts).add(_depthAlone(set, prepass));
       }
     }
     for (var i = 0; i < cuts.length; i++) {

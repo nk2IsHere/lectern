@@ -58,6 +58,7 @@ uniform texture2D giSides;
 #include "bodies/look_sides.glsl"
 #endif
 #include "bodies/view_open.glsl"
+#include "bodies/clear_way.glsl"
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
@@ -113,6 +114,7 @@ void main() {
   half4 vc = half4(materialRow(M_MODE).w > 0.5 ? GetVertexColor() : vec4(1.0));
   float a = d.a * vc.a * materialRow(M_LM).z;
   if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) discard;
+  if (materialRow(M_MODE).z > 1.5 && clearsWay(v_viewvector, view_info.camera_forward.xyz, view_info.clear_way, 0.0)) discard;
 
   vec3 p = TtFrame(GetWorldPosition());
   vec3 side = normalize(TtFrame(GetWorldNormal()));

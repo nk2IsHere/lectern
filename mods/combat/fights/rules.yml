@@ -434,6 +434,8 @@ camera:
   near: 1.8           # the nearest to Jesse's head. With a wall right behind Jesse the camera goes up
   clip: 1.3           # the frame begins this far from the camera, so that no vine is right before the lens. Nearer to
                       # Jesse or to an enemy that strikes it begins sooner
+  clear: 0            # leaves and vines nearer than Jesse have a hole of this radius around Jesse's chest and around the
+                      # middle of the frame. The renderer of Season Two has no such hole
   waits: 0.5          # the seconds of free room behind the camera before it goes back
   nearer: 4           # the most metres in a second by which it comes nearer, and those by which it goes back
   farther: 2

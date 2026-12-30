@@ -117,7 +117,8 @@ void packLightingValues(List<Vector4> out, ObjectLighting o) {
 
 /// The TtMesh material constants that change only with the agent's or the
 /// scene's keys (BufferMaterial/BufferScene):
-/// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
+/// `mode` (lightmapped, per-pixel, alpha test or 2 for one that gives way to the
+/// camera ([AgentLook.clearsWay]), vertex colour), `lm` (HDR
 /// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (1 for a
 /// UV1 lightmap and 2 for [lightmapIsColor], exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
 /// TtMeshAdd), the diffuse and ambient colours, the fog and
@@ -172,7 +173,7 @@ Map<String, Vector4> materialParams({
     'mode': Vector4(
       family == Family.lightmapped ? 1 : 0,
       family == Family.skinned ? 1 : 0,
-      alphaTest ? 1 : 0,
+      alphaTest ? (agent.clearsWay ? 2 : 1) : 0,
       vertexColor ? 1 : 0,
     ),
     // sAlphaRef: the instance's Alpha Ref when ≥ 0; sVertexAlpha: the

@@ -136,7 +136,8 @@ It keeps Jesse at the left third and the aim at the middle. Each value moves smo
 | The bow drawn | 2.2 m | 1.8 m | 0.8 m |
 
 - A ray from Jesse's head to the camera keeps it out of walls. The camera comes nearer at once and goes back slowly.
-- A thing between the camera and Jesse that is no wall fades.
+- A thing between the camera and Jesse that is no wall fades. Leaves and vines have a soft hole there instead, since they
+  are parts of large meshes.
 - The fight begins with a cut, as today. The camera then looks to the nearest enemy. It ends with the game's own cut.
 - The mouse is slower near an enemy in the middle with a gamepad alone. Speed and inversion are settings.
 

@@ -3,7 +3,8 @@
 // material's offset (vPulledMaterial.x): members 0, 1, 7 and 39 to 42 in
 // the order of four_lights_params.glsl. PULL_DEPTH_PARAMS() reads them.
 struct PulledDepthParams {
-  vec4 mode;           // z: 1 alpha test, w: 1 vertex colour
+  vec4 mode;           // z: 1 alpha test, 2 that gives way
+                       // to the camera (clear_way.glsl), w: 1 vertex colour
   vec4 lm;             // y: alpha ref, z: vertex alpha
   vec4 uv_xform;       // xy scale, zw move (the diffuse texture's keys)
   vec4 uv_rot;         // the rotation of the same coordinates

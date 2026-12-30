@@ -215,6 +215,12 @@ final class _AgentObject {
 final class _ViewCamera {
   // alloc: once per view
   final _bits = Float32List(22);
+
+  /// The block `ViewInfo` of the view, written in place each frame.
+  // alloc: once per view
+  final info = Float32List(8);
+  // alloc: once per view
+  late final Uint8List infoBytes = info.buffer.asUint8List();
   int _stamp = -1;
   static int _stamps = 0;
 

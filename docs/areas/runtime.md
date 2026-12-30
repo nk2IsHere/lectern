@@ -350,8 +350,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     camera slowly to the other side. `Views` changes the view only when another one is wanted for a moment, and
     `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that would come right
     before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip Plane - Near`), so
-    that no leaf covers it, and nearer to a body that has to be whole. `ways_data_test.dart` measures all of it on ways
-    that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as the
+    that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines between that and Jesse give way
+    around Jesse's chest and around the middle of the frame, within `clear` metres at Jesse (`ClearWay`, "The clear way of
+    a camera" in [look](look.md)). `ways_data_test.dart` measures the way of the camera on ways that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as the
     one of the horde. A fight has that off, else the aim would not lie in the middle of the frame.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
     between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the

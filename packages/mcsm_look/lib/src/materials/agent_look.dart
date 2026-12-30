@@ -30,6 +30,7 @@ class AgentLook {
         final v? => keyColor(v, Vector4.zero()).xyz,
         null => null,
       },
+      clearsWay = keyBool(v(agent, 'Render Clears Way'), false),
       emissionColor = keyColor(
         v(agent, 'Render Emission Color'),
         Vector4(0, 0, 0, 0),
@@ -190,6 +191,11 @@ class AgentLook {
   /// light. Such a set draws in all as one with a light map ([ttLightmapped]). The
   /// key is a mod's. No agent of the game has it.
   final Vector3? lightMapColor;
+
+  /// `Render Clears Way`: the cut-out sets of the agent, such as leaves and vines,
+  /// give way to a camera that has to show something behind them (the key
+  /// `Clear Way To` of the camera). The key is a mod's.
+  final bool clearsWay;
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;

@@ -17,6 +17,7 @@ import 'package:vector_math/vector_math.dart';
 import '../../frame/frames.dart';
 import '../../frame/fscene_vertices.dart';
 import '../../frame/glb_source.dart';
+import '../../frame/key_values.dart' show keyNum, keySymName;
 import '../../frame/look_frame.dart';
 import '../../frame/scene_look.dart';
 import '../../lighting/light.dart';
@@ -84,6 +85,7 @@ part 'look_agent_memo.dart';
 part 'look_agent_sets.dart';
 part 'look_agent_walk.dart';
 part 'look_caster_boxes.dart';
+part 'look_clear_way.dart';
 part 'look_clouds.dart';
 part 'look_dof_plan.dart';
 part 'look_duplicates.dart';
@@ -653,9 +655,7 @@ class LookPasses extends PassSet {
     _skinnedInfo = null;
     final viewInfo = _role(
       'S1 ViewInfo $label',
-      _vec4s([
-        Vector4(camera.forward.x, camera.forward.y, camera.forward.z, 0),
-      ]),
+      _viewInfoOf(label, cam.agent, camera, frame, agents),
     );
     final draws = <DrawPlan>[];
     final translucent = <(double, DrawPlan)>[];

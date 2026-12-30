@@ -269,6 +269,49 @@ void main() {
     expect(own['misc']!.x, 1);
   });
 
+  test(
+    'a set with an alpha test gives way to a camera when its agent does',
+    () {
+      final m = read({
+        'materials': [
+          material('l.d3dmesh#0', alphaMode: 2),
+          material('l.d3dmesh#1'),
+        ],
+        'meshes': [
+          {
+            'primitives': [
+              for (var i = 0; i < 2; i++)
+                {
+                  'material': i,
+                  'attributes': {'POSITION': 0},
+                },
+            ],
+          },
+        ],
+      });
+      final fx = SliceFixture();
+      addTearDown(fx.close);
+      fx.json('manifest.json', {
+        'scene': 's.scene',
+        'agents': [
+          {'name': 's.scene', 'kind': 'scene', 'skeleton': null, 'keys': {}},
+        ],
+      });
+      final scene = SceneLook.read(SliceIndex(fx.path), (_, _) => null);
+      double markOf(TtMaterial tt, {required bool gives}) {
+        final a = AgentLook.read(
+          'A',
+          (_, k) => k == 'Render Clears Way' && gives ? true : null,
+        );
+        return ttMaterialParams(tt, a, scene, 1, null)['mode']!.z;
+      }
+
+      final cut = m['l.d3dmesh#0']!, whole = m['l.d3dmesh#1']!;
+      expect((markOf(cut, gives: false), markOf(cut, gives: true)), (1, 2));
+      expect((markOf(whole, gives: false), markOf(whole, gives: true)), (0, 0));
+    },
+  );
+
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
       'one blend state; mode 5 has VAR_ALPHA only when alpha is '
       'forced', () {
