@@ -29,9 +29,10 @@ abstract final class ModsMark {
   /// program, such as a closed window, deletes the mark of this run and
   /// keeps the values of the player scripts.
   ///
-  /// Lectern then ends its process itself. The other answer to the request
-  /// would shut the engine and Dart down, and Dart waits without end for the
-  /// parts of the mods that are programs of their own.
+  /// Lectern then ends its process itself, here on Windows and in the runner on
+  /// macOS. The other answer to the request would shut the engine and Dart
+  /// down, and Dart waits without end for the parts of the mods that are
+  /// programs of their own.
   static void start() {
     _left = _file?.existsSync() ?? false;
     _quit ??= AppLifecycleListener(
