@@ -173,8 +173,7 @@ them. A new version of the mod keeps them.
 
 ## Dart modules, the experiment
 
-The owner chose another way on 2026-12-30, [compiled mods](2026-12-30-compiled-mods-design.md). The experiment was not
-run.
+Since 2026-12-30 this belongs to the design of [compiled mods](2026-12-30-compiled-mods-design.md).
 
 Dart 3.13.5, the version that we use, has dynamic modules: a compiler from Dart to bytecode (`dart2bytecode`, in our
 SDK) and an interpreter in the VM. The flag `dart_dynamic_modules` is off by default. The SDK calls the feature

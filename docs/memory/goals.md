@@ -72,7 +72,7 @@ Done goals leave this page: their results are in the area docs and their choices
 ### Mods not compiled into the player
 
 - Our mods with Dart are separate files and not a part of the executable (owner, 2026-12-02 and 2026-12-30). A change to one needs no new build of Lectern, and others can write such mods.
-- Status: [designed](../superpowers/specs/2026-12-30-compiled-mods-design.md), the compile step is proven by hand on macOS. Next: the engine's patch for macOS and the choice of the library when Lectern starts.
+- Status: the [design](../superpowers/specs/2026-12-30-compiled-mods-design.md) is in rework. A mod is compiled alone against a finished Lectern (owner, 2026-12-30). The speed of Dart's single modules is being measured.
 
 ## Performance
 

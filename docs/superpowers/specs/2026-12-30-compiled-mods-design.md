@@ -1,8 +1,12 @@
 # Compiled mods
 
-Status: design (2026-12-30). The compile step is proven by hand on macOS, nothing of it is built. It answers the goal
-"Mods not compiled into the player" in [goals](../../memory/goals.md) and replaces the experiment with Dart modules in
-the [design of the player scripts](2026-12-22-player-scripts-design.md).
+Status: in rework (2026-12-30). The owner refused its main point the same day: Lectern is not compiled again on a
+player's computer and its code is not stored there. A mod is compiled alone, against a finished Lectern. "Measured",
+"The kit", "Compiling" and "Starting" below still describe the refused way and are replaced once the speed of single
+modules is measured. The warning, the Mods page and the list of our mods stay. Nothing is built.
+
+This answers the goal "Mods not compiled into the player" in [goals](../../memory/goals.md) and takes over the
+experiment with Dart modules of the [design of the player scripts](2026-12-22-player-scripts-design.md).
 
 ## Goal
 
