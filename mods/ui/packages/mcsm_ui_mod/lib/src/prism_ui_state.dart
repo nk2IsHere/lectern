@@ -114,9 +114,12 @@ final class UiBinding {
 /// The UI state of a session whose stack holds a UI mod, the UI mod's
 /// extension state. It is sim state and a snapshot holds it.
 final class PrismUiState extends GameExtensionState {
-  PrismUiState([List<PlayerMod> mods = const [], void Function(String)? log]) {
-    this.mods = mods.isEmpty ? null : ModScripts(this, mods, log ?? (_) {});
+  PrismUiState([List<PlayerMod> mods = const [], void Function(String)? log])
+    : _log = log ?? ((_) {}) {
+    this.mods = mods.isEmpty ? null : ModScripts(this, mods, _log);
   }
+
+  final void Function(String line) _log;
 
   final model = UiModel();
 
@@ -164,12 +167,30 @@ final class PrismUiState extends GameExtensionState {
   String? get snapId => mods == null ? null : 'ui with the mods ${mods!.key}';
 
   @override
-  Map<String, Object?>? get routeHeader =>
-      mods == null ? null : {'mods': mods!.toHeader()};
+  Map<String, Object?>? get routeHeader => PlayerMods.root == null
+      ? null
+      : {
+          if (mods case final m?) 'mods': m.toHeader(),
+          if (ShippedPrograms.inUse(gameDir()) case final own
+              when own.isNotEmpty)
+            'programs': own,
+        };
 
   @override
-  void routeStarted(Map<String, Object?> header) =>
-      mods?.routeStarted(header['mods']);
+  void routeStarted(Map<String, Object?> header) {
+    mods?.routeStarted(header['mods']);
+    if (PlayerMods.root == null || header['programs'] is! List) return;
+    final ours = {
+      for (final p in ShippedPrograms.inUse(gameDir())) p['id']: p['program'],
+    };
+    for (final p in header['programs']! as List) {
+      if (p is! Map || ours[p['id']] == p['program']) continue;
+      _log(
+        'the route was recorded with the program ${p['id']} ${p['program']}, '
+        'and this Lectern has ${ours[p['id']] ?? 'none'}',
+      );
+    }
+  }
 
   @override
   void tickStarted(GameSession s) {
