@@ -155,6 +155,16 @@ void main() {
     expect(log, hasLength(1));
   });
 
+  test('a look with a new text in each frame does not fill the log', () {
+    final f = Frames(program(Talking.new));
+    for (var i = 0; i < 1000; i++) {
+      f.next(i, 'adv_one');
+    }
+    expect(f.warnings, contains('always the same'));
+    expect(f.warnings, hasLength(200));
+    expect(log, ['look sample: too many texts, the rest is left out.']);
+  });
+
   test('a look that throws or ends leaves the scene as it is', () {
     final f = Frames(program(Broken.new));
     for (var i = 0; i < 8; i++) {

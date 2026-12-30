@@ -33,4 +33,21 @@ void main() {
       hasLength(139),
     );
   }, skip: skip);
+
+  test('each file is there by its name in capitals, without a listing', () {
+    final s = SliceIndex(slicePath);
+    for (final dir in ['json/chore', 'json/prop', 'animations/skM1_olivia']) {
+      final all = sliceFiles(slicePath, dir), had = sliceListings;
+      expect(all, isNotEmpty);
+      for (final f in all) {
+        final got = sliceGameFile(
+          slicePath,
+          '$dir/${f.baseName.toUpperCase()}',
+        );
+        expect(got?.length, f.length, reason: '$dir/${f.baseName}');
+      }
+      expect(sliceListings, had);
+    }
+    expect(s.chore('ENV_forestTreehouse_cs_treeHouse_1.chore'), isNotNull);
+  }, skip: skip);
 }
