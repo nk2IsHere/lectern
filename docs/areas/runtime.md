@@ -358,15 +358,15 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow,
     with the shield or with the sword alone (`SwordArm`). Both open the enemy, whose next hit is a critical one
     (`Openings`). A blow lands about 0.1 s after its `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
-  - An enemy can fight somebody else than Jesse (`Target`, `Enemies.turnTo`). `Friends` has the figures who fight along,
-    in the steps of `Gait` and with whole clips over them. One with a ring is free as soon as all of the ring are dead,
-    comes to Jesse then, keeps out of the camera's line and has a fifth of the dead at most. With friends in need the
-    rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that takes long those in
-    need beat one of their ring now and then (`helps`), so that it ends for a player who does not come to them. The values have the text of its hint
-    (`friends: hint`). A white arrow is over each friend in need, or at the edge of the frame on the way to one outside of
-    it, beside the hearts, the hint, the weapon and the subtitles (`FightPainter.edgeOf`). A line of any episode plays as the chore
-    `say_<number>.chore`, which has no file (`ChoreData.ofLine`). An episode borrows the language file, the recording
-    and the clip of the mouth.
+  - An enemy can fight somebody else than Jesse (`Target`, `Enemies.turnTo`). `Friends` has the figures who fight
+    along, in the steps of `Gait` and with whole clips over them. One with a ring is free as soon as all of the ring
+    are dead, comes to Jesse then, keeps out of the camera's line and has a fifth of the dead at most. With friends in
+    need the rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that takes long
+    those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not come to
+    them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need, or at the
+    edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the subtitles
+    (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no file
+    (`ChoreData.ofLine`). An episode borrows the language file, the recording and the clip of the mouth.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
