@@ -104,7 +104,7 @@ void checkModFile(String path, int size) {
     }
     return;
   }
-  if (!playerModKinds.contains(ext)) {
+  if (!playerModKinds.contains(ext) && path != 'LICENSE') {
     final what = _meshes.contains(ext)
         ? 'is a mesh. Mods cannot replace meshes yet'
         : _sounds.contains(ext)

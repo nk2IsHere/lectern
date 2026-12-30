@@ -270,6 +270,7 @@ bad command line exits with code 64.
 | `--mixer=native\|dart` | The native mixer (default) or the Dart engine ([audio](audio.md)). |
 | `--sim=`, `--plan-build=isolate\|inline` | The sim and S2's frame plan on their own isolates (real time) or on the UI isolate (a capture). |
 | `--mods=on\|off` | The mods that the player added. On by default only in a start without `--start`, `--load`, `--start-at`, `--route`, `--input`, `--capture` and `--background=on`. |
+| `--mods-inside=<id>,…` | The mods of Lectern whose code inside Lectern runs in place of their program, for a comparison of both forms. Only `vibrant` has such code. |
 | `--snapshots=on\|off\|read\|write` | Read: `--start-at` starts from the latest snapshot. Write: snapshots in `<run>/snapshots` at scene opens and every 180 s. A capture only reads. |
 | `--preload=on\|off`, `--prewarm=on\|off` | Audio decoded ahead and scenes made ready before their switch; a capture does neither. |
 | `--render-quality=<1-9>` | S1's Render Quality without changing the prefs ([post](../formats/telltale/visual/post.md) "Render Quality"). |
@@ -298,18 +299,21 @@ bad command line exits with code 64.
 
 `--menu-press` presses the main menu's buttons by id, a second apart once its texts are read (`MCSM_MENU_PRESS_MS` sets
 the time) and saves each page's picture before its press under `runs/menu-<stamp>/` (`MCSM_MENU_SHOTS=<n>` saves every
-n-th only, 0 none). `back` goes back a page. `up` and `down` move the focus and `left` and `right` change the focused
-value as the arrow keys do. On the episode select a card's id such as `ep205` selects that card, `action` presses its
-button, `more` opens its More Options and `debug:<script>[:<n>]` starts the selected episode in a new playthrough as the
-n-th button of its shipped debug menu with that script does. On the settings a tab's id (`controls`, `audio`, `display`,
-`graphics`, `gameplay`) shows that tab and a row's id presses that row. `device:pad` and `device:keys` show those glyphs
-as a touch does and `prompts:<style>` (`xbox`, `playStation`, `nintendo` or `auto`) sets Button Prompts.
-`pad+:<guid>:<name>` and `pad-:<name>` plug in and unplug a pad of that SDL GUID and name, which becomes the pad in use.
-`move:<x>:<y>` in reference pixels of the menu's view, `click`, `wheel:<dy>` and `pan:<dx>:<dy>` work a mouse and a
-trackpad of the run's own through the binding (`menu_pointer_presses.dart`). These events have the mouse kind: the
-default kind is touch, which turns the focus manager to touch and hides every hover look. A press acts on the last focus
-in the tree, as an unattended window that loses its activation parks Flutter's focus outside the tree. With
-`--audio=mute` the menu's sounds are rendered silently.
+n-th only, 0 none). `wait` presses nothing and `wait:<ms>` waits that long more. `enter`, `delete` and `delete2` are
+Enter, Delete and Shift with Delete on the focused control. `back` goes back a page. `up` and `down` move the focus and
+`left` and `right` change the focused value as the arrow keys do. `page`, `home` and `end` scroll a credits roll.
+`unclean` asks about the mods after a run that ended by itself, which a run with presses does not do on its own. On the
+episode select a card's id such as `ep205` selects that card, `action` presses its button, `more` opens its More
+Options and `debug:<script>[:<n>]` starts the selected episode in a new playthrough as the n-th button of its shipped
+debug menu with that script does. On the settings a tab's id (`controls`, `audio`, `display`, `graphics`, `gameplay`)
+shows that tab and a row's id presses that row. `device:pad` and `device:keys` show those glyphs as a touch does and
+`prompts:<style>` (`xbox`, `playStation`, `nintendo` or `auto`) sets Button Prompts. `pad+:<guid>:<name>` and
+`pad-:<name>` plug in and unplug a pad of that SDL GUID and name, which becomes the pad in use. `move:<x>:<y>` in
+reference pixels of the menu's view, `click`, `wheel:<dy>` and `pan:<dx>:<dy>` work a mouse and a trackpad of the run's
+own through the binding (`menu_pointer_presses.dart`). These events have the mouse kind: the default kind is touch,
+which turns the focus manager to touch and hides every hover look. A press acts on the last focus in the tree, as an
+unattended window that loses its activation parks Flutter's focus outside the tree. With `--audio=mute` the menu's
+sounds are rendered silently.
 
 | variable | effect |
 |---|---|
@@ -319,6 +323,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_FRAME_LOG_PROGRAMS=1` | With `MCSM_FRAME_LOG`, writes the programs that each recorded draw and dispatch took to `<log>.programs.json` every 600 frames and when a renderer closes. The cooked forms of the pulled draws count apart and each mesh draw of a pulled pass that took its own programs counts with the runner's reason. |
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
+| `MCSM_TOOL=<n>` | Opens the n-th tool of the mods beside the game, such as the look's editor. `--shot-at` writes it as `<time>-tool.png` beside each shot. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
 | `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`, `hold` and `release` (the left button kept down, which makes a `move` a drag). Each step plays as in a focused window a few milliseconds after a frame, as a real mouse's events come between frames. `device:pad` and `device:keys` show those glyphs as a touch does and the game receives nothing. `pad:<button>[:<seconds>]` holds a button of the run's own pad (`MCSM_PLAY_PAD`) for 0.12 s or the seconds given: `a`, `b`, `x`, `y`, `lb`, `rb`, `back`, `start`, `ls`, `rs`, `up`, `down`, `left`, `right`, `lt` or `rt`. `pad:lstick:<x>:<y>:<seconds>` and `pad:rstick:…` push a stick, y up. Each session of the run takes the steps at its own game times, the main menu's backdrop none. |
 | `MCSM_PLAY_PAD=playstation\|xbox\|nintendo\|<guid>:<name>` | A pad of the run's own in place of the host's pads, also in an unattended run: a DualSense, an Xbox Series pad, a Switch Pro pad or the SDL GUID and name given. The glyphs take its maker's style, the menus and the game receive its buttons and the steps `pad:` of `MCSM_PLAY_PRESS` press them. A replay keeps the route's pad and shows the pad's style once `device:pad` shows its glyphs. |
@@ -1004,7 +1009,16 @@ background and one after another. No code of one runs before the player confirme
 - With Developer Options, My Own Work on the mod's page marks its folder. A changed program there is confirmed by
   itself. A new version through Add a Mod and Remove take the mark away.
 - The mark of a session with mods (`ModsMark`) is set before the first program starts and stays until Lectern ends.
-  After a run that ended early no program starts before the player answered the question in the main menu.
+  After a run that ended early no program starts before the player answered the question in the main menu. The mod's row
+  shows Not started until then, and turning the mod off and on asks again. The press `unclean` of `--menu-press` shows
+  the question in an unattended run.
+- `RunningProgram.onEnd` reports the end of a running program with its reason. The log gets a line and the settings lose
+  the mod's rows at once. `ModLog` writes at most 20 texts of a mod in each second and counts the rest.
+- The rows of a mod can be in Controls, Audio, Display, Graphics and Gameplay (`UiSettingsExtensions.rowsOf`).
+
+[docs/modding.md](../modding.md) is the guide for authors. `mods/examples/colour_strength` is its example, a slider and
+a last pass. It is under the MIT licence as `packages/lectern_mod` is, and `licence_test.dart` there keeps every package
+of Lectern out of that package.
 
 Several mods can have a last pass. The one that started last draws while it is active (`FrameOutputs`), and each
 follows the display. The window has one range for all of them (`WindowDisplay`): the last one beyond white, until its

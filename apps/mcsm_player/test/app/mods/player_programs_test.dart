@@ -1,6 +1,5 @@
 // No code of a program runs before the player confirmed that very file, and
 // Lectern goes on after a program that does not run.
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,15 +17,17 @@ void main() {
   late PlayerPrograms programs;
 
   /// What each start got, the text of the program, and what ended.
-  late List<String> ran, ended;
+  late List<String> ran, ended, lines;
   late Future<void> Function(String text) during;
   setUp(() {
     f = ModsFixture();
     ran = [];
     ended = [];
+    lines = [];
     during = (_) async {};
     programs = PlayerPrograms(
       copies: '${f.tmp.path}/copies',
+      log: lines.add,
       run: (m, kernel) async {
         final text = kernel.readAsStringSync();
         await during(text);
@@ -156,9 +157,10 @@ void main() {
       'broken' => throw CompileException('It does not compile, exit 254.'),
       'throws' => throw ProgramException('It was not ready after 10000 ms.'),
       'disk' => throw const FileSystemException('No space left on device'),
+      'full' => throw CompileException('Error: Unable to write snapshot file'),
       _ => null,
     };
-    for (final id in ['broken', 'throws', 'disk', 'well']) {
+    for (final id in ['broken', 'throws', 'disk', 'full', 'well']) {
       f.mod(id, title: id, program: id);
       confirm(id);
       PlayerMods.setOn(id, true);
@@ -169,12 +171,32 @@ void main() {
     expect(stage('throws'), ProgramStage.stopped);
     expect(stage('disk'), ProgramStage.stopped);
     expect(programs.stateOf(mod('disk')).reason, contains('No space left'));
+    expect(stage('full'), ProgramStage.stopped);
+    expect(programs.stateOf(mod('full')).reason, contains('may be full'));
+    expect(Directory('${f.tmp.path}/copies').listSync(), isEmpty);
     // It is not tried again until the player asks.
     during = (_) async {};
     await programs.sync();
     expect(ran, hasLength(1));
     await programs.sync(again: true);
-    expect(ran, hasLength(4));
+    expect(ran, hasLength(5));
+  });
+
+  test('a program that ends while it runs is told once', () async {
+    f.mod('a', title: 'A', program: 'one');
+    confirm('a');
+    PlayerMods.setOn('a', true);
+    await programs.sync();
+    var told = 0;
+    programs.addListener(() => told++);
+    _Program.reason = 'It hung.';
+    addTearDown(() => _Program.reason = null);
+    _Program.last!.onEnd!('It hung.');
+    expect(told, 0, reason: 'the call can come from a build');
+    await Future<void>.value();
+    expect(told, 1);
+    expect(stage('a'), ProgramStage.stopped);
+    expect(lines.last, 'mod a: stopped. It hung.');
   });
 
   test('a program that ended says so and starts again when asked', () async {
@@ -242,9 +264,25 @@ void main() {
     programs.held = true;
     await programs.sync();
     expect(ran, isEmpty);
+    expect(stage('a'), ProgramStage.held);
     programs.held = false;
     await programs.sync();
     expect(ran, hasLength(1));
+  });
+
+  test('the reason of an end is in words for the player', () {
+    expect(
+      reasonOf('/a b/programs/12-34.dylib: Its main ended.'),
+      'Its main ended.',
+    );
+    expect(
+      reasonOf('player took longer than 50 ms.'),
+      'It took longer than 50 ms.',
+    );
+    expect(
+      withoutStack('Bad state: no\n#0      main (a.dart:1)\n#1  b'),
+      'Bad state: no',
+    );
   });
 
   test('the mark is set before a program starts', () async {
@@ -260,13 +298,19 @@ void main() {
 }
 
 final class _Program implements RunningProgram {
-  _Program(this._stopped);
+  _Program(this._stopped) {
+    last = this;
+  }
+
+  static _Program? last;
 
   final void Function() _stopped;
   static String? reason;
 
   @override
   String? get endReason => reason;
+  @override
+  void Function(String reason)? onEnd;
   @override
   Future<void> stop() async => _stopped();
 }

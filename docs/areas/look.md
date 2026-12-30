@@ -1240,8 +1240,10 @@ programs, while another scene shows.
 A mod that is a program of its own can give the look
 ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Look`
 (`packages/lectern_mod/lib/look.dart`) stands behind a `ProgramLook`, which is registered as any other `FrameLook`
-(`packages/mcsm_look/lib/src/render/program/`). Vibrant Visuals is written for it and still a part of Lectern, whose
-isolates make it from its constructor ([plan](../superpowers/specs/2026-12-30-vibrant-as-a-program.md), steps 1 to 6).
+(`packages/mcsm_look/lib/src/render/program/`). Vibrant Visuals is such a program, `mods/vibrant/program`. The tools
+and tests make its look from the constructor in their own isolate (`mcsm_vibrant_mod`). So does Lectern when the program
+does not start, or for a comparison with `--mods-inside=vibrant`
+([plan](../superpowers/specs/2026-12-30-vibrant-as-a-program.md)).
 
 - **Calls.** Lectern calls the part at the hooks of `FrameLookPasses`, up to six times a frame, and once for the light,
   the baked light or the sky of a scene. Each call for passes has the facts of the frame in its input: the camera, the
@@ -1256,6 +1258,10 @@ isolates make it from its constructor ([plan](../superpowers/specs/2026-12-30-vi
 - **Requests.** The visible agents, the meshes of the scene with the sizes of their files and the folder, once per cut
   or scene. `readGeometry` lets an isolate of Lectern read meshes with small textures. It gives them as plain data
   (`SceneGeometry`) to a `NativeMail`, a place in memory where any isolate of the mod can wait for them.
+- **The start and the end.** Each session gives its build isolate the running mods (`RunningMod`), which makes their
+  looks there and leaves them as it closes. A look whose program has ended, before or during a session, leaves the scene
+  as it is. An access to the memory of an ended part throws.
+- **The limit.** A call that takes longer than 250 ms ends the mod. A run that draws into files has no limit.
 - **A throw.** The passes of the call are left out. Numbers that it gave stay, as both sides count them. Without a last
   pass of the mod the scene is copied as it is. The tenth throw ends the look of that builder.
 - **The cost.** 25 passes with 8 blocks of 1,280 bytes take 16 µs more than the same ones inside Lectern, as machine
@@ -1290,7 +1296,8 @@ isolates make it from its constructor ([plan](../superpowers/specs/2026-12-30-vi
 - `mcsm_game`'s `tool/look_plans.dart <overlay>...` checks a change of a look that must not change its frames. It starts
   the scenes of the debug menu without a GPU and prints a digest of the whole plan of some frames: every pass with its
   programs, targets, bindings and bytes. The frames wait for the cells of the bounce light (`vibrantWaitKey`). Two
-  runs give the same lines. `--write=<dir>` writes the plans as text for `diff`.
+  runs give the same lines. `--write=<dir>` writes the plans as text for `diff`. `--program=<library>` takes the look from the
+  mod's compiled program, which `tool/mod_program.dart` makes. The tool then has to be compiled itself.
 - The refusal census counts the draws that no effect draws. `tool/refusal_census.dart <overlay>...` (`sceneRefusals`)
   lists every scene of an S2 overlay whole as the slice gives it, hidden agents and the UI scenes included, through
   the player's warm-up, and exits 1 on a refused draw. A scene whose agents come only from its `.fscene`, such as the
@@ -1305,7 +1312,7 @@ isolates make it from its constructor ([plan](../superpowers/specs/2026-12-30-vi
 - A look: `route_plan --digests` without `Render - Look` equals the digests of the tree before a change, and
   `--render-pref="Render - Look=vibrant"` lists the look's passes. The tests are `frame_look_test`, `middle_grey_test`,
   `surface_look_test`, `lit_relief_test`, `water_effect_test`
-  and those of `mods/vibrant/packages/`, which compare each draw with the interface of its program.
+  and those of `mods/vibrant/program/`, which compare each draw with the interface of its program.
 - `MCSM_HDR_CAPTURE=1` captures in the extended range at a peak of paper white and `MCSM_HDR_CAPTURE=0` the range
   above paper white before the curve.
 

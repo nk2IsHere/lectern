@@ -3,11 +3,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart' show LookTime;
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 import 'field_rows.dart';
-import 'look_fields.dart';
-import 'look_topics.dart';
 
 /// The values of a place in the editor and how it changes them.
 abstract class EditValues {

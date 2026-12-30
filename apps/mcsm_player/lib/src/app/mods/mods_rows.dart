@@ -10,6 +10,7 @@ import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'program_state.dart';
+import 'programs/mod_programs.dart';
 import 'scripts/player_scripts.dart' show PlayerScripts;
 import 'scripts/script_screens.dart' show ScriptScreens;
 
@@ -44,6 +45,10 @@ abstract class ModsView {
     stage: m.isConfirmed ? ProgramStage.ready : ProgramStage.waits,
     reason: '',
   );
+
+  /// Whether [m] draws a look that has no setting of its own.
+  bool looksAlone(PlayerMod m) =>
+      ModPrograms.running[m.id]?.hasLookAlone ?? false;
 
   /// Whether the player may mark a folder as own work, with Developer Options.
   bool get developer => false;
@@ -241,10 +246,20 @@ ModState? _program(ProgramState p) => switch (p.stage) {
         'its author for a new one, with the text of Copy Error on the page of '
         'this mod. The compiler says: ${_short(p.reason, 300)}',
   ),
+  ProgramStage.held => (
+    state: 'Not started',
+    status: 'Not started',
+    warning:
+        'Lectern closed unexpectedly while mods were on. It starts no program '
+        'until you answer its question about that. Turn this mod off and on to '
+        'get the question again.',
+  ),
   ProgramStage.stopped => (
     state: 'Stopped',
     status: 'Stopped',
-    warning: 'The program of this mod stopped. ${_short(p.reason, 400)}',
+    warning:
+        'The program of this mod stopped. '
+        '${_short(withoutStack(p.reason), 400)}',
   ),
 };
 
@@ -311,6 +326,7 @@ String _about(ModsView v, PlayerMod m) => [
     if (m.version.isNotEmpty) 'Version ${_short(m.version, 20)}.',
   ].join(' '),
   if (m.description.isNotEmpty) plainMarkup(m.description),
+  if (v.looksAlone(m)) 'Changes the look of the whole game while it is on.',
   [
     if (m.dependencies.isNotEmpty) 'For ${modSeasons(m)}.',
     if (m.player.isNotEmpty) 'Uses ${modParts(m)}.',

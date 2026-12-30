@@ -107,6 +107,19 @@ final class _Mod extends Player {
 }
 
 final class _Lectern implements PlayerOrders {
+  @override
+  void ended(String reason) => ends.add(reason);
+  @override
+  void toolChanged() {}
+  @override
+  void copyText(String text) {}
+  @override
+  void refreshLook() {}
+  @override
+  void wakeAfter(Duration delay) {}
+
+  final ends = <String>[];
+
   final did = <String>[];
   @override
   void setOption(String name, String? value) => did.add('set $name $value');
@@ -247,6 +260,7 @@ void main() {
     expect(host.settings('display'), isEmpty);
     expect(host.page('one'), isEmpty);
     host.options({});
+    expect(lectern.ends.single, contains('3 calls in a row'));
   });
 
   test('a page may be larger than the first memory', () {

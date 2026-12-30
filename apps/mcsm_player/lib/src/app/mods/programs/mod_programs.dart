@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:lectern_mod/host.dart'
-    show ModFolders, Player, PlayerHost, modApi;
+    show ModFolders, ModLog, Player, PlayerHost, modApi;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -94,7 +94,7 @@ abstract final class ModPrograms {
         player,
         orders,
         folders: foldersOf(id, folder),
-        log: (text) => log('mod $id: $text'),
+        log: ModLog(id, log).add,
       ),
       folder: folder,
       window: WindowDisplay.shared,
@@ -125,20 +125,26 @@ abstract final class ModPrograms {
     if (Directory('$folder/shaders').existsSync()) {
       FramePrograms.modFolders[id] = '$folder/shaders';
     }
-    final mod = RunningMod(id, program.handle, foldersOf(id, folder));
+    final mod = _mod(id, program, foldersOf(id, folder));
     if (mod.hasPlayer) await _join(mod, program.handle, log);
     return mod;
   }
+
+  // Nobody waits for a frame of a run that draws into files, whose looks may do
+  // slow work at once.
+  static RunningMod _mod(String id, Program program, ModFolders folders) =>
+      RunningMod(
+        id,
+        program.handle,
+        folders,
+        lookLimit: FrameOutputs.offscreen ? 0 : 250,
+      );
 
   static Future<Program> _run(
     String id,
     File library,
     void Function(String line) log,
-  ) => Program.start(
-    library,
-    api: modApi,
-    onLog: (text) => log('mod $id: $text'),
-  );
+  ) => Program.start(library, api: modApi, onLog: ModLog(id, log).add);
 
   /// Compiles the program [kernel] of the player's mod [m] and starts it. The
   /// caller has the player's word for this very file ([PlayerPrograms]).
@@ -159,9 +165,9 @@ abstract final class ModPrograms {
       if (Directory('${m.dir}/shaders').existsSync()) {
         await FramePrograms.addMod(m.id, '${m.dir}/shaders');
       }
-      final mod = RunningMod(
+      final mod = _mod(
         m.id,
-        program.handle,
+        program,
         ModFolders(
           own: m.dir,
           data: '${PlayerMods.root}/${PlayerMods.dataFolder}/${m.id}',
@@ -209,7 +215,7 @@ abstract final class ModPrograms {
         program,
         orders,
         folders: mod.folders,
-        log: (text) => log('mod $id: $text'),
+        log: ModLog(id, log).add,
       ),
       folder: folder,
       window: WindowDisplay.shared,
@@ -261,6 +267,9 @@ final class _Trusted implements RunningProgram {
   final String _id;
   final Program _program;
   final ModPlayer? _player;
+
+  @override
+  set onEnd(void Function(String reason) told) => _player?.onEnd = told;
 
   @override
   String? get endReason =>

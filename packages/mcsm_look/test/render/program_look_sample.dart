@@ -485,6 +485,18 @@ class Stumbling extends Sample {
   }
 }
 
+/// Has another warning in each frame.
+class Talking extends Sample {
+  int _frames = 0;
+  @override
+  void beforePost(mod.SceneFrame f) {
+    f
+      ..warn('frame ${_frames++}')
+      ..warn('always the same');
+    super.beforePost(f);
+  }
+}
+
 class Broken extends mod.Look {
   @override
   void beforePost(mod.SceneFrame frame) => throw StateError('a mistake');

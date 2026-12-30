@@ -10,8 +10,6 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 import 'field_rows.dart';
 import 'jump_row.dart';
-import 'look_edits.dart';
-import 'look_topics.dart';
 import 'quick_rows.dart';
 
 /// The editor over the look's files in [folder] with the edits in [file].

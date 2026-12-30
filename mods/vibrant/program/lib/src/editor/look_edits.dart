@@ -3,9 +3,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart'
-    show LookLayers, LookShots, ShotStart;
 import 'package:yaml/yaml.dart';
+
+import '../look_layers.dart';
+import '../look_shots.dart';
 
 /// Whose values an edit changes, those of one shot, of a scene or of a mood
 /// with all its scenes. A shot has an entry of its own among the scenes, whose
@@ -17,7 +18,7 @@ typedef _Values = Map<String, Object?>;
 /// The edits in the file [path]. A change reaches the file and then [changed]
 /// after [delay], so that a drag gives the frames a few values per second.
 class LookEdits {
-  LookEdits(this.path, {required this.changed}) {
+  LookEdits(this.path, {required this.changed, this.later}) {
     try {
       _all = _copy(loadYaml(File(path).readAsStringSync()))..remove('hidden');
     } on FileSystemException {
@@ -30,9 +31,14 @@ class LookEdits {
   final String path;
   final void Function() changed;
 
+  /// Asks for a call of [flush] after [delay] where no timer runs, as in the part
+  /// of a mod.
+  final void Function()? later;
+
   /// The time in which changes gather.
   static const delay = Duration(milliseconds: 60);
   Timer? _timer;
+  bool _waits = false;
 
   _Values _all = {};
   final _before = <_Values>[];
@@ -175,7 +181,11 @@ class LookEdits {
     return name;
   }
 
-  void _save() => _timer ??= Timer(delay, flush);
+  void _save() {
+    if (_waits) return;
+    _waits = true;
+    later == null ? _timer = Timer(delay, flush) : later!();
+  }
 
   /// The copy of the edits from before the look became a program of its own.
   static String firstOf(String path) =>
@@ -193,9 +203,9 @@ class LookEdits {
 
   /// Writes a change that still waits for its [delay].
   void flush() {
-    if (_timer == null) return;
-    _timer!.cancel();
-    _timer = null;
+    if (!_waits) return;
+    _waits = false;
+    _timer?.cancel();
     final file = File(path);
     _keepFirst(file);
     // The builders of the frames read the file from other isolates, which

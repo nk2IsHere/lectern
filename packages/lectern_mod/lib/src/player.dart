@@ -8,6 +8,7 @@ import 'mod_folders.dart';
 import 'pipeline_states.dart';
 import 'protocol.dart';
 import 'rows.dart';
+import 'tool.dart';
 
 /// The options of the player, such as `Player - Brightness`. A mod stores its
 /// own there too, under names that start with its title.
@@ -58,6 +59,9 @@ abstract class Player extends ProgramPart {
   /// The rows of the last pages asked for, by their id.
   final _rows = <String, SettingRow>{};
 
+  /// The parts of the last panel of the tool, by their id.
+  final _parts = <String, ToolPart>{};
+
   /// The folders of the mod. They are there before the first call.
   late final ModFolders folders;
 
@@ -79,8 +83,8 @@ abstract class Player extends ProgramPart {
   /// Runs after each change of [display].
   void displayChanged() {}
 
-  /// The rows that the mod adds at the end of the settings' [tab], such as
-  /// `display` or `graphics`.
+  /// The rows that the mod adds at the end of the settings' [tab], which is
+  /// `controls`, `audio`, `display`, `graphics` or `gameplay`.
   List<SettingRow> settings(String tab) => const [];
 
   /// The mod's last pass, or null while Lectern shows the frames as they are.
@@ -114,6 +118,31 @@ abstract class Player extends ProgramPart {
   /// Takes an input of the page [name].
   void pageInput(String name, PageInput input) {}
 
+  /// The name of the mod's tool, or null for a mod without one. Developers open
+  /// it beside the running game.
+  String? get toolTitle => null;
+
+  /// The tool while the game shows [view], or null for none. Lectern asks when it
+  /// opens the tool, after each input and when the game shows something else.
+  ToolPanel? tool(ToolView view) => null;
+
+  /// Runs as the tool closes.
+  void toolClosed() {}
+
+  /// Puts [text] on the clipboard.
+  void copyText(String text) => _orders.add(['copy', text]);
+
+  /// Lets the part `Look` of the mod take its options again, for a look that
+  /// reads its files then.
+  void refreshLook() => _orders.add(['look']);
+
+  /// Asks for a call of [woken] after [delay]. No timer and no future of a mod
+  /// runs in this part.
+  void wakeAfter(Duration delay) => _orders.add(['wake', delay.inMilliseconds]);
+
+  /// Runs once after [wakeAfter].
+  void woken() {}
+
   @override
   void step() {
     final facts = input.floats;
@@ -145,7 +174,7 @@ abstract class Player extends ProgramPart {
         displayChanged();
       case aboutCall:
         folders = ModFolders.fromJson((readJson(input)! as Map).cast());
-        writeJson(output, {'drawsLast': drawsLast});
+        writeJson(output, {'drawsLast': drawsLast, 'tool': toolTitle});
         return 0;
       case rowsCall:
         final [tab as String, done as int?, all as int?] =
@@ -169,6 +198,29 @@ abstract class Player extends ProgramPart {
         final [name as String, item as String, action as String, value] =
             readJson(input)! as List;
         pageInput(name, PageInput(item, action, value));
+      case toolCall:
+        final view = ToolView.fromJson((readJson(input)! as Map).cast());
+        final panel = tool(view);
+        _parts.clear();
+        for (final part in panel?.parts ?? const <ToolPart>[]) {
+          if (_parts.containsKey(part.id)) {
+            throw StateError('The tool has two parts with the id ${part.id}.');
+          }
+          _parts[part.id] = part;
+        }
+        writeJson(output, panel?.toJson());
+        return 0;
+      case toolInputCall:
+        final [id as String, action as String, value] =
+            readJson(input)! as List;
+        final part = _parts[id];
+        if (part == null) throw StateError('The tool has no part $id.');
+        part.take(action, value);
+      case toolClosedCall:
+        _parts.clear();
+        toolClosed();
+      case wokenCall:
+        woken();
       case rendererClosedCall:
         rendererClosed(readJson(input)! as int);
       default:

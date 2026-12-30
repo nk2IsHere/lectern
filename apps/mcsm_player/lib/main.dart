@@ -63,8 +63,9 @@ final RandomAccessFile? _logFile = () {
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
   FrameOutputs.offscreen = _opt(argv, 'capture') != null;
+  final inside = (_opt(argv, 'mods-inside') ?? '').split(',');
   for (final id in ModPrograms.shipped) {
-    await ModPrograms.start(id, log: log);
+    if (!inside.contains(id)) await ModPrograms.start(id, log: log);
   }
   registerBuildMods(screens: true, running: ModPrograms.running.values);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));

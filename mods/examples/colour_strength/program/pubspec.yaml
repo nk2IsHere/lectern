@@ -1,0 +1,9 @@
+name: colour_strength
+publish_to: none
+environment:
+  sdk: ^3.13.0
+dependencies:
+  lectern_mod:
+    git:
+      url: https://github.com/nk2IsHere/lectern.git
+      path: packages/lectern_mod

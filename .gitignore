@@ -8,6 +8,8 @@ node_modules/
 # The files that `mcsm mods build` makes of a mod's program.
 /mods/*/program.dill
 /mods/*/shaders/
+/mods/examples/*/program.dill
+/mods/examples/*/shaders/
 /.env
 .claude/
 private/

@@ -20,7 +20,9 @@ extension _MenuPresses on GameMenuState {
     return primaryFocus?.context;
   }
 
-  /// Presses [GameMenu.presses] on the pages they open, each after a shot.
+  /// Presses [GameMenu.presses] on the pages they open, each after a shot, a
+  /// second apart once the seasons' texts are read. An entry is the id of a
+  /// button or one of the words of `--menu-press` in docs/areas/player.md.
   Future<void> _press() async {
     final presses = widget.presses;
     final env = Platform.environment;
@@ -82,6 +84,10 @@ extension _MenuPresses on GameMenuState {
         if (ctx != null && ctx.mounted) {
           Actions.maybeInvoke(ctx, const ActivateIntent());
         }
+        continue;
+      }
+      if (presses[i] == 'unclean') {
+        mods.askAfterUncleanEnd();
         continue;
       }
       if (presses[i] == 'back') {

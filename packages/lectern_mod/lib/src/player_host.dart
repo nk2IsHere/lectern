@@ -9,6 +9,7 @@ import 'pipeline_states.dart';
 import 'player.dart';
 import 'protocol.dart';
 import 'rows.dart';
+import 'tool.dart';
 
 /// The orders of a mod, which Lectern carries out.
 abstract interface class PlayerOrders {
@@ -29,6 +30,22 @@ abstract interface class PlayerOrders {
 
   /// The mod gives other [PlayerHost.pipelineStates] than before.
   void pipelineStatesChanged();
+
+  /// The panel of the mod's tool may be another one after an input.
+  void toolChanged();
+
+  /// Puts [text] on the clipboard.
+  void copyText(String text);
+
+  /// Lets the looks take their options again.
+  void refreshLook();
+
+  /// Calls [PlayerHost.woken] once after [delay].
+  void wakeAfter(Duration delay);
+
+  /// The mod ended for [reason] and answers no more calls. A call finds this
+  /// out, so it can come in the middle of a build or of a frame.
+  void ended(String reason);
 }
 
 /// Lectern's side of a mod's [Player].
@@ -36,11 +53,16 @@ final class PlayerHost {
   PlayerHost._(this._part, this._orders, ModFolders folders) {
     writeJson(_input, folders.toJson());
     if (_part.call(aboutCall) != ProgramCall.done) return;
-    drawsLast = (readJson(_output)! as Map)['drawsLast'] as bool;
+    final about = readJson(_output)! as Map;
+    drawsLast = about['drawsLast'] as bool;
+    toolTitle = about['tool'] as String?;
   }
 
   /// Whether the mod may draw the last pass.
   bool drawsLast = false;
+
+  /// The name of the mod's tool, or null for a mod without one.
+  String? toolTitle;
 
   /// Joins the part of the program [handle] in this isolate. [log] gets the
   /// text of each exception of the mod.
@@ -82,6 +104,10 @@ final class PlayerHost {
 
   /// The time of a call in milliseconds. A frame waits for the last pass.
   static const _limit = 50;
+
+  /// The time of a call for the tool, which can read the mod's files. Only a
+  /// developer sees that the game waits.
+  static const _toolLimit = 2000;
 
   final HostPart _part;
   final PlayerOrders _orders;
@@ -144,6 +170,29 @@ final class PlayerHost {
   void pageInput(String name, PageInput input) =>
       _give(pageInputCall, [name, input.item, input.action, input.value]);
 
+  /// The panel of the mod's tool while the game shows [view], or null. Its parts
+  /// give their inputs to the mod.
+  ToolPanel? tool(ToolView view) {
+    if (_part.isEnded) return null;
+    writeJson(_input, view.toJson());
+    if (_part.call(toolCall, limit: _toolLimit) != ProgramCall.done) {
+      return _gone(null);
+    }
+    final panel = readJson(_output) as Map?;
+    return panel == null
+        ? null
+        : ToolPanel.fromJson(panel.cast(), (id, action, value) {
+            _give(toolInputCall, [id, action, value], limit: _toolLimit);
+            _orders.toolChanged();
+          });
+  }
+
+  /// Tells the mod that its tool has closed.
+  void toolClosed() => _give(toolClosedCall, null, limit: _toolLimit);
+
+  /// Wakes the mod, which asked for it.
+  void woken() => _give(wokenCall, null, limit: _toolLimit);
+
   /// Runs the last pass for a frame. Returns the size of its values in bytes,
   /// which are then in [frameValues], or 0 to show the frame as it is.
   int drawFrame(
@@ -173,10 +222,12 @@ final class PlayerHost {
 
   void _rowSet(String id, double value) => _give(rowSetCall, [id, value]);
 
-  void _give(int number, Object? facts) {
+  void _give(int number, Object? facts, {int limit = _limit}) {
     if (_part.isEnded) return;
     writeJson(_input, facts);
-    if (_part.call(number) != ProgramCall.done) return _gone(null);
+    if (_part.call(number, limit: limit) != ProgramCall.done) {
+      return _gone(null);
+    }
     final answer = readJson(_output)! as Map;
     // The orders may call the mod again.
     final pass = answer['lastPass'];
@@ -203,12 +254,25 @@ final class PlayerHost {
           _orders.openPage(name);
         case ['close']:
           _orders.closePage();
+        case ['copy', final String text]:
+          _orders.copyText(text);
+        case ['look']:
+          _orders.refreshLook();
+        case ['wake', final int delay]:
+          _orders.wakeAfter(Duration(milliseconds: delay));
       }
     }
   }
 
-  /// Takes the last pass and the states away when the mod has ended.
+  bool _toldEnd = false;
+
+  /// Takes the last pass and the states away when the mod has ended, and says so
+  /// once.
   T _gone<T>(T nothing) {
+    if (_part.endReason case final reason? when !_toldEnd) {
+      _toldEnd = true;
+      _orders.ended(reason);
+    }
     if (_part.isEnded && _states != null) {
       _states = null;
       _statesJson = 'null';

@@ -50,8 +50,14 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - **Free Combat** (`mods/combat`, off by default, on main and in no release) replaces the game's fights with fights by
   Minecraft's rules: free steps, a camera behind Jesse, a sword with a cooldown, shield, bow, dodge and parry, in the HUD
   of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). It covers the
-  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. Next: building with
-  blocks, showy moves of the friends, then the other fights of the design's table.
+  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. The branch `combat`
+  adds blocks to build with, showy moves of the friends and the spiders of Ep204's Xara Town. It lands with the move of
+  the mod into a program of its own. Then come readable swings, a crowd with targets of its own, the fifteen ordinary
+  fights that are left and the bosses (the owner, 2026-12-30).
+- **Mods as programs of their own** ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). A mod in Dart is
+  compiled alone and starts inside Lectern, so our mods leave the executable and others can write such mods. HDR is the
+  first one and on main. In work on branches: Vibrant Visuals, Free Combat, mods by others with a warning before
+  anything of them runs, and the guide for authors. Unchecked: HDR on a display with HDR and on Windows.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
@@ -63,7 +69,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The experiment with Dart modules and the open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
+- Mods as programs of their own in full, before any new fight (the owner, 2026-12-30), then Free Combat on that base.
+- Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
 - A closed session's shader shards stay registered in the engine (about 5 MB a cycle on the RTX, under 1 MB on the Mac): an engine patch ([perf](../areas/perf.md) open items).

@@ -4,12 +4,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
-import 'package:flutter/widgets.dart' show Widget;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/widgets.dart' show Listenable, Widget;
 import 'package:lectern_mod/host.dart';
+import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_render/prismarine_render.dart' show PresentProgram;
 
+import '../tools/tool_panel.dart';
 import 'mod_states.dart';
 import 'window_display.dart';
 
@@ -17,7 +20,7 @@ import 'window_display.dart';
 /// extension of the settings.
 final class ModPlayer extends UiSettingsExtension
     with ChangeNotifier
-    implements FrameOutput, PlayerOrders {
+    implements FrameOutput, PlayerOrders, ToolSource {
   /// Makes the part of the mod in [folder] with [join]. [window] gets the ranges
   /// that it asks for. [states] makes its pipeline states.
   ModPlayer(
@@ -61,11 +64,15 @@ final class ModPlayer extends UiSettingsExtension
   /// The reason that the part ended, or null while it runs.
   String? get endReason => _host.endReason;
 
+  /// Called with the reason when the part ends by itself.
+  void Function(String reason)? onEnd;
+
   /// Ends the part and takes it out of the renderer and the settings.
   void leave() {
     FrameOutputs.unregister(this);
     UiSettingsExtensions.unregister(this);
     window.leave(this);
+    _wake?.cancel();
     _states.wish(id, folder, null);
     _host.leave();
   }
@@ -155,8 +162,58 @@ final class ModPlayer extends UiSettingsExtension
   void lastPassChanged() => notifyListeners();
 
   @override
+  void ended(String reason) => onEnd?.call(reason);
+
+  @override
   void pipelineStatesChanged() =>
       _states.wish(id, folder, _host.pipelineStates);
+
+  // The tool.
+
+  final _tool = _Signal();
+  UiToolHost? _toolHost;
+  Timer? _wake;
+
+  @override
+  String get toolTitle => _host.toolTitle ?? '';
+
+  @override
+  Widget? tool(UiToolHost host) => _host.toolTitle == null || _host.isEnded
+      ? null
+      : ToolPanelView(host: host, source: this);
+
+  @override
+  Listenable get toolChanges => _tool;
+
+  @override
+  ToolPanel? toolFor(ToolView view, UiToolHost host) {
+    _toolHost = host;
+    _options = host.options;
+    return _host.tool(view);
+  }
+
+  @override
+  void toolClosed() {
+    _host.toolClosed();
+    _toolHost = null;
+    _wake?.cancel();
+  }
+
+  @override
+  void toolChanged() => _tool.notify();
+
+  @override
+  void copyText(String text) =>
+      unawaited(Clipboard.setData(ClipboardData(text: text)));
+
+  @override
+  void refreshLook() => _toolHost?.refreshLook();
+
+  @override
+  void wakeAfter(Duration delay) {
+    _wake?.cancel();
+    _wake = Timer(delay, _host.woken);
+  }
 
   // The last pass.
 
@@ -167,15 +224,26 @@ final class ModPlayer extends UiSettingsExtension
   double get peak => _host.lastPass?.peak ?? 1;
 
   @override
-  Map<String, String> renderPrefs(Map<String, String> prefs) =>
-      switch (_host.lastPass) {
-        null => prefs,
-        final pass => {...prefs, ...pass.look},
-      };
+  Map<String, String> renderPrefs(Map<String, String> prefs) {
+    final all = switch (_host.lastPass) {
+      null => prefs,
+      final pass => {...prefs, ...pass.look},
+    };
+    _extended = RenderPrefs.fromPrefs(all).extendedRange;
+    return all;
+  }
+
+  /// Whether the frames keep the range above white. Season Two's hold linear
+  /// light then and display values otherwise.
+  bool _extended = false;
 
   @override
   FrameOutputRenderer open({required bool displayValues}) =>
       _LastPass(this, _renderers++, displayValues: displayValues);
+}
+
+final class _Signal extends ChangeNotifier {
+  void notify() => notifyListeners();
 }
 
 /// The mod's last pass in one renderer.
@@ -200,7 +268,7 @@ final class _LastPass extends FrameOutputRenderer {
       ..start();
     final size = host.drawFrame(
       _renderer,
-      displayValues: displayValues,
+      displayValues: displayValues || !_mod._extended,
       brightness: brightness,
       seconds: seconds,
     );

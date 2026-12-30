@@ -129,8 +129,9 @@ The app lists the same projects under Credits, Research.
 ## License
 
 Lectern is free software under the [GNU General Public License, version 3](LICENSE). The licence covers our code
-and our own art only, not the games' files, which stay yours and are never part of this repository. The libraries
-and fonts that Lectern includes keep their own licences, listed in the app under Credits, Licences.
+and our own art only, not the games' files, which stay yours and are never part of this repository. The package
+[lectern_mod](packages/lectern_mod), with which others write mods, is under the [MIT licence](packages/lectern_mod/LICENSE).
+The libraries and fonts that Lectern includes keep their own licences, listed in the app under Credits, Licences.
 
 <br>
 Built with stochastic parrots and human.
