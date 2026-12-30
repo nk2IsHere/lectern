@@ -2,8 +2,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
-import 'look_fields.dart';
+import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 
 /// What a row reads and does. [value] is the one that the frames have, or
 /// null for the standard of the field.

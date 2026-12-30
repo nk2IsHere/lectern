@@ -11,9 +11,6 @@ import 'src/editor_tool.dart';
 
 export 'src/editor/field_rows.dart';
 export 'src/editor/look_editor.dart';
-export 'src/editor/look_edits.dart';
-export 'src/editor/look_fields.dart';
-export 'src/editor/look_topics.dart';
 export 'src/editor/quick_rows.dart';
 export 'src/editor_tool.dart';
 

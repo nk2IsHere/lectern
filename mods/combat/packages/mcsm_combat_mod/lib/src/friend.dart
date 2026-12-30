@@ -338,9 +338,16 @@ final class Friend extends Target implements Solid {
       _ringed = true;
     }
     for (var i = ring.length - 1; i >= 0; i--) {
-      if (!ring[i].alive) ring.removeAt(i);
+      final o = ring[i], away = _long(o.x - x, o.z - z);
+      // One that the player drew away does not hold it any more.
+      final gone = !identical(o.target, this) && away > _held;
+      if (!o.alive || gone) ring.removeAt(i);
     }
   }
+
+  /// The distance within which one of the ring who fights the player holds it
+  /// still.
+  static const _held = 4.0;
 
   /// The seconds until a blow at it can land, or 9 without one.
   double get _left {
@@ -416,7 +423,7 @@ final class Friend extends Target implements Solid {
       final o = f.foes[i];
       if (!o.alive || !o.attacks) continue;
       final own = identical(o.target, this);
-      if (needs && !own) continue;
+      if (needs && !own && !ring.contains(o)) continue;
       var bad = _long(o.x - x, o.z - z);
       if (!needs) {
         // It stays with the player and leaves those behind who do not hold it.
@@ -663,6 +670,8 @@ final class Friend extends Target implements Solid {
     }
     _vx = (x - fromX) / dt;
     _vz = (z - fromZ) / dt;
+    final still = !isBusy && acts == null && _vx * _vx + _vz * _vz < 0.1;
+    _still = still ? _still + dt : 0;
     if (isUp) {
       final double look;
       if (acts != null && !(goes && far > 1.8)) {
@@ -706,7 +715,9 @@ final class Friend extends Target implements Solid {
   /// Chooses the best of some ways, one of which is to stay.
   void _findWay() {
     const step = 0.7;
-    var best = _bad(x, z) - 0.12;
+    // One who has stood for a while, such as an archer with somebody in the line,
+    // takes the best place beside.
+    var best = _still > _patience ? double.infinity : _bad(x, z) - 0.12;
     final hadX = _dx, hadZ = _dz;
     _dx = _dz = 0;
     for (var i = 0; i < 16; i++) {
@@ -721,6 +732,11 @@ final class Friend extends Target implements Solid {
       _dz = dz;
     }
   }
+
+  /// The seconds for which it has only stood there, and those after which it goes to
+  /// another place.
+  double _still = 0;
+  static const _patience = 1.3;
 
   /// How bad the place [px], [pz] is for it.
   double _bad(double px, double pz) {
@@ -805,7 +821,7 @@ final class Friend extends Target implements Solid {
       ..int_(of(goal))
       ..int_(_act)
       ..doubles([since, health, _noHarm, _time, _rate, _ends, _share, _help])
-      ..doubles([_rest, _think, _calls, _vx, _vz, _yaw, _dx, _dz]);
+      ..doubles([_rest, _think, _calls, _vx, _vz, _yaw, _dx, _dz, _still]);
     _dice.snapWrite(w);
     feet.snapWrite(w);
     gait.snapWrite(w);
@@ -850,6 +866,7 @@ final class Friend extends Target implements Solid {
     _yaw = e[5];
     _dx = e[6];
     _dz = e[7];
+    _still = e[8];
     _dice.snapRead(r);
     feet.snapRead(r);
     gait.snapRead(r);

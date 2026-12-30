@@ -42,14 +42,21 @@ extension _PlayerDebugActions on _PlayerAppState {
   }
 
   /// Writes the window's picture with the UI layer to
-  /// `<run>/shots/<time>.png`.
+  /// `<run>/shots/<time>.png`, and an open tool to `<time>-tool.png`.
   // alloc-cold: a shot asked for on the command line, a few per run.
   Future<void> _shot(double time) async {
+    final name = time.toStringAsFixed(3);
+    if (_tool.view != null) unawaited(_shotOf(_tool.layer, '$name-tool'));
+    await _shotOf(_sceneKey, name);
+  }
+
+  // alloc-cold: as above
+  Future<void> _shotOf(GlobalKey layer, String name) async {
     final dir = _trace?.dir;
     final boundary =
-        _sceneKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+        layer.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (dir == null || boundary == null) return;
-    final out = File('${dir.path}/shots/${time.toStringAsFixed(3)}.png');
+    final out = File('${dir.path}/shots/$name.png');
     // The picture is taken of this frame at once. Its encoding waits for
     // the last shot's, which keeps one large shot in memory at a time.
     final taken = boundary.toImage(pixelRatio: _shotRatio(boundary.size));

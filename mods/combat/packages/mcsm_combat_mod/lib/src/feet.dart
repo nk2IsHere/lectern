@@ -58,6 +58,17 @@ final class Feet {
     return true;
   }
 
+  /// Goes by [dx] and [dz] on a wall up to the height [to], at most [most].
+  void climb(Ground on, double dx, double dz, double to, double most) {
+    on.step(x, math.min(to, most), z, dx, dz, _at);
+    x = _at[0];
+    y = _at[1];
+    z = _at[2];
+    ground = _at[3].isFinite ? _at[3] : y;
+    rises = landed = _late = 0;
+    free = true;
+  }
+
   /// Goes by [dx] and [dz] over [on] in [dt] seconds, and falls.
   void move(Ground on, double dx, double dz, double dt) {
     final was = y, up = rises;

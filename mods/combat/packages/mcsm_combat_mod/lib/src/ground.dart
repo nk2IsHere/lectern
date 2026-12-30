@@ -24,6 +24,15 @@ abstract interface class Ground implements CameraRoom {
     Float64List out,
   );
 
+  /// The height of the ground for a foot at [x], [z] near the height [y], up to
+  /// that of a block over it.
+  double under(double x, double y, double z);
+
+  /// The height of the first surface over [y] at [x], [z] on which a low body can
+  /// stand, up to [up] higher, on a block that the player put there. Infinity
+  /// without one, as the walls of the scene are the edge of the fight.
+  double edge(double x, double y, double z, double up);
+
   /// The share of the way from a to b that is free for a small thing, 1 without
   /// anything in the way.
   double flight(
@@ -119,6 +128,13 @@ final class WalkGround with StraightWay implements Ground {
   final _under = Float64List(4);
 
   @override
+  double edge(double x, double y, double z, double up) => double.infinity;
+
+  @override
+  double under(double x, double y, double z) =>
+      boxes.nearestFlat(x, y, z, _under) < 1 ? _under[1] : y;
+
+  @override
   double flight(
     double ax,
     double ay,
@@ -194,6 +210,12 @@ final class OpenGround with StraightWay implements Ground {
       ..[3] = height;
     return true;
   }
+
+  @override
+  double under(double x, double y, double z) => height;
+
+  @override
+  double edge(double x, double y, double z, double up) => double.infinity;
 
   @override
   double flight(

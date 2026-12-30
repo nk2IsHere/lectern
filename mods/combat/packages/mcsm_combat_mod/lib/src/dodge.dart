@@ -200,7 +200,7 @@ final class Dodge {
       _missed.removeAt(i);
       if (!o.alive) continue;
       // It stumbles on in the way of its blow.
-      final to = o.gait.trunk;
+      final to = o.faces;
       fight.openings.open(o, values.opens, libm.sin(to), libm.cos(to), 0.5);
     }
   }

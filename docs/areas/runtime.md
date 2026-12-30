@@ -315,7 +315,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
 - The mod Free Combat (`mods/combat`) comes with Lectern too and is off until the player turns it on. It plays fights by
   Minecraft's rules, with free steps and a camera behind Jesse
   ([design](../superpowers/specs/2026-12-29-combat-design.md)). It knows the three fights in the street of Ep202, the
-  first night in the wilderness of Ep101 and the horde before the fortress in Ep105:
+  spiders of Xara's town in Ep204, the first night in the wilderness of Ep101 and the horde before the fortress in Ep105:
   - `fights/rules.yml` has every value of the rules with its meaning, a season's or an episode's file only what it
     changes. A part that nothing reads gets a note in the log. Reload Mods reads the files again.
   - The Dart is compiled in (`packages/mcsm_combat_mod`). `Fight` moves Jesse, the enemies and the camera in each tick,
@@ -356,18 +356,6 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     that the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of
     the way to the enemy of the swing. A look by hand ends the pull at once. The step of a swing stops at an edge of
     more than half a block (`Fight.dropsBy`), as the player chose to stand there. A walk and a dodge go over it.
-  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of Jesse
-    and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of the heads
-    and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a blow. The pose
-    of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but for a blow, which
-    counts as the hand touches (`Foe.handGap`). Enemies in Jesse's way slide aside, and Jesse keeps a third of the speed.
-    Two enemies keep a metre between them, and the one farther from Jesse goes aside.
-    Jesse and the friends give way only to one that a wall holds, and never to one below their block or behind a block.
-    `bodies_data_test.dart` measures the drawn boxes in the horde and in the street, and `bodies_blocks_data_test.dart`
-    has the blocks.
-  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
-    the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
-    to the enemy of the swing. A look by hand ends the pull at once.
   - The camera (`FollowCamera`) weighs 16 ways around what is behind Jesse: over each shoulder, farther to the side,
     lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most
     and back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and
@@ -375,7 +363,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     single trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the
     enemy that attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7
     s sends the camera slowly to the other side. `Views` changes the view only when another one is wanted for a
-    moment, and `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that
+    moment, and `Shoulder` goes to the other side when somebody covers the enemy. For an enemy that is lower than
+    Jesse the camera looks farther down from higher around him and stands more to its side, by the height of the body
+    (`low` of the values). A place changes the values of its camera by its part `view`. The camera slips past a trunk that
     would come right before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip
     Plane - Near`), so that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines give way
     beyond that, on the share `clear_near` of the way to Jesse in the whole frame, and up to Jesse within `clear`
@@ -396,7 +386,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     takes long those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not
     come to them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need,
     or at the edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the
-    subtitles (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no
+    subtitles (`FightPainter.edgeOf`). One of a ring that Jesse drew away does not hold the friend any
+    more, and a friend who has only stood for a moment takes another place, so nobody waits with nothing to do. A line of any episode plays as the chore `say_<number>.chore`, which has no
     file (`ChoreData.ofLine`). The lines of the friends are read in the first steps of a fight, one in each. An
     episode borrows the language file, the recording and the clip of the mouth.
   - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
@@ -430,6 +421,18 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     The stamina (`Stamina`) comes back slowly at once after a whole swing, and in a sprint near enemies a part of it
     does. A sprint far from them costs nothing, and a dodge from a blow that is on its way costs little. A hand that
     swings with the bar is never tired, one that clicks as fast as it can is so after about ten seconds.
+  - Those of the story can come with a wave too (`own` of a wave). They are out of the fight until then (`FreeCombat.Waits`).
+    A fight that counts its deaths by a function of its own, such as the one in Xara's town, hears of all of them as
+    everybody is dead (`FreeCombat.Told`), as that function also brings the dead back after some time. `health` of a kind
+    sets the points of the story's ones and of the others.
+  - The spider (`CombatSpider_Enabled`) has a body without clips (`CrawlingBody`, the values `crawl`). `Legs` finds the eight
+    legs by the build of the skeleton. Each foot stands at its place on the ground until its group of four steps, by the
+    speed over the ground and that of the turn, and the two parts of a leg bend to it. The pose is one `JointPose`, and the
+    game's chores of a spider's attack, hit and knockback do not play. A person's body is the other `FoeBody`.
+    `Prowl` has its way: at a slant to Jesse and to and fro before him. It leaps at the place where Jesse is as it takes off,
+    one at a time, and a miss leaves it dazed. A parry throws it on its back. In a fight that goes on it falls from
+    above into the open half of the frame (`drops`, `Arrivals`). Over the player's blocks it climbs (`Climb`), and a leap goes as high as a free bow to
+    Jesse needs, up to three metres more than usual.
   - `guests` of a place are enemies of single kinds that come now and then (`Guests`), in all its fights or in those
     of `fights`: the armoured one, the small one, the archer and the creeper in the horde, and the small one in the
     third fight of the street. A kind of the mod's own is `like` one of the game's and changes some of its values.
@@ -444,7 +447,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     He takes no harm while he lies there, and the sounds are dull for a moment (`GameExtensionState.loudness`).
   - A figure is visible by its property `Runtime: Visible` in the frame and by `GameAgent.hidden` in the session, and a
     script sets both (`show`). What a script of the mod makes has no light groups in Season One until it gets those of
-    another agent (`lightAs`).
+    another agent (`lightAs`). In Season Two the same call asks for the light of the scene's probes, as Jesse's sword has
+    it (`Render Scene Enlighten Data`, flag 1). Without it a thing in a cave has a side that is nearly black.
   - A chore of the game can write in each frame that a figure is visible. So the figures without a part in the fight have
     no mesh while it runs (`vanish`, `Others`): those of `hides` in any case, and people and monsters that are near Jesse
     (`others` in the values). At the end the game has them back. `others_data_test.dart` looks for them in all places.
@@ -459,7 +463,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     `ep101/scripts/CombatJesse.lua` and `s1/scripts/CombatPlayer.lua` give it the names of the game's functions. The free
     walk of the game is on under its fights and gets no direction for their time (`Navigate_SetEventOverrides`). The
     game holds the frame at each death and each new enemy, and the script leaves these holds out, as a camera that the
-    player turns would stand still.
+    player turns would stand still. Season Two's script does the same. The engine also holds one as a chore ends that names an
+    agent of the scene, as that of a hit on Jesse does, and not while a mod moves the camera (`RenderGate.ownCamera`).
   - The game carries Jesse along a line in a chore there. `Stage` plays this chore still and without Jesse and the
     camera, as it also has the light of the place. A scene with several fights has them by the name of that chore. The
     fight begins at `start` where the game puts Jesse on the line, and goes on at Jesse's place after a scene in its

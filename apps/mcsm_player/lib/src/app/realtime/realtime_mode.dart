@@ -73,6 +73,7 @@ import '../mods/player_programs.dart';
 import '../mods/scripts/play_session.dart';
 import '../mods/scripts/player_scripts.dart' show PlayerScripts, ScriptControls;
 import '../mods/scripts/script_screens.dart';
+import '../mods/tools/tool_tabs.dart';
 import '../platform/active_input.dart';
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/fight_bindings.dart' show fightScreen;

@@ -119,7 +119,13 @@ final class Enemies {
       final half = libm.atan2(f.x - px, f.z - pz) / 2;
       a.placeWorld(px, f.y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
-    all.add(Foe(a, v, canStop: canStop, added: added)..begin(s, view));
+    final o = Foe(a, v, canStop: canStop, added: added)..begin(s, view);
+    // Those who are there from the start stand on the ground.
+    if (v.drops > 0 && (added || waves.hasBegun)) {
+      o.feet.y += v.drops;
+      o.body.says = v.crawl.comes;
+    }
+    all.add(o);
     if (v.size != 1) {
       s.runtime
           .agentTransientSet(a.name, entry: a.data)
@@ -225,7 +231,7 @@ final class Enemies {
       if (++_leads >= targets.length) _leads = 0;
       if (targets[_leads].isThere) break;
     }
-    _wave(dt);
+    _wave(s, dt);
     rush = math.max(0.0, rush - dt);
     director.update(dt);
     var fell = false;
@@ -236,6 +242,7 @@ final class Enemies {
         if (o.archer?.bow != null) o.archer!.ends(s);
         if (o.dying < 0) continue;
         o.fall(dt, view, s);
+        _hears(o);
         if (o.dying < 0) fell = true;
         continue;
       }
@@ -245,6 +252,7 @@ final class Enemies {
         ..write()
         ..hat?.place(s, o);
       if (o.leap case final l? when l.missed) _dazes(o, l);
+      _hears(o);
       o.fromPlayer = o.target == null ? o.away : _wayTo(o);
       if (o.begins) {
         f.tells.attacks(o);
@@ -278,9 +286,20 @@ final class Enemies {
     );
   }
 
+  /// Plays the sounds of the body of [o].
+  void _hears(Foe o) {
+    final b = o.body, all = b.says;
+    if (all == null) return;
+    b.says = null;
+    fight.impact.says(
+      all,
+      b.loud * math.max<double>(0.1, 1 - o.fromPlayer / 16),
+    );
+  }
+
   /// A leap of [o] missed, and it stumbles where it landed.
   void _dazes(Foe o, Leap l) {
-    final to = o.gait.trunk;
+    final to = o.faces;
     fight.openings.open(o, l.values.dazed, libm.sin(to), libm.cos(to), 0.15);
   }
 
@@ -328,7 +347,14 @@ final class Enemies {
     final f = fight, hands = f.hands;
     // A block between them gets the blow.
     if (view.built) {
-      final b = f.blocks.between(o.x, o.y + 1.2, o.z, f.x, f.y + 1.1, f.z);
+      final b = f.blocks.between(
+        o.x,
+        o.y + math.min<double>(1.2, 0.65 * o.values.height),
+        o.z,
+        f.x,
+        f.y + 1.1,
+        f.z,
+      );
       if (b != null) return f.blocks.struck.add(b);
     }
     if (f.isSafe) return;
@@ -340,7 +366,7 @@ final class Enemies {
   /// The enemy [o] lets an arrow fly from its bow.
   void shoots(Foe o) {
     final f = fight, k = f.values.arrows, arrows = f.hands.arrows;
-    final to = o.gait.trunk;
+    final to = o.faces;
     final ax = o.x + libm.sin(to) * 0.5, az = o.z + libm.cos(to) * 0.5;
     final ay = o.y + 1.35, dx = f.x - ax, dz = f.z - az;
     final flat = math.max(0.1, rootOf(dx * dx + dz * dz));
@@ -377,8 +403,20 @@ final class Enemies {
     return others;
   }
 
+  // alloc-cold: once per enemy that comes
+  /// Whether one of [kind], or the one of the story whose name that is, falls into
+  /// the fight.
+  bool _drops(GameSession s, String kind) {
+    Object? k = kind;
+    if (kind.startsWith(Waves.own)) {
+      final a = s.scenes.findAgent(kind.substring(Waves.own.length));
+      k = a == null ? null : s.propsOf(a).get(fight.values.names.kind)?.value;
+    }
+    return (fight.values.foes[k]?.drops ?? 0) > 0;
+  }
+
   /// Lets the enemies of the next wave come.
-  void _wave(double dt) {
+  void _wave(GameSession s, double dt) {
     final f = fight, tells = f.tells;
     if (f.stage.isOver) return;
     var alive = 0;
@@ -399,7 +437,7 @@ final class Enemies {
     final kind = waves.update(dt, alive);
     f.stage.counts(dt, some: alive > 0 || waves.open);
     // The scripts make the guest after this step, thus its place looks free.
-    if (kind != null && !came && _arrivals.find()) {
+    if (kind != null && !came && _arrivals.find(falls: _drops(s, kind))) {
       waves.came(view.dice.between(0.3, 0.8));
       final at = _arrivals.at;
       tells.comes(kind, at[0], at[1], at[2]);
@@ -411,6 +449,10 @@ final class Enemies {
     _clear = -1;
     tells.cleared();
   }
+
+  /// An enemy whose death the story counts in its own way died. The story hears of
+  /// it as everybody is dead.
+  void tellsLater() => _clear = 0;
 
   void snapWrite(SnapWriter w) {
     final kinds = fight.values.foes;

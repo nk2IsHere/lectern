@@ -59,7 +59,7 @@ final class EnemyWatch {
       // The one whom it fights.
       final v = f.enemies.viewOf(o);
       final to = math.atan2(v.x - o.x, v.z - o.z);
-      final off = wrapAngle(to - o.gait.trunk).abs() > math.pi / 4;
+      final off = wrapAngle(to - o.faces).abs() > math.pi / 4;
       // The blow itself keeps its way, so that a step aside is enough.
       final k = o.values;
       final blow = o.striking >= k.follow && o.striking <= k.strikeEnd;

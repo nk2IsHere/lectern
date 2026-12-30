@@ -424,7 +424,7 @@ final class FightHud {
 
   /// Notes where the frame shows the bow of [foe].
   void _draw(Fight f, Foe foe, String item, double close) {
-    final to = foe.gait.trunk;
+    final to = foe.faces;
     final x = foe.x + libm.sin(to) * 0.45, z = foe.z + libm.cos(to) * 0.45;
     final y = foe.feet.shown + foe.values.height * 0.7;
     if (_see(f, item, x, y, z)) _number(item, 'close', close);

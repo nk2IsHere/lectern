@@ -166,7 +166,7 @@ final class Director {
     // A leap has the frame for itself.
     if (f.eyes.lane.isTaken) return;
     final turns = k.turns + (f.enemies.rush > 0 ? 1 : 0);
-    var taken = 0, others = 0, hidden = 0;
+    var taken = 0, others = 0, hidden = 0, leaps = false;
     Foe? coming;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
@@ -182,6 +182,7 @@ final class Director {
         continue;
       }
       taken++;
+      if (o.leap != null) leaps = true;
       if (!sees(o)) hidden++;
       if (isBefore(o)) continue;
       others++;
@@ -196,6 +197,8 @@ final class Director {
       final near = isBefore(o);
       if (near) o.hurry(k.attention);
       if (!o.ready || !o.mayBegin(f.eyes) || !_isNear(o)) continue;
+      // Two leaps would need two free ways, and one comes from the view alone.
+      if (o.leap != null && (leaps || !sees(o))) continue;
       if (!near) {
         if (o.row > 0 || others >= math.max(1, turns - 1)) continue;
         if (!sees(o) && (hidden > 0 || _sinceHidden < k.behind)) continue;

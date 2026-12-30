@@ -11,6 +11,7 @@ import 'pipeline_states.dart';
 import 'player.dart';
 import 'protocol.dart';
 import 'rows.dart';
+import 'tool.dart';
 
 /// The orders of a mod, which Lectern carries out.
 abstract interface class PlayerOrders {
@@ -32,6 +33,18 @@ abstract interface class PlayerOrders {
   /// The mod gives other [PlayerHost.pipelineStates] than before.
   void pipelineStatesChanged();
 
+  /// The panel of the mod's tool may be another one after an input.
+  void toolChanged();
+
+  /// Puts [text] on the clipboard.
+  void copyText(String text);
+
+  /// Lets the looks take their options again.
+  void refreshLook();
+
+  /// Calls [PlayerHost.woken] once after [delay].
+  void wakeAfter(Duration delay);
+
   /// The mod ended for [reason] and answers no more calls. A call finds this
   /// out, so it can come in the middle of a build or of a frame.
   void ended(String reason);
@@ -46,6 +59,7 @@ final class PlayerHost {
     drawsLast = about['drawsLast'] as bool;
     screens = (about['screens']! as List).cast();
     pictures = (about['pictures']! as List).cast();
+    toolTitle = about['tool'] as String?;
   }
 
   /// The screens that the mod draws, and the pictures that it wants loaded.
@@ -53,6 +67,9 @@ final class PlayerHost {
 
   /// Whether the mod may draw the last pass.
   bool drawsLast = false;
+
+  /// The name of the mod's tool, or null for a mod without one.
+  String? toolTitle;
 
   /// Joins the part of the program [handle] in this isolate. [log] gets the
   /// text of each exception of the mod.
@@ -96,6 +113,10 @@ final class PlayerHost {
 
   /// The time of a call in milliseconds. A frame waits for the last pass.
   static const _limit = 50;
+
+  /// The time of a call for the tool, which can read the mod's files. Only a
+  /// developer sees that the game waits.
+  static const _toolLimit = 2000;
 
   final HostPart _part;
   final PlayerOrders _orders;
@@ -158,6 +179,29 @@ final class PlayerHost {
   /// Gives the mod an input of its page [name].
   void pageInput(String name, PageInput input) =>
       _give(pageInputCall, [name, input.item, input.action, input.value]);
+
+  /// The panel of the mod's tool while the game shows [view], or null. Its parts
+  /// give their inputs to the mod.
+  ToolPanel? tool(ToolView view) {
+    if (_part.isEnded) return null;
+    writeJson(_input, view.toJson());
+    if (_part.call(toolCall, limit: _toolLimit) != ProgramCall.done) {
+      return _gone(null);
+    }
+    final panel = readJson(_output) as Map?;
+    return panel == null
+        ? null
+        : ToolPanel.fromJson(panel.cast(), (id, action, value) {
+            _give(toolInputCall, [id, action, value], limit: _toolLimit);
+            _orders.toolChanged();
+          });
+  }
+
+  /// Tells the mod that its tool has closed.
+  void toolClosed() => _give(toolClosedCall, null, limit: _toolLimit);
+
+  /// Wakes the mod, which asked for it.
+  void woken() => _give(wokenCall, null, limit: _toolLimit);
 
   /// Runs the last pass for a frame. Returns the size of its values in bytes,
   /// which are then in [frameValues], or 0 to show the frame as it is.
@@ -269,10 +313,12 @@ final class PlayerHost {
 
   void _rowSet(String id, double value) => _give(rowSetCall, [id, value]);
 
-  void _give(int number, Object? facts) {
+  void _give(int number, Object? facts, {int limit = _limit}) {
     if (_part.isEnded) return;
     writeJson(_input, facts);
-    if (_part.call(number) != ProgramCall.done) return _gone(null);
+    if (_part.call(number, limit: limit) != ProgramCall.done) {
+      return _gone(null);
+    }
     final answer = readJson(_output)! as Map;
     // The orders may call the mod again.
     final pass = answer['lastPass'];
@@ -299,6 +345,12 @@ final class PlayerHost {
           _orders.openPage(name);
         case ['close']:
           _orders.closePage();
+        case ['copy', final String text]:
+          _orders.copyText(text);
+        case ['look']:
+          _orders.refreshLook();
+        case ['wake', final int delay]:
+          _orders.wakeAfter(Duration(milliseconds: delay));
       }
     }
   }

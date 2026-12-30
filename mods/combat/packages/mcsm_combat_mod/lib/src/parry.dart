@@ -111,6 +111,7 @@ final class Parry {
     fight.impact.parry(by, k);
     if (by == null) return;
     fight.openings.open(by, k.opens, -dx / d, -dz / d, k.push);
+    by.isThrown = true;
   }
 
   void snapWrite(SnapWriter w) => w

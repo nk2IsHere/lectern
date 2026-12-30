@@ -180,6 +180,10 @@ final class FollowCamera {
   /// The player's look. The middle of the frame shows this way.
   double yaw = 0, pitch = 0;
 
+  /// How much farther down the camera looks than the player, by the view. It goes
+  /// up around the character by that angle.
+  double dips = 0;
+
   final _distance = Eased(4), _height = Eased(2), _aside = Eased(1);
   final _x = Eased(0), _y = Eased(0), _z = Eased(0);
 
@@ -368,7 +372,8 @@ final class FollowCamera {
     final rise =
         (_height.value + up - pivot - d * libm.sin(v.rest)) /
         (1 + d / (d + v.look));
-    _tilt = pitch + v.rest + libm.atan2(rise, d + v.look);
+    final look = math.min(pitch + dips, math.max(v.down, pitch));
+    _tilt = look + v.rest + libm.atan2(rise, d + v.look);
     final s = libm.sin(yaw), c = libm.cos(yaw), flat = libm.cos(_tilt);
     final hx = _x.value, hy = _y.value + v.head, hz = _z.value;
     _tx = hx - c * side - s * flat * d;

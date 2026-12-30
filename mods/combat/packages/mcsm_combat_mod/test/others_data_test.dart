@@ -71,6 +71,10 @@ void main() {
     expect(fought, greaterThanOrEqualTo(fights));
   }
 
+  test('nobody without a part is near in the town of the spiders', () {
+    check(cave, 'cs_radarRuns', fights: 1);
+  }, skip: noPlace(cave));
+
   test('nobody without a part is near in the horde', () {
     check(horde, 'cs_fightSetup', fights: 1);
   }, skip: noPlace(horde));

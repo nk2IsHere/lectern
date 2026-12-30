@@ -36,13 +36,30 @@ final class Arrivals {
     return false;
   }
 
+  /// Looks for a place at which one who falls into the fight comes down, into
+  /// [at]. It is in the half of the frame beside the player, some metres behind
+  /// the player, so that one sees the whole fall.
+  bool _findBeside() {
+    final f = fight, c = f.follow, dice = f.eyes.dice;
+    // The camera looks over a shoulder, and the other side of the frame is open.
+    final off = -f.camera.shoulder.side * dice.between(0.12, 0.3);
+    final a = c.yaw + off, r = c.away + dice.between(4.8, 6.2);
+    final px = c.x + libm.sin(a) * r, pz = c.z + libm.cos(a) * r;
+    if (f.ground.nearest(px, f.y, pz, at) > 0.7) return false;
+    final dx = at[0] - f.x, dz = at[2] - f.z;
+    return dx * dx + dz * dz > 4.2 * 4.2 && !_isTaken(at[0], at[2]);
+  }
+
   /// Looks for a place on the ground that the player does not see, into [at].
   /// After some seconds without one, as at the end of a street, it takes one
-  /// far away in the view, and then any.
-  bool find() {
+  /// far away in the view, and then any. One who [falls] into the fight comes
+  /// down before the player, nearer than the others.
+  bool find({bool falls = false}) {
     final f = fight, c = f.follow, ground = f.ground, x = f.x, z = f.z;
     final dice = f.eyes.dice, late = f.enemies.waves.waited;
     final come = f.values.place.come;
+    // Against a wall there is no such place, and it comes from anywhere.
+    if (falls && late < 3) return _findBeside();
     for (var i = 0; i < 6; i++) {
       final double px, pz;
       if (come.isEmpty) {

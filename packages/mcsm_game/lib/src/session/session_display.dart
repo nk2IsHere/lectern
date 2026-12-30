@@ -89,6 +89,10 @@ class RenderGate {
     if (t > delayTime) delayTime = t;
   }
 
+  /// Whether a mod moves the camera now, which then stays where it is as a chore
+  /// ends. No frame is held for the camera of that chore.
+  bool ownCamera = false;
+
   /// The frames that the game's script holds at a cut to another camera
   /// (CameraCutDetector.lua). The engine holds one when a chore's camera goes.
   static const cutFrames = 4;

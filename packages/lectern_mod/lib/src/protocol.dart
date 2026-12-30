@@ -20,11 +20,15 @@ const pageInputCall = 7;
 
 /// Gives the folders of the mod and asks what the part does. It comes first.
 const aboutCall = 8;
+const toolCall = 9;
+const toolInputCall = 10;
+const toolClosedCall = 11;
+const wokenCall = 12;
 
 /// Draws a screen. Its input is a list of 64-bit floats, the facts below and
 /// then the changed values of the screen (`ValueOp`). Its output is a drawing
 /// (`DrawOp`) with one word before it, 1 to draw the next frame too.
-const drawCall = 9;
+const drawCall = 13;
 
 // The facts of a drawing.
 const drawnScreen = 0;

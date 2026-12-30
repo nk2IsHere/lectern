@@ -1,15 +1,15 @@
 import 'dart:typed_data';
 
-import 'package:prismarine_programs/program.dart';
-
 import 'display.dart';
 import 'drawing/drawing.dart';
 import 'drawing/screen_values.dart';
 import 'last_pass.dart';
 import 'mod_folders.dart';
+import 'mod_part.dart';
 import 'pipeline_states.dart';
 import 'protocol.dart';
 import 'rows.dart';
+import 'tool.dart';
 
 /// The options of the player, such as `Player - Brightness`. A mod stores its
 /// own there too, under names that start with its title.
@@ -48,7 +48,7 @@ final class PageInput {
 /// Lectern makes one for its window. Its methods run on Lectern's own thread
 /// and in the order in which Lectern calls them. They have to return soon and
 /// cannot wait for a future.
-abstract class Player extends ProgramPart {
+abstract class Player extends ModPart {
   final _orders = <Object?>[];
   late final options = Options._(_orders);
 
@@ -59,6 +59,9 @@ abstract class Player extends ProgramPart {
 
   /// The rows of the last pages asked for, by their id.
   final _rows = <String, SettingRow>{};
+
+  /// The parts of the last panel of the tool, by their id.
+  final _parts = <String, ToolPart>{};
 
   /// The folders of the mod. They are there before the first call.
   late final ModFolders folders;
@@ -162,8 +165,33 @@ abstract class Player extends ProgramPart {
   /// Takes an input of the page [name].
   void pageInput(String name, PageInput input) {}
 
+  /// The name of the mod's tool, or null for a mod without one. Developers open
+  /// it beside the running game.
+  String? get toolTitle => null;
+
+  /// The tool while the game shows [view], or null for none. Lectern asks when it
+  /// opens the tool, after each input and when the game shows something else.
+  ToolPanel? tool(ToolView view) => null;
+
+  /// Runs as the tool closes.
+  void toolClosed() {}
+
+  /// Puts [text] on the clipboard.
+  void copyText(String text) => _orders.add(['copy', text]);
+
+  /// Lets the part `Look` of the mod take its options again, for a look that
+  /// reads its files then.
+  void refreshLook() => _orders.add(['look']);
+
+  /// Asks for a call of [woken] after [delay]. No timer and no future of a mod
+  /// runs in this part.
+  void wakeAfter(Duration delay) => _orders.add(['wake', delay.inMilliseconds]);
+
+  /// Runs once after [wakeAfter].
+  void woken() {}
+
   @override
-  void step() {
+  void runStep() {
     final facts = input.floats;
     final frame = _frame
       ..renderer = facts[frameRenderer].toInt()
@@ -181,7 +209,7 @@ abstract class Player extends ProgramPart {
   }
 
   @override
-  int call(int number) {
+  int runCall(int number) {
     // The orders of a call that threw are dropped.
     _orders.clear();
     switch (number) {
@@ -197,6 +225,7 @@ abstract class Player extends ProgramPart {
           'drawsLast': drawsLast,
           'screens': _screens,
           'pictures': pictures,
+          'tool': toolTitle,
         });
         return 0;
       case drawCall:
@@ -224,10 +253,33 @@ abstract class Player extends ProgramPart {
         final [name as String, item as String, action as String, value] =
             readJson(input)! as List;
         pageInput(name, PageInput(item, action, value));
+      case toolCall:
+        final view = ToolView.fromJson((readJson(input)! as Map).cast());
+        final panel = tool(view);
+        _parts.clear();
+        for (final part in panel?.parts ?? const <ToolPart>[]) {
+          if (_parts.containsKey(part.id)) {
+            throw StateError('The tool has two parts with the id ${part.id}.');
+          }
+          _parts[part.id] = part;
+        }
+        writeJson(output, panel?.toJson());
+        return 0;
+      case toolInputCall:
+        final [id as String, action as String, value] =
+            readJson(input)! as List;
+        final part = _parts[id];
+        if (part == null) throw StateError('The tool has no part $id.');
+        part.take(action, value);
+      case toolClosedCall:
+        _parts.clear();
+        toolClosed();
+      case wokenCall:
+        woken();
       case rendererClosedCall:
         rendererClosed(readJson(input)! as int);
       default:
-        return super.call(number);
+        return super.runCall(number);
     }
     writeJson(output, {
       'orders': _orders,

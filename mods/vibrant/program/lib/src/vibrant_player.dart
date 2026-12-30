@@ -4,12 +4,14 @@ import 'dart:io' show Platform;
 
 import 'package:lectern_mod/lectern_mod.dart';
 
+import 'editor/look_edits.dart';
+import 'editor/look_tool.dart';
 import 'vibrant_bounce.dart';
 import 'vibrant_fog.dart';
 import 'vibrant_look.dart';
 import 'vibrant_presets.dart';
 
-/// The mod beside the game: its rows in the Graphics tab. Without the option the
+/// The mod beside the game: its rows in the Graphics tab and its editor. Without the option the
 /// game keeps its original look.
 class VibrantPlayer extends Player {
   VibrantPlayer({bool? startsLow}) : _startsLow = startsLow ?? Platform.isMacOS;
@@ -50,6 +52,30 @@ class VibrantPlayer extends Player {
             _ => 1,
           },
         );
+
+  LookTool? _editor;
+
+  @override
+  String get toolTitle => 'Look Editor';
+
+  @override
+  ToolPanel tool(ToolView view) => (_editor ??= LookTool(
+    folder: '${folders.own}/look',
+    file: '${folders.data}/edits.yml',
+    show: (on) => options.set(lookKey, on ? vibrantId : null),
+    changed: refreshLook,
+    later: () => wakeAfter(LookEdits.delay),
+    copy: copyText,
+  )).panel(view, on: options[lookKey] == vibrantId);
+
+  @override
+  void toolClosed() {
+    _editor?.close();
+    _editor = null;
+  }
+
+  @override
+  void woken() => _editor?.edits.flush();
 
   void _choosePreset() {
     if (!_startsLow) return;

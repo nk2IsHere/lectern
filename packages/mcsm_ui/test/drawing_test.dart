@@ -45,6 +45,7 @@ void main() {
       () => mod = _Mod(draws),
       _Orders(),
       folders: const ModFolders(own: '', data: '', cache: ''),
+      log: fail,
     );
     addTearDown(host.leave);
     UiScreens.register({'m.sign': (c) => DrawnScreen(c, mod: host, index: 0)});
@@ -101,8 +102,9 @@ void main() {
   testWidgets('every shape is the one of the canvas', (tester) async {
     final hole = Shape()..rect(-10, -10, 10, 10);
     final ring = Shape.without(Shape()..rect(-21, -20, 20, 22), hole);
+    late (double, double, bool) view;
     await pump(tester, (v, to) {
-      expect((to.width, to.scale, to.time.isNaN), (1920, 0.5, true));
+      view = (to.width, to.scale, to.time.isNaN);
       to
         ..colour(0xC0336699)
         ..rect(101, 100, 303, 201)
@@ -129,6 +131,7 @@ void main() {
         ..inPixels = false
         ..rect(0, 0, 9, 9);
     });
+    expect(view, (1920.0, 0.5, true));
     final expected = await plain(tester, (c) {
       final p = Paint()..color = const Color(0xC0336699);
       c

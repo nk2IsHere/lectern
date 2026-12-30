@@ -8,8 +8,65 @@ if not FreeCombat then
 end
 
 local kStops = "Combat Character - Attacks Can Be Interrupted"
+local kEnabled = "Combat Character - Enabled"
+local kHealth = "Health - Current"
+local kDeath = "Combat Character - Death Function"
+local kUsualDeath = "CombatCharacter_Death"
 
 local function nothing()
+end
+
+-- The game holds the frame at each death and at each fighter that begins, which hides a cut of its own camera. A camera that
+-- the player turns would stand still with it. This is the time until which the frame goes on.
+local flows = -1
+local goesOn = guard(function()
+  return FreeCombat.Active() and GetTotalTime() <= flows
+end)
+local hold = RenderDelay
+_G.RenderDelay = function(...)
+  if not goesOn() then
+    return hold(...)
+  end
+end
+
+-- Takes a fighter of the story out until its wave comes. The dialog of the fight shows it after this.
+local function away(agent)
+  ThreadStart(function()
+    WaitForNextFrame()
+    if AgentIsValid(agent) and FreeCombat.Waits(agent) then
+      agent.mProps[kEnabled] = false
+      AgentHide(agent, true)
+    end
+  end)
+end
+
+-- The points of health of the fight's values. The dialog of the fight sets those of the story after this.
+local function strengthen(agent)
+  local health = FreeCombat.Health(agent)
+  if health <= 0 then
+    return
+  end
+  agent.mProps[kHealth] = health
+  ThreadStart(function()
+    WaitForNextFrame()
+    if AgentIsValid(agent) and agent.freeCombat and agent.mProps[kHealth] > 0 then
+      agent.mProps[kHealth] = health
+    end
+  end)
+end
+
+-- A fight can count the deaths by a function of its own, which ends the fight at a number or brings the dead back after
+-- some time. All of these run at the end of the fight, and until then the enemies only die.
+local told = {}
+local run
+local function tells(name, agent, ...)
+  local own = agent and agent.freeCombat and not agent.freeCombatMore and name == agent.mProps[kDeath]
+  if not own or not name or name == "" or name == kUsualDeath then
+    return run(name, agent, ...)
+  end
+  table.insert(told, { agent = agent, name = name })
+  FreeCombat.Told()
+  return run(kUsualDeath, agent, ...)
 end
 
 -- Every fighter comes through here, as the kinds of enemies call it for their own start and end.
@@ -19,10 +76,24 @@ local joins = guard(function(agent, on)
     agent.freeCombat = nil
     props[kStops] = agent.freeCombatStops
   end
-  if not FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true, agent.freeCombatKind or "") then
+  if on and FreeCombat.Waits(agent) then
+    away(agent)
+    return
+  end
+  local joined, poses =
+    FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true, agent.freeCombatKind or "")
+  if not joined then
     return
   end
   agent.freeCombat, agent.freeCombatStops = true, props[kStops]
+  -- The mod's code has the poses of such an enemy in its attacks and hits, and no chore of the game plays them.
+  agent.freeCombatPoses = poses
+  -- The file of this function can come after this one.
+  if Combat_RunFunction ~= tells then
+    run = Combat_RunFunction
+    _G.Combat_RunFunction = tells
+  end
+  strengthen(agent)
   -- The steps have clips of their own, and the mod says which hit stops an attack.
   props["Walk Animator - Enabled"] = false
   props[kStops] = false
@@ -62,6 +133,10 @@ _G.CombatCharacter_Attack = function(agent, ...)
 end
 FreeCombat.OnAttack(guard(function(agent)
   local weapon = agent.currentWeapon
+  if agent.freeCombatPoses then
+    FreeCombat.Attacks(agent, nil)
+    return
+  end
   if weapon then
     weapon:KillAnim()
     -- An attack with a dialog waits for it.
@@ -78,7 +153,6 @@ end))
 
 -- Enemies beside those of the story. They are copies of its fighters, and the mod's code says when and where they come.
 local kWeapons = "Combat Character - Weapon Agents"
-local kEnabled = "Combat Character - Enabled"
 local kAfterDeath = "Combat Character - Post Death Dialog"
 local more, count = {}, 0
 -- The last death that the story counts. It waits until the others are dead.
@@ -132,7 +206,28 @@ local function crown(enemy)
   FreeCombat.Hat(enemy, hat)
 end
 
+-- Brings the fighter of the story that waited for its wave.
+local function back(name, x, y, z)
+  local agent = AgentFind(name)
+  if not agent then
+    return
+  end
+  AgentSetWorldPos(agent, Vector(x, y, z))
+  AgentFacePos(agent, AgentGetWorldPos(Game_GetPlayer()))
+  AgentHide(agent, false)
+  if agent.mProps[kHealth] <= 0 then
+    agent.mProps[kHealth] = 1
+  end
+  agent.mProps[kEnabled] = true
+end
+
 FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
+  -- The game starts the enemy in the next frame.
+  flows = GetTotalTime() + 0.1
+  if own == "@" then
+    back(kind, x, y, z)
+    return
+  end
   local from = fighter(kind)
   if not from then
     return
@@ -156,8 +251,10 @@ FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
   AgentFacePos(copy, AgentGetWorldPos(Game_GetPlayer()))
   AgentHide(copy, false)
   copy.mProps[kAfterDeath] = ""
+  -- The story counts its own ones alone.
+  copy.mProps[kDeath] = kUsualDeath
   if health > 0 then
-    copy.mProps["Health - Current"] = health
+    copy.mProps[kHealth] = health
   end
   copy.mProps[kEnabled] = true
   if copy.freeCombatKind then
@@ -171,7 +268,8 @@ FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
   end
 end))
 
-local hold = guard(function(agent)
+local waits = guard(function(agent)
+  flows = GetTotalTime()
   local dialog = agent.freeCombat and agent.mProps[kAfterDeath]
   if dialog and dialog ~= "" and FreeCombat.Holds(agent) then
     held = { agent = agent, dialog = dialog }
@@ -180,11 +278,18 @@ local hold = guard(function(agent)
 end)
 local death = CombatCharacter_Death
 _G.CombatCharacter_Death = function(agent, ...)
-  hold(agent)
+  waits(agent)
   return death(agent, ...)
 end
 
 FreeCombat.OnClear(guard(function()
+  local all = told
+  told = {}
+  for _, one in ipairs(all) do
+    if AgentIsValid(one.agent) then
+      run(one.name, one.agent)
+    end
+  end
   local last = held
   held = nil
   if last and FreeCombat.Active() then
@@ -200,7 +305,7 @@ end
 
 -- The copies leave with the end of the fight.
 FreeCombat.Leave = guard(function()
-  held = nil
+  held, told = nil, {}
   local gone = more
   more = {}
   for _, agent in ipairs(gone) do
