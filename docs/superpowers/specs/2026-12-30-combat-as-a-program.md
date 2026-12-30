@@ -146,7 +146,13 @@ step 4 change only for one commit.
 4. **More than calculated.** The tables of the part `Game` cost 0.03 ms a frame in a load like the horde's and not 0.01
    to 0.02 ms. It is measured with a small mod, not with the fight.
 5. **Garbage.** It is dearer in a program and the step's own is not measured. Step 6 measures it.
-6. **Lua stays Lua.** The 1,311 lines of scripts keep running in the game's Lua state. They are files of the mod
+6. **Walk boxes that a script blocks.** Ep202 has no space of its own for a moment at the start of a fight, and the fight
+   then stands on the walk boxes. The game can block a triangle meanwhile, which the fight sees at once today.
+   `Game.walkPlaces` gives the triangles as they are when the mod asks. The first group of step 4 changes this: the
+   byte of each triangle that says whether it is usable goes into the shared memory, and Lectern fills it with the other
+   facts before each call and after each script. The corners stay a copy. A test blocks a triangle in the middle of a
+   frame and compares both forms.
+7. **Lua stays Lua.** The 1,311 lines of scripts keep running in the game's Lua state. They are files of the mod
    already.
 
 ## The tests
