@@ -345,6 +345,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a blow. The pose
     of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but for a blow, which
     counts as the hand touches (`Foe.handGap`). Enemies in Jesse's way slide aside, and Jesse keeps a third of the speed.
+    Two enemies keep a metre between them, and the one farther from Jesse goes aside.
     Jesse and the friends give way only to one that a wall holds, and never to one below their block or behind a block.
     `bodies_data_test.dart` measures the drawn boxes in the horde and in the street, and `bodies_blocks_data_test.dart`
     has the blocks.

@@ -112,6 +112,45 @@ void main() {
     check(town, 'cs_fightZombies', 20);
   }, skip: noPlace(town));
 
+  for (final (place, node) in [
+    (horde, 'cs_fightSetup'),
+    (town, 'cs_fightZombies'),
+  ]) {
+    test('no enemy stands in another one with $node', () {
+      final g = sessionIn(place, node), f = begin(g);
+      final two = [
+        for (final o in f.foes)
+          if (o.alive && o.values.manner == Manner.press) o,
+      ].take(2).toList();
+      final [a, b] = two;
+      // Both want to the player from nearly the same place.
+      final sn = math.sin(f.follow.yaw), cs = math.cos(f.follow.yaw);
+      for (final (i, o) in two.indexed) {
+        o
+          ..feet.place(f.x + sn * 5 + cs * 0.3 * i, f.y, f.z + cs * 5)
+          ..write();
+      }
+      var most = 0.0, frames = 0, least = 9.0;
+      for (var i = 0; i < 240; i++) {
+        frame(g);
+        if (i < 20 || !a.alive || !b.alive || a.push.on || b.push.on) continue;
+        frames++;
+        final dx = a.x - b.x, dz = a.z - b.z;
+        least = math.min(least, math.sqrt(dx * dx + dz * dz));
+        most = math.max(
+          most,
+          depthOf(
+            boxesOf(g, a.agent, size: a.scale),
+            boxesOf(g, b.agent, size: b.scale),
+          ),
+        );
+      }
+      expect(frames, greaterThan(60));
+      expect(least, greaterThan(0.85));
+      expect(most, lessThan(0.05));
+    }, skip: noPlace(place));
+  }
+
   /// Puts eight of the crowd around the player, all others far away.
   List<Foe> ring(Fight f, double far) {
     final near = <Foe>[];

@@ -107,7 +107,7 @@ enemies:
     between: 1.7
     arc: 190
     paces: 0.15
-    room: 0.85
+    room: 1.0
     # The clip of a hit does not lift the body, as `hop` of the sword does, and that of the death lifts it by this at most.
     flat: true
     highest: 0.25
@@ -272,7 +272,7 @@ enemies:
   CreeperSpawn:
     manner: blast
     struck: [{any: [Creepers/sfx_creeper_Damage_Multi], volume: 0.7}]
-    room: 0.85
+    room: 1.0
     steps:
       walk: 2.4
       start: 0.2
