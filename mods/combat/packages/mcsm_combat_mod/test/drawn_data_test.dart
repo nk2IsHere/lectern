@@ -54,7 +54,7 @@ void main() {
     final kHearts = symbolOfLua('Health - Current');
     void frame() {
       g.tick(1 / 60);
-      if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+      if (fightOf(g) case final f?) g.propsOf(f.player.live).set(kHearts, 10.0);
     }
 
     while (fightOf(g) == null && g.clock < 60) {
@@ -90,7 +90,7 @@ void main() {
     // All of them stand before the camera, each in a place of its own.
     final to = f.follow.yaw, sn = math.sin(to), cs = math.cos(to);
     for (final (i, a) in things.indexed) {
-      show(g, a, true);
+      show(g, g.handle(a), true);
       if (a.parent != null) continue;
       final side = i % 15 - 7.0, up = 0.6 * (i ~/ 15);
       a.placeWorld(

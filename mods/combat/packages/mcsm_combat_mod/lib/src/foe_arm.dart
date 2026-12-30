@@ -7,6 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import 'bridge.dart';
 import 'foe.dart';
 import 'gait.dart' show rootOf;
 import 'reach.dart';

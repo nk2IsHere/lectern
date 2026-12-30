@@ -16,7 +16,8 @@ void main() {
   setUp(errors.clear);
   final kHearts = symbolOfLua('Health - Current');
   double hearts(GameSession g) =>
-      (g.propsOf(fightOf(g)!.player).get(kHearts)!.value as num).toDouble();
+      (g.propsOf(fightOf(g)!.player.live).get(kHearts)!.value as num)
+          .toDouble();
 
   /// Puts all enemies far away for a frame but for the creeper, which stays
   /// [away] in front of the look.

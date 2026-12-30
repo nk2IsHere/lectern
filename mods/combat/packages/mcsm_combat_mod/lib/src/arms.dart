@@ -2,12 +2,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_game/mcsm_game.dart' show GameAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'block_values.dart';
 import 'body.dart' show letGo;
+import 'bridge.dart';
 import 'gait.dart' show rootOf;
 import 'parry.dart' show ParryValues;
 import 'turn.dart';
@@ -217,7 +218,7 @@ final class SwordArm {
 
   /// Holds the sword across. [weapon] is its agent in the hand, whose blade lies
   /// along its +z.
-  void hold(GameAgent weapon, Turn chest) {
+  void hold(Agent weapon, Turn chest) {
     final u = values.upper, f = values.lower, b = values.blade;
     final l = weapon.localTransform;
     _grip.set(-l[3], -l[4], -l[5], l[6]);

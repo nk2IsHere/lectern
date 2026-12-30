@@ -2,11 +2,13 @@
 // drawn bow.
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'float_key.dart';
 import 'gait.dart' show easeShare;
 
@@ -32,12 +34,12 @@ final class Lens {
   double get side => libm.atan2(libm.tan(halfOf(now)) * 16 / 9, 1);
 
   // alloc-cold: once per fight
-  void begin(GameSession s, GameAgent camera) => _set(s, camera);
+  void begin(GameSession s, Agent camera) => _set(s, camera);
 
-  void _set(GameSession s, GameAgent camera) => setFloat(s, camera, _view, now);
+  void _set(GameSession s, Agent camera) => setFloat(s, camera, _view, now);
 
   /// Goes to the share [closer] nearer than the usual view.
-  void update(GameSession s, GameAgent camera, double dt, double closer) {
+  void update(GameSession s, Agent camera, double dt, double closer) {
     final goal = usual * (1 - closer);
     if (now == goal) return;
     now += (goal - now) * easeShare(dt, 0.12);
@@ -46,7 +48,7 @@ final class Lens {
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s, GameAgent camera) => s.runtime
+  void end(GameSession s, Agent camera) => s.runtime
       .agentTransientSet(camera.name, entry: camera.data)
       .remove(_view);
 
@@ -73,7 +75,7 @@ final class NearPlane {
 
   /// Goes on by [dt] seconds. The middle of the nearest one who has to be seen is
   /// [depth] metres before the camera.
-  void update(GameSession s, GameAgent camera, double dt, double depth) {
+  void update(GameSession s, Agent camera, double dt, double depth) {
     if (usual <= 0) return;
     final goal = clampDouble(depth - _body - _room, _least, usual);
     _now.within(goal, goal < now ? 0.1 : 0.4, dt, 12, 3);
@@ -87,7 +89,7 @@ final class NearPlane {
   static const _least = 0.25;
 
   // alloc-cold: once per fight
-  void end(GameSession s, GameAgent camera) {
+  void end(GameSession s, Agent camera) {
     if (_set < 0) return;
     _set = -1;
     s.runtime.agentTransientSet(camera.name, entry: camera.data).remove(_plane);

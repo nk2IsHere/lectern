@@ -242,7 +242,7 @@ void main() {
       g.tick(1 / 60);
     }
     for (final (i, o) in two.indexed) {
-      g.propsOf(o.agent).set(symbolOfLua('Health - Current'), 0.5);
+      g.propsOf(o.agent.live).set(symbolOfLua('Health - Current'), 0.5);
       final to = f.follow.yaw + (i - 0.5) * 0.5;
       o.feet.place(f.x + math.sin(to) * 1.5, f.y, f.z + math.cos(to) * 1.5);
       o.write();
@@ -333,7 +333,7 @@ void main() {
     double angle() {
       expect(j.nodeFrameInto(symbolOfLua('elbow_R'), elbow, 0), isTrue);
       expect(j.nodeFrameInto(symbolOfLua('wrist_R'), wrist, 0), isTrue);
-      fightOf(g)!.attack.swordOf(g)!.worldInto(w, 0);
+      fightOf(g)!.attack.swordOf(g)!.liveInto(w, 0);
       final x = w[3], y = w[4], z = w[5], q = w[6];
       final ax = wrist[0] - elbow[0], ay = wrist[1] - elbow[1];
       final az = wrist[2] - elbow[2];

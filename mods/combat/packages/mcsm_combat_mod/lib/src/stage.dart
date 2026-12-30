@@ -1,9 +1,11 @@
 // The scene of a fight while it runs. The clock of the game waits until enough
 // enemies are dead.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'place.dart';
 
 final _blur = symbolOfLua('Depth Of Field Enabled');
@@ -64,7 +66,7 @@ final class Stage {
   // alloc-cold: once per fight
   /// Shows the scene for the camera [view], without the agents [own] of the
   /// fight in the chore of the place.
-  void begin(GameSession s, GameAgent view, List<String> own) {
+  void begin(GameSession s, Agent view, List<String> own) {
     final k = values.stage;
     if (k.chore.isNotEmpty) {
       const nobody = '__skip';
@@ -117,7 +119,7 @@ final class Stage {
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s, GameAgent view) {
+  void end(GameSession s, Agent view) {
     _chore?.kill();
     _clock?.timeScale = 1;
     _chore = _clock = null;

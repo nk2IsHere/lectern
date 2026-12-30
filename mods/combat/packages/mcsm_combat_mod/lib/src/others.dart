@@ -3,9 +3,11 @@
 // nobody without a part is near while the fight runs.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'fight.dart';
 import 'gait.dart' show rootOf;
 import 'shown.dart';
@@ -36,16 +38,16 @@ final class Others {
 
   /// All figures of the scene but for those who are with the player, and those
   /// of them that are out of the frame.
-  final _all = <GameAgent>[], _away = <GameAgent>[];
+  final _all = <Agent>[], _away = <Agent>[];
   double _wait = 0;
   final _at = Float64List(7);
 
   /// Whether the fight took [a] out of the frame.
-  bool took(GameAgent a) => _away.contains(a);
+  bool took(Agent a) => _away.contains(a);
 
   /// Whether nobody has to go around [a], as a kept function.
-  late final bool Function(GameAgent a) isNoBody = _isNoBody;
-  bool _isNoBody(GameAgent a) => fight.enemies.of(a) != null || took(a);
+  late final bool Function(Agent a) isNoBody = _isNoBody;
+  bool _isNoBody(Agent a) => fight.enemies.of(a) != null || took(a);
 
   // alloc-cold: once per fight
   /// Takes those of the place that are never there and all who are near out of
@@ -54,7 +56,7 @@ final class Others {
     final names = {for (final n in own) n.toLowerCase()};
     final rigs = fight.values.others.rigs;
     final never = fight.values.place.hides;
-    for (final a in fight.player.scene.agents) {
+    for (final a in fight.player.scene.handles) {
       if (names.contains(a.nameLower)) continue;
       final rig = (a.data.skeleton ?? '').toLowerCase();
       if (rigs.any(rig.startsWith)) _all.add(a);
@@ -64,7 +66,7 @@ final class Others {
   }
 
   // alloc-cold: once per figure and fight
-  void _take(GameSession s, GameAgent a) {
+  void _take(GameSession s, Agent a) {
     _away.add(a);
     vanish(s, a, on: true);
   }
@@ -82,7 +84,7 @@ final class Others {
     for (var i = 0; i < _all.length; i++) {
       final a = _all[i];
       if (!a.alive || _away.contains(a) || !isShown(s, a)) continue;
-      a.worldInto(_at, 0);
+      a.liveInto(_at, 0);
       final dx = _at[0] - f.x, dy = _at[1] - f.y, dz = _at[2] - f.z;
       if (rootOf(dx * dx + dy * dy + dz * dz) > near) continue;
       if (f.enemies.of(a) == null) _take(s, a);
@@ -91,7 +93,7 @@ final class Others {
 
   // alloc-cold: once per enemy and fight
   /// Gives back the agent [a], which now is an enemy.
-  void joined(GameSession s, GameAgent a) {
+  void joined(GameSession s, Agent a) {
     if (_away.remove(a)) vanish(s, a, on: false);
   }
 
@@ -112,7 +114,7 @@ final class Others {
 
   void snapRead(SnapReader r) {
     _wait = r.f64();
-    r.listInto(_all, r.ref<GameAgent>);
-    r.listInto(_away, r.ref<GameAgent>);
+    r.listInto(_all, r.ref<Agent>);
+    r.listInto(_away, r.ref<Agent>);
   }
 }

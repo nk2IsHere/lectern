@@ -3,11 +3,13 @@
 // apart.
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
+import 'bridge.dart';
 import 'friend.dart';
 import 'friend_values.dart' show FriendAct;
 import 'gait.dart' show rootOf, wrapAngle;
@@ -111,7 +113,7 @@ final class Machine extends Show {
 
   // alloc-cold: once per thing and fight
   @override
-  bool take(GameSession s, String name, GameAgent a) {
+  bool take(GameSession s, String name, Agent a) {
     if (name == 'glow' && _lamp == null) {
       _lamp = Lamp(a)..joins(s, fight.player);
       return true;
@@ -500,12 +502,12 @@ final class Machine extends Show {
     _volley = r.uint();
     r.listInto(
       _parts,
-      () => ShowPart(r.ref<GameAgent>())
+      () => ShowPart(r.ref<Agent>())
         ..shown = r.boolean()
         ..size = r.doubles()[0],
     );
-    r.listInto(_puffs, () => Puff(r.ref<GameAgent>(), values.smoke));
-    final lamp = r.ref<GameAgent?>();
+    r.listInto(_puffs, () => Puff(r.ref<Agent>(), values.smoke));
+    final lamp = r.ref<Agent?>();
     _lamp = lamp == null ? null : Lamp(lamp);
   }
 }

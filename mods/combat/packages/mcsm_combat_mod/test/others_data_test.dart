@@ -39,7 +39,7 @@ void main() {
       if (was == null) fought++;
       was = f;
       time += 1 / 60;
-      g.propsOf(f.player).set(kHearts, 10.0);
+      g.propsOf(f.player.live).set(kHearts, 10.0);
       final part = {
         f.player,
         for (final o in f.foes) o.agent,
@@ -47,7 +47,7 @@ void main() {
         for (final p in f.friends.all) p.agent,
       };
       for (final a in f.player.scene.agents) {
-        if (f.others.took(a)) {
+        if (f.others.took(g.handle(a))) {
           taken.add(a);
           // Nobody goes around one who is not there.
           final p = a.world.$1;
@@ -63,7 +63,8 @@ void main() {
         final p = a.world.$1;
         final dx = p.x - f.x, dy = p.y - f.y, dz = p.z - f.z;
         final near = math.sqrt(dx * dx + dy * dy + dz * dz) < 10;
-        final stays = near && !part.contains(a) && isShown(g, a);
+        final stays =
+            near && !part.contains(g.handle(a)) && isShown(g, g.handle(a));
         final t = seen[a] = stays ? (seen[a] ?? 0) + 1 / 60 : 0;
         expect(t, lessThan(0.3), reason: '${a.name} at ${g.clock}');
       }

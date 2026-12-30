@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
@@ -18,6 +19,7 @@ import 'blocks.dart';
 import 'bodies.dart';
 import 'body.dart';
 import 'bomb.dart' show BombValues;
+import 'bridge.dart';
 import 'controls.dart';
 import 'dodge.dart';
 import 'effects.dart';
@@ -105,7 +107,7 @@ final class Fight implements Solid {
   Fight(
     this.values,
     this.player,
-    GameAgent view,
+    Agent view,
     this.tells, {
     required int seed,
     required this.spaces,
@@ -165,10 +167,10 @@ final class Fight implements Solid {
   late final enemies = Enemies(this, _seed);
   List<Foe> get foes => enemies.all;
   FoeView get eyes => enemies.view;
-  final GameAgent player;
+  final Agent player;
 
   late final FightCamera camera;
-  GameAgent get view => camera.agent;
+  Agent get view => camera.agent;
   FollowCamera get follow => camera.follow;
   Lens get lens => camera.lens;
 
@@ -343,13 +345,13 @@ final class Fight implements Solid {
   // alloc-cold: once per fight
   /// Takes the player and the camera over, looking along [look] in radians.
   void begin(GameSession s, double look) {
-    player.worldInto(_at, 0);
+    player.liveInto(_at, 0);
     feet.place(_at[0], _at[1], _at[2]);
     _place(s);
     _set = SpaceGround.setOf(
       s,
       values.space,
-      s.walkBoxesOf(player),
+      s.walkBoxesOf(player.live),
       x,
       y,
       z,
@@ -393,7 +395,7 @@ final class Fight implements Solid {
     final had = _number(s, _health, 0);
     most = hearts = math.max(values.hurt.hearts, had);
     // The game's row of hearts answers each write, also while it comes.
-    if (hearts != had) s.propsOf(player).set(_health, hearts);
+    if (hearts != had) s.propsOf(player.live).set(_health, hearts);
     _give(s, _names.most, values.stamina.most);
     _give(s, _names.stamina, stamina.left);
     _give(s, _names.tired, false);
@@ -403,7 +405,7 @@ final class Fight implements Solid {
   // alloc-cold: once per fight and restore
   void _place(GameSession s) {
     _placed = true;
-    enemies.ground = switch (s.walkBoxesOf(player)) {
+    enemies.ground = switch (s.walkBoxesOf(player.live)) {
       final b? when values.place.limits.isEmpty => WalkGround(
         b,
         margin: values.camera.wall,
@@ -432,7 +434,7 @@ final class Fight implements Solid {
     enemies.ground = SpaceGround(
       set,
       space,
-      s.walkBoxesOf(player),
+      s.walkBoxesOf(player.live),
       limits: values.place.limits,
       thick: parts == null ? null : spaces.take(parts.thick),
       thin: parts == null ? null : spaces.take(parts.thin),
@@ -456,11 +458,11 @@ final class Fight implements Solid {
 
   /// Gives the game a value of the player, where the game has it.
   void _give(GameSession s, int key, Object value) {
-    if (key != 0) s.propsOf(player).set(key, value);
+    if (key != 0) s.propsOf(player.live).set(key, value);
   }
 
   double _number(GameSession s, int key, double otherwise) =>
-      switch (s.propsOf(player).get(key)?.value) {
+      switch (s.propsOf(player.live).get(key)?.value) {
         final num n => n.toDouble(),
         _ => otherwise,
       };
@@ -658,14 +660,14 @@ final class Fight implements Solid {
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !isSafe;
 
   /// The player is hit by [by]. False in the time without harm.
-  bool struck(GameAgent? by) {
+  bool struck(Agent? by) {
     if (!canBeHurt) return false;
     sinceHurt = 0;
     tells.sound(values.hurt.sound, 0.8);
     sprinting = false;
     enemies.of(by)?.landed();
     if (by != null) {
-      by.worldInto(_at, 0);
+      by.liveInto(_at, 0);
       final dx = x - _at[0], dz = z - _at[2];
       final d = rootOf(dx * dx + dz * dz);
       if (d > 1e-3) {
@@ -762,14 +764,14 @@ final class Fight implements Solid {
     _healing -= 0.5;
     hearts = math.min(most, hearts + 0.5);
     // alloc: every half of a heart that comes back
-    s.propsOf(player).set(_health, hearts);
+    s.propsOf(player.live).set(_health, hearts);
   }
 
   void _walk(GameSession s, double dt) {
     final k = values.steps, c = controls;
     _sprint(dt);
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
-    final can = s.propsOf(player).get(_names.moves)?.value != false;
+    final can = s.propsOf(player.live).get(_names.moves)?.value != false;
     var top = 0.0;
     if (can && !isMoved) {
       // The way against the trunk decides the speed, as it decides the steps.

@@ -178,7 +178,7 @@ void main() {
     }
     final from = g.clock;
     while (fightOf(g) != null && g.clock < from + 30) {
-      g.propsOf(fightOf(g)!.player).set(kHearts, 0.1);
+      g.propsOf(fightOf(g)!.player.live).set(kHearts, 0.1);
       g.tick(1 / 60);
     }
     expect(fightOf(g), isNull, reason: 'the fight is lost');
@@ -208,7 +208,7 @@ void main() {
     GameAgent pig() => g.scenes.findAgent('Reuben')!;
     final first = fightOf(g)!.beside.single;
     expect((first.x, first.z), (207.9, 5.9));
-    expect(isShown(g, pig()), isTrue);
+    expect(isShown(g, g.handle(pig())), isTrue);
     // The scene of the first hit has him at its own place.
     until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
     for (var i = 0; i < 60; i++) {
@@ -223,7 +223,7 @@ void main() {
       g.tick(1 / 60);
     }
     expect((b.x, b.z), (207.9, 5.9));
-    expect(isShown(g, pig()), isTrue);
+    expect(isShown(g, g.handle(pig())), isTrue);
     double off(Foe o) {
       final q = pig().world.$2.rotate(const Vec(0, 0, 1));
       final to = math.atan2(o.x - b.x, o.z - b.z);
@@ -243,22 +243,22 @@ void main() {
     final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
     var most = 0.0;
     for (var i = 0; i < 90; i++) {
-      one.stagger = fightOf(
-        c,
-      )!.enemies.of(c.scenes.findAgent(one.agent.name))!.stagger = 1;
+      one.stagger = fightOf(c)!.enemies.of(c.named(one.agent.name))!.stagger =
+          1;
       g.tick(1 / 60);
       c.tick(1 / 60);
       final d = fightOf(c)!.beside.single;
       expect((d.x, d.z, d.body.yaw), (b.x, b.z, b.body.yaw));
       most = math.max(most, b.near);
       expect(
-        isShown(g, pig()) && isShown(c, c.scenes.findAgent('Reuben')!),
+        isShown(g, g.handle(pig())) &&
+            isShown(c, g.handle(c.scenes.findAgent('Reuben')!)),
         isTrue,
       );
     }
     expect(most, greaterThan(2.9));
     expect(f.values.place.limits.holds(b.x, b.z), isTrue);
-    expect(f.foes.any((o) => identical(o.agent, pig())), isFalse);
+    expect(f.foes.any((o) => identical(o.agent.live, pig())), isFalse);
     until(g, () => fightOf(g) == null, 60, 'the end of the fight');
     expect(pig().world.$1.x, lessThan(202));
     expect(errors, isEmpty);
@@ -303,7 +303,7 @@ void main() {
       expect((f.hints.now, f.marked), ('reuben', o));
       final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
       final kHearts = symbolOfLua('Health - Current');
-      final hearts = g.propsOf(f.player).get(kHearts)!.value;
+      final hearts = g.propsOf(f.player.live).get(kHearts)!.value;
       var least = 99.0, blows = 0, was = false;
       while (h.isOn && g.clock < from + 12) {
         waits(g);
@@ -326,7 +326,7 @@ void main() {
       }
       expect(least, inInclusiveRange(0.7, 3));
       expect(blows, greaterThan(0));
-      expect(g.propsOf(f.player).get(kHearts)!.value, hearts);
+      expect(g.propsOf(f.player.live).get(kHearts)!.value, hearts);
       expect(f.marked, isNull);
       if (helps) {
         expect((h.phase, o.alive), (HuntPhase.saved, false));

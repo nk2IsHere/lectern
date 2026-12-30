@@ -2,6 +2,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'combat_state.dart';
 
 /// Registers the combat mod's extension in this isolate.
@@ -35,9 +36,12 @@ final class CombatExtension extends GameExtension {
       : null;
 
   @override
-  void registerSnap(SnapRegistry reg) => reg.codec<CombatState>(
-    'combat.State',
-    write: (w, s) => s.snapWrite(w),
-    read: (r, s) => s.snapRead(r),
-  );
+  void registerSnap(SnapRegistry reg) {
+    bridgeSnap(reg);
+    reg.codec<CombatState>(
+      'combat.State',
+      write: (w, s) => s.snapWrite(w),
+      read: (r, s) => s.snapRead(r),
+    );
+  }
 }

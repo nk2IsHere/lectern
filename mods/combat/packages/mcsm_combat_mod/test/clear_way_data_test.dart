@@ -3,6 +3,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
@@ -40,7 +41,9 @@ void main() {
     void run(double seconds) {
       for (var i = 0; i < seconds * 60; i++) {
         g.tick(1 / 60);
-        if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+        if (fightOf(g) case final f?) {
+          g.propsOf(f.player.live).set(kHearts, 10.0);
+        }
       }
     }
 

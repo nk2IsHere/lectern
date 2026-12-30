@@ -4,6 +4,7 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
@@ -46,7 +47,7 @@ void main() {
       }
       g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
       // The hand does not step aside, and here it shall not lose.
-      if (health(g) < 4) g.propsOf(f.player).set(kHearts, 10.0);
+      if (health(g) < 4) g.propsOf(f.player.live).set(kHearts, 10.0);
     }
     g.tick(1 / 60);
   }
@@ -69,7 +70,7 @@ void main() {
       g.controls.hostCursor = (x: 0.52, y: 0.51);
       g.tick(1 / 60);
     }
-    f.camera.agent.worldInto(at, 0);
+    f.camera.agent.liveInto(at, 0);
     final [_, _, _, x, y, z, w] = at;
     expect(math.asin(2 * (x * w - y * z)), closeTo(f.follow.tilt, 1e-4));
     final way = math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
@@ -88,7 +89,7 @@ void main() {
     final watch = EnemyWatch();
     GameSession? b;
     var taken = 0, left = 0, most = 0, dead = 0, crowded = 0, gone = 0;
-    final atCamera = <GameAgent, int>{};
+    final atCamera = <Agent, int>{};
     final kAlpha = symbolOfLua('Render Constant Alpha');
     while (fightOf(a) != null && a.clock < from + 180) {
       play(a);
@@ -107,7 +108,11 @@ void main() {
       most = math.max(most, alive.length);
       if (a.clock > from + 1) {
         for (final n in const ['Petra', 'Axel', 'Olivia']) {
-          expect(isShown(a, a.scenes.findAgent(n)!), isFalse, reason: n);
+          expect(
+            isShown(a, a.handle(a.scenes.findAgent(n)!)),
+            isFalse,
+            reason: n,
+          );
         }
       }
       // Nobody stands in another one, but for those whom a hit throws.
@@ -324,7 +329,7 @@ void main() {
       pushed = math.max(pushed, f.impact.awayX.abs() + f.impact.awayZ.abs());
       for (final p in earth) {
         // The small ones fly past the camera.
-        if (isShown(a, p) && value(p, 'Render Global Scale') > 0.15) {
+        if (isShown(a, a.handle(p)) && value(p, 'Render Global Scale') > 0.15) {
           high = math.max(high, p.world.$1.y - f.y);
         }
       }
@@ -346,7 +351,8 @@ void main() {
     expect(high, inInclusiveRange(1, 3));
     final lies = [
       for (final p in earth)
-        if (isShown(a, p) && value(p, 'Render Global Scale') > 0.15) p,
+        if (isShown(a, a.handle(p)) && value(p, 'Render Global Scale') > 0.15)
+          p,
     ];
     expect(lies, hasLength(14));
     for (final p in lies) {
@@ -355,7 +361,7 @@ void main() {
     for (var i = 0; i < 200; i++) {
       a.tick(1 / 60);
     }
-    expect(earth.where((p) => isShown(a, p)), isEmpty);
+    expect(earth.where((p) => isShown(a, a.handle(p))), isEmpty);
     expect(f.foes.where((o) => o.alive && o.fuse != null), isEmpty);
     expect(isShown(a, bomb.agent), isFalse);
     expect(plays(a, 'creeperflashingwhite'), isFalse);
@@ -384,7 +390,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       hold(0x44, false);
     }
-    g.propsOf(first!.player).set(kHearts, 0.1);
+    g.propsOf(first!.player.live).set(kHearts, 0.1);
     while (fightOf(g) != null && g.clock < 80) {
       hold(0x44, false);
     }

@@ -22,7 +22,7 @@ void main() {
     while (g.clock < from + 45) {
       g.tick(1 / 60);
       final f = fightOf(g)!;
-      g.propsOf(f.player).set(kHearts, 10.0);
+      g.propsOf(f.player.live).set(kHearts, 10.0);
       if (g.clock < from + 5) continue;
       final all = [
         for (final o in f.foes)

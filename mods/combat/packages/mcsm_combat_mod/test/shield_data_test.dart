@@ -64,7 +64,7 @@ void main() {
 
   test('a raised shield stops the blows of a crowd on all sides', () {
     final (g, f, _) = ring([0.3, -0.5, 2.4, -2.5, 3.1]);
-    g.propsOf(f.player).set(kHearts, 10.0);
+    g.propsOf(f.player.live).set(kHearts, 10.0);
     final began = holds(g, f, 5);
     // They come from the side of the shield alone, and it stops each blow.
     expect(began.length, greaterThan(1));

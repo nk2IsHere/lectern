@@ -2,11 +2,13 @@
 // are in the way, and the player too where the camera has no room.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'fight.dart';
 import 'float_key.dart';
 import 'gait.dart' show rootOf;
@@ -18,7 +20,7 @@ final _alpha = symbolOfLua('Render Constant Alpha');
 /// The veil of one agent.
 final class _Veil {
   _Veil(this.agent);
-  final GameAgent agent;
+  final Agent agent;
 
   /// The share of the agent that shows, 0 to 1.
   double shown = 1;
@@ -38,13 +40,13 @@ final class Veils {
   // alloc-cold: once per fight
   /// Takes the characters of the scene of [player] in, and the things whose names
   /// begin with one of [thin].
-  void begin(GameAgent player, List<String> thin) {
+  void begin(Agent player, List<String> thin) {
     _bodies.clear();
     _things.clear();
     _player
       ..clear()
       ..add(_Veil(player));
-    for (final a in player.scene.agents) {
+    for (final a in player.scene.handles) {
       if (thin.any(a.nameLower.startsWith)) _things.add(_Veil(a));
       if (a.data.kind != 'character' || a.data.skeleton == null) continue;
       if (!identical(a, player)) _bodies.add(_Veil(a));
@@ -53,7 +55,7 @@ final class Veils {
 
   // alloc-cold: once per enemy
   /// Takes the enemy [a] in, who can come after the beginning.
-  void take(GameAgent a) {
+  void take(Agent a) {
     if (!_bodies.any((b) => identical(b.agent, a))) _bodies.add(_Veil(a));
   }
 
@@ -90,7 +92,7 @@ final class Veils {
     for (var i = 0; i < _bodies.length; i++) {
       final b = _bodies[i], a = b.agent;
       if (!a.alive || a.hidden) continue;
-      a.worldInto(_at, 0);
+      a.liveInto(_at, 0);
       final px = _at[0] - cx, pz = _at[2] - cz;
       final along = px * fx + pz * fz, aside = (px * fz - pz * fx).abs();
       // One at the camera hides more than the player alone. The camera looks past
@@ -179,7 +181,7 @@ final class Veils {
     for (var i = 0; i < _things.length; i++) {
       final b = _things[i];
       if (!b.agent.alive || b.agent.hidden) continue;
-      b.agent.worldInto(_at, 0);
+      b.agent.liveInto(_at, 0);
       final dx = _at[0] - _hit[0], dz = _at[2] - _hit[2];
       final d = dx * dx + dz * dz;
       if (d >= best) continue;
@@ -198,13 +200,13 @@ final class Veils {
   }
 
   /// Lets the share [shown] of [a] and of all that hangs on it show.
-  static void _show(GameSession s, GameAgent a, double shown) {
+  static void _show(GameSession s, Agent a, double shown) {
     if (shown >= 1) {
       s.runtime.agentTransientSet(a.name, entry: a.data).remove(_alpha);
     } else {
       setFloat(s, a, _alpha, shown);
     }
-    final kids = a.children;
+    final kids = a.liveChildren;
     for (var i = 0; i < kids.length; i++) {
       _show(s, kids[i], shown);
     }
@@ -225,7 +227,7 @@ final class Veils {
     for (final l in [_bodies, _things, _player]) {
       r.listInto(
         l,
-        () => _Veil(r.ref<GameAgent>())
+        () => _Veil(r.ref<Agent>())
           ..shown = r.f64()
           ..holds = r.f64(),
       );

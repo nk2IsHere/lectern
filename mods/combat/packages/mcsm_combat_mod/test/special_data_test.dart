@@ -63,7 +63,7 @@ void main() {
     expect(isShown(g, suit), isTrue);
     expect(
       g
-          .propsOf(suit)
+          .propsOf(suit.live)
           .get(symbolOfLua('Render Share Skeleton With Agent'))!
           .value,
       o.agent.name,
@@ -73,15 +73,15 @@ void main() {
       ('skM1_jesse_head', false),
       ('skM1_jesse_armLeft', false),
     ]) {
-      expect(meshShown(g, suit, m), on, reason: m);
+      expect(meshShown(g, suit.live, m), on, reason: m);
     }
-    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isFalse);
-    expect(meshShown(g, o.agent, 'skM1_zombie_head'), isTrue);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_torso'), isFalse);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_head'), isTrue);
 
     // The model of this episode has no helmet, which is a thing on the head. Its
     // mesh is around the head of the model, 1.5 to 2 units over the ground.
     expect(isShown(g, helmet), isTrue);
-    final mesh = g.propsOf(helmet).get(symbolOfLua('D3D Mesh'))!.value;
+    final mesh = g.propsOf(helmet.live).get(symbolOfLua('D3D Mesh'))!.value;
     expect('$mesh', contains('skM1_jesse_helmetIvor'));
     final (at, turn) = helmet.world;
     final middle = turn.rotate(const Vec(0, 1.79, 0));
@@ -119,10 +119,10 @@ void main() {
     expect((o.alive, a.isWhole), (true, false));
     expect(o.health, lessThan(4));
     expect(isShown(g, suit) || isShown(g, helmet), isFalse);
-    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isTrue);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_torso'), isTrue);
     final shards = [
       for (final p in f.player.scene.agents)
-        if (p.name.contains('shard') && isShown(g, p)) p,
+        if (p.name.contains('shard') && isShown(g, g.handle(p))) p,
     ];
     expect(shards, hasLength(10));
     swing();
@@ -138,10 +138,10 @@ void main() {
     final o = comes(g, 'SmallZombie', 2), leap = o.leap!, k = leap.values;
     num scale(GameAgent a) =>
         g.propsOf(a).get(symbolOfLua('Render Global Scale'))!.value! as num;
-    expect(scale(o.agent), closeTo(0.56, 1e-6));
+    expect(scale(o.agent.live), closeTo(0.56, 1e-6));
     // It has a pumpkin on its head.
     final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
-    expect(isShown(g, hat), isTrue);
+    expect(isShown(g, g.handle(hat)), isTrue);
     final at = hat.world.$1;
     expect(at.y - o.y, inInclusiveRange(0.7, 1.0));
     expect(
@@ -150,7 +150,7 @@ void main() {
     );
     final kHearts = symbolOfLua('Health - Current');
     double hearts() =>
-        (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
+        (g.propsOf(f.player.live).get(kHearts)!.value as num).toDouble();
 
     /// Lets it leap over two others between it and Jesse, who does [each] frame
     /// something. Returns the seconds of the crouch, the way that it went then
@@ -300,7 +300,7 @@ void main() {
 
       final kHearts = symbolOfLua('Health - Current');
       double hearts() =>
-          (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
+          (g.propsOf(f.player.live).get(kHearts)!.value as num).toDouble();
       final had = hearts();
       shot((_) {});
       expect(hearts(), lessThan(had));

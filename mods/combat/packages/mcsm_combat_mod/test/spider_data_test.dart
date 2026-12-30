@@ -291,10 +291,10 @@ end)''');
       final a = scene.agents.firstWhere(
         (a) => RegExp('^freeCombat_\\d+$n').hasMatch(a.name),
       );
-      show(g, a, true);
+      show(g, g.handle(a), true);
       if (a.parent == null) a.placeWorld(f.x + 2, f.y, f.z, 0, 0, 0, 1);
       g.tick(1 / 60);
-      show(g, a, true);
+      show(g, g.handle(a), true);
       // The light of the probes, of which the first number of each colour is for
       // all sides. The light for all things of the scene alone is 0.008.
       final light = enlightenOf(g).probeSHs(scene, (_) => true)[a.data.index];

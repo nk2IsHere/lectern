@@ -9,6 +9,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'beside.dart';
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show rootOf, wrapAngle;
@@ -143,7 +144,7 @@ final class Hunt extends Target {
         if (!o.alive || o.health < _least - 1e-6) return _ends(saved: true);
         if (time > k.time || f.stage.isOver) {
           // alloc: once per hunt
-          s.propsOf(o.agent).set(_health, _had);
+          s.propsOf(o.agent.live).set(_health, _had);
           return _ends(saved: false);
         }
         _hops(o);
@@ -218,7 +219,7 @@ final class Hunt extends Target {
     _had = o.health;
     // One whole swing is enough.
     _least = math.min(_had, 1);
-    s.propsOf(o.agent).set(_health, _least);
+    s.propsOf(o.agent.live).set(_health, _least);
     // Before the tree, seen from the enemy and from the camera.
     double ux = 0, uz = 0;
     for (final (px, pz) in [(o.x, o.z), (f.follow.x, f.follow.z)]) {

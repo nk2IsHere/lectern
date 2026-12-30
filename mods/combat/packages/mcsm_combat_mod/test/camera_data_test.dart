@@ -134,8 +134,8 @@ void main() {
   test('the frame begins some way from the camera, but not in a body', () {
     final g = inFight(), f = fightOf(g)!, k = f.values.camera;
     final key = symbolOfLua('Clip Plane - Near');
-    double near() => cameraClipPlanes(g, f.view).near;
-    final own = g.propsOf(f.view).get(key)?.value;
+    double near() => cameraClipPlanes(g, f.view.live).near;
+    final own = g.propsOf(f.view.live).get(key)?.value;
     stays(g, f, 1, const []);
     expect(near(), closeTo(k.clip, 0.01));
     // A blow right before the camera, between it and the player.

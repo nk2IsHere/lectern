@@ -3,6 +3,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 

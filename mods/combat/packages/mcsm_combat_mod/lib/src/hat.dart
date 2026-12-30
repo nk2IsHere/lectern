@@ -1,11 +1,13 @@
 // A thing on the head of an enemy, by which one knows it in the crowd. It has
 // its own size, as an enemy smaller than its model has a head as small.
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import 'bridge.dart';
 import 'foe.dart';
 import 'shown.dart';
 import 'values.dart';
@@ -34,12 +36,12 @@ final class HatValues {
 final class Hat {
   Hat(this.values);
   final HatValues values;
-  GameAgent? _thing;
+  Agent? _thing;
   final _joint = Matrix4.zero();
 
   // alloc-cold: once per enemy with a hat
   /// Takes the [thing] that the scripts made for the enemy [of].
-  void take(GameSession s, GameAgent thing, GameAgent of) {
+  void take(GameSession s, Agent thing, Agent of) {
     _thing = thing;
     lightAs(s, of, thing);
     s.runtime
@@ -83,5 +85,5 @@ final class Hat {
   }
 
   void snapWrite(SnapWriter w) => w.ref(_thing);
-  void snapRead(SnapReader r) => _thing = r.ref<GameAgent?>();
+  void snapRead(SnapReader r) => _thing = r.ref<Agent?>();
 }

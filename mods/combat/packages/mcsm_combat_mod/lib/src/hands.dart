@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
@@ -12,6 +13,7 @@ import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arms.dart';
 import 'arrows.dart';
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
@@ -34,8 +36,8 @@ final class Hands {
 
   /// The agents of the shield, of the bow at rest and drawn, of the arrow on its
   /// string and of the block in the hand.
-  GameAgent? _shield, _nock, _block;
-  final _bows = <GameAgent>[];
+  Agent? _shield, _nock, _block;
+  final _bows = <Agent>[];
 
   bool get hasShield => _shield != null;
   bool get hasBow => _bows.isNotEmpty;
@@ -134,7 +136,7 @@ final class Hands {
 
   // alloc-cold: once per thing and fight
   /// Takes the agent of a thing that the scripts made.
-  void take(GameSession s, String name, GameAgent a) {
+  void take(GameSession s, String name, Agent a) {
     final g = shield.grip;
     switch (name) {
       case 'shield':
@@ -164,7 +166,7 @@ final class Hands {
     show(s);
   }
 
-  static void _show(GameSession s, GameAgent a, bool on) {
+  static void _show(GameSession s, Agent a, bool on) {
     if (a.hidden == on) shown.show(s, a, on);
   }
 
@@ -335,7 +337,7 @@ final class Hands {
 
   void _shoot() {
     final f = fight, k = _b, p = power;
-    _bows.first.worldInto(_at, 0);
+    _bows.first.liveInto(_at, 0);
     _aim();
     final dx = _line.bx - _at[0], dy = _line.by - _at[1];
     final dz = _line.bz - _at[2];
@@ -386,7 +388,7 @@ final class Hands {
       final t = raised;
       shield.hold(t * t * (3 - 2 * t), _chest, jolt: _jolt);
       final g = shield.grip..rotate(0, 0, _s.grip - _s.gives * _jolt);
-      _shield?.placeLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
+      _shield?.putLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
     }
     if (bowOut && _bows.isNotEmpty) _turnBow();
   }
@@ -397,7 +399,7 @@ final class Hands {
   /// Turns the bow in the hand to the aim, or to its rest at the side.
   void _turnBow() {
     final f = fight, k = _b.rest, flat = libm.cos(f.follow.tilt);
-    _bows.first.worldInto(_at, 0);
+    _bows.first.liveInto(_at, 0);
     _hand.set(_at[3], _at[4], _at[5], _at[6]);
     _turn.set(-_grip.x, -_grip.y, -_grip.z, _grip.w);
     // The rounding of each frame would else add up.
@@ -414,7 +416,7 @@ final class Hands {
     _to.setProduct(_turn, _to);
     _grip.setWithin(_hand, _to);
     for (var i = 0; i < _bows.length; i++) {
-      _bows[i].placeLocal(0, 0, 0, _grip.x, _grip.y, _grip.z, _grip.w);
+      _bows[i].putLocal(0, 0, 0, _grip.x, _grip.y, _grip.z, _grip.w);
     }
     final n = _nock;
     if (n == null || drawn < 0) return;
@@ -494,10 +496,10 @@ final class Hands {
 
   // alloc-cold: once per restore
   void snapRead(SnapReader r) {
-    _shield = r.ref<GameAgent?>();
-    _nock = r.ref<GameAgent?>();
-    _block = r.ref<GameAgent?>();
-    r.listInto(_bows, r.ref<GameAgent>);
+    _shield = r.ref<Agent?>();
+    _nock = r.ref<Agent?>();
+    _block = r.ref<Agent?>();
+    r.listInto(_bows, r.ref<Agent>);
     slot = r.int_();
     _isAway = r.boolean();
     _under = r.boolean();

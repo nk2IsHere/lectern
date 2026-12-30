@@ -1,10 +1,11 @@
 // The arrows that fly, those of the enemies and those of the player.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -15,7 +16,7 @@ import 'turn.dart';
 /// One arrow. Its agent is far under the ground while it is not in use.
 final class Arrow {
   Arrow(this.agent);
-  final GameAgent agent;
+  final Agent agent;
 
   double x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0;
 
@@ -55,7 +56,7 @@ final class Arrows {
   static const _long = 0.5;
 
   // alloc-cold: once per arrow and fight
-  void take(GameAgent agent) {
+  void take(Agent agent) {
     all.add(Arrow(agent));
     _park(all.last);
   }
@@ -317,7 +318,7 @@ final class Arrows {
   void snapRead(SnapReader r) {
     _next = r.uint();
     r.listInto(all, () {
-      final a = Arrow(r.ref<GameAgent>()), d = r.doubles();
+      final a = Arrow(r.ref<Agent>()), d = r.doubles();
       a
         ..x = d[0]
         ..y = d[1]

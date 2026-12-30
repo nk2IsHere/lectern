@@ -5,6 +5,8 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  lectern_mod:
+    path: ../../../../packages/lectern_mod
   mcsm_chore:
     path: ../../../../packages/mcsm_chore
   mcsm_game:

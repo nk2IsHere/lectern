@@ -1,9 +1,11 @@
 // The bow and the arrow in the hands of an enemy whose scripts have no shot. The
 // arrow goes out of the hand as the chore of the shot lets it go, and the fight
 // lets one of its own fly then.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'shown.dart';
 import 'values.dart';
 
@@ -40,7 +42,7 @@ final class ArcherValues {
 final class Archer {
   Archer(this.values);
   final ArcherValues values;
-  GameAgent? _bow, _arrow;
+  Agent? _bow, _arrow;
   double _was = -1;
   bool _has = true;
 
@@ -49,10 +51,10 @@ final class Archer {
 
   // alloc-cold: once per archer
   /// Takes the bow and the arrow that the scripts made and put to the wrists.
-  void take(GameSession s, GameAgent bow, GameAgent arrow) {
+  void take(GameSession s, Agent bow, Agent arrow) {
     _bow = bow;
     _arrow = arrow;
-    void put(GameAgent a, List<double> p) =>
+    void put(Agent a, List<double> p) =>
         a.setLocal(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
     put(bow, values.at);
     put(arrow, values.nock);
@@ -87,8 +89,8 @@ final class Archer {
     ..boolean(_has);
 
   void snapRead(SnapReader r) {
-    _bow = r.ref<GameAgent?>();
-    _arrow = r.ref<GameAgent?>();
+    _bow = r.ref<Agent?>();
+    _arrow = r.ref<Agent?>();
     _was = r.f64();
     _has = r.boolean();
   }

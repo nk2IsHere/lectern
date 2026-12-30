@@ -2,11 +2,13 @@
 // player.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
+import 'bridge.dart';
 import 'fight.dart';
 import 'friend.dart';
 import 'friends.dart';
@@ -21,7 +23,7 @@ final _axes = symbolOfLua('Render Axis Scale');
 /// middle of its mesh is [middle] above the origin of the mesh.
 final class ShowPart {
   ShowPart(this.agent, {this.middle = 0});
-  final GameAgent agent;
+  final Agent agent;
   final double middle;
   bool shown = false;
 
@@ -81,7 +83,7 @@ abstract base class Show {
   List<(String, String, String)> get things;
 
   /// Takes the thing [a] with the [name] of [things]. False for another one.
-  bool take(GameSession s, String name, GameAgent a);
+  bool take(GameSession s, String name, Agent a);
 
   /// The seconds until the next one, and how many there were.
   double wait = 0;
@@ -143,7 +145,7 @@ final class Shows {
   static const _apart = 6.0;
 
   // alloc-cold: once per thing and fight
-  bool take(GameSession s, String name, GameAgent a) =>
+  bool take(GameSession s, String name, Agent a) =>
       all.any((o) => o.take(s, name, a));
 
   /// The last push of the crowd began, and nobody has to wait any more.

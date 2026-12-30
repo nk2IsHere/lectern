@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_space/mcsm_space.dart' show SpaceBlocks;
 import 'package:prismarine_math/clamp.dart';
@@ -9,6 +10,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'blocks.dart';
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -311,8 +313,8 @@ final class FightHud {
   String _weapon = '';
   int _changes = -1;
 
-  void _pictureOf(GameSession s, GameAgent at) {
-    final own = s.textureOverridesOf(at), n = own?.version ?? 0;
+  void _pictureOf(GameSession s, Agent at) {
+    final own = s.textureOverridesOf(at.live), n = own?.version ?? 0;
     if (n == _changes) return;
     _changes = n;
     _weapon = own?.textureFor(at.name) ?? at.name;
@@ -320,7 +322,7 @@ final class FightHud {
 
   /// Notes the things that the player can take.
   void _slots(GameSession s, Fight f) {
-    final h = f.hands, at = s.scenes.findAgent(f.values.names.icon);
+    final h = f.hands, at = s.named(f.values.names.icon);
     if (at != null) _pictureOf(s, at);
     for (var i = 0; i < _slotNames.length; i++) {
       final n = i + 1, item = _slotNames[i];

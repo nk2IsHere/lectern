@@ -2,11 +2,13 @@
 // it leans in its pose, and the enemies give way to the player.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -90,7 +92,7 @@ final class BodyShape {
   bool get isKnown => _read >= 0;
 
   // alloc-cold: once per body
-  List<String> _find(GameSession s, GameAgent a) {
+  List<String> _find(GameSession s, Agent a) {
     final file = a.data.skeleton;
     final sk = file == null ? null : s.slice.skeleton(file);
     return [
@@ -105,7 +107,7 @@ final class BodyShape {
   void read(
     GameSession s,
     int n,
-    GameAgent a,
+    Agent a,
     double x,
     double y,
     double z,
@@ -115,7 +117,7 @@ final class BodyShape {
     if (names.length != parts) return;
     final w = s.runtime.world, m = _m.storage, goesOn = _read == n - 1;
     shifted = 0;
-    a.worldInto(_at, 0);
+    a.liveInto(_at, 0);
     // The agent stands upright, thus only its turn counts.
     final sn = 2 * _at[4] * _at[6], cs = 1 - 2 * _at[4] * _at[4];
     for (var i = 0; i < parts; i++) {

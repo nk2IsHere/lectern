@@ -4,6 +4,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart';
+import 'bridge.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'impact.dart' show SoundPick;

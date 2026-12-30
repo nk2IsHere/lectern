@@ -2,14 +2,15 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'gait.dart' show rootOf;
 
 /// The room of the friends of the player and of others who only stand there.
 final class Crowd {
-  final _agents = <GameAgent>[];
+  final _agents = <Agent>[];
 
   /// The x and z of those that count in this frame, and their number.
   var _places = Float64List(0);
@@ -38,9 +39,9 @@ final class Crowd {
 
   // alloc-cold: once per fight
   /// Takes the characters of the scene of [player] in.
-  void begin(GameAgent player) {
+  void begin(Agent player) {
     _agents.clear();
-    for (final a in player.scene.agents) {
+    for (final a in player.scene.handles) {
       if (a.data.kind != 'character' || a.data.skeleton == null) continue;
       if (!identical(a, player)) _agents.add(a);
     }
@@ -48,7 +49,7 @@ final class Crowd {
   }
 
   /// Reads the places near the height [y]. [fighters] are left out.
-  void look(double y, bool Function(GameAgent) fighters) {
+  void look(double y, bool Function(Agent) fighters) {
     _count = 0;
     for (var i = 0; i < _things; i++) {
       final at = 4 * i;
@@ -57,7 +58,7 @@ final class Crowd {
     for (var i = 0; i < _agents.length; i++) {
       final a = _agents[i];
       if (!a.alive || a.hidden || fighters(a)) continue;
-      a.worldInto(_at, 0);
+      a.liveInto(_at, 0);
       if ((_at[1] - y).abs() > 2) continue;
       _places[2 * _count] = _at[0];
       _places[2 * _count + 1] = _at[2];
@@ -111,7 +112,7 @@ final class Crowd {
     ..doubles(_kept);
 
   void snapRead(SnapReader r) {
-    r.listInto(_agents, r.ref<GameAgent>);
+    r.listInto(_agents, r.ref<Agent>);
     _kept.setAll(0, r.doubles());
     _places = Float64List(2 * _agents.length);
     _count = 0;

@@ -24,7 +24,7 @@ void main() {
   void frame(GameSession g) {
     g.tick(1 / 60);
     if (fightOf(g) case final f?) {
-      g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+      g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
     }
   }
 
@@ -93,7 +93,7 @@ void main() {
     final (g, f, m) = stage<Machine>();
     final parts = things(g, f, 'machine');
     expect(parts, hasLength(10));
-    expect(parts.any((a) => isShown(g, a)), isFalse);
+    expect(parts.any((a) => isShown(g, g.handle(a))), isFalse);
     rows(f, m.friend, 8);
     m.wait = 0;
     for (var i = 0; i < 120 && !m.isOn; i++) {
@@ -119,7 +119,7 @@ void main() {
         expect(math.sqrt(dx * dx + dz * dz), closeTo(0.5, 0.01));
       }
       if (m.phase == MachinePhase.builds) {
-        final n = parts.where((a) => isShown(g, a)).length;
+        final n = parts.where((a) => isShown(g, g.handle(a))).length;
         if (n != was) order.add(was = n);
         // The one who builds is at the lever.
         final dx = m.friend.x - m.goX, dz = m.friend.z - m.goZ;
@@ -158,7 +158,7 @@ void main() {
     expect(shots, greaterThan(12));
     expect(thrown, greaterThan(1));
     expect(f.hearts, greaterThan(5));
-    expect(parts.any((a) => isShown(g, a)), isFalse);
+    expect(parts.any((a) => isShown(g, g.handle(a))), isFalse);
     // One of the dispensers smokes before the end, and both at the end.
     expect(smoked.map((n) => n.split(' ').first), contains('stays'));
     expect(smoked.where((n) => n.startsWith('falls')), hasLength(2));
@@ -188,8 +188,11 @@ void main() {
         expect(f.friends.shows.seesWell(p.x, f.y + 2, p.z, 3.5, 10.5), isTrue);
       }
       // One of the two shows.
-      expect(isShown(g, block) != isShown(g, white), isTrue);
-      final now = isShown(g, white);
+      expect(
+        isShown(g, g.handle(block)) != isShown(g, g.handle(white)),
+        isTrue,
+      );
+      final now = isShown(g, g.handle(white));
       if (now && !was) flashes++;
       was = now;
       // Its middle is half a metre over the origin of the mesh, and it turns.
@@ -213,7 +216,7 @@ void main() {
     expect(f.stage.dead - dead, greaterThan(1));
     // It throws nobody of ours.
     expect(f.thrown.share, 0);
-    expect(isShown(g, block) || isShown(g, white), isFalse);
+    expect(isShown(g, g.handle(block)) || isShown(g, g.handle(white)), isFalse);
     expect(errors, isEmpty);
   }, skip: noHorde);
 
@@ -343,7 +346,7 @@ void main() {
     void puts(double x, double z) {
       final bx = s.blockX(x), by = s.blockY(low + 0.5), bz = s.blockZ(z);
       expect(s.put(bx, by, bz), isTrue);
-      f.blocks.all.add(Block(bx, by, bz, looks, 1));
+      f.blocks.all.add(Block(bx, by, bz, g.handle(looks), 1));
     }
 
     // Until the feet have left the ground.
@@ -407,7 +410,10 @@ void main() {
         ...v.friend.weapons.first.localTransform,
         for (final p in f.friends.all) ...[p.x, p.z, p.isBusy],
         for (final n in ['machine', 'charge', 'flash'])
-          for (final a in things(g, f, n)) ...[isShown(g, a), a.world.$1.y],
+          for (final a in things(g, f, n)) ...[
+            isShown(g, g.handle(a)),
+            a.world.$1.y,
+          ],
         for (final o in f.foes) ...[o.x, o.z, o.alive],
       ];
     }

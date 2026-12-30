@@ -1,6 +1,7 @@
 // A block of TNT that a friend throws into the thickest part of the crowd.
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -8,6 +9,7 @@ import 'package:vector_math/vector_math.dart' show Vector3;
 
 import 'body.dart' show BodyCover;
 import 'bomb.dart';
+import 'bridge.dart';
 import 'friend.dart';
 import 'gait.dart' show rootOf;
 import 'show.dart';
@@ -76,7 +78,7 @@ final class Charge extends Show {
 
   // alloc-cold: once per thing and fight
   @override
-  bool take(GameSession s, String name, GameAgent a) {
+  bool take(GameSession s, String name, Agent a) {
     if (name != 'charge' && name != 'flash') return false;
     final p = _part(a)..shown = true;
     lightAs(s, fight.player, a);
@@ -86,7 +88,7 @@ final class Charge extends Show {
   }
 
   // alloc-cold: once per thing and fight
-  ShowPart _part(GameAgent a) => ShowPart(a, middle: values.middle);
+  ShowPart _part(Agent a) => ShowPart(a, middle: values.middle);
 
   void _to(ChargePhase next) {
     phase = next;
@@ -358,7 +360,7 @@ final class Charge extends Show {
       x,
       y,
       z,
-      s.scenes.findAgent(bomb.at),
+      s.named(bomb.at),
       close: close,
       breaks: k.breaks,
     );
@@ -405,7 +407,7 @@ final class Charge extends Show {
     _fromY = d[5];
     _fromZ = d[6];
     _rises = d[7];
-    final a = r.ref<GameAgent?>(), b = r.ref<GameAgent?>();
+    final a = r.ref<Agent?>(), b = r.ref<Agent?>();
     final on = r.boolean(), flash = r.boolean();
     _block = a == null ? null : (_part(a)..shown = on);
     _white = b == null ? null : (_part(b)..shown = flash);

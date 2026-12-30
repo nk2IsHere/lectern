@@ -1,6 +1,8 @@
 // A light that a script made for a fight.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 
+import 'bridge.dart';
 import 'float_key.dart';
 
 /// The keys of a light in each season.
@@ -26,19 +28,19 @@ const _above = ['sky', 'moon', 'star', 'cloud', 'logo', 'ui_', 'lens'];
 /// The light [agent].
 final class Lamp {
   Lamp(this.agent);
-  final GameAgent agent;
+  final Agent agent;
   bool _on = false;
 
   // alloc-cold: once per light and fight
   /// Lets it reach all that the lights in the scene of [player] reach. A group of
   /// the first season has its own lights.
-  void joins(GameSession s, GameAgent player) {
+  void joins(GameSession s, Agent player) {
     final all = <String, Object?>{};
     var type = '';
-    for (final o in player.scene.agents) {
+    for (final o in player.scene.handles) {
       final name = o.nameLower;
       if (!name.contains('light_') || _above.any(name.contains)) continue;
-      final v = s.propsOf(o).get(_groups);
+      final v = s.propsOf(o.live).get(_groups);
       if (v?.value case final List groups) {
         type = v!.type;
         for (final g in groups) {
@@ -67,7 +69,7 @@ final class Lamp {
     if (!a.alive || !on && !_on) return;
     _on = on;
     final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-    final own = s.propsOf(a).has(_keys.last.strength)
+    final own = s.propsOf(a.live).has(_keys.last.strength)
         ? _keys.last
         : _keys.first;
     p.setLocal(own.on, 'bool', on);

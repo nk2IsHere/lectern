@@ -1,5 +1,6 @@
 // The chores of the game that play on a part of a body, over the steps of the
 // fight.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show BodyPart, Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -16,7 +17,7 @@ final class PartChores {
   // alloc-cold: once per swing, attack and hit
   /// Lets the chore of [c] reach the upper body of [a] alone, or also its
   /// [legs].
-  void play(GameSession s, Controller c, GameAgent a, {bool legs = false}) {
+  void play(GameSession s, Controller c, Agent a, {bool legs = false}) {
     for (var i = _chores.length - 1; i >= 0; i--) {
       if (!_chores[i].finished) continue;
       _chores.removeAt(i);

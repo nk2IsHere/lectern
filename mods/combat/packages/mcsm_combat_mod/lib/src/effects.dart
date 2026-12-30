@@ -1,6 +1,8 @@
 // The effects of the scene of a fight, such as smoke and frost.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 
+import 'bridge.dart';
 import 'float_key.dart';
 import 'values.dart';
 
@@ -71,17 +73,17 @@ final class Effects {
   final EffectValues values;
 
   /// Those in which the player can stand.
-  final _columns = <GameAgent>[];
+  final _columns = <Agent>[];
 
   /// The distance that the columns have now, in steps of a tenth of a metre.
   int _now = -1;
 
   // alloc-cold: once per fight and restore
   /// Finds the columns in the scene of [player].
-  void find(GameAgent player) {
+  void find(Agent player) {
     _now = -1;
     _columns.clear();
-    for (final a in player.scene.agents) {
+    for (final a in player.scene.handles) {
       final name = a.name.toLowerCase();
       if (values.behind.any(name.startsWith)) _columns.add(a);
     }
@@ -90,10 +92,11 @@ final class Effects {
   // alloc-cold: once per fight
   /// Lets the particles in the scene of [player] fade near the camera and makes
   /// the changes of the single ones.
-  void begin(GameSession s, GameAgent player) {
+  void begin(GameSession s, Agent player) {
     find(player);
-    for (final a in player.scene.agents) {
-      final had = s.propsOf(a), change = values.change[a.name.toLowerCase()];
+    for (final a in player.scene.handles) {
+      final had = s.propsOf(a.live),
+          change = values.change[a.name.toLowerCase()];
       for (var i = 0; i < _froms.length; i++) {
         final from = had.get(_froms[i])?.value;
         if (from is! num) continue;
@@ -126,9 +129,9 @@ final class Effects {
 
   // alloc-cold: once per fight
   /// Takes the changes back.
-  void end(GameSession s, GameAgent player) {
-    for (final a in player.scene.agents) {
-      final had = s.propsOf(a);
+  void end(GameSession s, Agent player) {
+    for (final a in player.scene.handles) {
+      final had = s.propsOf(a.live);
       for (var i = 0; i < _froms.length; i++) {
         if (had.get(_froms[i]) == null) continue;
         s.runtime.agentTransientSet(a.name, entry: a.data)

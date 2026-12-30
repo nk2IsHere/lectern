@@ -2,12 +2,14 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_space/mcsm_space.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'block_values.dart';
+import 'bridge.dart';
 import 'feet.dart';
 import 'fight.dart';
 import 'float_key.dart';
@@ -26,7 +28,7 @@ final class Block {
   /// Its place in the blocks of the space, and what the frame shows of it.
   final int bx, bz;
   int by;
-  final GameAgent agent;
+  final Agent agent;
 
   /// The number of the press that put it.
   final int press;
@@ -36,7 +38,7 @@ final class Block {
 
   /// The blows that it took, and what shows its cracks.
   double hits = 0;
-  GameAgent? crack;
+  Agent? crack;
 
   /// How far it still has to fall, and how fast it does.
   double drop = 0, _speed = 0;
@@ -58,10 +60,10 @@ final class Blocks {
   final all = <Block>[];
 
   /// The agents that no block has.
-  final _agents = <GameAgent>[];
+  final _agents = <Agent>[];
 
   /// The cracks that no block has.
-  final _cracks = <GameAgent>[];
+  final _cracks = <Agent>[];
 
   /// The seconds until the held button puts the next one, those since a press
   /// that has put none yet, or -1, and those for which the button has been held,
@@ -116,7 +118,7 @@ final class Blocks {
 
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
-  bool take(GameSession s, String name, GameAgent a) {
+  bool take(GameSession s, String name, Agent a) {
     if (name != 'block' && name != 'crack') return false;
     if (_agents.isEmpty && all.isEmpty) _measure(s);
     lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
@@ -147,7 +149,7 @@ final class Blocks {
 
   // alloc-cold: once per fight
   /// Gives the block in the hand [a] its size and its place there.
-  void fits(GameSession s, GameAgent a) {
+  void fits(GameSession s, Agent a) {
     _measure(s);
     final k = values.size, at = values.at;
     s.runtime
@@ -248,7 +250,7 @@ final class Blocks {
   /// Gives [a], the block [b] or a piece of it, the light of the ground there, as
   /// a part of the scene has it. Without a light map on that ground it keeps the
   /// light of the things in the player's hands.
-  void lit(GameSession s, GameAgent a, Block b) {
+  void lit(GameSession s, Agent a, Block b) {
     if (space?.lightUnder(b.bx, b.by, b.bz, _under) ?? false) {
       belongs(s, a, _under);
     } else {
@@ -582,13 +584,13 @@ final class Blocks {
     _alongX = r.boolean();
     _middle = r.doubles();
     r
-      ..listInto(_agents, r.ref<GameAgent>)
-      ..listInto(_cracks, r.ref<GameAgent>)
+      ..listInto(_agents, r.ref<Agent>)
+      ..listInto(_cracks, r.ref<Agent>)
       ..listInto(all, () {
         final x = r.int_(), y = r.int_(), z = r.int_();
         final press = r.int_();
-        final b = Block(x, y, z, r.ref<GameAgent>(), press)
-          ..crack = r.ref<GameAgent?>();
+        final b = Block(x, y, z, r.ref<Agent>(), press)
+          ..crack = r.ref<Agent?>();
         final d = r.doubles();
         return b
           ..age = d[0]

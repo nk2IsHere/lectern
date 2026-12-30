@@ -2,12 +2,14 @@
 // get their turns, their places in the crowd and their blows from here.
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'arrivals.dart';
 import 'bomb.dart';
+import 'bridge.dart';
 import 'dice.dart';
 import 'director.dart';
 import 'fight.dart';
@@ -105,7 +107,7 @@ final class Enemies {
   /// [canStop]. False for a kind without values.
   bool join(
     GameSession s,
-    GameAgent a,
+    Agent a,
     String kind, {
     bool canStop = true,
     bool added = false,
@@ -137,7 +139,7 @@ final class Enemies {
 
   // alloc-cold: once per enemy and fight
   /// Takes the enemy [a] out. A dead one still falls to the ground.
-  void leave(GameSession s, GameAgent a) {
+  void leave(GameSession s, Agent a) {
     for (final o in all) {
       if (!identical(o.agent, a)) continue;
       o.look(s, fight.values.names);
@@ -166,7 +168,7 @@ final class Enemies {
   }
 
   /// The enemy [a], or null.
-  Foe? of(GameAgent? a) {
+  Foe? of(Agent? a) {
     for (var i = 0; i < all.length; i++) {
       if (identical(all[i].agent, a)) return all[i];
     }
@@ -182,8 +184,8 @@ final class Enemies {
   }
 
   /// Whether an agent fights as an enemy, as a kept function.
-  late final bool Function(GameAgent a) fights = _isOne;
-  bool _isOne(GameAgent a) => of(a) != null;
+  late final bool Function(Agent a) fights = _isOne;
+  bool _isOne(Agent a) => of(a) != null;
 
   void _counts(Foe o) {
     fight.stage.dead++;
@@ -329,7 +331,7 @@ final class Enemies {
       o.x,
       o.y,
       o.z,
-      s.scenes.findAgent(k.at),
+      s.named(k.at),
       close: o.away < fight.values.thrown.staggers,
     );
   }
@@ -394,7 +396,7 @@ final class Enemies {
     for (var i = 0; i < all.length; i++) {
       final e = all[i];
       // One swing can kill two in the same frame.
-      final left = s.propsOf(e.agent).get(_health)?.value;
+      final left = s.propsOf(e.agent.live).get(_health)?.value;
       if (identical(e, o) || left is num && left <= 0) continue;
       if (!e.added) return false;
       others = true;
@@ -409,8 +411,10 @@ final class Enemies {
   bool _drops(GameSession s, String kind) {
     Object? k = kind;
     if (kind.startsWith(Waves.own)) {
-      final a = s.scenes.findAgent(kind.substring(Waves.own.length));
-      k = a == null ? null : s.propsOf(a).get(fight.values.names.kind)?.value;
+      final a = s.named(kind.substring(Waves.own.length));
+      k = a == null
+          ? null
+          : s.propsOf(a.live).get(fight.values.names.kind)?.value;
     }
     return (fight.values.foes[k]?.drops ?? 0) > 0;
   }

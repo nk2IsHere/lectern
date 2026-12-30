@@ -4,12 +4,14 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart';
+import 'bridge.dart';
 import 'dice.dart';
 import 'feet.dart';
 import 'fight.dart';
@@ -80,7 +82,7 @@ final class Beside {
   };
 
   /// The agent, or null while it is not in the scene.
-  GameAgent? agent;
+  Agent? agent;
 
   /// Whether the game hides it, and the place where the game had it.
   bool _hidden = false;
@@ -104,12 +106,12 @@ final class Beside {
   // alloc-cold: once per fight
   void begin(GameSession s) {
     final name = values.agent.toLowerCase();
-    for (final a in fight.player.scene.agents) {
+    for (final a in fight.player.scene.handles) {
       if (a.nameLower == name) agent = a;
     }
     final a = agent;
     if (a == null) return;
-    a.worldInto(_was, 0);
+    a.liveInto(_was, 0);
     _hidden = !isShown(s, a);
     final [hx, hz] = values.at;
     fight.ground.nearest(hx, fight.y, hz, _at);
@@ -127,14 +129,14 @@ final class Beside {
   final _at = Float64List(7);
 
   // alloc-cold: once per fight
-  void _dress(GameSession s, GameAgent a) {
+  void _dress(GameSession s, Agent a) {
     final e = s.runtime.engine;
     for (final m in body.start(e, a.name, a.scene.name, s.animations)) {
       s.log('Free Combat: the game has no clip $m');
     }
   }
 
-  void _show(GameSession s, GameAgent a) {
+  void _show(GameSession s, Agent a) {
     if (isShown(s, a)) return;
     _hidden = true;
     show(s, a, true);
@@ -147,7 +149,7 @@ final class Beside {
     final a = agent, p = _was;
     agent = null;
     // The next scene can have it already, on a thing of its own.
-    if (a == null || !a.alive || a.parent != null) return;
+    if (a == null || !a.alive || a.liveParent != null) return;
     a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
     if (_hidden) show(s, a, false);
   }
@@ -220,7 +222,7 @@ final class Beside {
 
   static double _way(double x, double z) => rootOf(x * x + z * z);
 
-  void _write(GameAgent a) {
+  void _write(Agent a) {
     final h = body.yaw / 2;
     a.placeWorld(x, feet.shown, z, 0, libm.sin(h), 0, libm.cos(h));
   }
@@ -323,7 +325,7 @@ final class Beside {
   }
 
   void snapRead(SnapReader r) {
-    agent = r.ref<GameAgent?>();
+    agent = r.ref<Agent?>();
     _hidden = r.boolean();
     _was.setAll(0, r.doubles());
     final d = r.doubles();

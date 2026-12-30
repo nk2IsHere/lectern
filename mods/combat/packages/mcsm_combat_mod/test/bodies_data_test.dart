@@ -23,7 +23,7 @@ void main() {
 
   void frame(GameSession g) {
     g.tick(1 / 60);
-    if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+    if (fightOf(g) case final f?) g.propsOf(f.player.live).set(kHearts, 10.0);
   }
 
   Fight begin(GameSession g) {
@@ -52,16 +52,16 @@ void main() {
           (a, p.x, p.z),
     ];
     for (final (i, (a, x, z)) in ours.indexed) {
-      final boxes = boxesOf(g, a);
+      final boxes = boxesOf(g, a.live);
       for (final (b, bx, bz) in ours.skip(i + 1)) {
         if ((bx - x).abs() + (bz - z).abs() > 3) continue;
-        meets(boxes, b, 1, '${a.name} ${b.name}');
+        meets(boxes, b.live, 1, '${a.name} ${b.name}');
       }
       for (final o in f.foes) {
         if (!o.alive || o.isLeaping) continue;
         if (o.values.manner == Manner.blast) continue;
         if ((o.x - x).abs() + (o.z - z).abs() > 3) continue;
-        meets(boxes, o.agent, o.values.size, '${a.name} ${o.agent.name}');
+        meets(boxes, o.agent.live, o.values.size, '${a.name} ${o.agent.name}');
       }
     }
     return (out, who);
@@ -140,8 +140,8 @@ void main() {
         most = math.max(
           most,
           depthOf(
-            boxesOf(g, a.agent, size: a.scale),
-            boxesOf(g, b.agent, size: b.scale),
+            boxesOf(g, a.agent.live, size: a.scale),
+            boxesOf(g, b.agent.live, size: b.scale),
           ),
         );
       }

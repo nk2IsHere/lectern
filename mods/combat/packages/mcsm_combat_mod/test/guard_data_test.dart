@@ -39,7 +39,7 @@ void main() {
       g.tick(1 / 60);
       g.controls.hostCursor = (x: 0.5, y: 0.5);
       // The hand does not defend itself in this time.
-      if (f.hearts < 6) g.propsOf(f.player).set(_hearts, 10.0);
+      if (f.hearts < 6) g.propsOf(f.player.live).set(_hearts, 10.0);
     }
     fail('no enemy attacks');
   }

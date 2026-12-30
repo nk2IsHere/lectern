@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -11,6 +12,8 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'attack.dart';
 import 'bomb.dart' show BombValues;
+import 'bridge.dart';
+import 'combat_part.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
@@ -47,7 +50,27 @@ final class CombatState extends GameExtensionState implements FightTells {
       final f = read('fights/$n.yml');
       if (f != null) places.addAll(FightValues.read(rules, f, _notes));
     }
+    session.combat = this;
   }
+
+  late CombatPart part;
+
+  /// Lectern's side of [part].
+  late final _host = GameProgramState(
+    session,
+    GameProgram(
+      combatMod,
+      version: 1,
+      join: directGame(() => part = CombatPart(this)),
+    ),
+  );
+
+  /// The mod's side of [a].
+  Agent handle(GameAgent a) =>
+      bridge(this, part.agentOf(_host.rows.idOf(a), a.name), a);
+
+  /// The agent with the number [id].
+  Agent known(int id) => handle(_host.rows.agents[id]);
 
   /// The mistakes in the files of values, for the log. The session can take a
   /// line from the first state of Lua on.
@@ -77,7 +100,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// has the chore [rail] and with [starts] a start on it. False in a place that
   /// the mod does not know.
   bool begin(
-    GameAgent player,
+    Agent player,
     FightOptions options, {
     String rail = '',
     bool starts = true,
@@ -85,10 +108,13 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (fight != null) return true;
     final values = _placeOf(player, rail);
     if (values == null) return false;
-    final view = session.scenes.findAgent(values.cameraAgent);
+    final view = session.named(values.cameraAgent);
     if (view == null) return false;
     _options = options;
-    _name = switch (session.propsOf(player).get(values.names.lost)?.value) {
+    _name = switch (session
+        .propsOf(player.live)
+        .get(values.names.lost)
+        ?.value) {
       final String n when n.isNotEmpty => n,
       _ => values.place.lost,
     };
@@ -103,7 +129,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// Puts [player] to the start of the [place]. False for a fight that goes on
   /// after a scene in its middle, where that scene left the player. The game
   /// [starts] it with a time of its line, else it goes on.
-  bool _toStart(GameAgent player, PlaceValues place, bool starts) {
+  bool _toStart(Agent player, PlaceValues place, bool starts) {
     if (!place.hasStart) return true;
     final [x, y, z, look] = place.start;
     final (at, turn) = player.world;
@@ -121,7 +147,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per fight
   /// The values of the place in which [player] is. A scene with several fights
   /// has them by the chore [rail] of the game.
-  FightValues? _placeOf(GameAgent player, [String rail = '']) {
+  FightValues? _placeOf(Agent player, [String rail = '']) {
     final file = player.scene.nameLower, dot = file.lastIndexOf('.');
     final scene = dot < 0 ? file : file.substring(0, dot);
     final own = rail.toLowerCase();
@@ -143,7 +169,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   FightOptions _options = const FightOptions();
   String _name = '';
 
-  Fight _new(FightValues values, GameAgent player, GameAgent view) => Fight(
+  Fight _new(FightValues values, Agent player, Agent view) => Fight(
     values,
     player,
     view,
@@ -155,7 +181,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   );
 
   /// The way that [player] faces as a fight begins.
-  double _firstLook(GameAgent player) {
+  double _firstLook(Agent player) {
     final f = player.world.$2.rotate(const Vec(0, 0, 1));
     return libm.atan2(f.x, f.z);
   }
@@ -177,14 +203,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (f == null || now == null) return;
     final lua = session.lua;
     lua.sm.start(f, [
-      lua.agentTable(hit.foe.agent),
+      lua.agentTable(hit.foe.agent.live),
       hit.harm,
       hit.swing + 1.0,
       hit.stops,
       // Whether the mod has sounds in the place of the game's.
       now.values.impact.hit.isNotEmpty,
     ]);
-    final left = session.propsOf(hit.foe.agent).get(_health)?.value;
+    final left = session.propsOf(hit.foe.agent.live).get(_health)?.value;
     now.impact.hit(session, hit, last: left is num && left <= 0);
   }
 
@@ -306,7 +332,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per blast
   @override
   void explodes(BombValues bomb, double x, double y, double z) {
-    final at = session.scenes.findAgent(bomb.at);
+    final at = session.named(bomb.at);
     at?.placeWorld(x, y + 0.8, z, 0, 0, 0, 1);
     if (bomb.effect.isNotEmpty) session.playChore(bomb.effect, priority: 0);
   }
@@ -316,7 +342,14 @@ final class CombatState extends GameExtensionState implements FightTells {
   void blasted(Foe foe, double harm) {
     final f = _hit, lua = session.lua;
     if (f == null) return;
-    lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, true, true, true]);
+    lua.sm.start(f, [
+      lua.agentTable(foe.agent.live),
+      harm,
+      1.0,
+      true,
+      true,
+      true,
+    ]);
   }
 
   // alloc-cold: once per hit of a friend
@@ -324,8 +357,8 @@ final class CombatState extends GameExtensionState implements FightTells {
   bool strikes(Foe foe, double harm, {required bool stops}) {
     final f = _hit, lua = session.lua;
     if (f == null) return false;
-    lua.sm.start(f, [lua.agentTable(foe.agent), harm, 1.0, stops, true]);
-    final left = session.propsOf(foe.agent).get(_health)?.value;
+    lua.sm.start(f, [lua.agentTable(foe.agent.live), harm, 1.0, stops, true]);
+    final left = session.propsOf(foe.agent.live).get(_health)?.value;
     return left is num && left <= 0;
   }
 
@@ -338,7 +371,7 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   void _tell(LuaFunction? f, Foe foe) {
     if (f == null) return;
-    session.lua.sm.start(f, [session.lua.agentTable(foe.agent)]);
+    session.lua.sm.start(f, [session.lua.agentTable(foe.agent.live)]);
   }
 
   @override
@@ -351,10 +384,11 @@ final class CombatState extends GameExtensionState implements FightTells {
     }
     _notes.clear();
     _hit = _attack = _reach = _more = _clear = _open = _burst = null;
+    _host.bindLua(ctx);
     final t = LuaTable();
     void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
     fn('Begin', (L) {
-      final a = ctx.toAgent(L.arg(1));
+      final a = agentIn(ctx, L.arg(1));
       L.push(
         a != null &&
             begin(
@@ -377,14 +411,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     // Adds an enemy to the fight or takes it out. True for an enemy whose
     // steps are the mod's, and true again if its poses are too.
     fn('Foe', (L) {
-      final a = ctx.toAgent(L.arg(1)), f = fight;
+      final a = agentIn(ctx, L.arg(1)), f = fight;
       var joined = false;
       if (a != null && f != null && !identical(a, f.player)) {
         f.enemies.leave(ctx.session, a);
         final own = L.toStr(5) ?? '';
         final kind = own.isNotEmpty
             ? own
-            : ctx.session.propsOf(a).get(f.values.names.kind)?.value;
+            : ctx.session.propsOf(a.live).get(f.values.names.kind)?.value;
         if (L.arg(2) == true && kind is String) {
           joined = f.enemies.join(
             ctx.session,
@@ -418,9 +452,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // The agents after the first one are its armour.
     fn('Wears', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), s = ctx.session;
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1))), s = ctx.session;
       final parts = [
-        for (var i = 2; i <= L.getTop(); i++) ?ctx.toAgent(L.arg(i)),
+        for (var i = 2; i <= L.getTop(); i++) ?agentIn(ctx, L.arg(i)),
       ];
       if (f == null) return 0;
       for (final a in parts.skip(1)) {
@@ -432,9 +466,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     // The files of the bow and the arrow of an enemy that the mod shoots with,
     // or nothing. With two agents they are its bow and its arrow.
     fn('Bow', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), a = f?.archer;
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1))), a = f?.archer;
       if (a == null) return 0;
-      final bow = ctx.toAgent(L.arg(2)), arrow = ctx.toAgent(L.arg(3));
+      final bow = agentIn(ctx, L.arg(2)), arrow = agentIn(ctx, L.arg(3));
       if (bow != null && arrow != null) {
         a.take(ctx.session, bow, arrow);
         return 0;
@@ -447,9 +481,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     // The file of the hat of an enemy, or nothing. With another agent it is its
     // hat.
     fn('Hat', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1))), h = f?.hat;
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1))), h = f?.hat;
       if (h == null) return 0;
-      final thing = ctx.toAgent(L.arg(2));
+      final thing = agentIn(ctx, L.arg(2));
       if (thing != null) {
         h.take(ctx.session, thing, f!.agent);
         return 0;
@@ -476,7 +510,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 3;
     });
     fn('Thing', (L) {
-      final a = ctx.toAgent(L.arg(2)), f = fight;
+      final a = agentIn(ctx, L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
         final taken =
@@ -492,7 +526,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // Whether the arrows of an enemy are the mod's. It lets one fly then.
     fn('Shoots', (L) {
-      final f = fight, by = f?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight, by = f?.enemies.of(agentIn(ctx, L.arg(1)));
       final own = by != null && f!.hands.arrows.all.isNotEmpty;
       if (own) f.enemies.shoots(by);
       L.push(own);
@@ -500,13 +534,13 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // Whether an enemy of the story comes later, with a wave.
     fn('Waits', (L) {
-      final a = ctx.toAgent(L.arg(1));
+      final a = agentIn(ctx, L.arg(1));
       L.push(a != null && (fight?.enemies.waves.waitsFor(a.name) ?? false));
       return 1;
     });
     // The points of health of an enemy, 0 for those of the game.
     fn('Health', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1)));
       L.push(f?.values.health ?? 0.0);
       return 1;
     });
@@ -518,14 +552,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // Whether the story has to wait with the death of an enemy.
     fn('Holds', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1)));
       L.push(f != null && fight!.enemies.holds(ctx.session, f));
       return 1;
     });
     // The attack of an enemy plays by a controller. Its legs go on with their
     // steps.
     fn('Attacks', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1)));
       if (f == null) return 0;
       final c = ctx.toController(L.arg(2));
       f.attackBegan(c, fight!.eyes);
@@ -535,7 +569,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     // The clip of a hit plays by a controller for some seconds, on the upper
     // body alone with the last argument.
     fn('Flinch', (L) {
-      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight?.enemies.of(agentIn(ctx, L.arg(1)));
       final c = ctx.toController(L.arg(2));
       if (f == null || c == null) return 0;
       c.ownSoundVolume = fight!.values.impact.hurt;
@@ -550,7 +584,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // The factor of the harm of an enemy's blow to the player.
     fn('Harm', (L) {
-      final f = fight, by = f?.enemies.of(ctx.toAgent(L.arg(1)));
+      final f = fight, by = f?.enemies.of(agentIn(ctx, L.arg(1)));
       final part = by?.fuse?.part ?? 1.0;
       L.push((f?.harm ?? 1.0) * (by?.values.harm ?? 1.0) * part);
       return 1;
@@ -562,7 +596,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     // Whether the dialog of the second argument begins a fight that needs a
     // checkpoint in the scene of the agent.
     fn('Saves', (L) {
-      final a = ctx.toAgent(L.arg(1)), node = L.toStr(2) ?? '';
+      final a = agentIn(ctx, L.arg(1)), node = L.toStr(2) ?? '';
       L.push(a != null && node.isNotEmpty && _placeOf(a)?.place.node == node);
       return 1;
     });
@@ -593,7 +627,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     // Notes a hit on the player. False in the time without harm.
     fn('Struck', (L) {
-      L.push(fight?.struck(ctx.toAgent(L.arg(1))) ?? true);
+      L.push(fight?.struck(agentIn(ctx, L.arg(1))) ?? true);
       return 1;
     });
     // Lets a chore that plays reach the player's upper body alone.
@@ -618,11 +652,17 @@ final class CombatState extends GameExtensionState implements FightTells {
   }
 
   @override
-  void tickStarted(GameSession s) => fight?.controls.look(s);
+  void tickStarted(GameSession s) {
+    _host.tickStarted(s);
+    fight?.controls.look(s);
+  }
 
   @override
-  void deliverInput(GameSession s) {
-    final f = fight;
+  void deliverInput(GameSession s) => _host.deliverInput(s);
+
+  /// One frame of the fight.
+  void steps() {
+    final s = session, f = fight;
     // The game leaves out a frame as the chore of a hit on the player ends, for a
     // camera that such a chore can have.
     s.render.ownCamera = f != null;
@@ -645,14 +685,16 @@ final class CombatState extends GameExtensionState implements FightTells {
   final _hud = FightHud();
 
   @override
-  void afterTick(GameSession s) => switch (fight) {
+  void afterTick(GameSession s) => _host.afterTick(s);
+
+  void shows() => switch (fight) {
     // The menu of a paused game has the screen alone.
     final f? when f.player.alive && f.player.scene.timeScale > 0 => _hud.show(
-      s,
+      session,
       f,
-      s.clock,
+      session.clock,
     ),
-    _ => _hud.hide(s.clock),
+    _ => _hud.hide(session.clock),
   };
 
   @override
@@ -673,10 +715,15 @@ final class CombatState extends GameExtensionState implements FightTells {
   Uint8List? takeFrame() => _hud.model.takeDelta();
 
   @override
+  void dispose() => _host.dispose();
+
+  @override
   List<Object> get snapObjects => [this];
 
   void snapWrite(SnapWriter w) {
     final f = fight;
+    snapping = this;
+    _host.snapWrite(w);
     w
       ..ref(_hit)
       ..ref(_attack)
@@ -699,6 +746,8 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   void snapRead(SnapReader r) {
     fight = null;
+    snapping = this;
+    _host.snapRead(r);
     _hit = r.ref<LuaFunction?>();
     _attack = r.ref<LuaFunction?>();
     _reach = r.ref<LuaFunction?>();
@@ -713,7 +762,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     _name = r.str();
     _isBack = true;
     final v = places[r.uint()];
-    final player = r.ref<GameAgent>(), view = r.ref<GameAgent>();
+    final player = r.ref<Agent>(), view = r.ref<Agent>();
     _options = FightOptions.snapMake(r);
     fight = _new(v, player, view)..snapRead(r);
   }

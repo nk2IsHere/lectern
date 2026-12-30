@@ -2,11 +2,13 @@
 // blow as it lands.
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
+import 'bridge.dart';
 import 'foe.dart';
 import 'friend.dart';
 import 'gait.dart' show rootOf;
@@ -63,7 +65,7 @@ final class Vault extends Show {
   @override
   List<(String, String, String)> get things => const [];
   @override
-  bool take(GameSession s, String name, GameAgent a) => false;
+  bool take(GameSession s, String name, Agent a) => false;
 
   void _to(VaultPhase next) {
     phase = next;
@@ -326,7 +328,7 @@ final class Vault extends Show {
     if (!on && !_held) return;
     _held = on;
     if (k.length != 7 || !t.alive) return;
-    t.placeLocal(k[0], k[1], k[2], k[3], k[4], k[5], k[6]);
+    t.putLocal(k[0], k[1], k[2], k[3], k[4], k[5], k[6]);
   }
 
   // alloc-cold: once per show and fight

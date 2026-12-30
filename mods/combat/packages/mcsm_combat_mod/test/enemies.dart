@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
@@ -7,7 +8,7 @@ import 'package:vector_math/vector_math.dart';
 
 /// What the enemies of a fight do in each frame.
 final class EnemyWatch {
-  final _off = <GameAgent, double>{};
+  final _off = <Agent, double>{};
 
   /// The longest time in seconds for which one within 8 m looked more than 45
   /// degrees past the player.
@@ -20,8 +21,8 @@ final class EnemyWatch {
   /// The most who had a turn at once, and the most of those outside the frame.
   int turns = 0, hidden = 0;
   double _ignored = 0;
-  final _still = <GameAgent, double>{};
-  final _hands = <GameAgent, (double, double)>{};
+  final _still = <Agent, double>{};
+  final _hands = <Agent, (double, double)>{};
 
   void see(Fight f, double dt) {
     final d = f.enemies.director;

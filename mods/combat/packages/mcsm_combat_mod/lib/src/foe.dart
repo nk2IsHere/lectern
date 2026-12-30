@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
@@ -13,6 +14,7 @@ import 'archer.dart';
 import 'armour.dart';
 import 'bodies.dart';
 import 'bomb.dart' show Fuse;
+import 'bridge.dart';
 import 'climb.dart';
 import 'crawler.dart';
 import 'feet.dart';
@@ -39,7 +41,7 @@ final class Foe implements Solid {
     _adopt(first: true);
   }
 
-  final GameAgent agent;
+  final Agent agent;
   final FoeValues values;
 
   /// Whether a hit can stop its attacks at all, and whether it came beside those
@@ -93,7 +95,7 @@ final class Foe implements Solid {
       return;
     }
     // A dying one has the height of its clip.
-    agent.worldInto(_fell, 0);
+    agent.liveInto(_fell, 0);
     agent.placeWorld(x, _fell[1], z, _fell[3], _fell[4], _fell[5], _fell[6]);
   }
 
@@ -262,7 +264,7 @@ final class Foe implements Solid {
       dying = -1;
       return;
     }
-    final p = s.propsOf(agent);
+    final p = s.propsOf(agent.live);
     health = switch (p.get(_health)?.value) {
       final num n => n.toDouble(),
       _ => 0,
@@ -293,7 +295,7 @@ final class Foe implements Solid {
   /// the game turned it.
   void _adopt({bool first = false}) {
     final a = _now, b = _wrote;
-    agent.worldInto(a, 0);
+    agent.liveInto(a, 0);
     feet.place(a[0], a[1], a[2]);
     final to = 2 * libm.atan2(a[4], a[6]);
     _yaw = first ? to : wrapAngle(_yaw + to - 2 * libm.atan2(b[4], b[6]));
@@ -303,7 +305,7 @@ final class Foe implements Solid {
   /// Whether something else than the fight moved the agent since [write].
   bool get _moved {
     final a = _now, b = _wrote;
-    agent.worldInto(a, 0);
+    agent.liveInto(a, 0);
     final dx = a[0] - b[0], dz = a[2] - b[2];
     return dx * dx + dz * dz > 1e-6;
   }
@@ -802,7 +804,7 @@ final class Foe implements Solid {
         0,
         libm.cos(h),
       )
-      ..worldInto(_wrote, 0);
+      ..liveInto(_wrote, 0);
   }
 
   /// Goes on with a dying enemy. The push of the last hit ends, and it flies
@@ -883,7 +885,7 @@ final class Foe implements Solid {
   // alloc-cold: once per restore
   /// An enemy of the values [v] from a snapshot.
   static Foe snapMake(SnapReader r, FoeValues v) {
-    final a = r.ref<GameAgent>();
+    final a = r.ref<Agent>();
     return Foe(a, v, canStop: r.boolean(), added: r.boolean())..snapRead(r);
   }
 

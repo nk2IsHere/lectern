@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -10,6 +11,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
 import 'blocks.dart' show Block;
+import 'bridge.dart';
 import 'dice.dart';
 import 'fight.dart';
 import 'float_key.dart';
@@ -105,7 +107,7 @@ final _livesLeast = symbolOfLua('Emitter - PP Lifespan Min');
 final class _Light {
   _Light(this.lamp);
   final Lamp lamp;
-  GameAgent get agent => lamp.agent;
+  Agent get agent => lamp.agent;
 
   /// The seconds since its blast, or -1.
   double since = -1;
@@ -115,7 +117,7 @@ final class _Light {
 /// bounces to its place, where it lies on a face.
 final class _Piece {
   _Piece(this.agent, this.kind);
-  final GameAgent agent;
+  final Agent agent;
 
   /// What it is a piece of: `earth`, `shard` of an armour or `chip` of a block.
   final String kind;
@@ -139,7 +141,7 @@ final class Blasts {
 
   /// The emitters of the smoke, those of the bodies, and the seconds since they
   /// burn, or -1.
-  final _smoke = <GameAgent>[], _poofs = <GameAgent>[];
+  final _smoke = <Agent>[], _poofs = <Agent>[];
   double _burns = -1;
 
   /// The values of the last blast.
@@ -168,7 +170,7 @@ final class Blasts {
 
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
-  bool take(GameSession s, String name, GameAgent a) {
+  bool take(GameSession s, String name, Agent a) {
     switch (name) {
       case 'light':
         _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
@@ -192,7 +194,7 @@ final class Blasts {
     double x,
     double y,
     double z,
-    GameAgent? at, {
+    Agent? at, {
     required bool close,
     double? breaks,
   }) {
@@ -212,7 +214,7 @@ final class Blasts {
     _clear(s);
     if (at != null) _emittersOf(s, at);
     for (final a in _smoke) {
-      final had = s.propsOf(a);
+      final had = s.propsOf(a.live);
       final p = s.runtime.agentTransientSet(a.name, entry: a.data);
       final rate = had.get(_rate)?.value, lives = had.get(_lives)?.value;
       if (rate is! num || lives is! num) continue;
@@ -227,7 +229,7 @@ final class Blasts {
         ..setLocal(_lives, 'float', k.clears);
     }
     if (k.poofs.isNotEmpty) {
-      for (final a in fight.player.scene.agents) {
+      for (final a in fight.player.scene.handles) {
         if (a.nameLower.startsWith(k.poofs)) _poofs.add(a);
       }
     }
@@ -320,9 +322,9 @@ final class Blasts {
   }
 
   // alloc-cold: once per blast
-  void _emittersOf(GameSession s, GameAgent a) {
-    if (s.propsOf(a).get(_tint) != null) _smoke.add(a);
-    for (final c in a.children) {
+  void _emittersOf(GameSession s, Agent a) {
+    if (s.propsOf(a.live).get(_tint) != null) _smoke.add(a);
+    for (final c in a.liveChildren) {
       _emittersOf(s, c);
     }
   }
@@ -388,7 +390,7 @@ final class Blasts {
   /// The seconds in which a piece gets small before it is gone.
   static const _goes = 0.35;
 
-  static void _scale(GameSession s, GameAgent a, double size) =>
+  static void _scale(GameSession s, Agent a, double size) =>
       setFloat(s, a, _size, size);
 
   /// Goes on by [dt] seconds.
@@ -576,12 +578,9 @@ final class Blasts {
   void snapRead(SnapReader r) {
     _dice.snapRead(r);
     r
-      ..listInto(
-        _shines,
-        () => _Light(Lamp(r.ref<GameAgent>()))..since = r.f64(),
-      )
+      ..listInto(_shines, () => _Light(Lamp(r.ref<Agent>()))..since = r.f64())
       ..listInto(_pieces, () {
-        final p = _Piece(r.ref<GameAgent>(), r.str());
+        final p = _Piece(r.ref<Agent>(), r.str());
         final d = r.doubles();
         p
           ..since = d[0]
@@ -595,8 +594,8 @@ final class Blasts {
           ..way.setAll(0, r.doubles());
         return p;
       })
-      ..listInto(_smoke, r.ref<GameAgent>)
-      ..listInto(_poofs, r.ref<GameAgent>);
+      ..listInto(_smoke, r.ref<Agent>)
+      ..listInto(_poofs, r.ref<Agent>);
     _burns = r.f64();
     _now = fight.values.foes[r.str()]?.bomb.blast;
   }

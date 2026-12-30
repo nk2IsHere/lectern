@@ -1,7 +1,9 @@
 // A puff of smoke of the game: an emitter that a script made and the chore of its
 // burst.
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 
+import 'bridge.dart';
 import 'values.dart';
 
 /// The effect of a puff.
@@ -20,7 +22,7 @@ final class PuffValues {
 /// A puff with the values [k] from the emitter [agent].
 final class Puff {
   Puff(this.agent, this.k);
-  final GameAgent agent;
+  final Agent agent;
   final PuffValues k;
 
   // alloc-cold: some times in a show

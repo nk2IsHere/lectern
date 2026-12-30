@@ -39,7 +39,7 @@ void main() {
     expect(f.enemies.guests.all.map((k) => k.kind), contains('SmallZombie'));
     Foe? small() => f.foes.where((o) => identical(o.values, v)).firstOrNull;
     for (var i = 0; i < 60 * 25 && small() == null; i++) {
-      g.propsOf(f.player).set(kHearts, 10.0);
+      g.propsOf(f.player.live).set(kHearts, 10.0);
       frame(g);
     }
     final o = small()!, l = o.leap!;
@@ -48,7 +48,7 @@ void main() {
     }
     expect(o.health, 1);
     final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
-    expect(isShown(g, hat), isTrue);
+    expect(isShown(g, g.handle(hat)), isTrue);
     expect(hat.world.$1.y - o.y, inInclusiveRange(0.7, 1.0));
     // It leaps within some seconds and hits one who only stands there.
     var had = 0.0, high = 0.0;
@@ -69,7 +69,7 @@ void main() {
       frame(g);
     }
     expect(o.alive, isFalse);
-    expect(isShown(g, hat), isFalse);
+    expect(isShown(g, g.handle(hat)), isFalse);
     expect(errors, isEmpty);
   }, skip: noPlace(town));
 }

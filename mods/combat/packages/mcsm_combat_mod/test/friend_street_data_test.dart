@@ -20,14 +20,14 @@ void main() {
     final g = inFight(), f = fightOf(g)!, p = f.friends.all.single;
     final sword = g.scenes.findAgent(p.values.holds.single)!;
     expect((p.state, p.agent!.name), (FriendState.fights, 'Jack'));
-    expect(isShown(g, sword), isTrue);
+    expect(isShown(g, g.handle(sword)), isTrue);
     var blows = 0;
     for (var i = 0; i < 60 * 60 && fightOf(g) != null; i++) {
       final busy = p.isBusy;
       play(g);
       if (!busy && p.isBusy) blows++;
       if (f.hearts < 4) {
-        g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+        g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       }
     }
     expect(blows, greaterThan(5));
@@ -35,7 +35,7 @@ void main() {
     expect(f.friends.kills, lessThanOrEqualTo(0.2 * (f.stage.dead + 1)));
     // The game has him and his sword back.
     expect(fightOf(g), isNull);
-    expect(isShown(g, sword), isFalse);
+    expect(isShown(g, g.handle(sword)), isFalse);
     expect(errors, isEmpty);
   }, skip: noStreet);
 }

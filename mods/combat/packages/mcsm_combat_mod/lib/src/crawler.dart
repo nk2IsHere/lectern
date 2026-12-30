@@ -10,6 +10,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show letGo;
+import 'bridge.dart';
 import 'foe.dart';
 import 'foe_body.dart';
 import 'gait.dart' show easeShare, rootOf, sizeOf, wrapAngle;

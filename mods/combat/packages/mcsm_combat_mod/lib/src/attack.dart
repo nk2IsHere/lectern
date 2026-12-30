@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
@@ -10,6 +11,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
+import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
@@ -48,7 +50,7 @@ final class Attack {
 
   /// The chore of the last swing and the agent with the blade.
   Controller? _chore;
-  GameAgent? _weapon;
+  Agent? _weapon;
 
   /// The way of the last swing in the world, and whether it goes where the
   /// player steps and not where the player looks.
@@ -232,15 +234,15 @@ final class Attack {
 
   // alloc-cold: once per swing
   /// The sword in the player's hand.
-  GameAgent? swordOf(GameSession s) {
+  Agent? swordOf(GameSession s) {
     final names = s
-        .propsOf(fight.player)
+        .propsOf(fight.player.live)
         .get(fight.values.names.weapons)
         ?.value;
     // The game has a list of weapons or the name of one.
     return switch (names) {
-      final String n when n.isNotEmpty => s.scenes.findAgent(n),
-      [final n, ...] => s.scenes.findAgent('$n'),
+      final String n when n.isNotEmpty => s.named(n),
+      [final n, ...] => s.named('$n'),
       _ => null,
     };
   }
@@ -362,7 +364,7 @@ final class Attack {
     if (w == null || !w.alive) return;
     // alloc: a constant, which has its box once
     final a = _at..fillRange(0, 7, 0);
-    w.worldInto(a, 0);
+    w.liveInto(a, 0);
     final x = a[3], y = a[4], z = a[5], q = a[6];
     // The blade lies along the z of the sword.
     final dx = 2 * (x * z + q * y), dy = 2 * (y * z - q * x);
@@ -491,7 +493,7 @@ final class Attack {
 
   void snapRead(SnapReader r) {
     _chore = r.ref<Controller?>();
-    _weapon = r.ref<GameAgent?>();
+    _weapon = r.ref<Agent?>();
     final foes = fight.foes, at = r.int_();
     aimed = at < 0 ? null : foes[at];
     final touched = <int>[];

@@ -31,7 +31,7 @@ void main() {
     for (var i = 0; i < seconds * 60; i++) {
       g.tick(1 / 60);
       final f = fightOf(g)!..hearts = 10;
-      g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+      g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       each?.call(f);
     }
   }
@@ -244,7 +244,7 @@ void main() {
         play(g);
         final f = fightOf(g);
         if (f == null) break;
-        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        if (f.hearts < 5) g.propsOf(f.player.live).set(health, 10.0);
         for (final p in f.friends.all) {
           final (x, z) = was[p] ?? (p.x, p.z);
           was[p] = (p.x, p.z);
@@ -271,7 +271,7 @@ void main() {
     // Nobody strikes the ring, and Jesse is safe.
     void rests(double seconds) {
       for (var i = 0; i < seconds * 60; i++) {
-        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        if (f.hearts < 5) g.propsOf(f.player.live).set(health, 10.0);
         g.tick(1 / 60);
       }
     }
@@ -389,10 +389,10 @@ void main() {
     waits(g, 3);
     expect(f.stage.inNeed, 2);
     final health = symbolOfLua('Health - Current');
-    g.propsOf(f.player).set(health, 0.1);
+    g.propsOf(f.player.live).set(health, 0.1);
     while (fightOf(g) != null && g.clock < 120) {
-      final had = g.propsOf(f.player).get(health)?.value;
-      if (had is num && had > 0.1) g.propsOf(f.player).set(health, 0.1);
+      final had = g.propsOf(f.player.live).get(health)?.value;
+      if (had is num && had > 0.1) g.propsOf(f.player.live).set(health, 0.1);
       g.tick(1 / 60);
     }
     // The scene of the loss, the game's page for it and the way back.

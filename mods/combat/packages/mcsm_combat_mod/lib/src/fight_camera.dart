@@ -3,11 +3,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bridge.dart';
 import 'clear_way.dart';
 import 'fight.dart';
 import 'foe.dart';
@@ -33,7 +35,7 @@ final class FightCamera {
   final Fight fight;
 
   /// The camera of the fight, which the story shows and takes away.
-  final GameAgent agent;
+  final Agent agent;
   final CameraValues values;
   final FollowCamera follow;
   final Lens lens;
@@ -52,7 +54,7 @@ final class FightCamera {
 
   /// The agent that gets the place of the camera. The game's shake of a hit
   /// sets the camera itself back to its place on its carrier.
-  GameAgent get carrier => switch (agent.parent) {
+  Agent get carrier => switch (agent.liveParent) {
     final p? when p.alive && !identical(p, fight.player) => p,
     _ => agent,
   };
@@ -283,7 +285,7 @@ final class FightCamera {
     final sp = libm.sin(p), cp = libm.cos(p);
     final sy = libm.sin(w), cy = libm.cos(w);
     // A shake would else leave its last place on the camera.
-    agent.placeLocal(0, 0, 0, 0, 0, 0, 1);
+    agent.putLocal(0, 0, 0, 0, 0, 0, 1);
     final hit = fight.impact, on = hit.push, flat = on * libm.cos(f.tilt);
     var ax = hit.awayX, az = hit.awayZ;
     if (ax != 0 || az != 0) {

@@ -75,7 +75,7 @@ void main() {
           .firstOrNull;
       final blade = f.attack.swordOf(g)!;
       expect((h.slot, isShown(g, blade)), (Hands.building, false));
-      expect(isShown(g, held()!), isTrue);
+      expect(isShown(g, g.handle(held()!)), isTrue);
       expect(f.blocks.aims, isTrue, reason: 'the outline without a button');
       // No shield with them.
       f.blocks.left = 0;
@@ -88,7 +88,7 @@ void main() {
       g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
       waits(g, 2 / 60);
       expect((h.slot, f.attack.plays), (Hands.sword, true));
-      expect((isShown(g, blade), isShown(g, held()!)), (true, false));
+      expect((isShown(g, blade), isShown(g, g.handle(held()!))), (true, false));
       waits(g, 1);
       // The wheel goes through all that is there, on and back.
       void wheel(int code) {
@@ -156,7 +156,7 @@ void main() {
     final b = f.blocks.all.single, light = Float64List(3);
     expect(s.lightUnder(b.bx, b.by, b.bz, light), isTrue);
     // A light map holds the root of the light.
-    final value = g.propsOf(b.agent).get(_value)!.value! as List;
+    final value = g.propsOf(b.agent.live).get(_value)!.value! as List;
     for (var i = 0; i < 3; i++) {
       final v = (value[i] as num).toDouble();
       expect(v * v, closeTo(light[i], 1e-9));
@@ -167,7 +167,7 @@ void main() {
     // One on top of it has the same.
     expect(s.lightUnder(b.bx, b.by + 1, b.bz, Float64List(3)), isTrue);
     // It has left the lights of the figures for the group of the scene.
-    expect(g.propsOf(b.agent).get(_groups)!.value, {r'$map': isEmpty});
+    expect(g.propsOf(b.agent.live).get(_groups)!.value, {r'$map': isEmpty});
     expect(errors, isEmpty);
   }, skip: noHorde);
 
@@ -266,7 +266,7 @@ void main() {
     for (var i = 0; i < 60 * 40 && f.y > y + 0.1; i++) {
       f.did.add('build');
       if (f.hearts < 5) {
-        g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+        g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       }
       g.tick(1 / 60);
       heights.add(f.blocks.all.length);
@@ -300,11 +300,14 @@ void main() {
         g.tick(1 / 60);
         if (f.hearts < hearts) {
           if (first.isNaN) first = g.clock - began;
-          final body = [...boxesOf(g, f.player), ...legsOf(g, f.player)];
+          final body = [
+            ...boxesOf(g, f.player.live),
+            ...legsOf(g, f.player.live),
+          ];
           final near = [
             for (final o in f.foes)
               if (o.striking >= 0 && o.away < 2.5)
-                gapOf(armsOf(g, o.agent, size: o.values.size), body),
+                gapOf(armsOf(g, o.agent.live, size: o.values.size), body),
           ]..sort();
           if (from > y + 0.5) gaps.add(near.first);
         }
