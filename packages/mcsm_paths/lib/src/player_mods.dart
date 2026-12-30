@@ -8,6 +8,7 @@ import 'package:yaml/yaml.dart';
 import 'list_slashed.dart';
 import 'mod_borrows.dart';
 import 'mod_option.dart';
+import 'mod_program.dart';
 import 'replace_file.dart';
 import 'slashed.dart';
 import 'slice_files.dart';
@@ -26,6 +27,9 @@ final class PlayerMod {
     this.api = PlayerMods.api,
     this.dependencies = const [],
     this.player = const [],
+    this.program,
+    this.programHash = '',
+    this.isConfirmed = true,
     this.on = false,
     this.shipped = false,
     this.options = const {},
@@ -50,6 +54,21 @@ final class PlayerMod {
   /// The parts of the player that the mod's player script uses, of
   /// [PlayerMods.playerParts].
   final List<String> player;
+
+  /// The program of a compiled mod, or null for one of scripts and data alone.
+  final ModProgram? program;
+
+  /// The hash of the file of [program], empty without one.
+  final String programHash;
+
+  /// Whether the player trusts the file of [program] as it is now ([ModTrust]).
+  /// True for a mod without a program and for one that comes with Lectern.
+  final bool isConfirmed;
+
+  /// Whether the mod takes part. It is on, it has no problem, and its program
+  /// was made for this Lectern and has the player's trust.
+  bool get runs =>
+      on && problem == null && isConfirmed && (program?.fits ?? true);
 
   /// The mod's switch in `mods.json`.
   final bool on;
@@ -260,8 +279,7 @@ abstract final class PlayerMods {
       ? const []
       : [
           for (final m in all().reversed)
-            if (m.on && m.problem == null && m.dependencies.any(names.contains))
-              m,
+            if (m.runs && m.dependencies.any(names.contains)) m,
         ];
 
   // alloc-cold: once per slice.
@@ -329,7 +347,8 @@ abstract final class PlayerMods {
   /// Returns a hash of [m]'s files, for the headers of snapshots and
   /// recordings. It covers the names and bytes of all files. An image, as
   /// in a texture pack of several GB, counts with its name and size alone. The
-  /// folder of the code that is compiled into Lectern is left out.
+  /// folder of the code that is compiled into Lectern and that of the source
+  /// of a program are left out.
   static String hashOf(PlayerMod m) => _hashes[m.dir] ??= _hash(m.dir);
 
   static String _hash(String dir) {
@@ -337,7 +356,8 @@ abstract final class PlayerMods {
       for (final e in listSlashed(Directory(dir), recursive: true))
         if (e is File)
           if (e.path.substring(dir.length + 1) case final rel
-              when !rel.startsWith('${SliceOverlays.modPackages}/'))
+              when !rel.startsWith('${SliceOverlays.modPackages}/') &&
+                  !rel.startsWith('${ModProgram.source}/'))
             rel: e,
     };
     final parts = BytesBuilder(copy: false);
@@ -429,8 +449,18 @@ abstract final class PlayerMods {
     dir = slashed(dir);
     final id = baseNameOf(dir);
     final on = state['on'] == true;
-    PlayerMod broken(String problem) =>
-        PlayerMod(id: id, dir: dir, on: on, shipped: shipped, problem: problem);
+    final hash = ModProgram.hashIn(dir) ?? '', hasProgram = hash.isNotEmpty;
+    final confirmed = !hasProgram || shipped || ModTrust.has(hash);
+    PlayerMod broken(String problem) => PlayerMod(
+      id: id,
+      dir: dir,
+      program: hasProgram ? const ModProgram() : null,
+      programHash: hash,
+      isConfirmed: confirmed,
+      on: on,
+      shipped: shipped,
+      problem: problem,
+    );
     if (!idForm.hasMatch(id)) {
       return broken(
         'The name of its folder may hold only lower-case letters, digits '
@@ -479,6 +509,14 @@ abstract final class PlayerMods {
           'Its $meta lists "$part" in "player". The parts are '
           '${playerParts.join(', ')}.';
     }
+    final program = hasProgram || y['program'] != null
+        ? ModProgram.of(y['program'])
+        : null;
+    if (program != null && !hasProgram) {
+      problem ??=
+          'It has no ${ModProgram.file}. Its author makes the file with mcsm '
+          'mods build.';
+    }
     var declared = const <ModOption>[];
     try {
       final f = File('$dir/$optionsFile');
@@ -504,6 +542,9 @@ abstract final class PlayerMods {
       api: api is int ? api : 0,
       dependencies: List.unmodifiable(dependencies),
       player: List.unmodifiable(player),
+      program: program,
+      programHash: hash,
+      isConfirmed: confirmed,
       on: on,
       shipped: shipped,
       options: Map.unmodifiable({

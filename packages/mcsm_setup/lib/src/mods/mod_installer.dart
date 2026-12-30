@@ -164,12 +164,13 @@ final class ModInstaller {
 
       final files = [
         for (final f in source.files)
-          if (f.path.startsWith(base))
-            (path: f.path.substring(base.length), size: f.size, at: f.at)
-          else
+          if (!f.path.startsWith(base))
             throw ModRefused(
               'The file ${f.path} is outside the folder of the mod.',
-            ),
+            )
+          else if (f.path.substring(base.length) case final path
+              when !isProgramSource(path))
+            (path: path, size: f.size, at: f.at),
       ];
       // A mod for a newer API may hold files that this version does not know.
       _refuseProblem(
@@ -283,6 +284,8 @@ final class ModInstaller {
       _delete(staged.staging);
     }
     _deletePrepared(id);
+    // The mark was for the files that were there before.
+    ModTrust.dropOwn(to);
     PlayerMods.forget();
     PlayerMods.clearErrors(id);
     PlayerMods.add(id, on: true);
@@ -305,6 +308,7 @@ final class ModInstaller {
         '${e.osError?.message ?? e.message}',
       );
     }
+    ModTrust.forget('$root/$id');
     PlayerMods.drop(id);
     _delete(gone);
     _deletePrepared(id);

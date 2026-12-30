@@ -87,6 +87,55 @@ void main() {
 
   List<TestEntry> with_(TestEntry e) => [entry('metadata.yml', _meta), e];
 
+  test('a compiled mod installs without its source and without trust', () {
+    ModTrust.path = '$root/trusted.json';
+    addTearDown(() => ModTrust.path = null);
+    writeZip(zip, [
+      entry('metadata.yml', '${_meta}program: {api: 1, dart: 3.13.5}\n'),
+      entry('program.dill', 'one'),
+      entry('shaders/records.json', '{}'),
+      entry('shaders/bundle/metal/a.0.shaderbundle.gz', 'x'),
+      entry('program/lib/main.dart', 'void main() {}'),
+      entry('program/pubspec.yaml', 'name: a'),
+    ]);
+    final staged = installer.stage(zip);
+    expect(staged.mod.program?.api, 1);
+    installer.place(staged);
+    expect(
+      state().keys.where((k) => k.startsWith('/hello/')).toList()..sort(),
+      [
+        '/hello/metadata.yml',
+        '/hello/program.dill',
+        '/hello/shaders',
+        '/hello/shaders/bundle',
+        '/hello/shaders/bundle/metal',
+        '/hello/shaders/bundle/metal/a.0.shaderbundle.gz',
+        '/hello/shaders/records.json',
+      ],
+    );
+    PlayerMod hello() => PlayerMods.all().firstWhere((m) => m.id == 'hello');
+    expect((hello().on, hello().isConfirmed), (true, false));
+    // A removed mod takes the player's word with it.
+    ModTrust.setOwn(hello().dir, hello().programHash);
+    PlayerMods.forget();
+    expect(hello().isConfirmed, isTrue);
+    installer.remove('hello');
+    expect(ModTrust.has(staged.mod.programHash), isFalse);
+  });
+
+  test('code in any other form is refused', () {
+    for (final name in [
+      'program.so',
+      'program.dylib',
+      'other.dill',
+      's1/program.dill',
+      'shaders/run.shaderbundle.gz',
+      'lib/main.dart',
+    ]) {
+      refusedZip(with_(entry(name, 'x')), name);
+    }
+  });
+
   test('a zip installs and is on, first in the order', () async {
     writeZip(zip, [
       entry('hello/', ''),
@@ -266,8 +315,8 @@ void main() {
     refusedZip(with_(entry('a.glb', '')), 'is a mesh');
     refusedZip(with_(entry('a.ogg', '')), 'is a sound');
     refusedZip(with_(entry('a.anm', '')), 'is an animation');
-    refusedZip(with_(entry('packages/a/a.dart', '')), 'is a program');
-    refusedZip(with_(entry('a.dll', '')), 'is a program');
+    refusedZip(with_(entry('packages/a/a.dart', '')), 'is code');
+    refusedZip(with_(entry('a.dll', '')), 'is code');
     refusedZip(with_(entry('LICENSE', '')), 'is no file of a mod');
     refusedZip(with_(entry('slices.yml', '')), 'declares new content');
   });
