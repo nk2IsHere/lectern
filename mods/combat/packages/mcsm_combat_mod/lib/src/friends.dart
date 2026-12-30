@@ -115,9 +115,35 @@ final class Friends {
     }
   }
 
+  /// The lines that they can say, and how many of them were read since the
+  /// beginning or the restore of the fight.
+  late final _lines = [
+    for (final f in all)
+      for (final ids in f.values.lines.values)
+        for (final id in ids) (f, id),
+  ];
+  int _read = 0;
+
+  /// Whether each line is there before somebody says it.
+  bool get isRead => _read >= _lines.length;
+
+  // alloc-cold: once per line
+  /// Reads the next line ahead, its chore and the movements of its mouth. One comes
+  /// in a step, thus all are there before the first call for help.
+  void _reads(GameSession s) {
+    final (f, id) = _lines[_read++];
+    s.slice.chore(_choreOf(id));
+    final a = f.agent, line = s.slice.lineById(id);
+    if (a == null || line == null) return;
+    s.runtime.engine.clipFor(a.name, '${line.clip}.anm');
+  }
+
+  static String _choreOf(int id) => 'say_$id.chore';
+
   /// Goes on by [dt] seconds, after the enemies.
   void update(GameSession s, double dt) {
     if (all.isEmpty) return;
+    if (!isRead) _reads(s);
     _quiet += dt;
     _time += dt;
     // An enemy that the player hits turns to the player.
@@ -242,7 +268,7 @@ final class Friends {
     for (final id in who.values.lines[what] ?? const <int>[]) {
       if (!_said.add(id)) continue;
       final c = s.playChore(
-        'say_$id.chore',
+        _choreOf(id),
         priority: 9000,
         remap: {'speaker': a.name},
       );
