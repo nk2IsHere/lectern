@@ -419,4 +419,43 @@ void main() {
     e.advance(1 / 30);
     expect(e.evaluate()['Jesse']?.mover, isNull);
   });
+
+  // The grip of a weapon is a mover of the weapon's agent in the chore of its
+  // fighter.
+  test('a chore that keeps one agent still moves another', () {
+    Map<String, Object?> at(double x) => {
+      r'$type': 'Transform',
+      'mRot': [0.0, 0.0, 0.0, 1.0],
+      'mTrans': [x, 0.0, 0.0],
+    };
+    Map<String, Object?> placed(String name, double x) => resource(
+      resName: name,
+      agentResource: true,
+      flags: 0x10,
+      priority: 100000,
+      values: [
+        kv('Transform', 'absoluteNode', [sample(0, at(x))]),
+      ],
+    );
+    fx.chore(
+      'swing.chore',
+      chore(
+        'swing.chore',
+        4,
+        [placed('4444444444444444', 1), placed('5555555555555555', 2)],
+        [
+          ('Jesse', [0]),
+          ('Reuben', [1]),
+        ],
+      ),
+    );
+    final e = engine()..play('swing.chore', priority: 9800);
+    e.playing.last.staysPut = (a) => a == 'Jesse';
+    e.advance(1 / 30);
+    e.evaluate();
+    e.advance(1 / 30);
+    final s = e.evaluate();
+    expect(s['Jesse']?.mover, isNull);
+    expect(s['Reuben']?.mover?.translation.x, 2);
+  });
 }

@@ -4,7 +4,8 @@
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
 import 'package:mcsm_game/mcsm_game.dart';
 
-/// Keeps the idles from the places of the bodies.
+/// Keeps the idles from the places of the bodies. A weapon keeps the grip that
+/// its idle gives it.
 final class Idles {
   // alloc-cold: once per session
   /// The bodies of the names for which [fights] is true are the fight's.
@@ -22,7 +23,7 @@ final class Idles {
     if (inst.controller.priority > _highest) return;
     final agents = inst.agents;
     for (var i = 0; i < agents.length; i++) {
-      if (fights(agents[i].sceneAgent)) inst.dropsMovers = true;
+      if (fights(agents[i].sceneAgent)) inst.staysPut = fights;
     }
   }
 
@@ -34,9 +35,11 @@ final class Idles {
   /// Gives the idles of [agent] back as they were.
   void free(String agent) {
     for (final inst in session.runtime.engine.playing) {
-      if (inst.controller.priority > _highest || !inst.dropsMovers) continue;
+      if (inst.controller.priority > _highest || inst.staysPut == null) {
+        continue;
+      }
       if (inst.agents.any((a) => a.sceneAgent == agent)) {
-        inst.dropsMovers = false;
+        inst.staysPut = null;
       }
     }
   }

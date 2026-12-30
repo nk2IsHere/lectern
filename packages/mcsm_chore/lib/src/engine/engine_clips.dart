@@ -1,6 +1,12 @@
 // Clips by agent, and the relativeNode velocity mixer.
 part of 'engine.dart';
 
+/// Whether the chore of [ai] does not move its agent.
+bool _keptStill(ChoreAgentInst ai) {
+  final i = ai.inst;
+  return i.dropsMovers || (i.staysPut?.call(ai.sceneAgent) ?? false);
+}
+
 extension ChoreEngineClips on ChoreEngine {
   Clip? _clip(String stem, String anm) {
     if (slice.closeCount != _clipsAt) _forgetClips();
@@ -66,7 +72,7 @@ extension ChoreEngineClips on ChoreEngine {
     }
 
     final out = <MixEntry<JointValue>>[];
-    final agentDrops = ai.agent.flags & 1 != 0 || ai.inst.dropsMovers;
+    final agentDrops = ai.agent.flags & 1 != 0 || _keptStill(ai);
     final stem = slice.agent(ai.sceneAgent)?.skeleton;
     for (final b in ai.bindings) {
       final r = b.resource;

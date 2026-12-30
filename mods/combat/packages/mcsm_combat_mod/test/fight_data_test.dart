@@ -2,6 +2,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart' show SliceAudio;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
@@ -314,8 +315,46 @@ void main() {
     }
     // A blow at the player can end one of them.
     expect(swings, inInclusiveRange(3, 4));
-    // The blade reaches them one after another.
-    expect(order, anyOf([row, row.reversed.toList()]));
+    // The first swing reaches all of them. The clip leads the blade, so the one
+    // in the middle can be the first.
+    expect(order, unorderedEquals(row));
+  }, skip: skip);
+
+  test('the sword stands across the lower arm between the swings', () {
+    mods(on: true);
+    final g = street();
+    boot(g);
+    while (fightOf(g) == null) {
+      play(g);
+    }
+    final j = g.scenes.findAgent('Jesse')!;
+    final elbow = Float64List(7), wrist = Float64List(7), w = Float64List(7);
+    // The angle between the lower arm and the blade, which lies along the z of
+    // the sword.
+    double angle() {
+      expect(j.nodeFrameInto(symbolOfLua('elbow_R'), elbow, 0), isTrue);
+      expect(j.nodeFrameInto(symbolOfLua('wrist_R'), wrist, 0), isTrue);
+      fightOf(g)!.attack.swordOf(g)!.worldInto(w, 0);
+      final x = w[3], y = w[4], z = w[5], q = w[6];
+      final ax = wrist[0] - elbow[0], ay = wrist[1] - elbow[1];
+      final az = wrist[2] - elbow[2];
+      final dot =
+          ax * 2 * (x * z + q * y) +
+          ay * 2 * (y * z - q * x) +
+          az * (1 - 2 * (x * x + y * y));
+      return math.acos(dot / math.sqrt(ax * ax + ay * ay + az * az)) *
+          180 /
+          math.pi;
+    }
+
+    // The clips of the swings turn the grip on the way, and it is back before
+    // the next one.
+    for (var i = 0; i < 180; i++) {
+      play(g);
+      if (fightOf(g)!.attack.sword.since > 0.6) {
+        expect(angle(), greaterThan(60));
+      }
+    }
   }, skip: skip);
 
   test('the episode has each sound of the fight', () {

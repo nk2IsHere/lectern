@@ -38,11 +38,13 @@ final class PartChores {
   }
 
   void _set(GameSession s, int at) {
+    final agent = _agents[at];
     for (final i in s.runtime.engine.playing) {
       if (!identical(i.controller, _chores[at])) continue;
+      // The weapon is an agent of the chore too, and its grip is a mover.
       i
-        ..part = BodyPart(_agents[at], _legs[at] ? _rooted : trunkGroups)
-        ..dropsMovers = true;
+        ..part = BodyPart(agent, _legs[at] ? _rooted : trunkGroups)
+        ..staysPut = (a) => a == agent;
     }
   }
 

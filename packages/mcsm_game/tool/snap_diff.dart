@@ -599,6 +599,7 @@ const snapDiffIgnore = [
   // Read only while a chore is built. A chore that moves no agent is marked
   // again after a restore while it plays (StyleSystem.markMoverless).
   'ChoreInst._nestedMasterCuts', 'ChoreInst._dropsMovers',
+  'ChoreInst._staysPut',
   // A released set answers the same values. The flag only keeps it out of
   // its parents' child lists.
   'PropSet._released',
