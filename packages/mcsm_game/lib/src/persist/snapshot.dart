@@ -311,6 +311,8 @@ extension GameSessionSnapshots on GameSession {
         '$gameSnapshotVersion',
       );
     }
+    // A session that goes on from here has no boot frames.
+    slice.readClipFolders();
     final flags = r.int_();
     if (flags & _oldUiFlag != 0) {
       throw SnapError(

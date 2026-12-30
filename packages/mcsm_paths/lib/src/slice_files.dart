@@ -777,6 +777,11 @@ List<GameFile> diskFiles(String path, {bool recursive = false}) {
   ];
 }
 
+/// The folders that [sliceEntries] listed so far in this isolate. The listing of a
+/// large folder takes longer than a frame, and tests see by this that a step of the
+/// game reads none.
+int sliceListings = 0;
+
 // alloc-cold: a folder listed once (callers keep the listing).
 /// The entries of folder [rel] of the overlay folder [dir] itself, of
 /// either form, as [sliceEntries] gives them. A packed overlay lists its
@@ -845,6 +850,7 @@ List<({String rel, GameFile? file})> sliceEntries(
   bool recursive = false,
   bool mods = true,
 }) {
+  sliceListings++;
   final o = SliceOverlays.of(slice);
   final seen = <String>{};
   final out = <({String rel, GameFile? file})>[];
