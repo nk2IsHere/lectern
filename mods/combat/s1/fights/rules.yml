@@ -96,7 +96,7 @@ enemies:
       - {any: [Body/imp_fight_heavy_hit_blunt_07], volume: 0.7}
       - {any: [Zombies/voc_zombie_hit_multi], volume: 0.7}
     begin: 2
-    near: 0.95
+    near: 0.85
     lunge: 1.35
     from: 2.4
     to: 3.4

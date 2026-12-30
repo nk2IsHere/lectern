@@ -11,11 +11,13 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'archer.dart';
 import 'armour.dart';
+import 'bodies.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
 import 'feet.dart';
 import 'foe_arm.dart';
 import 'gait.dart';
+import 'ground.dart';
 import 'hat.dart';
 import 'leap.dart';
 import 'names.dart';
@@ -28,7 +30,7 @@ import 'values_fight.dart';
 final _health = symbolOfLua('Health - Current');
 
 /// An enemy.
-final class Foe {
+final class Foe implements Solid {
   Foe(this.agent, this.values, {this.canStop = true, this.added = false})
     : gait = Gait(values.steps) {
     body = BodyLayers(gait, stances: [?leap?.low]);
@@ -45,9 +47,51 @@ final class Foe {
   late final BodyLayers body;
 
   final feet = Feet();
+  @override
   double get x => feet.x;
+  @override
   double get y => feet.y;
+  @override
   double get z => feet.z;
+  @override
+  double get scale => values.size;
+  @override
+  final shape = BodyShape();
+
+  /// The way out of the body at which it stands, or 0, and the seconds for which
+  /// it does not press on.
+  double stopX = 0, stopZ = 0, stopLeft = 0;
+
+  /// Whether its blow lands now or is about to.
+  bool get isInBlow =>
+      striking >= values.strike - 0.12 && striking <= values.strikeEnd + 0.05;
+
+  /// Whether it is in the air of a leap.
+  bool get isLeaping => !push.on && (leap?.flies ?? false);
+
+  @override
+  void shifts(Ground ground, double dx, double dz) {
+    feet.move(ground, dx, dz, 0);
+    // It does not press on.
+    final d = _way(dx, dz), into = d < 1e-6 ? 0.0 : (vx * dx + vz * dz) / d;
+    if (into >= 0) return;
+    vx -= into * dx / d;
+    vz -= into * dz / d;
+  }
+
+  @override
+  void stands(GameSession s) {
+    if (alive) {
+      write();
+      hat?.place(s, this);
+      return;
+    }
+    // A dying one has the height of its clip.
+    agent.worldInto(_fell, 0);
+    agent.placeWorld(x, _fell[1], z, _fell[3], _fell[4], _fell[5], _fell[6]);
+  }
+
+  final _fell = Float64List(7);
   double vx = 0, vz = 0;
 
   /// Whom it fights, null for the player, and its distance to that one in this
@@ -345,7 +389,8 @@ final class Foe {
   /// The game's script began the attack, which [c] plays.
   void attackBegan(Controller? c, FoeView view) {
     striking = 0;
-    _asked = _reached = _landed = false;
+    _asked = _reached = _landed = _swept = false;
+    handGap = 0;
     _arm.forget();
     final k = values;
     _windRate = leap != null
@@ -495,7 +540,8 @@ final class Foe {
       if (away > k.near && striking >= k.waits) {
         toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
       }
-      if (!_reached && _arm.reaches(v)) reaches = _reached = true;
+      if (!_reached && !_swept) _swept = _arm.reaches(v);
+      if (_swept && !_reached && _touches(v)) reaches = _reached = true;
     }
     if (striking >= k.length || (_attack?.finished ?? false)) {
       _attack?.fadeOut(0.12);
@@ -511,6 +557,22 @@ final class Foe {
   }
 
   static const playerBody = 0.3;
+
+  /// The gap between its hands and the head or the trunk of the one whom it
+  /// fights, along the way between them. It is 0 for a block or for somebody
+  /// without a shape, whom the arm alone finds.
+  double handGap = 0;
+
+  /// Whether the arm swept over the place of that one in this blow.
+  bool _swept = false;
+
+  /// Whether the blow gets there now: as the hand touches the body, at once on a
+  /// shield, and at the end of the blow with a hand that is as good as there.
+  bool _touches(FoeView v) {
+    if (v.isCovered || handGap < 0.05) return true;
+    final k = values;
+    return handGap < 0.2 && striking > k.strikeEnd - 0.03;
+  }
 
   void _press(double dt, FoeView v) {
     final k = values;
@@ -648,7 +710,9 @@ final class Foe {
       _wx += dx * k;
       _wz += dz * k;
     }
-    final least = values.manner == Manner.press ? values.near - 0.2 : 1.2;
+    final least = values.manner == Manner.press
+        ? v.apart * (1 + scale) / 2
+        : 1.2;
     if (away < least && away > 1e-3) {
       final k = (least - away) * 4 / away;
       _wx += (x - v.x) * k;
@@ -657,6 +721,13 @@ final class Foe {
   }
 
   void _go(double dt, FoeView v, double look) {
+    // It does not press on into a body.
+    stopLeft -= dt;
+    final into = stopLeft > 0 ? _wx * stopX + _wz * stopZ : 0.0;
+    if (into < 0) {
+      _wx -= into * stopX;
+      _wz -= into * stopZ;
+    }
     final k = values.steps, stands = _wx == 0 && _wz == 0;
     final share = easeShare(dt, stands ? k.stop : k.start);
     final flies = leap?.flies ?? false;
@@ -761,7 +832,9 @@ final class Foe {
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
       ..doubles([side, think, _ring, _yaw])
       ..uint(row)
-      ..doubles([aside, _pace, _off, _offAside, opened, _windRate])
+      ..doubles([aside, _pace, _off, _offAside, opened, _windRate, handGap])
+      ..doubles([stopX, stopZ, stopLeft])
+      ..boolean(_swept)
       ..boolean(_blown)
       ..doubles([..._wrote, _blownFrom])
       ..boolean(alive)
@@ -784,6 +857,7 @@ final class Foe {
     hat?.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
+    shape.snapWrite(w);
   }
 
   // alloc-cold: once per restore
@@ -822,6 +896,12 @@ final class Foe {
     _offAside = own[3];
     opened = own[4];
     _windRate = own[5];
+    handGap = own[6];
+    final stops = r.doubles();
+    stopX = stops[0];
+    stopZ = stops[1];
+    stopLeft = stops[2];
+    _swept = r.boolean();
     _blown = r.boolean();
     final to = r.doubles();
     _wrote.setRange(0, 7, to);
@@ -846,6 +926,7 @@ final class Foe {
     hat?.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
+    shape.snapRead(r);
   }
 
   /// The attack that plays, for the parts of its chore after a restore.

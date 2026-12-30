@@ -14,6 +14,7 @@ export 'src/beside.dart';
 export 'src/blast.dart';
 export 'src/block_values.dart';
 export 'src/blocks.dart';
+export 'src/bodies.dart';
 export 'src/body.dart';
 export 'src/bomb.dart';
 export 'src/charge.dart';

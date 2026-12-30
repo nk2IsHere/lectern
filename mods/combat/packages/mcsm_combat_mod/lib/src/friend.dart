@@ -8,6 +8,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'bodies.dart';
 import 'body.dart';
 import 'charge.dart';
 import 'dice.dart';
@@ -31,7 +32,7 @@ import 'vault.dart';
 enum FriendState { needs, thanks, fights, down }
 
 /// One friend of [fight].
-final class Friend extends Target {
+final class Friend extends Target implements Solid {
   Friend(this.fight, this.friends, this.values, this.way, int seed)
     : gait = Gait(way.steps),
       health = friends.values.health,
@@ -87,8 +88,25 @@ final class Friend extends Target {
   double lift = 0;
 
   final feet = Feet();
+  @override
   double get x => feet.x;
+  @override
+  double get y => feet.y + lift;
+  @override
   double get z => feet.z;
+  @override
+  double get scale => 1;
+  @override
+  final shape = BodyShape();
+
+  @override
+  void shifts(Ground ground, double dx, double dz) =>
+      feet.move(ground, dx, dz, 0);
+
+  @override
+  void stands(GameSession s) {
+    if (agent case final a?) _write(a);
+  }
 
   FriendState state = FriendState.needs;
 
@@ -792,6 +810,7 @@ final class Friend extends Target {
     feet.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
+    shape.snapWrite(w);
   }
 
   /// Reads after the enemies of the fight.
@@ -835,5 +854,6 @@ final class Friend extends Target {
     feet.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
+    shape.snapRead(r);
   }
 }

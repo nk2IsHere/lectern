@@ -33,6 +33,7 @@ final class Enemies {
       ..foes = all
       ..pause = k.pause
       ..windup = k.windup
+      ..apart = fight.values.bodies.apart
       ..arc.free = _free;
   }
   final Fight fight;
@@ -201,6 +202,7 @@ final class Enemies {
       ..look = f.gait.trunk
       ..view = f.follow.yaw
       ..busyWith = f.attack.busyWith
+      ..isCovered = f.hands.raised > 0.9
       ..sinceAttack += dt
       ..sinceShot += dt
       ..built = f.blocks.all.isNotEmpty;

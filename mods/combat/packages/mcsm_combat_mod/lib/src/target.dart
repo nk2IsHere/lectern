@@ -24,7 +24,8 @@ final class FoeView {
       crowd = of.crowd,
       foes = of.foes,
       pause = of.pause,
-      windup = of.windup;
+      windup = of.windup,
+      apart = of.apart;
   Ground ground;
   final Dice dice;
   final Crowd crowd;
@@ -41,6 +42,9 @@ final class FoeView {
   /// The way along which the camera looks.
   double view = 0;
 
+  /// The least distance to the middle of that one.
+  double apart = 1.1;
+
   /// How much wider than a body that one is.
   double wide = 0;
 
@@ -52,6 +56,9 @@ final class FoeView {
 
   /// Whether a friend has a show on. No bomb comes near and lights itself then.
   bool quiet = false;
+
+  /// Whether that one holds a shield up.
+  bool isCovered = false;
 
   /// The enemy at which that one swings now, or null.
   Foe? busyWith;

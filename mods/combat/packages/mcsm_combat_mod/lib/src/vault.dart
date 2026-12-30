@@ -41,6 +41,12 @@ final class Vault extends Show {
   final _grip = <double>[];
   bool _held = false;
 
+  /// Whether the body is in the air, over the others.
+  bool get flies =>
+      phase == VaultPhase.leaps &&
+      !_landed &&
+      values.begin + time > values.jumps - 0.1;
+
   @override
   bool get isOn => phase != VaultPhase.off;
   @override
