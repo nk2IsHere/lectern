@@ -9,8 +9,12 @@ import 'space_grid.dart';
 
 /// The way that [SpaceWays.next] gives, filled in place.
 final class SpaceWay {
-  /// The place to go to in a straight line.
-  double x = 0, y = 0, z = 0;
+  /// The place to go to in a straight line. A program that never reads [y] would
+  /// lose the field, and its setter would then box each number.
+  double x = 0;
+  @pragma('vm:entry-point')
+  double y = 0;
+  double z = 0;
 
   /// The length of the whole way to the goal in units.
   double distance = 0;

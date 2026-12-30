@@ -149,11 +149,11 @@ final class Director {
   /// which the player looks or that was just hit.
   double _worth(Foe o, {required bool near}) {
     final look = math.max(0.0, 1 - _off(o) / fight.lens.side);
-    return (near ? 10 : 0) +
+    return (near ? 10.0 : 0.0) +
         3 * look +
         o.values.eager +
-        (o.noHarm > 0 || o.sinceStop < 1.5 ? 2 : 0) +
-        math.min(2, o.waited * 0.5) -
+        (o.noHarm > 0 || o.sinceStop < 1.5 ? 2.0 : 0.0) +
+        math.min(2.0, o.waited * 0.5) -
         o.away * 0.2;
   }
 

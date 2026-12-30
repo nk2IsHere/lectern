@@ -41,7 +41,7 @@ final class Stamina {
   void update(double dt) {
     _since += dt;
     final whole = clampDouble(_since - values.wait, 0, dt);
-    final back = whole + (_light ? values.slow * (dt - whole) : 0);
+    final back = whole + (_light ? values.slow * (dt - whole) : 0.0);
     left = math.min(values.most, left + values.back * back);
     if (left >= values.again) tired = false;
   }

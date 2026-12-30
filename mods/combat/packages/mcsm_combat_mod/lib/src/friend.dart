@@ -30,6 +30,7 @@ enum FriendState { needs, thanks, fights, down }
 final class Friend extends Target {
   Friend(this.fight, this.friends, this.values, this.way, int seed)
     : gait = Gait(way.steps),
+      health = friends.values.health,
       _dice = Dice(seed),
       super(fight.enemies.view) {
     body = BodyLayers(gait, stances: [_stand], covers: way.covers);
@@ -78,7 +79,7 @@ final class Friend extends Target {
   bool _ringed = false;
 
   /// The blows that it can still take, and the seconds without harm.
-  late double health = friends.values.health;
+  double health;
   double _noHarm = 2.5;
 
   /// The enemy that it fights now.
@@ -391,7 +392,7 @@ final class Friend extends Target {
     final b = way.blows[i];
     _start(i, b.begin, b.rate, b.ends);
     // Among few enemies the most of the blows are the player's.
-    final few = friends.alive < 4 && state == FriendState.fights ? 2.2 : 1;
+    final few = friends.alive < 4 && state == FriendState.fights ? 2.2 : 1.0;
     _rest = _dice.between(way.from, way.to) * few;
     if (_dice.roll() < 0.6) _sound(values.attack);
     fight.impact.says(fight.values.impact.swish, 0.7 * _loud);

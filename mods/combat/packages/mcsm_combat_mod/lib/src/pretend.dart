@@ -147,7 +147,7 @@ final class Pretence {
       case Act.aside:
         if ((_goal - side).abs() < 0.05 || _time > 1) act = Act.none;
       case Act.lean:
-        to += _time < 0.4 ? values.lean : 0;
+        to += _time < 0.4 ? values.lean : 0.0;
         if (_time > 0.8) act = Act.none;
       case Act.feint:
         to += values.lean;

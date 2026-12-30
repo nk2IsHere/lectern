@@ -353,7 +353,7 @@ final class Hands {
     final n = _nock;
     if (n == null || drawn < 0) return;
     // The arrow goes back with the string.
-    _to.rotate(0, 0, 0.3 - 0.27 * math.min(1, drawn / _b.full));
+    _to.rotate(0, 0, 0.3 - 0.27 * math.min(1.0, drawn / _b.full));
     n.placeWorld(
       _at[0] + _to.vx,
       _at[1] + _to.vy,

@@ -55,6 +55,10 @@ final class Foe {
   Target? target;
   double away = 0, fromPlayer = 0;
 
+  /// The speed that it wants in this frame. Dart boxes the numbers of an object
+  /// after its first 64 words, thus the ones of each frame stand up here.
+  double _wx = 0, _wz = 0;
+
   /// The push of the last hit.
   final push = Push();
 
@@ -265,7 +269,7 @@ final class Foe {
   /// Whether it can have the turn now, after the last one of its manner.
   bool mayBegin(FoeView v) {
     final since = values.isFar ? v.sinceShot : v.sinceAttack;
-    return since >= values.gap * v.pause * (eager ? 0.5 : 1);
+    return since >= values.gap * v.pause * (eager ? 0.5 : 1.0);
   }
 
   void takeTurn(FoeView v) {
@@ -450,7 +454,7 @@ final class Foe {
         case Manner.shoot:
           _shoot(dt, v);
         case Manner.blast:
-          final slow = fuse!.burns ? values.bomb.creeps : 1;
+          final slow = fuse!.burns ? values.bomb.creeps : 1.0;
           if (away > 1) _follow(v, values.steps.walk * slow);
       }
       _keepApart(v);
@@ -466,9 +470,6 @@ final class Foe {
     _unseen = near && (from > 1.75 || busy) ? _unseen + dt : 0;
     if (eager && busy && pause < 1) pause = 0;
   }
-
-  /// The speed that it wants in this frame.
-  double _wx = 0, _wz = 0;
 
   double _strike(double dt, double look, FoeView v) {
     final k = values;
@@ -570,7 +571,7 @@ final class Foe {
       } else if (away <= k.begin) {
         _begin(v);
       } else {
-        _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1));
+        _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1.0));
         if (turnTime > 6) _loseTurn(0.5, v);
       }
       return;

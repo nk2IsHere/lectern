@@ -594,8 +594,8 @@ final class Fight {
   /// shorter, and a blow does more.
   double get harm =>
       setting.harm *
-      (friends.all.isEmpty ? 1 : values.friends.harm) *
-      (hearts < setting.low ? setting.lowHarm : 1);
+      (friends.all.isEmpty ? 1.0 : values.friends.harm) *
+      (hearts < setting.low ? setting.lowHarm : 1.0);
 
   /// Whether an enemy can harm the player now.
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !isSafe;

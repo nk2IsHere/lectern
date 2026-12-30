@@ -115,7 +115,7 @@ final class Dodge {
 
   /// The share of the way after [t] seconds. It is the fastest at the beginning.
   double _done(double t) {
-    final left = 1 - math.min(1, math.max(0.0, t / time));
+    final left = 1 - math.min(1.0, math.max(0.0, t / time));
     return 1 - left * math.sqrt(left);
   }
 
