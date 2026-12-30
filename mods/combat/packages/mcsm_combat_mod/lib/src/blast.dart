@@ -9,6 +9,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
+import 'blocks.dart' show Block;
 import 'dice.dart';
 import 'fight.dart';
 import 'float_key.dart';
@@ -258,13 +259,21 @@ final class Blasts {
   }
 
   // alloc-cold: some times in a fight
-  /// Lets some small pieces [k] of a block fall apart around [x], [y], [z].
-  void crumble(GameSession s, BlastValues k, double x, double y, double z) {
+  /// Lets some small pieces [k] of the block [of] fall apart around [x], [y], [z].
+  void crumble(
+    GameSession s,
+    BlastValues k,
+    double x,
+    double y,
+    double z, {
+    required Block of,
+  }) {
     _now ??= k;
     var left = k.count;
     for (final p in _pieces) {
       if (left == 0) return;
       if (p.kind != 'chip' || p.since >= 0 || !p.agent.alive) continue;
+      fight.blocks.lit(s, p.agent, of);
       _fly(s, p, k, x, y, z, left--, from: 0.5);
     }
   }

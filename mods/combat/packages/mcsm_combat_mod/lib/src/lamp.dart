@@ -2,6 +2,7 @@
 import 'package:mcsm_game/mcsm_game.dart';
 
 import 'float_key.dart';
+import 'ground_light.dart';
 
 /// The keys of a light in each season.
 final _keys = [
@@ -47,6 +48,7 @@ final class Lamp {
       }
     }
     if (type.isEmpty) return;
+    all['ground'] = GroundLight.group;
     s.runtime.agentTransientSet(agent.name, entry: agent.data)
       ..setLocal(_groups, type, [...all.values])
       ..setLocal(_baked, 'bool', true)

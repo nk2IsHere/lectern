@@ -9,8 +9,17 @@ import 'package:vector_math/vector_math_64.dart';
 /// The triangles of a mesh that share a material. Each list is read at its
 /// first use.
 final class MeshPart {
-  MeshPart._(this._mesh, this._attributes, this._indices, this._material);
+  MeshPart._(
+    this._mesh,
+    this._attributes,
+    this._indices,
+    this._material,
+    this._sets,
+  );
   final _MovedMesh _mesh;
+
+  /// The numbers of the texture coordinates by what they are for.
+  final Map<Object?, Object?> _sets;
   final Map<String, Object?> _attributes, _material;
   final int _indices;
 
@@ -34,6 +43,18 @@ final class MeshPart {
 
   /// The base texture's file without its folder and extension, or null.
   late final String? texture = _mesh.file.imageOf(_pbr['baseColorTexture']);
+
+  /// The file of the map with the baked light without its folder and extension,
+  /// and two floats per vertex for it, or null.
+  late final String? lightMap = switch (_material['extras']) {
+    {'textures': {'lightmap': final String uri}} => _stemOf(uri),
+    _ => null,
+  };
+  late final Float32List? lightUvs =
+      switch (_attributes['TEXCOORD_${_sets['lightmap']}']) {
+        final int n => _mesh.file.floats(n),
+        _ => null,
+      };
 
   /// The factor of the texture in linear light with its alpha.
   late final List<double> color = switch (_pbr['baseColorFactor']) {
@@ -98,6 +119,10 @@ List<MeshPart> readMeshParts(
               final int at when at < materials.length => materials[at],
               _ => const {},
             },
+            switch (m['extras']) {
+              {'uvSets': final Map<Object?, Object?> sets} => sets,
+              _ => const {},
+            },
           ),
   ];
 }
@@ -105,6 +130,13 @@ List<MeshPart> readMeshParts(
 List<Map<String, Object?>> _maps(Object? list) => list is List
     ? [for (final m in list) (m! as Map).cast<String, Object?>()]
     : const [];
+
+/// The name of the file at [uri] without its folder and extension.
+String _stemOf(String uri) {
+  final name = Uri.decodeComponent(uri.split('/').last);
+  final dot = name.lastIndexOf('.');
+  return dot < 0 ? name : name.substring(0, dot);
+}
 
 /// A mesh file at a place of the world.
 final class _MovedMesh {
@@ -164,10 +196,7 @@ final class _Glb {
     final source = s['source'] ?? (basis is Map ? basis['source'] : null);
     if (source is! int || source >= _images.length) return null;
     final uri = _images[source]['uri'];
-    if (uri is! String) return null;
-    final name = Uri.decodeComponent(uri.split('/').last);
-    final dot = name.lastIndexOf('.');
-    return dot < 0 ? name : name.substring(0, dot);
+    return uri is String ? _stemOf(uri) : null;
   }
 
   (int, int, int, int) _place(int accessor, int bytes) {

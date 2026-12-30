@@ -5,6 +5,7 @@ import 'scene_space.dart';
 import 'space_body.dart';
 import 'space_floors.dart';
 import 'space_grid.dart';
+import 'space_light.dart';
 import 'space_ways.dart';
 
 /// A space into which blocks can be put. It is a copy, as others use the space of
@@ -53,6 +54,7 @@ final class SpaceBlocks {
             ..setRange(0, l.length, l)
             ..fillRange(l.length, whole * 8, -1),
       ],
+      of.light,
     );
   }
 
@@ -63,6 +65,7 @@ final class SpaceBlocks {
     this.floors,
     this.walkers,
     this._links,
+    this._light,
   );
 
   /// The most blocks at once.
@@ -72,6 +75,7 @@ final class SpaceBlocks {
   final SpaceFloors floors;
   final List<SpaceWalker> walkers;
   final List<Int32List> _links;
+  final SpaceLight? _light;
   final _ways = <SpaceWays>[];
 
   SpaceGrid get grid => _grids[0].grid;
@@ -86,6 +90,12 @@ final class SpaceBlocks {
     _ways.add(out);
     return out;
   }
+
+  /// Gives [out] the red, green and blue of the light that the scene has baked on
+  /// the ground under the block [bx], [by], [bz], also where others are between
+  /// them ([SpaceLight.under]). False without any.
+  bool lightUnder(int bx, int by, int bz, Float64List out) =>
+      _light?.under(_base, xOf(bx), yOf(by) + 0.3, zOf(bz), out) ?? false;
 
   /// The places of the blocks that are there, three numbers for each.
   late final _at = Int32List(most * 3);

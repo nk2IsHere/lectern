@@ -1,5 +1,6 @@
 // The blocks that the player puts into the place of a fight.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_space/mcsm_space.dart';
@@ -11,6 +12,7 @@ import 'feet.dart';
 import 'fight.dart';
 import 'float_key.dart';
 import 'gait.dart' show rootOf;
+import 'ground_light.dart';
 import 'shown.dart';
 import 'siege.dart';
 import 'space_ground.dart';
@@ -87,6 +89,9 @@ final class Blocks {
   /// The enemies who break them.
   final Siege siege;
 
+  final light = GroundLight();
+  final _under = Float64List(3);
+
   /// What is there before the ground of a restored fight is.
   List<int> _put = const [];
 
@@ -104,6 +109,7 @@ final class Blocks {
   static List<(String, String)> things(BlockValues v) => [
     if (v.mesh.isNotEmpty && v.count > 0) ...[
       ('held', v.mesh),
+      ...GroundLight.things,
       for (var i = 0; i < v.most; i++) ('block', v.mesh),
       for (var i = 0; i < 2 * v.pieces.count; i++) ('chip', v.mesh),
       if (v.crack.isNotEmpty)
@@ -114,6 +120,7 @@ final class Blocks {
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
   bool take(GameSession s, String name, GameAgent a) {
+    if (light.take(s, name, a, fight.player)) return true;
     if (name != 'block' && name != 'crack') return false;
     if (_agents.isEmpty && all.isEmpty) _measure(s);
     lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
@@ -231,6 +238,7 @@ final class Blocks {
     // alloc: once per block
     final b = Block(tx, ty, tz, _agents.removeLast(), _presses);
     all.add(b);
+    lit(s, b.agent, b);
     show(s, b.agent, true);
     _pop(s, b);
     _stand(b, g);
@@ -239,6 +247,14 @@ final class Blocks {
       ..hands.put(under: under)
       ..did.add('build');
     if (under) fight.did.add('pillar');
+  }
+
+  // alloc-cold: once per block and piece
+  /// Gives [a], the block [b] or a piece of it, the light of the ground there.
+  void lit(GameSession s, GameAgent a, Block b) {
+    final has = space?.lightUnder(b.bx, b.by, b.bz, _under) ?? false;
+    final like = fight.attack.swordOf(s) ?? fight.player;
+    light.lights(s, a, has ? _under : null, player: fight.player, like: like);
   }
 
   /// Shows the block [b] at its place in the space [g].
@@ -501,6 +517,7 @@ final class Blocks {
       g.xOf(b.bx) + 0.5,
       g.yOf(b.by),
       g.zOf(b.bz) + 0.5,
+      of: b,
     );
     for (var y = b.by + 1; ; y++) {
       final i = all.indexWhere(
@@ -539,6 +556,7 @@ final class Blocks {
           ..doubles([b.age, b.hits, b.drop, b._speed]);
       });
     w.list(struck, (b) => w.int_(all.indexOf(b)));
+    light.snapWrite(w);
     siege.snapWrite(w);
   }
 
@@ -573,6 +591,7 @@ final class Blocks {
           .._speed = d[3];
       });
     r.listInto(struck, () => all[r.int_()]);
+    light.snapRead(r);
     siege.snapRead(r);
     _put = [
       for (final b in all) ...[b.bx, b.by, b.bz],

@@ -2,12 +2,17 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'horde.dart';
+
+final _colour = symbolOfLua('Render Diffuse Color');
+final _groups = symbolOfLua('Render Lighting Groups');
+final _lights = symbolOfLua('Light Groups');
 
 /// The blocks of the player in the horde of Ep105.
 void main() {
@@ -130,6 +135,42 @@ void main() {
     waits(g, 1, [0x57]);
     final d = math.sqrt(math.pow(f.x - at.x, 2) + math.pow(f.z - at.z, 2));
     expect(d, greaterThan(0.7));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a block has the baked light of the ground under it', () {
+    final g = inHorde(), f = taken(g), s = f.blocks.space!;
+    List<double> colour(GameAgent a) => [
+      for (final c in (g.propsOf(a).get(_colour)!.value! as List).take(3))
+        (c as num).toDouble(),
+    ];
+    waits(g, 2 / 60, [use]);
+    final b = f.blocks.all.single, light = Float64List(3);
+    expect(s.lightUnder(b.bx, b.by, b.bz, light), isTrue);
+    expect(colour(b.agent), light);
+    // The moonlight there is blue and weak, as in the map of that ground.
+    expect(light[0], inInclusiveRange(0.08, 0.35));
+    expect(light[2], greaterThan(light[0] * 1.3));
+    // One on top of it has the same.
+    expect(s.lightUnder(b.bx, b.by + 1, b.bz, Float64List(3)), isTrue);
+    // No light of the figures reaches it, and the two of its own do.
+    bool reaches(GameAgent a, String light) {
+      final groups = '${g.propsOf(a).get(_lights)?.value}';
+      final mine = '${g.propsOf(b.agent).get(_groups)!.value}';
+      return a.name.contains(light) &&
+          RegExp(
+            'sym: ([0-9a-f]+)',
+          ).allMatches(groups).any((m) => mine.contains(m[1]!));
+    }
+
+    final all = f.player.scene.agents;
+    expect(all.where((a) => reaches(a, 'light_')), isEmpty);
+    expect(all.where((a) => reaches(a, 'sky') || reaches(a, 'side')), [
+      isNotNull,
+      isNotNull,
+    ]);
+    // The flash of a blast reaches it.
+    expect(all.where((a) => reaches(a, 'freeCombat_1light')), isNotEmpty);
     expect(errors, isEmpty);
   }, skip: noHorde);
 

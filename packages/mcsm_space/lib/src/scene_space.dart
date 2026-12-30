@@ -5,25 +5,27 @@ import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'mesh_parts.dart';
 import 'space_floors.dart';
 import 'space_grid.dart';
+import 'space_light.dart';
 import 'space_set.dart';
 import 'space_ways.dart';
 
 /// The space of a scene.
 final class SceneSpace {
-  SceneSpace(this.grid, this.floors, this.walkers, this.links);
+  SceneSpace(this.grid, this.floors, this.walkers, this.links, {this.light});
 
   // alloc-cold: once per scene, off the frame.
   /// Cuts [set] and finds its floors and steps. Returns null for a set without a
   /// surface in its box.
   static SceneSpace? of(SpaceSet set) {
-    final grid = cutSpaceSet(set);
+    final lit = <MeshPart>[], grid = cutSpaceSet(set, lit: lit);
     if (grid == null) return null;
     final floors = SpaceFloors.of(grid);
     return SceneSpace(grid, floors, set.walkers, [
       for (final w in set.walkers) SpaceWays.linksOf(floors, grid, w),
-    ]);
+    ], light: SpaceLight.read(set.folder, lit, floors));
   }
 
   final SpaceGrid grid;
@@ -32,6 +34,9 @@ final class SceneSpace {
   /// The kinds of walkers with the steps of each.
   final List<SpaceWalker> walkers;
   final List<Int32List> links;
+
+  /// The baked light on the floors, or null for a scene without light maps.
+  final SpaceLight? light;
 
   // alloc-cold: once per place that a mod sets up.
   /// Returns the ways of the walker [w] of [walkers], with fields of their own.
@@ -48,7 +53,7 @@ final class SceneSpace {
     return [
       Int32List.fromList([
         _magic, g.bx, g.by, g.bz, g.bricks.length, f.nx, f.nz, f.count, //
-        walkers.length, 0, 0, 0,
+        walkers.length, light == null ? 0 : 1, 0, 0,
       ]),
       Float64List.fromList([g.x0, g.y0, g.z0, g.cell, f.spacing]),
       for (final w in walkers) Float64List.fromList([w.up, w.down]),
@@ -59,6 +64,7 @@ final class SceneSpace {
       ...links,
       g.bricks,
       f.marks,
+      ?light?.bytes,
     ];
   }
 
@@ -72,7 +78,7 @@ final class SceneSpace {
     Float32List floats(int n) => Float32List.sublistView(all, next(n * 4), at);
     Float64List doubles(int n) => Float64List.sublistView(all, next(n * 8), at);
     Uint8List bytes(int n) => Uint8List.sublistView(all, next(n), at);
-    final [magic, bx, by, bz, bricks, nx, nz, count, kinds, _, _, _] = ints(
+    final [magic, bx, by, bz, bricks, nx, nz, count, kinds, lit, _, _] = ints(
       _counts,
     );
     if (magic != _magic) return null;
@@ -82,7 +88,7 @@ final class SceneSpace {
         kinds * (16 + count * 32) +
         (bx * by * bz + nx * nz + 1 + count * 2) * 4 +
         bricks +
-        count;
+        count * (1 + 3 * lit);
     if (all.length != size) return null;
     final [x0, y0, z0, cell, spacing] = doubles(_places);
     final walkers = [
@@ -117,6 +123,7 @@ final class SceneSpace {
       ),
       walkers,
       links,
+      light: lit == 0 ? null : SpaceLight(bytes(count * 3)),
     );
   }
 }
@@ -136,7 +143,7 @@ final class SpaceStore {
 
   /// The form of the files and of what is in them. Another one leaves the files
   /// of the last behind, which the next space that is kept deletes.
-  static const version = 2;
+  static const version = 3;
 
   /// The bytes of all files at most. A space takes 0.2 to 0.6 MB.
   static const most = 256 * 1024 * 1024;

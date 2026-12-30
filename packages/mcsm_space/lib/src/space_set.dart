@@ -89,8 +89,9 @@ final class SpaceRules {
 const _smallThing = 0.6;
 
 // alloc-cold: once per scene, off the frame.
-/// Reads the surfaces of [set] that lie in its box.
-List<SpaceSurface> readSpaceSurfaces(SpaceSet set) {
+/// Reads the surfaces of [set] that lie in its box. The parts of its meshes there
+/// that have a light map come into [lit].
+List<SpaceSurface> readSpaceSurfaces(SpaceSet set, {List<MeshPart>? lit}) {
   final rules = SpaceRules(set.rules);
   final [x0, y0, z0, x1, y1, z1] = set.box;
   final out = <SpaceSurface>[];
@@ -115,6 +116,7 @@ List<SpaceSurface> readSpaceSurfaces(SpaceSet set) {
       continue;
     }
     for (final p in parts) {
+      if (p.lightMap != null) lit?.add(p);
       final kind = rules.kindOf(p.texture, blends: p.blends);
       if (kind == SpaceKind.free) continue;
       out.add((
@@ -140,11 +142,12 @@ void _widen(Float32List p, Vector3 low, Vector3 high) {
 }
 
 // alloc-cold: once per scene, off the frame.
-/// Cuts the space of [set]. Returns null for one without a surface in its box.
-SpaceGrid? cutSpaceSet(SpaceSet set) {
+/// Cuts the space of [set]. Returns null for one without a surface in its box. For
+/// [lit] see [readSpaceSurfaces].
+SpaceGrid? cutSpaceSet(SpaceSet set, {List<MeshPart>? lit}) {
   final [x0, y0, z0, x1, y1, z1] = set.box;
   return cutSpace(
-    readSpaceSurfaces(set),
+    readSpaceSurfaces(set, lit: lit),
     low: Vector3(x0, y0, z0),
     high: Vector3(x1, y1, z1),
     cell: set.cell,
