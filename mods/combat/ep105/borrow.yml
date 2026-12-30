@@ -151,3 +151,29 @@
     - animations/skM1_axel/367322413.glb
     - animations/skM1_axel/367322413.json
   reason: What Olivia says when the machine works, and what Axel calls as he throws.
+- from: ep106
+  files:
+    - animations/skM1_jesse/skM1_action_jesseSpinAttackKillsZombieWithSword.glb
+    - animations/skM1_jesse/skM1_action_jesseSpinAttackKillsZombieWithSword.json
+  reason: The leap of Petra into the crowd.
+- from: ep107
+  files:
+    - json/landb/env_badlandsoutskirts_english.landb.json
+    - audio/voice/367523996.mp3
+    - animations/skM1_petra/367523996.glb
+    - animations/skM1_petra/367523996.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.
+- from: ep103
+  files:
+    - json/landb/env_sorengrinder_english.landb.json
+    - audio/voice/367211350.mp3
+    - animations/skM1_petra/367211350.glb
+    - animations/skM1_petra/367211350.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.
+- from: ep104
+  files:
+    - json/landb/env_forestchasm_english.landb.json
+    - audio/voice/367375596.mp3
+    - animations/skM1_petra/367375596.glb
+    - animations/skM1_petra/367375596.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.

@@ -112,6 +112,7 @@ final class FriendValues {
       way = ways[v.text('way', 'sword')],
       machine = MachineValues(v.part('machine')),
       charge = ChargeValues(v.part('charge')),
+      vault = VaultValues(v.part('vault')),
       lines = {
         for (final k in v.part('says').keys)
           k: [for (final t in v.part('says').texts(k)) int.tryParse(t) ?? 0],
@@ -141,6 +142,7 @@ final class FriendValues {
   /// Its showy act, of which it has one at most.
   final MachineValues machine;
   final ChargeValues charge;
+  final VaultValues vault;
 
   /// The numbers of the voice lines by what they are for: `call`, `thanks`,
   /// `fights` and `warns`, and those of its show.

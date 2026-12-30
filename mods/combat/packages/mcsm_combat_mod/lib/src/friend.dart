@@ -25,6 +25,7 @@ import 'show.dart';
 import 'shown.dart';
 import 'target.dart';
 import 'values_fight.dart' show Manner;
+import 'vault.dart';
 
 /// What a friend is about.
 enum FriendState { needs, thanks, fights, down }
@@ -57,6 +58,8 @@ final class Friend extends Target {
       ? Machine(this, values.machine)
       : !values.charge.isEmpty
       ? Charge(this, values.charge)
+      : !values.vault.isEmpty
+      ? Vault(this, values.vault)
       : null;
 
   /// Whether the show has it for itself.
@@ -73,6 +76,12 @@ final class Friend extends Target {
   /// Whether the game hides it, and the place where the game had it.
   bool _hidden = false;
   final _was = Float64List(7);
+
+  /// What it holds in the hands.
+  List<GameAgent> get weapons => _things;
+
+  /// It looks along the way [to] at once.
+  void turns(double to) => _yaw = to;
 
   /// How far it stands above the ground, on a block of its show.
   double lift = 0;

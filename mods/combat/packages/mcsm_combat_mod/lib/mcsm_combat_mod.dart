@@ -76,6 +76,7 @@ export 'src/turn.dart';
 export 'src/values.dart';
 export 'src/values_fight.dart';
 export 'src/values_hold.dart';
+export 'src/vault.dart';
 export 'src/veil.dart';
 export 'src/views.dart';
 export 'src/waves.dart';

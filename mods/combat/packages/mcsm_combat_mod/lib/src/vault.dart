@@ -1,0 +1,271 @@
+// A leap of a friend over the heads into the crowd, with a turn in the air and a
+// blow as it lands.
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'body.dart' show BodyCover;
+import 'foe.dart';
+import 'friend.dart';
+import 'gait.dart' show rootOf;
+import 'show.dart';
+import 'show_values.dart';
+
+/// How far the leap is.
+enum VaultPhase { off, runs, leaps }
+
+/// The leap of [friend].
+final class Vault extends Show {
+  Vault(Friend friend, this.values) : super(friend, values.times) {
+    wait = values.times.from;
+  }
+  final VaultValues values;
+
+  VaultPhase phase = VaultPhase.off;
+
+  /// The seconds of the phase.
+  double time = 0;
+
+  /// The place of the landing, and the one from which it leaps.
+  double x = 0, y = 0, z = 0;
+  double _fromX = 0, _fromZ = 0;
+  bool _landed = false;
+
+  /// How the weapon sat in the hand before, and whether it has the grip of the
+  /// clip now.
+  final _grip = <double>[];
+  bool _held = false;
+
+  @override
+  bool get isOn => phase != VaultPhase.off;
+  @override
+  bool get holds => isOn;
+  @override
+  bool get goes => phase == VaultPhase.runs;
+  @override
+  double get needs => 2.5;
+
+  @override
+  late final List<BodyCover> covers = [(clip: values.clip, legs: false)];
+  @override
+  List<(String, String, String)> get things => const [];
+  @override
+  bool take(GameSession s, String name, GameAgent a) => false;
+
+  void _to(VaultPhase next) {
+    phase = next;
+    time = 0;
+  }
+
+  @override
+  bool begins(GameSession s) {
+    final f = friend, shows = f.friends.shows;
+    if (!shows.seesWell(f.x, fight.y + 1.6, f.z, 4, 12)) return false;
+    if (!_find(9)) return false;
+    goX = x;
+    goZ = z;
+    look = libm.atan2(x - f.x, z - f.z);
+    f.friends.leaves(f);
+    _to(VaultPhase.runs);
+    return true;
+  }
+
+  /// Finds the thickest part of the crowd within [far] of the friend on which one
+  /// can land.
+  bool _find(double far) {
+    final k = values, f = fight, all = f.foes;
+    var most = k.least - 1;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!o.alive) continue;
+      final dx = o.x - friend.x, dz = o.z - friend.z;
+      final way = rootOf(dx * dx + dz * dz);
+      if (way < k.reach[0] || way > far) continue;
+      final n = _around(o.x, o.z);
+      if (n <= most || !_may(o.x, o.z)) continue;
+      most = n;
+      x = o.x;
+      y = f.y;
+      z = o.z;
+    }
+    return most >= k.least;
+  }
+
+  int _around(double px, double pz) {
+    final all = fight.foes, far = values.takes;
+    var n = 0;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i], dx = o.x - px, dz = o.z - pz;
+      if (o.alive && dx * dx + dz * dz < far * far) n++;
+    }
+    return n;
+  }
+
+  /// Whether the landing is in the view, on free ground, off the blocks of the
+  /// player and off all of ours.
+  bool _may(double px, double pz) {
+    final f = fight, shows = friend.friends.shows;
+    if (shows.toOurs(px, pz, friend) < values.clear) return false;
+    if (!shows.seesWell(px, f.y + 1.2, pz, 4, 12)) return false;
+    if (!shows.stands(px, pz) || !shows.hasRoom(px, pz)) return false;
+    final high = f.y + 2.6, mx = (friend.x + px) / 2, mz = (friend.z + pz) / 2;
+    final g = f.ground;
+    return g.flight(friend.x, f.y + 1.5, friend.z, mx, high, mz) > 0.97 &&
+        g.flight(mx, high, mz, px, f.y + 1, pz) > 0.97;
+  }
+
+  @override
+  void update(GameSession s, double dt) {
+    final k = values, f = friend;
+    time += dt;
+    switch (phase) {
+      case VaultPhase.runs:
+        if (_find(k.reach[1])) return _leaps(s);
+        if (time < 3) return;
+        // The crowd went elsewhere.
+        _to(VaultPhase.off);
+        wait = 2;
+        count--;
+      case VaultPhase.leaps:
+        final at = k.begin + time;
+        if (!_landed) _flies(at);
+        _holds(on: true);
+        if (!_landed && at >= k.lands) {
+          _landed = true;
+          _strikes(s);
+        }
+        if (at < k.ends) return;
+        end(s);
+        wait = times.every;
+      case VaultPhase.off:
+    }
+    // Nobody sees where it stood.
+    f.lift = 0;
+  }
+
+  // alloc-cold: once per show
+  void _leaps(GameSession s) {
+    _to(VaultPhase.leaps);
+    _landed = false;
+    _fromX = friend.x;
+    _fromZ = friend.z;
+    look = libm.atan2(x - _fromX, z - _fromZ);
+    friend
+      ..acts(0, from: values.begin, ends: values.ends)
+      ..turns(look)
+      ..friends.say(s, friend, 'leaps', now: true);
+  }
+
+  /// Moves the body along its way in the air. The clip has the height.
+  void _flies(double at) {
+    final k = values, f = fight;
+    // One of ours who comes there keeps the place.
+    if (at < k.lands - 0.1) _keepOff();
+    final part = (at - k.jumps) / (k.lands - k.jumps);
+    final on = part < 0 ? 0.0 : (part > 1 ? 1.0 : part);
+    friend.feet.place(
+      _fromX + (x - _fromX) * on,
+      f.y,
+      _fromZ + (z - _fromZ) * on,
+    );
+  }
+
+  /// Moves the landing off all of ours who came near to it.
+  void _keepOff() {
+    final f = fight, all = friend.friends.all;
+    _goesOff(f.x, f.z);
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!identical(o, friend) && o.agent != null) _goesOff(o.x, o.z);
+    }
+  }
+
+  void _goesOff(double px, double pz) {
+    final dx = x - px, dz = z - pz, d = rootOf(dx * dx + dz * dz);
+    if (d >= values.clear || d < 1e-3) return;
+    final nx = x + dx / d * 0.12, nz = z + dz / d * 0.12;
+    if (!friend.friends.shows.stands(nx, nz)) return;
+    x = nx;
+    z = nz;
+  }
+
+  // alloc-cold: once per show
+  /// Throws all around the landing. A bomb does not go off by it.
+  void _strikes(GameSession s) {
+    final k = values, f = fight;
+    // The scripts take the dead out of the list.
+    for (final o in [...f.foes]) {
+      if (!o.alive) continue;
+      final dx = o.x - x, dz = o.z - z, d = rootOf(dx * dx + dz * dz);
+      if (d > k.takes) continue;
+      final way = d < 0.1 ? 0.1 : d, near = 1 - 0.4 * d / k.takes;
+      if (o.armour?.isWhole ?? false) f.tells.breaks(o);
+      if (o.fuse != null) {
+        o.push.start(dx / way, dz / way, k.throws * near * 0.6, 0.4, 0.2);
+        continue;
+      }
+      _throws(o, dx / way, dz / way, near);
+    }
+  }
+
+  // alloc-cold: some times per show
+  void _throws(Foe o, double dx, double dz, double near) {
+    final k = values;
+    o.blast(dx, dz, k.throws * near, k.hop * near);
+    if (friend.friends.takes(o, k.harm)) fight.tells.blasted(o, k.harm);
+  }
+
+  /// Gives the weapon the grip of the clip, or its own back without [on].
+  void _holds({required bool on}) {
+    final all = friend.weapons;
+    if (all.isEmpty || values.grip.length != 7) return;
+    final t = all.first, k = on ? values.grip : _grip;
+    if (on && !_held) {
+      _grip
+        ..clear()
+        ..addAll(t.localTransform); // alloc: once per show
+    }
+    if (!on && !_held) return;
+    _held = on;
+    if (k.length != 7 || !t.alive) return;
+    t.placeLocal(k[0], k[1], k[2], k[3], k[4], k[5], k[6]);
+  }
+
+  // alloc-cold: once per show and fight
+  @override
+  void end(GameSession s) {
+    _holds(on: false);
+    friend.lift = 0;
+    _landed = false;
+    _to(VaultPhase.off);
+  }
+
+  @override
+  void snapWrite(SnapWriter w) {
+    super.snapWrite(w);
+    w
+      ..uint(phase.index)
+      ..doubles([time, x, y, z, _fromX, _fromZ])
+      ..boolean(_landed)
+      ..boolean(_held)
+      ..doubles(_grip);
+  }
+
+  @override
+  void snapRead(SnapReader r) {
+    super.snapRead(r);
+    phase = VaultPhase.values[r.uint()];
+    final d = r.doubles();
+    time = d[0];
+    x = d[1];
+    y = d[2];
+    z = d[3];
+    _fromX = d[4];
+    _fromZ = d[5];
+    _landed = r.boolean();
+    _held = r.boolean();
+    _grip
+      ..clear()
+      ..addAll(r.doubles());
+  }
+}
