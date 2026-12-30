@@ -69,4 +69,14 @@ void main() {
     expect(s.left, 0);
     expect(Stage(rules().place, 0).left, 0);
   });
+
+  test('without enemies the goal is reached, and no dead one is forgotten', () {
+    for (final (dead, after) in [(1, 4), (9, 9)]) {
+      final s = Stage(rules().place, 4)..dead = dead;
+      for (var i = 0; i < 300; i++) {
+        s.counts(1 / 60, some: false);
+      }
+      expect(s.dead, after);
+    }
+  });
 }
