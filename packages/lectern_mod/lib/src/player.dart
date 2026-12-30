@@ -1,10 +1,9 @@
 import 'dart:typed_data';
 
-import 'package:prismarine_programs/program.dart';
-
 import 'display.dart';
 import 'last_pass.dart';
 import 'mod_folders.dart';
+import 'mod_part.dart';
 import 'pipeline_states.dart';
 import 'protocol.dart';
 import 'rows.dart';
@@ -47,7 +46,7 @@ final class PageInput {
 /// Lectern makes one for its window. Its methods run on Lectern's own thread
 /// and in the order in which Lectern calls them. They have to return soon and
 /// cannot wait for a future.
-abstract class Player extends ProgramPart {
+abstract class Player extends ModPart {
   final _orders = <Object?>[];
   late final options = Options._(_orders);
 
@@ -144,7 +143,7 @@ abstract class Player extends ProgramPart {
   void woken() {}
 
   @override
-  void step() {
+  void runStep() {
     final facts = input.floats;
     final frame = _frame
       ..renderer = facts[frameRenderer].toInt()
@@ -162,7 +161,7 @@ abstract class Player extends ProgramPart {
   }
 
   @override
-  int call(int number) {
+  int runCall(int number) {
     // The orders of a call that threw are dropped.
     _orders.clear();
     switch (number) {
@@ -224,7 +223,7 @@ abstract class Player extends ProgramPart {
       case rendererClosedCall:
         rendererClosed(readJson(input)! as int);
       default:
-        return super.call(number);
+        return super.runCall(number);
     }
     writeJson(output, {
       'orders': _orders,

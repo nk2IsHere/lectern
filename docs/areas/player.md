@@ -1014,6 +1014,7 @@ background and one after another. No code of one runs before the player confirme
   the question in an unattended run.
 - `RunningProgram.onEnd` reports the end of a running program with its reason. The log gets a line and the settings lose
   the mod's rows at once. `ModLog` writes at most 20 texts of a mod in each second and counts the rest.
+  The lines that a part prints have the same limit (`ModPart`), those of a mod's own isolates none.
 - The rows of a mod can be in Controls, Audio, Display, Graphics and Gameplay (`UiSettingsExtensions.rowsOf`).
 
 [docs/modding.md](../modding.md) is the guide for authors. `mods/examples/colour_strength` is its example, a slider and

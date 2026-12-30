@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:prismarine_programs/program.dart';
-
 import '../mod_folders.dart';
+import '../mod_part.dart';
 import '../protocol.dart' show readJson;
 import 'grade.dart';
 import 'lights.dart';
@@ -59,7 +58,7 @@ final class LookShot {
 /// The part of a mod that gives the 3D scenes another look. Lectern makes one
 /// for each isolate that builds frames and calls it in the order of the
 /// methods. It describes passes and values, and Lectern draws them.
-abstract class Look extends ProgramPart {
+abstract class Look extends ModPart {
   late final _frame = SceneFrame(
     (request) => ask(request.index),
     () => input,
@@ -125,10 +124,10 @@ abstract class Look extends ProgramPart {
   int _surfacesVersion = 0, _tableVersion = 0, _gradeVersion = 0;
 
   @override
-  void step() => throw UnsupportedError('A look has no step.');
+  void runStep() => throw UnsupportedError('A look has no step.');
 
   @override
-  int call(int number) {
+  int runCall(int number) {
     _frame.start();
     try {
       return _run(number);
@@ -253,7 +252,7 @@ abstract class Look extends ProgramPart {
         );
         return 0;
     }
-    return super.call(number);
+    return super.runCall(number);
   }
 
   String _sceneOfCall() => _frame.hostText(input.ints[0]);
