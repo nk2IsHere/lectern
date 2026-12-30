@@ -211,6 +211,7 @@ extension _GameSessionWiring on GameSession {
     // skeleton unmixed (formats/telltale/engine-api/scenes.md, "The Chore
     // camera layer") [ORACLE2 ep202 Ride B].
     runtime.engine.rootRemoved.add((inst) {
+      if (render.ownCamera) return;
       for (final sc in scenes.active) {
         final scene = sc.name.toLowerCase();
         if ((inst.data.hasAgentNamed(scene, maxDepth: 8) ||
