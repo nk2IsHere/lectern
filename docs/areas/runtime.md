@@ -372,8 +372,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     beside a burning creeper or a leap, only at a place that the player sees, and only with enough time left before the
     fight can end. The last push of the crowd brings the next ones. A place is one on which each body can stand, with
     room around it and nobody of ours before it. The things are copies of the game's meshes with a texture of their own
-    (`Fight.things`, `make` in `s1/fight.lua`), and their files and the lines come from other episodes by `borrow.yml`.
-    A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
+    (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by `borrow.yml`. A blast of a
+    friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - The player builds with whole blocks (`Blocks`, the values `blocks`). The key puts one before Jesse, and held it
@@ -430,6 +430,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The idles of Season One have a key for the place of a body in the middle of the scene. `Idles` keeps it from those who
     fight. The camera's agent has the property `Free Combat` during a fight, which the look asks for.
   - Before Ep105 the story has no shield for Jesse. `holds` of a place says who has one.
+  - `drawn_data_test.dart` builds a frame with every thing of the mod in each place and asks for its draws, and for the
+    meshes and textures of these.
   - A recording of a fight holds only as long as the files of the mod stay the same. The mod's tests in
     `fight_data_test.dart` play the second fight, press each key once and look for each sound in the episode's banks.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the

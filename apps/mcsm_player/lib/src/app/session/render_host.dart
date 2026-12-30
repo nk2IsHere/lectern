@@ -107,7 +107,7 @@ class RenderHost {
       // Each season's cooked cache in `cooked/`, read by its own layout.
       final packs = replacedTextures(slice);
       runner.pulled = (kind == PlanKind.exePasses ? pulledFrom : ttPulledFrom)(
-        cooked,
+        withLentMeshes(cooked, await prepareLentMeshes(slice, log: log)),
         replaced: packs,
       );
       log('renderer: pulled passes, ${packs.length} textures from packs');

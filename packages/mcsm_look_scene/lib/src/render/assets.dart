@@ -505,7 +505,10 @@ class Assets implements RenderAssets {
   // call a context, hits included (perf).
   GpuMesh _makeMesh(String stem) {
     if (stem.contains('#')) {
-      throw StateError('$stem: an S1 primitive draws in pulled form only');
+      throw StateError(
+        'the mesh $stem is in no cooked set of the episode. A mod has to name '
+        "its file in 'files' of its borrow.yml",
+      );
     }
     final sw = Stopwatch()..start();
     final MeshStreams s;
