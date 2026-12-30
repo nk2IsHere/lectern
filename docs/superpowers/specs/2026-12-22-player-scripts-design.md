@@ -12,9 +12,8 @@ episodes. It works in the released app without a build.
 
 ## Decisions
 
-1. Lua first (the owner, 2026-12-22). A mod gets a Player API in Lua. Dart modules that load into the released app are
-   an experiment beside it. The owner decides on them with its numbers. Until then the decision against a Dart
-   interpreter (2026-11-30) stands.
+1. Lua first (the owner, 2026-12-22). A mod gets a Player API in Lua. Mods with Dart have a design of their
+   own since 2026-12-30, [compiled mods](2026-12-30-compiled-mods-design.md).
 2. The first version covers all four parts (the owner, 2026-12-22): camera and look, input and timing, menus and
    screens, saves and episodes.
 3. A player script acts from the side of the person who plays. All that it does to the game is input that the route
@@ -174,6 +173,9 @@ them. A new version of the mod keeps them.
 
 ## Dart modules, the experiment
 
+The owner chose another way on 2026-12-30, [compiled mods](2026-12-30-compiled-mods-design.md). The experiment was not
+run.
+
 Dart 3.13.5, the version that we use, has dynamic modules: a compiler from Dart to bytecode (`dart2bytecode`, in our
 SDK) and an interpreter in the VM. The flag `dart_dynamic_modules` is off by default. The SDK calls the feature
 experimental and warns of changes and removal. The experiment answers these questions with numbers.
@@ -209,8 +211,8 @@ Each step ends with a landing.
 6. **The guide and an example.** A mod with a key for the speed, a page in the main menu with the play time per episode
    and other subtitles.
 
-The experiment with Dart modules runs beside these steps. The API number stays 1 when the first release of mods carries
-the player scripts and is 2 when a release without them came before.
+The API number stays 1 when the first release of mods carries the player scripts and is 2 when a release without them
+came before.
 
 ## Checks
 
