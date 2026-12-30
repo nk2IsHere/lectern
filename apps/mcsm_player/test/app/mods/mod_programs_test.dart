@@ -97,4 +97,21 @@ void main() {
     ];
     expect(started, ["'hdr'"]);
   });
+
+  test('Lectern has no code of a compiled mod', () {
+    final packages = File('.dart_tool/package_config.json').readAsStringSync();
+    final programs = [
+      for (final d in Directory('../../mods').listSync())
+        if (File('${d.path}/program/pubspec.yaml') case final f
+            when f.existsSync())
+          RegExp(
+            r'^name: (\w+)',
+            multiLine: true,
+          ).firstMatch(f.readAsStringSync())![1]!,
+    ];
+    expect(programs, contains('hdr_program'));
+    for (final name in programs) {
+      expect(packages, isNot(contains('"$name"')));
+    }
+  });
 }

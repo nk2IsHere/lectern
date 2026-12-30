@@ -16,7 +16,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
   # The screens of a player's mods. mcsm_mod_screens holds a copy of its text
   # format.
   rfw: 2.0.0
@@ -28,5 +28,5 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
   flutter_lints: ^6.0.0
