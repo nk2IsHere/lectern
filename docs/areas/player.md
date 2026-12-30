@@ -1046,8 +1046,9 @@ of their files. A replay with another hash logs it, and the README of a report b
 Dart does not end while a part is alive. Lectern therefore ends its process itself when the system asks it to exit
 (`ModsMark`), such as for a closed window or Cmd+Q. On Linux a SIGTERM, as from a logout, takes the way of the closed
 window (`linux/runner/term_signal.cc`). On Windows the runner asks Dart at `WM_ENDSESSION`, which a logout and a
-shutdown send, and waits up to 4 s for the end (`FlutterWindow::EndSession`). A process whose main thread hangs ends 5
-s after it, a second SIGTERM ends it at once.
+shutdown send, and waits up to 4 s for the end (`FlutterWindow::EndSession`). Linux and Windows end the process without
+the end code of its libraries (`quitPlayer`). A process whose main thread hangs ends 5 s after it, a second SIGTERM
+ends it at once.
 
 #### The Mods page
 
