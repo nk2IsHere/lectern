@@ -207,6 +207,7 @@ final class FightCamera {
     by == null ? follow.rest() : follow.watch(by.x, by.y + 1.2, by.z);
     // The camera goes up with a jump in part.
     final over = f.feet.height * 0.55;
+    follow.dips = views.dips;
     follow.update(
       dt,
       f.x,
@@ -214,7 +215,7 @@ final class FightCamera {
       f.z,
       views.distance,
       views.height,
-      v.aside * shoulder.side,
+      views.aside * shoulder.side,
       f.ground,
       over: over,
       // An aim has no weight. The camera comes after a leap to the side later, so

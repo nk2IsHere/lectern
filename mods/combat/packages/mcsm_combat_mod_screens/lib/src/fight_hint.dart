@@ -42,6 +42,7 @@ String? hintText(String name, String Function(String action) input) =>
       'jump' => '${input('jump')} jumps. A swing on the way down hits harder.',
       'reuben' => 'Protect Reuben!',
       'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
+      'spider' => 'Spiders leap. ${input('sprint')}: step aside.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
       'armour' => 'Armour breaks from above, by a parry or a blast.',
       'blocks' => '${input('blocks')}: blocks to build with.',

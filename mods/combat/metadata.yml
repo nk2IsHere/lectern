@@ -5,7 +5,7 @@
 title: Free Combat
 author: Lectern
 version: "0.1"
-description: Fight by Minecraft's rules. Walk and look anywhere, time your swings and keep your distance. A first part, for the first night and the horde before the fortress in Season One, Episodes 1 and 5, and the street fights of Season Two, Episode 2.
+description: Fight by Minecraft's rules. Walk and look anywhere, time your swings and keep your distance. A first part, for the first night and the horde before the fortress in Season One, Episodes 1 and 5, the street fights of Season Two, Episode 2, and the spiders of Episode 4.
 api: 1
 on: false
 dependencies: [ep101, ep105, s2]

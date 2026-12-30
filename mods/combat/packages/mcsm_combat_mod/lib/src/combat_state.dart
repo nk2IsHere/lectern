@@ -19,6 +19,7 @@ import 'options.dart';
 import 'place.dart';
 import 'shown.dart';
 import 'values.dart';
+import 'waves.dart' show Waves;
 
 /// The mod's id, the name of its folder.
 const combatMod = 'combat';
@@ -165,6 +166,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (f == null) return;
     f.end(session);
     fight = null;
+    session.render.ownCamera = false;
     _idles.free(f.player.name);
   }
 
@@ -262,13 +264,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     final f = _more, like = fight?.values.foes[kind]?.like ?? '';
     if (f == null) return;
     // A kind of the mod's own is made of one of the game's.
+    final own = kind.startsWith(Waves.own);
     session.lua.sm.start(f, [
-      like.isEmpty ? kind : like,
+      if (own) kind.substring(1) else if (like.isEmpty) kind else like,
       x,
       y,
       z,
       health,
-      like.isEmpty ? '' : kind,
+      if (own) Waves.own else if (like.isEmpty) '' else kind,
     ]);
   }
 
@@ -372,7 +375,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 1;
     });
     // Adds an enemy to the fight or takes it out. True for an enemy whose
-    // steps are the mod's.
+    // steps are the mod's, and true again if its poses are too.
     fn('Foe', (L) {
       final a = ctx.toAgent(L.arg(1)), f = fight;
       var joined = false;
@@ -393,8 +396,11 @@ final class CombatState extends GameExtensionState implements FightTells {
           if (joined) _idles.look();
         }
       }
-      L.push(joined);
-      return 1;
+      final own = a == null ? null : f?.enemies.of(a);
+      L
+        ..push(joined)
+        ..push(joined && own != null && own.body.isOwn);
+      return 2;
     });
     // The meshes of the armour of a kind, those of the enemy that it hides and
     // its texture. Nothing for a kind without one.
@@ -491,6 +497,24 @@ final class CombatState extends GameExtensionState implements FightTells {
       if (own) f.enemies.shoots(by);
       L.push(own);
       return 1;
+    });
+    // Whether an enemy of the story comes later, with a wave.
+    fn('Waits', (L) {
+      final a = ctx.toAgent(L.arg(1));
+      L.push(a != null && (fight?.enemies.waves.waitsFor(a.name) ?? false));
+      return 1;
+    });
+    // The points of health of an enemy, 0 for those of the game.
+    fn('Health', (L) {
+      final f = fight?.enemies.of(ctx.toAgent(L.arg(1)));
+      L.push(f?.values.health ?? 0.0);
+      return 1;
+    });
+    // The story counts a death by a function of its own, which runs as all
+    // enemies are dead.
+    fn('Told', (L) {
+      fight?.enemies.tellsLater();
+      return 0;
     });
     // Whether the story has to wait with the death of an enemy.
     fn('Holds', (L) {
@@ -599,9 +623,13 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void deliverInput(GameSession s) {
     final f = fight;
+    // The game leaves out a frame as the chore of a hit on the player ends, for a
+    // camera that such a chore can have.
+    s.render.ownCamera = f != null;
     if (f == null) return;
     if (!f.player.alive || !f.view.alive) {
       fight = null;
+      s.render.ownCamera = false;
       return;
     }
     // Those of a frame that nobody took, as in a fast-forward.

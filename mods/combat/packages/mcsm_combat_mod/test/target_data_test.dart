@@ -67,7 +67,7 @@ void main() {
       // It looks at the one whom it fights.
       final to = math.atan2(o.target!.view.x - o.x, o.target!.view.z - o.z);
       if (o.striking < 0) {
-        expect(wrapAngle(to - o.gait.trunk).abs(), lessThan(1));
+        expect(wrapAngle(to - o.faces).abs(), lessThan(1));
       }
     }
     expect(a.hits, inInclusiveRange(3, 14));

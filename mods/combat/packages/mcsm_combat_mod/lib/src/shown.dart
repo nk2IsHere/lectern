@@ -8,6 +8,7 @@ import 'gait.dart' show rootOf;
 final _visible = symbolOfLua('Runtime: Visible');
 final _groups = symbolOfLua('Render Lighting Groups');
 final _baked = symbolOfLua('Render Light Map Color');
+final _enlighten = symbolOfLua('Render Scene Enlighten Data');
 
 final _meshes = symbolOfLua('D3D Mesh List'), _mesh = symbolOfLua('D3D Mesh');
 
@@ -57,8 +58,19 @@ void vanish(GameSession s, GameAgent a, {required bool on}) {
 // alloc-cold: once per thing and fight
 /// Lets the lights of [like] reach the thing [a] that a script made. In the first
 /// season each light has groups, and a thing without one is as bright by night
-/// as by day.
+/// as by day. In the second season the light that comes back from the scene is in
+/// its maps and in its probes. A thing without a map takes the probes, else a side
+/// that no light reaches is black.
 void lightAs(GameSession s, GameAgent like, GameAgent a) {
+  if (s.propsOf(a).get(_enlighten) case final had?) {
+    if (had.value case final Map data) {
+      s.runtime.agentTransientSet(a.name, entry: a.data).setLocal(
+        _enlighten,
+        had.type,
+        {...data, 'mFlags': 1},
+      );
+    }
+  }
   final v = s.propsOf(like).get(_groups);
   if (v == null) return;
   s.runtime

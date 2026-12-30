@@ -155,6 +155,9 @@ end
 
 -- Plays the clip of a hit on an enemy. One that the hit does not stop keeps its attack and its steps.
 local function reel(enemy, swing, stops)
+  if enemy.freeCombatPoses then
+    return
+  end
   local weapon = enemy.currentWeapon
   if stops and weapon then
     weapon:KillAnim()
