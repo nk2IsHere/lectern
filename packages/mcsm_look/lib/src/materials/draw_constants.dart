@@ -98,11 +98,13 @@ Map<String, Vector4> ttDrawConstants(
   if (specOn || tt.normalMap != null) m['mode']!.y = 1;
   m['aux'] = surfaceMapParams(tt);
   final detail = detailParams(tt, look);
-  // The shaders read the value of a light map from this row (bodies/light_map.glsl).
-  final color = _takesLightMapColor(tt, look) ? look.lightMapColor : null;
-  m['detail_xform'] = color == null
-      ? detail.xform
-      : Vector4(color.x, color.y, color.z, 0);
+  if (_takesLightMapColor(tt, look)) {
+    // The shaders read the value of a light map from this row
+    // (bodies/light_map.glsl).
+    final color = look.lightMapColor!;
+    detail.xform.setValues(color.x, color.y, color.z, 0);
+  }
+  m['detail_xform'] = detail.xform;
   m['detail_move'] = detail.move;
   m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
   m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
