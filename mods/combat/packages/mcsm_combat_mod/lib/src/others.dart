@@ -43,6 +43,10 @@ final class Others {
   /// Whether the fight took [a] out of the frame.
   bool took(GameAgent a) => _away.contains(a);
 
+  /// Whether nobody has to go around [a], as a kept function.
+  late final bool Function(GameAgent a) isNoBody = _isNoBody;
+  bool _isNoBody(GameAgent a) => fight.enemies.of(a) != null || took(a);
+
   // alloc-cold: once per fight
   /// Takes those of the place that are never there and all who are near out of
   /// the frame. The agents [own] are with the player.

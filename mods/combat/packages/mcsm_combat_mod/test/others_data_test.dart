@@ -47,7 +47,12 @@ void main() {
         for (final p in f.friends.all) p.agent,
       };
       for (final a in f.player.scene.agents) {
-        if (f.others.took(a)) taken.add(a);
+        if (f.others.took(a)) {
+          taken.add(a);
+          // Nobody goes around one who is not there.
+          final p = a.world.$1;
+          expect(f.eyes.crowd.clear(p.x, p.z, 0.2), isFalse, reason: a.name);
+        }
         final rig = (a.data.skeleton ?? '').toLowerCase();
         final counts =
             rig.startsWith('skm1_') ||

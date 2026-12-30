@@ -478,7 +478,7 @@ final class Fight {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
-    eyes.crowd.look(y, enemies.fights);
+    eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
