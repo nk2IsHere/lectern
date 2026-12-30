@@ -1,5 +1,6 @@
 // The facts of a fight that its screen draws.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -31,7 +32,7 @@ const fightScreenName = 'fight';
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
 /// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
-/// | `hint` | `name`, the action that a hint is about, its `age` and the seconds that are `left` of it |
+/// | `hint` | `name`, the action that a hint is about, `text`, its words where the place has some of its own, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
   final model = UiModel();
@@ -116,7 +117,14 @@ final class FightHud {
     final hint = f.hints.now;
     if (hint != null) {
       if (model.get(fightScreenName, 'hint', 'name') != hint) {
-        model.set(fightScreenName, 'hint', 'name', hint);
+        model
+          ..set(fightScreenName, 'hint', 'name', hint)
+          ..set(
+            fightScreenName,
+            'hint',
+            'text',
+            hint == 'friends' ? f.friends.values.hint : null,
+          );
       }
       _number('hint', 'age', f.hints.age);
       _number('hint', 'left', f.hints.left);
@@ -126,12 +134,7 @@ final class FightHud {
     final signs = f.signs;
     _number('signs', 'strength', signs);
     _sweep(f);
-    for (var i = 0; i < _marks.length; i++) {
-      final on = signs > 0 && i < f.friends.all.length;
-      if (on && _wayTo(f, f.friends.all[i], _marks[i])) continue;
-      if (model.get(fightScreenName, _marks[i], 'shown') == null) continue;
-      model.removeItem(fightScreenName, _marks[i]);
-    }
+    _friends(f, signs > 0 ? f.friends.all : const []);
     var n = 0, m = 0;
     for (var i = 0; i < f.foes.length && signs > 0; i++) {
       final foe = f.foes[i], k = foe.values;
@@ -233,21 +236,54 @@ final class FightHud {
     _number('sweep', ky, _up);
   }
 
-  /// The distance within which a friend in the frame needs no mark, and the metres
-  /// over which it comes.
-  static const _known = 8.0, _comes = 3.0;
+  /// How far each mark of a friend has come, and the strength of the marks in the
+  /// frame beside the first one.
+  final _comes = Float64List(_marks.length);
+  static const _others = 0.47;
+
+  /// Notes the ways to the friends [all] who need help. In the frame one of them
+  /// is the first, the one before the middle of the view or else the nearest.
+  void _friends(Fight f, List<Friend> all) {
+    var first = -1;
+    var least = double.infinity;
+    for (var i = 0; i < _marks.length; i++) {
+      if (i >= all.length || !_wayTo(f, all[i], _marks[i])) {
+        _comes[i] = 0;
+        if (model.get(fightScreenName, _marks[i], 'shown') == null) continue;
+        model.removeItem(fightScreenName, _marks[i]);
+        continue;
+      }
+      if (model.get(fightScreenName, _marks[i], 'way') != null) continue;
+      final dx = all[i].x - f.x, dz = all[i].z - f.z;
+      final far = _right.abs() < 0.1 ? _right.abs() : 1 + dx * dx + dz * dz;
+      if (far >= least) continue;
+      least = far;
+      first = i;
+    }
+    for (var i = 0; i < _marks.length; i++) {
+      if (i >= all.length || !_inNeed(all[i])) continue;
+      final away = model.get(fightScreenName, _marks[i], 'way') != null;
+      final to = away || i == first ? 1.0 : _others;
+      final step = _step * 4, now = _comes[i];
+      _comes[i] = now < to
+          ? math.min(to, now + step)
+          : math.max(to, now - step);
+      _number(_marks[i], 'shown', _comes[i]);
+    }
+  }
+
+  static bool _inNeed(Friend o) =>
+      o.state == FriendState.needs && o.agent != null;
 
   /// Notes the way to the friend [o] who needs help. False for one without a mark.
   bool _wayTo(Fight f, Friend o, String item) {
-    if (o.state != FriendState.needs || o.agent == null) return false;
-    final dx = o.x - f.x, dz = o.z - f.z, far = math.sqrt(dx * dx + dz * dz);
-    final seen = _look(f, o.x, o.feet.y + 2.3, o.z);
-    if (seen && _right.abs() < _edge * 16 / 9 && _up.abs() < _edge) {
-      if (far < _known) return false;
+    if (!_inNeed(o)) return false;
+    if (_look(f, o.x, o.feet.y + 2.45, o.z) &&
+        _right.abs() < _edge * 16 / 9 &&
+        _up.abs() < _edge) {
       _drops(item, 'way');
       _number(item, 'right', _right);
       _number(item, 'up', _up);
-      _number(item, 'shown', math.min(1, (far - _known) / _comes));
       return true;
     }
     _drops(item, 'right');
@@ -256,7 +292,6 @@ final class FightHud {
       'way',
       wrapAngle(f.follow.yaw - libm.atan2(o.x - f.follow.x, o.z - f.follow.z)),
     );
-    _number(item, 'shown', 1);
     return true;
   }
 

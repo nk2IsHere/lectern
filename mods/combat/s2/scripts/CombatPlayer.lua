@@ -53,9 +53,11 @@ local function make(player)
   end
 end
 
+local icon
 local begun = guard(function(player)
   if FreeCombat.Active() then
     make(player)
+    icon(player)
     -- The steps have clips of their own.
     player.mProps[kWalkAnimator] = false
   end
@@ -65,7 +67,7 @@ end)
 -- Lectern's screen draws the item too.
 local kIcon, kBow = "ui_combat_weaponIcon", "ui_combat_weaponItem"
 local shown
-local function icon(player)
+function icon(player)
   if not AgentExists(kIcon) then
     return
   end

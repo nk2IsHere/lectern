@@ -334,8 +334,12 @@ final class SpaceGround implements Ground {
 
   // alloc-cold: once per snapshot
   /// The state of the ways, for [restore].
-  List<double> get state => _ways.state;
+  List<double> get state => [_x, _z, ..._ways.state];
 
   // alloc-cold: once per restore
-  void restore(List<double> state) => _ways.restore(state);
+  void restore(List<double> state) {
+    _x = state[0];
+    _z = state[1];
+    _ways.restore(state.sublist(2));
+  }
 }

@@ -147,6 +147,7 @@ final class FriendValues {
 final class FriendsValues {
   FriendsValues(ValueMap v, StepValues steps)
     : on = _isOn(v.flag('on')),
+      hint = v.text('hint', 'Help your friends!'),
       room = v.number('room', 2.2),
       near = v.number('near', 5),
       sees = v.number('sees', 7),
@@ -170,6 +171,9 @@ final class FriendsValues {
   final bool on;
   static bool? tried;
   static bool _isOn(bool own) => tried ?? own;
+
+  /// The text of the hint that sends the player to them.
+  final String hint;
 
   /// The distance that they keep to the player, the one to which they come when
   /// they have nobody to fight, the one within which they see an enemy, and the one

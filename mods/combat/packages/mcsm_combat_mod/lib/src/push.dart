@@ -41,18 +41,20 @@ final class Push {
 
   void update(double dt) {
     if (!on) return stop();
-    double done(double t) => 1 - libm.exp(-t / _slows);
-    final from = done(_time);
+    final from = _done(_time);
     _time += dt;
     if (_time > _length) _time = _length;
-    final k = done(_time) - from, t = _time / _length;
+    final k = _done(_time) - from, t = _time / _length;
     stepX = _x * k;
     stepZ = _z * k;
     height = 4 * _hop * t * (1 - t);
   }
 
+  /// The share of the way after [t] seconds.
+  double _done(double t) => 1 - libm.exp(-t / _slows);
+
   void snapWrite(SnapWriter w) =>
-      w.doubles([_x, _z, _time, _length, _hop, height, _slows]);
+      w.doubles([_x, _z, _time, _length, _hop, height, _slows, stepX, stepZ]);
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
@@ -63,5 +65,8 @@ final class Push {
     _hop = d[4];
     height = d[5];
     _slows = d[6];
+    // Others run into the body by the step of the last frame.
+    stepX = d[7];
+    stepZ = d[8];
   }
 }

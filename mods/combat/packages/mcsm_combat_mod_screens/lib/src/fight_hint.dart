@@ -38,7 +38,6 @@ String? hintText(String name, String Function(String action) input) =>
       'guard' => 'Hold ${input('guard')} to raise the shield.',
       'parry' => '${input('guard')} just before a blow lands: parry.',
       'jump' => '${input('jump')} jumps. A swing on the way down hits harder.',
-      'friends' => 'Free your friends!',
       'reuben' => 'Protect Reuben!',
       'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
@@ -63,7 +62,9 @@ String _label(String action) {
 Widget? fightHint(UiScreenContext c) {
   final name = c.value('hint', 'name');
   if (name is! String) return null;
-  final text = hintText(name, _label);
+  // Some hints have the words of their place.
+  final own = c.value('hint', 'text');
+  final text = own is String ? own : hintText(name, _label);
   if (text == null) return null;
   final left = c.number('hint', 'left');
   final pose = left < 0.5

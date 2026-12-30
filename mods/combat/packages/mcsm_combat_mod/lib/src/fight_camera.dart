@@ -16,6 +16,8 @@ import 'pull.dart';
 import 'values.dart';
 import 'views.dart';
 
+final _pans = symbolOfLua('Pan Cam - Enabled');
+
 /// The camera of [fight] over the game's own one, [agent].
 final class FightCamera {
   FightCamera(this.fight, this.agent)
@@ -65,6 +67,7 @@ final class FightCamera {
       ..setAll(0, carrier.localTransform)
       ..setAll(7, agent.localTransform);
     lens.begin(s, agent);
+    _pointer(s, false);
     final v = values.usual, f = fight;
     follow
       ..yaw = look
@@ -80,9 +83,22 @@ final class FightCamera {
     _show();
   }
 
+  /// Some cameras of the game turn by up to three degrees after the pointer,
+  /// which a fight does not have [LOCAL S1 ReticleCameraControl.lua].
+  // alloc-cold: twice per fight
+  void _pointer(GameSession s, bool on) {
+    final own = s.runtime.agentTransientSet(agent.name, entry: agent.data);
+    if (on) {
+      own.remove(_pans);
+    } else {
+      own.setLocal(_pans, 'bool', false);
+    }
+  }
+
   // alloc-cold: once per fight
   void end(GameSession s) {
     if (!agent.alive) return;
+    _pointer(s, true);
     lens.end(s, agent);
     plane.end(s, agent);
     final v = _was;
