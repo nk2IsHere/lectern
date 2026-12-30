@@ -112,7 +112,21 @@ class LookPlanMaker implements PlanMaker {
       ..shown = shown
       ..views = views;
     final plan = builder.build(source);
-    return BuiltPlan(plan, lookEntry: builder.passes.look?.passes.entry);
+    return BuiltPlan(
+      plan,
+      warnings: builder.warnings.length == _warned ? const [] : _newWarnings(),
+      lookEntry: builder.passes.look?.passes.entry,
+    );
+  }
+
+  /// The number of the builder's warnings that a frame had already.
+  int _warned = 0;
+
+  // alloc-cold: a warning for the first time
+  List<String> _newWarnings() {
+    final out = [...builder.warnings.skip(_warned)];
+    _warned = builder.warnings.length;
+    return out;
   }
 
   @override

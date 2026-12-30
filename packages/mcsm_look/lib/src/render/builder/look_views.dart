@@ -76,6 +76,8 @@ extension _TtViews on LookPasses {
       width = viewWidth;
       height = viewHeight;
       _tag = '';
+      // Those of a look, which the frame's context has.
+      if (c.warnings.isNotEmpty) warnings.addAll(c.warnings);
     }
   }
 
