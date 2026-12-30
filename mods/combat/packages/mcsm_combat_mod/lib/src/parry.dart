@@ -148,6 +148,7 @@ final class Openings {
       _left[i] = math.max(_left[i], seconds);
     }
     o.open(seconds, dx, dz, way);
+    fight.enemies.director.rests();
     fight.tells.opened(o);
   }
 

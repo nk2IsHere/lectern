@@ -477,6 +477,7 @@ final class DifficultyValues {
       lowHarm = v.number('low_harm', 1),
       more = v.number('more', 1),
       parry = v.number('parry', 0.2),
+      breath = v.number('breath', 0),
       pause = v.number('pause', 1) {
     v.check();
   }
@@ -500,8 +501,10 @@ final class DifficultyValues {
   /// The factor of the enemies that come beside those of the story.
   final double more;
 
-  /// The seconds before a blow in which a guard that goes up parries it.
-  final double parry;
+  /// The seconds before a blow in which a guard that goes up parries it, and
+  /// those after a parry or a dodge in the last moment in which no other enemy
+  /// begins a blow.
+  final double parry, breath;
 }
 
 /// A wave of enemies beside those of the story.

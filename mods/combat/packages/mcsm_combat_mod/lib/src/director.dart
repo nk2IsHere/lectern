@@ -25,6 +25,21 @@ final class Director {
   final _sinceAct = Float64List(Act.values.length)
     ..fillRange(0, Act.values.length, 9);
 
+  /// The seconds for which nobody begins a blow at the player.
+  double _rest = 0;
+
+  /// The player opened an enemy by a parry or a dodge and has a moment for it.
+  /// Those on their way to a blow leave their turn.
+  void rests() {
+    _rest = fight.setting.breath;
+    final all = fight.foes;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!o.turn || o.striking >= 0 || o.begins || o.target != null) continue;
+      if (!o.values.isFar) o.yields(fight.eyes);
+    }
+  }
+
   /// The distance within which an enemy in the view is before the player.
   static const before = 2.5;
 
@@ -44,13 +59,14 @@ final class Director {
   /// Goes on by [dt] seconds.
   void update(double dt) {
     _sinceHidden += dt;
+    _rest = math.max(0, _rest - dt);
     for (var i = 0; i < _sinceAct.length; i++) {
       _sinceAct[i] += dt;
     }
     _bump();
     if (fight.stage.isOver) return;
     // Nobody begins a blow at one who lies there.
-    if (!fight.thrown.isSafe) {
+    if (!fight.thrown.isSafe && _rest <= 0) {
       _give();
       _giveFar();
     }
@@ -207,11 +223,13 @@ final class Director {
     }
   }
 
-  void snapWrite(SnapWriter w) => w.doubles([_sinceHidden, ..._sinceAct]);
+  void snapWrite(SnapWriter w) =>
+      w.doubles([_sinceHidden, _rest, ..._sinceAct]);
 
   void snapRead(SnapReader r) {
     final d = r.doubles();
     _sinceHidden = d[0];
-    _sinceAct.setRange(0, _sinceAct.length, d, 1);
+    _rest = d[1];
+    _sinceAct.setRange(0, _sinceAct.length, d, 2);
   }
 }

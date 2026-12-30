@@ -32,6 +32,13 @@ final class Stamina {
     if (left <= 0) tired = true;
   }
 
+  /// Takes [points] without a pause of what comes back, as for an answer to a
+  /// blow.
+  void take(double points) {
+    left = math.max(0, left - points);
+    if (left <= 0) tired = true;
+  }
+
   /// A use without points, such as the swing of a tired player.
   void hold() {
     _since = 0;
