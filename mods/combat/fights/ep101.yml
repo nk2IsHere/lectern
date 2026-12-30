@@ -62,6 +62,25 @@
   hints: {fights: [cs_youDieNow], names: [sweep, jump]}
   difficulty: *difficulty
   beside: *beside
+  # Once in the fight a zombie leaves Jesse for Reuben, who backs to the tree and squeals. A hit on it is enough, and Reuben
+  # runs to Jesse. Without help he bolts after `time` seconds, and the zombie turns to Jesse. He never comes to harm.
+  hunted:
+    who: Reuben
+    tree: [206.2, 5.2]
+    after: 0.4          # of the dead that the goal asks for
+    time: 9
+    hint: reuben
+    cries:
+      - any: ["event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_01",
+              "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_02",
+              "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_03",
+              "event:/Common/Com NV's/Reuben/NV_Reuben_AlarmedSqueal_04"]
+        volume: 1.2
+    glad:
+      - any: ["event:/Common/Com NV's/Reuben/NV_Reuben_AffectionateOink_01",
+              "event:/Common/Com NV's/Reuben/NV_Reuben_AffectionateOink_02",
+              "event:/Common/Com NV's/Reuben/NV_Reuben_AffectionateOink_03"]
+        volume: 1
   come: [[186, -2], [187, 5], [189, 12], [198, -4.5], [199, 18.5]]
   # The game shows each death as a scene of its own. Here only the scene after the last one comes.
   goal: {dead: {easy: 2, normal: 5, hard: 7}, runs: cs_zombieDeathBlow2, passes: 1}

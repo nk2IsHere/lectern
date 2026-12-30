@@ -22,6 +22,7 @@ final class FightCamera {
     : values = fight.values.camera,
       follow = FollowCamera(fight.values.camera.followOf(fight.values.look)),
       lens = Lens(fight.values.camera.lens),
+      plane = NearPlane(fight.values.camera.clip),
       pull = Pull(fight.values.camera.pull, fight.options.camera),
       views = Views(fight),
       shoulder = Shoulder(fight);
@@ -32,6 +33,7 @@ final class FightCamera {
   final CameraValues values;
   final FollowCamera follow;
   final Lens lens;
+  final NearPlane plane;
   final Pull pull;
   final Views views;
   final Shoulder shoulder;
@@ -82,6 +84,7 @@ final class FightCamera {
   void end(GameSession s) {
     if (!agent.alive) return;
     lens.end(s, agent);
+    plane.end(s, agent);
     final v = _was;
     agent.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
     carrier.setLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
@@ -205,7 +208,31 @@ final class FightCamera {
     if (_run < 1e-3) _run = 0;
     final closer = f.values.bow.closer * f.hands.power - k.run * _run;
     lens.update(s, agent, dt, closer);
+    plane.update(s, agent, dt, _nearest);
     _show();
+  }
+
+  /// The metres from the camera along its view to the nearest one who has to be
+  /// whole: the player or an enemy that strikes.
+  double get _nearest {
+    final f = fight, c = follow;
+    final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
+    final st = libm.sin(c.tilt), ct = libm.cos(c.tilt);
+    double depth(double x, double y, double z) {
+      final flat = ((x - c.x) * sn + (z - c.z) * cs) * ct;
+      // The head or the feet, whichever is nearer.
+      return flat - math.max((y + 1.7 - c.y) * st, (y - c.y) * st);
+    }
+
+    var out = depth(f.x, f.feet.shown, f.z);
+    for (var i = 0; i < f.foes.length; i++) {
+      final o = f.foes[i];
+      if (!o.alive || o.striking < 0 || o.target != null) continue;
+      final d = depth(o.x, o.y, o.z);
+      // One at the side of the lens is not in the frame.
+      if (d > 0.6) out = math.min(out, d);
+    }
+    return out;
   }
 
   /// The way from the player to the place that the middle of the frame shows
@@ -259,6 +286,7 @@ final class FightCamera {
       ..int_(_turn == null ? -1 : fight.foes.indexOf(_turn!));
     follow.snapWrite(w);
     lens.snapWrite(w);
+    plane.snapWrite(w);
     _dodges.snapWrite(w);
     pull.snapWrite(w);
     views.snapWrite(w);
@@ -276,6 +304,7 @@ final class FightCamera {
     _turn = turn < 0 ? null : fight.foes[turn];
     follow.snapRead(r);
     lens.snapRead(r);
+    plane.snapRead(r);
     _dodges.snapRead(r);
     pull.snapRead(r);
     views.snapRead(r);

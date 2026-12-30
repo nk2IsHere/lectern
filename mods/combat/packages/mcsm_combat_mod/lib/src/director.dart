@@ -50,7 +50,10 @@ final class Director {
     _bump();
     if (fight.stage.isOver) return;
     // Nobody begins a blow at one who lies there.
-    if (!fight.thrown.isSafe) _give();
+    if (!fight.thrown.isSafe) {
+      _give();
+      _giveFar();
+    }
     final beside = fight.enemies.targets;
     for (var i = 0; i < beside.length; i++) {
       if (beside[i].mayBeHit) _giveOf(beside[i]);
@@ -68,6 +71,7 @@ final class Director {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive || !o.turn || o.target != null) continue;
+      if (o.values.alone) continue;
       taken++;
       if (!sees(o)) hidden++;
       if (isBefore(o)) continue;
@@ -79,6 +83,7 @@ final class Director {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive || o.turn || o.target != null) continue;
+      if (o.values.alone) continue;
       final near = isBefore(o);
       if (near) o.hurry(k.attention);
       if (!o.ready || !o.mayBegin(f.eyes)) continue;
@@ -101,6 +106,24 @@ final class Director {
     }
     if (!sees(next)) _sinceHidden = 0;
     next.takeTurn(f.eyes);
+  }
+
+  /// Gives a turn to one of those whose turns are beside those of the crowd, such
+  /// as the archers at its edge, one at a time.
+  void _giveFar() {
+    final all = fight.foes, v = fight.eyes;
+    Foe? next;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (!o.alive || !o.values.alone || o.target != null) continue;
+      if (o.turn) return;
+      if (!o.ready || !o.mayBegin(v)) continue;
+      if (!sees(o) && _sinceHidden < fight.setting.behind) continue;
+      if (next == null || o.waited > next.waited) next = o;
+    }
+    if (next == null) return;
+    if (!sees(next)) _sinceHidden = 0;
+    next.takeTurn(v);
   }
 
   /// Gives a turn to the nearest one of those who fight [t], one at a time.

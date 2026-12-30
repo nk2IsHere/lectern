@@ -117,6 +117,7 @@ final class FollowValues {
     this.nearer = 4,
     this.farther = 2,
     this.near = 1.8,
+    this.clip = 0,
     this.ground = 0.35,
     this.look = 9,
     this.crown = 1.95,
@@ -154,6 +155,10 @@ final class FollowValues {
   /// The least distance to the character's head. With less room behind the camera
   /// goes up.
   final double near;
+
+  /// The distance from the camera at which the frame begins. What is nearer does
+  /// not show.
+  final double clip;
 
   /// The least height over the character's ground.
   final double ground;
@@ -408,13 +413,26 @@ final class FollowCamera {
     final d = math.sqrt(dx * dx + dy * dy + dz * dz);
     bad += 2 * (1 - k) + 2 * math.max(0, v.near + 0.4 - d);
     if (up > 0 && room.free(px, ey, pz, cx, cy, cz) < 0.98) bad += 1;
-    // Something that covers the view is worst where it is at the camera.
-    final clear = room.clear(cx, cy, cz, px, ey, pz);
-    if (clear < 1) bad += 0.3 + 0.6 * math.max(0, 1 - clear * d / _at);
-    final flat = libm.cos(_tilt) * _at, to = cy - libm.sin(_tilt) * _at;
-    final ax = cx + libm.sin(yaw) * flat, az = cz + libm.cos(yaw) * flat;
-    if (room.clear(cx, cy, cz, ax, to, az) < 1) bad += 0.3;
-    _bad[way] = bad + _veils(cx, cy, cz, px, ey, pz, room);
+    // What is nearer than the frame begins does not cover the view.
+    final flat = libm.cos(_tilt), down = libm.sin(_tilt);
+    final fx = libm.sin(yaw) * flat, fz = libm.cos(yaw) * flat;
+    final skip = math.min(v.clip, 0.7 * d) / math.max(d, 1e-6);
+    final ox = cx + (px - cx) * skip, oy = cy + (ey - cy) * skip;
+    final oz = cz + (pz - cz) * skip;
+    if (room.clear(ox, oy, oz, px, ey, pz) < 1) bad += 0.45;
+    final from = v.clip, to = math.max(v.clip + 0.2, _at);
+    if (room.clear(
+          cx + fx * from,
+          cy - down * from,
+          cz + fz * from,
+          cx + fx * to,
+          cy - down * to,
+          cz + fz * to,
+        ) <
+        1) {
+      bad += 0.3;
+    }
+    _bad[way] = bad + _veils(ox, oy, oz, px, ey, pz, room);
     final gx = _tx - px, gy = _ty - qy, gz = _tz - pz;
     _rooms[way] = k * math.sqrt(gx * gx + gy * gy + gz * gz);
   }
@@ -462,7 +480,7 @@ final class FollowCamera {
 
   /// The least height of a way that goes lower, and the metres before the camera
   /// in which a leaf covers much of the frame.
-  static const _lowest = 1.9, _at = 1.5;
+  static const _lowest = 1.9, _at = 2.5;
 
   /// Chooses the way around what is behind the character.
   void _choose(

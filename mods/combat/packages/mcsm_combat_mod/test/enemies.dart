@@ -28,8 +28,9 @@ final class EnemyWatch {
     var given = 0, outside = 0, before = 0, served = false;
     for (final o in f.foes) {
       if (!o.alive) continue;
-      if (o.turn) given++;
-      if (o.turn && !d.sees(o)) outside++;
+      // The shots of an archer are beside the turns of the crowd.
+      if (o.turn && !o.values.alone) given++;
+      if (o.turn && !o.values.alone && !d.sees(o)) outside++;
       if (d.isBefore(o)) {
         if (o.turn) served = true;
         if (o.stagger <= 0 && !o.push.on) before++;
@@ -55,7 +56,9 @@ final class EnemyWatch {
     longestIgnored = math.max(longestIgnored, _ignored);
     for (final o in f.foes) {
       if (!o.alive) continue;
-      final to = math.atan2(f.x - o.x, f.z - o.z);
+      // The one whom it fights.
+      final v = f.enemies.viewOf(o);
+      final to = math.atan2(v.x - o.x, v.z - o.z);
       final off = wrapAngle(to - o.gait.trunk).abs() > math.pi / 4;
       // The blow itself keeps its way, so that a step aside is enough.
       final k = o.values;

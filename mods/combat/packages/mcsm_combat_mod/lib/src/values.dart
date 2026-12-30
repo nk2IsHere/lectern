@@ -11,9 +11,11 @@ import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;
 import 'guests.dart' show GuestValues;
 import 'hints.dart';
+import 'hunt.dart' show HuntValues;
 import 'impact.dart' show ImpactValues;
 import 'lens.dart';
 import 'names.dart';
+import 'others.dart' show OthersValues;
 import 'parry.dart';
 import 'place.dart';
 import 'pull.dart';
@@ -260,6 +262,7 @@ final class CameraValues {
       lens = v.number('lens', 60),
       sharp = v.flag('sharp'),
       near = v.number('near', 1.8),
+      clip = v.number('clip', 1.3),
       waits = v.number('waits', 0.5),
       nearer = v.number('nearer', 4),
       farther = v.number('farther', 2),
@@ -305,6 +308,9 @@ final class CameraValues {
   /// The least distance to the head. With less room behind the camera goes up.
   final double near;
 
+  /// The distance from the camera at which the frame begins, 0 for the game's own.
+  final double clip;
+
   /// The seconds of free room before the camera goes back, and the most metres in a
   /// second by which it comes nearer and goes farther away.
   final double waits, nearer, farther;
@@ -346,6 +352,7 @@ final class CameraValues {
     follow: follow,
     back: back,
     near: near,
+    clip: clip,
     waits: waits,
     nearer: nearer,
     farther: farther,
@@ -386,6 +393,7 @@ final class FightValues {
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
       space = SpaceValues(v.part('space')),
+      others = OthersValues(v.part('others')),
       sword = SwordValues(v.part('sword')),
       stamina = StaminaValues(v.part('stamina')),
       jump = JumpValues(v.part('jump')),
@@ -410,6 +418,7 @@ final class FightValues {
           k: FoeValues(v.part('enemies').partLike(k)),
       },
       beside = [for (final b in v.list('beside')) BesideValues(b)],
+      hunted = HuntValues(v.part('hunted')),
       guests = [
         for (final k in v.part('guests').keys)
           GuestValues(k, v.part('guests').part(k)),
@@ -446,6 +455,7 @@ final class FightValues {
   final StepValues steps;
   final LookValues look;
   final SpaceValues space;
+  final OthersValues others;
   final SwordValues sword;
   final StaminaValues stamina;
   final JumpValues jump;
@@ -480,6 +490,9 @@ final class FightValues {
 
   /// The characters who stay beside the fight.
   final List<BesideValues> beside;
+
+  /// The moment in which an enemy goes for one of them.
+  final HuntValues hunted;
 
   /// The enemies of other kinds that come now and then.
   final List<GuestValues> guests;

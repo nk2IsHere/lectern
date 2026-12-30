@@ -16,7 +16,7 @@ void main() {
     registerHorde();
     FriendsValues.tried = true;
   });
-  tearDownAll(() => FriendsValues.tried = false);
+  tearDownAll(() => FriendsValues.tried = null);
   setUp(errors.clear);
 
   CombatState stateOf(GameSession g) =>

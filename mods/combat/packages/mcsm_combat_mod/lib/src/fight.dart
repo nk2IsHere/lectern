@@ -32,6 +32,7 @@ import 'jump.dart';
 import 'lens.dart';
 import 'names.dart';
 import 'options.dart';
+import 'others.dart';
 import 'parry.dart';
 import 'part_chores.dart';
 import 'push.dart';
@@ -132,6 +133,9 @@ final class Fight {
     );
     controls.taps = options.taps;
     friends = Friends(this, values.friends, _seed ^ 0x3c6ef372);
+    for (final b in beside) {
+      if (b.hunt case final h?) enemies.targets.add(h);
+    }
   }
 
   final FightValues values;
@@ -177,10 +181,10 @@ final class Fight {
     return null;
   }
 
-  /// Those who are with the player and do not fight.
   /// The friends who fight along.
   late final Friends friends;
 
+  /// Those who are with the player and do not fight.
   late final beside = [
     for (final (i, b) in values.beside.indexed) Beside(this, b, _seed + i + 1),
   ];
@@ -188,6 +192,18 @@ final class Fight {
   late final hands = Hands(this);
   late final dodge = Dodge(this);
   late final thrown = Thrown(this);
+
+  /// The figures of the scene without a part.
+  late final others = Others(this);
+
+  /// The enemy that has a mark, as it hunts somebody who needs help, or null.
+  Foe? get marked {
+    for (var i = 0; i < beside.length; i++) {
+      final h = beside[i].hunt;
+      if (h != null && h.isOn) return h.hunter;
+    }
+    return null;
+  }
 
   /// Whether something else than the keys moves the player, who then makes no
   /// step and no swing.
@@ -317,13 +333,15 @@ final class Fight {
     }
     hands.start(s);
     // The chore of the place leaves out all that the fight moves.
-    stage.begin(s, view, [
+    final own = [
       player.name,
       view.name,
       camera.carrier.name,
       for (final b in beside) b.values.agent,
       for (final f in friends.all) f.values.agent,
-    ]);
+    ];
+    stage.begin(s, view, own);
+    others.begin(s, own);
     veils.begin(player, values.space.thin);
     effects.begin(s, player);
     eyes.crowd.begin(player);
@@ -424,6 +442,7 @@ final class Fight {
     controls.travel.release(s);
     veils.end(s);
     stage.end(s, view);
+    others.end(s);
     effects.end(s, player);
     camera.end(s);
   }
@@ -448,6 +467,7 @@ final class Fight {
     sinceClank = math.min(9, sinceClank + dt);
     openings.update(dt);
     enemies.look(s);
+    others.update(s, dt);
     if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
       tells.cleared();
     }
@@ -459,7 +479,7 @@ final class Fight {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
-    eyes.crowd.look(y, enemies.fights);
+    eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
@@ -780,6 +800,7 @@ final class Fight {
     parry.snapWrite(w);
     openings.snapWrite(w);
     stage.snapWrite(w);
+    others.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -846,6 +867,7 @@ final class Fight {
     parry.snapRead(r);
     openings.snapRead(r);
     stage.snapRead(r);
+    others.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();

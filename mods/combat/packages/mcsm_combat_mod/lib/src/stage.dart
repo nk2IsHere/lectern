@@ -1,11 +1,10 @@
 // The scene of a fight while it runs. The clock of the game waits until enough
-// enemies are dead, and those who have no part in the fight are away.
+// enemies are dead.
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'place.dart';
-import 'shown.dart';
 
 final _blur = symbolOfLua('Depth Of Field Enabled');
 
@@ -27,9 +26,6 @@ final class Stage {
 
   /// The chore of the place, and the one that is the clock of the game.
   Controller? _chore, _clock;
-
-  /// The agents that are away, and whether the game shows each of them.
-  final _away = <GameAgent>[], _shown = <bool>[];
 
   /// The enemies that died so far.
   int dead = 0;
@@ -84,29 +80,12 @@ final class Stage {
     final set = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..setLocal(_free, 'float', 1.0);
     if (sharp) set.setLocal(_blur, 'bool', false);
-    for (final a in view.scene.agents) {
-      if (!values.hides.any(a.nameLower.startsWith)) continue;
-      if (own.contains(a.name)) continue;
-      _away.add(a);
-      _shown.add(false);
-    }
-    _hide(s);
-  }
-
-  void _hide(GameSession s) {
-    for (var i = 0; i < _away.length; i++) {
-      final a = _away[i];
-      if (!a.alive || !isShown(s, a)) continue;
-      _shown[i] = true;
-      show(s, a, false);
-    }
   }
 
   /// Goes on by [dt] seconds. The clock of the game stands shortly before its
   /// end until the goal is reached. True in the frame in which the next scene
   /// may begin.
   bool update(GameSession s, double dt) {
-    _hide(s);
     if (goal <= 0) return false;
     if (inNeed == 0) _freed += dt;
     if (_over < 0 && _isReached) _over = 0;
@@ -145,11 +124,6 @@ final class Stage {
     final own = s.runtime.agentTransientSet(view.name, entry: view.data)
       ..remove(_free);
     if (sharp) own.remove(_blur);
-    for (var i = 0; i < _away.length; i++) {
-      if (_shown[i]) show(s, _away[i], true);
-    }
-    _away.clear();
-    _shown.clear();
   }
 
   void snapWrite(SnapWriter w) => w
@@ -159,9 +133,7 @@ final class Stage {
     ..f64(_over)
     ..f64(_empty)
     ..f64(_freed)
-    ..int_(inNeed)
-    ..list(_away, w.ref)
-    ..list(_shown, w.boolean);
+    ..int_(inNeed);
 
   void snapRead(SnapReader r) {
     _chore = r.ref<Controller?>();
@@ -171,7 +143,5 @@ final class Stage {
     _empty = r.f64();
     _freed = r.f64();
     inNeed = r.int_();
-    r.listInto(_away, r.ref<GameAgent>);
-    r.listInto(_shown, r.boolean);
   }
 }

@@ -93,6 +93,7 @@ final class Enemies {
     final f = fight, v = f.values.foes[kind], place = f.values.place;
     if (v == null) return false;
     all.removeWhere((o) => identical(o.agent, a));
+    f.others.joined(s, a);
     final own = f.starts && !added ? place.at[a.name.toLowerCase()] : null;
     if (own case [final px, final pz]) {
       final half = libm.atan2(f.x - px, f.z - pz) / 2;

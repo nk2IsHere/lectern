@@ -42,6 +42,7 @@ final class FightFacts {
     this.splinters,
     this.parry = false,
     this.dust,
+    this.mark,
     this.head = 0,
     this.trail = const [],
   });
@@ -104,6 +105,16 @@ final class FightFacts {
             shown: shown,
           ),
     ],
+    mark: switch (c.value('mark', 'age')) {
+      final double age => (
+        seen: c.flag('mark', 'seen'),
+        right: c.number('mark', 'right'),
+        up: c.number('mark', 'up'),
+        way: c.number('mark', 'way'),
+        age: age,
+      ),
+      _ => null,
+    },
     warnings: [
       for (final w in const ['warn1', 'warn2'])
         if (c.value(w, 'way') case final double way)
@@ -156,6 +167,10 @@ final class FightFacts {
   /// The places of the last critical hit and of the last hit on the shield in the
   /// same shares and their ages, or null.
   final ({double right, double up, double age})? critical, splinters, dust;
+
+  /// The enemy that the player shall hit: the place over it, or its angle
+  /// clockwise from ahead where it is not [seen], and the seconds of the mark.
+  final ({bool seen, double right, double up, double way, double age})? mark;
 
   /// Whether the last hit on the guard was a parry.
   final bool parry;
@@ -246,6 +261,7 @@ class FightPainter extends CustomPainter {
     _dust(canvas, w);
     _aim(canvas, w);
     _warnings(canvas, w);
+    _mark(canvas, w);
     canvas.restore();
   }
 
@@ -663,6 +679,51 @@ class FightPainter extends CustomPainter {
           ..color = Color.fromRGBO(255, 255, 255, shown),
       );
     }
+  }
+
+  /// A small golden arrow points down at the enemy that the player shall hit. For
+  /// one outside of the frame it is on a circle around the middle and points
+  /// there.
+  void _mark(Canvas canvas, double w) {
+    final m = facts.mark;
+    if (m == null) return;
+    final shown = math.min(1.0, m.age / 0.25);
+    // It comes from above and rests there.
+    final late = 1 - Curves.easeOutCubic.transform(math.min(1, m.age / 0.35));
+    canvas.save();
+    if (m.seen) {
+      final x = (w / 2 + m.right * _lens).clamp(40.0, w - 40);
+      final y = (540 - m.up * _lens).clamp(60.0, 1020.0);
+      canvas.translate(x, y - 26 * late);
+    } else {
+      canvas
+        ..translate(w / 2, 540)
+        ..rotate(m.way)
+        ..translate(0, -190 - 26 * late)
+        ..rotate(math.pi);
+    }
+    final arrow = Path()
+      ..moveTo(-15, -20)
+      ..lineTo(0, -9)
+      ..lineTo(15, -20)
+      ..lineTo(15, -11)
+      ..lineTo(0, 0)
+      ..lineTo(-15, -11)
+      ..close();
+    canvas
+      ..drawPath(
+        arrow,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 5
+          ..color = Color.fromRGBO(20, 14, 0, 0.55 * shown),
+      )
+      ..drawPath(
+        arrow,
+        Paint()..color = Color.fromRGBO(255, 205, 70, 0.95 * shown),
+      )
+      ..restore();
   }
 
   @override

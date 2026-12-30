@@ -13,7 +13,9 @@ import 'body.dart';
 import 'dice.dart';
 import 'feet.dart';
 import 'fight.dart';
+import 'foe.dart';
 import 'gait.dart';
+import 'hunt.dart';
 import 'impact.dart' show SoundPick;
 import 'shown.dart';
 import 'values.dart';
@@ -71,6 +73,12 @@ final class Beside {
   late final BodyLayers body;
   late final _fear = Stance(values.fear);
 
+  /// The hunt of an enemy for it, where the place has one.
+  late final hunt = switch (fight.values.hunted) {
+    final k when k.who.isNotEmpty && k.who == values.agent => Hunt(this, k),
+    _ => null,
+  };
+
   /// The agent, or null while it is not in the scene.
   GameAgent? agent;
 
@@ -106,6 +114,8 @@ final class Beside {
     final [hx, hz] = values.at;
     fight.ground.nearest(hx, fight.y, hz, _at);
     feet.place(hx, _at[1].isFinite ? _at[1] : fight.y, hz);
+    _homeX = hx;
+    _homeZ = hz;
     _yaw = libm.atan2(fight.x - hx, fight.z - hz);
     gait.stand(_yaw);
     _voice = _dice.between(1.5, values.to);
@@ -154,6 +164,7 @@ final class Beside {
     final a = agent;
     if (a == null || !a.alive) return;
     _show(s, a);
+    hunt?.update(s, dt);
     final was = near;
     var tx = fight.x, tz = fight.z;
     near = double.infinity;
@@ -173,25 +184,29 @@ final class Beside {
       _think = 0.2;
       _choose();
     }
-    final k = values.steps,
-        goes = _dx != 0 || _dz != 0,
-        runs = near < values.runs;
+    final k = values.steps, goes = _dx != 0 || _dz != 0;
+    final runs = near < values.runs || _far > 1.2 && (hunt?.hurries ?? false);
     final speed = !goes ? 0.0 : (runs ? k.walk : k.back);
     final share = easeShare(dt, goes ? k.start : k.stop);
     _vx += (_dx * speed - _vx) * share;
     _vz += (_dz * speed - _vz) * share;
     if (_vx * _vx + _vz * _vz < 1e-3) _vx = _vz = 0;
     final fromX = x, fromZ = z;
-    feet.move(fight.ground, _vx * dt, _vz * dt, dt);
-    if (!feet.free) _think = 0;
-    _vx = (x - fromX) / dt;
-    _vz = (z - fromZ) / dt;
+    final hx = _hopX * _hop, hz = _hopZ * _hop;
+    feet.move(fight.ground, (_vx + hx) * dt, (_vz + hz) * dt, dt);
+    final movedX = (x - fromX) / dt, movedZ = (z - fromZ) / dt;
+    _hop *= math.max(0, 1 - 5 * dt);
+    if (!feet.free) {
+      _think = _hop = 0;
+      _vx = movedX;
+      _vz = movedZ;
+    }
     // It looks at the enemy but for a run and on the way home.
     final ahead = goes && (runs || near > values.keeps + 2);
     final look = ahead ? libm.atan2(_dx, _dz) : libm.atan2(tx - x, tz - z);
     final turned = wrapAngle(look - _yaw);
     _yaw = wrapAngle(_yaw + clampDouble(turned, -_turns * dt, _turns * dt));
-    gait.update(dt, _vx, _vz, _yaw, _yaw, wants: goes ? speed : 0);
+    gait.update(dt, movedX, movedZ, _yaw, _yaw, wants: goes ? speed : 0);
     final fears = !goes && near < values.afraid ? 1.0 : 0.0;
     _fear
       ..share += (fears - _fear.share) * easeShare(dt, 0.2)
@@ -210,9 +225,34 @@ final class Beside {
     a.placeWorld(x, feet.shown, z, 0, libm.sin(h), 0, libm.cos(h));
   }
 
+  /// The speed of a hop to the side and its direction.
+  double _hop = 0, _hopX = 0, _hopZ = 0;
+
+  /// It hops to the side of the blow of [o].
+  void hops(Foe o) {
+    final dx = x - o.x, dz = z - o.z, d = math.max(0.1, _way(dx, dz));
+    final side = _dice.roll() < 0.5 ? -1 : 1;
+    feet.jump(0.4);
+    _hop = 4.5;
+    _hopX = (dx * 0.4 - dz * side) / d;
+    _hopZ = (dz * 0.4 + dx * side) / d;
+  }
+
+  /// It jumps once with joy.
+  void jumps() => feet.jump(0.7);
+
+  /// The place where it wants to be.
+  double _homeX = 0, _homeZ = 0;
+
+  /// How far it is from there.
+  double get _far => _way(_homeX - x, _homeZ - z);
+
   /// Chooses the best of some ways, one of which is to stay.
   void _choose() {
     const step = 0.9;
+    final goal = hunt?.goal;
+    _homeX = goal?.$1 ?? values.at[0];
+    _homeZ = goal?.$2 ?? values.at[1];
     var best = _bad(x, z) - 0.15;
     final hadX = _dx, hadZ = _dz;
     _dx = _dz = 0;
@@ -236,20 +276,22 @@ final class Beside {
     final foes = f.foes;
     for (var i = 0; i < foes.length; i++) {
       final o = foes[i];
-      if (!o.alive) continue;
+      // The one that hunts it has it at the tree.
+      if (!o.alive || identical(o, hunt?.hunter)) continue;
       final near = k.keeps + 0.4 - _way(o.x - px, o.z - pz);
       if (near > 0) bad += near * near;
     }
     bad += 2 * math.max(0, k.room - _way(f.x - px, f.z - pz));
-    final home = _way(k.at[0] - px, k.at[1] - pz);
+    final home = _way(_homeX - px, _homeZ - pz);
     // Some way from its place is as good as the place.
-    bad += 0.3 * math.max(0, home - 0.4);
+    bad += (hunt?.isOn ?? false ? 1.2 : 0.3) * math.max(0, home - 0.4);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;
   }
 
   /// Lets one hear it now and then, and as an enemy comes near.
   void _speak(double dt, {required bool startled}) {
+    if (hunt?.isOn ?? false) return;
     _voice -= dt;
     _since += dt;
     final now = startled && _since > 2.5;
@@ -270,11 +312,13 @@ final class Beside {
       ..boolean(_hidden)
       ..doubles(_was)
       ..doubles([near, _vx, _vz, _yaw, _dx, _dz, _think, _voice, _since])
-      ..f64(_fear.time);
+      ..f64(_fear.time)
+      ..doubles([_hop, _hopX, _hopZ, _homeX, _homeZ]);
     _dice.snapWrite(w);
     feet.snapWrite(w);
     gait.snapWrite(w);
     body.snapWrite(w);
+    hunt?.snapWrite(w);
   }
 
   void snapRead(SnapReader r) {
@@ -292,9 +336,16 @@ final class Beside {
     _voice = d[7];
     _since = d[8];
     _fear.time = r.f64();
+    final h = r.doubles();
+    _hop = h[0];
+    _hopX = h[1];
+    _hopZ = h[2];
+    _homeX = h[3];
+    _homeZ = h[4];
     _dice.snapRead(r);
     feet.snapRead(r);
     gait.snapRead(r);
     body.snapRead(r);
+    hunt?.snapRead(r);
   }
 }

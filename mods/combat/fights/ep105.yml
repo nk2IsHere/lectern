@@ -67,7 +67,7 @@
   hides: [Petra, Axel, Olivia, Skeleton, Creeper, SpiderCave]
   # The friends in the crowd. Each one stands in a ring of so many zombies until all of them are dead, and then fights along.
   friends:
-    on: false
+    on: true
     # The fight with them has about the half of the length, and a blow at Jesse does more.
     harm: 1.9
     all:

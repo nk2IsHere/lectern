@@ -24,6 +24,8 @@
     cs_failStrayFight2:   # three strays
       - {after: 3, add: {CombatZombie_Enabled: 2}}
       - {left: 3, add: {CombatStray_Enabled: 1, CombatZombie_Enabled: 1}}
+  # The friends stand still at their places along the street until their scenes, while the fight goes on around them.
+  hides: [Jack, Stacy, Stampy, Vos, Petra, Lukas]
   # Jack fights along in the second and the third fight. In the third one the first two zombies who come are around him
   # until Jesse helps. He has no recorded call for help.
   friends:

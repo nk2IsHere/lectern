@@ -1,12 +1,20 @@
-// Shows and hides agents as the scripts of the game do.
+// Shows and hides agents, and takes them out of the frame for a while.
 import 'package:mcsm_game/mcsm_game.dart';
 
 final _visible = symbolOfLua('Runtime: Visible');
 final _groups = symbolOfLua('Render Lighting Groups');
 
+final _meshes = symbolOfLua('D3D Mesh List'), _mesh = symbolOfLua('D3D Mesh');
+
 /// Whether the frame has the agent [a].
-bool isShown(GameSession s, GameAgent a) =>
-    !a.hidden && s.propsOf(a).get(_visible)?.value != false;
+bool isShown(GameSession s, GameAgent a) {
+  final p = s.propsOf(a);
+  if (p.get(_visible)?.value == false) return false;
+  return switch (p.get(_meshes)?.value) {
+    final List l when l.isEmpty => p.get(_mesh)?.value != '',
+    _ => true,
+  };
+}
 
 // alloc-cold: some times in a fight
 /// Shows the agent [a], or hides it without [on]. The session has a word for it
@@ -17,6 +25,28 @@ void show(GameSession s, GameAgent a, bool on) {
   s.runtime
       .agentRuntimeSet(a.name, entry: a.data)
       .setLocal(_visible, 'bool', on);
+}
+
+// alloc-cold: once per agent and fight
+/// Takes the agent [a] and all that hangs on it out of the frame, or gives them
+/// back without [on]. A chore of the game can say in each frame that [a] is
+/// visible. So the word for that stays the game's, and [a] has no mesh.
+void vanish(GameSession s, GameAgent a, {required bool on}) {
+  if (!a.alive) return;
+  final own = s.runtime.agentTransientSet(a.name, entry: a.data);
+  if (on) {
+    final had = s.propsOf(a);
+    own
+      ..setLocal(_meshes, had.get(_meshes)?.type ?? 'list', const <Object?>[])
+      ..setLocal(_mesh, had.get(_mesh)?.type ?? 'string', '');
+  } else {
+    own
+      ..remove(_meshes)
+      ..remove(_mesh);
+  }
+  for (final c in a.children) {
+    vanish(s, c, on: on);
+  }
 }
 
 // alloc-cold: once per thing and fight

@@ -30,6 +30,7 @@ const fightScreenName = 'fight';
 /// | `splinters` | `right` and `up` as above, the place of the last hit on the guard or of the player on an armour, its `age` and `parry`, whether that has sparks |
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
+/// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
 /// | `hint` | `name`, the action that a hint is about, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
@@ -62,8 +63,12 @@ final class FightHud {
     _spent = math.max(left, _spent - math.max(0.25, more * 4) * dt);
   }
 
+  /// The seconds since the last frame.
+  double _step = 0;
+
   void show(Fight f, double clock) {
-    _age(f, clampDouble(clock - _clock, 0, 0.1));
+    _step = clampDouble(clock - _clock, 0, 0.1);
+    _age(f, _step);
     _clock = clock;
     model
       ..clock = clock
@@ -107,6 +112,7 @@ final class FightHud {
     } else if (model.get(fightScreenName, 'dust', 'age') != null) {
       model.removeItem(fightScreenName, 'dust');
     }
+    _mark(f);
     final hint = f.hints.now;
     if (hint != null) {
       if (model.get(fightScreenName, 'hint', 'name') != hint) {
@@ -122,7 +128,7 @@ final class FightHud {
     _sweep(f);
     for (var i = 0; i < _marks.length; i++) {
       final on = signs > 0 && i < f.friends.all.length;
-      if (on && _mark(f, f.friends.all[i], _marks[i])) continue;
+      if (on && _wayTo(f, f.friends.all[i], _marks[i])) continue;
       if (model.get(fightScreenName, _marks[i], 'shown') == null) continue;
       model.removeItem(fightScreenName, _marks[i]);
     }
@@ -148,6 +154,31 @@ final class FightHud {
     }
     _drop(_names, 'way', n);
     _drop(_draws, 'right', m);
+  }
+
+  double _marked = 0;
+
+  /// Notes where the enemy with a mark is, in the frame or outside of it.
+  void _mark(Fight f) {
+    final o = f.marked;
+    _marked = o == null ? 0 : _marked + _step;
+    if (o == null) {
+      if (model.get(fightScreenName, 'mark', 'age') != null) {
+        model.removeItem(fightScreenName, 'mark');
+      }
+      return;
+    }
+    final way = wrapAngle(
+      f.follow.yaw - libm.atan2(o.x - f.follow.x, o.z - f.follow.z),
+    );
+    final high = o.y + o.values.height + 0.4;
+    final sees = way.abs() < f.lens.side && _look(f, o.x, high, o.z);
+    _number('mark', 'age', _marked);
+    _flag('mark', 'seen', sees);
+    _number('mark', 'way', way);
+    if (!sees) return;
+    _number('mark', 'right', _right);
+    _number('mark', 'up', _up);
   }
 
   /// The places along the trail of a sweep.
@@ -207,7 +238,7 @@ final class FightHud {
   static const _known = 8.0, _comes = 3.0;
 
   /// Notes the way to the friend [o] who needs help. False for one without a mark.
-  bool _mark(Fight f, Friend o, String item) {
+  bool _wayTo(Fight f, Friend o, String item) {
     if (o.state != FriendState.needs || o.agent == null) return false;
     final dx = o.x - f.x, dz = o.z - f.z, far = math.sqrt(dx * dx + dz * dz);
     final seen = _look(f, o.x, o.feet.y + 2.3, o.z);

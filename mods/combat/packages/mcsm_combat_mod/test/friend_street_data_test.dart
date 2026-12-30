@@ -13,7 +13,7 @@ void main() {
     registerStreet();
     FriendsValues.tried = true;
   });
-  tearDownAll(() => FriendsValues.tried = false);
+  tearDownAll(() => FriendsValues.tried = null);
   setUp(errors.clear);
 
   test('a friend without a ring fights along from the beginning', () {

@@ -146,7 +146,7 @@ final class FriendValues {
 /// The values of all friends of a fight.
 final class FriendsValues {
   FriendsValues(ValueMap v, StepValues steps)
-    : on = v.flag('on') || tried,
+    : on = _isOn(v.flag('on')),
       room = v.number('room', 2.2),
       near = v.number('near', 5),
       sees = v.number('sees', 7),
@@ -166,10 +166,10 @@ final class FriendsValues {
     v.check();
   }
 
-  /// Whether the fight has them. A test can try those of a place that does not
-  /// have them on yet.
+  /// Whether the fight has them. A test can say so for all places.
   final bool on;
-  static bool tried = false;
+  static bool? tried;
+  static bool _isOn(bool own) => tried ?? own;
 
   /// The distance that they keep to the player, the one to which they come when
   /// they have nobody to fight, the one within which they see an enemy, and the one
