@@ -19,9 +19,12 @@ end
 -- The game holds the frame at each death and at each fighter that begins, which hides a cut of its own camera. A camera that
 -- the player turns would stand still with it. This is the time until which the frame goes on.
 local flows = -1
+local goesOn = guard(function()
+  return FreeCombat.Active() and GetTotalTime() <= flows
+end)
 local hold = RenderDelay
 _G.RenderDelay = function(...)
-  if not FreeCombat.Active() or GetTotalTime() > flows then
+  if not goesOn() then
     return hold(...)
   end
 end
@@ -266,6 +269,7 @@ FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
 end))
 
 local waits = guard(function(agent)
+  flows = GetTotalTime()
   local dialog = agent.freeCombat and agent.mProps[kAfterDeath]
   if dialog and dialog ~= "" and FreeCombat.Holds(agent) then
     held = { agent = agent, dialog = dialog }
@@ -275,7 +279,6 @@ end)
 local death = CombatCharacter_Death
 _G.CombatCharacter_Death = function(agent, ...)
   waits(agent)
-  flows = GetTotalTime()
   return death(agent, ...)
 end
 

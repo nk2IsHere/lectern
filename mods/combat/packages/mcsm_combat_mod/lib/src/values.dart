@@ -482,6 +482,9 @@ final class FightValues {
     camera = CameraValues(
       ValueMap(
         [
+          // A place has the name of its camera there, thus it changes the values of
+          // the camera by its part `view`.
+          ...v.part('view')._maps,
           for (final m in v._maps)
             if (m['camera'] case final Map c) c,
         ],

@@ -167,4 +167,15 @@ void main() {
       ],
     );
   }, skip: noPlace(town));
+
+  test('the renderer draws each thing of the fight with spiders', () async {
+    await check(
+      cave,
+      'cs_radarRuns',
+      kinds: ['CombatSpider_Enabled'],
+      has: [
+        ...['shield', 'bow', 'nock', 'arrow', 'block', 'chip', 'crack', 'held'],
+      ],
+    );
+  }, skip: noPlace(cave));
 }

@@ -36,7 +36,8 @@ final class CrawlValues {
       jump = SoundPick.list(v, 'jump'),
       lands = SoundPick.list(v, 'lands'),
       falls = SoundPick.list(v, 'falls'),
-      dies = SoundPick.list(v, 'dies') {
+      dies = SoundPick.list(v, 'dies'),
+      comes = SoundPick.list(v, 'comes') {
     v.check();
   }
 
@@ -58,8 +59,9 @@ final class CrawlValues {
   final double crouch, back;
 
   /// The sounds of a step of four feet, of a leap and its end, and of a body that
-  /// falls on its back, after a parry and in its death.
-  final List<SoundPick> step, jump, lands, falls, dies;
+  /// falls on its back, after a parry and in its death, and the one as it begins
+  /// to fall into the fight.
+  final List<SoundPick> step, jump, lands, falls, dies, comes;
 
   bool get isEmpty => clip.isEmpty;
 }
@@ -179,7 +181,7 @@ final class CrawlingBody extends FoeBody {
   }
 
   void _says(List<SoundPick> all, double part) {
-    if (all.isEmpty) return;
+    if (all.isEmpty || says != null) return;
     says = all;
     loud = part;
   }

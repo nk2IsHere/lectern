@@ -362,7 +362,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     s sends the camera slowly to the other side. `Views` changes the view only when another one is wanted for a
     moment, and `Shoulder` goes to the other side when somebody covers the enemy. For an enemy that is lower than
     Jesse the camera looks farther down from higher around him and stands more to its side, by the height of the body
-    (`low` of the values). The camera slips past a trunk that
+    (`low` of the values). A place changes the values of its camera by its part `view`. The camera slips past a trunk that
     would come right before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip
     Plane - Near`), so that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines give way
     beyond that, on the share `clear_near` of the way to Jesse in the whole frame, and up to Jesse within `clear`
@@ -383,7 +383,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     takes long those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not
     come to them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need,
     or at the edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the
-    subtitles (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no
+    subtitles (`FightPainter.edgeOf`). One of a ring that Jesse drew away does not hold the friend any
+    more, and a friend who has only stood for a moment takes another place, so nobody waits with nothing to do. A line of any episode plays as the chore `say_<number>.chore`, which has no
     file (`ChoreData.ofLine`). The lines of the friends are read in the first steps of a fight, one in each. An
     episode borrows the language file, the recording and the clip of the mouth.
   - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
@@ -427,7 +428,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     game's chores of a spider's attack, hit and knockback do not play. A person's body is the other `FoeBody`.
     `Prowl` has its way: at a slant to Jesse and to and fro before him. It leaps at the place where Jesse is as it takes off,
     one at a time, and a miss leaves it dazed. A parry throws it on its back. In a fight that goes on it falls from
-    above into the view (`drops`). Over the player's blocks it climbs (`Climb`), and a leap goes as high as a free bow to
+    above into the open half of the frame (`drops`, `Arrivals`). Over the player's blocks it climbs (`Climb`), and a leap goes as high as a free bow to
     Jesse needs, up to three metres more than usual.
   - `guests` of a place are enemies of single kinds that come now and then (`Guests`), in all its fights or in those
     of `fights`: the armoured one, the small one, the archer and the creeper in the horde, and the small one in the
@@ -443,7 +444,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     He takes no harm while he lies there, and the sounds are dull for a moment (`GameExtensionState.loudness`).
   - A figure is visible by its property `Runtime: Visible` in the frame and by `GameAgent.hidden` in the session, and a
     script sets both (`show`). What a script of the mod makes has no light groups in Season One until it gets those of
-    another agent (`lightAs`).
+    another agent (`lightAs`). In Season Two the same call asks for the light of the scene's probes, as Jesse's sword has
+    it (`Render Scene Enlighten Data`, flag 1). Without it a thing in a cave has a side that is nearly black.
   - A chore of the game can write in each frame that a figure is visible. So the figures without a part in the fight have
     no mesh while it runs (`vanish`, `Others`): those of `hides` in any case, and people and monsters that are near Jesse
     (`others` in the values). At the end the game has them back. `others_data_test.dart` looks for them in all places.

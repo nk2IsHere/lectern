@@ -121,7 +121,10 @@ final class Enemies {
     }
     final o = Foe(a, v, canStop: canStop, added: added)..begin(s, view);
     // Those who are there from the start stand on the ground.
-    if (v.drops > 0 && (added || waves.hasBegun)) o.feet.y += v.drops;
+    if (v.drops > 0 && (added || waves.hasBegun)) {
+      o.feet.y += v.drops;
+      o.body.says = v.crawl.comes;
+    }
     all.add(o);
     if (v.size != 1) {
       s.runtime

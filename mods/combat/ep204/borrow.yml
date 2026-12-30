@@ -1,4 +1,11 @@
 # The clips of other episodes with which Jesse walks and runs in the fights of this one, and Jesse's shield.
+- from: ep202
+  files:
+    - animations/skM1_jesse201/skM1_idle_jesseHoldBow.glb
+    - animations/skM1_jesse201/skM1_idle_jesseHoldBow.json
+    - animations/skM1_jesse201/skM1_idle_jesseHoldBowUntaut.glb
+    - animations/skM1_jesse201/skM1_idle_jesseHoldBowUntaut.json
+  reason: Jesse with a bow.
 - from: ep203
   files:
     - animations/skM1_jesse201/skM1_minecraftGM_jog.glb

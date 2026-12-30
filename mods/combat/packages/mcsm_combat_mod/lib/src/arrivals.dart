@@ -36,6 +36,20 @@ final class Arrivals {
     return false;
   }
 
+  /// Looks for a place at which one who falls into the fight comes down, into
+  /// [at]. It is in the half of the frame beside the player, some metres behind
+  /// the player, so that one sees the whole fall.
+  bool _findBeside() {
+    final f = fight, c = f.follow, dice = f.eyes.dice;
+    // The camera looks over a shoulder, and the other side of the frame is open.
+    final off = -f.camera.shoulder.side * dice.between(0.12, 0.3);
+    final a = c.yaw + off, r = c.away + dice.between(4.8, 6.2);
+    final px = c.x + libm.sin(a) * r, pz = c.z + libm.cos(a) * r;
+    if (f.ground.nearest(px, f.y, pz, at) > 0.7) return false;
+    final dx = at[0] - f.x, dz = at[2] - f.z;
+    return dx * dx + dz * dz > 4.2 * 4.2 && !_isTaken(at[0], at[2]);
+  }
+
   /// Looks for a place on the ground that the player does not see, into [at].
   /// After some seconds without one, as at the end of a street, it takes one
   /// far away in the view, and then any. One who [falls] into the fight comes
@@ -44,13 +58,11 @@ final class Arrivals {
     final f = fight, c = f.follow, ground = f.ground, x = f.x, z = f.z;
     final dice = f.eyes.dice, late = f.enemies.waves.waited;
     final come = f.values.place.come;
+    // Against a wall there is no such place, and it comes from anywhere.
+    if (falls && late < 3) return _findBeside();
     for (var i = 0; i < 6; i++) {
       final double px, pz;
-      if (falls) {
-        final a = c.yaw + dice.between(-0.6, 0.6), r = dice.between(5, 9);
-        px = x + libm.sin(a) * r;
-        pz = z + libm.cos(a) * r;
-      } else if (come.isEmpty) {
+      if (come.isEmpty) {
         final a = dice.between(-math.pi, math.pi);
         final r = dice.between(9, late > 1.5 ? 24 : 17);
         px = x + libm.sin(a) * r;
@@ -66,7 +78,6 @@ final class Arrivals {
       if (!ground.nearest(px, f.y, pz, at).isFinite) continue;
       final tx = at[0], ty = at[1] + 1.2, tz = at[2];
       final dx = tx - x, dz = tz - z, away = rootOf(dx * dx + dz * dz);
-      if (falls && away > 4 && !_isTaken(tx, tz)) return true;
       if (away < 8.5 || f.eyes.crowd.clear(tx, tz, 1.5)) continue;
       if (_isTaken(tx, tz)) continue;
       if (late > 4 || late > 1.5 && away > 15) return true;

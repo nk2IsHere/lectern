@@ -53,7 +53,13 @@ GameSession emptyIn(Place p) =>
 GameSession sessionIn(Place p, String node, {int at = 8}) {
   mods(on: true);
   final g = emptyIn(p);
-  return g
+  startIn(g, p, node, at: at);
+  return g;
+}
+
+/// Sends [g], a session in [p], to the dialog [node] after [at] seconds.
+void startIn(GameSession g, Place p, String node, {int at = 8}) {
+  g
     ..bootDebugEntry(g.bootEpisodeSet, p.script, null)
     ..drive = DriveScript([
       DriveStep(

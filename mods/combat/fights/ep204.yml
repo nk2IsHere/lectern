@@ -2,16 +2,20 @@
 - scene: adv_underneathXaraTown
   camera: cam_mob_combat
   holds: [shield, bow]
+  bow: {draws: "event:/204/240_env_underneathRomeoChallenge/SFX/SFX_wEP_Bow_Pull_03"}
+  # Many come at once here, thus the camera stays back when one is near.
+  view: {views: {close: {distance: 4.0, height: 2.3, aside: 1.05}}}
   # The story counts ten of its own, all of which stand around Jesse at once in its fight. Here they come one after another
   # with as many others, the zombies first. A hit takes one point of health.
   enemies:
-    CombatZombie_Enabled: {health: 2}
-    CombatSpider_Enabled: {health: 2}
-  most: 6
+    CombatZombie_Enabled: {health: 3}
+    CombatSpider_Enabled: {health: 3}
+  most: 10
   more:
     cs_mobCombatFail:
       - {after: 9, left: 1, own: [Spider1, Zombie4]}
-      - {left: 1, own: [Zombie5, Spider2], add: {CombatZombie_Enabled: 1}}
-      - {left: 2, own: [Spider3], add: {CombatZombie_Enabled: 2, CombatSpider_Enabled: 1}}
-      - {left: 2, own: [Spider4], add: {CombatSpider_Enabled: 2, CombatZombie_Enabled: 1}}
-      - {left: 2, own: [Spider5], add: {CombatSpider_Enabled: 2, CombatZombie_Enabled: 1}}
+      - {left: 2, own: [Zombie5, Spider2], add: {CombatZombie_Enabled: 2}}
+      - {left: 4, own: [Spider3], add: {CombatZombie_Enabled: 3, CombatSpider_Enabled: 1}}
+      - {left: 5, own: [Spider4], add: {CombatSpider_Enabled: 1, CombatZombie_Enabled: 3}}
+      - {left: 5, own: [Spider5], add: {CombatSpider_Enabled: 1, CombatZombie_Enabled: 2}}
+  difficulty: {easy: {harm: 0.5}, normal: {harm: 1.25}, hard: {harm: 1}}

@@ -3,13 +3,16 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:mcsm_audio/mcsm_audio.dart' show SliceAudio;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'horde.dart' show plays;
 import 'places.dart';
 import 'street.dart';
+import 'values.dart';
 
 /// The spiders of Xara's town.
 void main() {
@@ -232,7 +235,7 @@ end)''');
       if (alive.any((o) => o.climb?.isOn ?? false)) climbed = true;
       if (!a.render.drawn && f.stage.dead > 0) held++;
       dead = f.stage.dead;
-      if (dead > 0 && dead < 20) expect(kills(), 0);
+      if (dead > 0 && dead < 23) expect(kills(), 0);
       if (dead >= 6 && left == 0 && b == null) {
         b = emptyIn(cave)..readSnapshot(reg, a.writeSnapshot(reg));
         left = 180;
@@ -246,9 +249,9 @@ end)''');
         left--;
       }
     }
-    expect((dead, left, climbed), (20, 0, false));
+    expect((dead, left, climbed), (23, 0, false));
     expect(kinds, containsAll([for (var i = 1; i < 6; i++) 'Spider$i']));
-    expect(most, lessThanOrEqualTo(6));
+    expect(most, lessThanOrEqualTo(10));
     expect((turns, leaps, held), (2, 1, 0));
     expect(kills(), 10);
     waits(a, 1);
@@ -278,5 +281,61 @@ end)''');
         reason: '$i',
       );
     }
+  }, skip: skip);
+
+  test('the light of the scene is on each side of a block and of the shield', () {
+    final (g, f) = begins();
+    final scene = f.player.scene;
+    waits(g, 1.5);
+    for (final n in ['block', 'shield', 'chip']) {
+      final a = scene.agents.firstWhere(
+        (a) => RegExp('^freeCombat_\\d+$n').hasMatch(a.name),
+      );
+      show(g, a, true);
+      if (a.parent == null) a.placeWorld(f.x + 2, f.y, f.z, 0, 0, 0, 1);
+      g.tick(1 / 60);
+      show(g, a, true);
+      // The light of the probes, of which the first number of each colour is for
+      // all sides. The light for all things of the scene alone is 0.008.
+      final light = enlightenOf(g).probeSHs(scene, (_) => true)[a.data.index];
+      expect(light, isNotNull, reason: n);
+      expect(light![0] + light[12], greaterThan(0.02), reason: n);
+    }
+  }, skip: skip);
+
+  test('the episode has each sound and each clip of the fight', () {
+    final slice = convertedSlice(cave.slice, season: cave.season);
+    final has = {
+      for (final b in SliceAudio.load(slice).banks) ...b.jsonByPath.keys,
+    };
+    final v = FightValues.read(
+      rulesOf('ep204.yml'),
+      fightsFile('ep204.yml'),
+      [],
+    ).single;
+    final o = v.foes['CombatSpider_Enabled']!, c = o.crawl, k = v.impact;
+    final own = [...c.step, ...c.jump, ...c.lands, ...c.falls, ...c.dies];
+    expect(own, hasLength(5));
+    for (final event in [
+      for (final p in [...own, ...o.struck, ...v.shield.sounds, ...k.hit])
+        for (final e in p.any) e.startsWith('event:') ? e : k.folder + e,
+      o.sound, v.bow.shoots, if (v.bow.draws.isNotEmpty) v.bow.draws, //
+    ]) {
+      expect(has, contains(event));
+    }
+    final said = <String>[];
+    mods(on: true);
+    final g = GameSession(
+      slice,
+      timeSeed: fixedTimeSeed,
+      log: (m) {
+        if (m.contains('no clip')) said.add(m);
+      },
+    );
+    startIn(g, cave, 'cs_radarRuns', at: 4);
+    while (fightOf(g) == null && g.clock < 40) {
+      g.tick(1 / 60);
+    }
+    expect(said, isEmpty);
   }, skip: skip);
 }
