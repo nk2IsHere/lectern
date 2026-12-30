@@ -93,6 +93,7 @@ void main() {
     writeZip(zip, [
       entry('metadata.yml', '${_meta}program: {api: 1, dart: 3.13.5}\n'),
       entry('program.dill', 'one'),
+      entry('LICENSE', 'MIT License'),
       entry('shaders/records.json', '{}'),
       entry('shaders/bundle/metal/a.0.shaderbundle.gz', 'x'),
       entry('program/lib/main.dart', 'void main() {}'),
@@ -104,6 +105,7 @@ void main() {
     expect(
       state().keys.where((k) => k.startsWith('/hello/')).toList()..sort(),
       [
+        '/hello/LICENSE',
         '/hello/metadata.yml',
         '/hello/program.dill',
         '/hello/shaders',
@@ -317,7 +319,7 @@ void main() {
     refusedZip(with_(entry('a.anm', '')), 'is an animation');
     refusedZip(with_(entry('packages/a/a.dart', '')), 'is code');
     refusedZip(with_(entry('a.dll', '')), 'is code');
-    refusedZip(with_(entry('LICENSE', '')), 'is no file of a mod');
+    refusedZip(with_(entry('README', '')), 'is no file of a mod');
     refusedZip(with_(entry('slices.yml', '')), 'declares new content');
   });
 
