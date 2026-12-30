@@ -1,8 +1,8 @@
 # Compiled mods
 
-Status: design (2026-12-30). The way is measured with plain Dart, the engine's patch is in work. It answers the goal
-"Mods not compiled into the player" in [goals](../../memory/goals.md) and takes over the experiment with Dart modules of
-the [design of the player scripts](2026-12-22-player-scripts-design.md).
+Status: design (2026-12-30). The way is measured with plain Dart and inside Lectern on Linux, the engine's patch is in
+work. It answers the goal "Mods not compiled into the player" in [goals](../../memory/goals.md) and takes over the
+experiment with Dart modules of the [design of the player scripts](2026-12-22-player-scripts-design.md).
 
 ## Goal
 
@@ -21,11 +21,13 @@ and the game's screens in `mods/ui`. Others can write such mods.
    reason.
 6. The parts that know nothing of our games go into prismarine: the engine's patch, the start of a mod's program, its
    compile step and the channel. The interface and the Mods page stay in Lectern.
+7. Lectern's own thread runs the step of a mod. It leaves Lectern's isolate, enters the one of the mod, calls the step
+   and goes back. The measured table gives the reason.
 
 ## Measured
 
-The test is the step of a crowd of 56 enemies, written like the one of Free Combat, on the workstation with other work
-beside it.
+The test is the step of a crowd of 56 enemies, written like the one of Free Combat. The first table is from the
+workstation with other work beside it. It compares the ways to run code of a mod at all.
 
 | Way | A frame | Load |
 |---|---|---|
@@ -36,9 +38,25 @@ beside it.
 - Dart's dynamic modules fit the task in all but their speed. A module is compiled against a file that has only the
   opened interfaces, and it can extend the host's classes. The VM interprets it, 80 to 140 times slower than machine
   code. The VM of Dart 3.13.5 has no compiler for its bytecode.
-- The program of its own gave the same bits as the host. The hand-over there and back takes under 1 µs while both sides
-  are awake. Under load 1 % of the frames took 85 to 990 µs, on a computer with more work than cores.
-- `gen_snapshot` compiles the test's program in 0.73 s to 620 KB. The compiler has 5.5 MB on Linux.
+
+The second table compares the ways to call such a program. It was measured inside Lectern on Linux in the horde, at a
+load of 8 to 14. Every way ran in every one of the 1,000 frames and all gave the same bits.
+
+| Way | Median | Slowest 1 % from | Slowest |
+|---|---|---|---|
+| Built in | 41 µs | 57 µs | 453 µs |
+| The program on a thread of its own, with semaphores | 64 µs | 975 µs | 3,676 µs |
+| The program on the caller's thread, with Dart alone | 60 µs | 149 µs | 279 µs |
+| The program on the caller's thread, by a small native call | 40 µs | 68 µs | 191 µs |
+
+- An empty step by the native call takes 2 µs, its slowest 1 % from 18 µs. The time on a thread of its own went into
+  waking that thread. The same holds on the Mac and with plain Dart.
+- These are from a Mac under load, with plain Dart. A request in the middle of a step takes about 1 µs, 100 of them 31
+  to 64 µs. An endless loop, one that allocates without end and one that never stops asking each ended within 6 ms of
+  the order to stop, and Lectern's thread went on in its own isolate.
+- Garbage costs a step about the same in both heaps. With 256 KB in each of 6,000 steps the slowest 1 % began at 83 µs
+  in the host and 123 µs in the program, in a second run at 20 and 34 µs.
+- `gen_snapshot` compiles a small program in 0.7 s to 620 to 920 KB. The compiler has 5.5 MB on Linux.
 - The whole game logic of the horde takes about 1.1 ms a frame. Free Combat is a part of that.
 
 ## A mod's file
@@ -56,7 +74,8 @@ program: {file: program.dill, api: 1, dart: 3.13.5, parts: [game, screens]}
 ```
 
 - `mcsm mods build` makes `program.dill` from the author's packages. It is Dart's kernel, the same for every system
-  and CPU. The author needs Dart and our package `lectern_mod`, not Lectern's code.
+  and CPU. A small program has 1.3 MB without its source texts, 0.7 MB compressed. The author needs Dart and our
+  package `lectern_mod`, not Lectern's code.
 - `api` is the number of the interface, `dart` the version that the file was made with. Kernel files belong to one
   version of Dart. When Lectern moves to a new Dart, authors build their mods again. The page says so then.
 - `parts` names the places in which the mod takes part.
@@ -66,11 +85,13 @@ program: {file: program.dill, api: 1, dart: 3.13.5, parts: [game, screens]}
 1. Lectern hashes `program.dill`. A library of that hash and of its own engine in `<data folder>/programs/` is used
    again.
 2. Otherwise it runs `gen_snapshot`, which the release carries, as a child in the background. It writes an ELF file for
-   Linux and Windows and a Mach-O library with an ad hoc signature for macOS.
+   Linux and Windows and a Mach-O library with an ad hoc signature for macOS. The library is written under another
+   name and renamed when it is complete, since macOS ends a process that loads a library written over an older one.
 3. `Isolate.spawnUri` starts the library as an isolate group of its own, with its own heap. A pause of the mod's garbage
    collector does not stop Lectern.
-4. The mod's `main` gets the address of its channel, checks the interface's number and starts one isolate for each
-   part.
+4. The mod's `main` gets the address of its channel, checks the interface's number and makes one isolate for each part.
+   `main` keeps its event loop on a thread of its own, for files, timers and other work that takes longer than a
+   step. The isolate of a part has no event loop. Lectern calls it and nothing else runs in it.
 
 Our own mods are files of a release with a library that the release job has compiled. Nobody waits for them. A newer
 folder of the same mod in the player's mods folder takes their place.
@@ -84,19 +105,27 @@ library keeps the old way.
 
 ## The channel
 
-Each part has a block of shared memory with an area for each direction and two semaphores. A step goes like this:
+Each part has a block of shared memory with an area for each direction and one for requests. A step goes like this:
 
-1. Lectern writes the frame's facts and wakes the part.
+1. Lectern writes the frame's facts and calls the part. The call leaves Lectern's isolate, enters the one of the part
+   on the same thread and runs its step there.
 2. The part works. When it needs an answer from Lectern at once, such as the ground at a place, it writes a request and
-   wakes Lectern, which serves it while it waits.
-3. The part writes its orders and wakes Lectern, which carries them out in their order.
+   calls back. The same thread enters Lectern's isolate, serves the request and returns into the step.
+3. The part writes its orders and returns. Lectern carries them out in their order.
+
+The call and the call back are one native function of a few lines in the package of prismarine. It uses
+`Dart_ExitIsolate` and `Dart_EnterIsolate` of Dart's public native interface, so the engine needs no more exports.
 
 - Numbers and ids only. Names become ids once, at the start.
-- Both sides stay awake for some microseconds and sleep after that, so an idle mod costs nothing.
+- A step is plain code. It has no futures and no timers, since its isolate has no event loop. Both work in `main`.
+- An idle mod costs nothing but a watcher, which looks at the running parts some times in a second.
 - The mods of a part run one after the other in the order of the Mods page.
+- An exception does not cross the border. Its text and its stack go to the mod's log. A step that throws has no
+  orders. The part is ended when it repeats. An exception of Lectern inside a request reaches the mod as a failed
+  request with that text.
 - A part that does not answer in time is ended and its mod gets the state Stopped with the reason. The limit is 250 ms
-  for a step of the game and 50 ms for the others. An exception in the mod goes to its log and has the same end when
-  it repeats.
+  for a step of the game and 50 ms for the others. The watcher is an isolate of Lectern on another thread. It sends
+  the part Dart's order to stop, which a loop of Dart code obeys at its next turn.
 - No memory is allocated in a step on Lectern's side.
 
 ## The interface
@@ -187,10 +216,11 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 
 - Free Combat as a file plays its recordings bit for bit like the one inside Lectern, on macOS and Linux.
 - Vibrant Visuals and HDR as files give the same frames as the built-in ones in the scenes of their capture lists.
-- A frame of the horde at 3840 × 2160 on the RTX takes at most 0.2 ms more than today, its slowest 1 % at most 0.5 ms.
+- A frame of the horde at 3840 × 2160 on the RTX takes at most 0.2 ms more than today, its slowest 1 % too.
 - D1 and the corpus run without compiled mods and do not change.
-- Lectern goes on after each of these: a mod that throws, one that never answers, one that ends its program, a file of
-  another Dart version, a broken file, a full disk.
+- Lectern goes on after each of these: a mod that throws, one that throws inside a request, an endless loop, one that
+  allocates without end, one that never stops asking, one that ends its program, a file of another Dart version, a
+  broken file, a full disk.
 - No code of a new, a changed or a hand-copied mod runs before the confirmation. A test tries each.
 - The executable has no code of a mod. A test looks for the mods' packages in it.
 
@@ -199,6 +229,10 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 - A mod can only do what the interface offers. The rest needs an addition to the interface.
 - A crash in native code of a mod ends Lectern, since both share a process. The next start leaves the mod out and says
   so, as it does today after a crash with mods.
+- Nothing can end a mod that hangs in native code, such as a call of the system that does not return, since it holds
+  Lectern's thread. Lectern hangs with it. The next start leaves the mod out, as after a crash.
+- The memory of a mod has no limit of its own. One that hoards memory in a loop reached 290 MB before the watcher ended
+  it.
 - Two mods that change the same thing are not joined. The later one in the order wins.
 - An app with Apple's notarization needs an entitlement to load a library that is signed on the player's computer.
 
@@ -206,6 +240,9 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 
 - The licence of `lectern_mod`. Lectern is under the GPL 3. A freer licence for this package lets authors choose their
   own.
-- Dart's kernel file holds the core libraries, 4.5 MB in the test. A smaller form is looked for in step 2.
+- The isolate of a part is made and ended through `NativeCallable.isolateGroupBound`, which Dart 3.13 documents as
+  experimental. A step does not use it. `Isolate.create`, `Isolate.runSync` and `Isolate.shutdownSync` are new in 3.13
+  and not marked. If the callable went away, the patch of the engine would export two functions for the same work,
+  over the VM's `Dart_CreateIsolateInGroup` and `Dart_ShutdownIsolate`.
 - Windows: Dart's ELF loader there is used by the engine for the app itself. The patch is not tried on it yet.
 - The number of passes that Vibrant Visuals changes in each frame and thus the bytes of its orders.
