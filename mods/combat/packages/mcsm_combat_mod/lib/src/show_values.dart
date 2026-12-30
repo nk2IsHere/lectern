@@ -1,4 +1,5 @@
 // The values of the showy acts of friends.
+import 'blast.dart' show BlastValues;
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
 import 'puff.dart' show PuffValues;
@@ -190,7 +191,12 @@ final class VaultValues {
       clear = v.number('clear', 1.8),
       harm = v.number('harm', 1),
       throws = v.number('throws', 3),
-      hop = v.number('hop', 0.5) {
+      hop = v.number('hop', 0.5),
+      dirt = BlastValues(v.part('dirt')) {
+    final s = v.part('sounds');
+    jump = SoundPick.list(s, 'jump');
+    land = SoundPick.list(s, 'land');
+    s.check();
     v.check();
   }
 
@@ -205,6 +211,8 @@ final class VaultValues {
   /// the four numbers of the turn, or all 0 for its own.
   final List<double> grip;
 
+  late final bool turnsGrip = grip.any((n) => n != 0);
+
   /// The least and the most way of the leap, and the least enemies around the
   /// place of the landing.
   final List<double> reach;
@@ -216,6 +224,11 @@ final class VaultValues {
 
   /// The way by which it throws one, and the height of that.
   final double throws, hop;
+
+  /// The pieces of the ground that fly up at the landing.
+  final BlastValues dirt;
+
+  late final List<SoundPick> jump, land;
 
   bool get isEmpty => clip.isEmpty;
 }

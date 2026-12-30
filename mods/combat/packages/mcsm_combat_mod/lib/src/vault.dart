@@ -154,6 +154,7 @@ final class Vault extends Show {
       ..acts(0, from: values.begin, ends: values.ends)
       ..turns(look)
       ..friends.say(s, friend, 'leaps', now: true);
+    fight.impact.says(values.jump, 1);
   }
 
   /// Moves the body along its way in the air. The clip has the height.
@@ -193,6 +194,8 @@ final class Vault extends Show {
   /// Throws all around the landing. A bomb does not go off by it.
   void _strikes(GameSession s) {
     final k = values, f = fight;
+    f.impact.says(k.land, 1);
+    f.blasts.crumble(s, k.dirt, x, y, z, kind: 'earth');
     // The scripts take the dead out of the list.
     for (final o in [...f.foes]) {
       if (!o.alive) continue;
@@ -218,7 +221,7 @@ final class Vault extends Show {
   /// Gives the weapon the grip of the clip, or its own back without [on].
   void _holds({required bool on}) {
     final all = friend.weapons;
-    if (all.isEmpty || values.grip.every((n) => n == 0)) return;
+    if (all.isEmpty || !values.turnsGrip) return;
     final t = all.first, k = on ? values.grip : _grip;
     if (on && !_held) {
       _grip

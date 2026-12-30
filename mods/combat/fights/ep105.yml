@@ -113,6 +113,12 @@
           harm: 1
           throws: 3
           hop: 0.5
+          dirt: {count: 12, size: [0.1, 0.22], up: [2.5, 4.5], out: [0.8, 2.6], stay: 2}
+          sounds:
+            jump: [{any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_PetraJumpWhoosh_1"], volume: 1}]
+            land:
+              - {any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_impact_sweetener"], volume: 1}
+              - {any: ["event:/Common/Com SFX/Telltale custom SFX/Body/imp_fight_heavy_hit_blunt_06"], volume: 1.2}
         voices:
           attack:
             - any: ["event:/Common/Com NV's/Petra/NV_Petra_Attack_Light", "event:/Common/Com NV's/Petra/NV_Petra_Attack_Light_alt",

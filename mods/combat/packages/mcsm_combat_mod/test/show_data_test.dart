@@ -206,6 +206,70 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('a friend leaps over the heads and throws all around the landing', () {
+    final (g, f, v) = stage<Vault>();
+    // One of each kind that a landing meets.
+    for (final k in ['ArmouredZombie', 'SmallZombie', 'CreeperSpawn']) {
+      f.tells.comes(k, f.x, f.y, f.z - 20, health: 4);
+      for (var i = 0; i < 6; i++) {
+        frame(g);
+      }
+    }
+    Foe of(String k) =>
+        f.foes.lastWhere((o) => identical(o.values, f.values.foes[k]));
+    final armoured = of('ArmouredZombie'), small = of('SmallZombie');
+    final creeper = of('CreeperSpawn');
+    rows(f, v.friend, 5);
+    final p = v.friend, sword = p.weapons.first;
+    final grip = [...sword.localTransform];
+    v.wait = 0;
+    for (var i = 0; i < 400 && v.phase != VaultPhase.leaps; i++) {
+      frame(g);
+    }
+    expect(v.phase, VaultPhase.leaps);
+    // They stand around the place of the landing.
+    for (final (i, o) in [armoured, small, creeper].indexed) {
+      o
+        ..feet.place(
+          v.x + 1.1 * math.sin(2.1 * i),
+          f.y,
+          v.z + math.cos(2.1 * i),
+        )
+        ..pause = 9
+        ..write();
+    }
+    var high = 0.0, thrown = <Foe>{};
+    final leapt = p.values.lines['leaps']!;
+    expect(leapt, isNotEmpty);
+    for (var i = 0; i < 120 && v.isOn; i++) {
+      frame(g);
+      if (!v.isOn) break;
+      expect(sword.localTransform[2], closeTo(v.values.grip[2], 1e-6));
+      final hips = g.runtime.world.jointLocal(
+        p.agent!.name,
+        '632fd7a5765ba466',
+      );
+      high = math.max(high, hips!.getTranslation().y);
+      thrown.addAll(f.foes.where((o) => o.push.height > 0.1));
+    }
+    // The hips are over the heads of the crowd.
+    expect(high, greaterThan(2));
+    expect(v.isOn, isFalse);
+    expect(sword.localTransform, grip);
+    expect(p.x, closeTo(v.x, 0.05));
+    expect(p.z, closeTo(v.z, 0.05));
+    expect(f.friends.shows.hasRoom(p.x, p.z), isTrue);
+    expect(f.friends.shows.toOurs(v.x, v.z, p), greaterThan(1.2));
+    expect(thrown, containsAll([armoured, small]));
+    expect(thrown.length, greaterThan(3));
+    expect(armoured.armour!.isWhole, isFalse);
+    expect(creeper.alive, isTrue);
+    expect(creeper.fuse!.burns, isFalse);
+    // Jesse stays where he is.
+    expect(f.thrown.share, 0);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a snapshot in the middle of a show goes on in the same way', () {
     final reg = gameSnapRegistry();
     List<Object?> state(GameSession g) {
@@ -213,9 +277,12 @@ void main() {
       final all = f.friends.shows.all;
       final m = all.whereType<Machine>().single;
       final c = all.whereType<Charge>().single;
+      final v = all.whereType<Vault>().single;
       return [
         ...[m.phase, m.time, m.x, m.yaw, m.count, m.wait],
         ...[c.phase, c.time, c.x, c.count, c.wait],
+        ...[v.phase, v.time, v.x, v.z, v.count, v.wait],
+        ...v.friend.weapons.first.localTransform,
         for (final p in f.friends.all) ...[p.x, p.z, p.isBusy],
         for (final n in ['machine', 'charge', 'flash'])
           for (final a in things(g, f, n)) ...[isShown(g, a), a.world.$1.y],
@@ -250,6 +317,17 @@ void main() {
     }
     expect(c.phase, ChargePhase.flies);
     goesOn(h, 'flies');
+    final (l, e, v) = stage<Vault>();
+    rows(e, v.friend, 5);
+    v.wait = 0;
+    for (var i = 0; i < 400 && (v.phase != VaultPhase.leaps || i < 9); i++) {
+      frame(l);
+    }
+    for (var i = 0; i < 20; i++) {
+      frame(l);
+    }
+    expect(v.phase, VaultPhase.leaps);
+    goesOn(l, 'leaps');
     expect(errors, isEmpty);
   }, skip: noHorde);
 
@@ -290,6 +368,7 @@ void main() {
           [...k.fuse, ...k.toss, ...k.lands],
           [k.holds, k.tosses],
         ),
+        Vault(values: final k) => ([...k.jump, ...k.land], [k.clip]),
         _ => (<SoundPick>[], <String>[]),
       };
       for (final p in sounds) {
@@ -301,7 +380,7 @@ void main() {
         final clip = g.runtime.engine.clipFor(a.name, '$c.anm');
         expect(clip, isNotNull, reason: c);
       }
-      for (final what in ['machine', 'works', 'throws', 'blast']) {
+      for (final what in ['machine', 'works', 'throws', 'blast', 'leaps']) {
         for (final id in o.friend.values.lines[what] ?? const <int>[]) {
           expect(g.slice.chore('say_$id.chore'), isNotNull, reason: '$id');
         }

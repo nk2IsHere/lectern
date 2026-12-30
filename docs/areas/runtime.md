@@ -333,6 +333,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the middle again. A row has places only in the directions in which one can stand, else all whose places are behind
     an edge or in a trunk stand in a heap before it. A parry and a dodge in the last moment keep new blows away for the
     time `breath` of the difficulty.
+    With the shield up the attackers are those whom it covers, as long as one is there. One from behind it comes only
+    after two seconds, and lets its voice be heard first.
   - A blow can be read: its wind-up is as long as the difficulty says. `Foe.landsIn` has the seconds until it can land.
     `Foe.open` is for a parry, after which the enemy stands open for a time.
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
@@ -368,12 +370,14 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no file
     (`ChoreData.ofLine`). An episode borrows the language file, the recording and the clip of the mouth.
   - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
-    (`Machine`), and Axel throws TNT into the thickest part of the crowd (`Charge`). `Shows` starts one at a time, not
-    beside a burning creeper or a leap, only at a place that the player sees, and only with enough time left before the
-    fight can end. The last push of the crowd brings the next ones. A place is one on which each body can stand, with
-    room around it and nobody of ours before it. The things are copies of the game's meshes with a texture of their own
-    (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by `borrow.yml`. A blast of a
-    friend's TNT kills enemies alone and only throws Jesse who runs into it.
+    (`Machine`), Axel throws TNT into the thickest part of the crowd (`Charge`), and Petra leaps over the heads and
+    throws all around the place where she lands (`Vault`). `Shows` starts one at a time, 6 s after the last one, not
+    beside a burning creeper or a leap, only at a place in the middle of the frame, and only with enough time left
+    before the fight can end. No creeper comes near Jesse and lights itself while one is on. The last push of the crowd
+    brings the next ones. A place is one on which each body can stand, with room around it and nobody of ours before it.
+    A friend whose show is due leaves its enemies and runs to Jesse. The things are copies of the game's meshes with a
+    texture of their own (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by
+    `borrow.yml`. A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - The player builds with whole blocks (`Blocks`, the values `blocks`). The key puts one before Jesse, and held it
