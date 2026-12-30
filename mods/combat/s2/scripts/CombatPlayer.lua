@@ -255,9 +255,10 @@ _G.CombatPlayer_Damaged = function(player, weapon, ...)
 end
 
 -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
--- buttons for it. On a pad the first one jumps, the second one dodges and the left trigger raises the shield.
+-- buttons for it. On a pad the first one jumps, the second one dodges, the third one builds and the left trigger raises
+-- the shield.
 local function isOther(code)
-  return code == kEventCodeButtonA or code == kEventCodeButtonB or code == kEventCodeTriggerL
+  return code == kEventCodeButtonA or code == kEventCodeButtonB or code == kEventCodeButtonX or code == kEventCodeTriggerL
 end
 local attack = CombatPlayer_AttackPrimary
 _G.CombatPlayer_AttackPrimary = function(event, ...)

@@ -2,10 +2,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_space/mcsm_space.dart' show SpaceBlocks;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import 'blocks.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -31,6 +33,7 @@ const fightScreenName = 'fight';
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
 /// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
+/// | `block` | the place of the next block while the key that builds is held: `edges`, a bit for each of the 12 edges that one sees, and `r0` to `r7` and `u0` to `u7`, the corners as `right` and `up` above. The corner i has the higher x, y and z with its bits 1, 2 and 4 |
 /// | `hint` | `name`, the action that a hint is about, `text`, its words where the place has some of its own, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
@@ -133,6 +136,7 @@ final class FightHud {
     _number('signs', 'strength', signs);
     _sweep(f);
     _friends(f, signs > 0 ? f.friends.all : const []);
+    _block(f);
     var n = 0, m = 0;
     for (var i = 0; i < f.foes.length && signs > 0; i++) {
       final foe = f.foes[i], k = foe.values;
@@ -292,6 +296,53 @@ final class FightHud {
       'way',
       wrapAngle(f.follow.yaw - libm.atan2(o.x - f.follow.x, o.z - f.follow.z)),
     );
+    return true;
+  }
+
+  static const _rights = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'];
+  static const _ups = ['u0', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+
+  /// The two corners of each edge of a cube, those along x, y and z.
+  static const edges = [
+    (0, 1), (2, 3), (4, 5), (6, 7), //
+    (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7),
+  ];
+
+  /// Notes the outline of the place of the next block.
+  void _block(Fight f) {
+    final b = f.blocks, g = b.space;
+    if (b.aims && g != null && _outline(f, g, b)) return;
+    if (model.get(fightScreenName, 'block', 'edges') == null) return;
+    model.removeItem(fightScreenName, 'block');
+  }
+
+  bool _outline(Fight f, SpaceBlocks g, Blocks b) {
+    // It lies a little outside of the block, off the sides of its neighbours.
+    const off = 0.004;
+    final x = g.xOf(b.tx), y = g.yOf(b.ty), z = g.zOf(b.tz), c = f.follow;
+    for (var i = 0; i < 8; i++) {
+      final seen = _look(
+        f,
+        i & 1 == 0 ? x - off : x + 1 + off,
+        i & 2 == 0 ? y - off : y + 1 + off,
+        i & 4 == 0 ? z - off : z + 1 + off,
+      );
+      if (!seen) return false;
+      _number('block', _rights[i], _right);
+      _number('block', _ups[i], _up);
+    }
+    // An edge shows when one of its two sides looks at the camera.
+    final lx = c.x < x, hx = c.x > x + 1, ly = c.y < y, hy = c.y > y + 1;
+    final lz = c.z < z, hz = c.z > z + 1;
+    var bits = 0;
+    for (var i = 0; i < 12; i++) {
+      final e = i < 4 ? i * 2 : (i < 8 ? (i & 1) | (i & 2) << 1 : i & 3);
+      final sx = i >= 4 && (e & 1 == 0 ? lx : hx);
+      final sy = (i < 4 || i >= 8) && (e & 2 == 0 ? ly : hy);
+      final sz = i < 8 && (e & 4 == 0 ? lz : hz);
+      if (sx || sy || sz) bits |= 1 << i;
+    }
+    _number('block', 'edges', bits + 0.0);
     return true;
   }
 

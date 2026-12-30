@@ -461,7 +461,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
-        if (!f.blasts.take(s, name, a)) {
+        if (!f.blasts.take(s, name, a) && !f.blocks.take(s, name, a)) {
           lightAs(s, f.attack.swordOf(s) ?? f.player, a);
           f.hands.take(s, name, a);
         }

@@ -582,10 +582,10 @@ return function(game)
 
   -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
   -- buttons for it.
-  -- On a pad the first one jumps, the second one dodges and the left trigger raises the shield. These are their codes, as
-  -- not every episode has the names of all.
+  -- The key E builds. On a pad the first button jumps, the second one dodges, the third one builds and the left trigger
+  -- raises the shield. These are their codes, as not every episode has the names of all.
   local function isOther(code)
-    return code == 512 or code == 513 or code == 520
+    return code == 69 or code == 512 or code == 513 or code == 514 or code == 520
   end
   local primary = _G[game.attack]
   _G[game.attack] = function(event, ...)

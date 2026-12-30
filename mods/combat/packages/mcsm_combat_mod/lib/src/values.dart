@@ -6,6 +6,7 @@ import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'beside.dart' show BesideValues;
+import 'blocks.dart' show BlockValues;
 import 'dodge_values.dart';
 import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;
@@ -403,6 +404,7 @@ final class FightValues {
       thrown = ThrownValues(v.part('thrown')),
       parry = ParryValues(v.part('parry')),
       arrows = ArrowValues(v.part('arrows')),
+      blocks = BlockValues(v.part('blocks')),
       holds = v.texts('holds'),
       signs = v.number('signs', 1).clamp(0, 2),
       effects = EffectValues(v.part('effects')),
@@ -467,6 +469,9 @@ final class FightValues {
   final ThrownValues thrown;
   final ParryValues parry;
   final ArrowValues arrows;
+
+  /// What the player builds with.
+  final BlockValues blocks;
 
   /// The strength of the signs of an attack on the screen, 0 for none and at most 2.
   final double signs;

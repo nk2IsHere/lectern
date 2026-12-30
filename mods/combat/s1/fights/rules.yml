@@ -37,6 +37,12 @@ sword:
     - {chore: skM1_mineCraftGMHoldSword_swingSwordFastBCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastB, begin: 0.17, from: 0.46, to: 0.64, rate: 1.8, ends: 0.8}
     - {chore: skM1_mineCraftGMHoldSword_swingSwordFastCCombat.chore, clip: skM1_mineCraftGMHoldSwordOpen_swingSwordFastC, begin: 0.32, from: 0.51, to: 0.69, rate: 1.4, ends: 0.8}
 
+# The blocks of the ground outside. A fortress has its own.
+blocks:
+  mesh: obj_blockDirtA.d3dmesh
+  places: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_gravel"], volume: 0.9}]
+  breaks: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_gravel"], volume: 1.2}]
+
 # The sounds of the hits. The chores of the swings have a swish that is loudest a quarter of a second after their start,
 # thus the mod has one of its own that comes before the blow. A hit in the game has no sound at all in some episodes. The
 # sounds of an enchanted sword are in the banks of its episodes.

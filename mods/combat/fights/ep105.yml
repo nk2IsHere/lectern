@@ -26,6 +26,10 @@
   # The first shield of the season.
   holds: [shield]
   hints: {fights: [cs_failFightHorde], names: [guard, parry]}
+  blocks:
+    mesh: obj_blockCobblestoneA.d3dmesh
+    places: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
+    breaks: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   # The smoke of a blast at night.

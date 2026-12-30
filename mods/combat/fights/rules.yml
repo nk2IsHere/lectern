@@ -218,6 +218,25 @@ bow:
   push: 0.8
   shoots: event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Arrows/sfx_JesseBow_Shoot
 
+# The blocks with which Jesse builds, `count` of them in a fight and `most` at once. A press puts one `ahead` metres before
+# Jesse, or with a look down where the middle of the frame shows a place within `reach`. The held key puts one every so many seconds: a wall
+# across the look, `high` blocks high and `wide` blocks to each side of the middle. In a jump the block comes under the
+# feet, for which a press waits for the time `early`. A new block has its size after the time `pops`. A place without a
+# `mesh` has none.
+blocks:
+  mesh: obj_blockCobblestoneA201.d3dmesh
+  count: 8
+  most: 12
+  every: 0.2
+  ahead: 1.7
+  reach: 3
+  high: 2
+  wide: 2
+  early: 0.4
+  pops: 0.14
+  places: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
+  breaks: [{any: ["event:/Common/100+201 Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]
+
 # The arrows of the enemies and of Jesse.
 arrows:
   mesh: obj_arrowA201.d3dmesh

@@ -40,7 +40,8 @@ final class BlastValues {
       up = v.numbers('up', const [4.5, 8]),
       out = v.numbers('out', const [1.4, 4.4]),
       stay = v.number('stay', 3),
-      past = v.number('past', 8).round() {
+      past = v.number('past', 8).round(),
+      breaks = v.number('breaks', 2.5) {
     v.check();
   }
 
@@ -85,6 +86,9 @@ final class BlastValues {
   /// The number of small pieces that fly past the camera from a blast near the
   /// player.
   final int past;
+
+  /// The metres within which it breaks the blocks of the player.
+  final double breaks;
 }
 
 /// The keys of a light in each season.
@@ -222,7 +226,8 @@ final class Blasts {
 
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
-  /// the agent [at]. Of a [close] one some earth flies past the camera.
+  /// the agent [at]. Of a [close] one some earth flies past the camera. It breaks
+  /// the blocks around it.
   void start(
     GameSession s,
     BlastValues k,
@@ -233,6 +238,7 @@ final class Blasts {
     required bool close,
   }) {
     _now = k;
+    fight.blocks.blast(s, x, y, z, k.breaks);
     _Light? light;
     for (final l in _shines) {
       if (light == null || l.since < 0 || l.since > light.since) light = l;

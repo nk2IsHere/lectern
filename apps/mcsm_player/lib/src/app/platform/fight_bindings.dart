@@ -52,6 +52,13 @@ final fightActions = [
     'Leaps like the key above and never runs.',
   ),
   GameAction(
+    'build',
+    'Build',
+    _k(LogicalKeyboardKey.keyE),
+    'Puts a block before you, and held it goes on with a wall. In a jump the '
+        'block comes under your feet.',
+  ),
+  GameAction(
     'sword',
     'Take the Sword',
     _k(LogicalKeyboardKey.digit1),
@@ -70,7 +77,7 @@ final fightActions = [
 const fightPad = {
   'a': 'It jumps in a free fight.',
   'b': 'It dodges in a free fight, and held it runs.',
-  'x': 'It attacks in a free fight.',
+  'x': 'It builds with blocks in a free fight.',
   'lb': 'It changes between sword and bow in a free fight.',
   'rb': 'It changes between sword and bow in a free fight.',
   'lt': 'It raises the shield or draws the bow in a free fight.',
