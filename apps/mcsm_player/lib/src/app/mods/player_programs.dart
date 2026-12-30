@@ -156,7 +156,8 @@ final class PlayerPrograms extends ChangeNotifier {
         PlayerMods.forget();
         return;
       }
-      copy = File('$copies/$hash.$pid.dill')
+      copy = File('$copies/$hash.$pid.dill');
+      copy
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(bytes);
       onStart?.call();
@@ -172,6 +173,10 @@ final class PlayerPrograms extends ChangeNotifier {
       program.onEnd = ended;
       if (program.endReason case final reason?) ended(reason);
     } on CompileException catch (e) {
+      if (e.reason.contains('Unable to write')) {
+        _fail(m, ProgramStage.stopped, _noRoom('The disk may be full.'));
+        return;
+      }
       _fail(
         m,
         ProgramStage.broken,
@@ -179,6 +184,9 @@ final class PlayerPrograms extends ChangeNotifier {
       );
     } on ProgramException catch (e) {
       _fail(m, ProgramStage.stopped, reasonOf(e.reason));
+    } on FileSystemException catch (e) {
+      final why = e.osError?.message ?? e.message;
+      _fail(m, ProgramStage.stopped, _noRoom('$why.'));
     } on Exception catch (e) {
       _fail(m, ProgramStage.stopped, '$e');
     } finally {
@@ -191,6 +199,8 @@ final class PlayerPrograms extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  String _noRoom(String why) => 'Lectern could not write into $copies. $why';
 
   void _fail(PlayerMod m, ProgramStage stage, String reason) {
     log?.call('mod ${m.id}: not started. $reason');

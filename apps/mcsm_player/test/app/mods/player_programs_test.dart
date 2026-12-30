@@ -157,9 +157,10 @@ void main() {
       'broken' => throw CompileException('It does not compile, exit 254.'),
       'throws' => throw ProgramException('It was not ready after 10000 ms.'),
       'disk' => throw const FileSystemException('No space left on device'),
+      'full' => throw CompileException('Error: Unable to write snapshot file'),
       _ => null,
     };
-    for (final id in ['broken', 'throws', 'disk', 'well']) {
+    for (final id in ['broken', 'throws', 'disk', 'full', 'well']) {
       f.mod(id, title: id, program: id);
       confirm(id);
       PlayerMods.setOn(id, true);
@@ -170,12 +171,15 @@ void main() {
     expect(stage('throws'), ProgramStage.stopped);
     expect(stage('disk'), ProgramStage.stopped);
     expect(programs.stateOf(mod('disk')).reason, contains('No space left'));
+    expect(stage('full'), ProgramStage.stopped);
+    expect(programs.stateOf(mod('full')).reason, contains('may be full'));
+    expect(Directory('${f.tmp.path}/copies').listSync(), isEmpty);
     // It is not tried again until the player asks.
     during = (_) async {};
     await programs.sync();
     expect(ran, hasLength(1));
     await programs.sync(again: true);
-    expect(ran, hasLength(4));
+    expect(ran, hasLength(5));
   });
 
   test('a program that ends while it runs is told once', () async {
