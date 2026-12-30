@@ -14,7 +14,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_gi
-      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
+      ref: a8f72f856954b7a0edfdf2e0154b385d3ab3ac85
   vector_math: ^2.1.4
   yaml: ^3.1.2
 dev_dependencies:
@@ -25,10 +25,10 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
+      ref: a8f72f856954b7a0edfdf2e0154b385d3ab3ac85
   prismarine_shaders:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_shaders
-      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
+      ref: a8f72f856954b7a0edfdf2e0154b385d3ab3ac85
   test: ^1.33.0
