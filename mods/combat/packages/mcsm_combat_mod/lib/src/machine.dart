@@ -1,5 +1,6 @@
-// A small machine that a friend builds in the fight: two dispensers on a trestle
-// with a lever. It shoots volleys of arrows into the crowd and falls apart.
+// A small machine that a friend builds in the fight: two dispensers on a wall with
+// a lever. It shoots volleys of arrows over the heads into the crowd and falls
+// apart.
 import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -19,29 +20,27 @@ import 'shown.dart' show lightAs;
 /// How far the machine is.
 enum MachinePhase { off, runs, builds, pulls, fires, stays, falls }
 
-/// A part of the machine: its place from the middle of the trestle on the ground,
-/// its lengths, its turn forward and the step in which it comes.
-typedef _Spot = ({
-  double x,
-  double y,
-  double z,
-  double lx,
-  double ly,
-  double lz,
-  double over,
-  int step,
-});
+/// The kinds of the parts, in the order of their meshes in the values.
+enum _Kind { base, wood, block, lever }
+
+/// A part of the machine: its middle from the middle of the machine on the ground,
+/// its turn forward and the step in which it comes.
+typedef _Spot = ({_Kind kind, double x, double y, double over, int step});
 
 const _quarter = math.pi / 2;
 
+/// First the block on which the friend stands, then a wall of two times two
+/// blocks, the two dispensers on top of it, over the heads of the crowd, and the
+/// lever at the side of the nearer one.
 const _spots = <_Spot>[
-  (x: -0.625, y: 0.5, z: 0, lx: 0.25, ly: 1, lz: 0.25, over: 0, step: 0),
-  (x: 0.625, y: 0.5, z: 0, lx: 0.25, ly: 1, lz: 0.25, over: 0, step: 0),
-  (x: 0, y: 0.35, z: 0, lx: 1.25, ly: 0.18, lz: 0.14, over: 0, step: 1),
-  (x: 0, y: 0.72, z: 0, lx: 1.25, ly: 0.18, lz: 0.14, over: 0, step: 1),
-  (x: -0.5, y: 1.5, z: 0, lx: 1, ly: 1, lz: 1, over: _quarter, step: 2),
-  (x: 0.5, y: 1.5, z: 0, lx: 1, ly: 1, lz: 1, over: _quarter, step: 3),
-  (x: -0.5, y: 1.5, z: -0.5, lx: 1, ly: 1, lz: 1, over: -_quarter, step: 4),
+  (kind: _Kind.base, x: -1.5, y: 0.5, over: 0, step: 0),
+  (kind: _Kind.base, x: -0.5, y: 0.5, over: 0, step: 1),
+  (kind: _Kind.base, x: 0.5, y: 0.5, over: 0, step: 1),
+  (kind: _Kind.wood, x: -0.5, y: 1.5, over: 0, step: 2),
+  (kind: _Kind.wood, x: 0.5, y: 1.5, over: 0, step: 2),
+  (kind: _Kind.block, x: -0.5, y: 2.5, over: _quarter, step: 3),
+  (kind: _Kind.block, x: 0.5, y: 2.5, over: _quarter, step: 4),
+  (kind: _Kind.lever, x: -1, y: 2.5, over: -_quarter, step: 5),
 ];
 
 /// The machine of [friend].
@@ -56,8 +55,12 @@ final class Machine extends Show {
   /// The seconds of the phase.
   double time = 0;
 
-  /// The middle of the trestle on the ground and the way of the arrows.
+  /// The middle of the machine on the ground and the way of the arrows.
   double x = 0, y = 0, z = 0, yaw = 0;
+
+  /// The side on which the friend stands, 1 or -1. It is the one nearer to the
+  /// middle of the frame.
+  double _side = 1;
 
   /// The steps of the building and the volleys so far.
   int _step = 0, _volley = 0;
@@ -65,16 +68,18 @@ final class Machine extends Show {
   final _puffs = <Puff>[];
   Lamp? _lamp;
 
-  static const _steps = 5, _lever = 6;
+  static const _steps = 6, _lever = 7;
 
-  /// The place of the friend behind it, from which the right hand gets to the
-  /// lever.
-  static const _standX = -0.11, _standZ = -1.05;
+  /// The place of the friend beside it, from which the right hand gets to the
+  /// lever, and the height of the holes of the dispensers.
+  static const _standX = -1.55, _standZ = -0.39, _high = 2.5;
 
   @override
   bool get isOn => phase != MachinePhase.off;
   @override
   bool get holds => isOn && phase.index < MachinePhase.stays.index;
+  @override
+  bool get isBig => holds;
   @override
   bool get goes => phase == MachinePhase.runs;
 
@@ -89,10 +94,13 @@ final class Machine extends Show {
 
   @override
   List<(String, String, String)> get things => [
-    for (var i = 0; i < _spots.length; i++)
-      i == _lever
-          ? ('machine', values.lever, '')
-          : ('machine', values.block, i < 4 ? values.wood : values.stone),
+    for (final k in _spots)
+      switch (k.kind) {
+        _Kind.base => ('machine', values.base, ''),
+        _Kind.wood => ('machine', values.wood, ''),
+        _Kind.block => ('machine', values.block, values.front),
+        _Kind.lever => ('machine', values.lever, ''),
+      },
     ('glow', '', ''),
     if (!values.smoke.isEmpty)
       for (var i = 0; i < 2; i++) ('puff', values.smoke.prop, ''),
@@ -110,14 +118,16 @@ final class Machine extends Show {
       return true;
     }
     if (name != 'machine' || _parts.length == _spots.length) return false;
-    final k = _spots[_parts.length], p = ShowPart(a)..shown = true;
+    final p = _part(a, _parts.length)..shown = true;
     lightAs(s, fight.player, a);
-    p
-      ..shows(s, false)
-      ..axes(s, k.lx, k.ly, k.lz);
+    p.shows(s, false);
     _parts.add(p);
     return true;
   }
+
+  // alloc-cold: once per thing and fight
+  ShowPart _part(GameAgent a, int i) =>
+      ShowPart(a, middle: _spots[i].kind == _Kind.block ? values.middle : 0);
 
   void _to(MachinePhase next) {
     phase = next;
@@ -129,23 +139,23 @@ final class Machine extends Show {
     if (_parts.length < _spots.length || !_find()) return false;
     _to(MachinePhase.runs);
     _step = _volley = 0;
-    _world(_standX, _standZ);
+    _world(_standX, _standZ * _side);
     goX = _wx;
     goZ = _wz;
-    look = yaw;
-    friend.friends
-      ..say(s, friend, 'machine', now: true)
-      ..leaves(friend);
+    look = wrapAngle(yaw + _side * _quarter);
+    friend.friends.leaves(friend);
     return true;
   }
 
   double _wx = 0, _wz = 0;
 
-  /// Finds the place [lx] to the side of the machine and [lz] before it.
+  /// Finds the place [lx] to the side of the machine, where the friend is on the
+  /// side of the negative ones, and [lz] before it.
   void _world(double lx, double lz) {
     final sn = libm.sin(yaw), cs = libm.cos(yaw);
-    _wx = x + lx * cs + lz * sn;
-    _wz = z - lx * sn + lz * cs;
+    final sx = lx * _side, sz = lz;
+    _wx = x + sx * cs + sz * sn;
+    _wz = z - sx * sn + sz * cs;
   }
 
   /// Finds the place before the player from which the most of the crowd are in the
@@ -153,29 +163,32 @@ final class Machine extends Show {
   bool _find() {
     final f = fight, shows = friend.friends.shows, to = f.follow.yaw;
     var best = double.negativeInfinity;
-    double bx = 0, bz = 0, byaw = 0;
-    for (final r in const [4.5, 5.5, 3.7, 6.5]) {
-      for (final off in const [0.35, -0.35, 0.55, -0.55, 0.2, -0.2]) {
+    double bx = 0, bz = 0, byaw = 0, side = 1;
+    for (final r in const [5.5, 6.5, 4.5, 7.5]) {
+      for (final off in const [0.35, -0.35, 0.5, -0.5, 0.2, -0.2]) {
+        _side = off > 0 ? 1 : -1;
         final px = f.x + libm.sin(to + off) * r;
         final pz = f.z + libm.cos(to + off) * r;
-        if (!shows.stands(px, pz) || !shows.sees(px, f.y + 1.5, pz)) continue;
-        if (shows.toOurs(px, pz, friend) < 2.2) continue;
+        if (!shows.stands(px, pz)) continue;
+        if (!shows.seesWell(px, f.y + _high, pz, 5, 12)) continue;
+        if (shows.toOurs(px, pz, friend) < 2.6) continue;
         for (var i = -3; i <= 3; i++) {
           x = px;
           z = pz;
           yaw = wrapAngle(to + off * 0.5 + i * 0.3);
           final hits = _before();
           if (hits < values.least || !_hasRoom()) continue;
-          _world(_standX, _standZ);
+          _world(_standX, _standZ * _side);
           final wx = _wx - friend.x, wz = _wz - friend.z;
           final way = rootOf(wx * wx + wz * wz);
-          if (way > 9) continue;
+          if (way > 10 || !shows.seesWell(_wx, f.y + 2, _wz, 4, 11)) continue;
           final worth = hits - way * 0.35 - i.abs() * 0.3;
           if (worth <= best) continue;
           best = worth;
           bx = px;
           bz = pz;
           byaw = yaw;
+          side = _side;
         }
       }
     }
@@ -183,6 +196,7 @@ final class Machine extends Show {
     y = f.y;
     z = bz;
     yaw = byaw;
+    _side = side;
     return best.isFinite;
   }
 
@@ -207,19 +221,18 @@ final class Machine extends Show {
     return wrapAngle(libm.atan2(dx, dz) - yaw).abs() < values.fan + 0.2;
   }
 
-  /// Whether the trestle, the friend and the arrows have room.
+  /// Whether the blocks, the friend and the arrows have room.
   bool _hasRoom() {
     final shows = friend.friends.shows;
     for (final (lx, lz) in const [
-      (-1.0, 0.4), (1.0, 0.4), (-1.0, -0.4), (1.0, -0.4), //
-      (_standX, _standZ), (0.0, 1.6),
+      (-1.7, 0.4), (1.0, 0.4), (-1.7, -0.4), (1.0, -0.4), (0.0, 1.6), //
     ]) {
       _world(lx, lz);
       if (!shows.stands(_wx, _wz)) return false;
     }
     _world(0, 5);
-    return fight.ground.flight(x, fight.y + 1.5, z, _wx, fight.y + 1.2, _wz) >
-        0.9;
+    final high = fight.y + _high;
+    return fight.ground.flight(x, high, z, _wx, high - 0.4, _wz) > 0.9;
   }
 
   @override
@@ -229,10 +242,14 @@ final class Machine extends Show {
     switch (phase) {
       case MachinePhase.runs:
         final dx = goX - friend.x, dz = goZ - friend.z;
-        if (dx * dx + dz * dz < 0.35 * 0.35) {
+        // The player has to see it.
+        if (dx * dx + dz * dz < 0.35 * 0.35 &&
+            friend.friends.shows.sees(x, y + _high, z)) {
           _to(MachinePhase.builds);
-          friend.acts(0, ends: k.time + 0.1);
-        } else if (time > 4) {
+          friend
+            ..acts(0, ends: k.time + 0.1)
+            ..friends.say(s, friend, 'machine', now: true);
+        } else if (time > 5) {
           // Somebody is in the way.
           _to(MachinePhase.off);
           wait = 3;
@@ -240,6 +257,8 @@ final class Machine extends Show {
         }
       case MachinePhase.builds:
         _build(s);
+        // The first block comes under the feet.
+        friend.lift = time < 0.16 ? time / 0.16 : 1;
         if (time < k.time + 0.15) return;
         _to(MachinePhase.pulls);
         friend.acts(1, from: 0.2);
@@ -247,15 +266,15 @@ final class Machine extends Show {
         if (time < k.click - 0.2) return;
         _placeLever(down: true);
         fight.impact.says(k.clicks, 1);
-        _world(0, 0.9);
-        _lamp?.agent.placeWorld(_wx, y + 1.6, _wz, 0, 0, 0, 1);
+        _world(0, 0.8);
+        _lamp?.agent.placeWorld(_wx, y + _high, _wz, 0, 0, 0, 1);
         _to(MachinePhase.fires);
       case MachinePhase.fires:
         _shakes(s);
         if (time < 0.25 + _volley * k.apart) return;
         if (_volley == k.volleys) {
           // One of the two got too hot.
-          _smokes(s, 0, 0.5, 2.05);
+          _smokes(s, 0, 0.5, _high + 0.55);
           return _to(MachinePhase.stays);
         }
         _shoots(s);
@@ -263,13 +282,15 @@ final class Machine extends Show {
         if (_volley == 2) friend.friends.say(s, friend, 'works', now: true);
         if (_volley == k.volleys) friend.play(FriendAct.thanks);
       case MachinePhase.stays:
-        final dies = 1 - time / k.stays;
-        _lamp?.shine(s, k.glow, dies > 0 ? 1.2 * dies : 0.0, 5);
+        final dies = 1 - time / k.stays, down = time / 0.3;
+        _lamp?.shine(s, k.glow, dies > 0 ? k.bright * dies : 0.0, k.shines);
+        // The friend jumps off.
+        friend.lift = down < 1 ? 1 - down * down : 0;
         _trembles(k.stays - time);
         if (time < k.stays) return;
         fight.impact.says(k.breaks, 1);
-        _smokes(s, 0, -0.5, 1.2);
-        _smokes(s, 1, 0.5, 1.2);
+        _smokes(s, 0, -0.5, 1.5);
+        _smokes(s, 1, 0.5, 1.5);
         _to(MachinePhase.falls);
       case MachinePhase.falls:
         _fall(s);
@@ -278,13 +299,13 @@ final class Machine extends Show {
         wait = times.every;
       case MachinePhase.off:
     }
+    final there = isOn && phase != MachinePhase.runs;
+    _world(-0.5, 0);
     fight.eyes.crowd.keeps(
       0,
-      x,
-      z,
-      isOn && phase != MachinePhase.runs && phase != MachinePhase.falls
-          ? 1.15
-          : 0,
+      _wx,
+      _wz,
+      there && phase != MachinePhase.falls ? 1.7 : 0,
     );
   }
 
@@ -316,24 +337,26 @@ final class Machine extends Show {
       return _placeLever(down: phase.index > MachinePhase.pulls.index);
     }
     final k = _spots[i];
-    _world(k.x, k.z - back);
+    _world(k.x, -back);
     _parts[i].place(_wx, y + k.y + up, _wz, yaw, k.over);
   }
 
   void _placeLever({required bool down}) {
     final k = _spots[_lever];
-    _world(k.x, k.z);
+    _world(k.x, 0);
+    final to = yaw + _side * _quarter;
     down
-        ? _parts[_lever].place(_wx, y + k.y, _wz, yaw, -_quarter)
-        : _parts[_lever].place(_wx, y + k.y, _wz, yaw + math.pi, _quarter);
+        ? _parts[_lever].place(_wx, y + k.y, _wz, to, -_quarter)
+        : _parts[_lever].place(_wx, y + k.y, _wz, to + math.pi, _quarter);
   }
 
   /// The dispensers jump back at a volley, and the light is brighter.
   void _shakes(GameSession s) {
     final since = time - 0.25 - (_volley - 1) * values.apart;
     final hot = _volley == 0 || since > 0.25 ? 0.0 : 1 - since / 0.25;
-    _lamp?.shine(s, values.glow, 1.2 + 2.5 * hot, 5);
-    for (var i = 4; i < _lever; i++) {
+    final k = values;
+    _lamp?.shine(s, k.glow, k.bright * (1 + 1.5 * hot), k.shines);
+    for (var i = 5; i < _lever; i++) {
       _put(i, 0.12 * hot, 0.03 * hot);
     }
   }
@@ -342,7 +365,7 @@ final class Machine extends Show {
   void _trembles(double left) {
     if (left > 0.6 || left < 0) return;
     final far = 0.05 * (1 - left / 0.6);
-    for (var i = 4; i < _lever; i++) {
+    for (var i = 5; i < _lever; i++) {
       final way = libm.sin(left * 70 + i);
       _put(i, far * way, far * way.abs());
     }
@@ -355,6 +378,9 @@ final class Machine extends Show {
     _world(lx, 0);
     _puffs[i].bursts(s, _wx, y + up, _wz);
   }
+
+  /// The distances at which the arrows come down to the height of a body.
+  static const _ways = [5.5, 11.0, 8.0];
 
   // alloc-cold: some times in a show
   void _shoots(GameSession s) {
@@ -370,10 +396,10 @@ final class Machine extends Show {
       final v = k.speed * (1 - 0.02 * (i % 3));
       arrows.shoot(
           _wx,
-          y + 1.5,
+          y + _high,
           _wz,
           libm.sin(to) * v,
-          arrows.risesTo(8, -0.35, v),
+          arrows.risesTo(_ways[i % 3], 1.1 - _high, v),
           libm.cos(to) * v,
         )
         ?..by = friend
@@ -392,8 +418,8 @@ final class Machine extends Show {
     final flown = t < 0.75 ? t : 0.75, turned = t < 0.7 ? t : 0.7;
     for (var i = 0; i < _parts.length; i++) {
       final k = _spots[i], a = i * 2.4 + 0.4, out = 1.1 + 0.25 * (i % 3);
-      _world(k.x + libm.sin(a) * out * flown, k.z + libm.cos(a) * out * flown);
-      final low = 0.5 * k.ly * size + 0.02;
+      _world(k.x + libm.sin(a) * out * flown, libm.cos(a) * out * flown);
+      final low = 0.5 * size + 0.02;
       final high = k.y + (2.2 + 0.4 * (i % 2)) * t - 9 * t * t;
       final turn = k.over + (i.isEven ? 3.0 : -3.0) * turned;
       _parts[i]
@@ -414,7 +440,8 @@ final class Machine extends Show {
     for (final p in _parts) {
       if (p.agent.alive) p.shows(s, false);
     }
-    _lamp?.shine(s, values.glow, 0, 5);
+    _lamp?.shine(s, values.glow, 0, values.shines);
+    friend.lift = 0;
     fight.eyes.crowd.keeps(0, x, z, 0);
     _to(MachinePhase.off);
   }
@@ -424,13 +451,14 @@ final class Machine extends Show {
     super.snapWrite(w);
     w
       ..uint(phase.index)
-      ..doubles([time, x, y, z, yaw])
+      ..doubles([time, x, y, z, yaw, _side])
       ..uint(_step)
       ..uint(_volley)
       ..list(_parts, (p) {
         w
           ..ref(p.agent)
-          ..boolean(p.shown);
+          ..boolean(p.shown)
+          ..doubles([p.size]);
       })
       ..list(_puffs, (p) => w.ref(p.agent))
       ..ref(_lamp?.agent);
@@ -446,9 +474,15 @@ final class Machine extends Show {
     y = d[2];
     z = d[3];
     yaw = d[4];
+    _side = d[5];
     _step = r.uint();
     _volley = r.uint();
-    r.listInto(_parts, () => ShowPart(r.ref<GameAgent>())..shown = r.boolean());
+    var i = 0;
+    r.listInto(_parts, () {
+      return _part(r.ref<GameAgent>(), i++)
+        ..shown = r.boolean()
+        ..size = r.doubles()[0];
+    });
     r.listInto(_puffs, () => Puff(r.ref<GameAgent>(), values.smoke));
     final lamp = r.ref<GameAgent?>();
     _lamp = lamp == null ? null : Lamp(lamp);

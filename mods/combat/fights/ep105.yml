@@ -111,15 +111,17 @@
           warns: [367323046]
           machine: [367174761]
           works: [367323050, 367148774]
-        # She builds a small arrow machine behind which she stands, two dispensers on a trestle with a lever. The big one of
-        # the story comes in the next scene. It begins `from` s after she is free and `every` s after the last one, `most`
-        # times. The parts come in `time` s, and it shoots `volleys` with so many `arrows` from each dispenser, over the
-        # angle `fan` to each side.
+        # She builds a small arrow machine, two dispensers on a wall with a lever, and stands on a block beside it. The big
+        # one of the story comes in the next scene. It begins `from` s after she is free and `every` s after the last one,
+        # `most` times. The parts come in `time` s, and it shoots `volleys` with so many `arrows` from each dispenser, over
+        # the angle `fan` to each side. The renderer draws only the meshes of the episode's own scenes here.
         machine:
-          block: obj_blockTNT.d3dmesh   # a cube, with the textures below
+          base: obj_blockCobblestoneA.d3dmesh
+          wood: obj_blockWoodOakA.d3dmesh
+          block: obj_tntBlock.d3dmesh   # a cube with the texture `front`
+          front: obj_dispenser
+          middle: 0.5   # of that mesh over its origin
           lever: obj_leverCrafting.d3dmesh
-          stone: obj_dispenser
-          wood: tile_woodPlanksSpruce
           builds: skM1_idle_oliviaFiddlingWithMachine
           pulls: skM1_action_gabrielFlipsHighSwitch
           from: 4
@@ -163,17 +165,18 @@
           fights: [367407988, 367218649]
           throws: [367248745, 367322413, 367211307]
           blast: [367345729]
-        # He throws a block of TNT into the thickest part of the crowd, at least `clear` m from Jesse and the friends and with
+        # He throws a block of TNT into the thickest part of the crowd, `clear` m from Jesse and from the friends and with
         # `least` enemies around it. It is over his head for `lifts` s, in the air for `flies` s and lies there for `lies` s.
         # Its blast is that of the kind `like`, up to `takes` and `staggers` m.
         charge:
-          block: obj_blockTNT.d3dmesh
+          block: obj_tntBlock.d3dmesh
+          middle: 0.5
           white: color_FFFFFF
           holds: skM1_idle_jesseHoldsTNTOverHead
           tosses: skM1_action_nohrTossesTNTDownAtJesse
           like: CreeperSpawn
-          from: 7
-          every: 13
+          from: 2.5
+          every: 12
           most: 4
           lifts: 0.9
           begin: 0.3
@@ -183,7 +186,7 @@
           lies: 1
           size: 1
           least: 4
-          clear: 5
+          clear: [6, 5]
           reach: [4, 13]
           takes: 3.8
           staggers: 6

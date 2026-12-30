@@ -14,15 +14,18 @@ import 'gait.dart' show rootOf, wrapAngle;
 import 'show_values.dart';
 import 'shown.dart';
 
-/// The turn of a block and its size.
 final _size = symbolOfLua('Render Global Scale');
-final _axes = symbolOfLua('Render Axis Scale');
 
-/// A thing of a show that a script made. It has a place, a turn and a size.
+/// A thing of a show that a script made. It has a place, a turn and a size. The
+/// middle of its mesh is [middle] above the origin of the mesh.
 final class ShowPart {
-  ShowPart(this.agent);
+  ShowPart(this.agent, {this.middle = 0});
   final GameAgent agent;
+  final double middle;
   bool shown = false;
+
+  /// Its size, which moves the middle with it.
+  double size = 1;
 
   // alloc-cold: some times in a show
   void shows(GameSession s, bool on) {
@@ -32,22 +35,28 @@ final class ShowPart {
   }
 
   // alloc-cold: some frames of a show
-  void sizes(GameSession s, double size) => s.runtime
-      .agentTransientSet(agent.name, entry: agent.data)
-      .setLocal(_size, 'float', size);
+  void sizes(GameSession s, double size) {
+    this.size = size;
+    s.runtime
+        .agentTransientSet(agent.name, entry: agent.data)
+        .setLocal(_size, 'float', size);
+  }
 
-  // alloc-cold: once per thing and fight
-  /// Makes it [x], [y] and [z] times as long along its sides.
-  void axes(GameSession s, double x, double y, double z) => s.runtime
-      .agentTransientSet(agent.name, entry: agent.data)
-      .setLocal(_axes, 'Vector3', [x, y, z]);
-
-  /// Puts it at [x], [y], [z], turned around the height by [yaw] and before that
-  /// forward over its side by [over].
+  /// Puts its middle at [x], [y], [z], turned around the height by [yaw] and
+  /// before that forward over its side by [over].
   void place(double x, double y, double z, double yaw, double over) {
     final sh = libm.sin(yaw / 2), ch = libm.cos(yaw / 2);
     final sf = libm.sin(over / 2), cf = libm.cos(over / 2);
-    agent.placeWorld(x, y, z, ch * sf, sh * cf, -sh * sf, ch * cf);
+    final m = middle * size, out = m * libm.sin(over);
+    agent.placeWorld(
+      x - out * libm.sin(yaw),
+      y - m * libm.cos(over),
+      z - out * libm.cos(yaw),
+      ch * sf,
+      sh * cf,
+      -sh * sf,
+      ch * cf,
+    );
   }
 }
 
@@ -71,10 +80,16 @@ abstract base class Show {
   double wait = 0;
   int count = 0;
 
+  /// Whether it is time for the next one.
+  bool get isDue => wait <= 0 && count < times.most;
+
   /// Whether something of it is in the scene, and whether the friend does nothing
   /// else.
   bool get isOn;
   bool get holds;
+
+  /// Whether it is so big that no other one may be there.
+  bool get isBig => isOn;
 
   /// The place to which the friend goes for it, and the way of its look.
   double goX = 0, goZ = 0, look = 0;
@@ -118,14 +133,7 @@ final class Shows {
   /// The seconds until one may look for its place again, and those since the last
   /// one was over.
   double _next = 1, _since = 9;
-  static const _apart = 3.0;
-
-  Show? get now {
-    for (var i = 0; i < all.length; i++) {
-      if (all[i].isOn) return all[i];
-    }
-    return null;
-  }
+  static const _apart = 2.0;
 
   // alloc-cold: once per thing and fight
   bool take(GameSession s, String name, GameAgent a) =>
@@ -145,8 +153,8 @@ final class Shows {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (o.isOn) {
-        on = true;
         o.update(s, dt);
+        on |= o.isBig;
       } else if (o.friend.isFree) {
         o.wait -= dt;
       }
@@ -158,12 +166,24 @@ final class Shows {
     if (_isBusy) return;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
-      if (o.wait > 0 || o.count >= o.times.most || !o.friend.isFree) continue;
-      if (o.needs > _left) continue;
+      if (!o.isDue || o.isOn) continue;
+      if (!o.friend.isFree) continue;
+      if (o.needs > _left || _waits(o)) continue;
       if (!o.begins(s)) continue;
       o.count++;
       return;
     }
+  }
+
+  /// Whether [o] lets another one go first that had fewer turns and is ready for
+  /// a short time.
+  bool _waits(Show o) {
+    for (var i = 0; i < all.length; i++) {
+      final p = all[i];
+      if (p.count >= o.count || p.count >= p.times.most) continue;
+      if (p.wait < 2 && p.wait > -8 && p.friend.isFree) return true;
+    }
+    return false;
   }
 
   /// The seconds until the fight can be over.
@@ -200,6 +220,16 @@ final class Shows {
     if (off > fight.lens.side * 0.8) return false;
     if (dx * dx + dz * dz > 18 * 18) return false;
     return fight.ground.flight(c.x, c.y, c.z, x, y, z) > 0.95;
+  }
+
+  /// Whether the player sees the place [x], [y], [z] well: in the middle two
+  /// thirds of the frame and between [near] and [far] from the camera.
+  bool seesWell(double x, double y, double z, double near, double far) {
+    final c = fight.follow, dx = x - c.x, dz = z - c.z;
+    final way = dx * dx + dz * dz;
+    if (way < near * near || way > far * far || !sees(x, y, z)) return false;
+    final off = wrapAngle(libm.atan2(dx, dz) - c.yaw).abs();
+    return libm.tan(off) < libm.tan(fight.lens.side) * 2 / 3;
   }
 
   /// The distance from [x], [z] to the nearest of the player and the friends but

@@ -23,8 +23,10 @@ final class MachineValues {
     : times = ShowTimes(v),
       block = v.text('block'),
       lever = v.text('lever'),
-      stone = v.text('stone'),
+      front = v.text('front'),
+      base = v.text('base'),
       wood = v.text('wood'),
+      middle = v.number('middle', 0),
       builds = v.text('builds'),
       pulls = v.text('pulls'),
       time = v.number('time', 1.8),
@@ -40,6 +42,8 @@ final class MachineValues {
       stays = v.number('stays', 1.2),
       least = v.number('least', 4).toInt(),
       glow = v.numbers('glow', const [1, 0.12, 0.05]),
+      bright = v.number('bright', 0.4),
+      shines = v.number('shines', 3.5),
       smoke = PuffValues(v.part('smoke')) {
     final s = v.part('sounds');
     places = SoundPick.list(s, 'places');
@@ -53,9 +57,13 @@ final class MachineValues {
   /// The times of it.
   final ShowTimes times;
 
-  /// The mesh of a block, a cube of a metre around its middle, and that of a
-  /// lever, and the textures of the dispensers and of the trestle on the blocks.
-  final String block, lever, stone, wood;
+  /// The meshes of the lower and the upper blocks of the wall, cubes of a metre
+  /// around their middle, those of a dispenser and of the lever, and the texture
+  /// of a dispenser.
+  final String base, wood, block, lever, front;
+
+  /// The height of the middle of a dispenser's mesh over its origin.
+  final double middle;
 
   /// The clip of the one who builds and the one of the lever.
   final String builds, pulls;
@@ -79,8 +87,9 @@ final class MachineValues {
   /// The least enemies before it for which one builds it.
   final int least;
 
-  /// The colour of its light.
+  /// The colour of its light, its strength and the distance at which it ends.
   final List<double> glow;
+  final double bright, shines;
 
   /// The smoke of the hot dispensers and of the machine that falls apart.
   final PuffValues smoke;
@@ -103,11 +112,12 @@ final class ChargeValues {
       begin = v.number('begin', 0.3),
       leaves = v.number('leaves', 0.5),
       flies = v.number('flies', 1),
+      middle = v.number('middle', 0),
       turns = v.number('turns', 1.25),
       lies = v.number('lies', 1),
       size = v.number('size', 1),
       least = v.number('least', 4).toInt(),
-      clear = v.number('clear', 5),
+      clear = v.numbers('clear', const [6, 5]),
       reach = v.numbers('reach', const [4, 13]),
       takes = v.number('takes', 3.8),
       staggers = v.number('staggers', 6),
@@ -123,9 +133,12 @@ final class ChargeValues {
 
   final ShowTimes times;
 
-  /// The mesh of the block, a cube of a metre around its middle, and the texture
-  /// of its white flashes.
+  /// The mesh of the block, a cube of a metre, and the texture of its white
+  /// flashes.
   final String block, white;
+
+  /// The height of the middle of the mesh over its origin.
+  final double middle;
 
   /// The clip in which one holds it over the head and the one that throws it,
   /// from the time [begin] on. It is out of the hands at [leaves].
@@ -144,7 +157,7 @@ final class ChargeValues {
   /// to the player and to each friend, and the least and the most from the one who
   /// throws.
   final int least;
-  final double clear;
+  final List<double> clear;
   final List<double> reach;
 
   /// The distances of the blast, as those of [BombValues], and the way by which it

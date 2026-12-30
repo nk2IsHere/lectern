@@ -74,6 +74,9 @@ final class Friend extends Target {
   bool _hidden = false;
   final _was = Float64List(7);
 
+  /// How far it stands above the ground, on a block of its show.
+  double lift = 0;
+
   final feet = Feet();
   double get x => feet.x;
   double get z => feet.z;
@@ -332,6 +335,10 @@ final class Friend extends Target {
     if (!isUp || state == FriendState.thanks) return;
     if (!isBusy || _act < _blows && _struck) _guard();
     if (isBusy) return;
+    if (_hurries) {
+      goal = null;
+      return;
+    }
     _pick();
     final o = goal;
     if (o == null || _rest > 0 || o.noHarm > 0) return;
@@ -344,6 +351,14 @@ final class Friend extends Target {
       if (b.arrow > 0 && !_isFree(o)) continue;
       return _swing(i);
     }
+  }
+
+  /// Whether it leaves its enemies and runs to the player, as it is time for its
+  /// show and nobody would see that here.
+  bool get _hurries {
+    final o = stunt;
+    if (o == null || !o.isDue || !isFree) return false;
+    return _long(fight.x - x, fight.z - z) > 7;
   }
 
   /// Whether an arrow to [o] meets no wall, and neither the player nor another
@@ -588,7 +603,10 @@ final class Friend extends Target {
     _think -= dt;
     if (_think <= 0) {
       _think = 0.15;
-      !_shows && _travels() ? _comes() : _findWay();
+      final far = _shows
+          ? stunt!.goes && _long(stunt!.goX - x, stunt!.goZ - z) > 4
+          : _travels();
+      far ? _comes() : _findWay();
     }
     final acts = _shows ? stunt : null, o = acts == null ? goal : null;
     final stays = acts != null
@@ -718,7 +736,7 @@ final class Friend extends Target {
     final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
     a.placeWorld(
       x - sx * cs - sz * sn,
-      feet.shown,
+      feet.shown + lift,
       z + sx * sn - sz * cs,
       0,
       libm.sin(h),
@@ -737,6 +755,7 @@ final class Friend extends Target {
       ..list(_shown, w.ref)
       ..boolean(_hidden)
       ..doubles(_was)
+      ..doubles([lift])
       ..uint(state.index)
       ..list(ring, (o) => w.int_(of(o)))
       ..boolean(_ringed)
@@ -764,6 +783,7 @@ final class Friend extends Target {
     r.listInto(_shown, r.ref<GameAgent>);
     _hidden = r.boolean();
     _was.setAll(0, r.doubles());
+    lift = r.doubles()[0];
     state = FriendState.values[r.uint()];
     r.listInto(ring, () => at(r.int_())!);
     _ringed = r.boolean();

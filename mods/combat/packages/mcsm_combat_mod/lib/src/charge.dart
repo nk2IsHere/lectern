@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
+import 'package:vector_math/vector_math.dart' show Vector3;
 
 import 'body.dart' show BodyCover;
 import 'bomb.dart';
@@ -14,7 +15,7 @@ import 'show_values.dart';
 import 'shown.dart' show lightAs;
 
 /// How far a block is.
-enum ChargePhase { off, lifts, tosses, flies, lies }
+enum ChargePhase { off, runs, lifts, tosses, flies, lies }
 
 /// The TNT of [friend].
 final class Charge extends Show {
@@ -25,8 +26,12 @@ final class Charge extends Show {
 
   ChargePhase phase = ChargePhase.off;
 
-  /// The seconds of the phase and those since the fuse burns.
-  double time = 0, _burns = 0;
+  /// The seconds of the phase.
+  double time = 0;
+
+  /// The seconds for which one holds it at most until the player is out of the
+  /// way.
+  static const _holds = 1.5;
 
   /// The place to which it flies, the one from which it does and its speed up.
   double x = 0, y = 0, z = 0;
@@ -34,6 +39,9 @@ final class Charge extends Show {
 
   /// The block and its white one, which shows at each flash.
   ShowPart? _block, _white;
+
+  /// Where the middle of the block is.
+  final at = Vector3.zero();
 
   /// The fall in metres per second in a second.
   static const _gravity = 18.0;
@@ -46,9 +54,9 @@ final class Charge extends Show {
   @override
   bool get isOn => phase != ChargePhase.off;
   @override
-  bool get holds => phase == ChargePhase.lifts || phase == ChargePhase.tosses;
+  bool get holds => isOn && phase.index < ChargePhase.flies.index;
   @override
-  bool get goes => false;
+  bool get goes => phase == ChargePhase.runs;
 
   @override
   double get needs =>
@@ -70,12 +78,15 @@ final class Charge extends Show {
   @override
   bool take(GameSession s, String name, GameAgent a) {
     if (name != 'charge' && name != 'flash') return false;
-    final p = ShowPart(a)..shown = true;
+    final p = _part(a)..shown = true;
     lightAs(s, fight.player, a);
     p.shows(s, false);
     name == 'charge' ? _block = p : _white = p;
     return true;
   }
+
+  // alloc-cold: once per thing and fight
+  ShowPart _part(GameAgent a) => ShowPart(a, middle: values.middle);
 
   void _to(ChargePhase next) {
     phase = next;
@@ -84,69 +95,124 @@ final class Charge extends Show {
 
   @override
   bool begins(GameSession s) {
-    if (_block == null || _bomb == null || !_find()) return false;
-    // Best with the one who throws in the frame too.
-    final shows = friend.friends.shows;
-    if (wait > -6 && !shows.sees(friend.x, fight.y + 1.6, friend.z)) {
-      return false;
-    }
-    _to(ChargePhase.lifts);
-    _burns = 0;
-    friend
-      ..acts(0, ends: values.lifts)
-      ..friends.leaves(friend);
-    fight.impact.says(values.fuse, 1);
+    if (_block == null || _bomb == null) return false;
+    goX = friend.x;
+    goZ = friend.z;
+    if (!_isGood(goX, goZ) && !_findStand() || !_find()) return false;
+    friend.friends.leaves(friend);
+    _to(ChargePhase.runs);
     return true;
+  }
+
+  /// Whether the player sees the one who throws well at that place.
+  bool _isGood(double px, double pz) =>
+      friend.friends.shows.seesWell(px, fight.y + 2.2, pz, 4, 10);
+
+  /// Finds the nearest place before the player where one sees the throw well.
+  bool _findStand() {
+    final f = fight, shows = friend.friends.shows, to = f.follow.yaw;
+    var best = 10.0;
+    for (final r in const [2.4, 3.4, 4.4]) {
+      for (final off in const [0.5, -0.5, 0.8, -0.8, 0.3, -0.3]) {
+        final px = f.x + libm.sin(to + off) * r;
+        final pz = f.z + libm.cos(to + off) * r;
+        final dx = px - friend.x, dz = pz - friend.z;
+        final way = rootOf(dx * dx + dz * dz);
+        if (way >= best || !shows.stands(px, pz) || !_isGood(px, pz)) continue;
+        if (shows.toOurs(px, pz, friend) < 1.4) continue;
+        best = way;
+        goX = px;
+        goZ = pz;
+      }
+    }
+    return best < 10;
+  }
+
+  // alloc-cold: once per show
+  void _lifts(GameSession s) {
+    _to(ChargePhase.lifts);
+    _carry(s, 0);
+    friend.acts(0, ends: values.lifts + _holds);
+    fight.impact.says(values.fuse, 1);
   }
 
   /// Finds the thickest part of the crowd that the player sees, away from all of
   /// ours.
   bool _find() {
     final k = values, f = fight, shows = friend.friends.shows;
-    var most = k.least - 1;
+    // After a time a smaller group is enough.
+    final least = wait > -3 ? k.least : (wait > -6 ? k.least - 1 : 2);
+    var most = least - 1;
     for (final o in f.foes) {
       if (!o.alive || o.target != null) continue;
-      var n = 0;
-      for (final p in f.foes) {
-        if (!p.alive) continue;
-        final dx = p.x - o.x, dz = p.z - o.z;
-        if (dx * dx + dz * dz < 3 * 3) n++;
+      final ox = o.x - f.x, oz = o.z - f.z, off = rootOf(ox * ox + oz * oz);
+      // At its place and somewhat behind it, as the crowd is close to the player.
+      for (var i = 0; i < 3; i++) {
+        final on = off < 0.1 ? 1.0 : 1 + i * 0.9 / off;
+        final px = f.x + ox * on, pz = f.z + oz * on, n = _around(px, pz);
+        if (n <= most || !_may(px, pz)) continue;
+        if (!shows.stands(px, pz) || !shows.sees(px, f.y + 1, pz)) continue;
+        most = n;
+        x = px;
+        y = f.y;
+        z = pz;
       }
-      if (n <= most || !_may(o.x, o.z)) continue;
-      if (!shows.stands(o.x, o.z) || !shows.sees(o.x, f.y + 1, o.z)) continue;
-      most = n;
-      x = o.x;
-      y = f.y;
-      z = o.z;
     }
-    look = libm.atan2(x - friend.x, z - friend.z);
-    return most >= k.least;
+    look = libm.atan2(x - goX, z - goZ);
+    return most >= least;
+  }
+
+  /// The number of enemies that its blast would kill there.
+  int _around(double px, double pz) {
+    var n = 0;
+    for (final p in fight.foes) {
+      if (!p.alive) continue;
+      final dx = p.x - px, dz = p.z - pz;
+      if (dx * dx + dz * dz < 3 * 3) n++;
+    }
+    return n;
   }
 
   /// Whether the place is far enough from all of ours and in reach.
   bool _may(double px, double pz) {
-    final k = values, dx = px - friend.x, dz = pz - friend.z;
+    final k = values, f = fight, dx = px - goX, dz = pz - goZ;
     final far = rootOf(dx * dx + dz * dz);
     if (far < k.reach[0] || far > k.reach[1]) return false;
-    if (friend.friends.shows.toOurs(px, pz, friend) < k.clear) return false;
+    if (friend.friends.shows.toOurs(px, pz, friend) < k.clear[1]) return false;
+    final jx = f.x - px, jz = f.z - pz;
+    if (rootOf(jx * jx + jz * jz) < k.clear[0]) return false;
+    // The place of the player as it lands.
+    final lx = jx + f.vx, lz = jz + f.vz;
+    if (rootOf(lx * lx + lz * lz) < k.clear[0] - 1) return false;
     // Over the middle of its bow and down again.
-    final mx = friend.x + dx / 2, mz = friend.z + dz / 2, my = fight.y + 5;
-    final g = fight.ground, hy = fight.y + _high;
-    return g.flight(friend.x, hy, friend.z, mx, my, mz) > 0.97 &&
-        g.flight(mx, my, mz, px, fight.y + 1, pz) > 0.97;
+    final mx = goX + dx / 2, mz = goZ + dz / 2, my = f.y + 5;
+    final g = f.ground, hy = f.y + _high;
+    return g.flight(goX, hy, goZ, mx, my, mz) > 0.97 &&
+        g.flight(mx, my, mz, px, f.y + 1, pz) > 0.97;
   }
 
   @override
   void update(GameSession s, double dt) {
     final k = values;
     time += dt;
-    _burns += dt;
     switch (phase) {
+      case ChargePhase.runs:
+        final dx = goX - friend.x, dz = goZ - friend.z;
+        if (dx * dx + dz * dz < 0.4 * 0.4 && _isGood(friend.x, friend.z)) {
+          _lifts(s);
+        } else if (time > 3.5) {
+          // Somebody is in the way, or the player looks elsewhere.
+          _to(ChargePhase.off);
+          wait = 1;
+          count--;
+        }
       case ChargePhase.lifts:
+        goX = friend.x;
+        goZ = friend.z;
         _carry(s, math.min(1.0, time / 0.22));
         if (time < k.lifts) return;
-        // The crowd has gone on.
-        _find();
+        // The crowd and the player have gone on.
+        if (!_find() && time < k.lifts + _holds) return;
         _to(ChargePhase.tosses);
         friend
           ..acts(1, from: k.begin)
@@ -203,7 +269,20 @@ final class Charge extends Show {
     _rises = down / k.flies + _gravity * k.flies / 2;
   }
 
-  /// Puts the block there and lets it flash, faster near the end.
+  /// The seconds of a flash, and those on the ground before the second one.
+  static const _flash = 0.16, _second = 0.55;
+
+  /// Whether it is white: once in the hands and once before the blast.
+  bool get _isWhite {
+    final since = switch (phase) {
+      ChargePhase.lifts => time - values.lifts * 0.6,
+      ChargePhase.lies => time - values.lies * _second,
+      _ => -1.0,
+    };
+    return since > 0 && since < _flash;
+  }
+
+  /// Puts the middle of the block there.
   void _put(
     GameSession s,
     double px,
@@ -213,12 +292,12 @@ final class Charge extends Show {
     double part = 1,
   }) {
     final k = values, block = _block!;
-    final whole = k.lifts + k.leaves - k.begin + k.flies + k.lies;
-    final left = whole - _burns, beat = left < 0.9 ? 0.16 : 0.36;
-    final white = _burns % beat > beat * 0.6;
+    final left = phase == ChargePhase.lies ? k.lies - time : 9.0;
+    final white = _isWhite;
     // It swells in the last moment.
     final swells = left < 0.25 ? 0.18 * (1 - left / 0.25) : 0.0;
     final size = k.size * (part + swells);
+    at.setValues(px, py, pz);
     if (phase == ChargePhase.lifts && time < 0.4 || swells > 0) {
       block.sizes(s, size);
       _white?.sizes(s, size * 1.02);
@@ -269,11 +348,12 @@ final class Charge extends Show {
     super.snapWrite(w);
     w
       ..uint(phase.index)
-      ..doubles([time, _burns, x, y, z, _fromX, _fromY, _fromZ, _rises])
+      ..doubles([time, x, y, z, _fromX, _fromY, _fromZ, _rises])
       ..ref(_block?.agent)
       ..ref(_white?.agent)
       ..boolean(_block?.shown ?? false)
-      ..boolean(_white?.shown ?? false);
+      ..boolean(_white?.shown ?? false)
+      ..doubles([_block?.size ?? 1, _white?.size ?? 1]);
   }
 
   @override
@@ -282,17 +362,19 @@ final class Charge extends Show {
     phase = ChargePhase.values[r.uint()];
     final d = r.doubles();
     time = d[0];
-    _burns = d[1];
-    x = d[2];
-    y = d[3];
-    z = d[4];
-    _fromX = d[5];
-    _fromY = d[6];
-    _fromZ = d[7];
-    _rises = d[8];
+    x = d[1];
+    y = d[2];
+    z = d[3];
+    _fromX = d[4];
+    _fromY = d[5];
+    _fromZ = d[6];
+    _rises = d[7];
     final a = r.ref<GameAgent?>(), b = r.ref<GameAgent?>();
     final on = r.boolean(), flash = r.boolean();
-    _block = a == null ? null : (ShowPart(a)..shown = on);
-    _white = b == null ? null : (ShowPart(b)..shown = flash);
+    _block = a == null ? null : (_part(a)..shown = on);
+    _white = b == null ? null : (_part(b)..shown = flash);
+    final sizes = r.doubles();
+    _block?.size = sizes[0];
+    _white?.size = sizes[1];
   }
 }

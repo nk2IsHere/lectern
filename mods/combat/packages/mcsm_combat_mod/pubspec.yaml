@@ -36,6 +36,8 @@ dev_dependencies:
   lints: ^6.1.0
   mcsm_audio:
     path: ../../../../packages/mcsm_audio
+  mcsm_look:
+    path: ../../../../packages/mcsm_look
   mcsm_ui_mod:
     path: ../../../ui/packages/mcsm_ui_mod
   test: ^1.33.0

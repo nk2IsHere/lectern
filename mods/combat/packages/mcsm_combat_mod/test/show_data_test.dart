@@ -1,11 +1,13 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart' show slicePulledSource;
 import 'package:test/test.dart';
 
 import 'horde.dart';
@@ -79,7 +81,7 @@ void main() {
   test('a friend builds a machine, which shoots into the crowd', () {
     final (g, f, m) = stage<Machine>();
     final parts = things(g, f, 'machine');
-    expect(parts, hasLength(7));
+    expect(parts, hasLength(8));
     expect(parts.any((a) => isShown(g, a)), isFalse);
     rows(f, m.friend, 8);
     m.wait = 0;
@@ -88,13 +90,14 @@ void main() {
     }
     expect(m.phase, MachinePhase.runs);
     // It is in the frame, and none of ours is before it.
-    expect(f.friends.shows.sees(m.x, m.y + 1.5, m.z), isTrue);
-    expect(f.friends.shows.toOurs(m.x, m.z, m.friend), greaterThan(2));
+    expect(f.friends.shows.seesWell(m.x, m.y + 2.5, m.z, 5, 12), isTrue);
+    expect(f.friends.shows.toOurs(m.x, m.z, m.friend), greaterThan(2.5));
+    final ground = m.friend.agent!.world.$1.y;
     final order = <int>[], seen = <MachinePhase>{}, flew = <Arrow>{};
     final puffs = things(g, f, 'puff'), smoked = <String>{};
     expect(puffs, hasLength(2));
     final smokes = symbolOfLua('Emitter - Enabled');
-    var thrown = 0, shots = 0, was = 0;
+    var thrown = 0, shots = 0, was = 0, stood = 0.0, from = 0.0;
     for (var i = 0; i < 60 * 14 && m.isOn; i++) {
       frame(g);
       seen.add(m.phase);
@@ -112,9 +115,13 @@ void main() {
         expect(math.sqrt(dx * dx + dz * dz), lessThan(0.6));
       }
       for (final a in f.hands.arrows.all) {
-        if (a.flies && identical(a.by, m.friend) && a.hop > 0) flew.add(a);
+        if (!a.flies || !identical(a.by, m.friend) || a.hop <= 0) continue;
+        if (flew.add(a) && from == 0) from = a.y - m.y;
       }
       shots = math.max(shots, flew.length);
+      if (m.phase == MachinePhase.fires) {
+        stood = m.friend.agent!.world.$1.y - ground;
+      }
       thrown = math.max(
         thrown,
         f.foes.where((o) => o.push.height > 0.1).length,
@@ -129,10 +136,16 @@ void main() {
       }
     }
     expect(seen, containsAll(MachinePhase.values.skip(2)));
-    // One part after the other: the posts, the rails, the dispensers, the lever.
-    expect(order, [2, 4, 5, 6, 7]);
+    // One part after the other: the block of the friend, the wall of two times two,
+    // the dispensers and the lever.
+    expect(order, [1, 3, 5, 6, 7, 8]);
+    // The friend stands on its block as it shoots, and on the ground again.
+    expect(stood, closeTo(1, 0.05));
+    expect(m.friend.agent!.world.$1.y - ground, closeTo(0, 0.1));
+    // The arrows come from over the heads.
+    expect(from, inInclusiveRange(2, 2.6));
     expect(shots, greaterThan(12));
-    expect(thrown, greaterThan(2));
+    expect(thrown, greaterThan(1));
     expect(f.hearts, greaterThan(5));
     expect(parts.any((a) => isShown(g, a)), isFalse);
     // One of the dispensers smokes before the end, and both at the end.
@@ -149,7 +162,7 @@ void main() {
     for (var i = 0; i < 120 && !c.isOn; i++) {
       frame(g);
     }
-    expect(c.phase, ChargePhase.lifts);
+    expect(c.phase, ChargePhase.runs);
     final block = things(g, f, 'charge').single;
     final white = things(g, f, 'flash').single;
     var flashes = 0, was = false, high = 0.0, low = 9.0;
@@ -157,12 +170,19 @@ void main() {
     for (var i = 0; i < 60 * 6 && c.isOn; i++) {
       frame(g);
       if (!c.isOn) break;
+      if (c.phase == ChargePhase.runs) continue;
+      if (c.phase == ChargePhase.lifts && c.time < 0.05) {
+        // He is well in the frame.
+        final p = c.friend;
+        expect(f.friends.shows.seesWell(p.x, f.y + 2, p.z, 3.5, 10.5), isTrue);
+      }
       // One of the two shows.
       expect(isShown(g, block) != isShown(g, white), isTrue);
       final now = isShown(g, white);
       if (now && !was) flashes++;
       was = now;
-      final p = block.world.$1;
+      // Its middle is half a metre over the origin of the mesh, and it turns.
+      final p = c.at;
       if (c.phase == ChargePhase.lifts && c.time > 0.4) {
         // Over the head, in the hands.
         expect(p.y - f.y, inInclusiveRange(2.2, 2.9));
@@ -172,10 +192,10 @@ void main() {
       high = math.max(high, p.y - f.y);
       low = math.min(low, p.y - f.y);
     }
-    expect(flashes, greaterThan(6));
+    expect(flashes, 2);
     expect(high, greaterThan(3.2));
     expect(low, closeTo(0.5, 0.1));
-    expect(f.friends.shows.toOurs(c.x, c.z, c.friend), greaterThan(3.5));
+    expect(f.friends.shows.toOurs(c.x, c.z, c.friend), greaterThan(4));
     for (var i = 0; i < 40; i++) {
       frame(g);
     }
@@ -230,6 +250,28 @@ void main() {
     }
     expect(c.phase, ChargePhase.flies);
     goesOn(h, 'flies');
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('the renderer has the mesh of each thing of the shows', () {
+    final g = inHorde(), f = fightOf(g)!, sets = slicePulledSource(hordeSlice)!;
+    final has = <String>{};
+    for (final n in sets.folders('')) {
+      if (!sets.exists('$n/cooked.json')) continue;
+      final all = jsonDecode(utf8.decode(sets.read('$n/cooked.json'))) as Map;
+      for (final m in (all['meshes'] as Map).keys) {
+        has.add('$m'.split('#').first);
+      }
+    }
+    // It draws a mesh of the first season from the cooked sets of the episode
+    // alone, and one that is in none of them is missing without a word.
+    expect(has, isNotEmpty);
+    for (final (_, mesh, _) in [
+      for (final o in f.friends.shows.all) ...o.things,
+    ]) {
+      if (!mesh.endsWith('.d3dmesh')) continue;
+      expect(has, contains(mesh.split('.').first));
+    }
     expect(errors, isEmpty);
   }, skip: noHorde);
 

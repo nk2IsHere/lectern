@@ -105,13 +105,7 @@
   reason: The push of a friend with a bow and of one without a weapon.
 - from: ep102
   files:
-    - meshes/obj_blockTNT.glb
-    - meshes/obj_leverCrafting.glb
-    - textures/obj_tntA.ktx2
     - textures/obj_dispenser.ktx2
-    - textures/obj_torchGrassOverhangA.ktx2
-    - textures/tile_cobblestoneA.ktx2
-    - textures/tile_woodPlanksSpruce.ktx2
     - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.glb
     - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.json
     - animations/skM1_jesse/skM1_action_nohrTossesTNTDownAtJesse.glb
