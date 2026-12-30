@@ -10,9 +10,9 @@ void main() {
 ''').foes['Some']!;
 
   /// Lets [f] burn for [seconds] at the distance [away].
-  void wait(Fuse f, double seconds, double away) {
+  void wait(Fuse f, double seconds, double away, {bool quiet = false}) {
     for (var i = 0; i < seconds * 60; i++) {
-      f.update(1 / 60, away);
+      f.update(1 / 60, away, quiet: quiet);
       if (f.bursts) return;
     }
   }
@@ -34,8 +34,22 @@ void main() {
     expect(f.bursts, isFalse);
     wait(f, 0.2, 1.9);
     expect((f.bursts, f.isOver), (true, true));
-    f.update(1 / 60, 1);
+    f.update(1 / 60, 1, quiet: false);
     expect((f.bursts, f.burns), (false, false));
+  });
+
+  test('nearness does not light it while a friend has a show on', () {
+    final f = Fuse(v.bomb);
+    wait(f, 1, 1.5, quiet: true);
+    expect(f.burns, isFalse);
+    wait(f, 0.1, 1.5);
+    expect(f.burns, isTrue);
+    // One that burns goes on, and a hit still lights it.
+    wait(f, 1, 1.5, quiet: true);
+    expect(f.isOver, isTrue);
+    final g = Fuse(v.bomb)..light(byHit: true);
+    wait(g, 0.5, 1.5, quiet: true);
+    expect(g.burns, isTrue);
   });
 
   test('a fuse that a hit lit burns on', () {

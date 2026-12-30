@@ -119,9 +119,10 @@
         machine:
           base: obj_blockCobblestoneA.d3dmesh
           wood: obj_blockWoodOakA.d3dmesh
-          block: obj_tntBlock.d3dmesh   # a cube with the texture `front`
+          block: obj_blockStoneA.d3dmesh   # with the texture `stone`
+          stone: obj_dispenserSide
+          face: obj_tntBlock.d3dmesh   # flat before each block, with the texture `front`
           front: obj_dispenser
-          middle: 0.5   # of that mesh over its origin
           lever: obj_leverCrafting.d3dmesh
           builds: skM1_idle_oliviaFiddlingWithMachine
           pulls: skM1_action_gabrielFlipsHighSwitch

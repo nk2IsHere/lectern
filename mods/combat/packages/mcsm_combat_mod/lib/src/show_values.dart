@@ -22,11 +22,12 @@ final class MachineValues {
   MachineValues(ValueMap v)
     : times = ShowTimes(v),
       block = v.text('block'),
-      lever = v.text('lever'),
+      stone = v.text('stone'),
+      face = v.text('face'),
       front = v.text('front'),
+      lever = v.text('lever'),
       base = v.text('base'),
       wood = v.text('wood'),
-      middle = v.number('middle', 0),
       builds = v.text('builds'),
       pulls = v.text('pulls'),
       time = v.number('time', 1.8),
@@ -57,13 +58,14 @@ final class MachineValues {
   /// The times of it.
   final ShowTimes times;
 
-  /// The meshes of the lower and the upper blocks of the wall, cubes of a metre
-  /// around their middle, those of a dispenser and of the lever, and the texture
-  /// of a dispenser.
-  final String base, wood, block, lever, front;
+  /// The meshes of the lower and the upper blocks of the wall and of a dispenser,
+  /// cubes of a metre around their middle, that of the lever, and the texture of
+  /// a dispenser's sides.
+  final String base, wood, block, lever, stone;
 
-  /// The height of the middle of a dispenser's mesh over its origin.
-  final double middle;
+  /// The mesh of a dispenser's face, a cube of a metre over its origin, and the
+  /// texture that has the face on the upper side of it.
+  final String face, front;
 
   /// The clip of the one who builds and the one of the lever.
   final String builds, pulls;

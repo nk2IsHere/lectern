@@ -19,6 +19,7 @@ import 'guests.dart';
 import 'leap.dart';
 import 'pretend.dart' show Act;
 import 'target.dart';
+import 'values_fight.dart' show Manner;
 import 'waves.dart';
 
 final _health = symbolOfLua('Health - Current');
@@ -383,7 +384,10 @@ final class Enemies {
       if (all[i].alive) alive++;
     }
     final guest = guests.update(dt, all, f.values.foes);
-    if (guest != null && _arrivals.find()) {
+    // No bomb comes while a friend has a show on.
+    final waits =
+        view.quiet && f.values.foes[guest?.kind]?.manner == Manner.blast;
+    if (guest != null && !waits && _arrivals.find()) {
       guests.came(guest);
       final at = _arrivals.at;
       tells.comes(guest.kind, at[0], at[1], at[2], health: guest.health);
