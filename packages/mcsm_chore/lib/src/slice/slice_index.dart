@@ -766,18 +766,9 @@ class SliceIndex {
   Clip? _retargetedClip(String stem, String anm) {
     final sk = skeleton(stem);
     if (sk == null) return null;
-    final dirs = _clipDirs ??= () {
-      final out = <String>[];
-      for (final e in sliceEntries(root, 'animations')) {
-        if (e.file != null) continue;
-        final n = e.rel.substring(e.rel.lastIndexOf('/') + 1);
-        if (n != '_props') out.add(n);
-      }
-      return out..sort();
-    }();
     Clip? best;
     var missing = 0;
-    for (final dir in dirs) {
+    for (final dir in _clipFolders()) {
       if (lowerName(dir) == lowerName(stem)) continue;
       final f = _find('animations/$dir', '${_stem(anm)}.glb');
       if (f == null) continue;
@@ -804,7 +795,23 @@ class SliceIndex {
     return out..settle();
   }
 
+  // alloc-cold: once per slice.
+  /// The skeletons that have clips. The session reads them in its boot frames,
+  /// as a later step must not read a folder ([readClipFolders]).
+  List<String> _clipFolders() => _clipDirs ??= () {
+    final out = <String>[];
+    for (final e in sliceEntries(root, 'animations')) {
+      if (e.file != null) continue;
+      final n = e.rel.substring(e.rel.lastIndexOf('/') + 1);
+      if (n != '_props') out.add(n);
+    }
+    return out..sort();
+  }();
+
   List<String>? _clipDirs;
+
+  /// Reads ahead what a clip that is not there asks for.
+  void readClipFolders() => _clipFolders();
 
   /// Clips made by [_retargetedClip] from a copy whose skeleton lacked some
   /// of the target's bones the animation moves: `<stem>/<anm>` → how many.
@@ -926,19 +933,13 @@ class SliceIndex {
     }
   }
 
-  /// [name] in [dir], exact or case-insensitive (Telltale names ignore case).
-  /// A miss consults the folder's listing, read once per folder (a chore or
-  /// animation folder holds thousands of files on the data drive).
-  GameFile? _find(String dir, String name) {
-    final exact = sliceGameFile(root, '$dir/$name');
-    if (exact != null) return exact;
-    final index = _dirIndex[dir] ??= {
-      for (final f in sliceFiles(root, dir)) lowerName(f.baseName): f,
-    };
-    return index[lowerName(name)];
-  }
+  /// [name] in [dir], or null. Telltale names ignore case, and so does the lookup
+  /// in each overlay. A name that is not there needs no listing of the folder,
+  /// which takes up to 0.3 s for the thousands of files of one.
+  GameFile? _find(String dir, String name) => sliceGameFile(root, '$dir/$name');
 
-  final _dirIndex = <String, Map<String, GameFile>>{};
+  /// The files of `json/chore` by lower-cased name ([choresWithPrefix]).
+  Map<String, GameFile>? _choreFiles;
 
   /// [SliceIndexMeshJoints.meshJoints] per agent entry, with the skeleton it
   /// was made for, and the meshes' bone lists by lower-cased stem.

@@ -141,7 +141,11 @@ extension GameSessionFrame on GameSession {
     runtime.luaSounds.clear();
     frame++;
     // Past the boot frames, a synchronous load is a hitch (a frame waited).
-    if (frame == 3) slice.warm = true;
+    if (frame == 3) {
+      slice
+        ..readClipFolders()
+        ..warm = true;
+    }
     clock = f32(clock + dt);
     extensions.tickStarted(this);
     final left = dt - toNextCut(dt);

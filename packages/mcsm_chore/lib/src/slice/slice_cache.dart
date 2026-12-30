@@ -256,17 +256,8 @@ extension SliceIndexCache on SliceIndex {
     List<(String, String)> keys,
   ) => () {
     final root = seed.adopt();
-    Map<String, GameFile>? listing;
     final merged = <String, Map<String, Object?>?>{};
-    GameFile? find(String file) {
-      final exact = sliceGameFile(root, 'json/prop/$file.json');
-      if (exact != null) return exact;
-      listing ??= {
-        for (final f in sliceFiles(root, 'json/prop'))
-          f.baseName.toLowerCase(): f,
-      };
-      return listing!['$file.json'.toLowerCase()];
-    }
+    GameFile? find(String file) => sliceGameFile(root, 'json/prop/$file.json');
 
     // [SliceIndex._prop]: the parents' keys, then the file's own.
     Map<String, Object?>? prop(String file, Set<String> seen) {
@@ -418,9 +409,11 @@ extension SliceIndexCache on SliceIndex {
   /// The slice's chore files (`x.chore`) whose lower-case names start with
   /// [prefix] (lower case), from the folder's listing (read once).
   List<String> choresWithPrefix(String prefix) {
-    _find('json/chore', '');
+    final all = _choreFiles ??= {
+      for (final f in sliceFiles(root, 'json/chore')) lowerName(f.baseName): f,
+    };
     return [
-      for (final MapEntry(:key, :value) in _dirIndex['json/chore']!.entries)
+      for (final MapEntry(:key, :value) in all.entries)
         if (key.startsWith(prefix) && key.endsWith('.chore.json'))
           value.baseName.replaceFirst(
             RegExp(r'\.json$', caseSensitive: false),

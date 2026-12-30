@@ -640,6 +640,28 @@ void _tests({required bool packed}) {
     expect(s.fileNamed('M_Block.d3dmesh'), 'm_block.d3dmesh');
   });
 
+  test('a name that is not there reads no listing of a folder', () {
+    slice();
+    write('json/prop/a.prop.json', {
+      'root': {'props': <Object>[], 'parents': <Object>[]},
+    });
+    final s = open()..readClipFolders();
+    final had = sliceListings;
+    for (final n in ['b', 'c']) {
+      expect(s.chore('$n.chore'), isNull);
+      expect(s.clip('skM1_olivia', '$n.anm'), isNull);
+      expect(s.propClip('$n.anm'), isNull);
+      expect(s.prop('$n.prop'), isNull);
+    }
+    // A name in another case is the same name.
+    expect(s.chore('A.Chore'), isNotNull);
+    expect(s.clip('skM1_olivia', 'WALK.anm'), isNotNull);
+    expect(s.prop('A.PROP'), isNotNull);
+    expect(sliceListings, had);
+    // A clip that another skeleton has is still found.
+    expect(s.clip('SKM1_Olivia', 'Walk.anm'), isNotNull);
+  });
+
   test('a chore named after a voice line has that line alone', () {
     slice();
     write('json/landb/x_english.landb.json', {
