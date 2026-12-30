@@ -8,20 +8,20 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
-import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'archer.dart';
 import 'armour.dart';
 import 'body.dart';
 import 'bomb.dart' show Fuse;
 import 'feet.dart';
+import 'foe_arm.dart';
 import 'gait.dart';
 import 'hat.dart';
 import 'leap.dart';
 import 'names.dart';
 import 'pretend.dart';
 import 'push.dart';
-import 'reach.dart';
+import 'shooter.dart';
 import 'target.dart';
 import 'values_fight.dart';
 
@@ -111,7 +111,7 @@ final class Foe {
   /// Whether the blow of the attack that plays got to the player, and whether it
   /// did harm.
   bool _reached = false, _landed = false;
-  final _arm = MovingEdge();
+  late final _arm = FoeArm(this);
 
   /// Set in the frame in which it begins an attack and in the one in which its
   /// arm reaches the player. The fight tells the game's scripts.
@@ -147,7 +147,10 @@ final class Foe {
 
   /// The side to which it goes around the player, and the seconds until it
   /// thinks of another.
-  double _side = 1, _think = 0;
+  double side = 1, think = 0;
+
+  /// The places from which one with a bow shoots.
+  late final shooter = values.manner == Manner.shoot ? Shooter(this) : null;
 
   /// The distance that it keeps while it waits, and its row in a crowd around
   /// the player, 0 for the first one.
@@ -161,13 +164,6 @@ final class Foe {
   /// row, to the player and to the side.
   double _pace = 1, _off = 0, _offAside = 0;
 
-  /// The place to which a shooter goes, while it goes.
-  bool _moves = false;
-  double _gx = 0, _gz = 0, _goes = 0;
-
-  /// The seconds in which a shooter does not go away from the player again.
-  double _stands = 0;
-
   // alloc-cold: once per fight
   void begin(GameSession s, FoeView view) {
     _dress(s);
@@ -175,7 +171,7 @@ final class Foe {
     pause = view.dice.between(0, 0.5);
     pretence.begin(view.dice);
     _ring = view.dice.between(values.from, values.to);
-    _side = view.dice.roll() < 0.5 ? -1 : 1;
+    side = view.dice.roll() < 0.5 ? -1 : 1;
     if (!values.rows) return;
     _pace = view.dice.between(1 - values.paces, 1 + values.paces);
     _off = view.dice.between(-0.3, 0.3);
@@ -227,7 +223,7 @@ final class Foe {
       _dress(s);
     }
     alive = lives;
-    if (striking >= 0 && values.arm.isNotEmpty) _readArm(s);
+    if (striking >= 0 && values.arm.isNotEmpty) _arm.read(s, _attack);
   }
 
   /// The way of its look.
@@ -264,7 +260,7 @@ final class Foe {
       pause <= 0 &&
       stagger <= 0 &&
       striking < 0 &&
-      (values.manner == Manner.press || away < 20 && (!_moves || _goes > 0.9));
+      (values.manner == Manner.press || away < 20 && shooter!.stands);
 
   /// Whether it can have the turn now, after the last one of its manner.
   bool mayBegin(FoeView v) {
@@ -393,8 +389,8 @@ final class Foe {
       turn = begins = false;
       striking = -1;
       _attack = null;
-      _moves = false;
-      _think = 0;
+      shooter?.moves = false;
+      think = 0;
     }
     push.start(dx, dz, stopped ? way : way * k.pushOn, 0.4, k.hop);
     return stopped;
@@ -452,7 +448,7 @@ final class Foe {
         case Manner.press:
           _press(dt, v);
         case Manner.shoot:
-          _shoot(dt, v);
+          shooter!.update(dt, v);
         case Manner.blast:
           final slow = fuse!.burns ? values.bomb.creeps : 1.0;
           if (away > 1) _follow(v, values.steps.walk * slow);
@@ -486,9 +482,9 @@ final class Foe {
       final sx = on ? (v.x - x) / away : libm.sin(_yaw);
       final sz = on ? (v.z - z) / away : libm.cos(_yaw);
       if (away > k.near && striking >= k.waits) {
-        _toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
+        toward(sx, sz, k.steps.walk * (on ? k.lunge : k.lunge * 0.7));
       }
-      if (!_reached && _reaches(v)) reaches = _reached = true;
+      if (!_reached && _arm.reaches(v)) reaches = _reached = true;
     }
     if (striking >= k.length || (_attack?.finished ?? false)) {
       _attack?.fadeOut(0.12);
@@ -496,66 +492,11 @@ final class Foe {
       striking = -1;
       final since = math.max(0.0, k.length - k.strikeEnd) / k.rate;
       _loseTurn(math.max(0.0, (_landed ? k.goesOn : k.again) - since), v);
-      _moves = false;
-      _think = 0;
+      shooter?.moves = false;
+      think = 0;
     }
     // The blow itself keeps its way.
     return striking < k.follow || striking > k.strikeEnd ? look : _yaw;
-  }
-
-  final _joint = Matrix4.zero();
-
-  /// The joints of the arm as the skeleton names them, and the hips.
-  List<String>? _joints;
-
-  // alloc-cold: once per enemy
-  List<String> _findJoints(GameSession s) {
-    final file = agent.data.skeleton;
-    final sk = file == null ? null : s.slice.skeleton(file);
-    if (sk == null) return const [];
-    _rest = sk.joints.first.rest.translation.y;
-    return armJoints(sk, values.arm);
-  }
-
-  /// The height of the hips at rest.
-  double _rest = 0;
-
-  /// Reads where the arm that strikes is.
-  void _readArm(GameSession s) {
-    final c = _attack, names = _joints ??= _findJoints(s);
-    if (c == null || names.length < 3) return;
-    final w = s.runtime.world, m = _joint.storage, a = _wrote;
-    double px = 0, py = 0, pz = 0;
-    for (var i = 0; i < 2; i++) {
-      if (w.jointLocal(agent.name, names[i + 1], into: _joint) == null) return;
-      // The agent stands upright, thus only its turn counts.
-      final sn = 2 * a[4] * a[6], cs = 1 - 2 * a[4] * a[4];
-      final size = values.size, jx = m[12] * size, jz = m[14] * size;
-      final gx = a[0] + jx * cs + jz * sn, gz = a[2] - jx * sn + jz * cs;
-      final gy = a[1] + m[13] * size;
-      if (i == 0) {
-        px = gx;
-        py = gy;
-        pz = gz;
-        continue;
-      }
-      final dx = gx - px, dy = gy - py, dz = gz - pz;
-      final d = rootOf(dx * dx + dy * dy + dz * dz);
-      final k = d < 1e-3 ? 0.0 : values.armLonger / d;
-      final ex = gx + dx * k, ey = gy + dy * k, ez = gz + dz * k;
-      _arm.move(c.time, a[0], a[2], px, py, pz, ex, ey, ez);
-    }
-  }
-
-  /// Whether the arm got to the player since the last frame. The player's body
-  /// is as wide as [playerBody].
-  bool _reaches(FoeView v) {
-    if (!_arm.begin(values.strike, values.strikeEnd)) return false;
-    final r = playerBody + values.wide;
-    while (_arm.next()) {
-      if (_arm.touches(v.x, v.y, v.z, r, 1.85)) return true;
-    }
-    return false;
   }
 
   static const playerBody = 0.3;
@@ -565,11 +506,11 @@ final class Foe {
     if (turn) {
       if (leap case final l?) {
         final there = l.runs(this, v, k.steps.walk);
-        _toward(l.vx, l.vz, 1);
-        if (there) _begin(v);
+        toward(l.vx, l.vz, 1);
+        if (there) asks(v);
         if (l.givesUp) _loseTurn(1, v);
       } else if (away <= k.begin) {
-        _begin(v);
+        asks(v);
       } else {
         _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1.0));
         if (turnTime > 6) _loseTurn(0.5, v);
@@ -606,7 +547,7 @@ final class Foe {
   }
 
   /// Asks the game's script for the attack.
-  void _begin(FoeView v) {
+  void asks(FoeView v) {
     if (_asked) {
       // The script had none, as for one without its weapon.
       _asked = false;
@@ -622,20 +563,20 @@ final class Foe {
 
   /// Goes around the player to the side or the back.
   void _flank(double dt, FoeView v) {
-    _think -= dt;
-    if (_think <= 0) {
-      _think = v.dice.between(1.6, 3.4);
+    think -= dt;
+    if (think <= 0) {
+      think = v.dice.between(1.6, 3.4);
       _ring = v.dice.between(values.from, values.to);
-      _side = _freeSide(v);
+      side = _freeSide(v);
     }
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
     final from = wrapAngle(libm.atan2(-nx, -nz) - v.look);
     // One who leaps waits where the player sees it.
-    final left = wrapAngle(_side * (leap == null ? 2.2 : 0.6) - from);
+    final left = wrapAngle(side * (leap == null ? 2.2 : 0.6) - from);
     // Around the player it goes the way that does not cross the front.
     final around = left.abs() < 0.2
         ? 0.0
-        : (left.abs() > 2.6 ? _side : left.sign);
+        : (left.abs() > 2.6 ? side : left.sign);
     final near = clampDouble((away - _ring) / 0.8, -1, 1);
     final speed = values.steps.walk * 0.85;
     _wx = (nx * near - nz * around) * speed;
@@ -664,100 +605,20 @@ final class Foe {
     return left > 0 ? -1 : 1;
   }
 
-  void _shoot(double dt, FoeView v) {
-    _goes += dt;
-    _stands -= dt;
-    if (turn) {
-      _moves = false;
-      if (turnTime > 0.1) _begin(v);
-      return;
-    }
-    final k = values;
-    if (_moves) {
-      final gx = _gx - x, gz = _gz - z, d = rootOf(gx * gx + gz * gz);
-      if (d < 0.4 || _goes > 2.5 || away < k.flee * 0.6 && _goes > 0.7) {
-        _moves = false;
-        _think = v.dice.between(0.2, 0.8);
-      } else {
-        final fast = away < k.flee + 1.5 ? 1.25 : 1.0;
-        _toward(gx / d, gz / d, k.steps.walk * fast);
-        return;
-      }
-    }
-    _think -= dt;
-    final far = away > k.to + 1;
-    if (away < k.flee && _stands <= 0) {
-      // It goes away once, and then it stands for some time.
-      _stands = 2.5 + 2;
-      _choose(v);
-      return;
-    }
-    if (_think <= 0 && away >= k.flee || far) {
-      _choose(v);
-      return;
-    }
-    // Small steps to the side while it waits.
-    pretence.update(dt, v.dice);
-    final d = math.max(away, 0.1);
-    _wx = -(v.z - z) / d * _side * k.steps.walk * 0.5;
-    _wz = (v.x - x) / d * _side * k.steps.walk * 0.5;
-  }
-
-  /// Chooses the next place, the best of a few around the player.
-  void _choose(FoeView v) {
-    final from = libm.atan2(x - v.x, z - v.z), k = values;
-    var best = double.infinity;
-    for (var i = 0; i < 9; i++) {
-      final a = from + v.dice.between(-1.2, 1.2);
-      final r = v.dice.between(k.from, k.to);
-      final off = v.ground.nearest(
-        v.x + libm.sin(a) * r,
-        y,
-        v.z + libm.cos(a) * r,
-        v.at,
-      );
-      if (!off.isFinite) continue;
-      final px = v.at[0], pz = v.at[2];
-      final ux = px - v.x, uz = pz - v.z, far = _way(px - x, pz - z);
-      // A place off the edge, too near to the player or beside another enemy.
-      var bad = off + math.max(0.0, k.from - _way(ux, uz)) * 2;
-      bad += (far - 3.5).abs() * 0.3;
-      if (v.crowd.clear(px, pz, 1.4)) bad += 2;
-      final bearing = libm.atan2(ux, uz);
-      for (var n = 0; n < v.foes.length; n++) {
-        final o = v.foes[n];
-        if (identical(o, this) || !o.alive) continue;
-        final ox = o._moves ? o._gx : o.x, oz = o._moves ? o._gz : o.z;
-        bad += math.max(0.0, 3 - _way(px - ox, pz - oz)) * 1.5;
-        if (o.values.manner != Manner.shoot) continue;
-        // Two of them shoot from two sides.
-        final apart = wrapAngle(libm.atan2(ox - v.x, oz - v.z) - bearing).abs();
-        bad += math.max(0.0, 1.1 - apart) * 2.5;
-      }
-      if (bad >= best) continue;
-      best = bad;
-      _gx = px;
-      _gz = pz;
-    }
-    _moves = best.isFinite;
-    _goes = 0;
-    _think = v.dice.between(0.6, 1.4);
-    if (v.dice.roll() < 0.5) _side = -_side;
-  }
-
   static double _way(double x, double z) => rootOf(x * x + z * z);
 
   /// Goes the way of the ground to the player.
   void _follow(FoeView v, double speed) {
     v.ground.way(x, y, z, v.at);
     _climbs = v.at[2] > 0;
-    _toward(v.at[0], v.at[1], speed);
+    toward(v.at[0], v.at[1], speed);
   }
 
   /// Whether a block to jump on is ahead.
   bool _climbs = false;
 
-  void _toward(double dx, double dz, double speed) {
+  /// Wants to go along [dx], [dz] in this frame.
+  void toward(double dx, double dz, double speed) {
     _wx = dx * speed;
     _wz = dz * speed;
   }
@@ -765,7 +626,7 @@ final class Foe {
   /// Leaves the others and the player some room.
   void _keepApart(FoeView v) {
     if (v.lane.clears(this, v)) {
-      return _toward(v.lane.x, v.lane.z, values.steps.walk);
+      return toward(v.lane.x, v.lane.z, values.steps.walk);
     }
     for (var i = 0; i < v.foes.length; i++) {
       final o = v.foes[i];
@@ -812,7 +673,7 @@ final class Foe {
     feet.move(v.ground, v.crowd.x - x, v.crowd.z - z, dt);
     if (!feet.free) {
       // The edge of the ground turns the way around the player.
-      if (!_moves) _side = -_side;
+      if (!(shooter?.moves ?? false)) side = -side;
       if (_climbs && !push.on) feet.jump(1.15);
     }
     vx = (x - fromX - px) / dt;
@@ -849,9 +710,6 @@ final class Foe {
       ..worldInto(_wrote, 0);
   }
 
-  /// The height of the hips over the rest in the last frame.
-  double _rise = 0;
-
   /// Goes on with a dying enemy. The push of the last hit ends, and it flies
   /// half as high as in the game's clip and not over the values' limit.
   void fall(double dt, FoeView v, GameSession s) {
@@ -863,19 +721,9 @@ final class Foe {
     vx = vz = 0;
     _move(dt, v);
     var low = 0.0;
-    final names = _joints ??= _findJoints(s);
-    if (names.isNotEmpty) {
-      final w = s.runtime.world;
-      if (w.jointLocal(agent.name, names.first, into: _joint) != null) {
-        // The pose of this frame comes later and goes on from the last one.
-        final now = (_joint.storage[13] - _rest) * values.size;
-        final next = 2 * now - _rise;
-        _rise = now;
-        final up = math.max(0.0, next), over = up + push.height;
-        if (!_blown) {
-          low = math.max(_flies ? 0 : up / 2, over - values.highest);
-        }
-      }
+    if (_arm.lift(s) case final up when up >= 0 && !_blown) {
+      final over = up + push.height;
+      low = math.max(_flies ? 0 : up / 2, over - values.highest);
     }
     if (_blown) {
       final to = wrapAngle(_blownFrom - _yaw), most = 14 * dt;
@@ -900,14 +748,13 @@ final class Foe {
       ..boolean(added)
       ..doubles([vx, vz, away, noHarm, stagger, sinceStop, health, held])
       ..doubles([turnTime, waited, pause, _unseen, striking, _flinches, dying])
-      ..doubles([_side, _think, _ring, _gx, _gz, _goes, _yaw, _stands])
+      ..doubles([side, think, _ring, _yaw])
       ..uint(row)
-      ..doubles([aside, _pace, _off, _offAside, _rise, opened, _windRate])
+      ..doubles([aside, _pace, _off, _offAside, opened, _windRate])
       ..boolean(_blown)
       ..doubles([..._wrote, _blownFrom])
       ..boolean(alive)
       ..boolean(turn)
-      ..boolean(_moves)
       ..boolean(_reached)
       ..boolean(_landed)
       ..boolean(_flies)
@@ -918,6 +765,7 @@ final class Foe {
     push.snapWrite(w);
     _arm.snapWrite(w);
     pretence.snapWrite(w);
+    shooter?.snapWrite(w);
     fuse?.snapWrite(w);
     armour?.snapWrite(w);
     archer?.snapWrite(w);
@@ -951,30 +799,24 @@ final class Foe {
     striking = b[4];
     _flinches = b[5];
     dying = b[6];
-    _side = c[0];
-    _think = c[1];
+    side = c[0];
+    think = c[1];
     _ring = c[2];
-    _gx = c[3];
-    _gz = c[4];
-    _goes = c[5];
-    _yaw = c[6];
-    _stands = c[7];
+    _yaw = c[3];
     row = r.uint();
     final own = r.doubles();
     aside = own[0];
     _pace = own[1];
     _off = own[2];
     _offAside = own[3];
-    _rise = own[4];
-    opened = own[5];
-    _windRate = own[6];
+    opened = own[4];
+    _windRate = own[5];
     _blown = r.boolean();
     final to = r.doubles();
     _wrote.setRange(0, 7, to);
     _blownFrom = to[7];
     alive = r.boolean();
     turn = r.boolean();
-    _moves = r.boolean();
     _reached = r.boolean();
     _landed = r.boolean();
     _flies = r.boolean();
@@ -985,6 +827,7 @@ final class Foe {
     push.snapRead(r);
     _arm.snapRead(r);
     pretence.snapRead(r);
+    shooter?.snapRead(r);
     fuse?.snapRead(r);
     armour?.snapRead(r);
     archer?.snapRead(r);
