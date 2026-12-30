@@ -78,7 +78,7 @@ class ToolFieldView extends StatelessWidget {
       ),
     ),
     final ToolChips f => Padding(
-      padding: EdgeInsets.only(bottom: f.groups ? 6 : 10),
+      padding: EdgeInsets.only(bottom: f.groups ? 6 : 8),
       child: Wrap(
         spacing: f.groups ? 0 : 6,
         runSpacing: f.groups ? 0 : 6,
@@ -94,7 +94,7 @@ class ToolFieldView extends StatelessWidget {
       ),
     ),
     final ToolSegments f => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(top: 2, bottom: 10),
       child: SegmentedButton<int>(
         showSelectedIcon: false,
         // A style of its own takes the place of the theme's font.

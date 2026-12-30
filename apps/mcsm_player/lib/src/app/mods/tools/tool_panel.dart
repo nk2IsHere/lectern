@@ -63,7 +63,7 @@ class _ToolPanelViewState extends State<ToolPanelView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _header(panel),
+            _header(panel, panel?.buttons ?? const []),
             JumpRow(_host.jumps),
             if (panel == null)
               const Padding(
@@ -103,7 +103,10 @@ class _ToolPanelViewState extends State<ToolPanelView> {
     icon: Icon(icon),
   );
 
-  Widget _header(ToolPanel? panel) => Padding(
+  Widget _titleButton(ToolButton b) =>
+      _icon(_icons[b.icon] ?? Icons.build, b.label, b.onPressed, lit: b.lit);
+
+  Widget _header(ToolPanel? panel, List<ToolButton> buttons) => Padding(
     padding: const EdgeInsets.fromLTRB(10, 6, 4, 4),
     child: Row(
       children: [
@@ -120,13 +123,8 @@ class _ToolPanelViewState extends State<ToolPanelView> {
             ],
           ),
         ),
-        for (final b in panel?.buttons ?? const <ToolButton>[])
-          _icon(
-            _icons[b.icon] ?? Icons.build,
-            b.label,
-            b.onPressed,
-            lit: b.lit,
-          ),
+        // The mod's first button, the one that holds the game, then the rest.
+        for (final b in buttons.take(1)) _titleButton(b),
         ValueListenableBuilder(
           valueListenable: _host.held,
           builder: (_, held, _) => _icon(
@@ -135,6 +133,7 @@ class _ToolPanelViewState extends State<ToolPanelView> {
             () => _host.hold(!held),
           ),
         ),
+        for (final b in buttons.skip(1)) _titleButton(b),
         _icon(Icons.close, 'Close', _host.close),
       ],
     ),
@@ -165,8 +164,11 @@ class _ToolPanelViewState extends State<ToolPanelView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _field(first),
-            for (; i < fields.length && fields[i] is! ToolHeading; i++)
+            for (; i < fields.length && fields[i] is! ToolHeading; i++) ...[
+              if (fields[i].inset && !fields[i - 1].inset)
+                const SizedBox(height: 4),
               _field(fields[i]),
+            ],
           ],
         ),
       );
