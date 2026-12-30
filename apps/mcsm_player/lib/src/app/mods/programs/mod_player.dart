@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter/widgets.dart' show Widget;
 import 'package:lectern_mod/host.dart';
+import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_render/prismarine_render.dart' show PresentProgram;
@@ -173,11 +174,18 @@ final class ModPlayer extends UiSettingsExtension
   double get peak => _host.lastPass?.peak ?? 1;
 
   @override
-  Map<String, String> renderPrefs(Map<String, String> prefs) =>
-      switch (_host.lastPass) {
-        null => prefs,
-        final pass => {...prefs, ...pass.look},
-      };
+  Map<String, String> renderPrefs(Map<String, String> prefs) {
+    final all = switch (_host.lastPass) {
+      null => prefs,
+      final pass => {...prefs, ...pass.look},
+    };
+    _extended = RenderPrefs.fromPrefs(all).extendedRange;
+    return all;
+  }
+
+  /// Whether the frames keep the range above white. Season Two's hold linear
+  /// light then and display values otherwise.
+  bool _extended = false;
 
   @override
   FrameOutputRenderer open({required bool displayValues}) =>
@@ -206,7 +214,7 @@ final class _LastPass extends FrameOutputRenderer {
       ..start();
     final size = host.drawFrame(
       _renderer,
-      displayValues: displayValues,
+      displayValues: displayValues || !_mod._extended,
       brightness: brightness,
       seconds: seconds,
     );

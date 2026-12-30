@@ -1,0 +1,7 @@
+title: Colour Strength
+author: Lectern
+version: "1.0"
+description: A slider for the strength of the game's colours, from black and white to very bright.
+api: 1
+dependencies: [s1, s2]
+program: {api: 1, dart: 3.13.5}
