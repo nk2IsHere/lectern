@@ -189,6 +189,12 @@ final class ProgramLookPasses extends FrameLookPasses {
     look.log == null ? _lines.add(line) : look.log!(line);
   }
 
+  // alloc-cold: a mistake of the mod
+  void _tell(LookInputs f) {
+    _lines.forEach(f.warn);
+    _lines.clear();
+  }
+
   // The calls.
 
   /// Runs the call [number]. False when the mod did not finish it.
@@ -206,10 +212,7 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   /// Runs a call of a frame with the facts of [f] and carries out its orders.
   void _frameCall(int number, LookInputs f, {RenderPassPlan? into}) {
-    if (_lines.isNotEmpty) {
-      _lines.forEach(f.warn);
-      _lines.clear();
-    }
+    if (_lines.isNotEmpty) _tell(f);
     if (_over) return;
     _inputs = f;
     _facts(f);
