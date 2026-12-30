@@ -6,6 +6,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_programs/compile.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
+import '../mods/program_notices.dart';
+
 /// `mods build <folder>`: makes the files of a compiled mod from its Dart
 /// code and its shaders.
 class ModsBuildCommand extends Command<int> {
@@ -42,8 +44,9 @@ class ModsBuildCommand extends Command<int> {
   final name = 'build';
   @override
   final description =
-      'Build a compiled mod: program.dill from program/lib/main.dart and '
-      'shaders/ from program/shaders/. Lectern compiles program.dill for the '
+      'Build a compiled mod: program.dill from program/lib/main.dart, '
+      'shaders/ from program/shaders/ and $programNoticesFile with the '
+      'licences of the code in it. Lectern compiles program.dill for the '
       'computer that it runs on.';
   @override
   String get invocation => 'mcsm mods build <folder>';
@@ -61,6 +64,10 @@ class ModsBuildCommand extends Command<int> {
         to,
         tools,
         dartSdk: argResults!.option('dart'),
+        without: (package) => out.writeln(
+          'warning: The package $package has no licence file. Ask its author '
+          'before you share the mod.',
+        ),
       );
       out.writeln('${kernel.path}: ${kernel.lengthSync()} bytes');
       final shaders = await buildModShaders(mod, to, tools);
@@ -178,12 +185,15 @@ final class ModTools {
   final File genSnapshot, impellerc;
 }
 
-/// Builds `program.dill` in [to] from the program of the mod in [mod].
+/// Builds `program.dill` in [to] from the program of the mod in [mod], and the
+/// file with the licences of the code in it. [without] gets each package that
+/// has no licence file.
 Future<File> buildModProgram(
   String mod,
   String to,
   ModTools tools, {
   String? dartSdk,
+  void Function(String package)? without,
 }) async {
   final source = File('$mod/program/lib/main.dart');
   if (!source.existsSync()) {
@@ -203,13 +213,21 @@ Future<File> buildModProgram(
     );
   }
   final kernel = File('$to/program.dill');
+  final packages = await _packages('$mod/program', sdk);
   await buildProgramKernel(
     source: source,
     kernel: kernel,
     dartSdk: sdk,
     platform: tools.platform,
-    packages: await _packages('$mod/program', sdk),
+    packages: packages,
   );
+  writeProgramNotices(
+    kernel,
+    packages: packages,
+    own: '$mod/program',
+    dartSdk: sdk,
+    to: to,
+  ).forEach(without ?? (_) {});
   return kernel;
 }
 

@@ -786,6 +786,7 @@ never does this for a mod without My Own Work.
 | `program/shaders/` | The shaders, in folders of your own. Start their names with the id of the mod |
 | `program.dill` | The built program |
 | `shaders/` | The built shaders |
+| `THIRD_PARTY_NOTICES.txt` | The licences of the code of others in `program.dill`, written by the build |
 | `LICENSE` | The licence of your mod, if you add one |
 
 A mod that is a program can have all other files of this guide too, such as `init.lua` and `screens/`.
@@ -841,6 +842,15 @@ false for a frame with linear light, which the shader has to encode. Season Two 
 `lectern_mod` is under the MIT licence and Lectern under the GPL 3. A mod that uses only `lectern_mod` does not fall
 under the GPL, thus you choose the licence of your mod. The example is under the MIT licence for everybody to start
 from.
+
+`program.dill` holds code of others: `lectern_mod`, parts of prismarine, the core libraries of Dart and Flutter and each
+package that you use. Their licences allow that when their texts come with the mod. `mcsm mods build` looks up which
+packages are in the program and writes their licences into `THIRD_PARTY_NOTICES.txt`. Share the mod with this file. You
+have to add nothing to it for the packages of Dart. Three things are yours:
+
+- The build warns about a package without a licence file. Ask its author before you share the mod.
+- Read the licences of the packages that you add. One under the GPL puts the whole mod under it.
+- Code that you copied into your own source is not in the list. Add its licence to your `LICENSE`.
 
 ## Limits
 
