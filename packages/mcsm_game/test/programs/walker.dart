@@ -116,6 +116,15 @@ final class Walker extends Game {
         all?.nearestFlat(a.x + 1000, a.y, a.z, _at),
       ];
     },
+    // The nearest place on the walk boxes under an agent, before and after a
+    // function of the scripts.
+    'Blocks': (v) {
+      final a = v.agent(0)!..read(), all = walkPlaces(a)!;
+      final before = all.nearestFlat(a.x, a.y, a.z, _at);
+      v.function(1)!.call();
+      final after = all.nearestFlat(a.x, a.y, a.z, _at);
+      return [before, after, _at[0], _at[1], _at[2]];
+    },
     'Values': (v) {
       final a = v.agent(0)!;
       a

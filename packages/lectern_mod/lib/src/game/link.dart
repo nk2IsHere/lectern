@@ -19,6 +19,7 @@ final class GameLink {
   late final Block _turns = _blocks[turnsBlock];
   late final Block _poses = _blocks[posesBlock];
   late final Block _bones = _blocks[bonesBlock];
+  late final Block _walks = _blocks[walksBlock];
   late final WireWriter _give = WireWriter(_blocks[toHostBlock]);
   late final WireReader _take = WireReader(_blocks[toModBlock]);
 
@@ -49,6 +50,25 @@ final class GameLink {
     for (final block in _blocks) {
       block.refresh();
     }
+    _allWalks.forEach(_showUsable); // alloc: a block moved
+  }
+
+  /// The walk boxes that the mod asked for, by the first of their bytes.
+  final _allWalks = <int, WalkTriangles>{}; // alloc: once per part
+
+  // alloc-cold: a block moved
+  void _showUsable(int at, WalkTriangles all) => all.usable =
+      Uint8List.sublistView(_walks.bytes, at, at + all.usable.length);
+
+  // alloc-cold: once per fight
+  WalkTriangles _readWalks() {
+    final at = _take.integer(), corners = _take.numbers();
+    final normals = _take.numbers();
+    return _allWalks[at] ??= WalkTriangles(
+      corners,
+      normals,
+      Uint8List.sublistView(_walks.bytes, at, at + normals.length ~/ 3),
+    );
   }
 
   /// Sends the request [which] with the values in [_give]. The answer is then

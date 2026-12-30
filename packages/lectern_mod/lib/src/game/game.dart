@@ -126,6 +126,11 @@ abstract class Game extends ProgramPart {
     return _link._request(GameRequest.agent) == 0 ? null : _link._readAgent();
   }
 
+  // alloc-cold: the first use of an agent
+  /// The agent [id] with its [name], for a mod in Lectern's own isolate that
+  /// also has the game's objects.
+  Agent agentOf(int id, String name) => _link._agent(id, name);
+
   // alloc-cold: once per fight
   /// The agents in the scene of [like].
   List<SceneAgent> agentsBeside(Agent like) {
@@ -290,14 +295,15 @@ abstract class Game extends ProgramPart {
   }
 
   // alloc-cold: once per fight
-  /// The walk boxes of the scene of [agent] as they are now, or null.
+  /// The walk boxes of the scene of [agent], or null. Whether a triangle is
+  /// usable is a fact like those of the watched agents. Ask for them again in
+  /// [restore].
   WalkTriangles? walkPlaces(Agent agent) {
     _link._give
       ..begin()
       ..integer(agent.id);
     if (_link._request(GameRequest.walkPlaces) == 0) return null;
-    final take = _link._take;
-    return WalkTriangles(take.numbers(), take.numbers(), take.bytes());
+    return _link._readWalks();
   }
 
   // alloc-cold: once per fight

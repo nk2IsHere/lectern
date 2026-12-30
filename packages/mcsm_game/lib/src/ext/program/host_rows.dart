@@ -7,6 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../../lua/objects.dart' show symbolOfLua;
 import '../../scenes/scenes.dart';
 import '../../session/session.dart';
+import '../../walk/walk_boxes.dart';
 import 'agent_looks.dart';
 import 'host_memory.dart';
 
@@ -36,6 +37,11 @@ final class HostRows {
   final turns = <int, chore.JointTurn>{};
   final poses = <int, chore.JointPose>{};
   int _posesEnd = 0;
+
+  /// The walk boxes that the mod asked for, and the first byte of each.
+  final _walks = <WalkBoxes>[];
+  final _walksAt = <int>[];
+  int _walksEnd = 0;
 
   /// Rows whose controller was over at the last look, and those of the clips,
   /// turns and poses that the mod put on a body.
@@ -144,9 +150,28 @@ final class HostRows {
     return at;
   }
 
+  // alloc-cold: once per fight
+  /// Returns the byte at which the triangles of [boxes] begin.
+  int walksAt(WalkBoxes boxes) {
+    var i = _walks.indexWhere((b) => identical(b, boxes));
+    if (i < 0) {
+      i = _walks.length;
+      _walks.add(boxes);
+      _walksAt.add(_walksEnd);
+      _walksEnd += boxes.triCount;
+      memory.walks.reserve(_walksEnd);
+    }
+    _readWalks(i);
+    return _walksAt[i];
+  }
+
+  void _readWalks(int i) =>
+      memory.walks.bytes.setAll(_walksAt[i], _walks[i].triangles.usable);
+
   // The facts.
 
-  /// Fills the rows of the watched agents and values and of what plays.
+  /// Fills the rows of the watched agents and values, of what plays and of the
+  /// walk boxes.
   void readAll() {
     for (var i = 0; i < watched.length; i++) {
       readAgent(watched[i]);
@@ -157,6 +182,9 @@ final class HostRows {
     for (var i = 0; i < playing.length; i++) {
       // The values of a layer are the mod's own.
       if (playing[i] != null && !_isLayer[i]) readPlaying(i);
+    }
+    for (var i = 0; i < _walks.length; i++) {
+      _readWalks(i);
     }
   }
 

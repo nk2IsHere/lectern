@@ -319,12 +319,13 @@ final class HostRequests {
 
   // alloc-cold: once per fight
   int _walkPlaces(int id) {
-    final all = session.walkBoxesOf(rows.agents[id])?.triangles;
-    if (all == null) return 0;
+    final boxes = session.walkBoxesOf(rows.agents[id]);
+    if (boxes == null) return 0;
+    final at = rows.walksAt(boxes), all = boxes.triangles;
     rows.memory.give
+      ..integer(at)
       ..numbers(all.corners)
-      ..numbers(all.normals)
-      ..bytes(all.usable);
+      ..numbers(all.normals);
     return 1;
   }
 

@@ -171,6 +171,27 @@ return Walker.Begin("Jesse")''';
       expect(int.parse(places), greaterThan(100));
     });
 
+    test('a script blocks walk boxes in the middle of a call', () {
+      final jesse = g.scenes.findAgent('Jesse')!, at = jesse.world.$1;
+      final boxes = g.walkBoxesOf(jesse)!, out = Float64List(3);
+      final had = boxes.nearestFlat(at.x, at.y, at.z, out);
+      // All triangles but the last one.
+      final [before, after, x, y, z] = [
+        for (final v in lua(
+          g,
+          'return Walker.Blocks("Jesse", function() '
+          'for i = 0, ${boxes.triCount - 2} do '
+          'WalkBoxesDisableTri("${boxes.name}", i) end end)',
+        ))
+          double.parse(v),
+      ];
+      expect(before, closeTo(had, 1e-6));
+      expect(after, greaterThan(before + 0.1));
+      expect(after, closeTo(boxes.nearestFlat(at.x, at.y, at.z, out), 1e-6));
+      expect([x, y, z], [for (final v in out) closeTo(v, 1e-6)]);
+      expect(log.where((l) => l.contains('Error')), isEmpty);
+    });
+
     test('a chore plays on the upper body, and its row goes with it', () {
       final [chore, length] = lua(
         g,
