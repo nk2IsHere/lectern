@@ -24,15 +24,15 @@ class ModsBuildCommand extends Command<int> {
       ..addOption(
         'library',
         help:
-            'Also compile the program for this computer into this folder, '
-            'as the build of a release does.',
+            'Also compile the program for this computer into programs/ of '
+            'this folder, as the build of a release does.',
       )
       ..addMultiOption(
         'compiler',
         help:
-            'The gen_snapshot files to compile with for --library, such as '
-            'one for each CPU of a macOS app (default: the one for this '
-            'computer).',
+            'A CPU with its gen_snapshot to compile with for --library, such '
+            'as arm64=<file>, one for each CPU of a macOS app (default: the '
+            'one for this computer).',
       );
   }
 
@@ -66,14 +66,10 @@ class ModsBuildCommand extends Command<int> {
       final shaders = await buildModShaders(mod, to, tools);
       if (shaders > 0) out.writeln('$to/shaders: $shaders programs');
       if (argResults!.option('library') case final folder?) {
-        final compilers = argResults!.multiOption('compiler');
-        for (final path
-            in compilers.isEmpty ? [tools.genSnapshot.path] : compilers) {
-          final library = await ProgramCompiler(
-            genSnapshot: File(path),
-            cache: Directory(folder),
-            forThisComputer: compilers.isEmpty,
-          ).compile(kernel);
+        for (final MapEntry(key: cpu, value: compiler) in _compilersOf(
+          tools,
+        ).entries) {
+          final library = await shipProgram(kernel, folder, cpu, compiler);
           out.writeln('${library.path}: ${library.lengthSync()} bytes');
         }
       }
@@ -82,6 +78,76 @@ class ModsBuildCommand extends Command<int> {
       out.writeln('error: $e');
       return 1;
     }
+  }
+
+  /// The compilers of `--compiler` by their CPU.
+  Map<String, File> _compilersOf(ModTools tools) {
+    final given = argResults!.multiOption('compiler');
+    if (given.isEmpty) return {EngineTools.cpu: tools.genSnapshot};
+    final out = <String, File>{};
+    for (final g in given) {
+      final at = g.indexOf('=');
+      if (at < 1) usageException('--compiler wants <cpu>=<file>, not $g.');
+      out[g.substring(0, at)] = File(g.substring(at + 1));
+    }
+    return out;
+  }
+}
+
+/// Compiles [kernel] with [compiler] to its place in the resources [root] of a
+/// release ([ShippedPrograms.of]).
+Future<File> shipProgram(
+  File kernel,
+  String root,
+  String cpu,
+  File compiler,
+) async {
+  final work = Directory.systemTemp.createTempSync('mods_build');
+  try {
+    final made = await ProgramCompiler(
+      genSnapshot: compiler,
+      cache: work,
+      forThisComputer: cpu == EngineTools.cpu,
+    ).compile(kernel);
+    final to = ShippedPrograms.of(root, kernel, cpu: cpu);
+    to.parent.createSync(recursive: true);
+    // macOS ends a process that loads a library written over an older one.
+    if (to.existsSync()) to.deleteSync();
+    return made.copySync(to.path);
+  } finally {
+    work.deleteSync(recursive: true);
+  }
+}
+
+/// `mods shipped`: checks the libraries of the release that holds this tool.
+class ModsShippedCommand extends Command<int> {
+  ModsShippedCommand(this.out);
+
+  final StringSink out;
+
+  @override
+  final name = 'shipped';
+  @override
+  final description =
+      'Check that this release has a library for each of its compiled mods and '
+      'each of its CPUs, made by a compiler of the same version.';
+
+  @override
+  int run() {
+    final release = McsmRelease.current;
+    if (release == null) {
+      out.writeln('error: This mcsm is in no release.');
+      return 1;
+    }
+    final problems = ShippedPrograms.problems(
+      release.resources,
+      EngineTools.at('${release.tools}/bin'),
+    );
+    for (final p in problems) {
+      out.writeln('error: $p');
+    }
+    if (problems.isEmpty) out.writeln('mods shipped: ok');
+    return problems.isEmpty ? 0 : 1;
   }
 }
 

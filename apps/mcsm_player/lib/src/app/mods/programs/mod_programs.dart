@@ -133,16 +133,18 @@ abstract final class ModPrograms {
   /// The library of [kernel], from the release, from the data folder or
   /// compiled into it now.
   static Future<File> _library(File kernel) async {
+    if (mcsmRoot() case final root?) {
+      final shipped = ShippedPrograms.of(root, kernel);
+      if (shipped.existsSync()) return shipped;
+    }
     final compiler = EngineTools.find()?.genSnapshot;
     if (compiler == null) {
       throw ProgramException('Lectern has no compiler for it.');
     }
-    ProgramCompiler into(String folder) =>
-        ProgramCompiler(genSnapshot: compiler, cache: Directory(folder));
-    if (mcsmRoot() case final root?) {
-      if (await into('$root/programs').cached(kernel) case final f?) return f;
-    }
-    return into(mcsmPath('programs')).compile(kernel);
+    return ProgramCompiler(
+      genSnapshot: compiler,
+      cache: Directory(mcsmPath(ShippedPrograms.folder)),
+    ).compile(kernel);
   }
 
   static ModFiles _files(String id, String folder) => ModFiles(

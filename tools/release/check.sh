@@ -170,9 +170,14 @@ programs_held() {
     d=${m%/program/lib/main.dart}
     [[ -s $(dirname "$info")/mods/$(basename "$d")/program.dill ]] || { echo "info: $(basename "$d") has no program.dill"; return 1; }
   done
-  compgen -G "$(dirname "$info")/programs/*" >/dev/null || { echo "info: no library in programs/"; return 1; }
 }
 check "the resources hold the mods' programs" 'programs_held'
+shipped_held() {
+  local out
+  out=$(cd "$work/run" && "${clean[@]}" "$tool" mods shipped 2>&1)
+  grep -q '^mods shipped: ok' <<< "$out" || { tail -5 <<< "$out"; return 1; }
+}
+check "each compiled mod has its library for each CPU" 'shipped_held'
 
 if ((player)); then
   log=$work/player.log
@@ -200,6 +205,15 @@ if ((player)); then
   check "the player found its release $version" 'grep -q "release $version " "$log"'
   check "the player read the base declarations" 'grep -q "declarations: seasons s1, s2" "$log"'
   check "the player showed the main menu with the setup" 'grep -q "main menu: shown" "$log"'
+  # The player's own folder gets a library only when a mod lacks one.
+  own_programs() {
+    local m
+    for m in "$repo"/mods/*/program/lib/main.dart; do
+      grep -q "mod $(basename "${m%/program/lib/main.dart}"): started" "$log" || { echo "info: $m did not start"; return 1; }
+    done
+    ! compgen -G "$work/data/programs/*" || return 1
+  }
+  check "the player started the mods' programs and compiled none" 'own_programs'
   grep -h -m4 "release \|renderer: \|main menu\|error" "$log" "$work/player.out" 2>/dev/null | cut -c1-200 | sed 's/^/info: /'
   [[ -s $log ]] || tail -20 "$work/player.out" | sed 's/^/info: /'
 fi

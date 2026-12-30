@@ -113,8 +113,9 @@ the version in `Info.plist`, the exe's version resource or the AppImage's deskto
 checkout's version, commit and engine, the bundled `mcsm` and impellerc started with only the system's folders on
 `PATH`, the base game's declarations in the resources as the checkout has them and read by the bundled `mcsm` (`mcsm
 game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`,
-twice, the second time from its cache of compiled entries) and, with `--player`, the player's start over an empty
-data folder with its line of the declarations, up to the setup's main menu. A player or a tool that does not read the
+twice, the second time from its cache of compiled entries), the libraries of the compiled mods (`mcsm mods shipped`)
+and, with `--player`, the player's start over an empty data folder with its line of the declarations and the start of
+the compiled mods without a compile, up to the setup's main menu. A player or a tool that does not read the
 declarations stops at its start.
 
 #### Making a release
@@ -974,7 +975,10 @@ and switches the window's (`range`, `changed`, `setRange`; [engine](engine.md)).
 A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). `mods/hdr` is the
 first one. Its Dart is in `program/`, a package on `packages/lectern_mod`, the interface that a mod's author uses.
 `mcsm mods build <folder>` makes `program.dill` and `shaders/` from it. They are not in git. `prismarine cook` makes them
-for a checkout and the release scripts for a release, which also holds the library that the program compiles to.
+for a checkout and the release scripts for a release, which also holds the library that the program compiles to, one
+for each CPU (`ShippedPrograms`). Its name has the hash of `program.dill` and the CPU. It has no part of the compiler,
+whose file changes when the app is signed. `mcsm mods shipped` checks that the compilers in the release have the version
+that made the libraries. The release scripts end with an error when it fails.
 
 `ModPrograms.start` (`lib/src/app/mods/programs/`) starts the program before the first frame's shaders load. It takes a
 mod only from Lectern's own `mods/` and never from the player's folder. It compiles a program without a library into

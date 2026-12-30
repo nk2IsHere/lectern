@@ -101,8 +101,8 @@ EOF
 # each CPU.
 for m in mods/*/program/lib/main.dart; do
   d=${m%/program/lib/main.dart}
-  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $d --to=$res/$d --library=$res/programs \
-    --compiler=$tools/bin/gen_snapshot_arm64 --compiler=$tools/bin/gen_snapshot_x64
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $d --to=$res/$d --library=$res \
+    --compiler=arm64=$tools/bin/gen_snapshot_arm64 --compiler=x64=$tools/bin/gen_snapshot_x64
 done
 
 # The app with its tools and resources, signed again as a whole.
@@ -113,6 +113,8 @@ ditto $tools $stage/$name.app/Contents/Helpers
 ditto $res $stage/$name.app/Contents/Resources
 codesign --force --deep -s - $stage/$name.app
 codesign --verify --deep --strict $stage/$name.app
+# The mods' libraries fit the compilers as the signature left them.
+$stage/$name.app/Contents/Helpers/bin/mcsm mods shipped
 ln -s /Applications $stage/Applications
 
 dmg=$out/$name-$version-macos.dmg
