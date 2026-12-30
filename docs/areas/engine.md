@@ -37,9 +37,10 @@ x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows ar
 
 ### The patched engine
 
-The release in use is prismarine19 (`engine-deb287481e3c-prismarine19`: prismarine18 with 0056, pipeline states made on the engine's threads ahead of their first draw, [state](../memory/state.md) "Live data"), a release and a debug archive for each of the six targets. Flutter's own engine is refused by the player. Each Flutter
-upgrade needs the patches applied again and a rebuild; patch author lines are neutral. prismarine's
-`third_party/flutter_engine/README.md` lists every patch.
+The release in use is prismarine20 (`engine-deb287481e3c-prismarine20`: prismarine19 with 0057, compiled Dart programs
+that run in the player's process, [state](../memory/state.md) "Live data"), a release and a debug archive for each of
+the six targets. Flutter's own engine is refused by the player. Each Flutter upgrade needs the patches applied again
+and a rebuild; patch author lines are neutral. prismarine's `third_party/flutter_engine/README.md` lists every patch.
 
 - Per draw cost: a pipeline cache, retained bindings, slot binds, shared command buffers and direct texture writes cut
   the engine's CPU cost per draw to about 0.6 µs, against about 2 µs stock. Frames are byte-identical on stock and
