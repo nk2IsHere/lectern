@@ -6,6 +6,8 @@ environment:
 resolution: workspace
 dependencies:
   ffi: ^2.2.0
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_audio:
     path: ../mcsm_audio
   mcsm_math:

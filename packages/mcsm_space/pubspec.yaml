@@ -1,10 +1,12 @@
 name: mcsm_space
-description: The space of a scene as a grid of blocks, cut from its converted meshes, with rays, free room, floors and ways over it (pure Dart).
+description: The cut of a scene's converted meshes into a space of blocks, its light and its files (pure Dart). The questions to a space are in lectern_mod.
 publish_to: none
 environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_paths:
     path: ../mcsm_paths
   prismarine_assets:

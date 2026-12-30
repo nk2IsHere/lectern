@@ -5,10 +5,20 @@ environment:
   sdk: ^3.13.0
 resolution: workspace
 dependencies:
+  prismarine_math:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_math
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
   prismarine_programs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_programs
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
+  prismarine_snap:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_snap
       ref: 65a588bf8d8d0da8851a715908326085d14ea83a
 dev_dependencies:
   lints: ^6.1.0

@@ -7,8 +7,6 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import '../util/math3d.dart' show Quat;
-
 /// A value that goes to its goal without a jerk and comes to rest there.
 final class Eased {
   Eased(this.value);
@@ -235,8 +233,6 @@ final class FollowCamera {
   /// The distance from the character's head to the camera, and how far the
   /// camera went up for want of room behind.
   double away = 0, lift = 0;
-
-  Quat get rotation => Quat.fromEuler(tilt, yaw, 0);
 
   void turn(double byYaw, double byPitch) {
     yaw = _wrap(yaw + byYaw);

@@ -1,15 +1,15 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../look/follow_camera.dart' show CameraRoom;
-import 'walk_boxes.dart';
+import '../camera/follow_camera.dart' show CameraRoom;
+import 'walk_triangles.dart';
 
 /// The room that the walk boxes of a place give a camera. A camera can go
 /// [margin] units past the boxes, as the walls and the things of a place stand
 /// behind their edge.
 final class WalkRoom implements CameraRoom {
   WalkRoom(this.boxes, {this.margin = 1});
-  final WalkBoxes boxes;
+  final FlatPlaces boxes;
   final double margin;
 
   final _at = Float64List(3);

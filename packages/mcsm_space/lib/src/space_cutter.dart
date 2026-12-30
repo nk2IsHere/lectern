@@ -2,9 +2,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/space.dart';
 import 'package:vector_math/vector_math_64.dart';
-
-import 'space_grid.dart';
 
 /// Triangles in units of the scene, all of one kind of [SpaceKind].
 typedef SpaceSurface = ({

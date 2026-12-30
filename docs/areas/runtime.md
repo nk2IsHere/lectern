@@ -39,8 +39,11 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   and runtime particles the renderer reads), `enlighten/` (S2's per-frame GI inputs, [s2](s2.md)), `ext/` (the
   extension points), `persist/` (snapshots, recordings, the user store, the event log), `sim/` (the frame extractor and
   the replica view), `space/` (the space of a session's scene) and `util/`.
-- `packages/mcsm_space` — the space of a scene for mods ("Space" below): the reads of converted meshes
-  (`mesh_parts.dart`), the cutter, the grid with its questions, bodies, floors, ways and the store.
+- `packages/lectern_mod` — the interface for mods that are programs of their own. `space.dart` has the space of a scene
+  with its questions ("Space" below), `camera.dart` the camera behind a character and the walk boxes as numbers. This
+  code runs in the mod.
+- `packages/mcsm_space` — the cut of a scene into its space: the reads of converted meshes (`mesh_parts.dart`), the
+  cutter, the light maps and the files.
 - `mods/ui/packages/mcsm_ui_mod` — the UI mod's part of the game, an extension of `mcsm_game`: PrismUI
   (`prism_ui.dart`), its state and model (`prism_ui_state.dart`), the bindings (`ui_agent_binding.dart`,
   `ui_place.dart`, `ui_scene_mirror.dart`), the chore sounds (`ui_chore_sounds.dart`), the extension and its view
@@ -846,9 +849,10 @@ extension (`mod_scripts.dart`, `mod_api.dart`). `PlayerMods.active` gives the mo
 
 ### Space
 
-A mod can ask the shown scene for its walls and floors, also where the game has no walk boxes (`packages/mcsm_space`,
-`packages/mcsm_game/lib/src/space/session_space.dart`). Nothing is read or cut before a mod asks. It is an interface for
-mods whose Dart is compiled in. The Lua of a mod has none.
+A mod can ask the shown scene for its walls and floors, also where the game has no walk boxes. `packages/mcsm_space` cuts
+the space, `packages/lectern_mod/lib/space.dart` answers the questions to it and
+`packages/mcsm_game/lib/src/space/session_space.dart` finds the meshes of a session. Nothing is read or cut before a mod
+asks. The Lua of a mod has no space.
 
 | Call | Gives |
 |---|---|

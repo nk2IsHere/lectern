@@ -121,7 +121,7 @@ void main() {
         _ => g.sceneWalkBoxes(g.scenes.scene(shownSceneOf(g)!)!),
       }!;
       final set = spaceSetOf(g, box: walkBoxesBox(boxes)!)!;
-      final space = SceneSpace.of(set)!, ways = space.ways();
+      final space = cutSceneSpace(set)!, ways = space.ways();
       final f = space.floors;
       markWalkBoxes(f, boxes);
       // The middle of each triangle and places on the way to its corners.
@@ -176,7 +176,7 @@ void main() {
       g,
       box: [for (var i = 0; i < 6; i++) at[i % 3] + (i < 3 ? -24 : 24)],
     )!;
-    final space = SceneSpace.of(set)!, f = space.floors;
+    final space = cutSceneSpace(set)!, f = space.floors;
     final from = f.at(at[0], at[1], at[2]);
     expect(f.heights[from], closeTo(at[1], 0.1));
     final n = space.ways().reachedFrom(from).fold(0, (sum, r) => sum + r);

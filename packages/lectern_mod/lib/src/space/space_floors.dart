@@ -35,9 +35,8 @@ final class SpaceFloors {
     required this.rooms,
     required this.marks,
     Int32List? last,
-    Int32List? columns,
+    this._columns,
   }) : assert(first.length == nx * nz + 1),
-       _columns = columns,
        last = last ?? Int32List.sublistView(first, 1);
 
   // alloc-cold: once per scene, off the frame.

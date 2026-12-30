@@ -1,14 +1,11 @@
-/// The space of a scene as a grid of blocks, cut from its converted meshes,
-/// with rays, free room, floors and ways over it.
+/// The cut of a scene's converted meshes into the space of `lectern_mod`, with
+/// its files. It gives the space's own library too.
 library;
+
+export 'package:lectern_mod/space.dart';
 
 export 'src/mesh_parts.dart';
 export 'src/scene_space.dart';
-export 'src/space_blocks.dart';
-export 'src/space_body.dart';
 export 'src/space_cutter.dart';
-export 'src/space_floors.dart' hide FloorScan;
-export 'src/space_grid.dart';
 export 'src/space_light.dart';
 export 'src/space_set.dart';
-export 'src/space_ways.dart';
