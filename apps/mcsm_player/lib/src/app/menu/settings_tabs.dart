@@ -217,6 +217,7 @@ UiSettingsTab _controls(SettingsHost m) {
       description: 'Shows a picture of the controls for the device in use.',
     ),
     ...bindingRows(m),
+    ...UiSettingsExtensions.rowsOf('controls', MenuOptions(m)),
   ]);
 }
 
@@ -239,6 +240,7 @@ UiSettingsTab _audio(SettingsHost m) => UiSettingsTab('audio', 'Audio', [
       opened: m.options.audioOpened,
       onChanged: on,
     ),
+  ...UiSettingsExtensions.rowsOf('audio', MenuOptions(m)),
 ]);
 
 /// Subtitle Size's values [SRC Menu_Options.lua Menu_AudioDisplay: {0, 0.5,
@@ -344,6 +346,7 @@ UiSettingsTab _gameplay(SettingsHost m) =>
             'also records your play in the data folder and keeps about 300 MB '
             'of recent frames for the review.',
       ),
+      ...UiSettingsExtensions.rowsOf('gameplay', MenuOptions(m)),
     ]);
 
 /// The game's tooltips and labels of the graphics options that its own

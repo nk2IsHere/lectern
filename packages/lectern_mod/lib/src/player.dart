@@ -79,8 +79,8 @@ abstract class Player extends ProgramPart {
   /// Runs after each change of [display].
   void displayChanged() {}
 
-  /// The rows that the mod adds at the end of the settings' [tab], such as
-  /// `display` or `graphics`.
+  /// The rows that the mod adds at the end of the settings' [tab], which is
+  /// `controls`, `audio`, `display`, `graphics` or `gameplay`.
   List<SettingRow> settings(String tab) => const [];
 
   /// The mod's last pass, or null while Lectern shows the frames as they are.
