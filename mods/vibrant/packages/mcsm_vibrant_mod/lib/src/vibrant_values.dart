@@ -1,6 +1,6 @@
 // The values of the look for one scene, its mood, read from the files of the
 // mod's folder look/moods/ and its look/scenes.yml.
-import 'package:mcsm_look/mcsm_look.dart' show LookGrade;
+import 'package:lectern_mod/look.dart' show LookGrade;
 
 import 'bounce_values.dart';
 import 'fog_values.dart';

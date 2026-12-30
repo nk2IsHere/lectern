@@ -4,6 +4,8 @@ import 'package:prismarine_programs/host.dart';
 
 import 'display.dart';
 import 'last_pass.dart';
+import 'mod_folders.dart';
+import 'pipeline_states.dart';
 import 'player.dart';
 import 'protocol.dart';
 import 'rows.dart';
@@ -24,17 +26,28 @@ abstract interface class PlayerOrders {
 
   /// The mod gives another [PlayerHost.lastPass] than before.
   void lastPassChanged();
+
+  /// The mod gives other [PlayerHost.pipelineStates] than before.
+  void pipelineStatesChanged();
 }
 
 /// Lectern's side of a mod's [Player].
 final class PlayerHost {
-  PlayerHost._(this._part, this._orders);
+  PlayerHost._(this._part, this._orders, ModFolders folders) {
+    writeJson(_input, folders.toJson());
+    if (_part.call(aboutCall) != ProgramCall.done) return;
+    drawsLast = (readJson(_output)! as Map)['drawsLast'] as bool;
+  }
+
+  /// Whether the mod may draw the last pass.
+  bool drawsLast = false;
 
   /// Joins the part of the program [handle] in this isolate. [log] gets the
   /// text of each exception of the mod.
   factory PlayerHost.join(
     ProgramHandle handle,
     PlayerOrders orders, {
+    required ModFolders folders,
     void Function(String text)? log,
   }) => PlayerHost._(
     handle.join(
@@ -45,12 +58,14 @@ final class PlayerHost {
       onLog: log,
     ),
     orders,
+    folders,
   );
 
   /// Makes the part in this isolate from its constructor, for tests.
   factory PlayerHost.direct(
     Player Function() player,
     PlayerOrders orders, {
+    required ModFolders folders,
     void Function(String text)? log,
   }) => PlayerHost._(
     HostPart.direct(
@@ -60,6 +75,7 @@ final class PlayerHost {
       onLog: log,
     ),
     orders,
+    folders,
   );
 
   static const _inputBytes = 4096, _outputBytes = 2 * lastPassBytes;
@@ -82,6 +98,11 @@ final class PlayerHost {
   /// The mod's last pass, or null while it has none.
   LastPass? get lastPass => _lastPass;
 
+  /// The pipeline states that the mod asks for, or null.
+  PipelineStates? get pipelineStates => _states;
+  PipelineStates? _states;
+  String _statesJson = 'null';
+
   /// The reason why the mod ended, or null while it runs.
   String? get endReason => _part.endReason;
 
@@ -97,9 +118,10 @@ final class PlayerHost {
   /// Ends the frames of the renderer [renderer] for the mod.
   void rendererClosed(int renderer) => _give(rendererClosedCall, renderer);
 
-  /// The rows of the mod for the settings' [tab].
-  List<SettingRow> settings(String tab) {
-    writeJson(_input, tab);
+  /// The rows of the mod for the settings' [tab]. With [preparing] they can show
+  /// how many of the pipeline states are made.
+  List<SettingRow> settings(String tab, {({int done, int all})? preparing}) {
+    writeJson(_input, [tab, preparing?.done, preparing?.all]);
     if (_part.call(rowsCall) != ProgramCall.done) return _gone(const []);
     return [
       for (final row in readJson(_output)! as List)
@@ -163,6 +185,14 @@ final class PlayerHost {
       _lastPass = pass == null ? null : LastPass.fromJson((pass as Map).cast());
       _orders.lastPassChanged();
     }
+    final states = answer['states'];
+    if ('$states' != _statesJson) {
+      _statesJson = '$states';
+      _states = states == null
+          ? null
+          : PipelineStates.fromJson((states as Map).cast());
+      _orders.pipelineStatesChanged();
+    }
     for (final order in answer['orders']! as List) {
       switch (order) {
         case ['set', final String name, final String? value]:
@@ -177,8 +207,13 @@ final class PlayerHost {
     }
   }
 
-  /// Takes the last pass away when the mod has ended.
+  /// Takes the last pass and the states away when the mod has ended.
   T _gone<T>(T nothing) {
+    if (_part.isEnded && _states != null) {
+      _states = null;
+      _statesJson = 'null';
+      _orders.pipelineStatesChanged();
+    }
     if (_part.isEnded && _lastPass != null) {
       _lastPass = null;
       _lastPassJson = 'null';

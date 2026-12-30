@@ -2,7 +2,7 @@
 // they give the light of the scene.
 import 'dart:math' as math;
 
-import 'package:mcsm_look/mcsm_look.dart' show SkyPaint;
+import 'package:lectern_mod/look.dart' show SkyColours;
 
 /// The values of the sky and of the far distance. A new object changes
 /// nothing.
@@ -105,9 +105,9 @@ class SkyValues {
 
   /// The sky for the meshes and the haze of the scene [scene], or null for a
   /// mood that changes nothing.
-  SkyPaint? paintOf(String scene) => share <= 0 && halo <= 0 && haze <= 0
+  SkyColours? paintOf(String scene) => share <= 0 && halo <= 0 && haze <= 0
       ? null
-      : SkyPaint(
+      : SkyColours(
           scene: scene,
           sceneLight: sceneLight,
           zenith: zenith,

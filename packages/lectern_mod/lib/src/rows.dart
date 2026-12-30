@@ -36,6 +36,7 @@ sealed class SettingRow {
         description: description,
         values: (j['values']! as List).cast(),
         index: j['index']! as int,
+        defaultIndex: j['default'] as int?,
         onChanged: (i) => changed(id, i.toDouble()),
       ),
       'slider' => SliderRow(
@@ -45,6 +46,7 @@ sealed class SettingRow {
         value: (j['value']! as num).toDouble(),
         step: (j['step']! as num).toDouble(),
         text: j['text']! as String,
+        defaultValue: (j['default'] as num?)?.toDouble(),
         onChanged: (v) => changed(id, v),
       ),
       'button' => ButtonRow(
@@ -67,19 +69,27 @@ final class ChoiceRow extends SettingRow {
     super.description,
     required this.values,
     required this.index,
+    this.defaultIndex,
     required this.onChanged,
   });
 
   final List<String> values;
   final int index;
+
+  /// The place of the value without a choice of the player, to which the row
+  /// goes back, or null.
+  final int? defaultIndex;
   final void Function(int index) onChanged;
 
   @override
   void set(double value) => onChanged(value.round());
 
   @override
-  Map<String, Object?> toJson() =>
-      _json('choice', {'values': values, 'index': index});
+  Map<String, Object?> toJson() => _json('choice', {
+    'values': values,
+    'index': index,
+    'default': defaultIndex,
+  });
 }
 
 /// A row with a slider from 0 to 1 in steps of [step], with [text] beside it.
@@ -91,19 +101,28 @@ final class SliderRow extends SettingRow {
     required this.value,
     this.step = 0.1,
     required this.text,
+    this.defaultValue,
     required this.onChanged,
   });
 
   final double value, step;
   final String text;
+
+  /// The value without a choice of the player, to which the row goes back, or
+  /// null.
+  final double? defaultValue;
   final void Function(double value) onChanged;
 
   @override
   void set(double value) => onChanged(value);
 
   @override
-  Map<String, Object?> toJson() =>
-      _json('slider', {'value': value, 'step': step, 'text': text});
+  Map<String, Object?> toJson() => _json('slider', {
+    'value': value,
+    'step': step,
+    'text': text,
+    'default': defaultValue,
+  });
 }
 
 /// A row with a button that has the text [action].

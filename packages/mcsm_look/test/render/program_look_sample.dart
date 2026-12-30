@@ -328,7 +328,7 @@ class Sample extends mod.Look {
       _lights = int.parse(options['Sample - Lights']!);
 
   @override
-  void beforeFrame(mod.LookShot shot, mod.LookFrame frame) {
+  void beforeFrame(mod.LookShot shot, mod.SceneFrame frame) {
     if (shot.scene != _scene) {
       _surfaces =
           _surfaces?.renewed() ??
@@ -361,7 +361,7 @@ class Sample extends mod.Look {
       scene == 'adv_one' ? _sky : null;
 
   @override
-  void beforeOpaque(mod.LookFrame f) {
+  void beforeOpaque(mod.SceneFrame f) {
     if (f.reset) {
       final (:stem, :world) = f.meshes().single;
       if (stem != 'mesh_zombie' || world[0] != 2) throw StateError(stem);
@@ -381,7 +381,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void afterOpaque(mod.LookFrame f) {
+  void afterOpaque(mod.SceneFrame f) {
     final scene = f[FrameInput.sceneColour]!, list = f.light.list;
     _values
       ..[0] = f.view.position[0]
@@ -415,7 +415,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void beforePost(mod.LookFrame f) {
+  void beforePost(mod.SceneFrame f) {
     final to = f[FrameInput.sceneColour]! as TargetTexture;
     f
       ..warn('a line of the look')
@@ -446,7 +446,7 @@ class Sample extends mod.Look {
   }
 
   @override
-  void compose(mod.LookFrame f) => f.draw(
+  void compose(mod.SceneFrame f) => f.draw(
     'compose',
     'Sample/compose.frag',
     intoScene: true,
@@ -463,7 +463,7 @@ class Sample extends mod.Look {
 class Stumbling extends Sample {
   int _frames = 0;
   @override
-  void beforePost(mod.LookFrame f) {
+  void beforePost(mod.SceneFrame f) {
     if (_frames++ == 2) {
       f.draw(
         'new',
@@ -487,7 +487,7 @@ class Stumbling extends Sample {
 
 class Broken extends mod.Look {
   @override
-  void beforePost(mod.LookFrame frame) => throw StateError('a mistake');
+  void beforePost(mod.SceneFrame frame) => throw StateError('a mistake');
   @override
-  void compose(mod.LookFrame frame) => throw StateError('another one');
+  void compose(mod.SceneFrame frame) => throw StateError('another one');
 }

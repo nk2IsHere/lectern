@@ -1,6 +1,3 @@
-import 'dart:typed_data';
-
-import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';
 
@@ -59,7 +56,7 @@ adv_a/3: {camera: cam, at: [40, 0, 0], toward: [0, 0, 1], fog: {density: 8}}
     expect(at(10, fx: 1, fz: 0), isNull);
   });
 
-  test('a case holds while one of its agents is visible', () {
+  test('a case holds while one of its agents is among the visible ones', () {
     String text(String file) =>
         'adv_a: {mood: m}\n'
         "adv_a/storm: {while: ['storm*'], fog: {density: 1}}\n"
@@ -68,18 +65,10 @@ adv_a/3: {camera: cam, at: [40, 0, 0], toward: [0, 0, 1], fog: {density: 8}}
     expect(cases.keys, ['adv_a/storm']);
     expect(LookLayers.casesOf(text, 'adv_b'), isEmpty);
     expect(LookLayers.shotsOf(text, 'adv_a'), isEmpty);
-    SceneAgent agent(String name, {bool visible = true}) => SceneAgent(
-      name: name,
-      keys: (_) => null,
-      position: Float32List(3),
-      rotation: Float32List(4),
-      world: Float32List(16),
-      visible: visible,
-    );
-    String? of(SceneAgent a) => LookShots.caseOf(cases, [a], null);
-    expect(of(agent('stormA')), 'adv_a/storm');
-    expect(of(agent('a_stormA')), isNull);
-    expect(of(agent('stormA', visible: false)), isNull);
+    String? of(List<String> agents) => LookShots.caseOf(cases, agents, null);
+    expect(of(['other', 'stormA']), 'adv_a/storm');
+    expect(of(['a_stormA']), isNull);
+    expect(of([]), isNull);
   });
 
   test('a case holds while the camera stands on its ground', () {

@@ -11,7 +11,12 @@ import 'package:test/test.dart';
 /// Lectern with the player's options.
 final class _Lectern implements PlayerOrders {
   _Lectern() {
-    host = PlayerHost.direct(Hdr.new, this, log: fail);
+    host = PlayerHost.direct(
+      Hdr.new,
+      this,
+      folders: const ModFolders(own: '.', data: '.', cache: '.'),
+      log: fail,
+    );
   }
 
   late final PlayerHost host;
@@ -30,6 +35,8 @@ final class _Lectern implements PlayerOrders {
   @override
   void showRange(DisplayRange r) =>
       ranges.add('${r.hdr} ${r.headroom} ${r.paperWhite} ${r.peak}');
+  @override
+  void pipelineStatesChanged() {}
   @override
   void openPage(String name) => page = name;
   @override

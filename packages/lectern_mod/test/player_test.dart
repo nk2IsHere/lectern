@@ -46,13 +46,15 @@ final class _Mod extends Player {
         'A choice',
         values: const ['One', 'Two'],
         index: 1,
+        defaultIndex: 0,
         onChanged: (i) => options.set('choice', '$i'),
       ),
       SliderRow(
         'slider',
         'A slider',
         value: 0.25,
-        text: '25 %',
+        text: preparing == null ? '25 %' : '${preparing!.done} of 9',
+        defaultValue: 0.5,
         onChanged: (v) => options.set('slider', v == 0 ? null : '$v'),
       ),
       ButtonRow(
@@ -74,6 +76,15 @@ final class _Mod extends Player {
     seen.add('$name ${input.item} ${input.action} ${input.value}');
     if (input.action == PageInput.back) closePage();
   }
+
+  @override
+  bool get drawsLast => true;
+
+  @override
+  PipelineStates? get pipelineStates => switch (options['look']) {
+    null => null,
+    final v => PipelineStates('states.json', off: {v}, reflections: 2),
+  };
 
   @override
   LastPass? get lastPass => _draws
@@ -107,6 +118,8 @@ final class _Lectern implements PlayerOrders {
   void closePage() => did.add('close');
   @override
   void lastPassChanged() => did.add('pass');
+  @override
+  void pipelineStatesChanged() => did.add('states');
 }
 
 void main() {
@@ -117,7 +130,12 @@ void main() {
   setUp(() {
     log.clear();
     lectern = _Lectern();
-    host = PlayerHost.direct(() => mod = _Mod(), lectern, log: log.add);
+    host = PlayerHost.direct(
+      () => mod = _Mod(),
+      lectern,
+      folders: const ModFolders(own: '/own', data: '/data', cache: '/cache'),
+      log: log.add,
+    );
   });
   tearDown(() => host.leave());
 
@@ -130,6 +148,9 @@ void main() {
     expect(choice.index, 1);
     expect((slider.value, slider.step, slider.text), (0.25, 0.1, '25 %'));
     expect(button.action, 'Go');
+    expect((choice.defaultIndex, slider.defaultValue), (0, 0.5));
+    final later = host.settings('display', preparing: (done: 3, all: 9));
+    expect((later[1] as SliderRow).text, '3 of 9');
     choice.onChanged(0);
     slider.onChanged(0.3);
     slider.onChanged(0);
@@ -149,6 +170,25 @@ void main() {
     host.display(const Display(canShowHdr: true, headroom: 2.5));
     expect(mod.display.headroom, 2.5);
     expect(lectern.did, ['range 2.5']);
+  });
+
+  test('the mod knows its folders and says what it does', () {
+    expect((mod.folders.own, mod.folders.data), ('/own', '/data'));
+    expect(mod.folders.cache, '/cache');
+    expect(host.drawsLast, isTrue);
+  });
+
+  test('the wish for pipeline states comes with its changes', () {
+    expect(host.pipelineStates, isNull);
+    host.options({'look': 'a'});
+    host.options({'look': 'a', 'a': '1'});
+    final wish = host.pipelineStates!;
+    expect((wish.file, wish.reflections), ('states.json', 2));
+    expect(wish.off, {'a'});
+    host.options({'look': 'b'});
+    host.options({});
+    expect(host.pipelineStates, isNull);
+    expect(lectern.did, ['states', 'states', 'states']);
   });
 
   test('a page gives its values and takes its inputs', () {

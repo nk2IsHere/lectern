@@ -5,8 +5,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:lectern_mod/look.dart';
 
 import 'vibrant_air.dart';
 import 'vibrant_values.dart';
@@ -42,7 +41,7 @@ class VibrantWeather {
   final _textures = <String, TextureRef>{};
 
   /// Moves the time on by the step of the frame [f]. It holds with the game.
-  void step(LookInputs f) {
+  void step(SceneFrame f) {
     if (f.listing) return;
     if (f.scene != _scene) {
       _scene = f.scene;
@@ -52,7 +51,7 @@ class VibrantWeather {
   }
 
   /// Lays the particles of [v] over the scene of [f] behind the air of [air].
-  void add(LookInputs f, VibrantValues v, VibrantAir air) {
+  void add(SceneFrame f, VibrantValues v, VibrantAir air) {
     final w = v.weather, scene = f[FrameInput.sceneColour];
     if (!w.any || scene is! TargetTexture || f[FrameInput.depth] == null) {
       return;
@@ -64,7 +63,7 @@ class VibrantWeather {
   /// Adds the embers of [v] to the bloom's first level [target], which has
   /// [height] pixels. [add] has run in this frame.
   void addGlow(
-    LookInputs f,
+    SceneFrame f,
     VibrantValues v,
     VibrantAir air,
     TargetTexture target,
@@ -84,7 +83,7 @@ class VibrantWeather {
   }
 
   void _draw(
-    LookInputs f,
+    SceneFrame f,
     String name,
     TargetTexture target,
     Uint8List bytes,
@@ -143,7 +142,7 @@ class VibrantWeather {
               // alloc: as above
               0.2 * math.cos(2.39 * t));
 
-  void _fill(LookInputs f, VibrantValues v) {
+  void _fill(SceneFrame f, VibrantValues v) {
     final w = v.weather, c = f.view, l = f.light, b = _cover;
     for (var i = 0; i < 3; i++) {
       b

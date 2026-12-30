@@ -4,6 +4,8 @@ import 'package:prismarine_programs/program.dart';
 
 import 'display.dart';
 import 'last_pass.dart';
+import 'mod_folders.dart';
+import 'pipeline_states.dart';
 import 'protocol.dart';
 import 'rows.dart';
 
@@ -55,6 +57,21 @@ abstract class Player extends ProgramPart {
 
   /// The rows of the last pages asked for, by their id.
   final _rows = <String, SettingRow>{};
+
+  /// The folders of the mod. They are there before the first call.
+  late final ModFolders folders;
+
+  /// Whether the mod may draw the last pass of a frame. Lectern has one place for
+  /// it, which the mod that starts last gets.
+  bool get drawsLast => false;
+
+  /// How many of [pipelineStates] are made while Lectern makes them, or null. The
+  /// rows show it.
+  ({int done, int all})? preparing;
+
+  /// The pipeline states that Lectern makes ahead of play, or null for none. It
+  /// asks after each change.
+  PipelineStates? get pipelineStates => null;
 
   /// Runs at the start of Lectern and after each change of an option.
   void optionsChanged() {}
@@ -126,8 +143,15 @@ abstract class Player extends ProgramPart {
       case displayCall:
         display = Display.fromJson((readJson(input)! as Map).cast());
         displayChanged();
+      case aboutCall:
+        folders = ModFolders.fromJson((readJson(input)! as Map).cast());
+        writeJson(output, {'drawsLast': drawsLast});
+        return 0;
       case rowsCall:
-        final rows = settings(readJson(input)! as String);
+        final [tab as String, done as int?, all as int?] =
+            readJson(input)! as List;
+        preparing = done == null || all == null ? null : (done: done, all: all);
+        final rows = settings(tab);
         for (final row in rows) {
           _rows[row.id] = row;
         }
@@ -150,7 +174,11 @@ abstract class Player extends ProgramPart {
       default:
         return super.call(number);
     }
-    writeJson(output, {'orders': _orders, 'lastPass': lastPass?.toJson()});
+    writeJson(output, {
+      'orders': _orders,
+      'lastPass': lastPass?.toJson(),
+      'states': pipelineStates?.toJson(),
+    });
     return 0;
   }
 }

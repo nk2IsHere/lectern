@@ -2,8 +2,7 @@
 // A scene of display values turns into linear light in the same draw.
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:lectern_mod/look.dart';
 
 import 'fog_values.dart';
 import 'vibrant_fog.dart';
@@ -40,7 +39,7 @@ class VibrantAir {
   void begin() => _laid = null;
 
   /// The volume with the sum of the air of a frame with [fog].
-  TargetTexture volumeOf(LookInputs f) => _fog.volumeOf(f);
+  TargetTexture volumeOf(SceneFrame f) => _fog.volumeOf(f);
 
   /// Whether the frames have the fog.
   bool get fogs => _fog.enabled;
@@ -48,7 +47,7 @@ class VibrantAir {
   /// Lays the haze of the sky of [f]'s scene over the scene and the fog of
   /// [v] over both, with the factors [tint] of the light from all sides in the
   /// air. A scene of display values is in linear light from then on.
-  void add(LookInputs f, FogValues v, [List<double> tint = const [1, 1, 1]]) {
+  void add(SceneFrame f, FogValues v, [List<double> tint = const [1, 1, 1]]) {
     _laid = null;
     final scene = f[FrameInput.sceneColour];
     if (scene is! TargetTexture) return;
@@ -68,7 +67,7 @@ class VibrantAir {
     } else if (hazes) {
       _blocks['Sky'] = _sky.blockOf(f);
     }
-    if (hazes) _blocks['LookSky'] = SkyPaint.role.block;
+    if (hazes) _blocks['LookSky'] = SkyColours.role.block;
     if (hazes || fog != null) _textures['depth'] = f[FrameInput.depth]!;
     if (turns) _textures['source'] = scene;
     f.draw(

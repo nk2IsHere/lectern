@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:lectern_mod/look.dart' show SceneGeometry, ScenePlace;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -9,6 +10,7 @@ import 'package:prismarine_gi/prismarine_gi.dart' show GiMesh;
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
+import 'look_bench.dart';
 import 'programs.dart';
 
 /// A glb with a floor of 8 by 8 in the texture [texture].
@@ -82,6 +84,14 @@ Uint8List _floor(String texture, {String? alphaMode}) {
   ]);
 }
 
+List<LookMesh> _placed(List<(String, double)> meshes) => [
+  for (final (stem, y) in meshes) (stem: stem, world: _at(y)),
+];
+
+Uint8List _joined(List<TypedData> parts) =>
+    (BytesBuilder()..add([for (final p in parts) ...Uint8List.sublistView(p)]))
+        .takeBytes();
+
 Float32List _at(double height) =>
     Float32List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, height, 0, 1]);
 
@@ -116,10 +126,17 @@ scenes:
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
+  SceneGeometry geometryOf(BounceSet set) => SceneGeometry.fromBytes(
+    _joined(
+      readSceneGeometry(tmp.path, set.scene, stillMeshes(set.meshes)).toBytes(),
+    ),
+  );
+  BounceCopy? cut(BounceSet set) => buildBounceCopy(set, geometryOf(set));
+
   BounceSet set(List<(String, double)> meshes) => (
     scene: 'adv_one',
-    folder: tmp.path,
-    meshes: [for (final (stem, y) in meshes) (stem: stem, world: _at(y))],
+    meshes: _placed(meshes),
+    fileSizes: sceneFileSizes(tmp.path, 'adv_one', _placed(meshes)),
     materialsText: _materials,
     box: null,
     cells: 8000,
@@ -136,7 +153,7 @@ scenes:
   }
 
   test('a cell lies just inside of its surface and lines up with it', () {
-    final g = buildBounceCopy(set([('floor', 0.25), ('lamp', 4.25)]))!.grid;
+    final g = cut(set([('floor', 0.25), ('lamp', 4.25)]))!.grid;
     expect(g.cell, 0.5);
     // The border of a cell is at the height of the floor.
     final at = (0.25 - g.origin.y) / g.cell;
@@ -252,7 +269,7 @@ scenes:
   });
 
   test('a pane has a mark without sides and the sky has none', () {
-    final g = buildBounceCopy(
+    final g = cut(
       set([('floor', 0), ('glass', 2), ('lamp', 4), ('sky', 90)]),
     )!.grid;
     // The sky would make the cells higher.
@@ -261,7 +278,7 @@ scenes:
     expect([
       for (var i = 1; i < pane.length; i += 2) pane[i],
     ], contains(BounceGrid.glass));
-    expect(buildBounceCopy(set([('skM1_jesse', 0), ('none', 0)])), isNull);
+    expect(cut(set([('skM1_jesse', 0), ('none', 0)])), isNull);
   });
 
   test('the played part of a scene leaves out its far agents', () {
@@ -359,7 +376,7 @@ scenes:
     // A store knows the copy by the file.
     final cut = set([('floor', 0)]), name = BounceStore.nameOf(cut);
     write(3.25);
-    expect(BounceStore.nameOf(cut), isNot(name));
+    expect(BounceStore.nameOf(set([('floor', 0)])), isNot(name));
   });
 
   test('the light rests by the size of the scene and of its change', () {
@@ -415,18 +432,19 @@ scenes:
   });
 
   test('a cut scene comes back from the disk as it was', () async {
-    final cut = set([('floor', 0), ('lamp', 4)]);
+    final scene = set([('floor', 0), ('lamp', 4)]);
     var free = 1000;
     final store = BounceStore(
       '${tmp.path}/store',
       freeBytes: (_) async => free,
     );
+    Future<SceneGeometry> geometry() async => geometryOf(scene);
     // A nearly full disk keeps nothing.
-    await loadBounceCopy(cut, store);
+    await loadBounceCopy(scene, store, geometry);
     expect(Directory(store.root).existsSync(), isFalse);
     free = 6 * 1024 * 1024 * 1024;
-    final made = (await loadBounceCopy(cut, store))!;
-    final name = BounceStore.nameOf(cut);
+    final made = (await loadBounceCopy(scene, store, geometry))!;
+    final name = BounceStore.nameOf(scene);
     final read = store.read(name)!;
     expect(read.grid.words, made.grid.words);
     expect(read.grid.origin, made.grid.origin);
@@ -439,12 +457,16 @@ scenes:
     final file = File('${store.root}/cells-${BounceStore.version}/$name.z');
     file.writeAsBytesSync(file.readAsBytesSync().sublist(0, 40));
     expect(store.read(name), isNull);
-    expect((await loadBounceCopy(cut, store))!.grid.words, made.grid.words);
+    expect(
+      (await loadBounceCopy(scene, store, geometry))!.grid.words,
+      made.grid.words,
+    );
   });
 
   group('the frames', () {
     final records = modPrograms();
     late VibrantBounce bounce;
+    late LookBench bench;
     late LookInputs inputs;
     final slots = FrameSlots(), screens = DrawKeep();
     var frame = 0;
@@ -505,14 +527,17 @@ scenes:
         ..[16 + 14] = 1;
       l.lampCount = 2;
       final mood = moodOf(scene);
-      if (now) bounce.loadNow(inputs, mood.bounce);
-      bounce
-        ..update(inputs, mood)
-        ..view(inputs);
+      bench.run(inputs, (f) {
+        if (now) bounce.loadNow(f, mood.bounce);
+        bounce
+          ..update(f, mood)
+          ..view(f);
+      });
       return c.plan;
     }
 
     setUp(() {
+      bench = LookBench();
       bounce = VibrantBounce('${tmp.path}/look', store: '${tmp.path}/store')
         ..optionsChanged(const {vibrantBounceKey: 'medium'});
       inputs = LookInputs();
@@ -546,6 +571,35 @@ scenes:
         expect(shown[i] - shown[i - 1], inInclusiveRange(0, 0.03));
       }
       expect(shown.last, 1);
+    });
+
+    test('get the cells from an isolate, cut or from their file', () async {
+      // Lectern reads the scenes. The last one was let go of for the others by
+      // then and comes back from its file.
+      const scenes = ['adv_cut', 'adv_a', 'adv_b', 'adv_c'];
+      int files() => Directory(
+        '${tmp.path}/store',
+      ).listSync(recursive: true).whereType<File>().length;
+      for (final scene in [...scenes, 'adv_cut']) {
+        final waits = lightOf(scene);
+        for (var i = 0; i < 500 && identical(lightOf(scene), waits); i++) {
+          next(now: false, scene: scene);
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        expect(lightOf(scene), isNot(same(waits)), reason: scene);
+        expect(bounce.problem, isNull);
+      }
+      expect(files(), scenes.length);
+    });
+
+    test('tell why the cells of a scene cannot be cut', () async {
+      final own = File('${tmp.path}/meshes/floor.glb');
+      own.writeAsBytesSync([1, 2, 3]);
+      for (var i = 0; i < 500 && bounce.problem == null; i++) {
+        next(now: false, scene: 'adv_broken');
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(bounce.problem, contains('the bounce light of adv_broken failed'));
     });
 
     test('show the light at once in a scene whose cells are there', () {

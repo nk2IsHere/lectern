@@ -17,14 +17,16 @@ import 'frame_input.dart';
 import 'look_layout.dart';
 import 'look_light.dart';
 import 'look_mesh.dart';
+import 'look_wire.dart';
 import 'native_bytes.dart';
+import 'native_mail.dart';
 
 /// The frame that a look adds its passes to. It has the facts of the shown
 /// scene. Its methods describe passes, which Lectern runs in their order at
 /// the place of the call. Every texture, block and pass has a name, which is
 /// the look's own and used once in a frame.
-final class LookFrame {
-  LookFrame(this._ask, this._input, this._output, this._requests);
+final class SceneFrame {
+  SceneFrame(this._ask, this._input, this._output, this._requests);
 
   final int Function(LookRequest request) _ask;
   final ProgramArea Function() _input, _output, _requests;
@@ -114,6 +116,38 @@ final class LookFrame {
           return (stem: stem, world: world);
         }(),
     ];
+  }
+
+  // alloc-cold: once per scene
+  /// The bytes of the scene's own file and then of the file of each mesh in
+  /// [meshes]. They change when the game's data does.
+  List<int> fileSizes() {
+    final count = _ask(LookRequest.fileSizes), area = _requests();
+    return [for (var i = 0; i < count; i++) area.ints[i]];
+  }
+
+  // alloc-cold: once per scene
+  /// Lets Lectern read [meshes] of [scene], whose files are in [folder], and
+  /// returns the mail that gets a [SceneGeometry] as bytes. Any isolate of the
+  /// mod can take it. With [now] it is there when this returns.
+  NativeMail readGeometry(
+    String scene,
+    String folder,
+    List<LookMesh> meshes, {
+    bool now = false,
+  }) {
+    final to = LookWriter(_requests(), numberOf)
+      ..flag(now)
+      ..text(scene)
+      ..text(folder)
+      ..integer(meshes.length);
+    for (final (:stem, :world) in meshes) {
+      to
+        ..text(stem)
+        ..numbers(world);
+    }
+    _requests().used = to.at << 3;
+    return NativeMail.at(_ask(LookRequest.geometry));
   }
 
   // alloc-cold: once per cut
@@ -571,7 +605,7 @@ final class LookFrame {
 }
 
 // The part's own way into its frame.
-extension LookFrameCalls on LookFrame {
+extension SceneFrameCalls on SceneFrame {
   /// Begins the orders of a call.
   void start() {
     _area = _output();

@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'builder/look_mirror.dart' show mirrorConstant, mirrorSteps;
+
 /// An input of a vertex stage with its name in the shader, the name of its
 /// format among the vertex formats of flutter_gpu and its offset.
 typedef StateInput = ({String name, String format, int offset});
@@ -42,6 +44,17 @@ final class PipelineState {
   final List<StateBuffer> buffers;
   final DrawState state;
   final StateTargets targets;
+
+  /// Returns this state with the names that [of] gives its programs.
+  PipelineState named(String Function(String program) of) => PipelineState(
+    vertex: of(vertex),
+    pixel: of(pixel),
+    pulled: pulled,
+    constants: constants,
+    buffers: buffers,
+    state: state,
+    targets: targets,
+  );
 
   /// Returns this state with the value [to] in the place of the value [from] of
   /// the constant [id], or this one where the constant has another value.
@@ -87,6 +100,25 @@ final class PipelineStateList {
     }
     return null;
   }
+
+  /// Returns the same list with the name that [of] gives each program.
+  PipelineStateList named(String Function(String program) of) =>
+      PipelineStateList([for (final s in states) s.named(of)], switches, sets);
+
+  /// Returns the states for the [reflections] that a look asks for, 1 for a
+  /// short march and 2 for a long one, as SurfaceLook has them. The list holds
+  /// the short ones. The long ones differ in their constants alone.
+  List<PipelineState> statesWith(int reflections) =>
+      reflections < 2 ? states : _long;
+  late final _long = [for (final s in states) _longReflections(s)];
+
+  static PipelineState _longReflections(PipelineState s) =>
+      s.pixel.startsWith('mesh/mesh_lit') ||
+          s.pixel.startsWith('mesh/mesh_water')
+      ? s.withConstant(mirrorConstant, 1, 2)
+      : s.pixel == 'post/mirror_trace.frag'
+      ? s.withConstant(0, mirrorSteps.$1, mirrorSteps.$2)
+      : s;
 
   /// Returns the places in [states] of the states of [scenes], those of the
   /// scenes [first] in their order before the others, each once.

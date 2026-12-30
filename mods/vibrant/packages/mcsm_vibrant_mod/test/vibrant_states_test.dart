@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -6,12 +7,16 @@ import 'package:test/test.dart';
 
 /// The list of the look's pipeline states that the mod ships.
 void main() {
-  final states = VibrantStates.read('../..')!;
-  const on = {FrameLooks.key: vibrantId};
+  final list = PipelineStateList.fromJson(
+    (jsonDecode(File('../../look/states.json').readAsStringSync()) as Map)
+        .cast(),
+  );
+  List<PipelineState> all([int reflections = 1]) =>
+      list.statesWith(reflections);
 
   test('holds the scenes of both seasons', () {
-    expect(states.statesFor(const {}), isNull);
-    final (states: all, :scenes) = states.statesFor(on)!;
+    expect(list.switches.toSet(), VibrantPlayer.switches.toSet());
+    final scenes = list.scenesFor((_) => false)!;
     expect(
       scenes.keys,
       containsAll([
@@ -21,7 +26,7 @@ void main() {
       ]),
     );
     for (final places in scenes.values) {
-      expect(places.every((i) => i >= 0 && i < all.length), isTrue);
+      expect(places.every((i) => i >= 0 && i < list.states.length), isTrue);
     }
   });
 
@@ -32,7 +37,7 @@ void main() {
       '../../../../packages/mcsm_look_scene/shaders/frame',
     ];
     final sources = <String, String?>{};
-    for (final s in states.statesFor(on)!.states) {
+    for (final s in list.states) {
       for (final id in [s.vertex, s.pixel]) {
         final dot = id.indexOf('.');
         final file =
@@ -51,27 +56,25 @@ void main() {
   });
 
   test('each option has scenes of its own', () {
-    Set<String> pixels(Map<String, Object?> prefs) {
-      final (states: all, :scenes) = states.statesFor({...on, ...prefs})!;
+    Set<String> pixels({String? off, int reflections = 1}) {
+      final scenes = list.scenesFor((o) => o == off)!;
+      final states = all(reflections);
       return {
         for (final i in PipelineStateList.order(scenes))
-          '${all[i].pixel} ${all[i].constants}',
+          '${states[i].pixel} ${states[i].constants}',
       };
     }
 
     bool has(Set<String> of, String part) => of.any((p) => p.contains(part));
-    final own = pixels(const {});
+    final own = pixels();
     expect(has(own, 'BOUNCE'), isTrue);
     expect(has(own, 'mesh_lit.AIR'), isTrue);
     expect(has(own, 'mirror_trace'), isTrue);
-    expect(has(pixels(const {vibrantBounceKey: 'off'}), 'BOUNCE'), isFalse);
-    expect(has(pixels(const {vibrantShaftsKey: 'off'}), 'AIR'), isFalse);
-    expect(
-      has(pixels(const {vibrantReflectionsKey: 'off'}), 'mirror_trace'),
-      isFalse,
-    );
+    expect(has(pixels(off: vibrantBounceKey), 'BOUNCE'), isFalse);
+    expect(has(pixels(off: vibrantShaftsKey), 'AIR'), isFalse);
+    expect(has(pixels(off: vibrantReflectionsKey), 'mirror_trace'), isFalse);
     // High reflections change the constants alone.
-    final long = pixels(const {vibrantReflectionsKey: 'high'});
+    final long = pixels(reflections: 2);
     expect(long, hasLength(own.length));
     expect(has(own, 'mirror_trace.frag [32.0]'), isTrue);
     expect(has(long, 'mirror_trace.frag [64.0]'), isTrue);

@@ -3,9 +3,8 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'look_bench.dart';
 import 'programs.dart';
-
-const _values = '../../look';
 
 /// Frames of a look over targets of the test's own.
 class _Frames {
@@ -17,7 +16,7 @@ class _Frames {
     look.optionsChanged(prefs);
   }
 
-  final look = VibrantLook(_values).open();
+  final look = openVibrant();
   final bool displayValues;
   final String scene;
   final inputs = LookInputs();
@@ -140,9 +139,9 @@ void main() {
       for (final MapEntry(:key, :value) in frames.next().targets.entries)
         if (key.startsWith('look.bloom')) (value.width, value.height),
     ];
-    expect(sizes, hasLength(VibrantPasses.levels + 1));
+    expect(sizes, hasLength(Vibrant.levels + 1));
     expect(sizes.first, (1920, 1080));
-    expect(sizes[VibrantPasses.levels - 1], (60, 33));
+    expect(sizes[Vibrant.levels - 1], (60, 33));
     // The squares of the bloom, 135 down the height of the view.
     expect(sizes.last, (240, 135));
     // A small view keeps every level at a pixel or more.

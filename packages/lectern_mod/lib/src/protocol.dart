@@ -18,6 +18,9 @@ const rendererClosedCall = 5;
 const pageCall = 6;
 const pageInputCall = 7;
 
+/// Gives the folders of the mod and asks what the part does. It comes first.
+const aboutCall = 8;
+
 // The input of a step, as 64-bit floats.
 const frameRenderer = 0;
 const frameDisplayValues = 1;

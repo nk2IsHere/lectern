@@ -1,13 +1,9 @@
-// The copy of a scene for the bounce light, from the converted meshes and
-// textures of the sets that the renderer draws.
-import 'dart:convert';
+// The copy of a scene for the bounce light, from the meshes and textures of the
+// sets that the renderer draws.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_space/mcsm_space.dart';
-import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
+import 'package:lectern_mod/look.dart';
 import 'package:prismarine_gi/prismarine_gi.dart';
 import 'package:vector_math/vector_math_64.dart';
 
@@ -18,11 +14,12 @@ import 'material_table.dart';
 
 /// The parts that the copy of a scene is built from. An isolate can receive it.
 /// Without a [box] the part that is cut is the one of [bounceBoxes], or for a
-/// scene that has none there the one that its file gives ([playedBox]).
+/// scene that has none there the one that its file gives ([playedBox]). The
+/// [fileSizes] are those of the scene's own file and of each mesh.
 typedef BounceSet = ({
   String scene,
-  String folder,
   List<LookMesh> meshes,
+  List<int> fileSizes,
   String materialsText,
   List<double>? box,
   int cells,
@@ -34,23 +31,29 @@ typedef BounceSet = ({
 typedef BounceCopy = ({BounceGrid grid, GiVolume probes});
 
 // alloc-cold: once per scene, in an isolate of its own.
-/// Returns the copy of [set] from [files] or builds it and keeps it
-/// there. Returns null for a scene without a mesh in its box.
-Future<BounceCopy?> loadBounceCopy(BounceSet set, BounceStore files) async {
+/// Returns the copy of [set] from [files] or builds it from the geometry that
+/// [read] gives and keeps it there. Returns null for a scene without a mesh in
+/// its box.
+Future<BounceCopy?> loadBounceCopy(
+  BounceSet set,
+  BounceStore files,
+  Future<SceneGeometry?> Function() read,
+) async {
   final name = BounceStore.nameOf(set);
   if (files.read(name) case final had?) return had;
-  final copy = buildBounceCopy(set);
+  final scene = await read();
+  final copy = scene == null ? null : buildBounceCopy(set, scene);
   if (copy != null) await files.write(name, copy);
   return copy;
 }
 
 // alloc-cold: once per scene, in an isolate of its own.
-/// Builds the copy of [set] or returns null for a scene without a mesh in its
-/// box. The text of the materials file gives the light that a block emits.
-BounceCopy? buildBounceCopy(BounceSet set) {
+/// Builds the copy of [set] from the geometry of its [scene] or returns null for
+/// a scene without a mesh in its box. The text of the materials file gives the light that a block emits.
+BounceCopy? buildBounceCopy(BounceSet set, SceneGeometry scene) {
   final known = boxOf(set);
-  final played = playedBox(scenePlaces(set.folder, set.scene));
-  final grid = _gridOf(set, known ?? played, grows: known == null);
+  final played = playedBox(scene.places);
+  final grid = _gridOf(set, scene, known ?? played, grows: known == null);
   if (grid == null) return null;
   final probes = _probesOf(grid, played, set.probes);
   return probes.activeCount == 0 ? null : (grid: grid, probes: probes);
@@ -61,15 +64,21 @@ List<num>? boxOf(BounceSet set) => set.box ?? bounceBoxes[set.scene];
 
 // alloc-cold: for a tool.
 /// Cuts the whole scene of [set], for a tool that measures its box.
-BounceGrid? wholeGridOf(BounceSet set) => _gridOf(set, null, grows: false);
+BounceGrid? wholeGridOf(BounceSet set, SceneGeometry scene) =>
+    _gridOf(set, scene, null, grows: false);
 
 // alloc-cold: once per scene.
-BounceGrid? _gridOf(BounceSet set, List<num>? b, {required bool grows}) {
+BounceGrid? _gridOf(
+  BounceSet set,
+  SceneGeometry scene,
+  List<num>? b, {
+  required bool grows,
+}) {
   final table = MaterialTable.read(set.materialsText);
   final textures = <String, GiTexture?>{};
   final meshes = <GiMesh>[], panes = <GiMesh>[];
-  for (final m in set.meshes) {
-    _meshesOf(set.folder, m, table, textures, meshes, panes);
+  for (final p in scene.parts) {
+    _add(p, scene, table, textures, meshes, panes);
   }
   if (meshes.isEmpty) return null;
   Vector3 at(int i) =>
@@ -81,55 +90,6 @@ BounceGrid? _gridOf(BounceSet set, List<num>? b, {required bool grows}) {
     max: b == null ? null : at(3),
     most: set.cells,
     grows: grows,
-  );
-}
-
-/// The name and the place of an agent.
-typedef ScenePlace = ({String name, List<double> at});
-
-// alloc-cold: once per scene.
-/// Returns the places that the file of [scene] gives its agents, empty without
-/// such a file. The agents of a running game stand elsewhere at each start and
-/// the size of the cells would change with them.
-List<ScenePlace> scenePlaces(String folder, String scene) {
-  final file = sliceGameFile(folder, 'scenes/$scene.fscene');
-  if (file == null) return const [];
-  final json = jsonDecode(utf8.decode(file.bytes())) as Map;
-  final nodes = (json['nodes'] as Map).cast<String, Map<Object?, Object?>>();
-  final out = <ScenePlace>[];
-  void walk(Object? id, Matrix4 parent) {
-    final node = nodes[id];
-    if (node == null) return;
-    final world = parent * _placeOf(node['transform']) as Matrix4;
-    final components = node['components'];
-    if (components is List &&
-        components.any((c) => (c as Map)['type'] == 'telltale.agent')) {
-      final t = world.getTranslation();
-      // The file has the z axis the other way round.
-      out.add((name: '${node['name']}', at: [t.x, t.y, -t.z]));
-    }
-    for (final c in node['children'] as List? ?? const []) {
-      walk(c, world);
-    }
-  }
-
-  for (final id in json['roots'] as List) {
-    walk(id, Matrix4.identity());
-  }
-  return out;
-}
-
-Matrix4 _placeOf(Object? transform) {
-  final trs = transform is Map ? transform['trs'] : null;
-  if (trs is! Map) return Matrix4.identity();
-  List<double> of(String k) => [
-    for (final v in trs[k] as List) (v as num).toDouble(),
-  ];
-  final t = of('t'), r = of('r'), s = of('s');
-  return Matrix4.compose(
-    Vector3(t[0], t[1], t[2]),
-    Quaternion(r[0], r[1], r[2], r[3]),
-    Vector3(s[0], s[1], s[2]),
   );
 }
 
@@ -249,58 +209,49 @@ GiVolume _probesOf(BounceGrid g, List<double>? played, int most) {
 }
 
 // alloc-cold: as above.
-/// Adds the parts of [mesh] to [solid] and those that light goes through to
-/// [panes].
-void _meshesOf(
-  String folder,
-  LookMesh mesh,
+/// Adds [part] of [scene] to [solid], or to [panes] when light goes through it.
+void _add(
+  ScenePart part,
+  SceneGeometry scene,
   SurfaceTable table,
   Map<String, GiTexture?> textures,
   List<GiMesh> solid,
   List<GiMesh> panes,
 ) {
-  // A character moves and gives no light back.
-  if (mesh.stem.startsWith('sk')) return;
-  for (final part in readMeshParts(folder, mesh.stem, mesh.world)) {
-    final stem = part.texture, values = table.ofTexture(stem ?? '');
-    // The sky and the painted backgrounds are no blocks.
-    if (values.shipped || values.water != null || values.hidden) continue;
-    if (part.blends && values.glass == null) continue;
-    (part.blends ? panes : solid).add(
-      GiMesh(
-        positions: part.positions,
-        normals: part.normals,
-        uvs: part.uvs,
-        indices: part.indices,
-        texture: stem == null
-            ? null
-            : textures.putIfAbsent(stem, () => _texture(folder, stem)),
-        color: part.color,
-        alphaCutoff: part.alphaCutoff,
-        doubleSided: part.doubleSided,
-        emission: values.emissive > 0 ? _emissionOf(values) : null,
-      ),
-    );
-  }
+  final stem = part.texture, values = table.ofTexture(stem ?? '');
+  // The sky and the painted backgrounds are no blocks.
+  if (values.shipped || values.water != null || values.hidden) return;
+  if (part.blends && values.glass == null) return;
+  (part.blends ? panes : solid).add(
+    GiMesh(
+      positions: part.positions,
+      normals: part.normals,
+      uvs: part.uvs,
+      indices: part.indices,
+      texture: stem == null
+          ? null
+          : textures.putIfAbsent(
+              stem,
+              () => switch (scene.textures[stem]) {
+                final t? => GiTexture.srgb(t.width, t.height, t.rgba),
+                null => null,
+              },
+            ),
+      color: part.color,
+      alphaCutoff: part.alphaCutoff,
+      doubleSided: part.doubleSided,
+      emission: values.emissive > 0 ? _emissionOf(values) : null,
+    ),
+  );
 }
+
+/// The meshes of a scene that send light back. A character moves and gives none.
+List<LookMesh> stillMeshes(List<LookMesh> all) => [
+  for (final m in all)
+    if (!m.stem.startsWith('sk')) m,
+];
 
 double Function(double, double, double) _emissionOf(SurfaceValues v) =>
     (r, g, b) => math.sqrt(math.max(r, math.max(g, b))) > v.emissiveFrom
     ? v.emissive
     : 0;
-
-/// The texture [stem] at a small mip level, or null when the game data has
-/// none that can be read.
-GiTexture? _texture(String folder, String stem) {
-  final file = sliceTextureFile(folder, stem);
-  if (file == null || !isKtx2Texture(file)) return null;
-  final k = readKtx2(file.bytes());
-  var level = 0, w = k.width, h = k.height;
-  while (level + 1 < k.levels.length && math.max(w, h) > 64) {
-    level++;
-    w = math.max(1, w >> 1);
-    h = math.max(1, h >> 1);
-  }
-  final texels = ktx2LevelRgba8(k, level);
-  return texels.length < w * h * 4 ? null : GiTexture.srgb(w, h, texels);
-}

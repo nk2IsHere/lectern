@@ -1,6 +1,7 @@
 @Tags(['slicedata'])
 library;
 
+import 'package:mcsm_look/mcsm_look.dart' show scenePlaces;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:test/test.dart';

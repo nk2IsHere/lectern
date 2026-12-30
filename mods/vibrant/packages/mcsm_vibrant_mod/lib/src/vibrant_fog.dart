@@ -5,10 +5,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:lectern_mod/look.dart';
 
 import 'fog_values.dart';
+
+/// The option that is `1` on a system whose GPU cannot write into volumes.
+const noVolumesKey = 'Render - No Volumes';
 
 /// The glass of a frame that has none.
 // alloc: once
@@ -22,7 +24,7 @@ const vibrantShaftsKey = 'Vibrant - Light Shafts';
 
 /// The fog's volume in one builder.
 class VibrantFog {
-  // The near end of the grid of LookInputs.air.
+  // The near end of the grid of SceneFrame.air.
   static const _near = 0.5;
 
   /// The froxels along x, y and depth at medium and at high.
@@ -44,7 +46,7 @@ class VibrantFog {
 
   /// The inputs of the frame that filled it. The listing of a scene's passes
   /// has inputs of its own.
-  LookInputs? _inputs;
+  SceneFrame? _inputs;
   int _frame = 0;
 
   /// The game's time for the moving rays, which starts anew after an hour to
@@ -80,7 +82,7 @@ class VibrantFog {
       'high' => high,
       _ => medium,
     };
-    _writable = '${prefs[FrameLooks.noVolumesKey]}' != '1';
+    _writable = '${prefs[noVolumesKey]}' != '1';
     // Another option keeps the light that the last frames have gathered.
     if (!identical(size, _size)) _filled = false;
     _size = size;
@@ -90,11 +92,11 @@ class VibrantFog {
   /// Whether the frames have the fog.
   bool get enabled => _size != null && _writable;
 
-  /// Adds the passes that fill the volume [LookInputs.air] of [f] with the fog
+  /// Adds the passes that fill the volume [SceneFrame.air] of [f] with the fog
   /// of [v] and the factors [tint] of the light from all sides in the air.
   /// Returns the block `Fog`, or null for a scene without a light grid and
   /// without a sun of the look's own, which has no fog.
-  Uint8List? add(LookInputs f, FogValues v, List<double> tint) {
+  Uint8List? add(SceneFrame f, FogValues v, List<double> tint) {
     final size = _size, list = f.light.list, maps = f.light.sunMaps;
     if (size == null || !_writable || list == null && maps == null) {
       _filled = false;
@@ -124,7 +126,7 @@ class VibrantFog {
         _groups,
         blocks: _mapBlocks
           ..['Fog'] = block
-          ..['SunMaps'] = f.block('vibrant sun maps', _bytesOf(maps!))
+          ..['SunMaps'] = maps!
           ..['Lamps'] = f.light.lamps!,
         textures: now.mapTextures
           ..['history'] = history
@@ -162,7 +164,7 @@ class VibrantFog {
       textures: now.integrateTextures
         ..['scatter'] = scatter
         ..['fogReach'] = _reach,
-      storage: _integrateStorage..['integrated'] = f.image(LookInputs.air),
+      storage: _integrateStorage..['integrated'] = f.image(SceneFrame.air),
     );
     return block;
   }
@@ -170,13 +172,13 @@ class VibrantFog {
   static const format = 'R16G16B16A16_FLOAT';
 
   /// The volume with the sum of the air that [add] fills.
-  TargetTexture volumeOf(LookInputs f) {
+  TargetTexture volumeOf(SceneFrame f) {
     final (w, h, d) = _gridOf(f);
-    return f.volume(LookInputs.air, w, h, d, format);
+    return f.volume(SceneFrame.air, w, h, d, format);
   }
 
   /// The froxels of the grid for the view of [f].
-  (int, int, int) _gridOf(LookInputs f) {
+  (int, int, int) _gridOf(SceneFrame f) {
     final (w, h, d) = _size!;
     final had = _grid;
     final width = f.width < _fullWidth ? f.width * w ~/ _fullWidth : w;
@@ -188,7 +190,7 @@ class VibrantFog {
 
   /// Adds the passes that find how far the view shows the air of each of the [w]
   /// by [h] columns.
-  void _reachOf(LookInputs f, int w, int h) {
+  void _reachOf(SceneFrame f, int w, int h) {
     final columns = f.storage('fogColumns', w, h, 'R32_FLOAT');
     _reach = f.storage('fogReach', w, h, 'R32_FLOAT');
     f
@@ -216,21 +218,8 @@ class VibrantFog {
   final _reachStorage = <String, StorageRef>{};
   final _wideStorage = <String, StorageRef>{};
 
-  /// The bytes of [rows], one view while they are the same object.
-  Uint8List _bytesOf(Float32List rows) {
-    if (!identical(rows, _rows)) {
-      _rows = rows;
-      // alloc: once per scene
-      _rowBytes = rows.buffer.asUint8List();
-    }
-    return _rowBytes;
-  }
-
-  Float32List? _rows;
-  Uint8List _rowBytes = Uint8List(0);
-
   void _fill(
-    LookInputs f,
+    SceneFrame f,
     FogValues v,
     double density,
     int w,

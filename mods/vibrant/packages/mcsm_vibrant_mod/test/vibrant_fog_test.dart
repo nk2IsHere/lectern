@@ -7,6 +7,7 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'look_bench.dart';
 import 'programs.dart';
 
 /// Frames of the fog alone over targets of the test's own.
@@ -16,6 +17,7 @@ class _Frames {
   }
 
   final air = VibrantAir();
+  final bench = LookBench();
   final values = FogValues()
     ..density = 0.01
     ..sun = 2;
@@ -57,7 +59,7 @@ class _Frames {
     inputs[FrameInput.depth] = const TargetTexture('depth');
     inputs.view.position[1] = height;
     if (haze) {
-      inputs.light.sky = (SkyValues()..haze = 0.5).paintOf(scene);
+      inputs.light.sky = SkyPaint.of((SkyValues()..haze = 0.5).paintOf(scene)!);
     }
     if (light) {
       inputs
@@ -77,7 +79,7 @@ class _Frames {
         ..[FrameInput.sunFar] = const TargetTexture('far')
         ..[FrameInput.lampShadows] = const TargetTexture('lamps', layers: 96);
     }
-    air.add(inputs, values);
+    bench.run(inputs, (f) => air.add(f, values));
     return c.plan;
   }
 

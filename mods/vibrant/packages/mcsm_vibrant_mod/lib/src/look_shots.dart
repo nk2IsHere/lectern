@@ -5,7 +5,7 @@
 // ground or while the player fights in it with the mod Free Combat.
 import 'dart:math' as math;
 
-import 'package:mcsm_look/mcsm_look.dart';
+import 'package:lectern_mod/look.dart';
 
 /// The start of a shot, the camera's agent with its place and the direction in
 /// which it looks, `x y z` each in the game's world.
@@ -89,19 +89,14 @@ class LookCase {
 
   /// Whether the case holds with [agents], the camera at [at], `x y z`, and a
   /// free [fight].
-  bool holds(
-    Iterable<SceneAgent> agents,
-    List<double>? at, {
-    bool fight = false,
-  }) {
+  bool holds(List<String> agents, List<double>? at, {bool fight = false}) {
     if (this.fight && !fight) return false;
     if (within case final w?) {
       if (at == null || at[0] < w.x0 || at[0] > w.x1) return false;
       if (at[2] < w.z0 || at[2] > w.z1) return false;
     }
     final names = this.names;
-    return names == null ||
-        agents.any((a) => a.visible && names.any((n) => n.hasMatch(a.name)));
+    return names == null || agents.any((a) => names.any((n) => n.hasMatch(a)));
   }
 }
 
@@ -120,7 +115,7 @@ abstract final class LookShots {
   /// and a free [fight], or null.
   static String? caseOf(
     Map<String, LookCase> cases,
-    Iterable<SceneAgent> agents,
+    List<String> agents,
     List<double>? at, {
     bool fight = false,
   }) {
@@ -189,8 +184,8 @@ class ShotWatch {
   }
 
   /// The same for the game's camera [c].
-  bool nextOf(String scene, CameraState c) {
-    final cut = _cut.next(c);
+  bool nextOf(String scene, LookShot c) {
+    final cut = _cut.nextTurned(c.agent, c.position, c.rotation);
     if (!cut && scene == _scene) return false;
     _begin(scene);
     return true;

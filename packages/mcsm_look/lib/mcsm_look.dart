@@ -82,6 +82,7 @@ export 'src/render/overlay_source.dart';
 export 'src/render/pipeline_states.dart';
 export 'src/render/plan_format.dart';
 export 'src/render/program/program_look.dart';
+export 'src/render/program/scene_files.dart' hide giveSceneGeometry;
 export 'src/render/program_tally.dart';
 export 'src/render/scene_rows.dart';
 export 'src/render/shader_index.dart';

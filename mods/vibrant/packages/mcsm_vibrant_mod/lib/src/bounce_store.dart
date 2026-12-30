@@ -1,6 +1,7 @@
 // The cut scenes of the bounce light on disk, in the player's data folder.
 import 'dart:typed_data';
 
+import 'package:lectern_mod/look.dart' show NativeBytes;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_gi/prismarine_gi.dart';
 import 'package:vector_math/vector_math_64.dart';
@@ -46,23 +47,34 @@ class BounceStore {
     h
       ..add(set.cells)
       ..add(set.probes)
-      ..add(
-        sliceGameFile(set.folder, 'scenes/${set.scene}.fscene')?.length ?? 0,
-      );
-    for (final m in set.meshes) {
+      ..add(set.fileSizes.first);
+    for (final (i, m) in set.meshes.indexed) {
       h
         ..addText(m.stem)
         ..addWords(m.world)
-        ..add(sliceGameFile(set.folder, 'meshes/${m.stem}.glb')?.length ?? 0);
+        ..add(set.fileSizes[i + 1]);
     }
     return '${set.scene}-$h';
   }
 
   // alloc-cold: as above.
   /// Returns the copy [name], or null without a whole one.
-  BounceCopy? read(String name) {
-    final all = _files.read(name);
-    if (all == null) return null;
+  BounceCopy? read(String name) => switch (_files.read(name)) {
+    final all? => copyOf(all),
+    null => null,
+  };
+
+  // alloc-cold: as above.
+  /// Returns the bytes of the copy [name], or null without a whole one.
+  Uint8List? readBytes(String name) => switch (_files.read(name)) {
+    final all? when copyOf(all) != null => all,
+    _ => null,
+  };
+
+  // alloc-cold: as above.
+  /// Returns the copy in the bytes [all] of a file, or null when they are no
+  /// whole one. It shares their memory.
+  static BounceCopy? copyOf(Uint8List all) {
     const placesAt = _counts * 4, wordsAt = placesAt + _places * 8;
     if (all.length < wordsAt) return null;
     final n = Int32List.sublistView(all, 0, placesAt);
@@ -76,7 +88,11 @@ class BounceStore {
       nx: n[2],
       ny: n[3],
       nz: n[4],
-      words: Uint32List.sublistView(all, wordsAt, probesAt),
+      words: _shared(
+        Uint32List.sublistView(all, wordsAt, probesAt),
+        all,
+        wordsAt,
+      ),
       marksAt: n[5],
       sidesAt: n[6],
       sides: n[7],
@@ -97,16 +113,38 @@ class BounceStore {
         px: n[8],
         py: n[9],
         pz: n[10],
-        probes: Float32List.sublistView(all, probesAt),
+        probes: _shared(Float32List.sublistView(all, probesAt), all, probesAt),
         activeCount: n[11],
       ),
     );
   }
 
+  static final _bytes = Expando<Uint8List>();
+
+  // alloc-cold: as above.
+  /// Notes the bytes behind [list], which begins at [from] of [all], when all are
+  /// outside of the heap.
+  static T _shared<T extends TypedData>(T list, Uint8List all, int from) {
+    if (NativeBytes.addressOf(all) != null) {
+      _bytes[list] = NativeBytes.part(all, from, list.lengthInBytes);
+    }
+    return list;
+  }
+
+  // alloc-cold: as above.
+  /// The bytes of [list], a list of a copy, as Lectern takes them best.
+  static Uint8List bytesOf(TypedData list) =>
+      _bytes[list] ?? Uint8List.sublistView(list);
+
   // alloc-cold: as above.
   /// Keeps [copy] as [name]. A folder that cannot be written and a disk with
   /// little space keep nothing.
-  Future<void> write(String name, BounceCopy copy) async {
+  Future<void> write(String name, BounceCopy copy) =>
+      _files.write(name, partsOf(copy));
+
+  // alloc-cold: as above.
+  /// Returns the parts of the file of [copy] in their order.
+  static List<TypedData> partsOf(BounceCopy copy) {
     final g = copy.grid, v = copy.probes;
     final head = Int32List.fromList([
       _magic, version, g.nx, g.ny, g.nz, g.marksAt, g.sidesAt, g.sides, //
@@ -117,6 +155,6 @@ class BounceStore {
       v.probeOrigin.x, v.probeOrigin.y, v.probeOrigin.z, v.spacing, //
       g.low.x, g.low.y, g.low.z, g.high.x, g.high.y, g.high.z,
     ]);
-    await _files.write(name, [head, places, g.words, v.probes]);
+    return [head, places, g.words, v.probes];
   }
 }

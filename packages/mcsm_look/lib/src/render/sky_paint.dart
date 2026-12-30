@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:lectern_mod/look.dart' show SkyColours, SkyPart;
-import 'package:prismarine_frame/prismarine_frame.dart' show FrameRole;
 
 export 'package:lectern_mod/look.dart' show SkyColours, SkyPart;
 
@@ -224,7 +223,7 @@ final class SkyPaint {
   late final Uint8List bytes = values.buffer.asUint8List();
 
   /// The block's role in a frame's plan.
-  static final role = FrameRole('LookSky');
+  static final role = SkyColours.role;
 
   /// Whether the look draws the clouds.
   final bool clouds;

@@ -4,7 +4,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
+import 'package:lectern_mod/look.dart';
 
 /// The haze's block in one builder.
 class VibrantSky {
@@ -12,11 +12,11 @@ class VibrantSky {
   late final _bytes = _block.buffer.asUint8List();
 
   /// Whether the sky of [f]'s scene has a haze.
-  bool hazes(LookInputs f) =>
+  bool hazes(SceneFrame f) =>
       f[FrameInput.depth] != null && (f.light.sky?.hazes ?? false);
 
   /// Returns the block `Sky` of `bodies/air.glsl` with the camera of [f].
-  Uint8List blockOf(LookInputs f) {
+  Uint8List blockOf(SceneFrame f) {
     final c = f.view, b = _block;
     for (var i = 0; i < 3; i++) {
       b

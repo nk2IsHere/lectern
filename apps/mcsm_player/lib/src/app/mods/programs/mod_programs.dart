@@ -3,7 +3,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:lectern_mod/host.dart' show PlayerHost, modApi;
+import 'package:lectern_mod/host.dart'
+    show ModFolders, Player, PlayerHost, modApi;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -45,6 +46,10 @@ abstract final class ModPrograms {
     return null;
   }
 
+  /// The folders of the mod [id], whose files are in [folder].
+  static ModFolders foldersOf(String id, String folder) =>
+      ModFolders(own: folder, data: mcsmPath(id), cache: mcsmPath('cache'));
+
   /// Starts the compiled mod [id] in the player's isolate and registers it with
   /// the settings and the renderer. Returns false when it does not run, with a
   /// line in [log]. Call it before the first frame's programs load.
@@ -67,6 +72,27 @@ abstract final class ModPrograms {
     log('mod $id: not started. ${problems[id]}');
     return false;
   }
+
+  /// Makes the part beside the game of a mod whose code is in Lectern still, in
+  /// this isolate and without a program. Its files are in [folder].
+  static void registerInside(
+    String id,
+    Player Function() player, {
+    required String folder,
+    required void Function(String line) log,
+  }) => UiSettingsExtensions.register(
+    ModPlayer(
+      id,
+      (orders) => PlayerHost.direct(
+        player,
+        orders,
+        folders: foldersOf(id, folder),
+        log: (text) => log('mod $id: $text'),
+      ),
+      folder: folder,
+      window: WindowDisplay.shared,
+    ),
+  );
 
   static Future<ModPlayer> _start(
     String id,
@@ -109,23 +135,18 @@ abstract final class ModPrograms {
       (orders) => PlayerHost.join(
         program.handle,
         orders,
+        folders: foldersOf(id, folder),
         log: (text) => log('mod $id: $text'),
       ),
-      window: (mod) => WindowDisplay(
-        offscreen: FrameOutputs.offscreen,
-        capturePeak: double.tryParse(
-          Platform.environment['MCSM_HDR_CAPTURE'] ?? '',
-        ),
-        onDisplay: mod.displayChanged,
-        onShown: mod.refresh,
-      ),
+      folder: folder,
+      window: WindowDisplay.shared,
       screens: screens,
     );
     ModBrightMask.makeImage = halfFloatImage;
     if (Platform.environment['MCSM_HDR_PROBE'] != null) {
       ModBrightMask.onShown = player.window.probe;
     }
-    FrameOutputs.register(player);
+    if (player.drawsLast) FrameOutputs.register(player);
     UiSettingsExtensions.register(player);
     return player;
   }

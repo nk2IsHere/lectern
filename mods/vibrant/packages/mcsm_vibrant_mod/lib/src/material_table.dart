@@ -1,7 +1,7 @@
 // The values of the look per material, read from the mod's
 // look/materials.yml, and the light per scene of its look/scenes.yml.
 import 'dart:math' as math;
-import 'package:mcsm_look/mcsm_look.dart';
+import 'package:lectern_mod/look.dart';
 import 'package:yaml/yaml.dart';
 
 import 'vibrant_values.dart';

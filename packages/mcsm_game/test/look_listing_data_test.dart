@@ -17,7 +17,7 @@ void main() {
   const listed = 'adv_seaTempleOcean.scene', shown = 'ui_saveFileConfig.scene';
 
   test('a listing has the look of its own scene', () {
-    FrameLooks.register(VibrantLook('../../mods/vibrant/look'));
+    FrameLooks.register(vibrantLook('../../mods/vibrant', data: 'none'));
     addTearDown(FrameLooks.clear);
     final files = SliceIndex(slice), index = ShaderIndex.load(slice)!;
     EffectPasses builder() => EffectPasses(

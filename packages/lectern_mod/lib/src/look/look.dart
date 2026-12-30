@@ -6,10 +6,10 @@ import '../mod_folders.dart';
 import '../protocol.dart' show readJson;
 import 'grade.dart';
 import 'lights.dart';
-import 'look_frame.dart';
 import 'look_layout.dart';
 import 'look_values.dart' as values;
 import 'look_wire.dart';
+import 'scene_frame.dart';
 import 'sky_colours.dart';
 import 'surfaces.dart';
 
@@ -60,7 +60,7 @@ final class LookShot {
 /// for each isolate that builds frames and calls it in the order of the
 /// methods. It describes passes and values, and Lectern draws them.
 abstract class Look extends ProgramPart {
-  late final _frame = LookFrame(
+  late final _frame = SceneFrame(
     (request) => ask(request.index),
     () => input,
     () => output,
@@ -81,7 +81,7 @@ abstract class Look extends ProgramPart {
 
   /// A frame begins, before anything reads the surfaces. [frame] can give the
   /// visible agents.
-  void beforeFrame(LookShot shot, LookFrame frame) {}
+  void beforeFrame(LookShot shot, SceneFrame frame) {}
 
   /// The surfaces, or null to keep the shipped ones.
   LookSurfaces? get surfaces => null;
@@ -104,19 +104,19 @@ abstract class Look extends ProgramPart {
   SkyColours? skyOf(String scene, {required bool displayValues}) => null;
 
   /// Lists the passes for a scene that opens soon.
-  void beforeScene(LookFrame frame) {}
+  void beforeScene(SceneFrame f) {}
 
   /// Adds passes before the opaque surfaces draw.
-  void beforeOpaque(LookFrame frame) {}
+  void beforeOpaque(SceneFrame f) {}
 
   /// Adds passes after the opaque surfaces.
-  void afterOpaque(LookFrame frame) {}
+  void afterOpaque(SceneFrame f) {}
 
   /// Adds passes over the whole scene.
-  void beforePost(LookFrame frame) {}
+  void beforePost(SceneFrame f) {}
 
   /// Draws the scene into its last pass, with `intoScene`.
-  void compose(LookFrame frame);
+  void compose(SceneFrame f);
 
   // The calls of Lectern.
 

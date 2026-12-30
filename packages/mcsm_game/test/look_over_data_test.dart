@@ -16,7 +16,7 @@ void main() {
 
   /// The plan of the debug scene [script] of [slice] after [at] seconds.
   FramePlan plan(String slice, String script, double at, {String? command}) {
-    FrameLooks.register(VibrantLook('../../mods/vibrant/look'));
+    FrameLooks.register(vibrantLook('../../mods/vibrant', data: 'none'));
     readLampsAtOnce = true;
     final g = GameSession(
       slice,

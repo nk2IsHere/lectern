@@ -3,6 +3,7 @@
 /// player's prismarine.yaml.
 library;
 
+import 'package:lectern_mod/look.dart' show ModFolders;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -10,6 +11,7 @@ import 'src/vibrant_look.dart';
 
 export 'src/bounce_boxes.g.dart';
 export 'src/bounce_grid.dart';
+export 'src/bounce_loader.dart';
 export 'src/bounce_store.dart';
 export 'src/bounce_values.dart';
 export 'src/bounce_volume.dart';
@@ -23,9 +25,9 @@ export 'src/vibrant_air.dart';
 export 'src/vibrant_bounce.dart';
 export 'src/vibrant_fog.dart';
 export 'src/vibrant_look.dart';
+export 'src/vibrant_player.dart';
 export 'src/vibrant_presets.dart';
 export 'src/vibrant_sky.dart';
-export 'src/vibrant_states.dart';
 export 'src/vibrant_values.dart';
 export 'src/vibrant_weather.dart';
 export 'src/weather_values.dart';
@@ -39,9 +41,22 @@ String? vibrantFolder() =>
 /// folder.
 String vibrantEditsFile() => mcsmPath('vibrant/edits.yml');
 
+/// The look with the files of the mod in [mod]. The player's edits are in [data]
+/// and the kept cells in [cache], by default in the data folder.
+ProgramLook vibrantLook(String mod, {String? data, String? cache}) =>
+    ProgramLook(
+      vibrantId,
+      join: directLook(Vibrant.new),
+      folders: ModFolders(
+        own: mod,
+        data: data ?? mcsmPath('vibrant'),
+        cache: cache ?? mcsmPath('cache'),
+      ),
+    );
+
 /// Registers the look in this isolate when the game folder points to the mod.
 void registerVibrantMod() {
   if (vibrantFolder() case final folder?) {
-    FrameLooks.register(VibrantLook('$folder/look', edits: vibrantEditsFile()));
+    FrameLooks.register(vibrantLook(folder));
   }
 }

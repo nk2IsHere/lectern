@@ -4,8 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:lectern_mod/look.dart';
 
 import 'look_layers.dart';
 import 'look_shots.dart';
@@ -15,8 +14,11 @@ import 'vibrant_bounce.dart';
 import 'vibrant_values.dart';
 import 'vibrant_weather.dart';
 
-/// The look's name in the option [FrameLooks.key].
+/// The look's name in the option [lookKey].
 const vibrantId = 'vibrant';
+
+/// The option that selects the look of the 3D scenes.
+const lookKey = 'Render - Look';
 
 /// The option of the bloom's strength in percent, 100 by default.
 const vibrantBloomKey = 'Vibrant - Bloom';
@@ -36,28 +38,14 @@ const vibrantReflectionsKey = 'Vibrant - Reflections';
 const vibrantContactKey = 'Vibrant - Contact Shadows';
 
 /// The look with its values in the files `scenes.yml` and `materials.yml` and
-/// the folder `moods` of the folder [folder].
-class VibrantLook extends FrameLook {
-  VibrantLook(this.folder, {this.edits});
-  final String folder;
+/// the folder `moods` of the mod's `look`. The bloom chain has [levels] targets
+/// from half the scene's size down.
+class Vibrant extends Look {
+  late final _folder = '${folders.own}/look';
 
   /// The file of the editor's values, which cover the ones of the folder. It
   /// does not have to exist.
-  final String? edits;
-
-  @override
-  String get id => vibrantId;
-
-  @override
-  FrameLookPasses open() => VibrantPasses(folder, edits: edits);
-}
-
-/// The look's passes in one builder. The bloom chain has [levels] targets
-/// from half the scene's size down.
-class VibrantPasses extends FrameLookPasses {
-  VibrantPasses(this._folder, {String? edits}) : _editsFile = edits;
-  final String _folder;
-  final String? _editsFile;
+  late final _editsFile = '${folders.data}/edits.yml';
   String? _edits;
 
   static const levels = 6;
@@ -79,11 +67,14 @@ class VibrantPasses extends FrameLookPasses {
   /// The values of the shown scene.
   VibrantValues get values => _values;
 
+  @override
+  void stop() => bounce.stop();
+
   /// The factors that the mood's sky gives the light in the air.
   List<double> _airTint = const [1, 1, 1];
   final _air = VibrantAir();
   final _weather = VibrantWeather();
-  late final bounce = VibrantBounce(_folder);
+  late final bounce = VibrantBounce(_folder, store: '${folders.cache}/bounce');
 
   String? _scene;
   String? _problem;
@@ -119,25 +110,25 @@ class VibrantPasses extends FrameLookPasses {
   final _glowTextures = <String, TextureRef>{};
 
   @override
-  void optionsChanged(Map<String, Object?> prefs) {
-    final percent = num.tryParse('${prefs[vibrantBloomKey]}') ?? 100;
+  void optionsChanged(Map<String, String> options) {
+    final percent = num.tryParse('${options[vibrantBloomKey]}') ?? 100;
     _bloomShare = percent.clamp(0, 200) / 100;
-    _adapts = '${prefs[vibrantAdaptationKey]}' != '0';
-    final (lights, shadows) = switch (prefs[vibrantBlocksKey]) {
+    _adapts = '${options[vibrantAdaptationKey]}' != '0';
+    final (lights, shadows) = switch (options[vibrantBlocksKey]) {
       'off' => (0, 0),
       'high' => (48, 8),
       _ => (16, 3),
     };
     _blockLights = lights;
     _blockShadows = shadows;
-    _reflections = switch (prefs[vibrantReflectionsKey]) {
+    _reflections = switch (options[vibrantReflectionsKey]) {
       'off' => 0,
       'high' => 2,
       _ => 1,
     };
-    _contact = prefs[vibrantContactKey] != 'off';
-    _air.optionsChanged(prefs);
-    bounce.optionsChanged(prefs);
+    _contact = options[vibrantContactKey] != 'off';
+    _air.optionsChanged(options);
+    bounce.optionsChanged(options);
     // The next frame reads the values again.
     _scene = null;
     _shotsOf = null;
@@ -149,10 +140,8 @@ class VibrantPasses extends FrameLookPasses {
 
   // alloc-cold: a change of an option.
   String? _readEdits() {
-    final file = _editsFile;
-    if (file == null) return null;
     try {
-      return File(file).readAsStringSync();
+      return File(_editsFile).readAsStringSync();
     } on FileSystemException {
       // Nobody has edited anything.
       return null;
@@ -175,20 +164,23 @@ class VibrantPasses extends FrameLookPasses {
   String? get entry => _shot;
 
   @override
-  void beforeFrame(String scene, CameraState camera, FrameSource source) {
+  List<String> get cameraKeys => const [LookCase.fightKey];
+
+  @override
+  void beforeFrame(LookShot shot, SceneFrame frame) {
+    final scene = shot.scene;
     // alloc: once per scene
     final watch = _watches[scene] ??= ShotWatch();
-    final own = camera.game ?? camera;
-    final cut = watch.nextOf(scene, own);
+    final cut = watch.nextOf(scene, shot);
     // A fight can begin and end within a shot.
-    final fight = keyFloat(own.keys, LookCase.fightKey, 0) > 0;
+    final fight = shot.keys[0] > 0;
     final turned = fight != _fight;
     _fight = fight;
-    if (cut || turned || scene != _shotsOf) _findShot(scene, watch, source);
+    if (cut || turned || scene != _shotsOf) _findShot(scene, watch, frame);
   }
 
   // alloc-cold: a cut, another scene or a change of an option.
-  void _findShot(String scene, ShotWatch watch, FrameSource source) {
+  void _findShot(String scene, ShotWatch watch, SceneFrame frame) {
     if (scene != _shotsOf) {
       _shotsOf = scene;
       try {
@@ -211,7 +203,7 @@ class VibrantPasses extends FrameLookPasses {
     if (_cases.isNotEmpty) {
       shot ??= LookShots.caseOf(
         _cases,
-        source.agents,
+        frame.shownAgents(),
         start?.at,
         fight: _fight,
       );
@@ -223,14 +215,14 @@ class VibrantPasses extends FrameLookPasses {
     _surfaces = _surfaces?.renewed();
   }
 
-  TableSurfaces? _surfaces;
+  LookSurfaces? _surfaces;
   String? _surfacesProblem;
 
   int _bounceVersion = 0;
 
   /// The materials, another object when the probes of a scene came or went.
   @override
-  SurfaceLook? get surfaces {
+  LookSurfaces? get surfaces {
     if (bounce.version != _bounceVersion) {
       _bounceVersion = bounce.version;
       _surfaces = _surfaces?.renewed();
@@ -239,7 +231,7 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   @override
-  void beforeOpaque(LookInputs f) {
+  void beforeOpaque(SceneFrame f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
     _air.begin();
     bounce.update(f, _values);
@@ -247,20 +239,16 @@ class VibrantPasses extends FrameLookPasses {
 
   // alloc-cold: once per scene listing.
   @override
-  void beforeScene(LookInputs f) {
+  void beforeScene(SceneFrame f) {
     _read(f);
     bounce.prepare(f, _values);
   }
 
   // alloc-cold: a change of an option.
-  TableSurfaces? _readSurfaces(String file, TableSurfaces? last) {
+  LookSurfaces? _readSurfaces(String file, LookSurfaces? last) {
     try {
-      return TableSurfaces(
+      return LookSurfaces(
         MaterialTable.read(File(file).readAsStringSync()),
-        light: _lightOf,
-        listed: (scene) => _lightOf(scene, shown: false),
-        baked: _bakedOf,
-        sky: _skyOf,
         blockLights: _blockLights,
         blockShadows: _blockShadows,
         reflections: _reflections,
@@ -277,7 +265,8 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the shown scene.
-  SurfaceLight _lightOf(String scene, {bool shown = true}) {
+  @override
+  SurfaceLight lightOf(String scene, {required bool listing}) {
     try {
       final v = _valuesOf(scene, false);
       final light = surfaceLight(v);
@@ -286,7 +275,7 @@ class VibrantPasses extends FrameLookPasses {
           ..airEnd = v.fog.distance
           ..airSky = v.fog.sky;
       }
-      light.bounce = bounce.lightOf(scene, v.bounce, shown: shown);
+      light.bounce = bounce.lightOf(scene, v.bounce, shown: !listing);
       return light;
     } on FormatException {
       // The passes report the file's problem.
@@ -297,7 +286,8 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the shown scene.
-  BakedSceneLight? _bakedOf(String scene) {
+  @override
+  BakedSceneLight? bakedLightOf(String scene) {
     try {
       final v = _valuesOf(scene, true);
       return bakedSceneLight(v, around: bounce.lightOf(scene, v.bounce));
@@ -310,7 +300,8 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the shown scene.
-  SkyPaint? _skyOf(String scene, bool displayValues) {
+  @override
+  SkyColours? skyOf(String scene, {required bool displayValues}) {
     try {
       return _valuesOf(scene, displayValues).skyPaint.paintOf(scene);
     } on FormatException {
@@ -343,14 +334,14 @@ class VibrantPasses extends FrameLookPasses {
   bool get _adapting => _adapts && _values.adaptation > 0;
 
   @override
-  void afterOpaque(LookInputs f) {
+  void afterOpaque(SceneFrame f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
     _air.add(f, _values.fog, _airTint);
     bounce.view(f);
   }
 
   @override
-  void beforePost(LookInputs f) {
+  void beforePost(SceneFrame f) {
     if (f.scene != _scene || f.displayOutput != _displayValues) _read(f);
     if (f.width != _width || f.height != _height) _size(f);
     if (_problem case final p?) f.warn(p);
@@ -365,7 +356,7 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the scene or of an option.
-  void _read(LookInputs f) {
+  void _read(SceneFrame f) {
     _scene = f.scene;
     _displayValues = f.displayOutput;
     _problem = null;
@@ -383,7 +374,13 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   // alloc-cold: a change of the view's size or of the values.
-  void _size(LookInputs f) {
+  void _size(SceneFrame f) {
+    // The blocks of the last size.
+    _firstBlocks.values.forEach(f.forget);
+    _cellBlocks.values.forEach(f.forget);
+    for (final s in _steps) {
+      s.blocks.values.forEach(f.forget);
+    }
     _width = f.width;
     _height = f.height;
     _firstBlocks['BloomFirst'] = Float32List.fromList([
@@ -421,7 +418,7 @@ class VibrantPasses extends FrameLookPasses {
     }
   }
 
-  void _bloom(LookInputs f) {
+  void _bloom(SceneFrame f) {
     final first = _steps[0];
     final glow = f[FrameInput.glowMask];
     f.draw(
@@ -467,10 +464,10 @@ class VibrantPasses extends FrameLookPasses {
     }
   }
 
-  TargetTexture _cellsIn(LookInputs f) =>
+  TargetTexture _cellsIn(SceneFrame f) =>
       f.target('bloomCells', _cellsAcross, _cellsDown, 'R11G11B10_FLOAT');
 
-  void _adapt(LookInputs f) {
+  void _adapt(SceneFrame f) {
     final v = _values;
     // The samples keep the same share of the view at each size.
     final stride = f.height > 1440
@@ -521,7 +518,7 @@ class VibrantPasses extends FrameLookPasses {
   }
 
   @override
-  void compose(LookInputs f, RenderPassPlan into) {
+  void compose(SceneFrame f) {
     final v = _values;
     _compose
       ..[0] = v.compensation
@@ -543,7 +540,7 @@ class VibrantPasses extends FrameLookPasses {
       f.draw(
         'compose',
         'Vibrant/compose_glow.frag',
-        into: into,
+        intoScene: true,
         blocks: _glowBlocks
           ..['Compose'] = f.block('vibrant compose glow', _glowBytes),
         textures: _composed(f, _glowTextures)
@@ -556,7 +553,7 @@ class VibrantPasses extends FrameLookPasses {
     f.draw(
       'compose',
       'Vibrant/compose.frag',
-      into: into,
+      intoScene: true,
       blocks: _composeBlocks,
       textures: _composed(f, _composeTextures),
     );
@@ -564,7 +561,7 @@ class VibrantPasses extends FrameLookPasses {
 
   /// Puts what both forms of the step read into [textures].
   Map<String, TextureRef> _composed(
-    LookInputs f,
+    SceneFrame f,
     Map<String, TextureRef> textures,
   ) => textures
     ..['scene'] = f[FrameInput.sceneColour]!
@@ -598,10 +595,10 @@ class _BloomStep {
   final Map<String, Uint8List> blocks;
   final _textures = <String, TextureRef>{};
 
-  TargetTexture targetIn(LookInputs f) =>
+  TargetTexture targetIn(SceneFrame f) =>
       f.target(name, width, height, 'R11G11B10_FLOAT');
 
-  Map<String, TextureRef> texturesIn(LookInputs f) =>
+  Map<String, TextureRef> texturesIn(SceneFrame f) =>
       _textures..['source'] = targetIn(f);
 }
 

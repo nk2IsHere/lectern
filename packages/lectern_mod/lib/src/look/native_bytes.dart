@@ -22,6 +22,20 @@ abstract final class NativeBytes {
     return bytes;
   }
 
-  /// The address of a list of [at], or null for another one.
+  // alloc-cold: once per use
+  /// The [length] bytes from [from] on in [bytes], a list of [at], as a list with
+  /// an address of its own.
+  static Uint8List part(Uint8List bytes, int from, int length) {
+    final address = _addresses[bytes]! + from;
+    final own = Pointer<Uint8>.fromAddress(address).asTypedList(length);
+    _addresses[own] = address;
+    _wholes[own] = bytes;
+    return own;
+  }
+
+  /// Keeps a list alive for as long as a part of it.
+  static final _wholes = Expando<Uint8List>();
+
+  /// The address of a list of [at] or [part], or null for another one.
   static int? addressOf(Uint8List bytes) => _addresses[bytes];
 }

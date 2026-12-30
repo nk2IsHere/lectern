@@ -76,7 +76,7 @@ void main() {
   test(
     'a look leaves the panes that show the views as the game blends them',
     () {
-      FrameLooks.register(VibrantLook('../../mods/vibrant/look'));
+      FrameLooks.register(vibrantLook('../../mods/vibrant', data: 'none'));
       final main = _planWithViews({
         FrameLooks.key: vibrantId,
       }).passes.whereType<RenderPassPlan>().firstWhere((p) => p.name == 'main');

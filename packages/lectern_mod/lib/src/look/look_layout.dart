@@ -166,4 +166,11 @@ enum LookRequest {
 
   /// The folder of the scene's files.
   folder,
+
+  /// The bytes of the scene's own file and of those of its meshes.
+  fileSizes,
+
+  /// Reads meshes in an isolate of Lectern, or at once. The answer is the
+  /// address of the mail that gets them.
+  geometry,
 }

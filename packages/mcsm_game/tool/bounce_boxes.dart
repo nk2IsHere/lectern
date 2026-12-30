@@ -19,6 +19,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/look.dart' show ScenePlace;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -114,7 +115,10 @@ void _record(String slice, double seconds, RegExp only, String folder) {
     }
   }
   for (final MapEntry(key: name, value: s) in scenes.entries) {
-    final grid = wholeGridOf(s.set);
+    final grid = wholeGridOf(
+      s.set,
+      readSceneGeometry(slice, name, stillMeshes(s.set.meshes)),
+    );
     if (grid == null) continue;
     final hits = _hitsOf(grid, s.cameras);
     final low = grid.origin.storage;
@@ -169,12 +173,13 @@ void _follow(
     );
     final s = scenes[name] ??= _Scene((
       scene: name,
-      folder: slice,
       materialsText: materials,
       box: null,
       cells: _wholeCells,
       probes: 64,
       meshes: (LookInputs()..source = source).meshes(),
+      // They make the name of a kept file, which this tool has none of.
+      fileSizes: const [],
     ));
     if (source.camera case final c?) s.cameras.add(c);
   }

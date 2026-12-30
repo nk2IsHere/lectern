@@ -2,6 +2,8 @@
 // (lectern_mod) runs on the thread that builds the frames and describes values
 // and passes over shared memory (docs/areas/look.md "A look as a program").
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:lectern_mod/look_host.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -13,6 +15,7 @@ import '../frame_source.dart';
 import '../sky_paint.dart';
 import '../surface_look.dart';
 import 'look_orders.dart';
+import 'scene_files.dart';
 
 /// Makes the part [lookPart] of a mod, with the functions that serve it.
 typedef JoinLook =
@@ -68,7 +71,7 @@ final class ProgramLook extends FrameLook {
     required this.folders,
     this.program = _same,
     this.hasProgram = _any,
-    required this.log,
+    this.log,
   });
   static String _same(String program) => program;
   static bool _any(String program) => true;
@@ -85,7 +88,10 @@ final class ProgramLook extends FrameLook {
   /// Whether Lectern has a stage. A pass of the mod with another one is left
   /// out.
   final bool Function(String program) hasProgram;
-  final void Function(String line) log;
+
+  /// Takes the lines of the mod's mistakes. Without it they are warnings of the
+  /// next frame.
+  final void Function(String line)? log;
 
   @override
   FrameLookPasses open() => ProgramLookPasses(this);
@@ -148,12 +154,14 @@ final class ProgramLookPasses extends FrameLookPasses {
   int _throws = 0;
   static const _mostThrows = 10;
 
-  final _logged = <String>{};
+  final _logged = <String>{}, _lines = <String>[];
 
   // alloc-cold: a mistake of the mod
   /// Logs [text] once, as a mistake comes back with every frame.
   void _log(String text) {
-    if (_logged.add(text)) look.log('look ${look.id}: $text');
+    if (!_logged.add(text)) return;
+    final line = 'look ${look.id}: $text';
+    look.log == null ? _lines.add(line) : look.log!(line);
   }
 
   // The calls.
@@ -173,6 +181,10 @@ final class ProgramLookPasses extends FrameLookPasses {
 
   /// Runs a call of a frame with the facts of [f] and carries out its orders.
   void _frameCall(int number, LookInputs f, {RenderPassPlan? into}) {
+    if (_lines.isNotEmpty) {
+      _lines.forEach(f.warn);
+      _lines.clear();
+    }
     if (_over) return;
     _inputs = f;
     _facts(f);
@@ -206,7 +218,7 @@ final class ProgramLookPasses extends FrameLookPasses {
       _orders.run(_output, _inputs, null, namesOnly: true);
       return;
     }
-    look.log('look ${look.id}: ended after $_throws mistakes');
+    _log('ended after $_throws mistakes');
     leave();
   }
 
@@ -381,6 +393,8 @@ final class ProgramLookPasses extends FrameLookPasses {
     ),
     LookRequest.folder => _answerText(_inputs?.folder ?? ''),
     LookRequest.meshes => _meshes(),
+    LookRequest.fileSizes => _fileSizes(),
+    LookRequest.geometry => _geometry(),
   };
 
   // alloc-cold: as above
@@ -405,6 +419,41 @@ final class ProgramLookPasses extends FrameLookPasses {
     }
     _requests.used = to.at << 3;
     return all.length;
+  }
+
+  // alloc-cold: once per scene
+  int _fileSizes() {
+    final f = _inputs, to = LookWriter(_requests, (_) => 0);
+    if (f == null) return 0;
+    final all = sceneFileSizes(f.folder, f.scene, f.meshes());
+    all.forEach(to.integer);
+    return all.length;
+  }
+
+  // alloc-cold: once per scene
+  int _geometry() {
+    final from = LookReader(_requests, _orders.texture);
+    final now = from.flag(null);
+    final scene = from.text(null), folder = from.text(null);
+    final meshes = [
+      for (var n = from.integer(null); n > 0; n--)
+        (
+          stem: from.text(null),
+          world: Float32List.fromList(from.numbers(null)),
+        ),
+    ];
+    final mail = NativeMail();
+    if (now) {
+      giveSceneGeometry((folder, scene, meshes, mail.address));
+    } else {
+      Isolate.spawn(giveSceneGeometry, (
+        folder,
+        scene,
+        meshes,
+        mail.address,
+      ), debugName: 'scene geometry');
+    }
+    return mail.address;
   }
 
   // The values.

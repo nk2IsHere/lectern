@@ -7,6 +7,7 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'look_bench.dart';
 import 'programs.dart';
 
 /// Frames of the look with the weather of the edits [weather].
@@ -14,9 +15,10 @@ class _Frames {
   _Frames(String weather, {this.fogs = true, this.displayValues = false}) {
     final folder = Directory.systemTemp.createTempSync('weather');
     addTearDown(() => folder.deleteSync(recursive: true));
-    final edits = File('${folder.path}/edits.yml')
-      ..writeAsStringSync('scenes: {adv_beaconTown: {$weather}}');
-    look = VibrantLook('../../look', edits: edits.path).open()
+    File(
+      '${folder.path}/edits.yml',
+    ).writeAsStringSync('scenes: {adv_beaconTown: {$weather}}');
+    look = openVibrant(data: folder.path)
       ..optionsChanged({if (!fogs) vibrantShaftsKey: 'off'});
   }
 
@@ -63,12 +65,12 @@ class _Frames {
       ..[FrameInput.lightGrid] = const TargetTexture('grid')
       ..[FrameInput.lightGridSlices] = _texels
       ..light.list = _lights;
-    inputs.light.sky =
-        (SkyValues()
-                ..share = 1
-                ..sceneLight = 1)
-              .paintOf('adv_beaconTown')!
-          ..takeLight(light, light, light, step: step);
+    inputs.light.sky = SkyPaint.of(
+      (SkyValues()
+            ..share = 1
+            ..sceneLight = 1)
+          .paintOf('adv_beaconTown')!,
+    )..takeLight(light, light, light, step: step);
     inputs.light.ambient.fillRange(0, 3, 1);
     look.beforeOpaque(inputs);
     if (!displayValues) look.afterOpaque(inputs);

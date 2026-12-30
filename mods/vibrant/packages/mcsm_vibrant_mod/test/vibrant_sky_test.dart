@@ -3,6 +3,7 @@ import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
+import 'look_bench.dart';
 import 'programs.dart';
 
 FramePlan _frame(SkyValues values, {bool displayValues = false}) {
@@ -32,8 +33,10 @@ FramePlan _frame(SkyValues values, {bool displayValues = false}) {
     ..displayValues = displayValues
     ..[FrameInput.sceneColour] = const TargetTexture('scene')
     ..[FrameInput.depth] = const TargetTexture('depth');
-  f.light.sky = values.paintOf('adv_one')?..aim(0, 1, 0, shown: true);
-  VibrantAir().add(f, FogValues());
+  if (values.paintOf('adv_one') case final sky?) {
+    f.light.sky = SkyPaint.of(sky)..aim(0, 1, 0, shown: true);
+  }
+  LookBench().run(f, (f) => VibrantAir().add(f, FogValues()));
   return c.plan;
 }
 
@@ -55,7 +58,7 @@ void main() {
     expect(plan.frameBlocks[block]!.length, rows['Sky']! * 16);
     expect(SkyValues().paintOf(''), isNull);
     expect(
-      (SkyValues()..haze = 1).paintOf('')!.bytes.length,
+      SkyPaint.of((SkyValues()..haze = 1).paintOf('')!).bytes.length,
       rows['LookSky']! * 16,
     );
   });
@@ -87,7 +90,7 @@ void main() {
       ..haze = 0.5
       ..hazeFrom = 30
       ..warmWidth = 90;
-    final sky = values.paintOf('')!;
+    final sky = SkyPaint.of(values.paintOf('')!);
     // Half of the light is left after 100 metres, and half of the warm colour
     // at a right angle to the sun.
     expect(sky.values[14] * 100, closeTo(0.6931, 1e-3));

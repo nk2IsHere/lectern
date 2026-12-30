@@ -73,7 +73,6 @@ String? _opt(List<String> args, String name) => [
 
 List<String> _framesOf(String overlay, DebugMenuEntry e, List<String> args) {
   registerBuildMods();
-  VibrantBounce.waits = true;
   final slice = resolveSlice(overlay);
   final g = GameSession(slice, timeSeed: fixedTimeSeed, log: (_) {})
     ..setDevice(1920, 1080)
@@ -111,6 +110,7 @@ List<String> _framesOf(String overlay, DebugMenuEntry e, List<String> args) {
     ..height = 1080
     ..prefs = RenderPrefs.fromPrefs({
       FrameLooks.key: _opt(args, 'look') ?? vibrantId,
+      vibrantWaitKey: '1',
       for (final a in args)
         if (a.startsWith('--option='))
           a.split('=')[1]: a.split('=').skip(2).join('='),
