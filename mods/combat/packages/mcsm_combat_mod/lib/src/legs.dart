@@ -4,7 +4,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:lectern_mod/game.dart' show Agent, Game, Joint;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 
@@ -96,16 +96,11 @@ final class Legs {
   final _a = Turn(), _b = Turn(), _c = Turn(), _d = Turn();
 
   // alloc-cold: once per fight and restore
-  /// The legs of [sk] as the agent stands in the first frame of the clip of [v],
-  /// or null for another skeleton.
-  static Legs? of(
-    SkeletonData? sk,
-    ChoreEngine engine,
-    String agent,
-    CrawlValues v,
-  ) {
-    final all = sk?.joints;
-    if (all == null) return null;
+  /// The legs of [agent] as it stands in the first frame of the clip of [v], or
+  /// null for another skeleton.
+  static Legs? of(Game game, Agent agent, CrawlValues v) {
+    final all = agent.skeleton;
+    if (all.isEmpty) return null;
     List<int> under(int i) => [
       for (final (n, j) in all.indexed)
         if (j.parent == i) n,
@@ -128,31 +123,37 @@ final class Legs {
       }
     }
     return Legs._(v, [for (final i in parts) all[i].name], sides.length)
-      .._measure(sk!, parts, sides, engine.clipFor(agent, '${v.clip}.anm'));
+      .._measure(all, parts, sides, game.clipPose(agent, v.clip));
   }
 
-  static double _z0(SkeletonJoint j) => j.rest.translation.z;
+  static double _z0(Joint j) => j.z;
 
   // alloc-cold: once per fight and restore
-  void _measure(SkeletonData sk, List<int> at, List<int> sides, Clip? c) {
+  void _measure(
+    List<Joint> all,
+    List<int> at,
+    List<int> sides,
+    Float64List? pose,
+  ) {
     final n = at.length;
     final turns = [for (var i = 0; i < n; i++) Turn()];
     final px = Float64List(n), py = Float64List(n), pz = Float64List(n);
     for (var i = 0; i < n; i++) {
-      final j = sk.joints[at[i]];
-      final q = c?.sample(j.name, 0)?.rotation ?? j.rest.rotation;
-      final t = j.rest.translation, own = Turn(q.x, q.y, q.z, q.w);
+      final j = all[at[i]], o = 7 * at[i] + 3;
+      final own = pose == null
+          ? Turn(j.qx, j.qy, j.qz, j.qw)
+          : Turn(pose[o], pose[o + 1], pose[o + 2], pose[o + 3]);
       if (i == 0) {
         // The body itself stands level.
-        _high = t.y;
+        _high = j.y;
         continue;
       }
       _still
-        ..[4 * i] = q.x
-        ..[4 * i + 1] = q.y
-        ..[4 * i + 2] = q.z
-        ..[4 * i + 3] = q.w;
-      final k = at.indexOf(j.parent), up = turns[k]..rotate(t.x, t.y, t.z);
+        ..[4 * i] = own.x
+        ..[4 * i + 1] = own.y
+        ..[4 * i + 2] = own.z
+        ..[4 * i + 3] = own.w;
+      final k = at.indexOf(j.parent), up = turns[k]..rotate(j.x, j.y, j.z);
       px[i] = px[k] + up.vx;
       py[i] = py[k] + up.vy;
       pz[i] = pz[k] + up.vz;

@@ -130,9 +130,8 @@ final class Beside {
 
   // alloc-cold: once per fight
   void _dress(GameSession s, Agent a) {
-    final e = s.runtime.engine;
-    for (final m in body.start(e, a.name, a.scene.name, s.animations)) {
-      s.log('Free Combat: the game has no clip $m');
+    for (final m in body.start(s.game, a)) {
+      s.game.log('Free Combat: the game has no clip $m');
     }
   }
 
@@ -157,7 +156,7 @@ final class Beside {
   // alloc-cold: once per restore
   void restored(GameSession s) {
     if (agent case final a?) {
-      body.restored(s.runtime.engine, a.name, s.animations);
+      body.restored(s.game, a);
     }
   }
 

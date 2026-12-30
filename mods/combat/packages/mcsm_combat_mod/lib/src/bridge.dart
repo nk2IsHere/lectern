@@ -3,7 +3,7 @@
 // last of them.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent, Game, ScriptCallback;
+import 'package:lectern_mod/game.dart' show Agent, Game;
 import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -18,6 +18,7 @@ final _states = Expando<CombatState>('combat of a session');
 CombatState? snapping;
 
 extension BridgeSession on GameSession {
+  Game get game => combat.part;
   CombatState get combat => _states[this]!;
   set combat(CombatState s) => _states[this] = s;
 
@@ -40,6 +41,7 @@ CombatState _stateOf(GameScene s) => _states[s]!;
 /// Notes that [a] is [live] in the game of [state].
 Agent bridge(CombatState state, Agent a, GameAgent live) {
   if (_lives[a] == null) {
+    // alloc: the first use of an agent
     _lives[a] = (agent: live, state: state);
     _states[live.scene] = state;
   }
@@ -49,6 +51,7 @@ Agent bridge(CombatState state, Agent a, GameAgent live) {
 /// The states of the sessions that run.
 final running = <CombatState>[];
 
+// alloc-cold: the first use of an agent
 /// Finds the game's side of an agent that a request or a script gave.
 _Live _find(Agent a) {
   for (final s in running.reversed) {
@@ -114,18 +117,9 @@ extension LiveAgent on Agent {
   ) => live.placeLocal(x, y, z, qx, qy, qz, qw);
 }
 
-/// Writes the numbers of the mod's agents into the snapshot of the game.
-void bridgeSnap(SnapRegistry reg) => reg
-  ..codec<Agent>(
-    'combat.Agent',
-    writeNew: (w, a) => w.uint(a.id),
-    make: (r) => snapping!.known(r.uint()),
-  )
-  ..codec<ScriptCallback>(
-    'combat.Callback',
-    writeNew: (w, c) => w.uint(c.id),
-    make: (r) => snapping!.part.callbackOf(r.uint()),
-  );
+/// Writes the mod's objects into the snapshot of the game.
+void bridgeSnap(SnapRegistry reg) =>
+    Game.addTo(reg, 'combat.', () => snapping!.part);
 
 extension BridgeScene on GameScene {
   // alloc-cold: once per fight

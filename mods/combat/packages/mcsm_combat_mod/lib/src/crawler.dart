@@ -2,15 +2,13 @@
 // stands at its place on the ground until its group steps, and the legs bend to
 // their feet. Thus nothing slides when it goes to a side, turns or is thrown.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Game, JointPose;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'body.dart' show letGo;
-import 'bridge.dart';
 import 'foe.dart';
 import 'foe_body.dart';
 import 'gait.dart' show easeShare, rootOf, sizeOf, wrapAngle;
@@ -80,7 +78,6 @@ final class CrawlingBody extends FoeBody {
   Legs? get legs => _legs;
   Legs? _legs;
   JointPose? _layer;
-  List<Controller> _runs = const [];
 
   @override
   bool get isOn => _layer != null;
@@ -128,30 +125,20 @@ final class CrawlingBody extends FoeBody {
 
   // alloc-cold: once per fight
   @override
-  void start(GameSession s) {
-    final a = _foe.agent, file = a.data.skeleton;
-    final sk = file == null ? null : s.slice.skeleton(file);
-    final legs = _legs = Legs.of(sk, s.runtime.engine, a.name, values);
+  void start(Game game) {
+    final a = _foe.agent, legs = _legs = Legs.of(game, a, values);
     if (legs == null) return;
-    final c = Controller(length: 1, priority: _at, manualTime: true)..play();
-    _runs = s.animations;
-    _layer = JointPose(a.name, c, joints: legs.joints, scene: a.scene.name);
-    s.runtime.engine.addLayer(_layer!);
+    _layer = game.pose(a, legs.joints, priority: _at)..weight = 1;
   }
 
   // alloc-cold: once per restore
   @override
-  void restored(GameSession s) {
-    final a = _foe.agent, file = a.data.skeleton;
-    final sk = file == null ? null : s.slice.skeleton(file);
-    _legs = Legs.of(sk, s.runtime.engine, a.name, values);
-    _legs?.takeState(_state);
-    _runs = s.animations;
-  }
+  void restored(Game game) =>
+      (_legs = Legs.of(game, _foe.agent, values))?.takeState(_state);
 
   @override
   void stop(double seconds) {
-    if (_layer case final l?) letGo(l.controller, seconds, _runs);
+    _layer?.letGo(seconds);
     _layer = null;
   }
 
@@ -404,7 +391,7 @@ final class CrawlingBody extends FoeBody {
       _root.setProduct(_root, _by);
     }
     legs.solve(
-      layer.rotations,
+      _turns,
       o.x + offX,
       o.feet.shown + o.push.height + offY,
       o.z + offZ,
@@ -417,7 +404,14 @@ final class CrawlingBody extends FoeBody {
       _tailYaw,
       _tailPitch,
     );
+    final t = _turns;
+    for (var i = 0; i < legs.joints.length; i++) {
+      layer.setTurn(i, t[4 * i], t[4 * i + 1], t[4 * i + 2], t[4 * i + 3]);
+    }
   }
+
+  /// The turns of the joints of the legs in the last pose.
+  late final _turns = Float64List(4 * _legs!.joints.length);
 
   // alloc-cold: a snapshot
   @override

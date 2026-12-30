@@ -240,10 +240,10 @@ final class Foe implements Solid {
 
   // alloc-cold: once per fight
   /// Puts the clips of its steps on it.
-  void _dress(GameSession s) => body.start(s);
+  void _dress(GameSession s) => body.start(s.game);
 
   // alloc-cold: once per restore
-  void restored(GameSession s) => body.restored(s);
+  void restored(GameSession s) => body.restored(s.game);
 
   // alloc-cold: once per fight
   void end() {
@@ -281,7 +281,9 @@ final class Foe implements Solid {
       _dress(s);
     }
     alive = lives;
-    if (striking >= 0 && values.arm.isNotEmpty) _arm.read(s, _attack);
+    if (_attack case final a? when striking >= 0 && values.arm.isNotEmpty) {
+      _arm.read(s.game, a.time);
+    }
   }
 
   /// The way of its look.
@@ -823,7 +825,7 @@ final class Foe implements Solid {
       return write();
     }
     var low = 0.0;
-    if (_arm.lift(s) case final up when up >= 0 && !_blown) {
+    if (_arm.lift(s.game) case final up when up >= 0 && !_blown) {
       final over = up + push.height;
       low = math.max(_flies ? 0 : up / 2, over - values.highest);
     }

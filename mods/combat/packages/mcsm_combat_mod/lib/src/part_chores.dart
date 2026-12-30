@@ -5,7 +5,8 @@ import 'package:mcsm_chore/mcsm_chore.dart' show BodyPart, Controller;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'body.dart';
+/// The upper body.
+const _trunk = {'AG_BodyUpper': 1.0};
 
 /// All of a body but its root, thus the clip neither lifts nor turns the body.
 const _rooted = {'AG_BodyUpper': 1.0, 'AG_BodyLower': 1.0};
@@ -44,7 +45,7 @@ final class PartChores {
       if (!identical(i.controller, _chores[at])) continue;
       // The weapon is an agent of the chore too, and its grip is a mover.
       i
-        ..part = BodyPart(agent, _legs[at] ? _rooted : trunkGroups)
+        ..part = BodyPart(agent, _legs[at] ? _rooted : _trunk)
         ..staysPut = (a) => a == agent;
     }
   }

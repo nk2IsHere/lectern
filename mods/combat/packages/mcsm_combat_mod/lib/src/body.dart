@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:lectern_mod/game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -11,22 +11,10 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'gait.dart';
 import 'values_fight.dart';
 
-/// The bone groups of the steps and of the trunk with the arms and the head.
-const legGroups = {'AG_Root': 1.0, 'AG_BodyLower': 1.0};
-const trunkGroups = {'AG_BodyUpper': 1.0};
-const _bodyGroups = {...legGroups, ...trunkGroups};
-
-// alloc-cold: once per layer and fight
-/// Takes the layer of [c] off over [seconds]. The fight has moved its time, which
-/// the session goes on with among the clips that it [runs].
-void letGo(Controller c, double seconds, List<Controller> runs) {
-  if (seconds <= 0 || c.ownContribution <= 0) return c.kill();
-  c
-    ..manualTime = false
-    ..looping = true
-    ..fadeOut(seconds);
-  runs.add(c);
-}
+/// The bone groups of the steps and of the whole body.
+const _legGroups = [BoneGroup.root, BoneGroup.legs];
+const _trunkGroups = [BoneGroup.trunk];
+const _bodyGroups = [..._legGroups, ..._trunkGroups];
 
 /// The clips of a [Gait] on an agent. They count above the game's own walk and
 /// below its chores.
@@ -59,7 +47,7 @@ final class BodyLayers {
   /// The clips that can cover the pose for a moment, that of the legs alone or
   /// of the whole body, whose trunk keeps to the look.
   final List<BodyCover> covers;
-  final _covers = <Controller>[];
+  final _covers = <Clip>[];
 
   /// The hips in the clips of [_covers].
   final _coverHips = <HipTurn>[];
@@ -81,7 +69,7 @@ final class BodyLayers {
 
   /// The controllers of the clips of the legs in the order of the gait, those
   /// of the arms, and the turns of the trunk and of the neck.
-  final _legs = <Controller>[], _arms = <Controller>[];
+  final _legs = <Clip>[], _arms = <Clip>[];
   JointTurn? _twist, _neck, _level, _arm, _tuck, _bend, _sway;
 
   /// The joints of the legs. The game's tools gave no name to the first two of
@@ -91,7 +79,7 @@ final class BodyLayers {
   static const _ankleL = '344b04ea5cadacbf', _ankleR = '0cc2150d8d5f7117';
 
   /// The clips of the swings on the legs.
-  final _swingLegs = <Controller>[];
+  final _swingLegs = <Clip>[];
 
   /// The turn of the hips in the clips of the steps, in the stand and in the
   /// swings.
@@ -142,69 +130,44 @@ final class BodyLayers {
   bool get isOn => _twist != null;
 
   // alloc-cold: once per fight
-  /// Puts the clips on [agent] of [scene]. Returns the names of the clips that
-  /// the game lacks. The session goes on with the clips that it [runs].
-  List<String> start(
-    ChoreEngine engine,
-    String agent,
-    String scene,
-    List<Controller> runs,
-  ) {
-    _runs = runs;
+  /// Puts the clips on [agent]. Returns the names of the clips that the game
+  /// lacks.
+  List<String> start(Game game, Agent agent) {
     final missing = <String>[];
-    Controller add(String clip, int priority, Map<String, double> groups) {
-      final file = '$clip.anm', found = engine.clipFor(agent, file);
-      if (found == null && clip.isNotEmpty) missing.add(clip);
-      final c = Controller(
-        length: found?.length ?? 1,
-        priority: priority,
-        manualTime: true,
-      );
-      c
-        ..ownContribution = 0
-        ..play();
-      engine.addLayer(BodyClip(agent, file, c, groups, scene: scene));
+    Clip add(String clip, int priority, List<BoneGroup> groups) {
+      final c = game.clip(agent, clip, priority: priority, groups: groups);
+      if (!c.isFound && clip.isNotEmpty) missing.add(clip);
       return c;
     }
 
     final clips = gait.values.clips;
     for (final (i, c) in clips.indexed) {
-      _legs.add(add(c.clip, _legsAt + i, legGroups));
+      _legs.add(add(c.clip, _legsAt + i, _legGroups));
     }
     for (final (i, name) in _armNames.indexed) {
-      _arms.add(add(name, _armsAt + i, trunkGroups));
+      _arms.add(add(name, _armsAt + i, _trunkGroups));
     }
     for (final (i, s) in swings.indexed) {
-      _swingLegs.add(add(s.clip, _swingsAt + i, legGroups));
+      _swingLegs.add(add(s.clip, _swingsAt + i, _legGroups));
     }
     for (final (i, s) in stances.indexed) {
       s
-        .._legs = add(s.clip, _stancesAt + i, legGroups)
-        .._trunk = add(s.clip, _stanceArmsAt + i, trunkGroups);
+        .._legs = add(s.clip, _stancesAt + i, _legGroups)
+        .._trunk = add(s.clip, _stanceArmsAt + i, _trunkGroups);
     }
     for (final (i, c) in covers.indexed) {
       _covers.add(
         c.legs
-            ? add(c.clip, _coverLegsAt + i, legGroups)
+            ? add(c.clip, _coverLegsAt + i, _legGroups)
             : add(c.clip, _coversAt + i, _bodyGroups),
       );
     }
-    _measure(engine, agent);
+    _measure(game, agent);
     JointTurn turn(
       List<String> joints,
       List<double> shares, [
       int priority = _turnsAt,
-    ]) {
-      final t = JointTurn(
-        agent,
-        Controller(length: 1, priority: priority, manualTime: true)..play(),
-        joints: joints,
-        shares: shares,
-        scene: scene,
-      );
-      engine.addLayer(t);
-      return t;
-    }
+    ]) => game.turn(agent, joints, shares, priority: priority);
 
     // The trunk leans in its own way, thus it turns below its bends.
     _twist = turn(
@@ -225,11 +188,8 @@ final class BodyLayers {
         const [-1, 2, -1, -1, 2, -1],
         _levelAt,
       );
-      for (final t in [_tuck!, _bend!]) {
-        t
-          ..axisX = 1
-          ..axisY = 0;
-      }
+      _tuck!.axis(1, 0, 0);
+      _bend!.axis(1, 0, 0);
       _nod = turn(const ['spine3', 'spine4'], const [0.5, 0.5], _levelAt);
       _sway = turn(const ['spine0', 'spine1'], const [0.6, 0.4], _swayAt);
     }
@@ -238,8 +198,8 @@ final class BodyLayers {
 
   // alloc-cold: once per fight and restore
   /// Reads how the hips turn in the clips.
-  void _measure(ChoreEngine engine, String agent) {
-    HipTurn of(String clip) => HipTurn(engine, agent, clip);
+  void _measure(Game game, Agent agent) {
+    HipTurn of(String clip) => HipTurn(game, agent, clip);
     _stepHips
       ..clear()
       ..addAll([for (final c in gait.values.clips) of(c.clip).at(0)]);
@@ -258,12 +218,7 @@ final class BodyLayers {
   }
 
   /// Reads the clips again after a restore.
-  void restored(ChoreEngine engine, String agent, List<Controller> runs) {
-    _runs = runs;
-    _measure(engine, agent);
-  }
-
-  List<Controller> _runs = [];
+  void restored(Game game, Agent agent) => _measure(game, agent);
 
   /// The body swings by [clip] at [time] with the share [part] of the pose, or
   /// it does not with null. The trunk turns as the hips of the clip do, as far
@@ -279,14 +234,14 @@ final class BodyLayers {
   /// share [part]. The trunk leans ahead by [lean] more.
   void cover(int i, double time, double part, double lean) {
     if (i >= _covers.length) return;
-    if (i != _cover) _covers[_cover].ownContribution = 0;
+    if (i != _cover) _covers[_cover].weight = 0;
     _cover = i;
     _covered = part;
     _coverTime = time;
     _lean = lean * part;
     _covers[i]
       ..time = time
-      ..ownContribution = part;
+      ..weight = part;
   }
 
   /// The length of the clip [i] of [covers].
@@ -302,9 +257,9 @@ final class BodyLayers {
       ..._covers,
       for (final s in stances) ...[?s._legs, ?s._trunk],
       for (final t in [_twist, _neck, _level, _arm, _tuck, _bend, _nod, _sway])
-        ?t?.controller,
+        ?t,
     ]) {
-      letGo(c, seconds, _runs);
+      c.letGo(seconds);
     }
     _legs.clear();
     _arms.clear();
@@ -344,17 +299,13 @@ final class BodyLayers {
     _neck!.angle = (g.neck + _headTurn) * own;
     // Around the way of the trunk, seen from the hips.
     _level!
-      ..axisX = -libm.sin(t)
-      ..axisY = 0
-      ..axisZ = -libm.cos(t)
+      ..axis(-libm.sin(t), 0, -libm.cos(t))
       ..angle = g.level * own;
     _arm!.angle = math.min(0.0, g.neck) * g.values.arm * own;
     if (_sway case final o?) {
       final to = swayTo - yaw - turned - _clipHips;
       o
-        ..axisX = libm.cos(to)
-        ..axisY = 0
-        ..axisZ = -libm.sin(to)
+        ..axis(libm.cos(to), 0, -libm.sin(to))
         ..angle = sway * (1 - s);
     }
     _tuck?.angle = tuck * (1 - s);
@@ -386,22 +337,22 @@ final class BodyLayers {
     for (var i = 0; i < stances.length; i++) {
       final s = stances[i], w = s.share;
       s._legs!
-        ..ownContribution = w * stands
+        ..weight = w * stands
         ..time = s.time % s._legs!.length;
       s._trunk!
-        ..ownContribution = w
+        ..weight = w
         ..time = s.time % s._trunk!.length;
       hips += (s._hips - hips) * w * stands;
       want += (s._hips + s.turn - want) * w;
       _headTurn -= s.turn * w;
     }
     for (var i = 0; i < _swingLegs.length; i++) {
-      if (i != _swing) _swingLegs[i].ownContribution = 0;
+      if (i != _swing) _swingLegs[i].weight = 0;
     }
     if (_swing >= 0) {
       final to = _swingHips[_swing].at(_swingTime);
       _swingLegs[_swing]
-        ..ownContribution = _swingShare * stands
+        ..weight = _swingShare * stands
         ..time = _swingTime;
       hips += (to - hips) * _swingShare * stands;
       want += (to - want) * _swingShare;
@@ -413,9 +364,7 @@ final class BodyLayers {
     _headTurn -= open;
     chest = want - g.neck;
     _nod
-      ?..axisX = libm.cos(chest)
-      ..axisY = 0
-      ..axisZ = libm.sin(chest)
+      ?..axis(libm.cos(chest), 0, libm.sin(chest))
       ..angle = pitch * (1 - _covered) + _lean;
     return want - hips;
   }
@@ -423,12 +372,12 @@ final class BodyLayers {
   /// Gives each controller the weight with which it covers those below it, so
   /// that every clip counts with its share of [weights] times [all] over the
   /// stand.
-  static void _stack(List<Controller> to, Float64List weights, double all) {
+  static void _stack(List<Clip> to, Float64List weights, double all) {
     var left = 1.0;
     for (var i = to.length - 1; i >= 0; i--) {
       final w = weights[i] * all;
       final share = left > 1e-6 ? math.min(1.0, w / left) : 0.0;
-      to[i].ownContribution = share;
+      to[i].weight = share;
       left -= w;
     }
   }
@@ -457,14 +406,14 @@ final class BodyLayers {
     ..ref(_sway);
 
   void snapRead(SnapReader r) {
-    r.listInto(_legs, r.ref<Controller>);
-    r.listInto(_arms, r.ref<Controller>);
-    r.listInto(_swingLegs, r.ref<Controller>);
-    r.listInto(_covers, r.ref<Controller>);
+    r.listInto(_legs, r.ref<Clip>);
+    r.listInto(_arms, r.ref<Clip>);
+    r.listInto(_swingLegs, r.ref<Clip>);
+    r.listInto(_covers, r.ref<Clip>);
     for (var i = 0, n = r.uint(); i < n; i++) {
       stances[i]
-        .._legs = r.ref<Controller?>()
-        .._trunk = r.ref<Controller?>()
+        .._legs = r.ref<Clip?>()
+        .._trunk = r.ref<Clip?>()
         ..share = r.f64();
     }
     pitch = r.f64();
@@ -493,7 +442,7 @@ final class Stance {
 
   /// The turn of the chest beside that of the clip.
   final double turn;
-  Controller? _legs, _trunk;
+  Clip? _legs, _trunk;
   double _hips = 0;
 
   /// Its share of the pose, 0 to 1, and the time in its clip.
@@ -507,21 +456,17 @@ typedef BodyCover = ({String clip, bool legs});
 /// ground, over its time.
 final class HipTurn {
   // alloc-cold: once per clip and fight
-  HipTurn(ChoreEngine engine, String agent, String clip) {
-    final c = engine.clipFor(agent, '$clip.anm');
-    if (c == null || c.joints.isEmpty) return;
-    length = c.length;
-    final hips = c.joints.first;
-    for (var i = 0; i <= _parts; i++) {
-      final now = c.sample(hips, length * i / _parts);
-      if (now == null) return;
-      final q = now.rotation, p = now.translation;
-      _xs[i] = p.x;
-      _zs[i] = p.z;
-      final yaw = libm.atan2(
-        2 * (q.x * q.z + q.w * q.y),
-        1 - 2 * (q.x * q.x + q.y * q.y),
-      );
+  HipTurn(Game game, Agent agent, String clip) {
+    final path = game.clipPath(agent, clip, _parts);
+    if (path == null) return;
+    length = path.length;
+    final at = Float64List(7);
+    for (var i = 0; i < path.count; i++) {
+      path.at(i, at);
+      final x = at[3], y = at[4], z = at[5], w = at[6];
+      _xs[i] = at[0];
+      _zs[i] = at[2];
+      final yaw = libm.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
       _yaws[i] = i == 0 ? yaw : _yaws[i - 1] + wrapAngle(yaw - _yaws[i - 1]);
     }
   }

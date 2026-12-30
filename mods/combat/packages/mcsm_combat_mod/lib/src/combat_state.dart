@@ -491,6 +491,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     snapping = this;
     _isRestored = true;
     _host.snapRead(r);
+    _host.rows.agents.forEach(handle);
     onHit = r.ref<ScriptCallback?>();
     onAttack = r.ref<ScriptCallback?>();
     onReach = r.ref<ScriptCallback?>();

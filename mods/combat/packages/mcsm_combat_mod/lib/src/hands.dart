@@ -3,13 +3,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:lectern_mod/game.dart' show Agent, Bone;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
-import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import 'arms.dart';
 import 'arrows.dart';
@@ -100,39 +98,16 @@ final class Hands {
 
   // alloc-cold: once per fight
   void start(GameSession s) {
-    final p = fight.player, sk = _skeleton(s);
     for (final a in [shield.arm, cross.arm]) {
-      a.start(s.runtime.engine, sk, p.name, p.scene.name, s.animations);
+      a.start(fight.game, fight.player);
     }
-    _measure(sk);
   }
-
-  SkeletonData? _skeleton(GameSession s) =>
-      switch (fight.player.data.skeleton) {
-        final n? => s.slice.skeleton(n),
-        null => null,
-      };
 
   // alloc-cold: once per restore
   void restored(GameSession s) {
-    final sk = _skeleton(s);
-    shield.arm.measure(sk, s.animations);
-    cross.arm.measure(sk, s.animations);
-    _measure(sk);
+    shield.arm.measure(fight.player);
+    cross.arm.measure(fight.player);
   }
-
-  // alloc-cold: once per fight and restore
-  void _measure(SkeletonData? sk) {
-    for (final j in sk?.joints ?? const []) {
-      if (j.name == _chestName || j.name == symbolOf(_chestName)) {
-        _chestJoint = j.name;
-      }
-    }
-  }
-
-  /// The joint of the chest as the skeleton names it.
-  String _chestJoint = '';
-  static const _chestName = 'spine4';
 
   // alloc-cold: once per thing and fight
   /// Takes the agent of a thing that the scripts made.
@@ -372,8 +347,12 @@ final class Hands {
     cross.arm.weight = math.max(crosses, carries);
     if (_holds > 0 || crosses > 0 || carries > 0) {
       // The chest as the look sees it. It leans in its stand and in its steps.
-      final m = s.runtime.world.jointLocal(p.name, _chestJoint, into: _joint);
-      if (m != null) _turn.setMatrix(_joint.storage);
+      final all = _chestBones ??= _findChest(p);
+      f.game.readBones(all);
+      if (all.isNotEmpty && all.first.isKnown) {
+        all.first.matrixInto(_joint);
+        _turn.setMatrix(_joint);
+      }
       _chest
         ..setYaw(f.body.yaw + f.body.turned - f.gait.trunk)
         ..setProduct(_chest, _turn);
@@ -382,7 +361,7 @@ final class Hands {
       cross.carry(f.values.blocks, _chest, puts: _puts, under: _under);
     } else if (crosses > 0) {
       // alloc: in a parry with the sword only
-      if (f.attack.swordOf(s) case final w?) cross.hold(w, _chest);
+      if (f.attack.swordOf(s) case final w?) cross.hold(w..read(), _chest);
     }
     if (_holds > 0) {
       final t = raised;
@@ -393,7 +372,13 @@ final class Hands {
     if (bowOut && _bows.isNotEmpty) _turnBow();
   }
 
-  final _joint = Matrix4.zero();
+  final _joint = Float64List(16);
+
+  /// The joint of the chest, once it is known.
+  List<Bone>? _chestBones;
+
+  // alloc-cold: once per fight and restore
+  static List<Bone> _findChest(Agent a) => [?a.bone('spine4')];
   final _chest = Turn(), _hand = Turn(), _to = Turn(), _low = Turn();
 
   /// Turns the bow in the hand to the aim, or to its rest at the side.

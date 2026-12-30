@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:prismarine_math/libm.dart' as libm;
 
 import 'gait.dart' show rootOf;
@@ -71,7 +69,7 @@ final class Turn {
 
   /// Sets this to the turn in the first nine numbers of [m], a matrix of 16 by
   /// columns whose axes have the length 1.
-  void setMatrix(Float32List m) {
+  void setMatrix(List<double> m) {
     final a = m[0], b = m[5], c = m[10];
     if (a + b + c > 0) {
       _norm(m[6] - m[9], m[8] - m[2], m[1] - m[4], 1 + a + b + c);

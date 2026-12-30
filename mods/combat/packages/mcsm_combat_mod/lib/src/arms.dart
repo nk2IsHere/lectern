@@ -2,13 +2,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:lectern_mod/game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'block_values.dart';
-import 'body.dart' show letGo;
-import 'bridge.dart';
 import 'gait.dart' show rootOf;
 import 'parry.dart' show ParryValues;
 import 'turn.dart';
@@ -47,30 +44,17 @@ final class Arm {
   bool get isOn => _pose != null;
 
   // alloc-cold: once per fight
-  void start(
-    ChoreEngine engine,
-    SkeletonData? sk,
-    String agent,
-    String scene,
-    List<Controller> runs,
-  ) {
-    _runs = runs;
-    final c = Controller(length: 1, priority: _at, manualTime: true)..play();
-    c.ownContribution = 0;
-    _pose = JointPose(agent, c, joints: joints, scene: scene);
-    engine.addLayer(_pose!);
-    measure(sk);
+  void start(Game game, Agent agent) {
+    _pose = game.pose(agent, joints, priority: _at);
+    measure(agent);
   }
 
   // alloc-cold: once per fight and restore
-  /// Reads the arm at rest from the skeleton.
-  void measure(SkeletonData? sk, [List<Controller>? runs]) {
-    _runs = runs ?? _runs;
-    final name = symbolOf(joints.first);
-    for (final j in sk?.joints ?? const []) {
-      if (j.name != name && j.name != joints.first) continue;
-      final q = j.rest.rotation;
-      _rest.set(q.x, q.y, q.z, q.w);
+  /// Reads the arm at rest from the skeleton of [agent].
+  void measure(Agent agent) {
+    if (agent.bone(joints.first) case final b?) {
+      final q = agent.skeleton[b.index];
+      _rest.set(q.qx, q.qy, q.qz, q.qw);
     }
     _measured();
   }
@@ -84,15 +68,12 @@ final class Arm {
 
   // alloc-cold: once per fight
   void stop(double seconds) {
-    if (_pose case final p?) letGo(p.controller, seconds, _runs);
+    _pose?.letGo(seconds);
     _pose = null;
   }
 
-  /// The clips that the session runs, which take the pose at its end.
-  List<Controller> _runs = [];
-
   /// The weight of the pose over the clips.
-  set weight(double w) => _pose?.controller.ownContribution = w;
+  set weight(double w) => _pose?.weight = w;
 
   /// Lets the upper arm go along [ux], [uy], [uz] and the lower one along
   /// [fx], [fy], [fz]. The lengths of both do not count.
@@ -110,7 +91,7 @@ final class Arm {
   /// Gives the pose to the joints. [chest] is the turn of the chest as seen from
   /// the look.
   void lay(Turn chest) {
-    final r = _pose?.rotations;
+    final r = _pose;
     if (r == null) return;
     _put(r, 0, _rest);
     _own
@@ -123,11 +104,8 @@ final class Arm {
     _put(r, 3, _own);
   }
 
-  static void _put(Float64List r, int i, Turn t) => r
-    ..[4 * i] = t.x
-    ..[4 * i + 1] = t.y
-    ..[4 * i + 2] = t.z
-    ..[4 * i + 3] = t.w;
+  static void _put(JointPose r, int i, Turn t) =>
+      r.setTurn(i, t.x, t.y, t.z, t.w);
 
   void snapWrite(SnapWriter w) => w.ref(_pose);
   void snapRead(SnapReader r) => _pose = r.ref<JointPose?>();
@@ -190,6 +168,7 @@ final class SwordArm {
   final ParryValues values;
   final arm = Arm(left: false);
   final _blade = Turn(), _grip = Turn();
+  final _local = Float64List(7);
 
   /// The flat side of the blade faces the enemy.
   final _flat = Turn()..set(0, 0, math.sqrt1_2, math.sqrt1_2);
@@ -220,7 +199,8 @@ final class SwordArm {
   /// along its +z.
   void hold(Agent weapon, Turn chest) {
     final u = values.upper, f = values.lower, b = values.blade;
-    final l = weapon.localTransform;
+    final l = _local;
+    weapon.localInto(l);
     _grip.set(-l[3], -l[4], -l[5], l[6]);
     ShieldArm._facing(_blade, b);
     _blade.setProduct(_blade, _flat);

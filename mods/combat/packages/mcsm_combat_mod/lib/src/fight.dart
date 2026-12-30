@@ -362,14 +362,8 @@ final class Fight implements Solid {
       _prepare(cut);
     }
     gait.stand(look);
-    final missing = body.start(
-      s.runtime.engine,
-      player.name,
-      player.scene.name,
-      s.animations,
-    );
-    for (final m in missing) {
-      s.log('Free Combat: the game has no clip $m');
+    for (final m in body.start(game, player)) {
+      game.log('Free Combat: the game has no clip $m');
     }
     hands.start(s);
     // The chore of the place leaves out all that the fight moves.
@@ -595,7 +589,7 @@ final class Fight implements Solid {
         }
       }
     }
-    body.restored(s.runtime.engine, player.name, s.animations);
+    body.restored(game, player);
     enemies.restored(s);
     for (final b in beside) {
       b.restored(s);

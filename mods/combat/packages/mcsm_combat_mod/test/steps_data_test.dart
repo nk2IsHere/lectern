@@ -4,12 +4,11 @@ library;
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-import 'enemies.dart';
+import 'steps.dart';
 import 'street.dart' show mods;
 import 'values.dart';
 
@@ -30,10 +29,11 @@ void main() {
         fileOf('[{scene: a}]'),
         [],
       ).single.foes[kind]!.steps;
-      final index = SliceIndex(slice);
+      final steps = Steps(slice);
+      addTearDown(steps.dispose);
       for (final speed in [0.8, 1.5, 2.2, v.walk, v.walk * 1.25]) {
         for (var way = -135; way <= 180; way += 45) {
-          final slid = slideOf(index, agent, v, speed, way * math.pi / 180);
+          final slid = steps.slideOf(agent, v, speed, way * math.pi / 180);
           expect(slid, lessThan(0.07), reason: '$speed m/s at $way degrees');
         }
       }
@@ -50,10 +50,11 @@ void main() {
         fileOf('[{scene: a}]'),
         [],
       ).single.steps;
-      final index = SliceIndex(slice);
+      final steps = Steps(slice);
+      addTearDown(steps.dispose);
       for (var speed = 1.0; speed <= v.sprint; speed += 0.2) {
         for (final way in [0.0, 45.0, 180.0]) {
-          final slid = slideOf(index, 'Jesse', v, speed, way * math.pi / 180);
+          final slid = steps.slideOf('Jesse', v, speed, way * math.pi / 180);
           expect(slid, lessThan(0.05), reason: '$speed m/s at $way degrees');
         }
       }

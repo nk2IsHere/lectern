@@ -1,10 +1,9 @@
 // The body of an enemy, which shows its steps and its turns on the agent. A
 // person walks by clips, and an animal with many legs has poses of its own.
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart';
-import 'bridge.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'impact.dart' show SoundPick;
@@ -34,10 +33,10 @@ abstract class FoeBody {
   bool get isOwn => false;
 
   /// Puts its layers on the agent.
-  void start(GameSession s);
+  void start(Game game);
 
   /// Reads the clips again after a restore.
-  void restored(GameSession s);
+  void restored(Game game);
 
   /// Takes the layers off. They fade out over [seconds].
   void stop(double seconds);
@@ -77,15 +76,11 @@ final class WalkingBody extends FoeBody {
 
   // alloc-cold: once per fight
   @override
-  void start(GameSession s) {
-    final a = _foe.agent;
-    _layers.start(s.runtime.engine, a.name, a.scene.name, s.animations);
-  }
+  void start(Game game) => _layers.start(game, _foe.agent);
 
   // alloc-cold: once per restore
   @override
-  void restored(GameSession s) =>
-      _layers.restored(s.runtime.engine, _foe.agent.name, s.animations);
+  void restored(Game game) => _layers.restored(game, _foe.agent);
 
   @override
   void stop(double seconds) => _layers.stop(seconds);
