@@ -372,7 +372,7 @@ enemies:
 # The hints of the keys at the top left. A place lists the `fights` that show them, by the dialogs that the game runs as Jesse
 # loses one. The screen has the texts, with the keys that the player set. `guard` and `bow` need the things.
 hints:
-  names: [attack, dodge, guard, parry, sweep, jump, bow]
+  names: [attack, dodge, guard, parry, sweep, jump, build, bow]
   fights: []
   from: 1.5           # the time until the first one
   seconds: 4          # at the most. One goes as soon as Jesse has done it once, such as a full swing that hits

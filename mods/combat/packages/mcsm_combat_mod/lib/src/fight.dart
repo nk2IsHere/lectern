@@ -240,6 +240,7 @@ final class Fight {
     return switch (n) {
       'guard' => things.contains('shield'),
       'bow' => things.contains('bow'),
+      'build' => blocks.isOn,
       _ => true,
     };
   });
