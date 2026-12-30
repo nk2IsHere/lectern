@@ -91,7 +91,12 @@ String modLines(GameSession g) => [
     for (final m in mods)
       if (m is Map)
         'Mod: ${m['id']} ${m['version']}, files ${m['hash']}, '
+            '${m['program'] == null ? '' : 'program ${m['program']}, '}'
             'options ${jsonEncode(m['options'])}\n',
+  if (g.extensions.routeHeader['programs'] case final List programs)
+    for (final p in programs)
+      if (p is Map)
+        'Program of Lectern: ${p['id']} ${p['version']} ${p['program']}\n',
 ].join();
 
 /// Writes `dumps/<n>/` under [runDir]: `state.json`, [screenshot] (PNG),

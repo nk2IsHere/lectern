@@ -510,6 +510,8 @@ final class ModScripts {
         'id': r.id,
         'version': r.mod.version,
         'hash': PlayerMods.hashOf(r.mod),
+        if (r.mod.program != null)
+          'program': r.mod.programHash.substring(0, 16),
         'options': {...r.options},
       },
   ];

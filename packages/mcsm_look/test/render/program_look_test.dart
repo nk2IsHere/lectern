@@ -65,6 +65,21 @@ void main() {
     passes.leave();
     await running.stop();
     expect(passes.surfaces, isNull);
+    // A builder that starts later has the scene as it is too.
+    final late = Frames(
+      ProgramLook(
+        'sample',
+        join: programLook(running.handle),
+        folders: sampleFolders,
+        log: log.add,
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      final last = late.next(i, 'adv_one').passes.last as RenderPassPlan;
+      expect(last.draws.single.pixel, 'post/scene_copy.frag');
+    }
+    late.passes.close();
+    expect(log.single, contains('The app stopped the program.'));
   });
 
   test('both forms give the surfaces, lights and skies the same values', () {

@@ -15,6 +15,9 @@ import '../platform/open_outside.dart';
 import 'mod_texture_queue.dart';
 import 'mods_mark.dart';
 import 'mods_rows.dart';
+import 'player_programs.dart';
+import 'program_state.dart';
+import 'program_warning.dart';
 import 'scripts/player_scripts.dart';
 
 /// The guide to mods.
@@ -30,6 +33,12 @@ abstract interface class ModsMenu {
   void back();
   void openMod(PlayerMod m);
 
+  /// Opens the page with [MenuMods.question].
+  void openProgram();
+
+  /// Whether Developer Options is on.
+  bool get developer;
+
   /// Closes the page of [m] and drops its changes.
   void modGone(PlayerMod m);
 }
@@ -37,7 +46,13 @@ abstract interface class ModsMenu {
 final class MenuMods extends ModsView with ChangeNotifier {
   MenuMods(this._menu, {ModTextureQueue Function(void Function())? queue}) {
     _textures = (queue ?? ModTextureQueue.new)(_texturesChanged)..look();
+    _programs?.addListener(changed);
   }
+
+  final _programs = PlayerPrograms.shared;
+
+  /// The question of the open page about a program, or null.
+  ProgramQuestion? question;
 
   final ModsMenu _menu;
   late final ModTextureQueue _textures;
@@ -62,6 +77,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
   /// the files of a mod changed and the player scripts start again.
   void refresh({bool files = false}) {
     PlayerMods.forget();
+    _syncPrograms(again: files);
     PlayerScripts.shared?.sync(force: files);
     _errors = null;
     _overlays = null;
@@ -69,6 +85,28 @@ final class MenuMods extends ModsView with ChangeNotifier {
     copied = null;
     _textures.look();
     changed();
+  }
+
+  void _syncPrograms({bool again = false}) {
+    final p = _programs;
+    if (p == null) return;
+    p.developer = developer;
+    unawaited(p.sync(again: again));
+  }
+
+  @override
+  bool get developer => _menu.developer;
+
+  @override
+  ProgramState programOf(PlayerMod m) =>
+      _programs?.stateOf(m) ?? super.programOf(m);
+
+  @override
+  void setOwn(PlayerMod m, bool on) {
+    on
+        ? ModTrust.setOwn(m.dir, m.programHash)
+        : ModTrust.dropOwn(m.dir, keeps: true);
+    refresh();
   }
 
   void _texturesChanged() {
@@ -94,6 +132,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _programs?.removeListener(changed);
     _textures.close();
     popupClosed();
     super.dispose();
@@ -123,8 +162,10 @@ final class MenuMods extends ModsView with ChangeNotifier {
 
   @override
   void setOn(PlayerMod m, bool on) {
+    if (on && !m.isConfirmed) return _askToConfirm(m);
     PlayerMods.setOn(m.id, on);
     PlayerScripts.shared?.sync();
+    _syncPrograms();
     _errors = null;
     _textures.look();
     changed();
@@ -178,10 +219,65 @@ final class MenuMods extends ModsView with ChangeNotifier {
     ]);
   }
 
+  /// Asks about the program of the mod [m], which is in the folder already.
+  /// The answer is for the file that is there now.
+  void _askToConfirm(PlayerMod m) => _open((
+    mod: m,
+    about: [
+      '${_titled(m)}, for ${modSeasons(m)}.',
+      if (ModTrust.knows(m.dir)) 'Its file has changed since you confirmed it.',
+    ].join(' '),
+    yes: 'I Trust It, Turn It On',
+    onYes: () {
+      ModTrust.add(m.dir, m.programHash);
+      PlayerMods.setOn(m.id, true);
+      refresh(files: true);
+    },
+  ));
+
+  static String _titled(PlayerMod m) =>
+      [modName(m), if (m.version.isNotEmpty) plainMarkup(m.version)].join(' ');
+
+  void _open(ProgramQuestion q) {
+    question = q;
+    _menu.openProgram();
+  }
+
+  /// The player's answer to [question].
+  void answer({required bool yes}) {
+    final q = question;
+    question = null;
+    if (yes) _asked = null;
+    _menu.back();
+    if (yes) q?.onYes();
+  }
+
+  /// Puts [s] into place. A program that the player said yes to is trusted from
+  /// then on.
+  Future<void> _place(StagedMod s) async {
+    final m = s.mod;
+    await _textures.release(m.id);
+    try {
+      _installer.place(s);
+      if (m.program != null) ModTrust.add(m.dir, m.programHash);
+    } on ModRefused catch (e) {
+      _refused('Mod Not Added', e.reason);
+    }
+    refresh(files: true);
+  }
+
   /// Asks before the mod [s] goes into place.
   void _ask(StagedMod s) {
     final m = s.mod, old = s.replaces;
     final name = modName(m);
+    if (m.program case final p? when !p.fits) {
+      popupClosed();
+      return _refused(
+        'Mod Not Added',
+        '$name was made for another version of Lectern. ${versionsOf(p)} Ask '
+            'its author for a version for this Lectern.',
+      );
+    }
     String version(PlayerMod x) =>
         x.version.isEmpty ? 'a version without a number' : x.version;
     final about = [
@@ -189,6 +285,19 @@ final class MenuMods extends ModsView with ChangeNotifier {
       'For ${modSeasons(m)}.',
       if (m.player.isNotEmpty) 'It uses ${modParts(m)}.',
     ].join(' ');
+    if (m.program != null) {
+      return _open((
+        mod: m,
+        about: [
+          '${_titled(m)}, for ${modSeasons(m)}.',
+          if (old != null)
+            'You have ${plainMarkup(version(old))}. Your options stay.',
+          for (final w in s.warnings.take(1)) plainMarkup(w),
+        ].join(' '),
+        yes: 'I Trust It, Add It',
+        onYes: () => unawaited(_place(s)),
+      ));
+    }
     _menu.showQuestion(
       old == null ? name : 'Replace $name',
       [
@@ -205,20 +314,16 @@ final class MenuMods extends ModsView with ChangeNotifier {
         UiPopupButton(old == null ? 'Add Mod' : 'Replace', () async {
           _asked = null;
           _menu.back();
-          await _textures.release(m.id);
-          try {
-            _installer.place(s);
-          } on ModRefused catch (e) {
-            _refused('Mod Not Added', e.reason);
-          }
-          refresh(files: true);
+          await _place(s);
         }),
       ],
     );
   }
 
-  /// The menu closed its popup. A mod that waited for the answer goes.
+  /// The menu closed its popup or the page with [question]. A mod that waited
+  /// for the answer goes.
   void popupClosed() {
+    question = null;
     if (_asked case final s?) {
       _asked = null;
       _installer.discard(s);
@@ -280,11 +385,14 @@ final class MenuMods extends ModsView with ChangeNotifier {
           PlayerMods.turnAllOff();
           ModsMark.answered();
           _menu.back();
+          _programs?.held = false;
           refresh();
         }),
         UiPopupButton('Keep Them On', () {
           ModsMark.answered();
           _menu.back();
+          _programs?.held = false;
+          _syncPrograms();
         }),
       ],
     );

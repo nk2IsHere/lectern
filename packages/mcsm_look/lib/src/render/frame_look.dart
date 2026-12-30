@@ -107,6 +107,10 @@ abstract final class FrameLooks {
   /// Registers [look] in this isolate.
   static void register(FrameLook look) => _all[look.id] = look;
 
+  /// Removes the look [id]. A builder that has it keeps it until its options
+  /// change.
+  static void unregister(String id) => _all.remove(id);
+
   /// Removes every look, for a test that runs without them.
   static void clear() => _all.clear();
 

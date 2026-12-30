@@ -21,6 +21,7 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
 import '../brightness.dart' show brightnessExponent, brightnessOf;
+import '../mods/programs/mod_programs.dart';
 import 'build_isolate.dart';
 import 'device_check.dart' show volumesWritable;
 import 'frame_ends.dart';

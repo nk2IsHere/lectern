@@ -111,13 +111,20 @@ final class ProgramLook extends FrameLook {
 final class ProgramLookPasses extends FrameLookPasses {
   // alloc-cold: once per builder
   ProgramLookPasses(this.look) {
-    _part = look.join(
-      input: LookFacts.words * 8,
-      output: 1 << 16,
-      requests: 1 << 12,
-      onAsk: _serve,
-      onLog: _log,
-    );
+    try {
+      _part = look.join(
+        input: LookFacts.words * 8,
+        output: 1 << 16,
+        requests: 1 << 12,
+        onAsk: _serve,
+        onLog: _log,
+      );
+    } on ProgramException catch (e) {
+      // A program that ended before, or a look that does not start.
+      _over = true;
+      _log(e.reason);
+      return;
+    }
     writeJson(_input, {
       'folders': look.folders.toJson(),
       'faces': LookInputs().light.faces,

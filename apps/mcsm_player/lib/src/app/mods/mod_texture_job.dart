@@ -58,7 +58,7 @@ final class ModTextureJob extends ChangeNotifier {
       PlayerMods.root = root;
       return {
         for (final m in PlayerMods.all())
-          if (m.on &&
+          if (m.runs &&
               (ModTextures.wanted(m, dir) ||
                   ModRestores.wanted(m, dir, installs)))
             m.id,

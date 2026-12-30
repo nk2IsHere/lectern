@@ -29,7 +29,7 @@ final class ModPlayer extends UiSettingsExtension
     ModStates? states,
   }) : _states = states ?? ModStates.shared {
     _host = join(this);
-    window.listen(onDisplay: _host.display, onShown: refresh);
+    window.listen(this, onDisplay: _host.display, onShown: refresh);
     _host.display(window.display);
   }
 
@@ -57,6 +57,18 @@ final class ModPlayer extends UiSettingsExtension
 
   /// Whether the mod may draw the last pass of a frame.
   bool get drawsLast => _host.drawsLast;
+
+  /// The reason that the part ended, or null while it runs.
+  String? get endReason => _host.endReason;
+
+  /// Ends the part and takes it out of the renderer and the settings.
+  void leave() {
+    FrameOutputs.unregister(this);
+    UiSettingsExtensions.unregister(this);
+    window.leave(this);
+    _states.wish(id, folder, null);
+    _host.leave();
+  }
 
   /// Lets the renderers take the render options again.
   void refresh() => notifyListeners();
@@ -137,7 +149,7 @@ final class ModPlayer extends UiSettingsExtension
   void closePage() => _options?.back();
 
   @override
-  void showRange(DisplayRange range) => unawaited(window.show(range));
+  void showRange(DisplayRange range) => unawaited(window.show(this, range));
 
   @override
   void lastPassChanged() => notifyListeners();

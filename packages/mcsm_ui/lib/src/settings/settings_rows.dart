@@ -370,6 +370,18 @@ class UiSettingRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: 12 * px),
+          if (s.kind.isNotEmpty) ...[
+            UiText(
+              s.kind,
+              style: UiStyles.rowLabel.copyWith(
+                glyphScale: 0.75,
+                color: const Color(0xFF9A9A9A),
+              ),
+              align: UiAlign.right,
+              maxLines: 1,
+            ),
+            SizedBox(width: 16 * px),
+          ],
           const UiChevron(quarterTurns: 1, size: 30),
         ],
       ),

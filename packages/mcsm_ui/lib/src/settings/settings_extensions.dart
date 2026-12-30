@@ -114,6 +114,9 @@ abstract final class UiSettingsExtensions {
     if (!_all.contains(e)) _all.add(e);
   }
 
+  /// Takes [e] away again.
+  static void unregister(UiSettingsExtension e) => _all.remove(e);
+
   /// Returns the rows of every extension for the tab [tab].
   static List<UiSetting> rowsOf(String tab, UiOptions options) => [
     for (final e in _all) ...e.rows(tab, options),

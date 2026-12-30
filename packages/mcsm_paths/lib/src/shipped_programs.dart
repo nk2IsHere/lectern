@@ -5,6 +5,10 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'engine_tools.dart';
+import 'list_slashed.dart';
+import 'mod_program.dart';
+import 'slashed.dart';
+import 'slice_files.dart';
 
 /// The libraries that a release brings for its own mods which are programs, in
 /// `programs/` of its resources, one for each CPU of the release.
@@ -15,6 +19,27 @@ import 'engine_tools.dart';
 abstract final class ShippedPrograms {
   /// The folder of the libraries in a release's resources.
   static const folder = 'programs';
+
+  // alloc-cold: once per recording and replay.
+  /// The compiled mods of Lectern that the game folder [game] points to, each
+  /// with its version and the hash of its program, as the header of a recording
+  /// names them.
+  static List<Map<String, String>> inUse(String game) {
+    final d = Directory(game);
+    if (!d.existsSync()) return const [];
+    return [
+      for (final e in listSlashed(d)..sort((a, b) => a.path.compareTo(b.path)))
+        if (e is File && e.path.endsWith('.yml'))
+          if (SliceOverlays.pointedFolder(e.path) case final folder?)
+            if (ModProgram.hashIn(folder) case final hash?)
+              {
+                'id': baseNameOf(e.path).replaceFirst(RegExp(r'\.yml$'), ''),
+                'version':
+                    '${SliceOverlays.metadataOf(folder)?['version'] ?? ''}',
+                'program': hash.substring(0, 16),
+              },
+    ];
+  }
 
   /// The place of the library of [kernel] in the release with the resources
   /// [root], for the CPU of the running program by default.

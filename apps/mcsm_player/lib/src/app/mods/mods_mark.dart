@@ -59,11 +59,30 @@ abstract final class ModsMark {
   /// player added applies to it.
   static void set(String slice) {
     if (PlayerMods.active(slice).every((m) => m.shipped)) return;
+    _write();
+  }
+
+  /// Sets the mark before a program of the player starts. A program can end
+  /// Lectern at any time, also in the main menu, so the mark stays until
+  /// Lectern ends.
+  static void setForPrograms() {
+    _programs = true;
+    _write();
+  }
+
+  static bool _programs = false;
+
+  static void _write() {
     try {
       _file?.writeAsStringSync('');
     } on FileSystemException {
-      // The session runs without the mark.
+      // Nothing asks after a crash then.
     }
+  }
+
+  /// Takes the mark away at the end of a session.
+  static void sessionEnded() {
+    if (!_programs) clear();
   }
 
   static void clear() {

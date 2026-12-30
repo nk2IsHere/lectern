@@ -40,6 +40,7 @@ export 'src/mod_borrows.dart';
 export 'src/mod_chores.dart';
 export 'src/mod_mouths.dart';
 export 'src/mod_option.dart';
+export 'src/mod_program.dart';
 export 'src/mod_restores.dart';
 export 'src/mod_textures.dart';
 export 'src/name_patterns.dart';
