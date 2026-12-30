@@ -192,14 +192,75 @@ Future<File> _packages(String program, Directory sdk) async {
 
 /// Builds the shaders of the mod in [mod], the folder `program/shaders`, into
 /// `shaders/` of [to] for Metal and Vulkan. Returns their count.
+///
+/// They can include the files of the packages that `includes` of `program` in
+/// the mod's `metadata.yml` lists, by their paths in `shaders/programs/`.
 Future<int> buildModShaders(String mod, String to, ModTools tools) async {
   final source = Directory('$mod/program/shaders');
   if (!source.existsSync()) return 0;
+  final includes = switch (SliceOverlays.metadataOf(mod)?['program']) {
+    {'includes': final List<Object?> names} => [for (final n in names) '$n'],
+    _ => const <String>[],
+  };
+  return buildShaders(source, to, tools, [
+    if (includes.isNotEmpty)
+      ...await _shadersOf(
+        includes,
+        await _packages('$mod/program', Directory(_sdkOnPath())),
+      ),
+  ]);
+}
+
+/// The folders `shaders/programs` of the packages [names] in the package
+/// configuration [packages].
+Future<List<Directory>> _shadersOf(List<String> names, File packages) async {
+  final config = jsonDecode(await packages.readAsString()) as Map;
+  final roots = {
+    for (final p in (config['packages'] as List).cast<Map>())
+      p['name']: packages.absolute.uri.resolve('${p['rootUri']}/'),
+  };
+  return [
+    for (final n in names)
+      if (roots[n]?.resolve('shaders/programs') case final at?
+          when Directory.fromUri(at).existsSync())
+        Directory.fromUri(at)
+      else
+        throw CompileException(
+          'The program has no package $n with a folder shaders/programs.',
+        ),
+  ];
+}
+
+/// Copies the files in the `bodies` folders of [from] into the tree [to].
+void _copyBodies(Directory from, String to) {
+  for (final f in from.listSync(recursive: true).whereType<File>()) {
+    final path = slashed(f.path).substring(slashed(from.path).length + 1);
+    if (!path.split('/').contains('bodies')) continue;
+    final target = File('$to/$path');
+    if (target.existsSync()) {
+      throw CompileException('Two packages have the shader file $path.');
+    }
+    target.parent.createSync(recursive: true);
+    f.copySync(target.path);
+  }
+}
+
+/// Builds the shaders in [source], which can include those of [includes], into
+/// `shaders/` of [to] for Metal and Vulkan. Returns their count.
+Future<int> buildShaders(
+  Directory source,
+  String to,
+  ModTools tools, [
+  List<Directory> includes = const [],
+]) async {
   final target = Directory('$to/shaders');
   if (target.existsSync()) target.deleteSync(recursive: true);
   final work = Directory('$to/shaders/.work');
   try {
     final forms = writeProgramForms(source.path, '${work.path}/programs');
+    for (final from in includes) {
+      _copyBodies(from, '${work.path}/programs');
+    }
     // The records come from the forms before the build moves them.
     final records = programRecords(
       '${work.path}/programs',

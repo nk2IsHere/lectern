@@ -971,10 +971,11 @@ and switches the window's (`range`, `changed`, `setRange`; [engine](engine.md)).
 
 #### Compiled mods
 
-A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). `mods/hdr` is the
-first one. Its Dart is in `program/`, a package on `packages/lectern_mod`, the interface that a mod's author uses.
-`mcsm mods build <folder>` makes `program.dill` and `shaders/` from it. They are not in git. `prismarine cook` makes them
-for a checkout and the release scripts for a release, which also holds the library that the program compiles to.
+A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). `mods/hdr` is
+the first one. Its Dart is in `program/`, a package on `packages/lectern_mod`, the interface that a mod's author uses.
+`mcsm mods build <folder>` makes `program.dill` and `shaders/` from it. The mod's shaders can include those of a
+package that `includes` of `program` in its `metadata.yml` lists. They are not in git. `prismarine cook` makes them for
+a checkout and the release scripts for a release, which also holds the library that the program compiles to.
 
 `ModPrograms.start` (`lib/src/app/mods/programs/`) starts the program before the first frame's shaders load. It takes a
 mod only from Lectern's own `mods/` and never from the player's folder. It compiles a program without a library into

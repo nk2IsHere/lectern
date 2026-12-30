@@ -83,4 +83,47 @@ void main() {
     },
     skip: complete ? false : 'PRISMARINE_IMPELLERC gives no engine',
   );
+
+  test(
+    'shaders that include those of a package come out as the player has them',
+    () async {
+      final repo = mcsmRepo()!;
+      final mod = Directory('${work.path}/mod/program')
+        ..createSync(recursive: true);
+      Link(
+        '${mod.path}/shaders',
+      ).createSync('$repo/mods/vibrant/packages/mcsm_vibrant_mod/shaders');
+      Link('${mod.path}/.dart_tool').createSync('$repo/.dart_tool');
+      final data = File('${work.path}/mod/metadata.yml')
+        ..writeAsStringSync('program: {includes: [prismarine_gi]}\n');
+      final tools = ModTools.of(engine), to = '${work.path}/out';
+      expect(await buildModShaders('${work.path}/mod', to, tools), 31);
+      final cooked = Directory('$repo/apps/mcsm_player/vibrant_generated');
+      if (cooked.existsSync()) {
+        final files = cooked
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((f) => f.path.substring(cooked.path.length + 1))
+            .where((f) => f != 'cook.json')
+            .toList();
+        expect(files, hasLength(greaterThan(2)));
+        for (final f in files) {
+          List<int> bytes(String path) => f.endsWith('.gz')
+              ? gzip.decode(File(path).readAsBytesSync())
+              : File(path).readAsBytesSync();
+          expect(
+            bytes('$to/shaders/$f'),
+            bytes('${cooked.path}/$f'),
+            reason: f,
+          );
+        }
+      }
+      data.writeAsStringSync('program: {includes: [mcsm_paths]}\n');
+      await expectLater(
+        buildModShaders('${work.path}/mod', to, tools),
+        refused('no package mcsm_paths with'),
+      );
+    },
+    skip: complete ? false : 'PRISMARINE_IMPELLERC gives no engine',
+  );
 }
