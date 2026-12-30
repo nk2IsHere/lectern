@@ -240,24 +240,23 @@ void main() {
       final wx = p.x + (v.x - p.x) * i / 10, wz = p.z + (v.z - p.z) * i / 10;
       expect(far(wx, wz), greaterThan(far(f.x, f.z) - 0.1));
     }
-    // They stand around the place of the landing.
-    for (final (i, o) in [armoured, small, creeper].indexed) {
-      o
-        ..yields(f.eyes)
-        ..feet.place(
-          v.x + 1.1 * math.sin(2.1 * i),
-          f.y,
-          v.z + math.cos(2.1 * i),
-        )
-        ..pause = 9
-        ..write();
-    }
     var high = 0.0, thrown = <Foe>{};
     final leapt = p.values.lines['leaps']!;
     expect(leapt, isNotEmpty);
+    var there = false;
     for (var i = 0; i < 120 && v.isOn; i++) {
       frame(g);
       if (!v.isOn) break;
+      if (!there && v.values.begin + v.time > v.values.lands - 0.05) {
+        // They stand around the place of the landing.
+        there = true;
+        for (final (i, o) in [armoured, small, creeper].indexed) {
+          final a = 2.1 * i;
+          o
+            ..feet.place(v.x + 1.1 * math.sin(a), f.y, v.z + 1.1 * math.cos(a))
+            ..write();
+        }
+      }
       expect(sword.localTransform[2], closeTo(v.values.grip[2], 1e-6));
       final hips = g.runtime.world.jointLocal(
         p.agent!.name,
