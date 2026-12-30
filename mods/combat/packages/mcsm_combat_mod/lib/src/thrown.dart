@@ -212,7 +212,7 @@ final class Thrown {
     final k = values, was = isDown, from = since;
     since = math.min(9, since + dt);
     _sinceShake = math.min(9, _sinceShake + dt);
-    _safe = math.max(0, _safe - dt);
+    _safe = math.max(0.0, _safe - dt);
     if (was && !isDown) _safe = k.after;
     stepX = stepZ = height = 0;
     _shake(k);

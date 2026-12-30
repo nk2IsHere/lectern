@@ -287,7 +287,7 @@ final class Foe {
   double get landsIn {
     final k = values;
     if (striking < 0 || _reached || striking > k.strikeEnd) return -1;
-    return math.max(0, (k.strike - striking) / _windRate);
+    return math.max(0.0, (k.strike - striking) / _windRate);
   }
 
   /// The player parried its blow. It staggers back along [dx], [dz] over [way]
@@ -397,7 +397,7 @@ final class Foe {
   /// Goes on by [dt] seconds.
   void update(double dt, FoeView v) {
     begins = reaches = false;
-    opened = math.max(0, opened - dt);
+    opened = math.max(0.0, opened - dt);
     if (held > 0) {
       held -= dt;
       _flinch?.timeScale = held > 0 ? 0 : 1;
@@ -414,10 +414,10 @@ final class Foe {
     if (_moved) _adopt();
     final dx = v.x - x, dz = v.z - z;
     away = math.sqrt(dx * dx + dz * dz);
-    noHarm = math.max(0, noHarm - dt);
-    stagger = math.max(0, stagger - dt);
+    noHarm = math.max(0.0, noHarm - dt);
+    stagger = math.max(0.0, stagger - dt);
     sinceStop = math.min(9, sinceStop + dt);
-    pause = math.max(0, pause - dt);
+    pause = math.max(0.0, pause - dt);
     _notice(dt, v);
     if (turn) turnTime += dt;
     if (ready) waited += dt;
@@ -446,7 +446,7 @@ final class Foe {
   /// Sees that the player looks away or is busy with another one.
   void _notice(double dt, FoeView v) {
     final near = values.manner == Manner.shoot || away < values.to + 1.5;
-    final from = wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look).abs();
+    final from = sizeOf(wrapAngle(libm.atan2(x - v.x, z - v.z) - v.look));
     final busy = v.busyWith != null && !identical(v.busyWith, this);
     _unseen = near && (from > 1.75 || busy) ? _unseen + dt : 0;
     if (eager && busy && pause < 1) pause = 0;
@@ -476,7 +476,7 @@ final class Foe {
       _attack = null;
       striking = -1;
       final since = math.max(0.0, k.length - k.strikeEnd) / k.rate;
-      _loseTurn(math.max(0, (_landed ? k.goesOn : k.again) - since), v);
+      _loseTurn(math.max(0.0, (_landed ? k.goesOn : k.again) - since), v);
       _moves = false;
       _think = 0;
     }
@@ -555,7 +555,7 @@ final class Foe {
       }
       return;
     }
-    if (away > k.to + 2 + row * k.apart) {
+    if (away > k.to + 2 + (row + 0.0) * k.apart) {
       _follow(v, k.steps.walk * _pace);
       return;
     }
@@ -567,7 +567,8 @@ final class Foe {
   void _stand(double dt, FoeView v) {
     final p = pretence..update(dt, v.dice);
     final d = math.max(away, 0.1), nx = (v.x - x) / d, nz = (v.z - z) / d;
-    final at = (values.from + values.to) / 2 + row * values.apart + _off;
+    final at =
+        (values.from + values.to) / 2 + (row + 0.0) * values.apart + _off;
     final ring = math.max(at - p.near, math.max(p.keeps, values.from - 0.3));
     final to = v.arc.middle + aside + (_offAside + p.side) / ring;
     final left = wrapAngle(to - libm.atan2(-nx, -nz)) * d;
@@ -697,7 +698,7 @@ final class Foe {
       final px = v.at[0], pz = v.at[2];
       final ux = px - v.x, uz = pz - v.z, far = _way(px - x, pz - z);
       // A place off the edge, too near to the player or beside another enemy.
-      var bad = off + math.max(0, k.from - _way(ux, uz)) * 2;
+      var bad = off + math.max(0.0, k.from - _way(ux, uz)) * 2;
       bad += (far - 3.5).abs() * 0.3;
       if (v.crowd.clear(px, pz, 1.4)) bad += 2;
       final bearing = libm.atan2(ux, uz);
@@ -705,11 +706,11 @@ final class Foe {
         final o = v.foes[n];
         if (identical(o, this) || !o.alive) continue;
         final ox = o._moves ? o._gx : o.x, oz = o._moves ? o._gz : o.z;
-        bad += math.max(0, 3 - _way(px - ox, pz - oz)) * 1.5;
+        bad += math.max(0.0, 3 - _way(px - ox, pz - oz)) * 1.5;
         if (o.values.manner != Manner.shoot) continue;
         // Two of them shoot from two sides.
         final apart = wrapAngle(libm.atan2(ox - v.x, oz - v.z) - bearing).abs();
-        bad += math.max(0, 1.1 - apart) * 2.5;
+        bad += math.max(0.0, 1.1 - apart) * 2.5;
       }
       if (bad >= best) continue;
       best = bad;

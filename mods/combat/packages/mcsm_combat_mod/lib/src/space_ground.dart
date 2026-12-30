@@ -246,19 +246,22 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) =>
-      _thick?.sweep(
-        ax,
-        ay,
-        az,
-        bx,
-        by,
-        bz,
-        _camera,
-        _hit,
-        mask: 1 << SpaceKind.solid,
-      ) ??
-      1;
+  ) {
+    // No `??`, which would box the answer.
+    final g = _thick;
+    if (g == null) return 1;
+    return g.sweep(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      _camera,
+      _hit,
+      mask: 1 << SpaceKind.solid,
+    );
+  }
 
   @override
   double clear(
@@ -268,19 +271,22 @@ final class SpaceGround implements Ground {
     double bx,
     double by,
     double bz,
-  ) =>
-      _thick?.sweep(
-        ax,
-        ay,
-        az,
-        bx,
-        by,
-        bz,
-        _camera,
-        _hit,
-        mask: SpaceKind.cover,
-      ) ??
-      1;
+  ) {
+    // No `??`, which would box the answer.
+    final g = _thick;
+    if (g == null) return 1;
+    return g.sweep(
+      ax,
+      ay,
+      az,
+      bx,
+      by,
+      bz,
+      _camera,
+      _hit,
+      mask: SpaceKind.cover,
+    );
+  }
 
   @override
   bool veiled(

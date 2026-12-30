@@ -305,7 +305,8 @@ final class Blasts {
     final t = way / d.between(13, 18), high = c.y + d.between(-0.6, 0.35);
     final up = (high - y - 0.4) / t + _gravity * t / 2;
     final ends =
-        (up + math.sqrt(math.max(0, up * up + 2 * _gravity * 0.4))) / _gravity;
+        (up + math.sqrt(math.max(0.0, up * up + 2 * _gravity * 0.4))) /
+        _gravity;
     p
       ..since = 0
       ..stay = ends + 0.3
@@ -377,7 +378,7 @@ final class Blasts {
       final height =
           under + p.size / 2 * (libm.cos(turn).abs() + libm.sin(turn).abs());
       final speed = math.sqrt(
-        math.max(0, up * up + 2 * _gravity * (high - height)),
+        math.max(0.0, up * up + 2 * _gravity * (high - height)),
       );
       w
         ..[o] = w[o - 4] + (up + speed) / _gravity

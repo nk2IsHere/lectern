@@ -96,12 +96,15 @@ final class SpaceFloors {
     return out;
   }
 
-  double xOf(int column) => x0 + column % nx * spacing;
-  double zOf(int column) => z0 + column ~/ nx * spacing;
+  // A whole number times a double is boxed, but not one plus 0.0.
+  double xOf(int column) => x0 + (column % nx + 0.0) * spacing;
+  double zOf(int column) => z0 + (column ~/ nx + 0.0) * spacing;
 
   /// The column next to [x], [z], or -1 outside.
   int columnAt(double x, double z) {
-    final i = ((x - x0) / spacing).round(), k = ((z - z0) / spacing).round();
+    // `round` makes a box on its way, and `floor` does not.
+    final i = ((x - x0) / spacing + 0.5).floor();
+    final k = ((z - z0) / spacing + 0.5).floor();
     return i < 0 || k < 0 || i >= nx || k >= nz ? -1 : i + nx * k;
   }
 
@@ -115,6 +118,7 @@ final class SpaceFloors {
 
   /// The place next to [x], [y], [z], or -1 without one within [around] units.
   /// A place up to [up] above [y] counts and one up to [down] below it.
+  @pragma('vm:prefer-inline')
   int at(
     double x,
     double y,
@@ -122,13 +126,18 @@ final class SpaceFloors {
     double around = 1.5,
     double up = 0.6,
     double down = 4,
-  }) {
-    final i = ((x - x0) / spacing).round(), k = ((z - z0) / spacing).round();
+  }) => _at(x, y, z, around, up, down);
+
+  int _at(double x, double y, double z, double around, double up, double down) {
+    // `round` makes a box on its way, and `floor` does not.
+    final i = ((x - x0) / spacing + 0.5).floor();
+    final k = ((z - z0) / spacing + 0.5).floor();
     final rings = (around / spacing).ceil();
     var best = -1, least = around * around + 1e-9;
     for (var r = 0; r <= rings; r++) {
       // A nearer ring has the nearer place.
-      if (best >= 0 && (r - 1) * spacing * (r - 1) * spacing > least) break;
+      final inner = (r - 1.0) * spacing;
+      if (best >= 0 && inner * inner > least) break;
       for (var dk = -r; dk <= r; dk++) {
         final ring = dk == -r || dk == r;
         for (var di = -r; di <= r; di += ring || r == 0 ? 1 : 2 * r) {
@@ -136,7 +145,8 @@ final class SpaceFloors {
           if (ci < 0 || ck < 0 || ci >= nx || ck >= nz) continue;
           final p = below(ci + nx * ck, y + up);
           if (p < 0 || heights[p] < y - down) continue;
-          final ex = x0 + ci * spacing - x, ez = z0 + ck * spacing - z;
+          final ex = x0 + (ci + 0.0) * spacing - x;
+          final ez = z0 + (ck + 0.0) * spacing - z;
           final d = ex * ex + ez * ez;
           if (d < least) {
             least = d;
@@ -150,13 +160,16 @@ final class SpaceFloors {
 
   /// Whether the place next to [x], [y], [z] has no mark of [never] and all
   /// marks of [only]. A spot without a place beside it has nothing against it.
+  @pragma('vm:prefer-inline')
   bool allows(
     double x,
     double y,
     double z, {
     required int never,
     required int only,
-  }) {
+  }) => _allows(x, y, z, never, only);
+
+  bool _allows(double x, double y, double z, int never, int only) {
     final p = at(x, y, z, around: spacing);
     return p < 0 || marks[p] & never == 0 && marks[p] & only == only;
   }

@@ -179,7 +179,7 @@ final class FightCamera {
     final k = values, d = f.dodge, on = d.moves;
     _dodges.to(on ? 1 : 0, on ? k.dodgeIn : k.dodgeOut, dt);
     final leap = _dodges.value < 1e-3 ? 0.0 : clampDouble(_dodges.value, 0, 1);
-    final toIt = leap * math.max(0, -d.ahead);
+    final toIt = leap * math.max(0.0, -d.ahead);
     // The one that attacks has to be seen.
     final by = watched = _attacker;
     by == null ? follow.rest() : follow.watch(by.x, by.y + 1.2, by.z);

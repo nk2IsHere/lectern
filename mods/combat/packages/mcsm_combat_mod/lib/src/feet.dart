@@ -36,7 +36,7 @@ final class Feet {
   bool get inAir => rises != 0 || y > ground + standing;
 
   /// The height over the ground in a jump or a fall.
-  double get height => inAir ? math.max(0, y - ground) : 0;
+  double get height => inAir ? math.max(0.0, y - ground) : 0;
 
   /// The height at which the body shows its feet. It goes up a step in some
   /// frames.

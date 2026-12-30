@@ -39,6 +39,9 @@ final class Enemies {
   /// Those beside the player whom enemies fight.
   final targets = <Target>[];
 
+  /// The one of [targets] whose ways go on in this frame.
+  int _leads = 0;
+
   /// The view of [o] on the one whom it fights.
   FoeView viewOf(Foe o) => o.target?.view ?? view;
 
@@ -185,11 +188,13 @@ final class Enemies {
       v
         ..sinceAttack += dt
         ..sinceShot += dt
-        ..ground.lead(v.x, v.y, v.z)
         ..arc.update(dt, all, v.x, v.z, of: t);
+      // The ways to a figure take most of the time, thus one has them in a frame.
+      if (i == _leads) v.ground.lead(v.x, v.y, v.z);
     }
+    if (++_leads >= targets.length) _leads = 0;
     _wave(dt);
-    rush = math.max(0, rush - dt);
+    rush = math.max(0.0, rush - dt);
     director.update(dt);
     var fell = false;
     for (var i = 0; i < all.length; i++) {
@@ -359,6 +364,7 @@ final class Enemies {
     w
       ..f64(_clear)
       ..f64(rush)
+      ..int_(_leads)
       ..list(all, (o) {
         w.str(kinds.keys.firstWhere((k) => kinds[k] == o.values));
         o.snapWrite(w);
@@ -378,6 +384,7 @@ final class Enemies {
   void snapRead(SnapReader r) {
     _clear = r.f64();
     rush = r.f64();
+    _leads = r.int_();
     r.listInto(all, () {
       final o = Foe.snapMake(r, fight.values.foes[r.str()]!), t = r.int_();
       return o

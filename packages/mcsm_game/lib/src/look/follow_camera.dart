@@ -411,7 +411,7 @@ final class FollowCamera {
     final cz = pz + (_tz - pz) * k;
     final dx = cx - px, dy = cy - ey, dz = cz - pz;
     final d = math.sqrt(dx * dx + dy * dy + dz * dz);
-    bad += 2 * (1 - k) + 2 * math.max(0, v.near + 0.4 - d);
+    bad += 2 * (1 - k) + 2 * math.max(0.0, v.near + 0.4 - d);
     if (up > 0 && room.free(px, ey, pz, cx, cy, cz) < 0.98) bad += 1;
     // What is nearer than the frame begins does not cover the view.
     final flat = libm.cos(_tilt), down = libm.sin(_tilt);
@@ -627,7 +627,7 @@ final class FollowCamera {
         ? _slip.set(goal)
         : _slip.within(goal, goal > _slip.value ? 0.05 : 1, dt, 0.8, 30);
     if (_slip.value < 1e-3) return;
-    final k = math.min(_slip.value, math.max(0, most)) / d;
+    final k = math.min(_slip.value, math.max(0.0, most)) / d;
     x += dx * k;
     y += dy * k;
     z += dz * k;
@@ -646,7 +646,7 @@ final class FollowCamera {
     const soft = 0.4;
     final by = need > soft
         ? need
-        : math.pow(math.max(0, need + soft), 2) / 4 / soft;
+        : math.pow(math.max(0.0, need + soft), 2) / 4 / soft;
     final to = by > 0.01 ? by * room.free(px, y, pz, px, y + by, pz) : 0.0;
     dt < 0
         ? _over.set(to)

@@ -90,7 +90,7 @@ final class Parry {
     final crosses = isOpen && can && !fight.hands.hasShield;
     share = crosses
         ? math.min(1, share + dt / k.full)
-        : math.max(0, share - dt / k.fades);
+        : math.max(0.0, share - dt / k.fades);
   }
 
   /// Whether a blow from the way [dx], [dz] is parried.

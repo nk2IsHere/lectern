@@ -183,8 +183,8 @@ final class Friend extends Target {
     if (a == null || !a.alive) return;
     _show(s, a);
     since += dt;
-    _noHarm = math.max(0, _noHarm - dt);
-    _rest = math.max(0, _rest - dt);
+    _noHarm = math.max(0.0, _noHarm - dt);
+    _rest = math.max(0.0, _rest - dt);
     _calls -= dt;
     if (state == FriendState.needs) _lookAround();
     _goOnState(s);
@@ -594,7 +594,7 @@ final class Friend extends Target {
     final hadX = _dx, hadZ = _dz;
     _dx = _dz = 0;
     for (var i = 0; i < 16; i++) {
-      final a = i * math.pi / 8, dx = libm.sin(a), dz = libm.cos(a);
+      final a = (i + 0.0) * math.pi / 8, dx = libm.sin(a), dz = libm.cos(a);
       if (!fight.ground.step(x, feet.y, z, dx * step, dz * step, _at)) continue;
       // It does not turn back without a reason.
       final bad =
@@ -612,19 +612,19 @@ final class Friend extends Target {
     var bad = 0.0;
     if (goal case final o?) {
       final d = _long(o.x - px, o.z - pz), middle = (way.near + way.far) / 2;
-      bad += math.max(0, d - way.far) + 0.4 * math.max(0, d - middle);
-      bad += 2 * math.max(0, way.near - d);
+      bad += math.max(0.0, d - way.far) + 0.4 * math.max(0.0, d - middle);
+      bad += 2 * math.max(0.0, way.near - d);
     }
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i];
       if (!o.alive) continue;
-      bad += 2 * math.max(0, way.keeps - _long(o.x - px, o.z - pz));
+      bad += 2 * math.max(0.0, way.keeps - _long(o.x - px, o.z - pz));
     }
     if (state == FriendState.needs) {
       final home = _long(values.at[0] - px, values.at[1] - pz);
-      bad += 5 * math.max(0, home - 1) + 20 * math.max(0, home - 2.5);
+      bad += 5 * math.max(0.0, home - 1) + 20 * math.max(0.0, home - 2.5);
     }
-    bad += 3 * math.max(0, k.room - _long(f.x - px, f.z - pz));
+    bad += 3 * math.max(0.0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;
@@ -637,7 +637,7 @@ final class Friend extends Target {
     final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
     final dx = px - c.x, dz = pz - c.z, ahead = dx * sn + dz * cs;
     if (ahead < -0.5 || ahead > c.away + 4) return 0;
-    return 2 * math.max(0, 1 - (dx * cs - dz * sn).abs());
+    return 2 * math.max(0.0, 1 - (dx * cs - dz * sn).abs());
   }
 
   void _write(GameAgent a) {
