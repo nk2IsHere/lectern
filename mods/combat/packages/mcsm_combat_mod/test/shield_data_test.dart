@@ -82,7 +82,9 @@ void main() {
     // and pretends nothing.
     final said = <String>[], o = near.single;
     void frame() {
-      o.pretence.stop();
+      o.pretence
+        ..stop()
+        ..wait = 9;
       // Those who come later stay away too.
       for (final (i, p) in f.foes.indexed) {
         if (identical(p, o)) continue;
@@ -115,6 +117,44 @@ void main() {
       after++;
     }
     expect(after, inInclusiveRange(40, 200));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('one who comes from far away does not keep the others waiting', () {
+    final (g, f, near) = ring([2.8]);
+    final o = near.single;
+    // A new one, far away on the side of the shield.
+    final far = f.foes.firstWhere(
+      (p) => p.alive && !identical(p, o) && p.values.manner == Manner.press,
+    )..pause = 0;
+    void frame() {
+      for (final (i, p) in f.foes.indexed) {
+        if (identical(p, o) || identical(p, far)) continue;
+        p
+          ..pause = 99
+          ..feet.place(f.x, f.y, f.z + 60.0 + i);
+      }
+      g.tick(1 / 60);
+    }
+
+    g.controls.keysDown.add(2);
+    var first = -1;
+    for (var i = 0; i < 420 && first < 0; i++) {
+      if (far.turn) expect(far.away, lessThan(9), reason: 'frame $i');
+      frame();
+      if (o.striking >= 0) first = i;
+    }
+    expect(first, inInclusiveRange(120, 419));
+    g.controls.keysDown.clear();
+    // One that has the turn and does not get there gives it back.
+    far
+      ..feet.place(f.x + 12, f.y, f.z)
+      ..takeTurn(f.eyes);
+    for (var i = 0; i < 135; i++) {
+      far.feet.place(f.x + 12, f.y, f.z);
+      frame();
+    }
+    expect(far.turn, isFalse);
     expect(errors, isEmpty);
   }, skip: noHorde);
 

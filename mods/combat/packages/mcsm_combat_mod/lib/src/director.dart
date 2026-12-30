@@ -38,6 +38,24 @@ final class Director {
   /// those from the sound of one who does to its turn.
   static const _behindFrom = 2.0, _warns = 0.7;
 
+  /// The seconds within which the blow of one with a turn has to be possible. One
+  /// who is farther away leaves the turn to the others, and it walks on.
+  static const _comes = 2.0;
+
+  /// How much farther away than for its attack one can be after them.
+  static const _reach = 1.0;
+
+  /// Whether [o] is near enough for a turn. An archer needs no way.
+  bool _isNear(Foe o) => o.values.manner != Manner.press || o.comesIn <= _comes;
+
+  /// Whether [o] had its time and did not get there.
+  bool _isLate(Foe o) =>
+      o.values.manner == Manner.press &&
+      o.turnTime > _comes &&
+      o.striking < 0 &&
+      !o.begins &&
+      o.away > o.values.begin + _reach;
+
   /// How far within the angle of the shield one has to be for a turn, as both go
   /// on until its blow lands.
   static const _margin = 0.35;
@@ -159,6 +177,10 @@ final class Director {
         others++;
       }
       if (o.target != null || o.values.alone) continue;
+      if (_isLate(o)) {
+        o.yields(f.eyes);
+        continue;
+      }
       taken++;
       if (!sees(o)) hidden++;
       if (isBefore(o)) continue;
@@ -173,7 +195,7 @@ final class Director {
       if (o.values.alone) continue;
       final near = isBefore(o);
       if (near) o.hurry(k.attention);
-      if (!o.ready || !o.mayBegin(f.eyes)) continue;
+      if (!o.ready || !o.mayBegin(f.eyes) || !_isNear(o)) continue;
       if (!near) {
         if (o.row > 0 || others >= math.max(1, turns - 1)) continue;
         if (!sees(o) && (hidden > 0 || _sinceHidden < k.behind)) continue;
@@ -206,7 +228,7 @@ final class Director {
       final o = all[i];
       if (!o.alive || !o.values.alone || o.target != null) continue;
       if (o.turn) return;
-      if (!o.ready || !o.mayBegin(v)) continue;
+      if (!o.ready || !o.mayBegin(v) || !_isNear(o)) continue;
       if (!sees(o)) {
         if (o.leap != null || _sinceHidden < fight.setting.behind) continue;
       }
