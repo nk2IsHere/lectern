@@ -26,6 +26,11 @@
   # The first shield of the season.
   holds: [shield]
   hints: {fights: [cs_failFightHorde], names: [guard, parry]}
+  blocks:
+    mesh: obj_blockCobblestoneA.d3dmesh
+    icon: ui_icon_cobblestone
+    places: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 0.9}]
+    breaks: [{any: ["event:/Common/Com SFX/Mojang source SFX/dig/DIG_source_multi_stone"], volume: 1.2}]
   # The game's diamond sword kills a zombie with each hit. Here it takes two, or one from above.
   sword: {points: 2}
   # The smoke of a blast at night.
@@ -182,6 +187,7 @@
           takes: 3.8
           staggers: 6
           throws: 5
+          breaks: 3.3   # the blocks of Jesse within this many m
           sounds:
             fuse: [{any: ["event:/Common/Com SFX/Mojang source SFX/random/source_random_fuse"], volume: 1}]
             toss: [{any: ["event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land"], volume: 0.6}]

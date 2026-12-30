@@ -698,6 +698,7 @@ final class Friend extends Target {
     }
     bad += 3 * math.max<double>(0.0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
+    bad += 4 * f.eyes.crowd.inThings(px, pz);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;
   }

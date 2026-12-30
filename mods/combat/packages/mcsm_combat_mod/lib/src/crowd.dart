@@ -93,6 +93,17 @@ final class Crowd {
     return moved;
   }
 
+  /// How far the place [px], [pz] is within the room of the things.
+  double inThings(double px, double pz) {
+    var out = 0.0;
+    for (var i = 0; i < _things; i++) {
+      final at = 4 * i, dx = px - _kept[at], dz = pz - _kept[at + 1];
+      final r = _kept[at + 2];
+      if (r > 0) out += math.max(0.0, r + 0.4 - rootOf(dx * dx + dz * dz));
+    }
+    return out;
+  }
+
   void snapWrite(SnapWriter w) => w
     ..list(_agents, w.ref)
     ..doubles(_kept);

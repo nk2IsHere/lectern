@@ -81,6 +81,9 @@ abstract base class Show {
   double goX = 0, goZ = 0, look = 0;
   bool get goes;
 
+  /// The seconds that it takes until the best of it is over.
+  double get needs;
+
   // alloc-cold: some times in a second while it may begin
   /// Finds a place for it in the view of the player and begins there, or not.
   bool begins(GameSession s);
@@ -157,10 +160,18 @@ final class Shows {
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (o.wait > 0 || o.count >= o.times.most || !o.friend.isFree) continue;
+      if (o.needs > _left) continue;
       if (!o.begins(s)) continue;
       o.count++;
       return;
     }
+  }
+
+  /// The seconds until the fight can be over.
+  double get _left {
+    final f = fight;
+    if (f.stage.inNeed != 0) return double.infinity;
+    return f.values.place.goal.after - f.stage.freedFor;
   }
 
   /// Whether the player has another big thing before the eyes.

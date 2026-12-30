@@ -77,6 +77,9 @@ final class Machine extends Show {
   bool get goes => phase == MachinePhase.runs;
 
   @override
+  double get needs => 2.5 + values.time + values.volleys * values.apart;
+
+  @override
   late final List<BodyCover> covers = [
     (clip: values.builds, legs: false),
     (clip: values.pulls, legs: false),

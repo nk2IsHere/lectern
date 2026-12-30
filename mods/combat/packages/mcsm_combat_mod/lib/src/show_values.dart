@@ -106,7 +106,8 @@ final class ChargeValues {
       reach = v.numbers('reach', const [4, 13]),
       takes = v.number('takes', 3.8),
       staggers = v.number('staggers', 6),
-      throws = v.number('throws', 5) {
+      throws = v.number('throws', 5),
+      breaks = v.number('breaks', 3.3) {
     final s = v.part('sounds');
     fuse = SoundPick.list(s, 'fuse');
     toss = SoundPick.list(s, 'toss');
@@ -144,6 +145,9 @@ final class ChargeValues {
   /// The distances of the blast, as those of [BombValues], and the way by which it
   /// throws one beside it.
   final double takes, staggers, throws;
+
+  /// The metres within which it breaks the blocks of the player.
+  final double breaks;
 
   late final List<SoundPick> fuse, toss, lands;
 

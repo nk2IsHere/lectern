@@ -51,6 +51,10 @@ final class Charge extends Show {
   bool get goes => false;
 
   @override
+  double get needs =>
+      values.lifts + values.flies + values.lies + values.leaves + 0.5;
+
+  @override
   late final List<BodyCover> covers = [
     (clip: values.holds, legs: false),
     (clip: values.tosses, legs: false),
@@ -241,6 +245,7 @@ final class Charge extends Show {
       z,
       s.scenes.findAgent(bomb.at),
       close: close,
+      breaks: k.breaks,
     );
     friend.friends.say(s, friend, 'blast', now: true);
     end(s);

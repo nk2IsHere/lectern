@@ -15,6 +15,7 @@ const _keys = {
   'attack': UiInput.mouse(1),
   'guard': UiInput.mouse(2),
   'jump': UiInput.key(0x20),
+  'build': UiInput.key(0x65),
   'sprint': UiInput.key(0x200000102),
   'sword': UiInput.key(0x31),
   'bow': UiInput.key(0x32),
@@ -23,6 +24,7 @@ const _pad = {
   'attack': UiInput.pad(UiInput.padRightTrigger),
   'guard': UiInput.pad(UiInput.padLeftTrigger),
   'jump': UiInput.pad(0),
+  'build': UiInput.pad(2),
   'sprint': UiInput.pad(1),
   'sword': UiInput.pad(5),
   'bow': UiInput.pad(5),
@@ -42,6 +44,7 @@ String? hintText(String name, String Function(String action) input) =>
       'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
       'armour' => 'Armour breaks from above, by a parry or a blast.',
+      'build' => '${input('build')} puts a block, in a jump under your feet.',
       'bow' =>
         '${input('bow')}: the bow. Hold ${input('guard')}, let go to shoot.',
       _ => null,

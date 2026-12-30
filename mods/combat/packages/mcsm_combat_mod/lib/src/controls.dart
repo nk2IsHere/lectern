@@ -18,6 +18,9 @@ abstract final class FightKeys {
   /// The code of the dodge alone, which another key of the keyboard has.
   static const dodge = [0x43];
 
+  /// The key that builds.
+  static const build = [0x45];
+
   /// The left and the right button of the mouse as held keys.
   static const attack = [1], guard = [2];
   static const slots = [0x31, 0x32];
@@ -64,6 +67,9 @@ final class FightControls {
   bool trigger = false;
   bool _triggerHeld = false;
 
+  /// Whether the key that builds is down, and whether it went down in this frame.
+  bool build = false, builds = false;
+
   /// The slot that the player chose in this frame, 1 for the sword and 2 for the
   /// bow, or 0 for none. A pad changes to the other one with [swaps].
   int slot = 0;
@@ -92,6 +98,7 @@ final class FightControls {
     if (lookRight != 0 || lookDown != 0) byPad = false;
     attackHeld = _isDown(keys, FightKeys.attack);
     guard = _isDown(keys, FightKeys.guard);
+    var held = _isDown(keys, FightKeys.build);
     slot = 0;
     for (var i = 0; i < FightKeys.slots.length; i++) {
       if (keys.contains(FightKeys.slots[i])) slot = i + 1;
@@ -103,6 +110,7 @@ final class FightControls {
       _readPad(pad, look, dt);
       if (pad.pressed(PadState.buttonA)) jumps = true;
       if (pad.pressed(PadState.buttonB)) sprint = dashes = true;
+      if (pad.pressed(PadState.buttonX)) held = true;
       swap = pad.pressed(PadState.buttonLB) || pad.pressed(PadState.buttonRB);
       // One axis has both triggers, the left one up and the right one down.
       const half = 32767.5;
@@ -110,6 +118,8 @@ final class FightControls {
       if (both > 0.35) guard = true;
       if (both < -0.35) attackHeld = shoots = true;
     }
+    builds = held && !build;
+    build = held;
     trigger = shoots && !_triggerHeld;
     _triggerHeld = shoots;
     swaps = swap && !_swapHeld;
@@ -202,7 +212,8 @@ final class FightControls {
       ..boolean(_dashHeld)
       ..boolean(_jumpHeld)
       ..boolean(_swapHeld)
-      ..boolean(_triggerHeld);
+      ..boolean(_triggerHeld)
+      ..boolean(build);
   }
 
   void snapRead(SnapReader r) {
@@ -218,5 +229,6 @@ final class FightControls {
     _jumpHeld = r.boolean();
     _swapHeld = r.boolean();
     _triggerHeld = r.boolean();
+    build = r.boolean();
   }
 }

@@ -34,7 +34,11 @@ final class SpaceFloors {
     required this.heights,
     required this.rooms,
     required this.marks,
-  }) : assert(first.length == nx * nz + 1);
+    Int32List? last,
+    Int32List? columns,
+  }) : assert(first.length == nx * nz + 1),
+       _columns = columns,
+       last = last ?? Int32List.sublistView(first, 1);
 
   // alloc-cold: once per scene, off the frame.
   /// Finds the places of a body of [height] with a half width of [half] in
@@ -45,7 +49,7 @@ final class SpaceFloors {
     double half = SpaceBody.halfWidth,
     double height = SpaceBody.tall,
   }) {
-    final scan = _Scan(grid, spacing, half, height);
+    final scan = FloorScan(grid, spacing, half, height);
     final nx = (grid.nx * grid.cell / spacing).round() + 1;
     final nz = (grid.nz * grid.cell / spacing).round() + 1;
     final first = Int32List(nx * nz + 1);
@@ -77,6 +81,9 @@ final class SpaceFloors {
   /// of all places at the end.
   final Int32List first;
 
+  /// The number after the last place of each column.
+  final Int32List last;
+
   /// The height of each place, the free height above it, infinity in the open,
   /// and its marks ([PlaceMark]).
   final Float32List heights, rooms;
@@ -85,13 +92,14 @@ final class SpaceFloors {
   int get count => heights.length;
 
   /// The column of each place.
-  late final Int32List columns = _columnsOf();
+  late final Int32List columns = _columns ?? _columnsOf();
+  final Int32List? _columns;
 
   // alloc-cold: once per scene.
   Int32List _columnsOf() {
     final out = Int32List(count);
     for (var c = 0; c < nx * nz; c++) {
-      out.fillRange(first[c], first[c + 1], c);
+      out.fillRange(first[c], last[c], c);
     }
     return out;
   }
@@ -110,7 +118,7 @@ final class SpaceFloors {
 
   /// The highest place of [column] at or below [y], or -1.
   int below(int column, double y) {
-    for (var p = first[column]; p < first[column + 1]; p++) {
+    for (var p = first[column]; p < last[column]; p++) {
       if (heights[p] <= y) return p;
     }
     return -1;
@@ -179,7 +187,7 @@ final class SpaceFloors {
   /// from the others.
   void mark(int bit, bool Function(double x, double y, double z) test) {
     for (var c = 0; c < nx * nz; c++) {
-      for (var p = first[c]; p < first[c + 1]; p++) {
+      for (var p = first[c]; p < last[c]; p++) {
         marks[p] = test(xOf(c), heights[p], zOf(c))
             ? marks[p] | bit
             : marks[p] & ~bit;
@@ -189,8 +197,8 @@ final class SpaceFloors {
 }
 
 /// Finds the places of one column after the other.
-final class _Scan {
-  _Scan(this.g, this.spacing, this.half, this.height);
+final class FloorScan {
+  FloorScan(this.g, this.spacing, this.half, this.height);
   final SpaceGrid g;
   final double spacing, half, height;
   int count = 0;
@@ -200,6 +208,7 @@ final class _Scan {
   /// The cells under a body in the way of its height, by their height.
   late final _tops = Float64List(g.ny), _liquids = Uint8List(g.ny);
 
+  /// Adds the places of the column [i], [k], the highest one first.
   void column(int i, int k) {
     final x = i * spacing / g.cell, z = k * spacing / g.cell;
     final r = half / g.cell;

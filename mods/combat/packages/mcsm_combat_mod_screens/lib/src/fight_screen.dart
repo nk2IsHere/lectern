@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'fight_blocks.dart';
 import 'fight_hint.dart';
 
 /// The bar of the stamina where the game has none: the share that is `left`, the
@@ -17,6 +18,10 @@ typedef StaminaBar = ({double left, double spent, bool tired, double beat});
 /// the way to them to the right and up, and [clear] is false where the body of
 /// the player hides it.
 typedef TrailPlace = ({double ox, double oy, double ix, double iy, bool clear});
+
+/// The outline of a block: a bit for each edge that one sees, and the shares of
+/// the way to the right and up to the corners.
+typedef BlockOutline = ({int edges, List<({double right, double up})> corners});
 
 /// The way to a friend in need: the shares of the way to the right and up to the
 /// place over the head, or the angle to one outside of the frame, clockwise from
@@ -38,6 +43,7 @@ final class FightFacts {
     this.warnings = const [],
     this.draws = const [],
     this.friends = const [],
+    this.block,
     this.critical,
     this.splinters,
     this.parry = false,
@@ -105,6 +111,16 @@ final class FightFacts {
             shown: shown,
           ),
     ],
+    block: switch (c.value('block', 'edges')) {
+      final double edges => (
+        edges: edges.toInt(),
+        corners: [
+          for (var i = 0; i < 8; i++)
+            (right: c.number('block', 'r$i'), up: c.number('block', 'u$i')),
+        ],
+      ),
+      _ => null,
+    },
     mark: switch (c.value('mark', 'age')) {
       final double age => (
         seen: c.flag('mark', 'seen'),
@@ -161,6 +177,10 @@ final class FightFacts {
   /// to it to the right and up and by the share of the last moment.
   final List<({double right, double up, double close})> draws;
 
+  /// The outline of the place of the next block, a bit for each edge that one sees
+  /// and the eight corners as shares of the way to the right and up.
+  final BlockOutline? block;
+
   /// The friends in need whom the player has still to find.
   final List<FriendMark> friends;
 
@@ -196,9 +216,9 @@ class FightScreen extends StatelessWidget {
         ),
       ),
     );
-    final hint = fightHint(this.context);
-    if (hint == null) return view;
-    return IgnorePointer(child: Stack(children: [view, hint]));
+    final hint = fightHint(this.context), blocks = blocksCell(this.context);
+    if (hint == null && blocks == null) return view;
+    return IgnorePointer(child: Stack(children: [view, ?blocks, ?hint]));
   }
 
   /// Counts the textures of the bar that came. The screen is built again only as
@@ -255,6 +275,7 @@ class FightPainter extends CustomPainter {
     final w = size.width / k;
     _trail(canvas, w);
     _friends(canvas, w);
+    _block(canvas, w);
     _draws(canvas, w);
     _critical(canvas, w);
     _splinters(canvas, w);
@@ -557,6 +578,44 @@ class FightPainter extends CustomPainter {
     }
   }
 
+  /// The two corners of each edge of a cube, as the mod counts them.
+  static const _edges = [
+    (0, 1), (2, 3), (4, 5), (6, 7), //
+    (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7),
+  ];
+
+  /// A thin outline of the place of the next block, dark as in Minecraft with a
+  /// pale line in it that one sees at night.
+  void _block(Canvas canvas, double w) {
+    final b = facts.block;
+    if (b == null) return;
+    final path = Path();
+    for (var i = 0; i < _edges.length; i++) {
+      if (b.edges >> i & 1 == 0) continue;
+      final (from, to) = _edges[i];
+      final p = b.corners[from], q = b.corners[to];
+      path
+        ..moveTo(w / 2 + p.right * _lens, 540 - p.up * _lens)
+        ..lineTo(w / 2 + q.right * _lens, 540 - q.up * _lens);
+    }
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawPath(
+        path,
+        line
+          ..strokeWidth = 6
+          ..color = const Color(0x59000000),
+      )
+      ..drawPath(
+        path,
+        line
+          ..strokeWidth = 2.2
+          ..color = const Color(0xb3ffffff),
+      );
+  }
+
   /// A small white arrow over each friend in need, or a larger one at the edge of
   /// the frame on the way to one outside of it.
   void _friends(Canvas canvas, double w) {
@@ -619,7 +678,7 @@ class FightPainter extends CustomPainter {
 
   /// The room of the hearts, the bar and the hint at the upper left, and that of
   /// the weapon at the lower right, from its corner of the frame.
-  static const _hearts = Offset(820, 380), _weapon = Offset(370, 310);
+  static const _hearts = Offset(820, 380), _weapon = Offset(480, 310);
 
   /// The place of the mark at the edge for one outside of the frame on [way],
   /// the next one along the edge where the game's own signs are.

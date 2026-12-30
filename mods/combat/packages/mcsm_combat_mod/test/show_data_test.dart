@@ -1,0 +1,258 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:math' as math;
+
+import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+import 'horde.dart';
+
+/// The showy acts of the friends in the horde of Ep105.
+void main() {
+  setUpAll(() {
+    registerHorde();
+    FriendsValues.tried = true;
+  });
+  tearDownAll(() => FriendsValues.tried = null);
+  setUp(errors.clear);
+
+  void frame(GameSession g) {
+    g.tick(1 / 60);
+    if (fightOf(g) case final f?) {
+      g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+    }
+  }
+
+  /// A fight in which the friend with the show [T] is free and near the player,
+  /// and a part of the crowd stands before the look. Nothing of a show is on.
+  (GameSession, Fight, T) stage<T extends Show>() {
+    final g = inHorde(), f = fightOf(g)!;
+    for (var i = 0; i < 240; i++) {
+      frame(g);
+    }
+    final show = f.friends.shows.all.whereType<T>().single, p = show.friend;
+    for (final o in f.friends.shows.all) {
+      o.wait = 99;
+    }
+    for (final o in [...p.ring]) {
+      f.tells.blasted(o, 9);
+    }
+    for (var i = 0; i < 600 && !p.isFree; i++) {
+      frame(g);
+    }
+    expect(p.isFree, isTrue);
+    return (g, f, show);
+  }
+
+  /// Puts the crowd in two rows before the look, [far] away, where it stands, and
+  /// the friend beside the player.
+  void rows(Fight f, Friend p, double far) {
+    final to = f.follow.yaw, sn = math.sin(to), cs = math.cos(to);
+    var i = 0;
+    for (final o in f.foes) {
+      if (!o.alive || o.target != null) continue;
+      final side = (i % 7 - 3) * 1.0, back = far + 1.1 * (i ~/ 7);
+      if (i < 14) {
+        o
+          ..feet.place(
+            f.x + sn * back + cs * side,
+            f.y,
+            f.z + cs * back - sn * side,
+          )
+          ..pause = 3
+          ..write();
+      }
+      i++;
+    }
+    expect(i, greaterThan(9));
+    p.feet.place(f.x + cs * 2.2, f.y, f.z - sn * 2.2);
+  }
+
+  List<GameAgent> things(GameSession g, Fight f, String name) => [
+    for (final a in f.player.scene.agents)
+      if (a.alive && RegExp('freeCombat_\\d+$name\\d').hasMatch(a.name)) a,
+  ];
+
+  test('a friend builds a machine, which shoots into the crowd', () {
+    final (g, f, m) = stage<Machine>();
+    final parts = things(g, f, 'machine');
+    expect(parts, hasLength(7));
+    expect(parts.any((a) => isShown(g, a)), isFalse);
+    rows(f, m.friend, 8);
+    m.wait = 0;
+    for (var i = 0; i < 120 && !m.isOn; i++) {
+      frame(g);
+    }
+    expect(m.phase, MachinePhase.runs);
+    // It is in the frame, and none of ours is before it.
+    expect(f.friends.shows.sees(m.x, m.y + 1.5, m.z), isTrue);
+    expect(f.friends.shows.toOurs(m.x, m.z, m.friend), greaterThan(2));
+    final order = <int>[], seen = <MachinePhase>{}, flew = <Arrow>{};
+    var thrown = 0, shots = 0, was = 0;
+    for (var i = 0; i < 60 * 14 && m.isOn; i++) {
+      frame(g);
+      seen.add(m.phase);
+      if (m.phase == MachinePhase.builds) {
+        final n = parts.where((a) => isShown(g, a)).length;
+        if (n != was) order.add(was = n);
+        // The one who builds is at the lever.
+        final dx = m.friend.x - m.goX, dz = m.friend.z - m.goZ;
+        expect(math.sqrt(dx * dx + dz * dz), lessThan(0.6));
+      }
+      for (final a in f.hands.arrows.all) {
+        if (a.flies && identical(a.by, m.friend) && a.hop > 0) flew.add(a);
+      }
+      shots = math.max(shots, flew.length);
+      thrown = math.max(
+        thrown,
+        f.foes.where((o) => o.push.height > 0.1).length,
+      );
+      if (m.phase.index > MachinePhase.builds.index && m.isOn) {
+        // Nobody stands in the machine.
+        for (final o in f.foes) {
+          if (!o.alive || o.push.on || m.phase == MachinePhase.falls) continue;
+          final dx = o.x - m.x, dz = o.z - m.z;
+          expect(math.sqrt(dx * dx + dz * dz), greaterThan(0.8));
+        }
+      }
+    }
+    expect(seen, containsAll(MachinePhase.values.skip(2)));
+    // One part after the other: the posts, the rails, the dispensers, the lever.
+    expect(order, [2, 4, 5, 6, 7]);
+    expect(shots, greaterThan(12));
+    expect(thrown, greaterThan(2));
+    expect(f.hearts, greaterThan(5));
+    expect(parts.any((a) => isShown(g, a)), isFalse);
+    expect(m.friend.isFree, isTrue);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a friend throws TNT into the crowd, away from all of ours', () {
+    final (g, f, c) = stage<Charge>();
+    rows(f, c.friend, 8.5);
+    c.wait = 0;
+    for (var i = 0; i < 120 && !c.isOn; i++) {
+      frame(g);
+    }
+    expect(c.phase, ChargePhase.lifts);
+    final block = things(g, f, 'charge').single;
+    final white = things(g, f, 'flash').single;
+    var flashes = 0, was = false, high = 0.0, low = 9.0;
+    final dead = f.stage.dead;
+    for (var i = 0; i < 60 * 6 && c.isOn; i++) {
+      frame(g);
+      if (!c.isOn) break;
+      // One of the two shows.
+      expect(isShown(g, block) != isShown(g, white), isTrue);
+      final now = isShown(g, white);
+      if (now && !was) flashes++;
+      was = now;
+      final p = block.world.$1;
+      if (c.phase == ChargePhase.lifts && c.time > 0.4) {
+        // Over the head, in the hands.
+        expect(p.y - f.y, inInclusiveRange(2.2, 2.9));
+        final dx = p.x - c.friend.x, dz = p.z - c.friend.z;
+        expect(math.sqrt(dx * dx + dz * dz), lessThan(0.7));
+      }
+      high = math.max(high, p.y - f.y);
+      low = math.min(low, p.y - f.y);
+    }
+    expect(flashes, greaterThan(6));
+    expect(high, greaterThan(3.2));
+    expect(low, closeTo(0.5, 0.1));
+    expect(f.friends.shows.toOurs(c.x, c.z, c.friend), greaterThan(3.5));
+    for (var i = 0; i < 40; i++) {
+      frame(g);
+    }
+    expect(f.stage.dead - dead, greaterThan(1));
+    // It throws nobody of ours.
+    expect(f.thrown.share, 0);
+    expect(isShown(g, block) || isShown(g, white), isFalse);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a snapshot in the middle of a show goes on in the same way', () {
+    final reg = gameSnapRegistry();
+    List<Object?> state(GameSession g) {
+      final f = fightOf(g)!;
+      final all = f.friends.shows.all;
+      final m = all.whereType<Machine>().single;
+      final c = all.whereType<Charge>().single;
+      return [
+        ...[m.phase, m.time, m.x, m.yaw, m.count, m.wait],
+        ...[c.phase, c.time, c.x, c.count, c.wait],
+        for (final p in f.friends.all) ...[p.x, p.z, p.isBusy],
+        for (final n in ['machine', 'charge', 'flash'])
+          for (final a in things(g, f, n)) ...[isShown(g, a), a.world.$1.y],
+        for (final o in f.foes) ...[o.x, o.z, o.alive],
+      ];
+    }
+
+    void goesOn(GameSession a, String part) {
+      final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
+      for (var i = 0; i < 90; i++) {
+        frame(a);
+        frame(b);
+        expect('${state(b)}', '${state(a)}', reason: '$part $i');
+      }
+    }
+
+    final (g, f, m) = stage<Machine>();
+    rows(f, m.friend, 8);
+    m.wait = 0;
+    for (final part in [MachinePhase.builds, MachinePhase.fires]) {
+      for (var i = 0; i < 600 && m.phase != part; i++) {
+        frame(g);
+      }
+      expect(m.phase, part);
+      goesOn(g, part.name);
+    }
+    final (h, k, c) = stage<Charge>();
+    rows(k, c.friend, 8.5);
+    c.wait = 0;
+    for (var i = 0; i < 300 && c.phase != ChargePhase.flies; i++) {
+      frame(h);
+    }
+    expect(c.phase, ChargePhase.flies);
+    goesOn(h, 'flies');
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('the episode has the clips, the lines and the sounds of the shows', () {
+    final g = inHorde(), f = fightOf(g)!;
+    final has = {
+      for (final b in SliceAudio.load(hordeSlice).banks) ...b.jsonByPath.keys,
+    };
+    for (final o in f.friends.shows.all) {
+      final (sounds, clips) = switch (o) {
+        Machine(values: final k) => (
+          [...k.places, ...k.clicks, ...k.volley, ...k.breaks],
+          [k.builds, k.pulls],
+        ),
+        Charge(values: final k) => (
+          [...k.fuse, ...k.toss, ...k.lands],
+          [k.holds, k.tosses],
+        ),
+        _ => (<SoundPick>[], <String>[]),
+      };
+      for (final p in sounds) {
+        expect(p.any, isNotEmpty);
+        expect(has, containsAll(p.any));
+      }
+      for (final c in clips) {
+        final a = o.friend.agent!;
+        final clip = g.runtime.engine.clipFor(a.name, '$c.anm');
+        expect(clip, isNotNull, reason: c);
+      }
+      for (final what in ['machine', 'works', 'throws', 'blast']) {
+        for (final id in o.friend.values.lines[what] ?? const <int>[]) {
+          expect(g.slice.chore('say_$id.chore'), isNotNull, reason: '$id');
+        }
+      }
+    }
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+}

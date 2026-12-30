@@ -235,6 +235,37 @@ void main() {
     expect(hintText('other', (_) => ''), isNull);
   });
 
+  test('the place of the next block has an outline', () async {
+    // A square of a cube whose corner 7 has no edge that one sees.
+    final at = await draw(
+      FightFacts(
+        block: (
+          edges: 0x33,
+          corners: [
+            for (var i = 0; i < 8; i++)
+              (right: i & 1 == 0 ? -0.1 : 0.1, up: i & 2 == 0 ? -0.1 : 0.1),
+          ],
+        ),
+      ),
+    );
+    const off = 0.1 * 651.8;
+    expect(at(480, (270 + off).round()) & 0xff, greaterThan(110));
+    expect(at((480 - off).round(), 270) & 0xff, greaterThan(110));
+    expect(at(480 + 30, 270 + 30), 0);
+  });
+
+  testWidgets('the cell of the blocks has their number', (tester) async {
+    final model = UiModel()
+      ..open('fight')
+      ..set('fight', 'blocks', 'icon', 'ui_icon_dirt')
+      ..set('fight', 'blocks', 'left', 7.0);
+    final c = UiScreenContext(model.screens['fight']!, (_) {});
+    await tester.pumpWidget(
+      Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
+    );
+    expect(find.text('7'), findsOneWidget);
+  });
+
   testWidgets('the screen reads the facts of the model', (tester) async {
     final model = UiModel()
       ..open('fight')

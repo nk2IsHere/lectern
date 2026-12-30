@@ -14,6 +14,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'attack.dart';
 import 'beside.dart';
 import 'blast.dart';
+import 'blocks.dart';
 import 'body.dart';
 import 'bomb.dart' show BombValues;
 import 'controls.dart';
@@ -293,6 +294,9 @@ final class Fight {
   /// The chores that play on a part of a body alone.
   final parts = PartChores();
 
+  /// The blocks that the player builds with.
+  late final blocks = Blocks(this);
+
   Ground get ground => eyes.ground;
   bool _placed = false;
 
@@ -401,6 +405,7 @@ final class Fight {
       limits: values.place.limits,
       thick: parts == null ? null : spaces.take(parts.thick),
       thin: parts == null ? null : spaces.take(parts.thin),
+      put: blocks.takePut(),
     );
   }
 
@@ -482,6 +487,7 @@ final class Fight {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
+    blocks.update(s, dt);
     eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
     _jump(dt);
@@ -582,6 +588,7 @@ final class Fight {
       for (var i = 0; i < _arrows; i++) ('arrow', m),
     ],
     if (_bombs case final k?) ...Blasts.things(k),
+    ...Blocks.things(values.blocks),
     for (final g in values.guests)
       if (values.foes[g.kind]?.armour case final k? when !k.isEmpty)
         ...Blasts.shards(k),
@@ -827,6 +834,7 @@ final class Fight {
     openings.snapWrite(w);
     stage.snapWrite(w);
     others.snapWrite(w);
+    blocks.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -894,6 +902,7 @@ final class Fight {
     openings.snapRead(r);
     stage.snapRead(r);
     others.snapRead(r);
+    blocks.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();
