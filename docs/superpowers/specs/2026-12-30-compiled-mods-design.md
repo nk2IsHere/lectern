@@ -21,7 +21,9 @@ and the game's screens in `mods/ui`. Others can write such mods.
    reason.
 6. The parts that know nothing of our games go into prismarine: the engine's patch, the start of a mod's program, its
    compile step and the channel. The interface and the Mods page stay in Lectern.
-7. Lectern's own thread runs the step of a mod. It leaves Lectern's isolate, enters the one of the mod, calls the step
+7. `lectern_mod` is under the MIT licence and Lectern stays under the GPL 3 (the owner, 2026-12-30). The author of a mod
+   chooses its licence. The package therefore uses no other package of Lectern.
+8. Lectern's own thread runs the step of a mod. It leaves Lectern's isolate, enters the one of the mod, calls the step
    and goes back. The measured table gives the reason.
 
 ## Measured
@@ -287,8 +289,6 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 
 ## Open
 
-- The licence of `lectern_mod`. Lectern is under the GPL 3. A freer licence for this package lets authors choose their
-  own.
 - The isolate of a part is made and ended through `NativeCallable.isolateGroupBound`, which Dart 3.13 documents as
   experimental. A step does not use it. `Isolate.create`, `Isolate.runSync` and `Isolate.shutdownSync` are new in 3.13
   and not marked. If the callable went away, the patch of the engine would export two functions for the same work,
