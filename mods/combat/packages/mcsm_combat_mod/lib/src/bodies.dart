@@ -52,6 +52,9 @@ final class BodyShape {
   /// The boxes before the arms.
   static const trunk = 3;
 
+  /// Half of the length of the legs.
+  static const legs = 0.37;
+
   /// The middle of each box over its joint or, for an arm, ahead of it, and half
   /// of its lengths.
   static const _up = [0.215, 0.03, 0.05, 0.215, 0.215];
@@ -214,19 +217,31 @@ final class Bodies {
 
   /// The distance that the poses of [a] and [b] need along [nx], [nz] from [b] to
   /// [a], so that neither the head nor the trunk of one is in that of the other.
-  /// With [arms] it is the one for the arms of [a].
-  double _asks(Solid a, Solid b, double nx, double nz, {bool arms = false}) {
+  /// With [arms] it is the one for the arms of [a], and with [legs] these get to
+  /// the legs of [b] too.
+  double _asks(
+    Solid a,
+    Solid b,
+    double nx,
+    double nz, {
+    bool arms = false,
+    bool legs = false,
+  }) {
     final p = a.shape, q = b.shape, up = a.y - b.y, k = values;
     if (!p.isKnown || !q.isKnown) return 0;
     var out = 0.0;
     final from = arms ? BodyShape.trunk : 0;
     final to = arms ? BodyShape.parts : BodyShape.trunk;
     for (var i = from; i < to; i++) {
-      for (var j = 0; j < BodyShape.trunk; j++) {
+      for (var n = legs ? -1 : 0; n < BodyShape.trunk; n++) {
+        // The legs stand under the waist and are as wide.
+        final j = n < 0 ? BodyShape.trunk - 1 : n;
+        final low = BodyShape.legs * b.scale;
         final dx = p.middle[3 * i] - q.middle[3 * j];
-        final dy = p.middle[3 * i + 1] - q.middle[3 * j + 1] + up;
+        final dy =
+            p.middle[3 * i + 1] - (n < 0 ? low : q.middle[3 * j + 1]) + up;
         final dz = p.middle[3 * i + 2] - q.middle[3 * j + 2];
-        final high = p.wide(i, 0, 1, 0) + q.wide(j, 0, 1, 0);
+        final high = p.wide(i, 0, 1, 0) + (n < 0 ? low : q.wide(j, 0, 1, 0));
         if (sizeOf(dy) >= high) continue;
         final side = p.wide(i, nz, 0, -nx) + q.wide(j, nz, 0, -nx);
         if (sizeOf(dx * nz - dz * nx) >= side) continue;
@@ -369,6 +384,10 @@ final class Bodies {
   /// The seconds for which it stays so, as the other one can swing its trunk.
   static const _stopsFor = 0.12;
 
+  /// The height of a body over an enemy from which on its hands are at the legs,
+  /// and the one from which on they do not get there at all.
+  static const _onBlock = 0.5, _tooHigh = 1.5;
+
   /// Tells [o] in its blow how near its hands are.
   void _reaches(Foe o) {
     if (o.striking < 0) return;
@@ -376,9 +395,16 @@ final class Bodies {
     if (t != null && t is! Friend) return;
     final Solid b = t is Friend ? t : fight;
     final dx = o.x - b.x, dz = o.z - b.z, d = rootOf(dx * dx + dz * dz);
+    final high = b.y - o.y;
+    if (high > _tooHigh) {
+      o.handGap = double.infinity;
+      return;
+    }
     o.handGap = d < 1e-3
         ? 0
-        : d - _asks(o, b, dx / d, dz / d, arms: true) + values.room;
+        : d -
+              _asks(o, b, dx / d, dz / d, arms: true, legs: high > _onBlock) +
+              values.room;
   }
 
   /// Moves [a] out of the enemies that could not go.

@@ -8,6 +8,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'boxes.dart';
 import 'horde.dart';
 
 final _value = symbolOfLua('Render Light Map Color');
@@ -284,6 +285,54 @@ void main() {
       g.tick(1 / 60);
     }
     expect(f.foes.where((o) => o.alive && o.target is Breach), isEmpty);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test(
+    'a hand from the ground gets to the legs of the player on one block',
+    () {
+      final g = inHorde(), f = fightOf(g)!, y = f.y;
+      stands(g, 1);
+      final gaps = <double>[], began = g.clock;
+      var first = double.nan, hearts = f.hearts;
+      for (var i = 0; i < 60 * 20; i++) {
+        final from = f.y;
+        g.tick(1 / 60);
+        if (f.hearts < hearts) {
+          if (first.isNaN) first = g.clock - began;
+          final body = [...boxesOf(g, f.player), ...legsOf(g, f.player)];
+          final near = [
+            for (final o in f.foes)
+              if (o.striking >= 0 && o.away < 2.5)
+                gapOf(armsOf(g, o.agent, size: o.values.size), body),
+          ]..sort();
+          if (from > y + 0.5) gaps.add(near.first);
+        }
+        hearts = f.hearts;
+      }
+      printOnFailure('first $first, gaps $gaps, hearts $hearts');
+      expect(first, lessThan(6));
+      expect(gaps, isNotEmpty);
+      expect(gaps, everyElement(lessThan(0.15)));
+      expect(errors, isEmpty);
+    },
+    skip: noHorde,
+  );
+
+  test('nobody on the ground gets to the player on two blocks', () {
+    final g = inHorde(), f = fightOf(g)!, y = f.y;
+    stands(g, 2);
+    final hearts = f.hearts;
+    var on = 0, blows = 0;
+    while (f.y > y + 1.9 && on < 60 * 20) {
+      on++;
+      g.tick(1 / 60);
+      blows += f.foes
+          .where((o) => o.alive && o.target == null && o.striking == 0)
+          .length;
+      if (f.y > y + 1.9) expect(f.hearts, hearts);
+    }
+    expect((on > 120, blows > 0), (true, true), reason: '$on $blows');
     expect(errors, isEmpty);
   }, skip: noHorde);
 

@@ -17,9 +17,32 @@ const _parts = [
   ('spine1', [-0.26, -0.1, -0.13], [0.26, 0.25, 0.13]),
 ];
 
+/// Those of the two parts of each leg.
+const _Parts _legs = [
+  ('leg_L', [-0.13, -0.34, -0.13], [0.13, 0, 0.13]),
+  ('leg_R', [-0.13, -0.34, -0.13], [0.13, 0, 0.13]),
+  ('knee_L', [-0.13, -0.41, -0.13], [0.13, 0, 0.13]),
+  ('knee_R', [-0.13, -0.41, -0.13], [0.13, 0, 0.13]),
+];
+
+/// Those of the lower arms with the hands.
+const _Parts _arms = [
+  ('elbow_L', [-0.11, -0.11, 0.0], [0.11, 0.11, 0.43]),
+  ('elbow_R', [-0.11, -0.11, 0.0], [0.11, 0.11, 0.43]),
+];
+
+typedef _Parts = List<(String, List<double>, List<double>)>;
+
+List<Box> legsOf(GameSession g, GameAgent a) => _boxes(g, a, 1, _legs);
+List<Box> armsOf(GameSession g, GameAgent a, {double size = 1}) =>
+    _boxes(g, a, size, _arms);
+
 /// The boxes of the head and of the trunk of [a], which is [size] times as large
 /// as a grown body.
-List<Box> boxesOf(GameSession g, GameAgent a, {double size = 1}) {
+List<Box> boxesOf(GameSession g, GameAgent a, {double size = 1}) =>
+    _boxes(g, a, size, _parts);
+
+List<Box> _boxes(GameSession g, GameAgent a, double size, _Parts parts) {
   final sk = g.slice.skeleton(a.data.skeleton!)!;
   final (p, q) = a.world;
   final to = Matrix4.identity()
@@ -28,7 +51,7 @@ List<Box> boxesOf(GameSession g, GameAgent a, {double size = 1}) {
       Quaternion(q.x, q.y, q.z, q.w),
     );
   return [
-    for (final (name, lo, hi) in _parts)
+    for (final (name, lo, hi) in parts)
       for (final j in sk.joints)
         if (j.name == name || j.name == symbolOf(name))
           if (g.runtime.world.jointLocal(a.name, j.name) case final m?)
@@ -59,8 +82,18 @@ Box _box(
   );
 }
 
+/// The least gap between a box of [a] and one of [b], 0 for boxes that touch.
+double gapOf(List<Box> a, List<Box> b) => [
+  for (final x in a)
+    for (final y in b) math.max(0.0, -_over(x, y)),
+].reduce(math.min);
+
 /// How deep [a] is in [b], 0 for boxes that do not touch.
-double _depth(Box a, Box b) {
+double _depth(Box a, Box b) => math.max(0, _over(a, b));
+
+/// How far [a] is in [b] along the axis of the least room. It is negative for the
+/// gap between two that do not touch.
+double _over(Box a, Box b) {
   final d = b.at - a.at;
   var least = double.infinity;
   for (final n in [
@@ -76,7 +109,6 @@ double _depth(Box a, Box b) {
       room += n.dot(x).abs() / l;
     }
     final over = room - d.dot(n).abs() / l;
-    if (over <= 0) return 0;
     least = math.min(least, over);
   }
   return least;

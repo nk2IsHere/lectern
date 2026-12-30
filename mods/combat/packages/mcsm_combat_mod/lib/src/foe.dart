@@ -566,7 +566,8 @@ final class Foe implements Solid {
 
   /// The gap between its hands and the head or the trunk of the one whom it
   /// fights, along the way between them. It is 0 for a block or for somebody
-  /// without a shape, whom the arm alone finds.
+  /// without a shape, whom the arm alone finds, and infinite for somebody who
+  /// stands too high.
   double handGap = 0;
 
   /// Whether the arm swept over the place of that one in this blow.
@@ -575,7 +576,7 @@ final class Foe implements Solid {
   /// Whether the blow gets there now: as the hand touches the body, at once on a
   /// shield, and at the end of the blow with a hand that is as good as there.
   bool _touches(FoeView v) {
-    if (v.isCovered || handGap < 0.05) return true;
+    if (v.isCovered && handGap.isFinite || handGap < 0.05) return true;
     final k = values;
     return handGap < 0.2 && striking > k.strikeEnd - 0.03;
   }
