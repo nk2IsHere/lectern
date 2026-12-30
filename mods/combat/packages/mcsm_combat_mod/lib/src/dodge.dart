@@ -160,20 +160,23 @@ final class Dodge {
     _move = k.moveFor(off);
     _yaw = wrapAngle(way - _clip.goes);
     f
-      ..stamina.use(f.values.stamina.dodge)
       ..sprinting = false
       ..attack.cancel()
       ..hands.cancel()
       ..impact.plays(k.sounds);
     _missed.clear();
+    var threat = false;
     for (final o in f.foes) {
       final press = o.values.manner == Manner.press;
       if (!o.alive || o.striking < 0 || !press || o.target != null) continue;
       final left = leftOf(o);
-      if (left > 0 && left <= k.late && o.away < o.values.begin + 0.5) {
-        _missed.add(o);
-      }
+      if (left <= 0 || o.away > o.values.begin + 0.5) continue;
+      threat = true;
+      if (left <= k.late) _missed.add(o);
     }
+    // An answer to a blow costs less than a way to be fast.
+    final cost = f.values.stamina;
+    f.stamina.use(threat ? cost.answer : cost.dodge, light: true);
   }
 
   /// The seconds until the blow of [o] lands, or 0 without one. The arm needs

@@ -77,7 +77,10 @@ final class Enemies {
     fight.setting.more,
     most: fight.values.place.most,
   );
-  late final guests = Guests(fight.values.guests, fight.setting.more);
+  late final guests = Guests([
+    for (final g in fight.values.guests)
+      if (g.fights.isEmpty || g.fights.contains(fight.name)) g,
+  ], fight.setting.more);
   late final _arrivals = Arrivals(fight);
   late final director = Director(fight);
 

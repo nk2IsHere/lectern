@@ -49,3 +49,12 @@
     - animations/skM1_jack/386064493.glb
     - animations/skM1_jack/386064493.json
   reason: What Jack says in a fight.
+- from: ep205
+  files:
+    - meshes/obj_pumpkin201.glb
+    - textures/obj_pumpkinFaceOff.ktx2
+    - textures/obj_pumpkinSide.ktx2
+    - textures/obj_pumpkinTop.ktx2
+    - animations/skM1_axel201/skM1_idle_mineCraftGMCrouch.glb
+    - animations/skM1_axel201/skM1_idle_mineCraftGMCrouch.json
+  reason: The pumpkin on the head of the small zombie that leaps, and its crouch before that.

@@ -25,6 +25,20 @@ void main() {
     }
   });
 
+  test('after a light use it comes back slowly at once', () {
+    for (final dt in [1 / 30, 1 / 60, 1 / 120]) {
+      final s = Stamina(values)..use(60, light: true);
+      rest(s, values.wait, dt);
+      final slowly = values.back * values.slow * values.wait;
+      expect(s.left, closeTo(values.most - 60 + slowly, 1));
+      // A use of another kind stops it.
+      s.hold();
+      final left = s.left;
+      rest(s, values.wait, dt);
+      expect(s.left, closeTo(left, 0.7));
+    }
+  });
+
   test('without any the player is tired until some is back', () {
     final s = Stamina(values)..use(values.most - 1);
     expect(s.tired, isFalse);
@@ -55,9 +69,9 @@ void main() {
     for (var i = 0; i < seconds / dt; i++) {
       final t = i * dt, at = i % last;
       bool now(double x) => x >= 0 && at == frame(x);
-      if (at < frame(sprint)) s.use(values.sprint * dt);
+      if (at < frame(sprint)) s.use(values.sprint * dt, light: true);
       if (now(jump)) s.use(values.jump);
-      if (swings.any(now)) s.use(cost ?? values.swing);
+      if (swings.any(now)) s.use(cost ?? values.swing, light: cost == null);
       s.update(dt);
       if (s.share < 0.25) low += dt;
       if (s.tired && tired.isInfinite) tired = t;
@@ -89,6 +103,6 @@ void main() {
 
   test('a sprint, a jump and a swing without a pause tire later', () {
     final (_, tired) = play(40, 1.6, sprint: 0.9, jump: 0.9, swings: [1.35]);
-    expect(tired, inInclusiveRange(11, 19));
+    expect(tired, inInclusiveRange(20, 45));
   });
 }

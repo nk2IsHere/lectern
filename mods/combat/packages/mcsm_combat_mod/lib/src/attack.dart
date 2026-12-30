@@ -147,7 +147,7 @@ final class Attack {
     const whole = SwingKind.whole;
     switch (sword.kind) {
       case SwingKind.whole:
-        f.stamina.use(f.values.stamina.swing);
+        f.stamina.use(f.values.stamina.swing, light: true);
       case SwingKind.weak:
         f.stamina.use(f.values.stamina.weak);
       case SwingKind.tired:

@@ -211,11 +211,14 @@ final class StaminaValues {
       swing = v.number('swing', 7),
       weak = v.number('weak', 10),
       sprint = v.number('sprint', 4),
+      free = v.number('free', 0),
       dodge = v.number('dodge', 12),
+      answer = v.number('answer', 12),
       jump = v.number('jump', 3),
       block = v.number('block', 10),
       draw = v.number('draw', 10),
       wait = v.number('wait', 0.35),
+      slow = v.number('slow', 0),
       back = v.number('back', 40),
       again = v.number('again', 25),
       ownBar = v.text('bar') == 'own' {
@@ -227,9 +230,20 @@ final class StaminaValues {
   /// dodge, of a jump, of a blocked hit and of a second with a drawn bow.
   final double swing, weak, sprint, dodge, jump, block, draw;
 
+  /// The cost of a dodge while a blow is on its way to the player.
+  final double answer;
+
+  /// The distance to the nearest enemy beyond which a sprint costs nothing, or 0
+  /// where it always costs.
+  final double free;
+
   /// The seconds after the last use from which it comes back, the points in a
   /// second and those at which the player is no longer tired.
   final double wait, back, again;
+
+  /// The share of that speed at which it comes back before, after a light use: a
+  /// whole swing, a sprint or a dodge.
+  final double slow;
 
   /// Whether the screen of the mod draws the bar, for a game without one.
   final bool ownBar;
@@ -459,6 +473,8 @@ final class DifficultyValues {
       behind = v.number('behind', 2.5),
       windup = v.number('windup', 0.45),
       harm = v.number('harm', 1),
+      low = v.number('low', 0),
+      lowHarm = v.number('low_harm', 1),
       more = v.number('more', 1),
       parry = v.number('parry', 0.2),
       pause = v.number('pause', 1) {
@@ -477,6 +493,9 @@ final class DifficultyValues {
 
   /// The factors of the harm to the player and of the enemies' pauses.
   final double harm, pause;
+
+  /// The hearts under which a blow does the factor [lowHarm] of its harm.
+  final double low, lowHarm;
 
   /// The factor of the enemies that come beside those of the story.
   final double more;
