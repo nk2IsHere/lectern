@@ -192,6 +192,7 @@ final class VaultValues {
       harm = v.number('harm', 1),
       throws = v.number('throws', 3),
       hop = v.number('hop', 0.5),
+      holds = v.number('holds', 0.05),
       dirt = BlastValues(v.part('dirt')) {
     final s = v.part('sounds');
     jump = SoundPick.list(s, 'jump');
@@ -222,8 +223,9 @@ final class VaultValues {
   /// and to each friend, and the harm in whole swings of the player.
   final double takes, clear, harm;
 
-  /// The way by which it throws one, and the height of that.
-  final double throws, hop;
+  /// The way by which it throws one, the height of that, and the seconds for which
+  /// one stands still in the blow before.
+  final double throws, hop, holds;
 
   /// The pieces of the ground that fly up at the landing.
   final BlastValues dirt;

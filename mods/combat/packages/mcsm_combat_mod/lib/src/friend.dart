@@ -454,6 +454,9 @@ final class Friend extends Target {
     _start(n, from, 1, math.min(ends, body.coverLength(n) - 0.2));
   }
 
+  /// The clip of the whole body begins to end now.
+  void stops() => _ends = math.min(_ends, _time);
+
   void play(FriendAct a) {
     final i = _blows + a.index, c = way.acts[a.index];
     if (c.clip.isEmpty) return;

@@ -227,9 +227,23 @@ void main() {
       frame(g);
     }
     expect(v.phase, VaultPhase.leaps);
+    // The landing is beyond Jesse and in the middle of the frame, and no point of
+    // the way there is between the camera and him.
+    expect(
+      f.friends.shows.seesWell(v.x, f.y + 1.2, v.z, 7, 12, part: 0.5),
+      isTrue,
+    );
+    final cx = f.follow.x, cz = f.follow.z;
+    double far(double x, double z) =>
+        math.sqrt((x - cx) * (x - cx) + (z - cz) * (z - cz));
+    for (var i = 0; i <= 10; i++) {
+      final wx = p.x + (v.x - p.x) * i / 10, wz = p.z + (v.z - p.z) * i / 10;
+      expect(far(wx, wz), greaterThan(far(f.x, f.z) - 0.1));
+    }
     // They stand around the place of the landing.
     for (final (i, o) in [armoured, small, creeper].indexed) {
       o
+        ..yields(f.eyes)
         ..feet.place(
           v.x + 1.1 * math.sin(2.1 * i),
           f.y,
@@ -267,6 +281,26 @@ void main() {
     expect(creeper.fuse!.burns, isFalse);
     // Jesse stays where he is.
     expect(f.thrown.share, 0);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a friend does not leap as the player turns away before it', () {
+    final (g, f, v) = stage<Vault>();
+    rows(f, v.friend, 5);
+    v.wait = 0;
+    for (var i = 0; i < 400 && v.phase != VaultPhase.leaps; i++) {
+      frame(g);
+    }
+    expect(v.phase, VaultPhase.leaps);
+    final count = v.count, x = v.friend.x, z = v.friend.z;
+    for (var i = 0; i < 9; i++) {
+      g.controls.hostCursor = (x: 0.6, y: 0.5);
+      frame(g);
+    }
+    expect(v.isOn, isFalse);
+    expect(v.count, count - 1);
+    expect(v.wait, greaterThan(0));
+    expect((v.friend.x - x).abs() + (v.friend.z - z).abs(), lessThan(0.2));
     expect(errors, isEmpty);
   }, skip: noHorde);
 

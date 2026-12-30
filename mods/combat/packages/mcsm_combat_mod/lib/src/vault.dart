@@ -23,8 +23,13 @@ final class Vault extends Show {
 
   VaultPhase phase = VaultPhase.off;
 
-  /// The seconds of the phase.
-  double time = 0;
+  /// The seconds of the phase, and those for which there was a place all the
+  /// time.
+  double time = 0, _ready = 0;
+
+  /// The least seconds with a place before the feet leave the ground. One leaps
+  /// less often so, and not as the player turns away.
+  static const _steady = 0.5;
 
   /// The place of the landing, and the one from which it leaps.
   double x = 0, y = 0, z = 0;
@@ -59,11 +64,11 @@ final class Vault extends Show {
 
   @override
   bool begins(GameSession s) {
-    final f = friend, shows = f.friends.shows;
-    if (!shows.seesWell(f.x, fight.y + 1.6, f.z, 4, 12)) return false;
-    if (!_find(9)) return false;
+    final f = friend;
+    if (!_find(9, now: false)) return false;
     goX = x;
     goZ = z;
+    _ready = 0;
     look = libm.atan2(x - f.x, z - f.z);
     f.friends.leaves(f);
     _to(VaultPhase.runs);
@@ -71,24 +76,57 @@ final class Vault extends Show {
   }
 
   /// Finds the thickest part of the crowd within [far] of the friend on which one
-  /// can land.
-  bool _find(double far) {
+  /// can land, at best somewhat beside the player as the camera sees it. For the
+  /// leap [now] the way through the air has to be free too.
+  bool _find(double far, {required bool now}) {
     final k = values, f = fight, all = f.foes;
-    var most = k.least - 1;
+    var best = double.negativeInfinity;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive) continue;
       final dx = o.x - friend.x, dz = o.z - friend.z;
       final way = rootOf(dx * dx + dz * dz);
       if (way < k.reach[0] || way > far) continue;
-      final n = _around(o.x, o.z);
-      if (n <= most || !_may(o.x, o.z)) continue;
-      most = n;
+      final n = _around(o.x, o.z), aside = _aside(o.x, o.z);
+      final hidden = aside < 1 ? -1.5 : (aside < 2.2 ? 2.5 : 0.0);
+      if (n < k.least || n + hidden <= best) continue;
+      if (!_may(o.x, o.z) || now && !_isOpen(o.x, o.z)) continue;
+      best = n + hidden;
       x = o.x;
       y = f.y;
       z = o.z;
     }
-    return most >= k.least;
+    return best.isFinite;
+  }
+
+  /// The distance from [px], [pz] to the line from the camera through the player.
+  double _aside(double px, double pz) {
+    final f = fight, c = f.follow, jx = f.x - c.x, jz = f.z - c.z;
+    final far = rootOf(jx * jx + jz * jz);
+    if (far < 0.1) return 0;
+    return ((px - c.x) * jz - (pz - c.z) * jx).abs() / far;
+  }
+
+  /// Whether the place [px], [pz] is behind the player, seen from the camera, or
+  /// [beside] as far away as the player.
+  bool _isBeyond(double px, double pz, {bool beside = false}) {
+    final f = fight, c = f.follow, jx = f.x - c.x, jz = f.z - c.z;
+    final far = rootOf(jx * jx + jz * jz), dx = px - c.x, dz = pz - c.z;
+    if (far < 0.1) return false;
+    if (beside) return dx * dx + dz * dz >= far * far;
+    return (dx * jx + dz * jz) / far > far + 0.3;
+  }
+
+  /// Whether no point of the way through the air to [px], [pz] is between the
+  /// camera and the player or nearer to the camera.
+  bool _isOpen(double px, double pz) {
+    for (var i = 0; i <= 4; i++) {
+      final wx = friend.x + (px - friend.x) * i / 4;
+      final wz = friend.z + (pz - friend.z) * i / 4;
+      if (!_isBeyond(wx, wz, beside: true)) return false;
+      if (_aside(wx, wz) < 1 && !_isBeyond(wx, wz)) return false;
+    }
+    return true;
   }
 
   int _around(double px, double pz) {
@@ -106,7 +144,8 @@ final class Vault extends Show {
   bool _may(double px, double pz) {
     final f = fight, shows = friend.friends.shows;
     if (shows.toOurs(px, pz, friend) < values.clear) return false;
-    if (!shows.seesWell(px, f.y + 1.2, pz, 4, 12)) return false;
+    if (!shows.seesWell(px, f.y + 1.2, pz, 7, 12, part: 0.5)) return false;
+    if (!_isBeyond(px, pz)) return false;
     if (!shows.stands(px, pz) || !shows.hasRoom(px, pz)) return false;
     final high = f.y + 2.6, mx = (friend.x + px) / 2, mz = (friend.z + pz) / 2;
     final g = f.ground;
@@ -120,14 +159,34 @@ final class Vault extends Show {
     time += dt;
     switch (phase) {
       case VaultPhase.runs:
-        if (_find(k.reach[1])) return _leaps(s);
-        if (time < 3) return;
+        if (_find(k.reach[1], now: true)) {
+          // It stands and looks there for a moment.
+          goX = f.x;
+          goZ = f.z;
+          look = libm.atan2(x - f.x, z - f.z);
+          _ready += dt;
+          if (_ready >= _steady - (k.jumps - k.begin)) _leaps(s);
+          return;
+        }
+        if (_ready > 0) {
+          _ready = 0;
+          goX = x;
+          goZ = z;
+        }
+        if (time < 3.5) return;
         // The crowd went elsewhere.
         _to(VaultPhase.off);
         wait = 2;
         count--;
       case VaultPhase.leaps:
         final at = k.begin + time;
+        if (at < k.jumps && !(_may(x, z) && _isOpen(x, z))) {
+          // The player turned away. The body goes back to its steps.
+          end(s);
+          wait = 1.5;
+          count--;
+          return f.stops();
+        }
         if (!_landed) _flies(at);
         _holds(on: true);
         if (!_landed && at >= k.lands) {
@@ -214,7 +273,9 @@ final class Vault extends Show {
   // alloc-cold: some times per show
   void _throws(Foe o, double dx, double dz, double near) {
     final k = values;
-    o.blast(dx, dz, k.throws * near, k.hop * near);
+    o
+      ..blast(dx, dz, k.throws * near, k.hop * near)
+      ..held = k.holds;
     if (friend.friends.takes(o, k.harm)) fight.tells.blasted(o, k.harm);
   }
 
@@ -248,7 +309,7 @@ final class Vault extends Show {
     super.snapWrite(w);
     w
       ..uint(phase.index)
-      ..doubles([time, x, y, z, _fromX, _fromZ])
+      ..doubles([time, x, y, z, _fromX, _fromZ, _ready])
       ..boolean(_landed)
       ..boolean(_held)
       ..doubles(_grip);
@@ -265,6 +326,7 @@ final class Vault extends Show {
     z = d[3];
     _fromX = d[4];
     _fromZ = d[5];
+    _ready = d[6];
     _landed = r.boolean();
     _held = r.boolean();
     _grip

@@ -113,12 +113,11 @@
           harm: 1
           throws: 3
           hop: 0.5
-          dirt: {count: 12, size: [0.1, 0.22], up: [2.5, 4.5], out: [0.8, 2.6], stay: 2}
+          holds: 0.05     # the time for which the thrown ones stand still in the blow
+          dirt: {count: 14, size: [0.07, 0.15], up: [0.8, 1.6], out: [1.9, 2.8], stay: 1.5}   # a flat ring
           sounds:
             jump: [{any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_PetraJumpWhoosh_1"], volume: 1}]
-            land:
-              - {any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_impact_sweetener"], volume: 1}
-              - {any: ["event:/Common/Com SFX/Telltale custom SFX/Body/imp_fight_heavy_hit_blunt_06"], volume: 1.2}
+            land: [{any: ["event:/Common/Com SFX/Telltale custom SFX/Body/imp_fight_heavy_hit_blunt_06"], volume: 1.1}]
         voices:
           attack:
             - any: ["event:/Common/Com NV's/Petra/NV_Petra_Attack_Light", "event:/Common/Com NV's/Petra/NV_Petra_Attack_Light_alt",
