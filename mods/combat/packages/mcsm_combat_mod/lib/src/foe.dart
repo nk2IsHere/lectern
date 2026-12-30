@@ -750,7 +750,7 @@ final class Foe implements Solid {
     // Nobody is pushed or goes into those who only stand there.
     final flies = leap?.flies ?? false;
     v.crowd.clear(x + vx * dt + px, z + vz * dt + pz, flies ? 0 : 1);
-    if (!push.on && !flies && values.room > 0) _clear(v);
+    if (!push.on && !flies && values.room > 0) _clear(v, _gives * dt);
     final fromX = x, fromZ = z;
     feet.move(v.ground, v.crowd.x - x, v.crowd.z - z, dt);
     if (!feet.free) {
@@ -758,13 +758,26 @@ final class Foe implements Solid {
       if (!(shooter?.moves ?? false)) side = -side;
       if (_climbs && !push.on) feet.jump(1.15);
     }
+    // The way out of the room of others takes no speed along.
+    final most = math.max(_steps, _way(vx, vz));
     vx = (x - fromX - px) / dt;
     vz = (z - fromZ - pz) / dt;
+    final went = _way(vx, vz);
+    if (went <= most) return;
+    vx *= most / went;
+    vz *= most / went;
   }
 
-  /// Moves the next place out of the room of the others.
-  void _clear(FoeView v) {
-    final c = v.crowd, room = values.room;
+  /// The speed with which it goes out of the room of the others.
+  static const _gives = 5.0;
+
+  /// The speed that its legs show in such a step when it stood.
+  static const _steps = 1.5;
+
+  /// Moves the next place out of the room of the others, [most] metres at most.
+  /// One whom others come upon does not jump out from between them.
+  void _clear(FoeView v, double most) {
+    final c = v.crowd, room = values.room, fromX = c.x, fromZ = c.z;
     for (var i = 0; i < v.foes.length; i++) {
       final o = v.foes[i];
       if (identical(o, this) || !o.alive) continue;
@@ -774,6 +787,11 @@ final class Foe implements Solid {
         ..x = o.x + dx / d * room
         ..z = o.z + dz / d * room;
     }
+    final dx = c.x - fromX, dz = c.z - fromZ, d = _way(dx, dz);
+    if (d <= most) return;
+    c
+      ..x = fromX + dx / d * most
+      ..z = fromZ + dz / d * most;
   }
 
   /// Gives the agent its place, with the hop of a push.

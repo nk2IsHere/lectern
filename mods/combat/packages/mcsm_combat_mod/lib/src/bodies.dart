@@ -266,9 +266,9 @@ final class Bodies {
     final nx = dx / d, nz = dz / d, k = values;
     final least = _least(a, b), asks = _asks(a, b, nx, nz);
     var gap = (least > asks ? least : asks) - d;
-    // A dying one is thrown, thus nobody sees how fast it goes.
+    // A hit throws a dying one, at about this speed in its first frame.
     final falls = a is Foe && !a.alive;
-    var most = k.yields * dt * (falls ? 3 : 1);
+    var most = k.yields * dt * (falls ? 2 : 1);
     if (gap < 0.003) {
       // The hands touch the other one in a blow alone, and go back slowly.
       if (a is! Foe || !a.alive || a.isInBlow || a.isLeaping) return false;
