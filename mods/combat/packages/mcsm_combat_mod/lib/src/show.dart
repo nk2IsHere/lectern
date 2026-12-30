@@ -214,20 +214,26 @@ final class Shows {
   final _at = Float64List(7);
 
   /// Whether one can stand at [x], [z] on the height of the player.
-  bool stands(double x, double z) {
+  bool stands(double x, double z) => standsAt(x, fight.y, z);
+
+  /// The same near the height [y].
+  bool standsAt(double x, double y, double z) {
     final k = fight.values.place.limits;
     if (!k.isEmpty && !k.holds(x, z)) return false;
-    final off = fight.ground.nearest(x, fight.y, z, _at);
-    return off < 0.45 && (_at[1] - fight.y).abs() < 0.4;
+    final off = fight.ground.nearest(x, y, z, _at);
+    return off < 0.45 && (_at[1] - y).abs() < 0.4;
   }
 
   /// Whether a body has room at [x], [z], off each wall and each block of the
   /// player.
-  bool hasRoom(double x, double z) {
+  bool hasRoom(double x, double z) => hasRoomAt(x, fight.y, z);
+
+  /// The same near the height [y].
+  bool hasRoomAt(double x, double y, double z) {
     for (var i = 0; i < 4; i++) {
       final dx = i == 0 ? 0.6 : (i == 1 ? -0.6 : 0.0);
       final dz = i == 2 ? 0.6 : (i == 3 ? -0.6 : 0.0);
-      if (!stands(x + dx, z + dz)) return false;
+      if (!standsAt(x + dx, y, z + dz)) return false;
     }
     return true;
   }

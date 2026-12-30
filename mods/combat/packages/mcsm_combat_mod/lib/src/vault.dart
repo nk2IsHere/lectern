@@ -1,5 +1,7 @@
 // A leap of a friend over the heads into the crowd, with a turn in the air and a
 // blow as it lands.
+import 'dart:math' as math;
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -87,6 +89,8 @@ final class Vault extends Show {
   bool _find(double far, {required bool now}) {
     final k = values, f = fight, all = f.foes;
     var best = double.negativeInfinity;
+    // The player can be on a block or in a jump.
+    y = friend.feet.ground;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive) continue;
@@ -99,7 +103,6 @@ final class Vault extends Show {
       if (!_may(o.x, o.z) || now && !_isOpen(o.x, o.z)) continue;
       best = n + hidden;
       x = o.x;
-      y = f.y;
       z = o.z;
     }
     return best.isFinite;
@@ -145,18 +148,27 @@ final class Vault extends Show {
     return n;
   }
 
+  /// Whether a body has room at [px], [pz] beside the blocks of the player and
+  /// not on one.
+  bool _isGround(double px, double pz) {
+    final shows = friend.friends.shows;
+    return shows.standsAt(px, y, pz) &&
+        shows.hasRoomAt(px, y, pz) &&
+        fight.blocks.blockAt(px, y - 0.5, pz) == null;
+  }
+
   /// Whether the landing is in the view, on free ground, off the blocks of the
   /// player and off all of ours.
   bool _may(double px, double pz) {
     final f = fight, shows = friend.friends.shows;
     if (shows.toOurs(px, pz, friend) < values.clear) return false;
-    if (!shows.seesWell(px, f.y + 1.2, pz, 7, 12, part: 0.5)) return false;
+    if (!shows.seesWell(px, y + 1.2, pz, 7, 12, part: 0.5)) return false;
     if (!_isBeyond(px, pz)) return false;
-    if (!shows.stands(px, pz) || !shows.hasRoom(px, pz)) return false;
-    final high = f.y + 2.6, mx = (friend.x + px) / 2, mz = (friend.z + pz) / 2;
+    if (!_isGround(px, pz)) return false;
+    final high = y + 2.6, mx = (friend.x + px) / 2, mz = (friend.z + pz) / 2;
     final g = f.ground;
-    return g.flight(friend.x, f.y + 1.5, friend.z, mx, high, mz) > 0.97 &&
-        g.flight(mx, high, mz, px, f.y + 1, pz) > 0.97;
+    return g.flight(friend.x, y + 1.5, friend.z, mx, high, mz) > 0.97 &&
+        g.flight(mx, high, mz, px, y + 1, pz) > 0.97;
   }
 
   @override
@@ -224,16 +236,32 @@ final class Vault extends Show {
 
   /// Moves the body along its way in the air. The clip has the height.
   void _flies(double at) {
-    final k = values, f = fight;
-    // One of ours who comes there keeps the place.
-    if (at < k.lands - 0.1) _keepOff();
+    final k = values;
+    // One of ours who comes there keeps the place, and so does a new block.
+    if (at < k.lands - 0.1) {
+      _keepOff();
+      if (!_isGround(x, z)) _leavesBlock();
+    }
     final part = (at - k.jumps) / (k.lands - k.jumps);
     final on = part < 0 ? 0.0 : (part > 1 ? 1.0 : part);
     friend.feet.place(
       _fromX + (x - _fromX) * on,
-      f.y,
+      y,
       _fromZ + (z - _fromZ) * on,
     );
+  }
+
+  /// Moves the landing towards the nearest free ground around it.
+  void _leavesBlock() {
+    for (var far = 0.5; far < 2.2; far += 0.4) {
+      for (var i = 0; i < 8; i++) {
+        final to = i * math.pi / 4, dx = libm.sin(to), dz = libm.cos(to);
+        if (!_isGround(x + dx * far, z + dz * far)) continue;
+        x += dx * 0.12;
+        z += dz * 0.12;
+        return;
+      }
+    }
   }
 
   /// Moves the landing off all of ours who came near to it.
@@ -250,7 +278,7 @@ final class Vault extends Show {
     final dx = x - px, dz = z - pz, d = rootOf(dx * dx + dz * dz);
     if (d >= values.clear || d < 1e-3) return;
     final nx = x + dx / d * 0.12, nz = z + dz / d * 0.12;
-    if (!friend.friends.shows.stands(nx, nz)) return;
+    if (!friend.friends.shows.standsAt(nx, y, nz)) return;
     x = nx;
     z = nz;
   }

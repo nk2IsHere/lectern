@@ -283,6 +283,47 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('a leap lands on free ground beside the blocks of the player', () {
+    final (g, f, v) = stage<Vault>();
+    rows(f, v.friend, 5);
+    v.wait = 0;
+    final p = v.friend, s = f.blocks.space!, low = f.y;
+    // Any agent of ours does for what the frame shows of a block.
+    final looks = f.player.scene.agents.firstWhere(
+      (a) => RegExp(r'^freeCombat_\d+light').hasMatch(a.name),
+    );
+    void puts(double x, double z) {
+      final bx = s.blockX(x), by = s.blockY(low + 0.5), bz = s.blockZ(z);
+      expect(s.put(bx, by, bz), isTrue);
+      f.blocks.all.add(Block(bx, by, bz, looks, 1));
+    }
+
+    // Until the feet have left the ground.
+    final k = v.values;
+    for (var i = 0; i < 400; i++) {
+      if (v.flies && k.begin + v.time > k.jumps + 0.03) break;
+      frame(g);
+    }
+    expect(v.flies, isTrue);
+    // A block comes to the landing, and the player is on one.
+    final x = v.x, z = v.z;
+    f.blocks.all.clear();
+    puts(x, z);
+    puts(f.x, f.z);
+    f.feet.place(f.x, low + 1, f.z);
+    for (var i = 0; i < 120 && v.isOn; i++) {
+      frame(g);
+      if (v.flies) expect(p.feet.y, closeTo(low, 0.3));
+    }
+    expect(v.isOn, isFalse);
+    expect((v.x - x).abs() + (v.z - z).abs(), greaterThan(0.3));
+    expect(p.feet.y, closeTo(low, 0.3));
+    expect(f.blocks.blockAt(p.x, low + 0.5, p.z), isNull);
+    expect(f.friends.shows.hasRoomAt(p.x, low, p.z), isTrue);
+    f.blocks.all.clear();
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a friend does not leap as the player turns away before it', () {
     final (g, f, v) = stage<Vault>();
     rows(f, v.friend, 5);

@@ -194,10 +194,14 @@ final class Bodies {
   /// The passes in a frame, as one who goes out of a body can come into the next.
   static const _passes = 3;
 
+  /// The heights of the feet of two on the same floor differ by less.
+  static const _level = 0.5;
+
   /// The least distance between the middles of [a] and [b]. Only the poses count
-  /// for one in the air and for a dying one.
+  /// for one in the air, for a dying one and for one on a block.
   double _least(Solid a, Solid b) {
     final k = values, size = (a.scale + b.scale) / 2;
+    if (sizeOf(a.y - b.y) > _level) return 0;
     if (a is Friend && _flies(a) || b is Friend && _flies(b)) return 0;
     if (a is Foe && a.isLeaping || b is Foe && b.isLeaping) return 0;
     final foe = a is Foe ? a : (b is Foe ? b : null);
@@ -322,7 +326,7 @@ final class Bodies {
     }
     _goesOff(f, dt);
     for (var i = 0; i < friends.length; i++) {
-      if (_isThere(friends[i])) _parts(f, friends[i], dt, aside: false);
+      if (_isThere(friends[i])) _gives(f, friends[i], dt);
     }
     for (var i = 0; i < _near.length; i++) {
       _reaches(_near[i]);
@@ -381,9 +385,24 @@ final class Bodies {
   void _goesOff(Solid a, double dt) {
     for (var i = 0; i < _near.length; i++) {
       final o = _near[i];
-      if (o.alive && !o.feet.free) _parts(a, o, dt, aside: false);
+      if (o.alive && !o.feet.free) _gives(a, o, dt);
     }
   }
+
+  /// Moves [a], the player or a friend, out of [b]. Nobody is pushed off a block
+  /// by one below, nor away from a wall of blocks by one behind it.
+  void _gives(Solid a, Solid b, double dt) {
+    if (a.y - b.y > _level) return;
+    if (fight.blocks.all.isNotEmpty &&
+        (_isShut(a, b, 0.5) || _isShut(a, b, 1.3))) {
+      return;
+    }
+    _parts(a, b, dt, aside: false);
+  }
+
+  /// Whether a block is between [a] and [b] at [high] over their feet.
+  bool _isShut(Solid a, Solid b, double high) =>
+      fight.blocks.between(a.x, a.y + high, a.z, b.x, b.y + high, b.z) != null;
 
   bool _pass(double dt, {required bool first}) {
     final f = fight, friends = f.friends.all;
@@ -434,7 +453,7 @@ final class Bodies {
     if (all < 1e-5) return;
     for (var i = 0; i < foes.length; i++) {
       final o = foes[i];
-      if (!o.alive || o.isLeaping || sizeOf(o.y - f.y) > 1.5) continue;
+      if (!o.alive || o.isLeaping || sizeOf(o.y - f.y) > _level) continue;
       final dx = o.x - f.x - stepX, dz = o.z - f.z - stepZ;
       final d = rootOf(dx * dx + dz * dz);
       if (d < 1e-3 || d > values.apart * (1 + o.scale) / 2) continue;
