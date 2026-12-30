@@ -35,13 +35,15 @@ abstract final class ModsMark {
   /// programs of their own.
   static void start() {
     _left = _file?.existsSync() ?? false;
-    _quit ??= AppLifecycleListener(
-      onExitRequested: () async {
-        _end();
-        quitPlayer(0);
-      },
-    );
+    _quit ??= AppLifecycleListener(onExitRequested: () async => quit());
     onWindowClosed(_end);
+  }
+
+  /// Ends Lectern as the player asked for it, so that the next start finds no
+  /// mark of this run.
+  static Never quit() {
+    _end();
+    quitPlayer(0);
   }
 
   static void _end() {

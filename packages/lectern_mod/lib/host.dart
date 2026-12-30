@@ -7,6 +7,7 @@ export 'src/game/game.dart' show Game;
 export 'src/game/layout.dart';
 export 'src/last_pass.dart' show Frame, LastPass;
 export 'src/mod_folders.dart';
+export 'src/mod_log.dart';
 export 'src/pipeline_states.dart';
 export 'src/player.dart' show PageInput, Player;
 export 'src/player_host.dart';

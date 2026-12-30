@@ -19,6 +19,10 @@ enum ProgramStage {
   /// The compiler refused it.
   broken,
 
+  /// Lectern ended early with mods on, and the player has not answered the
+  /// question about it.
+  held,
+
   /// It did not start or was ended.
   stopped,
 }
@@ -38,6 +42,16 @@ String versionsOf(ModProgram p) {
   return 'It was made for ${of(p.api, p.dart)}. This Lectern has '
       '${of(api, dart)}.';
 }
+
+/// The [reason] of the end of a program in words for the player. It starts with
+/// the file of the library or with the word for the part that ended.
+String reasonOf(String reason) => reason
+    .replaceFirst(RegExp(r'^.*?\.(dylib|so|dll): '), '')
+    .replaceFirst(RegExp(r'^(player|game|look) '), 'It ');
+
+/// The [reason] without the stack of an exception.
+String withoutStack(String reason) =>
+    reason.split(RegExp(r'\s#0\s')).first.trimRight();
 
 /// The warning's title and its three sentences.
 const programTitle = 'This mod is a program';

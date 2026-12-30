@@ -29,6 +29,10 @@ abstract interface class PlayerOrders {
 
   /// The mod gives other [PlayerHost.pipelineStates] than before.
   void pipelineStatesChanged();
+
+  /// The mod ended for [reason] and answers no more calls. A call finds this
+  /// out, so it can come in the middle of a build or of a frame.
+  void ended(String reason);
 }
 
 /// Lectern's side of a mod's [Player].
@@ -207,8 +211,15 @@ final class PlayerHost {
     }
   }
 
-  /// Takes the last pass and the states away when the mod has ended.
+  bool _toldEnd = false;
+
+  /// Takes the last pass and the states away when the mod has ended, and says so
+  /// once.
   T _gone<T>(T nothing) {
+    if (_part.endReason case final reason? when !_toldEnd) {
+      _toldEnd = true;
+      _orders.ended(reason);
+    }
     if (_part.isEnded && _states != null) {
       _states = null;
       _statesJson = 'null';

@@ -44,13 +44,13 @@ import 'menu/menu_volumes.dart';
 import 'menu/next_episode_popup.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
+import 'mods/mods_mark.dart';
 import 'mods/player_programs.dart';
 import 'mods/scripts/play_session.dart' show episodeIdOf;
 import 'mods/scripts/player_scripts.dart' show PlayerScripts;
 import 'platform/active_input.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show menuPadButtons;
-import 'platform/quit.dart';
 import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
@@ -391,15 +391,14 @@ class _PlayerHostState extends State<PlayerHost> {
   /// Shows the menu when a menu-started slice ends, and offers the next
   /// episode in a popup when the game starts one the game folder holds.
   Future<void> _finished(String next) async {
-    // The game's Exit Game (EngineQuit): the session closes, then the app,
-    // as the main menu's Exit Game quits.
+    // The game's Exit Game (EngineQuit) closes the session, then the app.
     if (next == GameSession.sliceEndQuit) {
       _log('the game quits');
       PlayerScripts.shared?.quit();
       final old = _session;
       setState(() => _session = null);
       await old?.close();
-      quitPlayer(0);
+      ModsMark.quit();
     }
     if (!_fromMenu) return;
     final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
@@ -477,10 +476,7 @@ class _PlayerHostState extends State<PlayerHost> {
       a.renderPrefs = _settings.renderPrefs;
     }
     UiSettingsExtensions.optionsChanged(a.renderPrefs);
-    if (PlayerPrograms.shared case final programs?) {
-      programs.developer = developerOptionsOn(a.renderPrefs);
-      unawaited(programs.sync());
-    }
+    PlayerPrograms.begin(developer: developerOptionsOn(a.renderPrefs));
     // The saved audio output holds for every output that this run starts.
     _audioChoice.apply();
     // The menus' glyphs start on the chosen device and then follow the
@@ -861,11 +857,10 @@ class _PlayerHostState extends State<PlayerHost> {
             // Opened after the menu's own first frame while the menu shows.
             _openLookBackdrop(season);
             _backdropAsked = true;
-            // Called from the menu's own build or setup.
-            Future.microtask(_checkCover);
+            Future.microtask(_checkCover); // called from the menu's own build
           },
           onStart: _menuStart,
-          onExit: () => quitPlayer(0),
+          onExit: ModsMark.quit,
         ),
       ),
     );

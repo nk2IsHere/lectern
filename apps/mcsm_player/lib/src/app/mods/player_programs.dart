@@ -15,6 +15,9 @@ abstract interface class RunningProgram {
   /// The reason that it ended, or null while it runs.
   String? get endReason;
 
+  /// Called with the reason when it ends by itself.
+  set onEnd(void Function(String reason) told);
+
   /// Ends it and takes what it added out of Lectern.
   Future<void> stop();
 }
@@ -31,6 +34,15 @@ final class PlayerPrograms extends ChangeNotifier {
   /// The programs of this run of Lectern, or null in a run without the player's
   /// mods.
   static PlayerPrograms? shared;
+
+  /// Starts the programs of the mods that are on. The options must be known by
+  /// now, as a program gets them at its start.
+  static void begin({required bool developer}) {
+    if (shared case final programs?) {
+      programs.developer = developer;
+      unawaited(programs.sync());
+    }
+  }
 
   final ProgramRunner run;
 
@@ -70,6 +82,7 @@ final class PlayerPrograms extends ChangeNotifier {
         reason: '',
       );
     }
+    if (held) return (stage: ProgramStage.held, reason: '');
     if (_starting[m.id] == m.programHash) {
       return (stage: ProgramStage.compiles, reason: '');
     }
@@ -77,7 +90,7 @@ final class PlayerPrograms extends ChangeNotifier {
       return f.state;
     }
     if (_running[m.id]?.program.endReason case final why?) {
-      return (stage: ProgramStage.stopped, reason: why);
+      return (stage: ProgramStage.stopped, reason: reasonOf(why));
     }
     return (stage: ProgramStage.ready, reason: '');
   }
@@ -147,8 +160,17 @@ final class PlayerPrograms extends ChangeNotifier {
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(bytes);
       onStart?.call();
-      _running[m.id] = (hash: hash, program: await run(m, copy));
+      final program = await run(m, copy);
+      _running[m.id] = (hash: hash, program: program);
       log?.call('mod ${m.id}: started');
+      void ended(String reason) {
+        log?.call('mod ${m.id}: stopped. ${reasonOf(reason)}');
+        // The call that finds the end can belong to a build of the menu.
+        scheduleMicrotask(notifyListeners);
+      }
+
+      program.onEnd = ended;
+      if (program.endReason case final reason?) ended(reason);
     } on CompileException catch (e) {
       _fail(
         m,
@@ -156,7 +178,7 @@ final class PlayerPrograms extends ChangeNotifier {
         e.reason.replaceAll(copy?.path ?? '', ModProgram.file),
       );
     } on ProgramException catch (e) {
-      _fail(m, ProgramStage.stopped, e.reason);
+      _fail(m, ProgramStage.stopped, reasonOf(e.reason));
     } on Exception catch (e) {
       _fail(m, ProgramStage.stopped, '$e');
     } finally {
