@@ -146,6 +146,7 @@ final class ProgramLookPasses extends FrameLookPasses {
   late final _orders = LookOrders(
     program: look.program,
     hasProgram: look.hasProgram,
+    warn: _warn,
   );
   List<String> _keys = const [];
 
@@ -179,14 +180,32 @@ final class ProgramLookPasses extends FrameLookPasses {
   int _throws = 0;
   static const _mostThrows = 10;
 
+  /// The texts of the mod so far. Each goes into the log once, as a mistake comes
+  /// back with every frame. One with a number in it is another text each time,
+  /// thus the log takes [_mostTexts] of them.
   final _logged = <String>{}, _lines = <String>[];
+  static const _mostTexts = 200;
+
+  bool _isNew(String text) {
+    if (_logged.length > _mostTexts || !_logged.add(text)) return false;
+    if (_logged.length <= _mostTexts) return true;
+    _write('too many texts, the rest is left out.');
+    return false;
+  }
 
   // alloc-cold: a mistake of the mod
-  /// Logs [text] once, as a mistake comes back with every frame.
   void _log(String text) {
-    if (!_logged.add(text)) return;
+    if (_isNew(text)) _write(text);
+  }
+
+  // alloc-cold: a mistake of the mod
+  void _write(String text) {
     final line = 'look ${look.id}: $text';
     look.log == null ? _lines.add(line) : look.log!(line);
+  }
+
+  void _warn(LookInputs f, String line) {
+    if (_isNew(line)) f.warn(line);
   }
 
   // alloc-cold: a mistake of the mod

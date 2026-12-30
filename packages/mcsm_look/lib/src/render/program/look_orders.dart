@@ -12,11 +12,18 @@ import 'look_pass.dart';
 /// Carries out the orders of a mod's look on the frame of Lectern's own
 /// builder.
 final class LookOrders {
-  LookOrders({required this.program, required this.hasProgram});
+  LookOrders({
+    required this.program,
+    required this.hasProgram,
+    required this.warn,
+  });
 
   /// The name of a stage in Lectern, and whether it has one.
   final String Function(String program) program;
   final bool Function(String program) hasProgram;
+
+  /// Takes a warning of the mod in a frame.
+  final void Function(LookInputs f, String line) warn;
 
   final _texts = <String>[];
   final _textures = <TextureRef?>[
@@ -130,7 +137,7 @@ final class LookOrders {
         case LookOrder.dispatch:
           _dispatch(words, from, count, f!);
         case LookOrder.warn:
-          f?.warn(_texts[words[from]]);
+          if (f != null) warn(f, _texts[words[from]]);
       }
     }
   }
@@ -236,7 +243,7 @@ final class LookOrders {
   String _newStage(int id, LookInputs f) {
     final name = program(_texts[id]);
     if (hasProgram(name)) return name;
-    f.warn('The look has no program $name. Its passes are left out.');
+    warn(f, 'The look has no program $name. Its passes are left out.');
     return '';
   }
 
