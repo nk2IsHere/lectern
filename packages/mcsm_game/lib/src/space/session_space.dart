@@ -100,7 +100,7 @@ void markWalkBoxes(SpaceFloors floors, WalkBoxes boxes, {double apart = 0.75}) {
         if (v < -reach || w < -reach || v + w > 1 + reach) continue;
         final y = a.y + (b.y - a.y) * v + (c.y - a.y) * w;
         final column = i + floors.nx * k;
-        for (var p = floors.first[column]; p < floors.first[column + 1]; p++) {
+        for (var p = floors.first[column]; p < floors.last[column]; p++) {
           if ((floors.heights[p] - y).abs() <= apart) {
             floors.marks[p] |= PlaceMark.boxes;
           }

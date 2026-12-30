@@ -166,7 +166,7 @@ List<double> _startOf(SpaceFloors f, SpaceWays w, List<ScenePerson> people) {
   final seen = Uint8List(f.count);
   var best = -1, column = 0, most = 0;
   for (var c = 0; c < f.nx * f.nz; c++) {
-    for (var p = f.first[c]; p < f.first[c + 1]; p++) {
+    for (var p = f.first[c]; p < f.last[c]; p++) {
       if (f.marks[p] & PlaceMark.boxes == 0 || seen[p] != 0) continue;
       final reached = w.reachedFrom(p);
       var n = 0;

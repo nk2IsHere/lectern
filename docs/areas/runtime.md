@@ -806,6 +806,7 @@ mods whose Dart is compiled in. The Lua of a mod has none.
 | `SpaceBody.walk` | a step along walls, up stairs or a block, to an edge, within marked places. The caller does the fall |
 | `SpaceFloors.at`, `mark` | the place to stand next to a point, marks such as the limits of a fight |
 | `SpaceWays.aim`, `work`, `next` | a field of distances to a goal, computed in parts, and the way of a body down it |
+| `SpaceBlocks` | a copy of the space into which whole blocks come and go while it is in use. Its grid, its floors and its ways know of a block at once, and so do copies of other grids, such as that of a camera |
 
 - **Cells.** A cell is a quarter of a block and lines up with the most frequent edges of the blocks. A cell just inside
   of a surface has a kind and the height of its highest surface to a 32nd of the cell, thus a carpet or a path keeps its

@@ -84,34 +84,49 @@ final class SpaceWays {
   }) {
     final links = Int32List(f.count * 8)..fillRange(0, f.count * 8, -1);
     for (var c = 0; c < f.nx * f.nz; c++) {
-      final i = c % f.nx, k = c ~/ f.nx;
-      for (var p = f.first[c]; p < f.first[c + 1]; p++) {
-        final h = f.heights[p], own = h + f.rooms[p] - height + 0.01;
-        for (var d = 0; d < 8; d++) {
-          final ni = i + dirX[d], nk = k + dirZ[d];
-          if (ni < 0 || nk < 0 || ni >= f.nx || nk >= f.nz) continue;
-          // A diagonal step needs both of its sides, else it cuts a corner.
-          if (d >= 4 &&
-              (links[p * 8 + (dirX[d] > 0 ? 0 : 1)] < 0 ||
-                  links[p * 8 + (dirZ[d] > 0 ? 2 : 3)] < 0)) {
-            continue;
-          }
-          final q = _stepTo(f, ni + f.nx * nk, h, own, height, walker.up);
-          if (q >= 0 && h - f.heights[q] <= walker.down) {
-            links[p * 8 + d] = q;
-          } else if (q >= 0 ||
-              grid.fits(
-                f.x0 + ni * f.spacing,
-                h,
-                f.z0 + nk * f.spacing,
-                height: height,
-              )) {
-            f.marks[p] |= PlaceMark.edge;
-          }
-        }
+      for (var p = f.first[c]; p < f.last[c]; p++) {
+        link(links, f, grid, walker, height, c, p);
       }
     }
     return links;
+  }
+
+  /// Finds the steps of [walker] from the place [p] of the column [c] into
+  /// [links] and sets [PlaceMark.edge] where it has a deeper drop beside it.
+  static void link(
+    Int32List links,
+    SpaceFloors f,
+    SpaceGrid grid,
+    SpaceWalker walker,
+    double height,
+    int c,
+    int p,
+  ) {
+    final i = c % f.nx, k = c ~/ f.nx;
+    final h = f.heights[p], own = h + f.rooms[p] - height + 0.01;
+    for (var d = 0; d < 8; d++) {
+      links[p * 8 + d] = -1;
+      final ni = i + dirX[d], nk = k + dirZ[d];
+      if (ni < 0 || nk < 0 || ni >= f.nx || nk >= f.nz) continue;
+      // A diagonal step needs both of its sides, else it cuts a corner.
+      if (d >= 4 &&
+          (links[p * 8 + (dirX[d] > 0 ? 0 : 1)] < 0 ||
+              links[p * 8 + (dirZ[d] > 0 ? 2 : 3)] < 0)) {
+        continue;
+      }
+      final q = _stepTo(f, ni + f.nx * nk, h, own, height, walker.up);
+      if (q >= 0 && h - f.heights[q] <= walker.down) {
+        links[p * 8 + d] = q;
+      } else if (q >= 0 ||
+          grid.fits(
+            f.x0 + (ni + 0.0) * f.spacing,
+            h,
+            f.z0 + (nk + 0.0) * f.spacing,
+            height: height,
+          )) {
+        f.marks[p] |= PlaceMark.edge;
+      }
+    }
   }
 
   /// The place of the column [c] that a body reaches from the height [h], or
@@ -125,7 +140,7 @@ final class SpaceWays {
     double up,
   ) {
     var step = -1;
-    for (var p = f.first[c]; p < f.first[c + 1]; p++) {
+    for (var p = f.first[c]; p < f.last[c]; p++) {
       final to = f.heights[p];
       if (to > h + up + 0.01) continue;
       if (to > h + 0.01) {
@@ -166,6 +181,26 @@ final class SpaceWays {
   /// Whether a new field is on its way.
   bool get busy => _asked >= 0;
 
+  /// Whether the floors changed since the field that [next] uses.
+  bool _isOld = false;
+
+  /// Goes on with floors that changed. [moved] has [n] pairs of a new place and
+  /// the one that it was before, or -1. The last whole field stays in use with
+  /// the distances of the places that are still there, and one on its way
+  /// begins anew.
+  void follow(Int32List moved, int n) {
+    _asked = -1;
+    if (_goal < 0) return;
+    _isOld = true;
+    var goal = _goal;
+    for (var i = 0; i < n; i++) {
+      final p = moved[2 * i], was = moved[2 * i + 1];
+      _field[p] = was < 0 ? far : _field[was];
+      if (was == _goal) goal = p;
+    }
+    _goal = goal;
+  }
+
   /// Starts a new field for the goal at [x], [y], [z], unless one is on its
   /// way. Returns whether it started. A goal that stands nowhere starts none.
   bool aim(double x, double y, double z) {
@@ -205,7 +240,7 @@ final class SpaceWays {
         final fi = i - dirX[d], fk = k - dirZ[d];
         if (fi < 0 || fk < 0 || fi >= f.nx || fk >= f.nz) continue;
         final from = fi + f.nx * fk;
-        for (var q = f.first[from]; q < f.first[from + 1]; q++) {
+        for (var q = f.first[from]; q < f.last[from]; q++) {
           if (links[q * 8 + d] != p || !_isOpen(q)) continue;
           final cost =
               own +
@@ -227,6 +262,7 @@ final class SpaceWays {
     _gy = _wy;
     _gz = _wz;
     _asked = -1;
+    _isOld = false;
     return true;
   }
 
@@ -329,19 +365,49 @@ final class SpaceWays {
 
   // alloc-cold: once per snapshot.
   /// What a snapshot keeps of the field, the goal of the last whole one and the
-  /// goal and the progress of the one on its way.
+  /// goal and the progress of the one on its way. A field from before the last
+  /// change of the floors comes whole, for the fraction of a second in which it
+  /// is in use.
   List<double> get state => [
     if (_goal < 0) ...[0, 0, 0, 0] else ...[1, _gx, _gy, _gz],
     if (_asked < 0) ...[0, 0, 0, 0] else ...[1, _wx, _wy, _wz],
-    _worked.toDouble(),
+    _asked < 0 ? 0 : _worked.toDouble(),
+    if (_isOld) ..._whole(),
   ];
+
+  // alloc-cold: once per snapshot.
+  /// The number of the goal and the distances in the order of the columns, as
+  /// the numbers of the places depend on the order of the changes.
+  List<double> _whole() {
+    final out = <double>[0], f = floors;
+    for (var c = 0; c < f.nx * f.nz; c++) {
+      for (var p = f.first[c]; p < f.last[c]; p++) {
+        if (p == _goal) out[0] = out.length.toDouble();
+        out.add(_field[p].toDouble());
+      }
+    }
+    return out;
+  }
 
   // alloc-cold: once per restore.
   /// Computes the field of [state] again, on the same space and marks.
   void restore(List<double> state) {
-    final [had, gx, gy, gz, busy, wx, wy, wz, worked] = state;
+    final [had, gx, gy, gz, busy, wx, wy, wz, worked, ...whole] = state;
     _goal = _asked = -1;
-    if (had != 0) {
+    _isOld = whole.isNotEmpty;
+    if (_isOld) {
+      var n = 1;
+      final f = floors;
+      for (var c = 0; c < f.nx * f.nz; c++) {
+        for (var p = f.first[c]; p < f.last[c]; p++) {
+          if (n == whole[0]) _goal = p;
+          _field[p] = whole[n++].toInt();
+        }
+      }
+      _gx = gx;
+      _gy = gy;
+      _gz = gz;
+    } else if (had != 0) {
       aim(gx, gy, gz);
       work(floors.count + 1);
     }
