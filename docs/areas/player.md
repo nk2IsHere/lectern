@@ -987,7 +987,9 @@ A page is a file of the mod's `screens/` (`ModPage`). `WindowDisplay` is the bri
 `MCSM_HDR_PROBE` logs the values that a page's bright mask has in the window's surface.
 
 Dart does not end while a part is alive. Lectern therefore ends its process itself when the system asks it to exit
-(`ModsMark`), such as for a closed window or Cmd+Q.
+(`ModsMark`), such as for a closed window or Cmd+Q. On Linux a SIGTERM, as from a logout, takes the way of the closed
+window (`linux/runner/term_signal.cc`). A process whose main thread hangs ends 5 s after it, a second SIGTERM ends it
+at once.
 
 #### The Mods page
 
