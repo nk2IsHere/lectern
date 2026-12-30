@@ -109,9 +109,15 @@ abstract class UiSettingsExtension {
 abstract final class UiSettingsExtensions {
   static final _all = <UiSettingsExtension>[];
 
-  /// Registers [e] once in this isolate.
+  /// The options as they were given last, or null before the first time.
+  static Map<String, String>? _prefs;
+
+  /// Registers [e] once in this isolate. One that comes while the player runs
+  /// gets the options at once.
   static void register(UiSettingsExtension e) {
-    if (!_all.contains(e)) _all.add(e);
+    if (_all.contains(e)) return;
+    _all.add(e);
+    if (_prefs case final prefs?) e.optionsChanged(prefs);
   }
 
   /// Takes [e] away again.
@@ -140,13 +146,17 @@ abstract final class UiSettingsExtensions {
 
   /// Gives every extension the player's render options [prefs].
   static void optionsChanged(Map<String, String> prefs) {
+    _prefs = prefs;
     for (final e in _all) {
       e.optionsChanged(prefs);
     }
   }
 
   /// Removes every extension, for a test that runs without them.
-  static void clear() => _all.clear();
+  static void clear() {
+    _all.clear();
+    _prefs = null;
+  }
 }
 
 /// The start of the shot on the screen, the camera's agent with its place and
