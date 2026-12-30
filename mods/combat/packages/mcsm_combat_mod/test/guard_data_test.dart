@@ -76,6 +76,38 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('after a parry nobody begins a blow for a moment', () {
+    final g = inFight(), f = fightOf(g)!;
+    waits(g, 2);
+    blow(g, 0.12);
+    // All are near and do not wait.
+    void near() {
+      for (final (i, o) in f.foes.where((o) => o.alive).indexed) {
+        final to = f.follow.yaw + 0.5 * i;
+        if (o.isOpen || o.striking >= 0) continue;
+        o
+          ..feet.place(f.x + math.sin(to) * 2, f.y, f.z + math.cos(to) * 2)
+          ..pause = 0
+          ..write();
+      }
+    }
+
+    g.controls.keysDown.add(guard);
+    for (var i = 0; i < 30 && f.parry.count == 0; i++) {
+      g.tick(1 / 60);
+    }
+    g.controls.keysDown.clear();
+    expect(f.parry.count, 1);
+    var first = -1.0;
+    for (var i = 0; i < 180 && first < 0; i++) {
+      near();
+      g.tick(1 / 60);
+      if (f.foes.any((o) => o.begins)) first = i / 60;
+    }
+    expect(first, inInclusiveRange(f.setting.breath - 0.1, 3));
+    expect(errors, isEmpty);
+  }, skip: skip);
+
   test('one that is up before is a block, and one that comes late is none', () {
     final g = inFight(), f = fightOf(g)!;
     waits(g, 2);

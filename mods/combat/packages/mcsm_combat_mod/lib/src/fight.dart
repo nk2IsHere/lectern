@@ -643,10 +643,7 @@ final class Fight {
   /// Goes on with the stamina and gives it to the game's own values.
   void _tire(GameSession s, double dt) {
     final k = stamina, had = k.left, was = k.tired;
-    if (sprinting && _isNear(k.values.free)) {
-      k.use(k.values.sprint * dt, light: true);
-    }
-    k.update(dt);
+    k.update(dt, runs: sprinting && _isNear(k.values.free));
     if (k.tired) sprinting = false;
     final slump = body.stances.first;
     slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);

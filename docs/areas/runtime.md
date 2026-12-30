@@ -330,7 +330,9 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     them from outside the frame. The turns go to those before Jesse, who wait for a moment at most. The others pretend
     (`Pretence`): they circle, lean in, begin a blow and break it off, or let one hear their voices. They wait in rows on
     an arc (`Arc`), which goes around to the outer side of the fight's ground, so that a player who steps back comes to
-    the middle again.
+    the middle again. A row has places only in the directions in which one can stand, else all whose places are behind
+    an edge or in a trunk stand in a heap before it. A parry and a dodge in the last moment keep new blows away for the
+    time `breath` of the difficulty.
   - A blow can be read: its wind-up is as long as the difficulty says. `Foe.landsIn` has the seconds until it can land.
     `Foe.open` is for a parry, after which the enemy stands open for a time.
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
@@ -368,6 +370,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
+  - A setting of the difficulty has two values against lost fights: under `low` hearts a blow does `low_harm` of its harm.
+    A whole swing, a sprint and a dodge let the stamina come back slowly at once (`Stamina.use`, `light`), and a dodge
+    while a blow is on its way costs little. A hand that swings with the bar is never tired, one that clicks as fast as it
+    can is so after about ten seconds.
   - `guests` of a place are enemies of single kinds that come now and then (`Guests`). A kind of the mod's own is `like`
     one of the game's and changes some of its values. `ArmouredZombie` wears a copy of Jesse's armour in the pose of the
     zombie, and a hit from above, a parry or a blast breaks it (`Armour`). `SmallZombie` has a pumpkin on its head (`Hat`)

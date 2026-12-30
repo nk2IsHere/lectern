@@ -114,8 +114,9 @@ stamina:
   jump: 3
   block: 10           # a hit on the shield
   draw: 10            # a second with a drawn bow, after the first one
-  wait: 0.35          # the time after the last use before it comes back. After a whole swing, a sprint or a dodge it comes back
-  slow: 0.1           # at this share of the speed before
+  wait: 0.35          # the time after the last use before it comes back. After a whole swing or a dodge it comes back at
+  slow: 0.1           # this share of the speed before, and in a sprint near enemies at this one
+  run: 0.25
   back: 40            # in a second
   again: 25
   bar: game           # its bar on the screen. `own` is one of the mod in the same look, for a season without one
@@ -360,12 +361,12 @@ effects: {from: 4.5, gone: 2.2, behind: [], after: 1.2, over: 1.5}
 # the harm to Jesse, the enemies' pauses and the factor of the enemies beside those of the story. The turns go to those before
 # Jesse, who wait for `attention` seconds at most. From outside the frame only one attacks at a time, and `behind` seconds
 # after the last one. `windup` is the time from the beginning of an attack to its blow, and a guard that goes up at most
-# `parry` seconds before the blow parries it. Under `low` hearts a blow does `low_harm` of its harm, so that the end of a
-# fight is close and seldom lost.
+# `parry` seconds before the blow parries it. For `breath` seconds after a parry or a dodge in the last moment no other enemy
+# begins a blow. Under `low` hearts a blow does `low_harm` of its harm, so that the end of a fight is close and seldom lost.
 difficulty:
-  easy: {turns: 1, gap: 1, attention: 1.2, behind: 5, windup: 0.6, parry: 0.28, harm: 0.25, low: 5, low_harm: 0.4, pause: 1.6, more: 0}
-  normal: {turns: 2, gap: 0.5, attention: 0.8, behind: 3, windup: 0.45, parry: 0.2, harm: 0.5, low: 4, low_harm: 0.5, pause: 1.2, more: 1}
-  hard: {turns: 3, gap: 0.3, attention: 0.5, behind: 1.5, windup: 0.35, parry: 0.14, harm: 0.5, pause: 0.7, more: 1.5}
+  easy: {turns: 1, gap: 1, attention: 1.2, behind: 5, windup: 0.6, parry: 0.28, breath: 0.9, harm: 0.25, low: 5, low_harm: 0.4, pause: 1.6, more: 0}
+  normal: {turns: 2, gap: 0.5, attention: 0.8, behind: 3, windup: 0.45, parry: 0.2, breath: 0.6, harm: 0.5, low: 4, low_harm: 0.5, pause: 1.2, more: 1}
+  hard: {turns: 3, gap: 0.3, attention: 0.5, behind: 1.5, windup: 0.35, parry: 0.14, breath: 0.3, harm: 0.5, pause: 0.7, more: 1.5}
 
 # The figures of the scene without a part in the fight, by the beginnings of the names of their skeletons. As the fight
 # begins none of them is within `from` m of Jesse, and later none within `near` m. Those far away stay.

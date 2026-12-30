@@ -592,7 +592,7 @@ final class Foe {
         (values.from + values.to) / 2 + (row + 0.0) * values.apart + _off;
     final ring = math.max(at - p.near, math.max(p.keeps, values.from - 0.3));
     final to = v.arc.middle + aside + (_offAside + p.side) / ring;
-    final left = wrapAngle(to - libm.atan2(-nx, -nz)) * d;
+    final left = v.arc.way(libm.atan2(-nx, -nz), to) * d;
     double share(double way) => clampDouble(way / 0.9, -1, 1);
     final near = share(d - ring), around = share(left);
     final speed = values.steps.walk * 0.85 * _pace * p.haste;

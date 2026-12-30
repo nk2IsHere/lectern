@@ -32,17 +32,28 @@ final class Stamina {
     if (left <= 0) tired = true;
   }
 
+  /// Takes [points] without a pause of what comes back, as for an answer to a
+  /// blow.
+  void take(double points) {
+    left = math.max(0.0, left - points);
+    if (left <= 0) tired = true;
+  }
+
   /// A use without points, such as the swing of a tired player.
   void hold() {
     _since = 0;
     _light = false;
   }
 
-  void update(double dt) {
+  /// Goes on by [dt] seconds. While the player [runs] near enemies it costs, and
+  /// only a part comes back.
+  void update(double dt, {bool runs = false}) {
+    if (runs) take(values.sprint * dt);
     _since += dt;
     final whole = clampDouble(_since - values.wait, 0, dt);
     final back = whole + (_light ? values.slow * (dt - whole) : 0.0);
-    left = math.min(values.most, left + values.back * back);
+    final speed = values.back * (runs ? values.run : 1.0);
+    left = math.min(values.most, left + speed * back);
     if (left >= values.again) tired = false;
   }
 

@@ -86,14 +86,19 @@ final class Veils {
     final dx = f.x - cx, dz = f.z - cz, way = rootOf(dx * dx + dz * dz);
     if (way < 1e-3) return;
     final fx = dx / way, fz = dz / way;
+    final sn = libm.sin(f.follow.yaw), cs = libm.cos(f.follow.yaw);
     for (var i = 0; i < _bodies.length; i++) {
       final b = _bodies[i], a = b.agent;
       if (!a.alive || a.hidden) continue;
       a.worldInto(_at, 0);
       final px = _at[0] - cx, pz = _at[2] - cz;
       final along = px * fx + pz * fz, aside = (px * fz - pz * fx).abs();
-      // One at the camera hides more than the player alone.
-      final near = along > -0.3 && along < 1.6 && aside < 0.9;
+      // One at the camera hides more than the player alone. The camera looks past
+      // the player, thus the way of the look counts too.
+      final ahead = px * sn + pz * cs, beside = (px * cs - pz * sn).abs();
+      final near =
+          along > -0.3 && along < 1.6 && aside < 0.9 ||
+          ahead > 0 && ahead < 1.5 && beside < 0.8;
       final between = along > 0 && along < way - 0.45 && aside < 0.6;
       final to = near
           ? 0.0

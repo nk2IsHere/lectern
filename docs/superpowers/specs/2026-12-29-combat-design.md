@@ -70,12 +70,12 @@ Values are those of Minecraft's Java Edition. A block is a metre.
 | Walk, sprint, sneak | 4.3, 5.6 and 1.3 m/s. The clips' own speeds decide the last tenth, so that no foot slides |
 | Jump | 1.25 m high, 0.6 s. A sprint jump is longer |
 | Cooldown of a sword | 0.85 s from full swing to full swing. An earlier swing is weak: harm by `0.2 + 0.8 t²` for the share t, hardly a push and no stop of the enemy |
-| Stamina | Season Two's bar, in both seasons: 100 points. A full swing takes 7, an early one 10, a sprint 4 a second, a jump 3, a blocked hit 10. It comes back 0.35 s after the last use, 40 a second. Empty means slow swings and no sprint until 25 are back. Who swings in rhythm is never tired, wild clicking tires after about 10 s |
+| Stamina | Season Two's bar, in both seasons: 100 points. A full swing takes 7, an early one 10, a sprint 4 a second and nothing while no enemy is within 4 m, a jump 3, a blocked hit 10. It comes back 0.35 s after the last use, 40 a second. After a full swing, a sprint or a dodge it comes back at once at a tenth of that speed. Empty means slow swings and no sprint until 25 are back. Who swings in rhythm is never tired, wild clicking tires after about 10 s |
 | Critical hit | 1.5 times the harm to one enemy, while falling, from 85 % of the cooldown on and not in a sprint |
 | Sweep | On the ground, without a sprint and with a full cooldown the swing hits everyone within the reach and 130 degrees before Jesse: full harm for the first three, half for more, a push for all |
 | Weight of a hit | The impact is louder than the swish, and heavier for a critical and a last hit. Jesse's swing and the enemy hold still for 0.05 to 0.07 s, 0.1 s for the heavy ones |
 | Direction of a swing | The direction that is held, also to the side and behind. Without one, the look |
-| Dodge | A quick step of 2.2 m in the direction that is held, 0.2 s without harm, 12 stamina. In the last moment it opens the enemy for 0.6 s |
+| Dodge | A quick step of 2.2 m in the direction that is held, 0.2 s without harm, 12 stamina and 3 while a blow is on its way. In the last moment it opens the enemy for 0.6 s |
 | Parry | A guard raised at most 0.2 s before the blow opens the enemy for 1.2 s and sends an arrow back. Without a shield the sword parries and holds nothing else |
 | Knockback | The enemy is pushed back, twice as far by a sprint hit, which ends the sprint |
 | After a hit | Half a second without harm, for both sides |

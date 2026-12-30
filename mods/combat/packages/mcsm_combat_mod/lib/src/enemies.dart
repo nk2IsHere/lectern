@@ -31,7 +31,8 @@ final class Enemies {
     view
       ..foes = all
       ..pause = k.pause
-      ..windup = k.windup;
+      ..windup = k.windup
+      ..arc.free = _free;
   }
   final Fight fight;
   final all = <Foe>[];
@@ -75,6 +76,14 @@ final class Enemies {
     for (final t in targets) {
       t.takeGround(g);
     }
+  }
+
+  /// Whether one of a crowd can stand at [x], [z].
+  late final bool Function(double x, double z) _free = _isFree;
+  bool _isFree(double x, double z) {
+    final f = fight, k = f.values.place.limits;
+    if (!k.isEmpty && !k.holds(x, z)) return false;
+    return f.ground.nearest(x, f.y, z, view.at) < 0.6;
   }
 
   late final waves = Waves(
@@ -196,6 +205,7 @@ final class Enemies {
       v
         ..sinceAttack += dt
         ..sinceShot += dt
+        ..arc.free = _free
         ..arc.update(dt, all, v.x, v.z, of: t);
       // The ways to a figure take most of the time, thus one has them in a frame.
       if (i == _leads) v.ground.lead(v.x, v.y, v.z);

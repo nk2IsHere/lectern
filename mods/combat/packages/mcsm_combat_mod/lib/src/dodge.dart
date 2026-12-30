@@ -176,7 +176,9 @@ final class Dodge {
     }
     // An answer to a blow costs less than a way to be fast.
     final cost = f.values.stamina;
-    f.stamina.use(threat ? cost.answer : cost.dodge, light: true);
+    threat
+        ? f.stamina.take(cost.answer)
+        : f.stamina.use(cost.dodge, light: true);
   }
 
   /// The seconds until the blow of [o] lands, or 0 without one. The arm needs
