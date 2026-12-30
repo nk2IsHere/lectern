@@ -1,17 +1,6 @@
 /// The combat mod's screen over a fight, drawn from the facts that the mod's
-/// part of the game writes. [registerCombatModScreens] registers it with the UI
-/// layer of mcsm_ui in the calling isolate.
+/// part of the game writes.
 library;
 
-import 'package:mcsm_ui/mcsm_ui.dart';
-
-import 'src/fight_screen.dart';
-import 'src/fight_slots.dart';
-
+export 'src/fight_drawing.dart' show FightDrawing, FightPlayer;
 export 'src/fight_hint.dart' show hintText;
-export 'src/fight_screen.dart';
-
-/// Registers the screen of a fight.
-void registerCombatModScreens() => UiScreens.register({
-  'fight': (c) => FightScreen(c),
-}, textures: slotTextures);

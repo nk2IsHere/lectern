@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'display.dart';
+import 'drawing/drawing.dart';
+import 'drawing/screen_values.dart';
 import 'last_pass.dart';
 import 'mod_folders.dart';
 import 'mod_part.dart';
@@ -96,6 +98,52 @@ abstract class Player extends ModPart {
   /// effect in it.
   Uint8List? drawFrame(Frame frame) => null;
 
+  /// The names of the screens over the game that the mod draws itself, with
+  /// [drawScreen]. Lectern asks once. The mod's Lua opens one with
+  /// `PrismUI.Open` and fills it with `PrismUI.Set`, or its part `Game` does.
+  List<String> get screens => const [];
+
+  /// The pictures of the game's look that a drawing uses, which Lectern loads
+  /// ahead. It loads others at their first use, a few frames late.
+  List<String> get pictures => const [];
+
+  /// Draws the screen [name], one of [screens], from its [values]. It runs after
+  /// each change of a value, of the window or of the device of the player, before
+  /// the frame shows. Keep shapes, texts and lists from frame to frame.
+  void drawScreen(String name, ScreenValues values, Drawing to) {}
+
+  late final _screens = screens;
+  // alloc: the values of a screen, once
+  late final _values = [for (final _ in _screens) ScreenValues()];
+  final _drawing = Drawing(), _drawnTexts = <String>[];
+
+  void _draw() {
+    final facts = input.floats;
+    final n = facts[drawnScreen].toInt(), anew = facts[drawnAnew] != 0;
+    final to = _drawing;
+    if (anew) {
+      missingOf(to).clear();
+      _drawnTexts.clear();
+      for (final v in _values) {
+        v.forget();
+      }
+    }
+    _values[n].take(
+      facts,
+      drawnFacts,
+      texts: _drawnTexts,
+      missing: missingOf(to),
+    );
+    to
+      ..pixelWidth = facts[drawnWidth]
+      ..pixelHeight = facts[drawnHeight]
+      ..pad = facts[drawnPad] != 0
+      ..time = facts[drawnTime];
+    beginDrawing(to, output, anew: anew);
+    drawScreen(_screens[n], _values[n], to);
+    endDrawing(to, output);
+  }
+
   /// Runs after the last frame of the renderer with this number.
   void rendererClosed(int renderer) {}
 
@@ -173,7 +221,15 @@ abstract class Player extends ModPart {
         displayChanged();
       case aboutCall:
         folders = ModFolders.fromJson((readJson(input)! as Map).cast());
-        writeJson(output, {'drawsLast': drawsLast, 'tool': toolTitle});
+        writeJson(output, {
+          'drawsLast': drawsLast,
+          'screens': _screens,
+          'pictures': pictures,
+          'tool': toolTitle,
+        });
+        return 0;
+      case drawCall:
+        _draw();
         return 0;
       case rowsCall:
         final [tab as String, done as int?, all as int?] =

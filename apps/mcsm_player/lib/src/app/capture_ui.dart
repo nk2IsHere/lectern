@@ -60,9 +60,10 @@ final class CaptureUi {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  for (final (_, ui) in session.view.shownUis)
+                  for (final (id, ui) in session.view.shownUis)
                     UiLayer(
                       ui: ui,
+                      owner: id,
                       kit: session.uiKit,
                       screenOf: (_) => screen,
                       post: (_) {},

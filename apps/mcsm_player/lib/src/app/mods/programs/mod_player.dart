@@ -34,6 +34,10 @@ final class ModPlayer extends UiSettingsExtension
     _host = join(this);
     window.listen(this, onDisplay: _host.display, onShown: refresh);
     _host.display(window.display);
+    UiScreens.register({
+      for (final (i, name) in _host.screens.indexed)
+        '$id.$name': (c) => DrawnScreen(c, mod: _host, index: i),
+    }, textures: _host.pictures);
   }
 
   final String folder;
@@ -71,6 +75,9 @@ final class ModPlayer extends UiSettingsExtension
   void leave() {
     FrameOutputs.unregister(this);
     UiSettingsExtensions.unregister(this);
+    for (final name in _host.screens) {
+      UiScreens.unregister('$id.$name');
+    }
     window.leave(this);
     _wake?.cancel();
     _states.wish(id, folder, null);

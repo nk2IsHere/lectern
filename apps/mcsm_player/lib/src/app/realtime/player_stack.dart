@@ -127,6 +127,7 @@ extension _PlayerStack on _PlayerAppState {
                                     null,
                                 child: UiLayer(
                                   ui: ui,
+                                  owner: id,
                                   kit: s.uiKit,
                                   screenOf: _screen,
                                   post: (e) => s.sim.post(ExtensionOp(id, e)),

@@ -46,6 +46,7 @@ void registerUiModScreens() {
   UiPlatformPointer.register({'menu': anyShown, 'dialogBox': anyShown});
   UiReplaceables.register(replaceableScreens);
   UiAssets.swap = PromptArt.swap;
+  DrawnScreen.note = drawnNote;
   _registerScreens();
 }
 
