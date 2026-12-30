@@ -24,9 +24,10 @@ const _parts = [
 typedef _PartChore = ({chore.Controller controller, String agent, int part});
 
 final class HostOrders {
-  HostOrders(this.session, this.rows) : kept = KeptPlaces(session);
+  HostOrders(this.session, this.rows, this.log) : kept = KeptPlaces(session);
   final GameSession session;
   final HostRows rows;
+  final ModLog log;
   final KeptPlaces kept;
 
   /// The texts by the mod's numbers, and the keys of those that are properties.
@@ -184,7 +185,7 @@ final class HostOrders {
       case GameOrder.joinLights:
         joinLightsOf(session, rows.agents[i[at]], rows.agents[i[at + 1]]);
       case GameOrder.log:
-        session.log(_textAt(orders, at));
+        log.add(_textAt(orders, at));
     }
   }
 

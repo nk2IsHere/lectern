@@ -118,7 +118,7 @@ return Walker.Begin("Jesse")''';
         isEmpty,
       );
       expect(log.where((l) => l.contains('Error')), isEmpty);
-      expect(log, contains('the walker begins'));
+      expect(log, contains('mod walker: the walker begins'));
     });
 
     test('its functions reach the parts of the game', () {
@@ -237,6 +237,20 @@ return Walker.Begin("Jesse")''';
       }
       expect(lua(b, 'return turned'), lua(g, 'return turned'));
       expect(lua(b, 'return turned'), ['8']);
+    });
+
+    test('a mod that throws in each frame does not flood the log', () {
+      lua(g, 'Walker.ThrowInFrames()');
+      final from = log.length, clock = Stopwatch()..start();
+      for (var i = 0; i < 300; i++) {
+        g.tick(1 / 60);
+        g.extensions.afterTick(g);
+      }
+      // The end of its frame goes well, thus the mod goes on.
+      expect(walker(g).isEnded, isFalse);
+      final most = 22 * (clock.elapsedMilliseconds ~/ 1000 + 2);
+      expect(log.length - from, inInclusiveRange(20, most));
+      expect(log.join('\n'), contains('too many texts'));
     });
 
     test('a mod that throws in a row ends and gives back what it holds', () {

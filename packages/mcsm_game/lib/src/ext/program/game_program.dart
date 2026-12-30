@@ -82,6 +82,9 @@ final class GameProgramState extends GameExtensionState {
   final GameSession session;
   final GameProgram program;
 
+  /// The mod's texts, which a mod that throws in each frame cannot flood.
+  late final _log = ModLog(program.id, session.log);
+
   late HostMemory _memory;
   late HostRows rows;
   late HostOrders orders;
@@ -96,13 +99,9 @@ final class GameProgramState extends GameExtensionState {
   void _begin() {
     _memory = HostMemory();
     rows = HostRows(session, _memory);
-    orders = HostOrders(session, rows);
+    orders = HostOrders(session, rows, _log);
     _requests = HostRequests(session, rows, orders);
-    _part = program.join(
-      input: 8,
-      onAsk: _requests.serve,
-      onLog: (text) => session.log('mod ${program.id}: $text'),
-    );
+    _part = program.join(input: 8, onAsk: _requests.serve, onLog: _log.add);
     _part.input
       ..ints[0] = _memory.address
       ..used = 8;

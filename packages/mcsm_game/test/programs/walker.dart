@@ -22,6 +22,7 @@ final class Walker extends Game {
   JointPose? _arm;
   ScriptCallback? _tell;
   Chore? _chore;
+  bool _throws = false;
   var _time = 0.0, _x = 0.0, _z = 0.0, _frames = 0;
   final _at = Float64List(7);
   var _bones = <Bone>[];
@@ -160,6 +161,10 @@ final class Walker extends Game {
     },
     'Seed': (v) => [seed.toDouble()],
     'Throw': (v) => throw StateError('the walker throws'),
+    'ThrowInFrames': (v) {
+      _throws = true;
+      return const [];
+    },
   };
 
   bool _begin(Agent who) {
@@ -204,6 +209,7 @@ final class Walker extends Game {
 
   @override
   void frame() {
+    if (_throws) throw StateError('the walker throws in a frame');
     final who = _who;
     if (who == null) return;
     _frames++;
