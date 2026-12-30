@@ -68,6 +68,9 @@ abstract interface class FightTells {
   /// An enemy stands open after a parry or a dodge.
   void opened(Foe foe);
 
+  /// Whether the player does [what] for the first time in the game.
+  bool isNew(String what);
+
   /// The armour of an enemy breaks.
   void breaks(Foe foe);
 
@@ -235,15 +238,24 @@ final class Fight {
   final did = <String>{};
 
   /// The hints of the keys. One of a thing that the player lacks is left out.
-  late final hints = Hints(values.hints, name, (n) {
-    final things = values.holds;
-    return switch (n) {
-      'guard' => things.contains('shield'),
-      'bow' => things.contains('bow'),
-      'build' || 'pillar' => blocks.isOn,
+  late final hints = Hints(
+    values.hints,
+    name,
+    (n) {
+      final things = values.holds;
+      return switch (n) {
+        'guard' => things.contains('shield'),
+        'bow' => things.contains('bow'),
+        'blocks' => blocks.isOn,
+        _ => true,
+      };
+    },
+    suits: (n) => switch (n) {
+      'guard' || 'parry' || 'archer' => hands.slot == Hands.sword,
+      'build' => hands.blocksOut,
       _ => true,
-    };
-  });
+    },
+  );
   late final effects = Effects(values.effects);
 
   /// The place of the player and the speed over the ground.

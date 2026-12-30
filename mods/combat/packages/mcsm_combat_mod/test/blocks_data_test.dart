@@ -74,13 +74,13 @@ void main() {
           .where((a) => a.name.contains('held'))
           .firstOrNull;
       final blade = f.attack.swordOf(g)!;
-      expect((h.slot, blade.hidden), (Hands.building, true));
+      expect((h.slot, isShown(g, blade)), (Hands.building, false));
       expect(isShown(g, held()!), isTrue);
       expect(f.blocks.aims, isTrue, reason: 'the outline without a button');
       // No shield with them.
       f.blocks.left = 0;
       waits(g, 2 / 60);
-      expect((h.slot, blade.hidden), (Hands.sword, false));
+      expect((h.slot, isShown(g, blade)), (Hands.sword, true));
       f.blocks.left = 3;
       waits(g, 2 / 60, [blocks]);
       expect(h.slot, Hands.building);
@@ -88,7 +88,7 @@ void main() {
       g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
       waits(g, 2 / 60);
       expect((h.slot, f.attack.plays), (Hands.sword, true));
-      expect((blade.hidden, held()!.hidden), (false, true));
+      expect((isShown(g, blade), isShown(g, held()!)), (true, false));
       waits(g, 1);
       // The wheel goes through all that is there, on and back.
       void wheel(int code) {
@@ -112,6 +112,14 @@ void main() {
   test('a press puts one block before the player, which stops him', () {
     final g = inHorde(), f = taken(g);
     final had = f.blocks.left, x = f.x, z = f.z;
+    // The outline of its place is not behind the player, and what is there is
+    // hidden.
+    final space = f.blocks.space!, eye = f.follow;
+    int seen(double px, double py, double pz) =>
+        OutlineSight().of(f, space.grid, px, py, pz, px, py + 1, pz);
+    final bx = space.xOf(f.blocks.tx) + 0.5, bz = space.zOf(f.blocks.tz) + 0.5;
+    expect(seen(bx, f.y, bz), 0xff);
+    expect(seen(x + (x - eye.x) * 0.3, f.y, z + (z - eye.z) * 0.3), 0);
     expect(had, f.values.blocks.count);
     // One that is let go in time puts no second one.
     waits(g, 0.3, [use]);
@@ -124,9 +132,13 @@ void main() {
     // The mesh of this place stands on its origin.
     expect(at.y, closeTo(f.y, 0.1));
     final dx = at.x - x, dz = at.z - z, far = math.sqrt(dx * dx + dz * dz);
-    expect(far, inInclusiveRange(1, 2.6));
-    final way = math.atan2(dx, dz) - f.follow.yaw;
-    expect(wrapAngle(way).abs(), lessThan(0.5));
+    expect(far, inInclusiveRange(1.7, 3.3));
+    // It is on the line through the middle of the frame, which goes beside the
+    // player.
+    final c = f.follow, sn = math.sin(c.yaw), cs = math.cos(c.yaw);
+    double aside(double px, double pz) => (px - c.x) * cs - (pz - c.z) * sn;
+    expect(aside(at.x, at.z).abs(), lessThan(0.71));
+    expect(aside(x, z).abs(), greaterThan(0.8));
     // Nobody goes through it, and a look meets it.
     expect(
       f.ground.flight(x, f.y + 0.5, z, at.x, f.y + 0.5, at.z),

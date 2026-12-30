@@ -246,7 +246,6 @@ final class Blocks {
       ..impact.says(values.places, 1)
       ..hands.put(under: under)
       ..did.add('build');
-    if (under) fight.did.add('pillar');
   }
 
   // alloc-cold: once per block and piece
@@ -349,15 +348,21 @@ final class Blocks {
     return _isFree();
   }
 
-  /// Finds the first place of a wall across the look, before the player.
+  /// Finds the first place of a wall across the look: on the ground under the line
+  /// through the middle of the frame, [BlockValues.ahead] from the player. The
+  /// camera looks over a shoulder, thus the player is not before it.
   bool _aimAhead() {
-    final f = fight;
-    final sn = libm.sin(f.follow.yaw), cs = libm.cos(f.follow.yaw);
+    final f = fight, c = f.follow, far = values.ahead;
+    final sn = libm.sin(c.yaw), cs = libm.cos(c.yaw);
     // The wall stands in line with the blocks of the scene.
     _alongX = cs.abs() >= sn.abs();
-    _wx = f.x + sn * values.ahead;
+    // How far the line passes beside the player, and how far the camera is back.
+    final bx = f.x - c.x, bz = f.z - c.z, back = bx * sn + bz * cs;
+    final aside = bx * cs - bz * sn;
+    final way = back + rootOf(math.max(0.0, far * far - aside * aside));
+    _wx = c.x + sn * way;
     _wy = f.y;
-    _wz = f.z + cs * values.ahead;
+    _wz = c.z + cs * way;
     // The side to which the look points more comes first.
     _first = (_alongX ? sn : cs) >= 0 ? 1 : -1;
     return _aimWall();
@@ -376,7 +381,8 @@ final class Blocks {
       tz = g.blockZ(_alongX ? _wz : _wz + side);
       final cx = g.xOf(tx) + 0.5, cz = g.zOf(tz) + 0.5;
       final top = g.grid.groundAt(cx, _wy + values.high + 0.1, cz, half: 0.2);
-      if (!top.isFinite || top < _wy - 1.5) continue;
+      // Before a pillar the ground is far below.
+      if (!top.isFinite || top < _wy - values.reach) continue;
       if (top > _wy + values.high - 0.5) continue;
       ty = g.blockY(top + _onGround);
       if (_isFree()) return true;

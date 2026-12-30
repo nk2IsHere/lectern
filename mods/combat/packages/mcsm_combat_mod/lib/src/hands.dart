@@ -160,7 +160,8 @@ final class Hands {
   void end(GameSession s) {
     shield.arm.stop(0.15);
     cross.arm.stop(0.15);
-    if (fight.attack.swordOf(s) case final w?) _show(s, w, true);
+    slot = sword;
+    show(s);
   }
 
   static void _show(GameSession s, GameAgent a, bool on) {
@@ -169,8 +170,12 @@ final class Hands {
 
   /// Shows what the player holds now.
   void show(GameSession s) {
-    if (hasBow || _block != null) {
-      if (fight.attack.swordOf(s) case final w?) _show(s, w, slot == sword);
+    if (_isAway != (slot != sword)) {
+      _isAway = !_isAway;
+      // A chore of the game can show it in each frame.
+      if (fight.attack.swordOf(s) case final w?) {
+        shown.vanish(s, w, on: _isAway);
+      }
     }
     if (_shield case final a?) _show(s, a, slot == sword);
     if (_block case final a?) _show(s, a, blocksOut);
@@ -190,6 +195,10 @@ final class Hands {
     _waits = !asked || bowOut;
     _after = 0;
     _shows = true;
+    final f = fight;
+    if (n != building) return;
+    f.did.add('blocks');
+    if (f.tells.isNew('build')) f.hints.asks('build', f.did);
   }
 
   /// Takes the sword for a swing out of the blocks.
@@ -273,6 +282,9 @@ final class Hands {
 
   /// Whether the things in the hands have to change in the next frame.
   bool _shows = false;
+
+  /// Whether the sword is out of the frame.
+  bool _isAway = false;
 
   void _draw(GameSession s, double dt, bool held) {
     final f = fight;
@@ -464,6 +476,7 @@ final class Hands {
       ..ref(_block)
       ..list(_bows, w.ref)
       ..int_(slot)
+      ..boolean(_isAway)
       ..boolean(_under)
       ..doubles([_carries, _puts, _sincePut])
       ..boolean(_waits)
@@ -484,6 +497,7 @@ final class Hands {
     _block = r.ref<GameAgent?>();
     r.listInto(_bows, r.ref<GameAgent>);
     slot = r.int_();
+    _isAway = r.boolean();
     _under = r.boolean();
     final h = r.doubles();
     _carries = h[0];

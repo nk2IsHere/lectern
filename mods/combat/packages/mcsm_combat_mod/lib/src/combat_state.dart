@@ -231,6 +231,12 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void reached(Foe foe) => _tell(_reach, foe);
 
+  /// What the player did in the fights so far that comes with a hint.
+  final _known = <String>{};
+
+  @override
+  bool isNew(String what) => _known.add(what);
+
   // alloc-cold: once per parry and dodge
   @override
   void opened(Foe foe) {
@@ -650,6 +656,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..ref(_clear)
       ..ref(_open)
       ..ref(_burst)
+      ..strs([..._known])
       ..boolean(f != null);
     if (f == null) return;
     w
@@ -670,6 +677,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     _clear = r.ref<LuaFunction?>();
     _open = r.ref<LuaFunction?>();
     _burst = r.ref<LuaFunction?>();
+    _known
+      ..clear()
+      ..addAll(r.strs());
     if (!r.boolean()) return;
     _name = r.str();
     _isBack = true;

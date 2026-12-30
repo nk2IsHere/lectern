@@ -44,8 +44,8 @@ String? hintText(String name, String Function(String action) input) =>
       'small' => 'A small one leaps at you. ${input('sprint')}: dodge.',
       'archer' => '${input('guard')} as an arrow comes: it flies back.',
       'armour' => 'Armour breaks from above, by a parry or a blast.',
-      'build' => '${input('blocks')}: the blocks. ${input('guard')} puts one.',
-      'pillar' => 'Jump and ${input('guard')}: a block under your feet.',
+      'blocks' => '${input('blocks')}: blocks to build with.',
+      'build' => '${input('guard')} places a block. Jump and place to climb.',
       'bow' =>
         '${input('bow')}: the bow. Hold ${input('guard')}, let go to shoot.',
       _ => null,

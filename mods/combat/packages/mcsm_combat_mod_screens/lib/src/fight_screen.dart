@@ -19,9 +19,12 @@ typedef StaminaBar = ({double left, double spent, bool tired, double beat});
 /// the player hides it.
 typedef TrailPlace = ({double ox, double oy, double ix, double iy, bool clear});
 
-/// The outline of a block: a bit for each edge that one sees, and the shares of
-/// the way to the right and up to the corners.
-typedef BlockOutline = ({int edges, List<({double right, double up})> corners});
+/// The outline of a block: for each edge a bit for each eighth of it that one sees,
+/// and the shares of the way to the right and up to the corners.
+typedef BlockOutline = ({
+  List<int> edges,
+  List<({double right, double up})> corners,
+});
 
 /// The way to a friend in need: the shares of the way to the right and up to the
 /// place over the head, or the angle to one outside of the frame, clockwise from
@@ -111,9 +114,9 @@ final class FightFacts {
             shown: shown,
           ),
     ],
-    block: switch (c.value('block', 'edges')) {
-      final double edges => (
-        edges: edges.toInt(),
+    block: switch (c.value('block', 'e0')) {
+      double() => (
+        edges: [for (var i = 0; i < 12; i++) c.number('block', 'e$i').toInt()],
         corners: [
           for (var i = 0; i < 8; i++)
             (right: c.number('block', 'r$i'), up: c.number('block', 'u$i')),
@@ -177,8 +180,7 @@ final class FightFacts {
   /// to it to the right and up and by the share of the last moment.
   final List<({double right, double up, double close})> draws;
 
-  /// The outline of the place of the next block, a bit for each edge that one sees
-  /// and the eight corners as shares of the way to the right and up.
+  /// The outline of the place of the next block.
   final BlockOutline? block;
 
   /// The friends in need whom the player has still to find.
@@ -591,12 +593,28 @@ class FightPainter extends CustomPainter {
     if (b == null) return;
     final path = Path();
     for (var i = 0; i < _edges.length; i++) {
-      if (b.edges >> i & 1 == 0) continue;
       final (from, to) = _edges[i];
+      final seen = b.edges[i];
       final p = b.corners[from], q = b.corners[to];
-      path
-        ..moveTo(w / 2 + p.right * _lens, 540 - p.up * _lens)
-        ..lineTo(w / 2 + q.right * _lens, 540 - q.up * _lens);
+      Offset at(int part) {
+        final u = part / 8;
+        return Offset(
+          w / 2 + (p.right + (q.right - p.right) * u) * _lens,
+          540 - (p.up + (q.up - p.up) * u) * _lens,
+        );
+      }
+
+      for (var n = 0; n < 8; n++) {
+        if (seen >> n & 1 == 0) continue;
+        final first = at(n);
+        while (n < 7 && seen >> (n + 1) & 1 == 1) {
+          n++;
+        }
+        final last = at(n + 1);
+        path
+          ..moveTo(first.dx, first.dy)
+          ..lineTo(last.dx, last.dy);
+      }
     }
     final line = Paint()
       ..style = PaintingStyle.stroke

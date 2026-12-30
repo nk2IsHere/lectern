@@ -13,8 +13,25 @@ const _x = 7.17, _y = -3.58, _size = 1.26, _step = 1.42;
 
 const _cell = 'ui_inventory_cell', _chosen = 'ui_inventory_cellSelected';
 
-/// The textures of the cells. Those of the things come from the model.
-const slotTextures = [_cell, _chosen];
+/// The textures of the cells and of the things in them, which are there before the
+/// first frame. The model names the ones to show.
+const slotTextures = [
+  _cell,
+  _chosen,
+  'ui_icon_bow',
+  'ui_icon_cobblestone',
+  'ui_icon_dirt',
+  _weapon,
+  '${_weapon}_swordWooden',
+  '${_weapon}_swordStone',
+  '${_weapon}_swordGold',
+  '${_weapon}_swordDiamond',
+  '${_weapon}_swordEnchanted',
+];
+
+/// The beginning of the names of the pictures of weapons, which have a cell in
+/// them.
+const _weapon = 'ui_combat_weaponIcon';
 
 /// The items of the model, from the first slot to the last, and the actions that
 /// use their things.
@@ -45,8 +62,7 @@ Widget _slot(
   final used = c.value(item, 'chosen') == true;
   final left = c.value(item, 'left');
   final shown = used ? 1.0 : 0.5;
-  // The game's picture of a weapon has the cell in it.
-  final whole = icon.startsWith('ui_combat_weaponIcon');
+  final whole = icon.startsWith(_weapon);
   Widget image(String name, {Color? fallback}) => UiImage(
     name,
     nearest: true,

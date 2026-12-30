@@ -14,6 +14,7 @@ import 'foe.dart';
 import 'friend.dart';
 import 'gait.dart' show wrapAngle;
 import 'hands.dart';
+import 'outline.dart';
 import 'sweep.dart';
 
 /// The screen's name in the UI model.
@@ -36,7 +37,7 @@ const fightScreenName = 'fight';
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
 /// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
-/// | `block` | the place of the next block while the blocks are in the hand: `edges`, a bit for each of the 12 edges that one sees, and `r0` to `r7` and `u0` to `u7`, the corners as `right` and `up` above. The corner i has the higher x, y and z with its bits 1, 2 and 4 |
+/// | `block` | the place of the next block while the blocks are in the hand: `e0` to `e11`, for each edge a bit for each of its [OutlineSight.parts] that one sees, and `r0` to `r7` and `u0` to `u7`, the corners as `right` and `up` above. The corner i has the higher x, y and z with its bits 1, 2 and 4 |
 /// | `hint` | `name`, the action that a hint is about, `text`, its words where the place has some of its own, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
 final class FightHud {
@@ -354,20 +355,18 @@ final class FightHud {
   void _block(Fight f) {
     final b = f.blocks, g = b.space;
     if (b.aims && g != null && _outline(f, g, b)) return;
-    if (model.get(fightScreenName, 'block', 'edges') == null) return;
+    if (model.get(fightScreenName, 'block', 'e0') == null) return;
     model.removeItem(fightScreenName, 'block');
   }
 
   bool _outline(Fight f, SpaceBlocks g, Blocks b) {
-    // It lies a little outside of the block, off the sides of its neighbours.
-    const off = 0.004;
     final x = g.xOf(b.tx), y = g.yOf(b.ty), z = g.zOf(b.tz), c = f.follow;
     for (var i = 0; i < 8; i++) {
       final seen = _look(
         f,
-        i & 1 == 0 ? x - off : x + 1 + off,
-        i & 2 == 0 ? y - off : y + 1 + off,
-        i & 4 == 0 ? z - off : z + 1 + off,
+        _edge3(i & 1, x),
+        _edge3(i & 2, y),
+        _edge3(i & 4, z),
       );
       if (!seen) return false;
       _number('block', _rights[i], _right);
@@ -376,17 +375,43 @@ final class FightHud {
     // An edge shows when one of its two sides looks at the camera.
     final lx = c.x < x, hx = c.x > x + 1, ly = c.y < y, hy = c.y > y + 1;
     final lz = c.z < z, hz = c.z > z + 1;
-    var bits = 0;
     for (var i = 0; i < 12; i++) {
       final e = i < 4 ? i * 2 : (i < 8 ? (i & 1) | (i & 2) << 1 : i & 3);
       final sx = i >= 4 && (e & 1 == 0 ? lx : hx);
       final sy = (i < 4 || i >= 8) && (e & 2 == 0 ? ly : hy);
       final sz = i < 8 && (e & 4 == 0 ? lz : hz);
-      if (sx || sy || sz) bits |= 1 << i;
+      final to = i < 4 ? e | 1 : (i < 8 ? e | 2 : e | 4);
+      final bits = !sx && !sy && !sz
+          ? 0
+          : _sight.of(
+              f,
+              g.grid,
+              _edge3(e & 1, x),
+              _edge3(e & 2, y),
+              _edge3(e & 4, z),
+              _edge3(to & 1, x),
+              _edge3(to & 2, y),
+              _edge3(to & 4, z),
+            );
+      _number('block', _edges[i], bits + 0.0);
     }
-    _number('block', 'edges', bits + 0.0);
     return true;
   }
+
+  final _sight = OutlineSight();
+
+  /// The way of the outline off the block and its neighbours.
+  static const _off = 0.004;
+
+  /// The place along an axis of a corner with or without the bit [high] of a block
+  /// that begins at [from].
+  static double _edge3(int high, double from) =>
+      high == 0 ? from - _off : from + 1 + _off;
+
+  static const _edges = [
+    ...['e0', 'e1', 'e2', 'e3', 'e4', 'e5'],
+    ...['e6', 'e7', 'e8', 'e9', 'e10', 'e11'],
+  ];
 
   /// The edge of the frame within which a place counts as seen, in the shares of
   /// a view of 45 degrees from top to bottom.

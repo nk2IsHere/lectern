@@ -59,7 +59,7 @@
   limits: *clearing
   impact: *impact
   enemies: *enemies
-  hints: {fights: [cs_youDieNow], names: [sweep, build, pillar, jump]}
+  hints: {fights: [cs_youDieNow], names: [sweep, blocks, jump]}
   difficulty: *difficulty
   beside: *beside
   # Once in the fight a zombie leaves Jesse for Reuben, who backs to the tree and squeals. A hit on it is enough, and Reuben

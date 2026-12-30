@@ -224,8 +224,8 @@ void main() {
       'guard': 'guard',
       'parry': 'guard',
       'jump': 'jump',
-      'build': 'blocks',
-      'pillar': 'guard',
+      'blocks': 'blocks',
+      'build': 'guard',
       'bow': 'bow',
     };
     for (final MapEntry(:key, :value) in keys.entries) {
@@ -242,7 +242,8 @@ void main() {
     final at = await draw(
       FightFacts(
         block: (
-          edges: 0x33,
+          // The first one is behind something in its second half.
+          edges: [0x0f, 0xff, 0, 0, 0xff, 0xff, 0, 0, 0, 0, 0, 0],
           corners: [
             for (var i = 0; i < 8; i++)
               (right: i & 1 == 0 ? -0.1 : 0.1, up: i & 2 == 0 ? -0.1 : 0.1),
@@ -251,7 +252,8 @@ void main() {
       ),
     );
     const off = 0.1 * 651.8;
-    expect(at(480, (270 + off).round()) & 0xff, greaterThan(110));
+    expect(at(480 - 30, (270 + off).round()) & 0xff, greaterThan(110));
+    expect(at(480 + 30, (270 + off).round()), 0);
     expect(at((480 - off).round(), 270) & 0xff, greaterThan(110));
     expect(at(480 + 30, 270 + 30), 0);
   });

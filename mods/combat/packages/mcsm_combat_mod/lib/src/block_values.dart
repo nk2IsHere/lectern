@@ -13,7 +13,7 @@ final class BlockValues {
       icon = v.text('icon'),
       count = v.number('count', 0).toInt(),
       most = v.number('most', 12).toInt(),
-      ahead = v.number('ahead', 1.7),
+      ahead = v.number('ahead', 2.5),
       reach = v.number('reach', 4),
       high = v.number('high', 2).toInt(),
       wide = v.number('wide', 2).toInt(),
