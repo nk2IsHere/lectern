@@ -67,13 +67,6 @@ extension SliceIndexRecords on SliceIndex {
 
   static final _sayForm = RegExp(r'^say_(\d+)\.chore$');
 
-  // alloc-cold: once per chore.
-  /// The file of the chore [file], or null. The chore of a line has none, and
-  /// [_find] would read the listing of the whole folder for it, which takes 0.3 s.
-  GameFile? _choreFile(String file) => _sayForm.hasMatch(file)
-      ? sliceGameFile(root, 'json/chore/$file.json')
-      : _find('json/chore', '$file.json');
-
   GameFile? _voiceOf(VoiceLine line) =>
       sliceGameFile(root, 'audio/voice/${line.voice}.mp3') ??
       sliceGameFile(root, 'audio/voice/${line.voice}.ogg');
