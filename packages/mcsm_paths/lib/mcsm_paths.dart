@@ -30,6 +30,7 @@ export 'src/declaration_files.dart'
 export 'src/declarations.dart';
 export 'src/declared.dart';
 export 'src/disk_space.dart';
+export 'src/engine_tools.dart';
 export 'src/game_file.dart';
 export 'src/game_format.dart';
 export 'src/game_seasons.dart';
@@ -47,7 +48,6 @@ export 'src/packed_layer.dart' show PackedLayer;
 export 'src/player_mods.dart';
 export 'src/player_settings.dart';
 export 'src/read_text.dart';
-export 'src/engine_tools.dart';
 export 'src/release.dart';
 export 'src/replace_file.dart' show renameFolder, replaceFile;
 export 'src/slashed.dart';
