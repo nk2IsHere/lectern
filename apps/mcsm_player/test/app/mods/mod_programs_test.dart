@@ -1,4 +1,5 @@
 // The compiled mods that Lectern takes: those that come with it and no other.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -104,7 +105,6 @@ void main() {
   });
 
   test('Lectern has no code of a compiled mod', () {
-    final packages = File('.dart_tool/package_config.json').readAsStringSync();
     final programs = [
       for (final d in Directory('../../mods').listSync())
         if (File('${d.path}/program/pubspec.yaml') case final f
@@ -114,11 +114,21 @@ void main() {
             multiLine: true,
           ).firstMatch(f.readAsStringSync())![1]!,
     ];
-    expect(programs, contains('hdr_program'));
-    // The form inside Lectern, which its old editor of looks needs.
-    expect(programs.remove('vibrant_program'), isTrue);
-    for (final name in programs) {
-      expect(packages, isNot(contains('"$name"')));
+    expect(programs, containsAll(['hdr_program', 'vibrant_program']));
+    // What the app itself needs, without the packages of its tests.
+    final graph =
+        jsonDecode(File('.dart_tool/package_graph.json').readAsStringSync())
+            as Map;
+    final needs = {
+      for (final p in graph['packages'] as List)
+        (p as Map)['name']: (p['dependencies'] as List).cast<String>(),
+    };
+    final all = <String>{}, next = ['mcsm_player'];
+    while (next.isNotEmpty) {
+      final name = next.removeLast();
+      if (all.add(name)) next.addAll(needs[name]!);
     }
+    expect(all, contains('lectern_mod'));
+    expect(all.intersection(programs.toSet()), isEmpty);
   });
 }

@@ -24,4 +24,3 @@ pubspec_overrides.yaml
 /packages/mcsm_ui/pubspec.lock
 /mods/combat/packages/mcsm_combat_mod_screens/pubspec.lock
 /mods/ui/packages/mcsm_ui_mod_screens/pubspec.lock
-/mods/vibrant/packages/mcsm_vibrant_mod_screens/pubspec.lock

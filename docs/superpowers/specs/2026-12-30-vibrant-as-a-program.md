@@ -1,6 +1,6 @@
 # Vibrant Visuals as a program
 
-Status: plan (2026-12-30), steps 1 to 6 are done. It is step 5 of the
+Status: done (2026-12-30), all nine steps. It is step 5 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at da84323fc of the branch `compiled-mods`.
 
 ## Result

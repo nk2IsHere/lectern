@@ -42,10 +42,6 @@ dependencies:
     path: ../../mods/ui/packages/mcsm_ui_mod
   mcsm_ui_mod_screens:
     path: ../../mods/ui/packages/mcsm_ui_mod_screens
-  mcsm_vibrant_mod:
-    path: ../../mods/vibrant/packages/mcsm_vibrant_mod
-  mcsm_vibrant_mod_screens:
-    path: ../../mods/vibrant/packages/mcsm_vibrant_mod_screens
   prismarine_programs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
@@ -141,6 +137,9 @@ dependencies:
   win32: ^5.15.0
   ffi: ^2.2.0
 dev_dependencies:
+  # The code of a mod that is a program, for the tests alone.
+  mcsm_vibrant_mod:
+    path: ../../mods/vibrant/packages/mcsm_vibrant_mod
   # For tool/d1_check.dart.
   crypto: ^3.0.6
   flutter_test:
@@ -183,14 +182,6 @@ flutter:
       platforms:
         - macos
     - path: effects_generated/bundle/vulkan/
-      platforms:
-        - linux
-        - windows
-    - vibrant_generated/records.json
-    - path: vibrant_generated/bundle/metal/
-      platforms:
-        - macos
-    - path: vibrant_generated/bundle/vulkan/
       platforms:
         - linux
         - windows

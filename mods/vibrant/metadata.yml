@@ -1,11 +1,11 @@
 # vibrant: an opt-in look after Minecraft's Vibrant Visuals. The game folder points to it with a file vibrant.yml
 # (path: mods/vibrant). It is a program of its own (docs/superpowers/specs/2026-12-30-vibrant-as-a-program.md).
 # program/ has its Dart and its shaders, from which mcsm mods build makes program.dill and shaders/. look/scenes.yml holds
-# the values of the look for each scene. packages/ has what is in Lectern still, the look for its tools and tests and the
-# editor. The mod holds no game data and lies on top of no overlay.
+# the values of the look for each scene. packages/ gives the look to the tools and tests of the repository. The mod holds
+# no game data and lies on top of no overlay.
 dependencies: []
 # The mod's program: the number of its interface, its Dart and the packages whose shaders its own ones include.
 program: {api: 1, dart: 3.13.5, includes: [prismarine_gi]}
 # The packages of the mod's code and the packages whose extension points it uses: a commit that changed one of them
 # after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
-packages: [lectern_mod, mcsm_vibrant_mod, mcsm_vibrant_mod_screens, mcsm_look, mcsm_look_scene, mcsm_ui]
+packages: [lectern_mod, mcsm_vibrant_mod, mcsm_look, mcsm_look_scene, mcsm_ui]

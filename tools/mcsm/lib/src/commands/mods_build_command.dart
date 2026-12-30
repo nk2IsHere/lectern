@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:mcsm_look/unread_blocks.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_programs/compile.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
@@ -286,13 +287,22 @@ Future<int> buildModShaders(String mod, String to, ModTools tools) async {
     {'includes': final List<Object?> names} => [for (final n in names) '$n'],
     _ => const <String>[],
   };
-  return buildShaders(source, to, tools, [
+  final count = await buildShaders(source, to, tools, [
     if (includes.isNotEmpty)
       ...await _shadersOf(
         includes,
         await _packages('$mod/program', Directory(_sdkOnPath())),
       ),
   ]);
+  final unread = unreadUniformBlocks(Directory('$to/shaders/bundle/vulkan'));
+  if (unread.isNotEmpty) {
+    throw CompileException(
+      'The shaders ${unread.join(', ')} declare a uniform block that they do '
+      'not read, which crashes a draw on NVIDIA. Put each include behind the '
+      'feature that reads it.',
+    );
+  }
+  return count;
 }
 
 /// The folders `shaders/programs` of the packages [names] in the package
