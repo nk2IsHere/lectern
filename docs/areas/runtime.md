@@ -370,18 +370,19 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
-  - A setting of the difficulty has two values against lost fights: under `low` hearts a blow does `low_harm` of its harm.
-    A whole swing, a sprint and a dodge let the stamina come back slowly at once (`Stamina.use`, `light`), and a dodge
-    while a blow is on its way costs little. A hand that swings with the bar is never tired, one that clicks as fast as it
-    can is so after about ten seconds.
-  - `guests` of a place are enemies of single kinds that come now and then (`Guests`), in all its fights or in those of
-    `fights`: the armoured one, the small one, the archer and the creeper in the horde, and the small one in the third
-    fight of the street. A kind of the mod's own is `like` one of the game's and changes some of its values. `ArmouredZombie` wears a copy of Jesse's armour in the pose of the
-    zombie, and a hit from above, a parry or a blast breaks it (`Armour`). `SmallZombie` has a pumpkin on its head (`Hat`)
-    and leaps (`Leap`). The others go out of its way (`Lane`), and it leaps only from inside the frame. `SkeletonSpawn`
-    gets a bow and an arrow at the wrists (`Archer`), as the game's chore of a shot has an arrow that flies straight on. A
-    kind with `alone` has its turns beside those of the crowd, one at a time. `CreeperSpawn` comes near and burns down
-    (`Fuse`), and a hit in time throws it back.
+  - A setting of the difficulty has values against lost fights: under `low` hearts a blow does `low_harm` of its harm.
+    The stamina (`Stamina`) comes back slowly at once after a whole swing, and in a sprint near enemies a part of it
+    does. A sprint far from them costs nothing, and a dodge from a blow that is on its way costs little. A hand that
+    swings with the bar is never tired, one that clicks as fast as it can is so after about ten seconds.
+  - `guests` of a place are enemies of single kinds that come now and then (`Guests`), in all its fights or in those
+    of `fights`: the armoured one, the small one, the archer and the creeper in the horde, and the small one in the
+    third fight of the street. A kind of the mod's own is `like` one of the game's and changes some of its values.
+    `ArmouredZombie` wears a copy of Jesse's armour in the pose of the zombie, and a hit from above, a parry or a
+    blast breaks it (`Armour`). `SmallZombie` has a pumpkin on its head (`Hat`) and leaps (`Leap`). The others go out
+    of its way (`Lane`), and it leaps only from inside the frame. `SkeletonSpawn` gets a bow and an arrow at the
+    wrists (`Archer`), as the game's chore of a shot has an arrow that flies straight on. A kind with `alone` has its
+    turns beside those of the crowd, one at a time. `CreeperSpawn` comes near and burns down (`Fuse`), and a hit in
+    time throws it back.
   - A blast (`Blasts`) has the game's effect, two lights, earth that flies and soot. The lights have `Light Look Lamp`, by
     which the look counts them as lamps. The enemies near it fly, and Jesse staggers or falls by the distance (`Thrown`).
     He takes no harm while he lies there, and the sounds are dull for a moment (`GameExtensionState.loudness`).
