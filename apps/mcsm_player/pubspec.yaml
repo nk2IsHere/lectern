@@ -19,12 +19,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_audio_out:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_audio_out
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_chore:
     path: ../../packages/mcsm_chore
   mcsm_flow:
@@ -50,12 +50,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_programs
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_pad:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_pad
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_lua:
     path: ../../packages/mcsm_lua
   mcsm_look:
@@ -66,27 +66,27 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_debug:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_debug
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_render:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_render
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
   # The build hook that cooks prismarine.yaml's shader entries.
@@ -95,7 +95,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_cook
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_particles:
     path: ../../packages/mcsm_particles
   mcsm_ui:
@@ -104,27 +104,27 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_jobs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_loop:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_loop
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_scene:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_scene
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_runtime:
     path: ../../packages/mcsm_runtime
   mcsm_setup:
@@ -202,4 +202,4 @@ dependency_overrides:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: third_party/flutter_gpu
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309

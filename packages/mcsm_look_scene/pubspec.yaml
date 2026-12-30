@@ -18,12 +18,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   mcsm_look:
     path: ../mcsm_look
   mcsm_particles:
@@ -32,12 +32,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   prismarine_render:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_render
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   vector_math: ^2.1.4
 dev_dependencies:
   mcsm_slice_scene:
@@ -46,7 +46,7 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
@@ -55,4 +55,4 @@ dependency_overrides:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: third_party/flutter_gpu
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
