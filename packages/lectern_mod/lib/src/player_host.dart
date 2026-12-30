@@ -71,7 +71,7 @@ final class PlayerHost {
   final PlayerOrders _orders;
 
   LastPass? _lastPass;
-  String? _lastPassJson;
+  String _lastPassJson = 'null';
 
   /// The mod's last pass, or null while it has none.
   LastPass? get lastPass => _lastPass;

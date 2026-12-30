@@ -77,6 +77,12 @@ done
 [[ -n $imp_x64 ]] || { print -u2 "macos.sh: no x64 impellerc beside $imp_arm; run prismarine build macos --universal"; exit 1; }
 lipo -create $imp_arm $imp_x64 -output $tools/bin/impellerc
 cp -R ${imp_arm:h}/shader_lib $tools/bin/shader_lib
+# The compilers for the mods that are programs of their own, for each CPU, and
+# the kernel file of the libraries of Dart and Flutter, which `mcsm mods build`
+# reads.
+cp ${imp_arm:h}/universal/gen_snapshot_arm64 $tools/bin/gen_snapshot_arm64
+cp ${imp_x64:h}/universal/gen_snapshot_x64 $tools/bin/gen_snapshot_x64
+cp ${imp_arm:h}/flutter_patched_sdk/platform_strong.dill $tools/bin/
 
 # The files that the tools and the player read at run time, at their paths in
 # the repository, and bundle.json, which marks the release.
@@ -84,13 +90,20 @@ res=$work/Resources
 mkdir -p $res
 cd $repo
 for m in mods/*/metadata.yml; do
-  rsync -a --exclude packages ${m:h}/ $res/${m:h}/
+  rsync -a --exclude packages --exclude program ${m:h}/ $res/${m:h}/
 done
 rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
   packages/*/THIRD_PARTY_NOTICES.md packages/mcsm_lua/LICENSE-lua $res/
 cat > $res/bundle.json <<EOF
 {"version": "$version", "commit": "$commit", "engine": "$engine", "target": "$target"}
 EOF
+# The mods of Lectern that are programs of their own, with their libraries for
+# each CPU.
+for m in mods/*/program/lib/main.dart; do
+  d=${m%/program/lib/main.dart}
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $d --to=$res/$d --library=$res/programs \
+    --compiler=$tools/bin/gen_snapshot_arm64 --compiler=$tools/bin/gen_snapshot_x64
+done
 
 # The app with its tools and resources, signed again as a whole.
 stage=$work/dmg

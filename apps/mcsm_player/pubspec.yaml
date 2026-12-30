@@ -36,6 +36,8 @@ dependencies:
     path: ../../mods/combat/packages/mcsm_combat_mod
   mcsm_combat_mod_screens:
     path: ../../mods/combat/packages/mcsm_combat_mod_screens
+  lectern_mod:
+    path: ../../packages/lectern_mod
   mcsm_hdr_mod:
     path: ../../mods/hdr/packages/mcsm_hdr_mod
   mcsm_ui_mod:
@@ -46,6 +48,11 @@ dependencies:
     path: ../../mods/vibrant/packages/mcsm_vibrant_mod
   mcsm_vibrant_mod_screens:
     path: ../../mods/vibrant/packages/mcsm_vibrant_mod_screens
+  prismarine_programs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_programs
+      ref: 65a588bf8d8d0da8851a715908326085d14ea83a
   prismarine_pad:
     git:
       url: https://github.com/nk2IsHere/prismarine.git

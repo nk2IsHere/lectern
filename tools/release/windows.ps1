@@ -61,6 +61,11 @@ $tools = Join-Path $folder 'tools'
 Copy-Item -Recurse (Join-Path $work 'mcsm\bundle') $tools
 Copy-Item $env:PRISMARINE_IMPELLERC (Join-Path $tools 'bin\impellerc.exe')
 Copy-Item -Recurse (Join-Path (Split-Path $env:PRISMARINE_IMPELLERC) 'shader_lib') (Join-Path $tools 'bin\shader_lib')
+# The compiler for the mods that are programs of their own and the kernel file
+# of the libraries of Dart and Flutter, which `mcsm mods build` reads.
+$engineOut = Split-Path $env:PRISMARINE_IMPELLERC
+Copy-Item (Join-Path $engineOut 'gen_snapshot.exe') (Join-Path $tools 'bin\gen_snapshot.exe')
+Copy-Item (Join-Path $engineOut 'flutter_patched_sdk\platform_strong.dill') (Join-Path $tools 'bin')
 
 # The files that the tools and the player read at run time, at their paths in
 # the repository, and bundle.json, which marks the release, in data\.
@@ -68,7 +73,7 @@ $res = Join-Path $folder 'data'
 Set-Location $repo
 foreach ($m in Get-ChildItem 'mods\*\metadata.yml') {
   $rel = 'mods\' + $m.Directory.Name
-  robocopy $rel (Join-Path $res $rel) /E /XD packages /NFL /NDL /NJH /NJS /NP | Out-Null
+  robocopy $rel (Join-Path $res $rel) /E /XD packages program /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "windows.ps1: copying $rel failed" }
 }
 $sources = @('packages\mcsm_convert\lib\effects', 'packages\mcsm_look_scene\shaders')
@@ -84,6 +89,14 @@ foreach ($f in $files) {
 }
 $info = '{"version": "' + $version + '", "commit": "' + $commit + '", "engine": "' + $engine + '", "target": "windows-' + $cpu + '"}'
 [IO.File]::WriteAllText((Join-Path $res 'bundle.json'), "$info`n")
+# The mods of Lectern that are programs of their own, with their libraries for
+# this CPU.
+foreach ($m in Get-ChildItem 'mods\*\program\lib\main.dart') {
+  $rel = 'mods\' + $m.Directory.Parent.Parent.Name
+  $to = Join-Path $res $rel
+  $programs = Join-Path $res 'programs'
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $rel "--to=$to" "--library=$programs"; Must "mods build $rel"
+}
 $global:LASTEXITCODE = 0
 
 # The zip holds the folder itself, so that it unpacks into one folder. The tar

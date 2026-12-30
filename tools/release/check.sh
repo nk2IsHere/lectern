@@ -162,6 +162,18 @@ shaders_compile() {
 }
 check "the bundled mcsm compiles a shader bundle" 'shaders_compile'
 
+# The mods of Lectern that are programs of their own, each with its library, and
+# the build of one by the bundled tool, which needs only a Dart SDK.
+programs_held() {
+  local m d
+  for m in "$repo"/mods/*/program/lib/main.dart; do
+    d=${m%/program/lib/main.dart}
+    [[ -s $(dirname "$info")/mods/$(basename "$d")/program.dill ]] || { echo "info: $(basename "$d") has no program.dill"; return 1; }
+  done
+  compgen -G "$(dirname "$info")/programs/*" >/dev/null || { echo "info: no library in programs/"; return 1; }
+}
+check "the resources hold the mods' programs" 'programs_held'
+
 if ((player)); then
   log=$work/player.log
   # A new process group on Linux holds the AppImage's runtime and the player.

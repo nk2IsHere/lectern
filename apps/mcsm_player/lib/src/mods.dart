@@ -13,15 +13,16 @@ import 'package:mcsm_vibrant_mod_screens/mcsm_vibrant_mod_screens.dart';
 /// Registers the game extensions of the build-time mods in this isolate.
 /// With [screens] it also registers their screens with the UI layer, their
 /// settings and their output pass, which the UI isolate needs, and keeps
-/// error widgets out of the screens of the player's mods.
-void registerBuildMods({bool screens = false}) {
+/// error widgets out of the screens of the player's mods. Without [hdr] the
+/// HDR mod runs as a program of its own.
+void registerBuildMods({bool screens = false, bool hdr = true}) {
   registerUiMod();
   registerCombatMod();
   registerVibrantMod();
   if (screens) {
     registerUiModScreens();
     registerCombatModScreens();
-    registerHdrMod();
+    if (hdr) registerHdrMod();
     registerVibrantScreens();
     ModScreenErrors.install();
   }

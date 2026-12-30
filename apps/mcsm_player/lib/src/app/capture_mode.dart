@@ -100,11 +100,7 @@ Future<void> runCapture(
       s.view.showFrame(s.renderer!.doneFrame);
       final path = '${out.path}/frame_${t.toStringAsFixed(2)}.png';
       if (shot != null && FrameOutputs.active) {
-        await writeCapturedRange(
-          shot,
-          path,
-          peak: FrameOutputs.output!.peak,
-        );
+        await writeCapturedRange(shot, path, peak: FrameOutputs.output!.peak);
       }
       final image = await frames.compose(shot, screen());
       final png = await image.toByteData(format: ui.ImageByteFormat.png);

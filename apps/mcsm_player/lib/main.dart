@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show LookStates;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart'
+    show FrameOutputs, LookStates;
 import 'package:mcsm_paths/mcsm_paths.dart'
     show
         DeclarationError,
@@ -21,6 +22,7 @@ import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/launch/launcher_settings.dart';
 import 'src/app/mods/mods_mark.dart';
+import 'src/app/mods/programs/mod_programs.dart';
 import 'src/app/mods/scripts/player_scripts.dart';
 import 'src/app/platform/frame_delivery.dart';
 import 'src/app/platform/frame_rate_limit.dart';
@@ -59,7 +61,13 @@ final RandomAccessFile? _logFile = () {
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
-  registerBuildMods(screens: true);
+  // MCSM_HDR_BUILT_IN=1 takes the HDR mod that is compiled into Lectern, for a
+  // comparison with the one of mods/hdr.
+  FrameOutputs.offscreen = _opt(argv, 'capture') != null;
+  final hdr =
+      Platform.environment['MCSM_HDR_BUILT_IN'] != '1' &&
+      await ModPrograms.start('hdr', log: log);
+  registerBuildMods(screens: true, hdr: !hdr);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
   UiSettingsExtensions.register(FrameRateLimitSetting());
   UiSettingsExtensions.register(FrameDeliverySetting());
