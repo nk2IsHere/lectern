@@ -37,6 +37,10 @@ final class Arrow {
 
   /// The harm of the player's arrow and the way of an enemy that it hits.
   double harm = 0, push = 0;
+
+  /// The height to which it throws an enemy, or 0 for one that stays on the
+  /// ground.
+  double hop = 0;
 }
 
 /// The arrows of a fight.
@@ -88,7 +92,7 @@ final class Arrows {
       ..flies = a.harms = true
       ..from = from
       ..by = null
-      ..harm = a.push = 0;
+      ..harm = a.push = a.hop = 0;
     _show(a);
     return a;
   }
@@ -219,7 +223,7 @@ final class Arrows {
     f.tells.sound(f.values.arrows.hits, by == null ? 1 : 0.6);
     if (by != null && flat > 0) {
       final dx = a.vx / flat, dz = a.vz / flat;
-      return by.lands(o, dx, dz, push: a.push, harm: a.harm);
+      return by.lands(o, dx, dz, push: a.push, harm: a.harm, hop: a.hop);
     }
     final stops = o.hit(
       flat > 0 ? a.vx / flat : 0,

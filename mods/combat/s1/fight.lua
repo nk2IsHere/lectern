@@ -63,18 +63,22 @@ return function(game)
   -- Makes what the place gives to Jesse beside the sword, such as a shield, and what a blast shows. The mod's code holds
   -- and moves it. A thing takes the light of the sword. Those of the last fight can still be there, thus each fight has names of its own.
   local make = guard(function(player)
-    local names, meshes = FreeCombat.Things()
+    local names, meshes, textures = FreeCombat.Things()
     local sword = game.sword(player)
     local light = sword and sword.mProps[kLight]
     fights = fights + 1
     for i, name in ipairs(names) do
       local own = "freeCombat_" .. fights .. name .. i
-      local isLight = name == "light"
+      -- A thing without a mesh is a light.
+      local isLight = meshes[i] == ""
       if (isLight or ResourceExists(meshes[i])) and not AgentExists(own) then
         local prop = isLight and "light.prop" or "module_renderable.prop"
         local thing = AgentCreate(own, prop, nil, nil, AgentGetScene(player), false, true)
         if not isLight then
           AgentSetProperty(thing, "D3D Mesh", meshes[i])
+          if textures[i] ~= "" then
+            ShaderOverrideAllTextures(thing, textures[i] .. ".d3dtx")
+          end
         end
         if light then
           AgentSetProperty(thing, kLight, light)

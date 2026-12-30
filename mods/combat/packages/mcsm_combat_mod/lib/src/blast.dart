@@ -13,6 +13,7 @@ import 'dice.dart';
 import 'fight.dart';
 import 'float_key.dart';
 import 'gait.dart' show rootOf, wrapAngle;
+import 'lamp.dart';
 import 'shown.dart';
 import 'values.dart';
 
@@ -87,22 +88,6 @@ final class BlastValues {
   final int past;
 }
 
-/// The keys of a light in each season.
-final _lights = [
-  for (final p in const ['Light', 'EnvLight -'])
-    (
-      on: symbolOfLua(p == 'Light' ? 'Light Turned On' : 'EnvLight - Enabled'),
-      colour: symbolOfLua('$p Color'),
-      strength: symbolOfLua('$p Intensity'),
-      reach: symbolOfLua(
-        p == 'Light' ? 'Light Max Distance' : 'EnvLight - Radius',
-      ),
-    ),
-];
-final _whole = symbolOfLua('Light Min Distance');
-final _baked = symbolOfLua('Dynamic on LightMap');
-final _lamp = symbolOfLua('Light Look Lamp');
-final _groups = symbolOfLua('Light Groups');
 final _size = symbolOfLua('Render Global Scale');
 final _colourOf = symbolOfLua('Render Diffuse Color');
 final _tint = symbolOfLua('Emitter - Global Tint');
@@ -113,8 +98,9 @@ final _livesLeast = symbolOfLua('Emitter - PP Lifespan Min');
 
 /// The light of one blast.
 final class _Light {
-  _Light(this.agent);
-  final GameAgent agent;
+  _Light(this.lamp);
+  final Lamp lamp;
+  GameAgent get agent => lamp.agent;
 
   /// The seconds since its blast, or -1.
   double since = -1;
@@ -180,8 +166,7 @@ final class Blasts {
   bool take(GameSession s, String name, GameAgent a) {
     switch (name) {
       case 'light':
-        _shines.add(_Light(a));
-        _joinGroups(s, a);
+        _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
       case 'earth' || 'shard':
         _pieces.add(_Piece(a, isShard: name == 'shard'));
         lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
@@ -191,34 +176,6 @@ final class Blasts {
     }
     return true;
   }
-
-  // alloc-cold: once per light and fight
-  /// Lets the light [a] reach all that the lights of the scene reach. A group of
-  /// the first season has its own lights.
-  void _joinGroups(GameSession s, GameAgent a) {
-    final all = <String, Object?>{};
-    var type = '';
-    for (final o in fight.player.scene.agents) {
-      final name = o.nameLower;
-      if (!name.contains('light_') || _above.any(name.contains)) continue;
-      final v = s.propsOf(o).get(_groups);
-      if (v?.value case final List groups) {
-        type = v!.type;
-        for (final g in groups) {
-          all['$g'] = g;
-        }
-      }
-    }
-    if (type.isEmpty) return;
-    s.runtime.agentTransientSet(a.name, entry: a.data)
-      ..setLocal(_groups, type, [...all.values])
-      ..setLocal(_baked, 'bool', true)
-      ..setLocal(_lamp, 'bool', true)
-      ..setLocal(_lights.first.on, 'bool', false);
-  }
-
-  /// The parts of the names of lights that light the sky or a page.
-  static const _above = ['sky', 'moon', 'star', 'cloud', 'logo', 'ui_', 'lens'];
 
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
@@ -432,23 +389,15 @@ final class Blasts {
 
   /// Gives the light [l] its strength and its colour.
   void _shine(GameSession s, _Light l, BlastValues k) {
-    final a = l.agent, t = l.since;
-    if (!a.alive) return;
-    // alloc: the frames in which a blast shines
-    final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-    final own = s.propsOf(a).has(_lights.last.strength)
-        ? _lights.last
-        : _lights.first;
-    final on = t <= k.flash + k.glow;
-    p.setLocal(own.on, 'bool', on);
-    if (!on) return setFloat(s, a, own.strength, 0);
-    final white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
-    final c = white ? k.white : k.fire;
-    // alloc: the frames in which a blast shines
-    p.setLocal(own.colour, 'Color', [c[0], c[1], c[2], 1.0]);
-    setFloat(s, a, own.strength, white ? k.bright : k.warm * left * left);
-    setFloat(s, a, own.reach, k.reach);
-    if (identical(own, _lights.first)) setFloat(s, a, _whole, k.whole);
+    final t = l.since, white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
+    final fades = t > k.flash + k.glow ? 0.0 : k.warm * left * left;
+    l.lamp.shine(
+      s,
+      white ? k.white : k.fire,
+      white ? k.bright : fades,
+      k.reach,
+      whole: k.whole,
+    );
   }
 
   /// The seconds in which the smoke has the colour of the fire, those until it
@@ -593,7 +542,10 @@ final class Blasts {
   void snapRead(SnapReader r) {
     _dice.snapRead(r);
     r
-      ..listInto(_shines, () => _Light(r.ref<GameAgent>())..since = r.f64())
+      ..listInto(
+        _shines,
+        () => _Light(Lamp(r.ref<GameAgent>()))..since = r.f64(),
+      )
       ..listInto(_pieces, () {
         final p = _Piece(r.ref<GameAgent>(), isShard: r.boolean());
         final d = r.doubles();
