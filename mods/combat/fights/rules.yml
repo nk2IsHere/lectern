@@ -225,6 +225,7 @@ bow:
 # `mesh` has none.
 blocks:
   mesh: obj_blockCobblestoneA201.d3dmesh
+  icon: ui_icon_cobblestone
   count: 8
   most: 12
   every: 0.2

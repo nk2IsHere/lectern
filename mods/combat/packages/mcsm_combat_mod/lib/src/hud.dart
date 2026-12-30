@@ -33,6 +33,7 @@ const fightScreenName = 'fight';
 /// | `dust` | `right` and `up` as above, the place where the foot lands after a dodge, and its `age` |
 /// | `friend1` to `friend3` | the way to a friend in need: `right` and `up` as above, the place over the head in the frame, or `way`, the angle to one outside of the frame, clockwise from ahead in radians, and `shown`, 0 to 1 |
 /// | `mark` | `seen`, whether the enemy that the player shall hit is in the frame, `right` and `up` as above, the place over it, `way`, the angle to it, clockwise from ahead in radians, and `age`, the seconds since it has the mark |
+/// | `blocks` | `left`, the blocks that the player has, and `icon`, the texture of one. It is there where the player can build |
 /// | `block` | the place of the next block while the key that builds is held: `edges`, a bit for each of the 12 edges that one sees, and `r0` to `r7` and `u0` to `u7`, the corners as `right` and `up` above. The corner i has the higher x, y and z with its bits 1, 2 and 4 |
 /// | `hint` | `name`, the action that a hint is about, `text`, its words where the place has some of its own, its `age` and the seconds that are `left` of it |
 /// | `warn1` and `warn2` | `way`, the angle of an attack from outside the frame, clockwise from ahead in radians, and `age`, the seconds since it began |
@@ -310,7 +311,15 @@ final class FightHud {
 
   /// Notes the outline of the place of the next block.
   void _block(Fight f) {
-    final b = f.blocks, g = b.space;
+    final b = f.blocks, g = b.space, icon = b.values.icon;
+    if (b.isOn && g != null) {
+      if (model.get(fightScreenName, 'blocks', 'icon') != icon) {
+        model.set(fightScreenName, 'blocks', 'icon', icon);
+      }
+      _number('blocks', 'left', b.left + 0.0);
+    } else if (model.get(fightScreenName, 'blocks', 'icon') != null) {
+      model.removeItem(fightScreenName, 'blocks');
+    }
     if (b.aims && g != null && _outline(f, g, b)) return;
     if (model.get(fightScreenName, 'block', 'edges') == null) return;
     model.removeItem(fightScreenName, 'block');

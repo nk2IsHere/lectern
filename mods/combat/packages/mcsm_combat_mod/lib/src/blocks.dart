@@ -20,6 +20,7 @@ final _size = symbolOfLua('Render Global Scale');
 final class BlockValues {
   BlockValues(ValueMap v)
     : mesh = v.text('mesh'),
+      icon = v.text('icon'),
       count = v.number('count', 0).toInt(),
       most = v.number('most', 12).toInt(),
       every = v.number('every', 0.2),
@@ -34,8 +35,9 @@ final class BlockValues {
     v.check();
   }
 
-  /// The mesh of a block, a cube of one unit around its middle.
-  final String mesh;
+  /// The mesh of a block, a cube of one unit around its middle, and its picture
+  /// in an inventory.
+  final String mesh, icon;
 
   /// The blocks at the start of a fight and the most that the player has.
   final int count, most;
