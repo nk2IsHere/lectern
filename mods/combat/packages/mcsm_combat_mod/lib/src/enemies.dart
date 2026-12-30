@@ -280,7 +280,7 @@ final class Enemies {
 
   /// A leap of [o] missed, and it stumbles where it landed.
   void _dazes(Foe o, Leap l) {
-    final to = o.gait.trunk;
+    final to = o.faces;
     fight.openings.open(o, l.values.dazed, libm.sin(to), libm.cos(to), 0.15);
   }
 
@@ -340,7 +340,7 @@ final class Enemies {
   /// The enemy [o] lets an arrow fly from its bow.
   void shoots(Foe o) {
     final f = fight, k = f.values.arrows, arrows = f.hands.arrows;
-    final to = o.gait.trunk;
+    final to = o.faces;
     final ax = o.x + libm.sin(to) * 0.5, az = o.z + libm.cos(to) * 0.5;
     final ay = o.y + 1.35, dx = f.x - ax, dz = f.z - az;
     final flat = math.max(0.1, rootOf(dx * dx + dz * dz));

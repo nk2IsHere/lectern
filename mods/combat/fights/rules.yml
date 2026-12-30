@@ -385,6 +385,42 @@ enemies:
         - {clip: skM1_minecraftGM_jog, at: 4.9, stride: 2.958, cycle: 0.6, middle: 0.12, arms: ""}
         - {clip: skM1_minecraftGM_walkBackwards, back: true, at: 0.8, stride: 0.953, cycle: 1.2, middle: 0.42, arms: ""}
         - {clip: skM1_minecraftGM_walk, back: true, turned: true, at: 2.4, stride: 1.31, cycle: 0.8, middle: 0.7, arms: ""}
+  # It is low and quick, circles in short runs and leaps at the place where Jesse is as it takes off. No clip moves it: the
+  # `crawl` has its steps, in which each foot stays on the ground, its crouch and how it lies on its back.
+  CombatSpider_Enabled:
+    manner: press
+    struck: [{any: [Combat/imp_fight_heavy_hit_blunt_07], volume: 0.9}]
+    from: 3.2
+    to: 4.8
+    begin: 5
+    near: 0.45
+    body: 0.5
+    height: 0.8
+    room: 1.3
+    alone: true
+    gap: 2.2
+    again: 1.8
+    goes_on: 1.6
+    harm: 1
+    hint: small
+    leap: {height: 1.0, from: 3, to: 5, crouch: 0.55, lane: 0.9, waits: 4, ahead: 0, dazed: 1.1, back: 1.6}
+    prowl:
+      speed: 0.75       # the share of its speed with which it circles
+      slant: 42         # it comes near at this angle to the straight way
+      arc: 80           # it goes to and fro up to this angle to each side of Jesse's look
+      runs: [0.5, 1.3]
+      stops: [0.15, 0.5]
+    crawl:
+      clip: skM0_idle_spiderStandA
+      stride: 0.44      # the way that a foot goes on at once, in steps between these two times
+      quick: 0.085
+      slow: 0.16
+      lift: 0.13
+      narrow: 0.85
+      turns: 45         # it turns this far from its look to the way that it goes
+      crouch: 0.24      # so far down and back before a leap
+      back: 0.2
+    steps: {walk: 4.6, start: 0.07, stop: 0.05}
 
 # The hints of the keys at the top left. A place lists the `fights` that show them, by the dialogs that the game runs as Jesse
 # loses one. The screen has the texts, with the keys that the player set. `guard` and `bow` need the things.

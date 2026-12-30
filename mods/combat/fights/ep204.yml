@@ -1,0 +1,4 @@
+# The fights of Season Two, Episode 4.
+- scene: adv_underneathXaraTown
+  camera: cam_mob_combat
+  holds: [shield, bow]

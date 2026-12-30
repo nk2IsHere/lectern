@@ -2,10 +2,12 @@
 import 'archer.dart' show ArcherValues;
 import 'armour.dart' show ArmourValues;
 import 'bomb.dart' show BombValues;
+import 'crawler.dart' show CrawlValues;
 import 'hat.dart' show HatValues;
 import 'impact.dart' show SoundPick;
 import 'leap.dart' show LeapValues;
 import 'pretend.dart' show PretendValues;
+import 'prowl.dart' show ProwlValues;
 import 'sweep.dart' show SweepValues;
 import 'values.dart';
 
@@ -315,6 +317,8 @@ final class FoeValues {
       lunge = v.number('lunge', 1),
       waits = v.number('waits', 0),
       leap = LeapValues(v.part('leap')),
+      crawl = CrawlValues(v.part('crawl')),
+      prowl = ProwlValues(v.part('prowl')),
       hat = HatValues(v.part('hat')),
       size = v.number('size', 1),
       eager = v.number('eager', 0),
@@ -377,6 +381,10 @@ final class FoeValues {
   /// The leap of one that has it in place of a blow, and the thing on its head.
   final LeapValues leap;
   final HatValues hat;
+
+  /// The body of one that crawls on many legs, and its way around the player.
+  final CrawlValues crawl;
+  final ProwlValues prowl;
 
   /// Whether its attack comes from afar.
   bool get isFar => manner == Manner.shoot || !leap.isEmpty;

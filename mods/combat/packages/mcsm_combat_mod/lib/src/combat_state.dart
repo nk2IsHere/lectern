@@ -372,7 +372,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 1;
     });
     // Adds an enemy to the fight or takes it out. True for an enemy whose
-    // steps are the mod's.
+    // steps are the mod's, and true again if its poses are too.
     fn('Foe', (L) {
       final a = ctx.toAgent(L.arg(1)), f = fight;
       var joined = false;
@@ -393,8 +393,11 @@ final class CombatState extends GameExtensionState implements FightTells {
           if (joined) _idles.look();
         }
       }
-      L.push(joined);
-      return 1;
+      final own = a == null ? null : f?.enemies.of(a);
+      L
+        ..push(joined)
+        ..push(joined && own != null && own.body.isOwn);
+      return 2;
     });
     // The meshes of the armour of a kind, those of the enemy that it hides and
     // its texture. Nothing for a kind without one.

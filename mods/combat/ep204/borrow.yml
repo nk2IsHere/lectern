@@ -1,0 +1,25 @@
+# The clips of other episodes with which Jesse walks and runs in the fights of this one, and Jesse's shield.
+- from: ep203
+  files:
+    - animations/skM1_jesse201/skM1_minecraftGM_jog.glb
+    - animations/skM1_jesse201/skM1_minecraftGM_jog.json
+    - animations/skM1_jesse201/skM1_jesse_runHoldSword.glb
+    - animations/skM1_jesse201/skM1_jesse_runHoldSword.json
+  reason: The steps of a fight at the walking and the sprinting speed of Minecraft.
+- from: ep203
+  files:
+    - meshes/obj_shieldRadar.glb
+    - textures/obj_shieldRadar.ktx2
+  reason: The shield of a fight.
+- from: ep205
+  files:
+    - animations/skM1_jesse201/skM1_jesseHoldSwordReady_jogBack.glb
+    - animations/skM1_jesse201/skM1_jesseHoldSwordReady_jogBack.json
+  reason: The steps backwards.
+- from: ep205
+  files:
+    - animations/skM1_jesse201/skM1_mineCraftGMHoldSword_dodgeLeft.glb
+    - animations/skM1_jesse201/skM1_mineCraftGMHoldSword_dodgeLeft.json
+    - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.glb
+    - animations/skM1_jesse201/skM1_minecraftGMRun_dodgeLeftToRunLeft.json
+  reason: The dodge to the left and ahead.

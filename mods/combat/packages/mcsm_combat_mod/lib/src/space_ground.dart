@@ -174,6 +174,13 @@ final class SpaceGround implements Ground {
   }
 
   @override
+  double under(double x, double y, double z) {
+    final h = blocks.grid.groundAt(x, y + 1.1, z, half: 0.04, down: 2.2);
+    // A wall that goes on, or nothing at all.
+    return h.isFinite ? h : y;
+  }
+
+  @override
   double flight(
     double ax,
     double ay,

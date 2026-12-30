@@ -19,10 +19,14 @@ local joins = guard(function(agent, on)
     agent.freeCombat = nil
     props[kStops] = agent.freeCombatStops
   end
-  if not FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true, agent.freeCombatKind or "") then
+  local joined, poses =
+    FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true, agent.freeCombatKind or "")
+  if not joined then
     return
   end
   agent.freeCombat, agent.freeCombatStops = true, props[kStops]
+  -- The mod's code has the poses of such an enemy in its attacks and hits, and no chore of the game plays them.
+  agent.freeCombatPoses = poses
   -- The steps have clips of their own, and the mod says which hit stops an attack.
   props["Walk Animator - Enabled"] = false
   props[kStops] = false
@@ -62,6 +66,10 @@ _G.CombatCharacter_Attack = function(agent, ...)
 end
 FreeCombat.OnAttack(guard(function(agent)
   local weapon = agent.currentWeapon
+  if agent.freeCombatPoses then
+    FreeCombat.Attacks(agent, nil)
+    return
+  end
   if weapon then
     weapon:KillAnim()
     -- An attack with a dialog waits for it.

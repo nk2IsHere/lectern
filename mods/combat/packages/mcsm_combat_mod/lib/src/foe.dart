@@ -12,16 +12,18 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'archer.dart';
 import 'armour.dart';
 import 'bodies.dart';
-import 'body.dart';
 import 'bomb.dart' show Fuse;
+import 'crawler.dart';
 import 'feet.dart';
 import 'foe_arm.dart';
+import 'foe_body.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'hat.dart';
 import 'leap.dart';
 import 'names.dart';
 import 'pretend.dart';
+import 'prowl.dart';
 import 'push.dart';
 import 'shooter.dart';
 import 'target.dart';
@@ -31,9 +33,7 @@ final _health = symbolOfLua('Health - Current');
 
 /// An enemy.
 final class Foe implements Solid {
-  Foe(this.agent, this.values, {this.canStop = true, this.added = false})
-    : gait = Gait(values.steps) {
-    body = BodyLayers(gait, stances: [?leap?.low]);
+  Foe(this.agent, this.values, {this.canStop = true, this.added = false}) {
     _adopt(first: true);
   }
 
@@ -43,8 +43,12 @@ final class Foe implements Solid {
   /// Whether a hit can stop its attacks at all, and whether it came beside those
   /// of the story.
   final bool canStop, added;
-  final Gait gait;
-  late final BodyLayers body;
+
+  /// The body that shows its steps, and the way in which it looks and strikes.
+  late final FoeBody body = values.crawl.isEmpty
+      ? WalkingBody(this)
+      : CrawlingBody(this);
+  double get faces => body.faces;
 
   final feet = Feet();
   @override
@@ -161,8 +165,10 @@ final class Foe implements Solid {
   /// arm reaches the player. The fight tells the game's scripts.
   bool begins = false, reaches = false;
 
-  /// The seconds for which it is open after a parry.
+  /// The seconds for which it is open after a parry, and whether that threw it
+  /// back.
   double opened = 0;
+  bool isThrown = false;
 
   /// The fuse of one that is a bomb.
   late final Fuse? fuse = values.manner == Manner.blast
@@ -178,6 +184,9 @@ final class Foe implements Solid {
   /// The leaps of one that has no blow, and the thing on its head.
   late final leap = values.leap.isEmpty ? null : Leap(values.leap);
   late final hat = values.hat.isEmpty ? null : Hat(values.hat);
+
+  /// The way around the player of one that prowls.
+  late final prowl = values.prowl.isEmpty ? null : Prowl(this);
 
   /// Whether it gets turns to attack.
   bool get attacks => values.manner != Manner.blast;
@@ -211,7 +220,7 @@ final class Foe implements Solid {
   // alloc-cold: once per fight
   void begin(GameSession s, FoeView view) {
     _dress(s);
-    gait.stand(_yaw);
+    body.stand(_yaw);
     pause = view.dice.between(0, 0.5);
     pretence.begin(view.dice);
     _ring = view.dice.between(values.from, values.to);
@@ -224,12 +233,10 @@ final class Foe implements Solid {
 
   // alloc-cold: once per fight
   /// Puts the clips of its steps on it.
-  void _dress(GameSession s) =>
-      body.start(s.runtime.engine, agent.name, agent.scene.name, s.animations);
+  void _dress(GameSession s) => body.start(s);
 
   // alloc-cold: once per restore
-  void restored(GameSession s) =>
-      body.restored(s.runtime.engine, agent.name, s.animations);
+  void restored(GameSession s) => body.restored(s);
 
   // alloc-cold: once per fight
   void end() {
@@ -260,7 +267,7 @@ final class Foe implements Solid {
       died = health <= 0;
       dying = died && !agent.hidden ? 0 : -1;
       turn = begins = reaches = false;
-      if (body.isOn) body.stop(0.1);
+      if (body.isOn && !(body.isOwn && dying >= 0)) body.stop(0.1);
       fuse?.stop();
     } else if (lives && !body.isOn) {
       // The end of the scene before can hide one in the first frame.
@@ -357,6 +364,7 @@ final class Foe implements Solid {
     turn = begins = false;
     pretence.stop();
     opened = stagger = seconds;
+    isThrown = false;
     pause = 0.2;
     push.start(dx, dz, way, 0.35, 0);
   }
@@ -454,6 +462,7 @@ final class Foe implements Solid {
       think = 0;
     }
     push.start(dx, dz, stopped ? way : way * k.pushOn, 0.4, k.hop);
+    body.struck(dx, dz, stopped ? 1 : 0.5);
     return stopped;
   }
 
@@ -497,7 +506,7 @@ final class Foe implements Solid {
     if (turn) turnTime += dt;
     if (ready) waited += dt;
     _wx = _wz = 0;
-    _climbs = false;
+    climbs = false;
     // It looks at the player in every state, so its steps go to all sides.
     var look = libm.atan2(dx, dz);
     fuse?.update(dt, away, quiet: v.quiet);
@@ -513,7 +522,7 @@ final class Foe implements Solid {
         case Manner.blast:
           final burns = fuse!.burns, slow = burns ? values.bomb.creeps : 1.0;
           final near = v.quiet && !burns ? values.bomb.stops : 1.0;
-          if (away > near) _follow(v, values.steps.walk * slow);
+          if (away > near) follow(v, values.steps.walk * slow);
       }
       _keepApart(v);
     }
@@ -592,13 +601,14 @@ final class Foe implements Solid {
       } else if (away <= k.begin && v.isOpen(this)) {
         asks(v);
       } else {
-        _follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1.0));
+        follow(v, k.steps.walk * _pace * (away > 5 ? 1.25 : 1.0));
         if (turnTime > 6) _loseTurn(0.5, v);
       }
       return;
     }
+    if (prowl case final p?) return p.update(dt, v);
     if (away > k.to + 2 + (row + 0.0) * k.apart) {
-      _follow(v, k.steps.walk * _pace);
+      follow(v, k.steps.walk * _pace);
       return;
     }
     k.rows ? _stand(dt, v) : _flank(dt, v);
@@ -688,14 +698,14 @@ final class Foe implements Solid {
   static double _way(double x, double z) => rootOf(x * x + z * z);
 
   /// Goes the way of the ground to the player.
-  void _follow(FoeView v, double speed) {
+  void follow(FoeView v, double speed) {
     v.ground.way(x, y, z, v.at);
-    _climbs = v.at[2] > 0;
+    climbs = v.at[2] > 0;
     toward(v.at[0], v.at[1], speed);
   }
 
   /// Whether a block to jump on is ahead.
-  bool _climbs = false;
+  bool climbs = false;
 
   /// Wants to go along [dx], [dz] in this frame.
   void toward(double dx, double dz, double speed) {
@@ -745,8 +755,7 @@ final class Foe implements Solid {
     // It turns with some weight.
     final turned = wrapAngle(look - _yaw);
     _yaw = wrapAngle(_yaw + clampDouble(turned, -_turns * dt, _turns * dt));
-    gait.update(dt, vx, vz, _yaw, _yaw, wants: _way(_wx, _wz));
-    body.apply();
+    body.update(dt, _yaw, _way(_wx, _wz), v);
   }
 
   void _move(double dt, FoeView v) {
@@ -763,7 +772,7 @@ final class Foe implements Solid {
     if (!feet.free) {
       // The edge of the ground turns the way around the player.
       if (!(shooter?.moves ?? false)) side = -side;
-      if (_climbs && !push.on) feet.jump(1.15);
+      if (climbs && !push.on) feet.jump(1.15);
     }
     // The way out of the room of others takes no speed along.
     final most = math.max(_steps, _way(vx, vz));
@@ -803,12 +812,13 @@ final class Foe implements Solid {
 
   /// Gives the agent its place, with the hop of a push.
   void write() {
+    body.pose();
     final h = body.yaw / 2;
     agent
       ..placeWorld(
-        x,
-        feet.shown + push.height,
-        z,
+        x + body.offX,
+        feet.shown + push.height + body.offY,
+        z + body.offZ,
         0,
         libm.sin(h),
         0,
@@ -823,10 +833,15 @@ final class Foe implements Solid {
     dying += dt;
     if (dying > 1.6 || !agent.alive || agent.hidden) {
       dying = -1;
+      if (body.isOn) body.stop(0);
       return;
     }
     vx = vz = 0;
     _move(dt, v);
+    if (body.isOwn) {
+      body.update(dt, _yaw, 0, v);
+      return write();
+    }
     var low = 0.0;
     if (_arm.lift(s) case final up when up >= 0 && !_blown) {
       final over = up + push.height;
@@ -860,6 +875,7 @@ final class Foe implements Solid {
       ..doubles([aside, _pace, _off, _offAside, opened, _windRate, handGap])
       ..doubles([stopX, stopZ, stopLeft])
       ..boolean(_swept)
+      ..boolean(isThrown)
       ..boolean(_blown)
       ..doubles([..._wrote, _blownFrom])
       ..boolean(alive)
@@ -880,7 +896,7 @@ final class Foe implements Solid {
     archer?.snapWrite(w);
     leap?.snapWrite(w);
     hat?.snapWrite(w);
-    gait.snapWrite(w);
+    prowl?.snapWrite(w);
     body.snapWrite(w);
     shape.snapWrite(w);
   }
@@ -927,6 +943,7 @@ final class Foe implements Solid {
     stopZ = stops[1];
     stopLeft = stops[2];
     _swept = r.boolean();
+    isThrown = r.boolean();
     _blown = r.boolean();
     final to = r.doubles();
     _wrote.setRange(0, 7, to);
@@ -949,7 +966,7 @@ final class Foe implements Solid {
     archer?.snapRead(r);
     leap?.snapRead(r);
     hat?.snapRead(r);
-    gait.snapRead(r);
+    prowl?.snapRead(r);
     body.snapRead(r);
     shape.snapRead(r);
   }
