@@ -3,15 +3,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Chore;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
@@ -49,7 +46,7 @@ final class Attack {
   final _touched = <Foe>[];
 
   /// The chore of the last swing and the agent with the blade.
-  Controller? _chore;
+  Chore? _chore;
   Agent? _weapon;
 
   /// The way of the last swing in the world, and whether it goes where the
@@ -90,7 +87,7 @@ final class Attack {
 
   /// Whether a swing plays.
   bool get plays => switch (_chore) {
-    final c? => c.active && !c.finished,
+    final c? => c.isActive && !c.isFinished,
     null => false,
   };
 
@@ -108,15 +105,15 @@ final class Attack {
   Foe? get busyWith => plays && _chore!.time < _clip.to + 0.1 ? aimed : null;
 
   /// Goes on by [dt] seconds. The view looks along [aim].
-  void update(GameSession s, double dt, double aim) {
+  void update(double dt, double aim) {
     final f = fight;
     sinceHit = math.min(99, sinceHit + dt);
     if (plays) {
       _reach();
       if (f.impact.held > 0) {
-        _chore!.timeScale = 0;
+        _chore!.speed = 0;
       } else {
-        if (_chore!.timeScale == 0) _chore!.timeScale = _rate;
+        if (_chore!.speed == 0) _chore!.speed = _rate;
         _pace();
       }
     }
@@ -125,7 +122,7 @@ final class Attack {
       (_clip.to - _clip.from) / _clip.rate,
     );
     final may = !f.isMoved;
-    if (sword.update(dt, tired: f.stamina.tired, may: may)) _begin(s, aim);
+    if (sword.update(dt, tired: f.stamina.tired, may: may)) _begin(aim);
     final playing = plays;
     final back = !playing || _chore!.time > _clip.to;
     // The swing keeps its way while the look or the pull of the camera turns.
@@ -139,12 +136,12 @@ final class Attack {
     if (help == 0 && back) _aside = false;
     _step(f.impact.held > 0 ? 0 : dt);
     playing
-        ? fight.body.swing(_clip, _chore!.time, _chore!.ownContribution)
+        ? fight.body.swing(_clip, _chore!.time, _chore!.weight)
         : fight.body.swing(null, 0, 0);
   }
 
   // alloc-cold: once per swing
-  void _begin(GameSession s, double aim) {
+  void _begin(double aim) {
     final f = fight, clip = _clip, k = values;
     const whole = SwingKind.whole;
     switch (sword.kind) {
@@ -180,11 +177,11 @@ final class Attack {
     _helpTo = _turnTo(aim);
     sword.kind == whole && !_run ? sweep.begin(aim + _helpTo) : sweep.stop();
     _chore?.fadeOut(0.08);
-    _weapon = swordOf(s);
-    final c = _chore = s.playChore(
+    _weapon = weapon;
+    final c = _chore = f.game.play(
       clip.chore,
       priority: 9800,
-      remap: {
+      roles: {
         'default': f.player.name,
         'defaultCamera': f.view.name,
         // A pull of the lens in the swing is for a camera that stands.
@@ -195,18 +192,18 @@ final class Attack {
     if (c == null) return;
     final weak = sword.kind == SwingKind.weak;
     c
-      ..timeScale = _rate
-      ..ownSoundVolume = f.values.impact.swing * (weak ? k.weak.volume : 1);
-    if (weak) c.ownContribution = k.weak.part;
+      ..speed = _rate
+      ..volume = f.values.impact.swing * (weak ? k.weak.volume : 1);
+    if (weak) c.weight = k.weak.part;
     if (clip.begin > 0) {
-      final part = c.ownContribution;
+      final part = c.weight;
       c
         ..time = clip.begin
-        ..ownContribution = 0
+        ..weight = 0
         ..fadeTo(part, clip.full);
     }
     f
-      ..playOnUpper(s, c)
+      ..playOnUpper(c)
       ..impact.swings(
         weak ? k.weak.volume : 1,
         wide: sweep.head < 1 && !f.feet.inAir,
@@ -227,22 +224,20 @@ final class Attack {
   }
 
   /// The blade met an enemy, and its swish ends.
-  void meets(GameSession s) {
+  void meets() {
     final c = _chore, k = fight.values.impact;
-    if (c != null) c.ownSoundVolume = math.min(c.ownSoundVolume, k.met);
+    if (c != null) c.volume = math.min(c.volume, k.met);
   }
 
   // alloc-cold: once per swing
   /// The sword in the player's hand.
-  Agent? swordOf(GameSession s) {
-    final names = s
-        .propsOf(fight.player.live)
-        .get(fight.values.names.weapons)
-        ?.value;
+  Agent? get weapon {
+    final f = fight, names = f.values.names.weapons;
+    if (names == null) return null;
     // The game has a list of weapons or the name of one.
-    return switch (names) {
-      final String n when n.isNotEmpty => s.named(n),
-      [final n, ...] => s.named('$n'),
+    return switch (f.player.value(names)) {
+      final String n when n.isNotEmpty => f.game.agent(n),
+      [final n, ...] => f.game.agent('$n'),
       _ => null,
     };
   }
@@ -253,7 +248,7 @@ final class Attack {
     if (c.time <= _clip.to) return;
     final left = sword.cooldown - sword.since;
     if (left > 0.02) {
-      c.timeScale = clampDouble((c.length - c.time) / left, 0.4, 2.5);
+      c.speed = clampDouble((c.length - c.time) / left, 0.4, 2.5);
     }
   }
 
@@ -361,10 +356,10 @@ final class Attack {
   /// in which it got to them.
   void _reach() {
     final w = _weapon, f = fight, clip = _clip;
-    if (w == null || !w.alive) return;
+    if (w == null || !(w..read()).exists) return;
     // alloc: a constant, which has its box once
     final a = _at..fillRange(0, 7, 0);
-    w.liveInto(a, 0);
+    w.worldInto(a);
     final x = a[3], y = a[4], z = a[5], q = a[6];
     // The blade lies along the z of the sword.
     final dx = 2 * (x * z + q * y), dy = 2 * (y * z - q * x);
@@ -492,7 +487,7 @@ final class Attack {
   }
 
   void snapRead(SnapReader r) {
-    _chore = r.ref<Controller?>();
+    _chore = r.ref<Chore?>();
     _weapon = r.ref<Agent?>();
     final foes = fight.foes, at = r.int_();
     aimed = at < 0 ? null : foes[at];

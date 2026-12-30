@@ -176,7 +176,7 @@ final class Blasts {
         _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
       case 'earth' || 'shard' || 'chip':
         _pieces.add(_Piece(a, name));
-        lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
+        lightAs(s, fight.attack.weapon ?? fight.player, a);
         show(s, a, false);
       default:
         return false;

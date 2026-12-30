@@ -3,8 +3,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent, Game, SceneCut;
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:lectern_mod/game.dart'
+    show Agent, BodyPart, Chore, Game, SceneCut;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -38,7 +38,6 @@ import 'names.dart';
 import 'options.dart';
 import 'others.dart';
 import 'parry.dart';
-import 'part_chores.dart';
 import 'push.dart';
 import 'space_ground.dart';
 import 'stage.dart';
@@ -323,9 +322,6 @@ final class Fight implements Solid {
   /// The seconds since a half of a heart came back.
   double _healing = 0;
 
-  /// The chores that play on a part of a body alone.
-  final parts = PartChores();
-
   /// The blocks that the player builds with.
   late final Blocks blocks;
 
@@ -374,7 +370,7 @@ final class Fight implements Solid {
       for (final b in beside) b.values.agent,
       for (final f in friends.all) f.values.agent,
     ];
-    stage.begin(s, view, own);
+    stage.begin(game, view, own);
     others.begin(s, own);
     veils.begin(player, values.space.thin);
     effects.begin(s, player);
@@ -384,15 +380,15 @@ final class Fight implements Solid {
     }
     friends.begin(s);
     if (friends.inNeed > 0) hints.asks('friends', did);
-    _factor = _number(s, _names.speed, 1);
+    _factor = _number(s, _names.speed.key, 1);
     // A fight begins with all hearts, as the time between two of them is long.
     final had = _number(s, _health, 0);
     most = hearts = math.max(values.hurt.hearts, had);
     // The game's row of hearts answers each write, also while it comes.
     if (hearts != had) s.propsOf(player.live).set(_health, hearts);
-    _give(s, _names.most, values.stamina.most);
-    _give(s, _names.stamina, stamina.left);
-    _give(s, _names.tired, false);
+    _give(s, _names.most.key, values.stamina.most);
+    _give(s, _names.stamina.key, stamina.left);
+    _give(s, _names.tired.key, false);
     camera.begin(s, look);
   }
 
@@ -476,7 +472,7 @@ final class Fight implements Solid {
     friends.end(s);
     controls.travel.release(s);
     veils.end(s);
-    stage.end(s, view);
+    stage.end(view);
     others.end(s);
     effects.end(s, player);
     camera.end(s);
@@ -503,7 +499,7 @@ final class Fight implements Solid {
     openings.update(dt);
     enemies.look(s);
     others.update(s, dt);
-    if (stage.update(s, dt) && values.place.goal.runs.isNotEmpty) {
+    if (stage.update(game, dt) && values.place.goal.runs.isNotEmpty) {
       tells.cleared();
     }
     _heal(s, dt);
@@ -513,7 +509,7 @@ final class Fight implements Solid {
     impact.update(dt);
     hints.update(dt, did);
     hands.update(s, dt);
-    attack.update(s, dt, a);
+    attack.update(dt, a);
     blocks.update(dt);
     eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
@@ -596,7 +592,6 @@ final class Fight implements Solid {
     }
     friends.restored(s);
     hands.restored(s);
-    parts.again(s);
     effects.find(player);
   }
 
@@ -669,12 +664,11 @@ final class Fight implements Solid {
 
   // alloc-cold: once per swing and per hit
   /// Lets the chore of [c] reach the upper body of the player alone.
-  void playOnUpper(GameSession s, Controller c) => parts.play(s, c, player);
+  void playOnUpper(Chore c) => c.onPart(player, BodyPart.upper);
 
   // alloc-cold: once per attack and per hit
   /// The same for the enemy [f], whose legs go on.
-  void playOnUpperOf(GameSession s, Controller c, Foe f) =>
-      parts.play(s, c, f.agent);
+  void playOnUpperOf(Chore c, Foe f) => c.onPart(f.agent, BodyPart.upper);
 
   /// A sprint ends after its hit, and a held key does not begin another at once.
   void endSprint() {
@@ -708,8 +702,8 @@ final class Fight implements Solid {
     slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);
     if (slump.share < 0.001) slump.share = 0;
     // alloc: a changed value only
-    if (k.left != had) _give(s, _names.stamina, k.left);
-    if (k.tired != was) _give(s, _names.tired, k.tired);
+    if (k.left != had) _give(s, _names.stamina.key, k.left);
+    if (k.tired != was) _give(s, _names.tired.key, k.tired);
   }
 
   /// Whether an enemy is within [reach], or true for 0.
@@ -761,7 +755,7 @@ final class Fight implements Solid {
     final k = values.steps, c = controls;
     _sprint(dt);
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
-    final can = s.propsOf(player.live).get(_names.moves)?.value != false;
+    final can = s.propsOf(player.live).get(_names.moves.key)?.value != false;
     var top = 0.0;
     if (can && !isMoved) {
       // The way against the trunk decides the speed, as it decides the steps.
@@ -769,7 +763,7 @@ final class Fight implements Solid {
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
       if (sprinting && feet.inAir) top *= values.jump.sprint;
       top *= hands.steps;
-      final snow = _number(s, _names.speed, _factor) / _factor;
+      final snow = _number(s, _names.speed.key, _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
@@ -843,7 +837,6 @@ final class Fight implements Solid {
       b.snapWrite(w);
     }
     friends.snapWrite(w);
-    parts.snapWrite(w);
     push.snapWrite(w);
     stamina.snapWrite(w);
     attack.snapWrite(w);
@@ -913,7 +906,6 @@ final class Fight implements Solid {
       b.snapRead(r);
     }
     friends.snapRead(r);
-    parts.snapRead(r);
     push.snapRead(r);
     stamina.snapRead(r);
     attack.snapRead(r);

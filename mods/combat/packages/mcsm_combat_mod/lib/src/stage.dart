@@ -1,18 +1,15 @@
 // The scene of a fight while it runs. The clock of the game waits until enough
 // enemies are dead.
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Chore, Game, Property;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
 import 'place.dart';
 
-final _blur = symbolOfLua('Depth Of Field Enabled');
+const _blur = Property('Depth Of Field Enabled');
 
 /// A property of the camera's agent, 1 while a free fight runs. The look of the
 /// scene can ask for it.
-final _free = symbolOfLua('Free Combat');
+const _free = Property('Free Combat');
 
 /// The scene of a fight in the place of [values].
 final class Stage {
@@ -27,7 +24,7 @@ final class Stage {
   final bool sharp;
 
   /// The chore of the place, and the one that is the clock of the game.
-  Controller? _chore, _clock;
+  Chore? _chore, _clock;
 
   /// The enemies that died so far.
   int dead = 0;
@@ -66,66 +63,55 @@ final class Stage {
   // alloc-cold: once per fight
   /// Shows the scene for the camera [view], without the agents [own] of the
   /// fight in the chore of the place.
-  void begin(GameSession s, Agent view, List<String> own) {
+  void begin(Game game, Agent view, List<String> own) {
     final k = values.stage;
     if (k.chore.isNotEmpty) {
       const nobody = '__skip';
       _chore =
-          s.playChore(
+          game.play(
               k.chore,
               priority: 9800,
-              remap: {for (final n in own) n: nobody},
+              roles: {for (final n in own) n: nobody},
             )
-            ?..timeScale = 0
+            ?..speed = 0
             ..time = k.at;
     }
-    final set = s.runtime.agentTransientSet(view.name, entry: view.data)
-      ..setLocal(_free, 'float', 1.0);
-    if (sharp) set.setLocal(_blur, 'bool', false);
+    view.setNumber(_free, 1);
+    if (sharp) view.setFlag(_blur, false);
   }
 
   /// Goes on by [dt] seconds. The clock of the game stands shortly before its
   /// end until the goal is reached. True in the frame in which the next scene
   /// may begin.
-  bool update(GameSession s, double dt) {
+  bool update(Game game, double dt) {
     if (goal <= 0) return false;
     if (inNeed == 0) _freed += dt;
     if (_over < 0 && _isReached) _over = 0;
     final was = _over;
     if (_over >= 0) _over += dt;
     final k = values.goal.holds;
-    if (k.isNotEmpty) _time(s, k);
+    if (k.isNotEmpty) _time(game, k);
     return was <= _rest && _over > _rest;
   }
 
-  void _time(GameSession s, String chore) {
-    final c = _clock ??= _find(s, chore);
+  void _time(Game game, String chore) {
+    final c = _clock ??= game.playing(chore);
     if (c == null) return;
     if (_over > _rest) {
       if (c.time < c.length) c.time = c.length;
-      c.timeScale = 1;
+      c.speed = 1;
     } else if (c.time > c.length - 0.2) {
-      c.timeScale = 0;
+      c.speed = 0;
     }
-  }
-
-  // alloc-cold: some frames of a fight
-  Controller? _find(GameSession s, String chore) {
-    for (final i in s.runtime.engine.playing) {
-      final name = s.choreOf[i.controller]?.toLowerCase() ?? '';
-      if (name.startsWith(chore) && !i.controller.finished) return i.controller;
-    }
-    return null;
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s, Agent view) {
-    _chore?.kill();
-    _clock?.timeScale = 1;
+  void end(Agent view) {
+    _chore?.end();
+    _clock?.speed = 1;
     _chore = _clock = null;
-    final own = s.runtime.agentTransientSet(view.name, entry: view.data)
-      ..remove(_free);
-    if (sharp) own.remove(_blur);
+    view.clear(_free);
+    if (sharp) view.clear(_blur);
   }
 
   void snapWrite(SnapWriter w) => w
@@ -138,8 +124,8 @@ final class Stage {
     ..int_(inNeed);
 
   void snapRead(SnapReader r) {
-    _chore = r.ref<Controller?>();
-    _clock = r.ref<Controller?>();
+    _chore = r.ref<Chore?>();
+    _clock = r.ref<Chore?>();
     dead = r.uint();
     _over = r.f64();
     _empty = r.f64();

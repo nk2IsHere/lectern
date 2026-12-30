@@ -2,7 +2,6 @@
 // push of the camera.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'attack.dart' show FoeHit;
@@ -118,7 +117,7 @@ final class Impact {
 
   /// The game counted [hit], which was the [last] one of the enemy or not.
   // alloc-cold: once per hit
-  void hit(GameSession s, FoeHit hit, {required bool last}) {
+  void hit(FoeHit hit, {required bool last}) {
     final k = values, f = fight, hard = last || hit.critical;
     if (hit.arrow) {
       _play(hit.foe.values.struck, k.weak, 0);
@@ -133,12 +132,12 @@ final class Impact {
     }
     if (hit.weak) held = _way = 0;
     if (!last) hit.foe.held = held;
-    f.attack.meets(s);
+    f.attack.meets();
     if (++_count > _most) return;
     final part = hit.weak ? k.weak : 1.0, at = _busy;
     _busy += k.apart;
     _play(k.hit, part, at);
-    final sword = f.attack.swordOf(s)?.name.toLowerCase() ?? '';
+    final sword = f.attack.weapon?.name.toLowerCase() ?? '';
     for (final MapEntry(:key, :value) in k.blade.entries) {
       if (!sword.contains(key)) continue;
       _play(value, part, at);

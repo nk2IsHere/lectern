@@ -57,6 +57,10 @@ final class Walker extends Game {
       )?..volume = 0;
       return [_chore, _chore?.length];
     },
+    'Loops': (v) {
+      _chore!.loops(true);
+      return const [];
+    },
     'OnUpper': (v) {
       _chore!.onPart(v.agent(0)!, BodyPart.upper);
       return const [];

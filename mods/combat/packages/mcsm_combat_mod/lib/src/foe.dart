@@ -3,8 +3,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:lectern_mod/game.dart' show Agent, Chore;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -158,7 +157,7 @@ final class Foe implements Solid {
 
   /// The seconds in the attack that plays, or -1.
   double striking = -1;
-  Controller? _attack;
+  Chore? _attack;
 
   /// Whether the blow of the attack that plays got to the player, and whether it
   /// did harm.
@@ -202,7 +201,7 @@ final class Foe implements Solid {
   late final pretence = Pretence(values.pretend);
 
   /// The chore of a hit that plays, and the seconds until it fades.
-  Controller? _flinch;
+  Chore? _flinch;
   double _flinches = 0;
 
   /// The side to which it goes around the player, and the seconds until it
@@ -269,7 +268,8 @@ final class Foe implements Solid {
       final num n => n.toDouble(),
       _ => 0,
     };
-    final lives = p.get(names.on)?.value == true && health > 0 && !agent.hidden;
+    final lives =
+        p.get(names.on.key)?.value == true && health > 0 && !agent.hidden;
     if (alive && !lives) {
       died = health <= 0;
       dying = died && !agent.hidden ? 0 : -1;
@@ -410,7 +410,7 @@ final class Foe implements Solid {
   }
 
   /// The game's script began the attack, which [c] plays.
-  void attackBegan(Controller? c, FoeView view) {
+  void attackBegan(Chore? c, FoeView view) {
     striking = 0;
     _asked = _reached = _landed = _swept = false;
     handGap = 0;
@@ -421,7 +421,7 @@ final class Foe implements Solid {
         : view.windup > 0
         ? math.min(k.rate, k.strike / view.windup)
         : k.rate;
-    _attack = c?..timeScale = _windRate;
+    _attack = c?..speed = _windRate;
   }
 
   /// The blow did harm to the player.
@@ -433,7 +433,7 @@ final class Foe implements Solid {
   }
 
   /// A chore [c] of a hit plays for [seconds].
-  void flinch(Controller c, double seconds) {
+  void flinch(Chore c, double seconds) {
     _flinch?.fadeOut(0.05);
     _flinch = c;
     _flinches = seconds;
@@ -493,7 +493,7 @@ final class Foe implements Solid {
     opened = math.max(0.0, opened - dt);
     if (held > 0) {
       held -= dt;
-      _flinch?.timeScale = held > 0 ? 0 : 1;
+      _flinch?.speed = held > 0 ? 0 : 1;
       if (held > 0) return;
       held = 0;
     }
@@ -550,7 +550,7 @@ final class Foe implements Solid {
   double _strike(double dt, double look, FoeView v) {
     final k = values;
     striking += dt * (striking < k.strike ? _windRate : k.rate);
-    if (striking >= k.strike) _attack?.timeScale = k.rate;
+    if (striking >= k.strike) _attack?.speed = k.rate;
     if (leap case final l?) {
       reaches = l.strikes(this, v, landed: _landed) && !_reached;
       if (reaches) _reached = true;
@@ -567,7 +567,7 @@ final class Foe implements Solid {
       if (!_reached && !_swept) _swept = _arm.reaches(v);
       if (_swept && !_reached && _touches(v)) reaches = _reached = true;
     }
-    if (striking >= k.length || (_attack?.finished ?? false)) {
+    if (striking >= k.length || (_attack?.isFinished ?? false)) {
       _attack?.fadeOut(0.12);
       _attack = null;
       striking = -1;
@@ -937,8 +937,8 @@ final class Foe implements Solid {
     _landed = r.boolean();
     _flies = r.boolean();
     _asked = r.boolean();
-    _attack = r.ref<Controller?>();
-    _flinch = r.ref<Controller?>();
+    _attack = r.ref<Chore?>();
+    _flinch = r.ref<Chore?>();
     feet.snapRead(r);
     push.snapRead(r);
     _arm.snapRead(r);
@@ -956,5 +956,5 @@ final class Foe implements Solid {
   }
 
   /// The attack that plays, for the parts of its chore after a restore.
-  Controller? get attack => _attack;
+  Chore? get attack => _attack;
 }

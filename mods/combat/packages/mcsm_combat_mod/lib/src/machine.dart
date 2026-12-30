@@ -253,7 +253,7 @@ final class Machine extends Show {
           _to(MachinePhase.builds);
           friend
             ..acts(0, ends: k.time + 0.1)
-            ..friends.say(s, friend, 'machine', now: true);
+            ..friends.say(friend, 'machine', now: true);
         } else if (time > 5) {
           // Somebody is in the way.
           _to(MachinePhase.off);
@@ -284,7 +284,7 @@ final class Machine extends Show {
         }
         _shoots(s);
         _volley++;
-        if (_volley == 2) friend.friends.say(s, friend, 'works', now: true);
+        if (_volley == 2) friend.friends.say(friend, 'works', now: true);
         if (_volley == k.volleys) friend.play(FriendAct.thanks);
       case MachinePhase.stays:
         final dies = 1 - time / k.stays, down = time / 0.3;

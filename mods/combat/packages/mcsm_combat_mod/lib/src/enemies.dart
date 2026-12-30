@@ -115,6 +115,7 @@ final class Enemies {
     final f = fight, v = f.values.foes[kind], place = f.values.place;
     if (v == null) return false;
     all.removeWhere((o) => identical(o.agent, a));
+    a.keepPlace(true);
     f.others.joined(s, a);
     final own = f.starts && !added ? place.at[a.name.toLowerCase()] : null;
     if (own case [final px, final pz]) {
@@ -150,12 +151,18 @@ final class Enemies {
   }
 
   // alloc-cold: once per enemy and fight
-  void _forget() => all.removeWhere((o) => !o.alive && o.dying < 0);
+  void _forget() => all.removeWhere((o) {
+    final goes = !o.alive && o.dying < 0;
+    if (goes) o.agent.keepPlace(false);
+    return goes;
+  });
 
   // alloc-cold: once per fight
   void end() {
     for (final o in all) {
-      o.end();
+      o
+        ..end()
+        ..agent.keepPlace(false);
     }
     all.clear();
   }
@@ -173,14 +180,6 @@ final class Enemies {
       if (identical(all[i].agent, a)) return all[i];
     }
     return null;
-  }
-
-  /// Whether the agent [name] is an enemy of the fight.
-  bool has(String name) {
-    for (var i = 0; i < all.length; i++) {
-      if (all[i].agent.name == name) return true;
-    }
-    return false;
   }
 
   /// Whether an agent fights as an enemy, as a kept function.
@@ -414,7 +413,7 @@ final class Enemies {
       final a = s.named(kind.substring(Waves.own.length));
       k = a == null
           ? null
-          : s.propsOf(a.live).get(fight.values.names.kind)?.value;
+          : s.propsOf(a.live).get(fight.values.names.kind.key)?.value;
     }
     return (fight.values.foes[k]?.drops ?? 0) > 0;
   }

@@ -1,7 +1,7 @@
 // What an enemy does while another one attacks. A crowd that only waits looks
 // harmless, thus each of them does something every few seconds.
 
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:lectern_mod/game.dart' show Chore;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -82,7 +82,7 @@ final class Pretence {
   double _way = 1, _turns = 2, _sway = 0, _goal = 0;
 
   /// The chore of a feint.
-  Controller? _chore;
+  Chore? _chore;
 
   /// Whether the fight has still to play its chore or its voice.
   bool begins = false;
@@ -118,7 +118,7 @@ final class Pretence {
 
   // alloc-cold: once per feint
   /// The chore [c] of the feint plays.
-  void plays(Controller? c) => _chore = c?..timeScale = values.rate;
+  void plays(Chore? c) => _chore = c?..speed = values.rate;
 
   // alloc-cold: once per act
   /// Ends the act at once, for its turn or after a hit.
@@ -182,6 +182,6 @@ final class Pretence {
     _turns = d[5];
     _sway = d[6];
     _goal = d[7];
-    _chore = r.ref<Controller?>();
+    _chore = r.ref<Chore?>();
   }
 }

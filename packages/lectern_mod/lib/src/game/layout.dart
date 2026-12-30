@@ -153,6 +153,7 @@ enum GameOrder {
   end,
   letGo,
   onPart,
+  loops,
   sound,
   loudness,
   screen,

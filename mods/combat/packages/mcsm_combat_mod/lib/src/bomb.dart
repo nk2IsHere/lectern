@@ -2,7 +2,7 @@
 // the player's nearness lights its fuse, and its blast hits everybody.
 import 'dart:math' as math;
 
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:lectern_mod/game.dart' show Chore;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -84,7 +84,7 @@ final class Fuse {
 
   /// Whether it is over. Such a bomb is gone.
   bool isOver = false;
-  Controller? _flash;
+  Chore? _flash;
 
   /// The part of the blast's harm that gets to the player.
   double part = 0;
@@ -105,7 +105,7 @@ final class Fuse {
 
   // alloc-cold: once per fuse
   /// The chore [c] of the light plays.
-  void plays(Controller? c) => _flash = c?..looping = true;
+  void plays(Chore? c) => _flash = c?..loops(true);
 
   // alloc-cold: once per fuse
   void stop() {
@@ -125,7 +125,7 @@ final class Fuse {
     }
     since += dt;
     if (!_byHit && away > values.stops) return stop();
-    _flash?.timeScale = 1 + 3 * _late;
+    _flash?.speed = 1 + 3 * _late;
     if (since < values.time) return;
     stop();
     bursts = isOver = true;
@@ -156,7 +156,7 @@ final class Fuse {
     _byHit = r.boolean();
     lit = r.boolean();
     isOver = r.boolean();
-    _flash = r.ref<Controller?>();
+    _flash = r.ref<Chore?>();
   }
 }
 

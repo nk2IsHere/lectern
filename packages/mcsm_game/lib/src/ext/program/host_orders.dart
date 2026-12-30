@@ -160,6 +160,7 @@ final class HostOrders {
         kept.keep(rows.agents[i[at]].name, i[at + 1] != 0);
       case GameOrder.fadeTo ||
           GameOrder.fadeOut ||
+          GameOrder.loops ||
           GameOrder.end ||
           GameOrder.letGo:
         _endOf(which, i[at], i[at + 1], f[at + 2], f[at + 3]);
@@ -213,6 +214,8 @@ final class HostOrders {
         c.fadeOut(a);
       case GameOrder.end:
         c.kill();
+      case GameOrder.loops:
+        c.looping = a != 0;
       default:
         letGo(session, c, a);
     }

@@ -232,7 +232,7 @@ final class Vault extends Show {
     friend
       ..acts(0, from: values.begin, ends: values.ends)
       ..turns(look)
-      ..friends.say(s, friend, 'leaps', now: true);
+      ..friends.say(friend, 'leaps', now: true);
     fight.impact.says(values.jump, 1);
   }
 

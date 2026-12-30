@@ -46,7 +46,6 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
           canStop: v[2] != false,
           added: v[3] == true,
         );
-        if (joined) m.idles.look();
       }
     }
     final own = a == null ? null : f?.enemies.of(a);
@@ -109,7 +108,7 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
         f.blocks.take(name, a) ||
         f.friends.shows.take(s, name, a);
     if (taken) return const [];
-    a.lightLike(f.attack.swordOf(s) ?? f.player);
+    a.lightLike(f.attack.weapon ?? f.player);
     f.hands.take(s, name, a);
     return const [];
   },
@@ -143,24 +142,24 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
   'Attacks': (v) {
     final f = m.fight?.enemies.of(v.agent(0));
     if (f == null) return const [];
-    final c = m.controllerOf(v.chore(1));
+    final c = v.chore(1);
     f.attackBegan(c, m.fight!.eyes);
-    if (c != null) m.fight!.playOnUpperOf(m.session, c, f);
+    if (c != null) m.fight!.playOnUpperOf(c, f);
     return const [];
   },
   // The clip of a hit plays by a controller for some seconds, on the upper body
   // alone with the last argument.
   'Flinch': (v) {
     final fight = m.fight, f = fight?.enemies.of(v.agent(0));
-    final c = m.controllerOf(v.chore(1));
+    final c = v.chore(1);
     if (fight == null || f == null || c == null) return const [];
-    c.ownSoundVolume = fight.values.impact.hurt;
+    c.volume = fight.values.impact.hurt;
     final stop = fight.values.sword.stop;
     f.flinch(c, math.max(stop, math.min(0.8, fight.openings.left(f))));
     if (v[2] == true) {
-      fight.playOnUpperOf(m.session, c, f);
+      fight.playOnUpperOf(c, f);
     } else if (f.values.flat) {
-      fight.parts.play(m.session, c, f.agent, legs: true);
+      c.onPart(f.agent, BodyPart.upperAndLegs);
     }
     return const [];
   },
@@ -202,8 +201,8 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
   'Struck': (v) => [m.fight?.struck(v.agent(0)) ?? true],
   // Lets a chore that plays reach the player's upper body alone.
   'Upper': (v) {
-    final c = m.controllerOf(v.chore(0));
-    if (c != null) m.fight?.playOnUpper(m.session, c);
+    final c = v.chore(0);
+    if (c != null) m.fight?.playOnUpper(c);
     return const [];
   },
   // The functions of the scripts that the mod starts.

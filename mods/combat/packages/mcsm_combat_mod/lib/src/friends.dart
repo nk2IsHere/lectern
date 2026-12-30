@@ -130,12 +130,10 @@ final class Friends {
   // alloc-cold: once per line
   /// Reads the next line ahead, its chore and the movements of its mouth. One comes
   /// in a step, thus all are there before the first call for help.
-  void _reads(GameSession s) {
+  void _reads() {
     final (f, id) = _lines[_read++];
-    s.slice.chore(_choreOf(id));
-    final a = f.agent, line = s.slice.lineById(id);
-    if (a == null || line == null) return;
-    s.runtime.engine.clipFor(a.name, '${line.clip}.anm');
+    final g = fight.game, clip = g.lineClip(id);
+    g.readAhead(_choreOf(id), agent: f.agent, clip: clip ?? '');
   }
 
   static String _choreOf(int id) => 'say_$id.chore';
@@ -143,7 +141,7 @@ final class Friends {
   /// Goes on by [dt] seconds, after the enemies.
   void update(GameSession s, double dt) {
     if (all.isEmpty) return;
-    if (!isRead) _reads(s);
+    if (!isRead) _reads();
     _quiet += dt;
     _time += dt;
     // An enemy that the player hits turns to the player.
@@ -156,8 +154,8 @@ final class Friends {
       _next = 0.6;
       _draw();
     }
-    if (_quiet >= values.quiet) _warn(s);
-    _push(s);
+    if (_quiet >= values.quiet) _warn();
+    _push();
     fight.stage.inNeed = _begins ? inNeed : -1;
     if (_begins && !fight.did.contains('friends')) _seen();
     for (var i = 0; i < all.length; i++) {
@@ -178,7 +176,7 @@ final class Friends {
   bool _pushed = false;
 
   /// Lets the crowd come for a last push when all of them are free.
-  void _push(GameSession s) {
+  void _push() {
     final goal = fight.values.place.goal;
     if (_pushed || !_begins || goal.push.isEmpty) return;
     if (fight.stage.inNeed != 0 || fight.stage.freedFor < 3) return;
@@ -186,13 +184,13 @@ final class Friends {
     fight.enemies.rushes(goal.push);
     shows.pushes();
     for (var i = 0; i < all.length; i++) {
-      say(s, all[i], 'push', now: true);
+      say(all[i], 'push', now: true);
     }
   }
 
   /// Lets the nearest friend call out as an enemy whom the player does not see is
   /// about to strike.
-  void _warn(GameSession s) {
+  void _warn() {
     final foes = fight.foes;
     for (var i = 0; i < foes.length; i++) {
       final o = foes[i], left = o.landsIn;
@@ -207,7 +205,7 @@ final class Friends {
         best = d;
         who = f;
       }
-      if (who != null) say(s, who, 'warns');
+      if (who != null) say(who, 'warns');
       return;
     }
   }
@@ -262,15 +260,15 @@ final class Friends {
   /// [who] says one of its lines for [what], unless somebody spoke shortly before.
   /// A line for the moment comes [now], a second after the last one. No line comes
   /// twice in a fight.
-  void say(GameSession s, Friend who, String what, {bool now = false}) {
+  void say(Friend who, String what, {bool now = false}) {
     final a = who.agent;
     if (a == null || _quiet < (now ? 1 : values.quiet)) return;
     for (final id in who.values.lines[what] ?? const <int>[]) {
       if (!_said.add(id)) continue;
-      final c = s.playChore(
+      final c = fight.game.play(
         _choreOf(id),
         priority: 9000,
-        remap: {'speaker': a.name},
+        roles: {'speaker': a.name},
       );
       if (c == null) continue;
       _quiet = -c.length;

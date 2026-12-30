@@ -30,10 +30,10 @@ final class Puff {
   void bursts(GameSession s, double x, double y, double z) {
     if (!agent.alive) return;
     agent.placeWorld(x, y, z, 0, 0, 0, 1);
-    s.playChore(
+    s.game.play(
       k.chore,
       priority: 0,
-      remap: {k.prop.split('.').first: agent.name},
+      roles: {k.prop.split('.').first: agent.name},
     );
   }
 }

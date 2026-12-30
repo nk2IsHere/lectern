@@ -74,7 +74,7 @@ void main() {
       GameAgent? held() => f.player.scene.agents
           .where((a) => a.name.contains('held'))
           .firstOrNull;
-      final blade = f.attack.swordOf(g)!;
+      final blade = within(g, () => f.attack.weapon)!;
       expect((h.slot, isShown(g, blade)), (Hands.building, false));
       expect(isShown(g, g.handle(held()!)), isTrue);
       expect(f.blocks.aims, isTrue, reason: 'the outline without a button');

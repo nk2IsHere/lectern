@@ -281,12 +281,12 @@ final class Friend extends Target implements Solid {
         if (_ringed && ring.isEmpty) {
           _to(FriendState.thanks);
           play(FriendAct.thanks);
-          friends.say(s, this, 'thanks', now: true);
+          friends.say(this, 'thanks', now: true);
         } else if (_ringed && _calls <= 0 && !isBusy && _left > 0.8) {
           _calls = _dice.between(9, 14);
           // The player is on the way or there already.
           if (_long(fight.x - x, fight.z - z) < _heard) return;
-          friends.say(s, this, 'call');
+          friends.say(this, 'call');
           play(FriendAct.calls);
         }
       case FriendState.thanks:
@@ -296,7 +296,7 @@ final class Friend extends Target implements Solid {
       case FriendState.fights:
         if (_cheers) {
           _cheers = false;
-          friends.say(s, this, 'fights');
+          friends.say(this, 'fights');
         }
         if (since < k.heals) return;
         since = 0;

@@ -254,7 +254,7 @@ final class Charge extends Show {
         _to(ChargePhase.tosses);
         friend
           ..acts(1, from: k.begin)
-          ..friends.say(s, friend, 'throws', now: true);
+          ..friends.say(friend, 'throws', now: true);
       case ChargePhase.tosses:
         _carry(s, 1);
         if (time < k.leaves - k.begin) return;
@@ -364,7 +364,7 @@ final class Charge extends Show {
       close: close,
       breaks: k.breaks,
     );
-    friend.friends.say(s, friend, 'blast', now: true);
+    friend.friends.say(friend, 'blast', now: true);
     end(s);
     wait = times.every;
   }

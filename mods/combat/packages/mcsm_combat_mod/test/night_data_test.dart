@@ -12,6 +12,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
 import 'enemies.dart';
 
 /// The first fights of the game, in the wilderness of Ep101, played by a hand
@@ -126,7 +127,7 @@ void main() {
     expect(first.foes.single.agent.name, 'Zombie01');
     expect(first.foes.single.z, closeTo(2.3, 0.1));
     // The name of the only weapon is a text in this episode.
-    expect(first.attack.swordOf(g)?.name, 'obj_swordWooden');
+    expect(within(g, () => first.attack.weapon)?.name, 'obj_swordWooden');
     until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
     expect(fightOf(g), isNull);
     until(g, () => fightOf(g) != null, 8, 'the fight goes on');

@@ -3,7 +3,7 @@
 // last of them.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent, Game;
+import 'package:lectern_mod/game.dart' show Agent, Game, Property;
 import 'package:mcsm_chore/mcsm_chore.dart' show SliceAgent;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -28,6 +28,11 @@ extension BridgeSession on GameSession {
     final a? => handle(a),
     null => null,
   };
+}
+
+extension BridgeProperty on Property? {
+  /// The key of the property in the game, 0 for none.
+  int get key => this == null ? 0 : symbolOfLua(this!.name);
 }
 
 extension BridgeGame on Game {

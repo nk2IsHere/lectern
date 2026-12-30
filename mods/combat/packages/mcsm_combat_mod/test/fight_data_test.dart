@@ -9,6 +9,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
 import 'enemies.dart';
 import 'street.dart';
 import 'values.dart';
@@ -333,7 +334,7 @@ void main() {
     double angle() {
       expect(j.nodeFrameInto(symbolOfLua('elbow_R'), elbow, 0), isTrue);
       expect(j.nodeFrameInto(symbolOfLua('wrist_R'), wrist, 0), isTrue);
-      fightOf(g)!.attack.swordOf(g)!.liveInto(w, 0);
+      within(g, () => fightOf(g)!.attack.weapon)!.liveInto(w, 0);
       final x = w[3], y = w[4], z = w[5], q = w[6];
       final ax = wrist[0] - elbow[0], ay = wrist[1] - elbow[1];
       final az = wrist[2] - elbow[2];

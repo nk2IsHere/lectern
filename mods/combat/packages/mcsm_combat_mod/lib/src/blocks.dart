@@ -133,8 +133,7 @@ final class Blocks {
   }
 
   /// The thing whose light a block has that is no part of the scene.
-  Agent get _likeInHand =>
-      fight.attack.swordOf(fight.game.session) ?? fight.player;
+  Agent get _likeInHand => fight.attack.weapon ?? fight.player;
 
   /// The middle of the mesh, which can stand on its origin.
   List<double> _middle = const [0, 0, 0];

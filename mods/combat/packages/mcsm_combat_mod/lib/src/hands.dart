@@ -150,7 +150,7 @@ final class Hands {
     if (_isAway != (slot != sword)) {
       _isAway = !_isAway;
       // A chore of the game can show it in each frame.
-      if (fight.attack.swordOf(s) case final w?) {
+      if (fight.attack.weapon case final w?) {
         shown.vanish(s, w, on: _isAway);
       }
     }
@@ -361,7 +361,7 @@ final class Hands {
       cross.carry(f.values.blocks, _chest, puts: _puts, under: _under);
     } else if (crosses > 0) {
       // alloc: in a parry with the sword only
-      if (f.attack.swordOf(s) case final w?) cross.hold(w..read(), _chest);
+      if (f.attack.weapon case final w?) cross.hold(w..read(), _chest);
     }
     if (_holds > 0) {
       final t = raised;

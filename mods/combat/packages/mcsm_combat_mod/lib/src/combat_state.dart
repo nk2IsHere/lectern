@@ -2,8 +2,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent, Chore, ScriptCallback;
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:lectern_mod/game.dart' show Agent, BodyPart, ScriptCallback;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -16,7 +15,6 @@ import 'combat_part.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
-import 'idles.dart';
 import 'options.dart';
 import 'place.dart';
 import 'values.dart';
@@ -71,13 +69,6 @@ final class CombatState extends GameExtensionState implements FightTells {
   /// The agent with the number [id].
   Agent known(int id) => handle(_host.rows.agents[id]);
 
-  /// The controller of the chore [c].
-  Controller? controllerOf(Chore? c) {
-    if (c == null) return null;
-    final (row, use) = part.rowOf(c);
-    return _host.rows.at(row, use);
-  }
-
   /// The mistakes in the files of values, for the log. The session can take a
   /// line from the first state of Lua on.
   final _notes = <String>[];
@@ -116,14 +107,14 @@ final class CombatState extends GameExtensionState implements FightTells {
     _options = options;
     _name = switch (session
         .propsOf(player.live)
-        .get(values.names.lost)
+        .get(values.names.lost.key)
         ?.value) {
       final String n when n.isNotEmpty => n,
       _ => values.place.lost,
     };
     final atStart = _toStart(player, values.place, starts);
     final f = fight = _new(values, player, view)..starts = atStart;
-    idles.look();
+    player.keepPlace(true);
     f.begin(session, _firstLook(player));
     return true;
   }
@@ -163,17 +154,13 @@ final class CombatState extends GameExtensionState implements FightTells {
   }
 
   /// The kind of the enemy [a] in the game, or null.
-  String? kindOf(Agent a) =>
-      switch (session.propsOf(a.live).get(fight!.values.names.kind)?.value) {
-        final String kind => kind,
-        _ => null,
-      };
-
-  /// The idles under the bodies of the fight, from the first fight on.
-  late final idles = Idles(session, (agent) {
-    final f = fight;
-    return f != null && (agent == f.player.name || f.enemies.has(agent));
-  });
+  String? kindOf(Agent a) => switch (session
+      .propsOf(a.live)
+      .get(fight!.values.names.kind.key)
+      ?.value) {
+    final String kind => kind,
+    _ => null,
+  };
 
   /// The player's options and the name of the fight that runs.
   FightOptions _options = const FightOptions();
@@ -202,8 +189,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (f == null) return;
     f.end(session);
     fight = null;
+    _hears(1);
     session.render.ownCamera = false;
-    idles.free(f.player.name);
+    f.player.keepPlace(false);
   }
 
   // alloc-cold: once per hit
@@ -220,7 +208,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       now.values.impact.hit.isNotEmpty,
     ]);
     final left = session.propsOf(hit.foe.agent.live).get(_health)?.value;
-    now.impact.hit(session, hit, last: left is num && left <= 0);
+    now.impact.hit(hit, last: left is num && left <= 0);
   }
 
   // alloc-cold: once per attack
@@ -230,9 +218,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     final k = foe.values;
     sound(k.sound, math.max(0.25, 1 - foe.fromPlayer / 24));
     if (k.chore.isEmpty) return _tell(onAttack, foe);
-    final c = session.playChore(k.chore, priority: 300, remap: _roles(foe));
+    final c = part.play(k.chore, priority: 300, roles: _roles(foe));
     foe.attackBegan(c, fight!.eyes);
-    if (c != null) fight?.playOnUpperOf(session, c, foe);
+    if (c != null) fight?.playOnUpperOf(c, foe);
   }
 
   // alloc-cold: once per attack and feint
@@ -253,16 +241,16 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void feints(Foe foe) {
     final k = foe.values.pretend;
-    final c = session.playChore(k.chore, priority: 290, remap: _roles(foe))
-      ?..ownSoundVolume = 0;
+    final c = part.play(k.chore, priority: 290, roles: _roles(foe))
+      ?..volume = 0;
     foe.pretence.plays(c);
-    if (c != null) fight?.playOnUpperOf(session, c, foe);
+    if (c != null) fight?.playOnUpperOf(c, foe);
   }
 
   // alloc-cold: once per sound
   @override
   void sound(String event, double volume) {
-    if (event.isNotEmpty) _sounds.add((event, volume));
+    if (event.isNotEmpty) part.sound(event, volume);
   }
 
   // alloc-cold: once per blow
@@ -280,17 +268,17 @@ final class CombatState extends GameExtensionState implements FightTells {
   void opened(Foe foe) {
     final name = foe.values.stumble;
     if (name.isEmpty) return _tell(onOpen, foe);
-    final c = session.playChore(
+    final c = part.play(
       name,
       priority: 300,
-      remap: {'default': foe.agent.name},
+      roles: {'default': foe.agent.name},
     );
     if (c == null) return;
     // As long as it is open. The parry has the sounds.
     c
-      ..timeScale = math.min(1, c.length / foe.opened)
-      ..ownSoundVolume = 0;
-    fight?.parts.play(session, c, foe.agent, legs: true);
+      ..speed = math.min(1, c.length / foe.opened)
+      ..volume = 0;
+    c.onPart(foe.agent, BodyPart.upperAndLegs);
   }
 
   // alloc-cold: once per enemy
@@ -323,12 +311,12 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per fuse
   @override
   void lights(Foe foe) {
-    final c = session.playChore(
+    final c = part.play(
       foe.values.bomb.flash,
       priority: 200,
-      remap: {'default': foe.agent.name},
+      roles: {'default': foe.agent.name},
     );
-    foe.fuse!.plays(c?..ownSoundVolume = 0);
+    foe.fuse!.plays(c?..volume = 0);
   }
 
   // alloc-cold: once per blast
@@ -343,7 +331,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   void explodes(BombValues bomb, double x, double y, double z) {
     final at = session.named(bomb.at);
     at?.placeWorld(x, y + 0.8, z, 0, 0, 0, 1);
-    if (bomb.effect.isNotEmpty) session.playChore(bomb.effect, priority: 0);
+    if (bomb.effect.isNotEmpty) part.play(bomb.effect, priority: 0);
   }
 
   // alloc-cold: once per enemy and blast
@@ -408,18 +396,21 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (f == null) return;
     if (!f.player.alive || !f.view.alive) {
       fight = null;
+      _hears(1);
       s.render.ownCamera = false;
       return;
     }
-    // Those of a frame that nobody took, as in a fast-forward.
-    _sounds.clear();
-    if (_isBack) idles.look();
-    _isBack = false;
     f.step(s);
+    _hears(f.thrown.loudness);
   }
 
-  /// Set after a restore, as a snapshot does not hold what an idle leaves out.
-  bool _isBack = false;
+  /// The share of all sounds that the player hears.
+  double _loudness = 1;
+  void _hears(double share) {
+    if (share == _loudness) return;
+    _loudness = share;
+    part.loudness = share;
+  }
 
   final _hud = FightHud();
 
@@ -437,18 +428,11 @@ final class CombatState extends GameExtensionState implements FightTells {
   };
 
   @override
-  double get loudness => fight?.thrown.loudness ?? 1;
-
-  /// The sounds of this frame and their volumes.
-  final _sounds = <(String, double)>[];
+  double get loudness => _host.loudness;
 
   @override
-  void takeSounds(void Function(String event, double volume) play) {
-    for (final (event, volume) in _sounds) {
-      play(event, volume);
-    }
-    _sounds.clear();
-  }
+  void takeSounds(void Function(String event, double volume) play) =>
+      _host.takeSounds(play);
 
   @override
   Uint8List? takeFrame() => _hud.model.takeDelta();
@@ -475,6 +459,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..ref(onOpen)
       ..ref(onBurst)
       ..strs([..._known])
+      ..f64(_loudness)
       ..boolean(f != null);
     if (f == null) return;
     w
@@ -502,9 +487,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     _known
       ..clear()
       ..addAll(r.strs());
+    _loudness = r.f64();
     if (!r.boolean()) return;
     _name = r.str();
-    _isBack = true;
     final v = places[r.uint()];
     final player = r.ref<Agent>(), view = r.ref<Agent>();
     _options = FightOptions.snapMake(r);
