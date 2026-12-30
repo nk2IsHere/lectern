@@ -159,11 +159,12 @@ void main() {
       left = LogicalKeyboardKey.arrowLeft;
   const enter = LogicalKeyboardKey.enter, escape = LogicalKeyboardKey.escape;
   const down = LogicalKeyboardKey.arrowDown;
-  // Moves each slider, goes on by the slider and by the buttons, back by
-  // Escape and out at the end.
+  // Goes on by the slider to the last step, moves each slider, back by Escape,
+  // on by the buttons and out at the end.
   final keys = [
-    left, left, left, right, enter, right, right, escape, down, right, enter,
-    left, enter, left, left, right, down, escape, escape, escape, //
+    left, left, left, right, enter, right, right, enter, left, left, left, //
+    right, escape, escape, down, right, enter, enter, left, enter, down,
+    enter, escape, escape, escape,
   ];
 
   for (final nits in [false, true]) {
@@ -225,6 +226,7 @@ void main() {
         final frames = <List<Uint8List>>[];
         final sounds = [_Sounds(), _Sounds()];
         final prefs = <List<String>>[];
+        final steps = <Object>{};
         for (final (side, page) in [builtIn.page, program.page].indexed) {
           final key = GlobalKey();
           final shots = <Uint8List>[];
@@ -254,6 +256,8 @@ void main() {
             }
             shots.add(await _pixels(t, key, name));
             shown.add('${side == 0 ? builtIn.prefs : program.prefs}');
+            if (side == 1)
+              steps.add(program.host.page('setup')['step']!['next']!);
           }
 
           final file =
@@ -282,14 +286,17 @@ void main() {
             if (d > most) most = d;
           }
           // Key art drawn through another transform rounds a few pixels to
-          // the next level.
-          if (most > 1 || pixels > 200)
+          // the next level. The bevel of the slider's handle, exactly between
+          // two pixels, rounds to the other one at two thirds of the size.
+          if (pixels > (most > 1 ? 50 : 200)) {
             worst.add('step $i: $pixels pixels, by $most');
+          }
         }
         debugPrint(
           'setup ${nits ? 'nits' : 'headroom'} $size: '
           '${worst.isEmpty ? 'the same pixels' : worst.join('; ')}',
         );
+        expect(steps, {'Next', 'Done'}, reason: 'the black step showed');
         expect(prefs[1], prefs[0]);
         expect((program.open, builtIn.shown), (false, false));
         const slider = {UiSound.sliderUp, UiSound.sliderDown, UiSound.locked};
