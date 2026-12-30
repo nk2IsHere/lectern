@@ -9,17 +9,24 @@ import 'shown.dart';
 final _to = symbolOfLua('Clear Way To');
 final _height = symbolOfLua('Clear Way Height');
 final _radius = symbolOfLua('Clear Way Radius');
+final _near = symbolOfLua('Clear Way Near');
 final _gives = symbolOfLua('Render Clears Way');
 
-/// Leaves out what is cut from a texture, such as leaves, where it is nearer to the
-/// camera of a fight than the player and covers the player or the middle of the
-/// frame. The programs of the meshes do it by the keys that this sets once. The
+/// Leaves out what is cut from a texture, such as leaves, where it is close to the
+/// camera of a fight, and where it is nearer than the player and covers the player
+/// or the middle of the frame. The programs of the meshes do it by the keys that this sets once. The
 /// shadows of the leaves stay.
 final class ClearWay {
-  ClearWay(this.radius);
+  ClearWay(this.radius, this.near);
 
   /// The radius of the clear way at the player, 0 for none.
   final double radius;
+
+  /// The share of the way to the player on which the whole frame is clear, 0 for
+  /// none.
+  final double near;
+
+  bool get _isOn => radius > 0 || near > 0;
 
   /// The things of the scene that give way.
   final _things = <GameAgent>[];
@@ -29,12 +36,13 @@ final class ClearWay {
 
   // alloc-cold: once per fight
   void begin(GameSession s, GameAgent camera, GameAgent player) {
-    if (radius <= 0) return;
+    if (!_isOn) return;
     s.runtime
         .agentTransientSet(camera.name, entry: camera.data)
         .setLocal(_to, 'string', player.name);
     setFloat(s, camera, _height, _chest);
     setFloat(s, camera, _radius, radius);
+    setFloat(s, camera, _near, near);
     for (final a in player.scene.agents) {
       if (a.data.kind != 'mesh' || _isHeld(a) || !isShown(s, a)) continue;
       _things.add(a);
@@ -54,11 +62,12 @@ final class ClearWay {
 
   // alloc-cold: once per fight
   void end(GameSession s, GameAgent camera) {
-    if (radius <= 0) return;
+    if (!_isOn) return;
     s.runtime.agentTransientSet(camera.name, entry: camera.data)
       ..remove(_to)
       ..remove(_height)
-      ..remove(_radius);
+      ..remove(_radius)
+      ..remove(_near);
     for (final a in _things) {
       if (!a.alive) continue;
       s.runtime.agentTransientSet(a.name, entry: a.data).remove(_gives);

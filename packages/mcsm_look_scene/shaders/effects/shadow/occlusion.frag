@@ -46,6 +46,7 @@ layout(location = 2) out vec4 frag_centre;
 uniform TtPrepassInfo {
   vec4 camera_forward;  // xyz: the prepass's camera forward
   vec4 clear_way;       // the way that the camera wants to see
+  vec4 clear_near;      // (bodies/clear_way.glsl)
 }
 prepass_info;
 
@@ -338,7 +339,7 @@ void main() {
   if (material_params.mode.z > 0.5 && a <= material_params.lm.y) {
     discard;
   }
-  if (material_params.mode.z > 1.5 && clearsWay(v_viewvector, prepass_info.camera_forward.xyz, prepass_info.clear_way, 0.0)) {
+  if (material_params.mode.z > 1.5 && clearsWay(v_viewvector, prepass_info.camera_forward.xyz, prepass_info.clear_way, prepass_info.clear_near, 0.0)) {
     discard;
   }
   float view_depth = -dot(v_viewvector, prepass_info.camera_forward.xyz);

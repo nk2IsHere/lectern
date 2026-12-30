@@ -436,6 +436,8 @@ camera:
                       # Jesse or to an enemy that strikes it begins sooner
   clear: 0            # leaves and vines nearer than Jesse have a hole of this radius around Jesse's chest and around the
                       # middle of the frame. The renderer of Season Two has no such hole
+  clear_near: 0       # on this share of the way from the camera to Jesse there are no leaves in the whole frame. They fade
+                      # over the last fifth of it
   waits: 0.5          # the seconds of free room behind the camera before it goes back
   nearer: 4           # the most metres in a second by which it comes nearer, and those by which it goes back
   farther: 2

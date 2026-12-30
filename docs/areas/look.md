@@ -614,13 +614,15 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   property.
 - **The clear way of a camera.** A camera that follows somebody can meet more leaves than it can go around. Its agent can
   have the properties `Clear Way To`, the name of the agent that it has to show, `Clear Way Height`, the metres above that
-  agent's place, and `Clear Way Radius`, the metres there. The sets with an alpha test of each agent with
-  `Render Clears Way` then lose their texels nearer than that place, in a cone around the line to it and around the line
-  through the middle of the frame, with a soft pattern at the rim. The mark is a 2 in `mode.z` of the material's row, and
-  the way is the second vector of `ViewInfo` and of the depth pass (`look_clear_way.dart`, `bodies/clear_way.glsl`). The
-  shipped look, the relit one and the pass of the depth ahead of them leave out the same texels. The maps of the shadows
-  keep all, so the shade on the ground does not flicker. A fight sets the properties once (`mods/combat`,
-  `clear_way.dart`, `clear` in the camera's values). No agent of the game has them. Only the renderer of S1 has the way.
+  agent's place, `Clear Way Radius`, the metres there, and `Clear Way Near`, a share of the depth of that place. The sets
+  with an alpha test of each agent with `Render Clears Way` then lose their texels in two parts. In the whole frame those
+  within that share of the depth go, and the last fifth of it is a fade. Nearer than the place itself they go in a cone
+  around the line to it and around the line through the middle of the frame. The rims are a soft pattern. The mark is a 2
+  in `mode.z` of the material's row, and the way is in the second and the third vector of `ViewInfo` and of the depth pass
+  (`look_clear_way.dart`, `bodies/clear_way.glsl`). The shipped look, the relit one and the pass of the depth ahead of
+  them leave out the same texels. The maps of the shadows keep all, so the shade on the ground does not flicker. A fight
+  sets the properties once (`mods/combat`, `clear_way.dart`, `clear` and `clear_near` in the camera's values). No agent of
+  the game has them. Only the renderer of S1 has the way.
 - **Beams** (`beam` in `materials.yml`, `lighting/lamp_beam.dart`, `bodies/lamp_beam.glsl`). A beacon's beam shines along
   its whole length. A place takes the light of the nearest point of the beam, a floor that of a point as high above it as
   the beam is away. The colour is the one that the agent gives the beam now. A beam is one lamp of the budget, where it

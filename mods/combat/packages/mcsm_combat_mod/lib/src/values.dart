@@ -268,6 +268,7 @@ final class CameraValues {
       near = v.number('near', 1.8),
       clip = v.number('clip', 1.3),
       clear = v.number('clear', 0),
+      clearNear = v.number('clear_near', 0),
       waits = v.number('waits', 0.5),
       nearer = v.number('nearer', 4),
       farther = v.number('farther', 2),
@@ -318,6 +319,10 @@ final class CameraValues {
 
   /// The radius at the player of the way that leaves leave clear, 0 for none.
   final double clear;
+
+  /// The share of the way to the player on which there are no leaves in the whole
+  /// frame, 0 for none.
+  final double clearNear;
 
   /// The seconds of free room before the camera goes back, and the most metres in a
   /// second by which it comes nearer and goes farther away.

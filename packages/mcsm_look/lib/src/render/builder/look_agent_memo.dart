@@ -218,7 +218,7 @@ final class _ViewCamera {
 
   /// The block `ViewInfo` of the view, written in place each frame.
   // alloc: once per view
-  final info = Float32List(8);
+  final info = Float32List(12);
   // alloc: once per view
   late final Uint8List infoBytes = info.buffer.asUint8List();
   int _stamp = -1;

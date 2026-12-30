@@ -26,7 +26,7 @@ final class FightCamera {
       follow = FollowCamera(fight.values.camera.followOf(fight.values.look)),
       lens = Lens(fight.values.camera.lens),
       plane = NearPlane(fight.values.camera.clip),
-      way = ClearWay(fight.values.camera.clear),
+      way = ClearWay(fight.values.camera.clear, fight.values.camera.clearNear),
       pull = Pull(fight.values.camera.pull, fight.options.camera),
       views = Views(fight),
       shoulder = Shoulder(fight);

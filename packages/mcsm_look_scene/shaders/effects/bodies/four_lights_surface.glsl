@@ -50,7 +50,7 @@ void Surface(inout MaterialInputs material) {
   if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) {
     discard;
   }
-  if (materialRow(M_MODE).z > 1.5 && clearsWay(v_viewvector, view_info.camera_forward.xyz, view_info.clear_way, 0.0)) {
+  if (materialRow(M_MODE).z > 1.5 && clearsWay(v_viewvector, view_info.camera_forward.xyz, view_info.clear_way, view_info.clear_near, 0.0)) {
     discard;
   }
   vec3 n = normalize(TtFrame(GetWorldNormal()));

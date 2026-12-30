@@ -342,18 +342,21 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
   - The camera (`FollowCamera`) weighs 16 ways around what is behind Jesse: over each shoulder, farther to the side,
-    lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most and
-    back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and the
-    trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`, single
-    trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the enemy that
-    attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7 s sends the
-    camera slowly to the other side. `Views` changes the view only when another one is wanted for a moment, and
-    `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that would come right
-    before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip Plane - Near`), so
-    that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines between that and Jesse give way
-    around Jesse's chest and around the middle of the frame, within `clear` metres at Jesse (`ClearWay`, "The clear way of
-    a camera" in [look](look.md)). `ways_data_test.dart` measures the way of the camera on ways that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as the
-    one of the horde. A fight has that off, else the aim would not lie in the middle of the frame.
+    lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most
+    and back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and
+    the trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`,
+    single trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the
+    enemy that attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7
+    s sends the camera slowly to the other side. `Views` changes the view only when another one is wanted for a
+    moment, and `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that
+    would come right before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip
+    Plane - Near`), so that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines give way
+    beyond that, on the share `clear_near` of the way to Jesse in the whole frame, and up to Jesse within `clear`
+    metres around the chest and around the middle of the frame (`ClearWay`, "The clear way of a camera" in
+    [look](look.md)). The radius is in metres, as Jesse and a tree beside Jesse are. As a share of the frame it would
+    take the half of such a tree in the view of a crowd. `ways_data_test.dart` measures the way of the camera on ways
+    that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as
+    the one of the horde. A fight has that off, else the aim would not lie in the middle of the frame.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
     between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
     place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow,

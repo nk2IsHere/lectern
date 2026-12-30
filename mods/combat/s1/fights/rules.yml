@@ -319,7 +319,7 @@ enemies:
         - {any: [DeathPoof/sfx_creeper_explo_poof_big], volume: 0.8}
 
 # The game's own camera of a fight has a long lens far behind Jesse and a blur for it.
-camera: {lens: 60, sharp: true, clear: 1.6}
+camera: {lens: 60, sharp: true, clear: 1.6, clear_near: 0.55}
 
 # The clips with which the friends fight, by their weapon.
 friends:

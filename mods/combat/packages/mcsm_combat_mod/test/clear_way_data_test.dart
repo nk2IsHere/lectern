@@ -68,7 +68,7 @@ void main() {
     }
     // The way goes from the camera to the chest of the player.
     final view = rowsOf(plan, drawsOf(plan, 'main').first, 'ViewInfo');
-    expect(view.length, 8);
+    expect(view.length, 12);
     expect(view[7], closeTo(f.values.camera.clear, 1e-6));
     final c = f.follow;
     expect(view[4], closeTo(f.x - c.x, 0.05));
@@ -76,6 +76,10 @@ void main() {
     expect(-view[6], closeTo(f.z - c.z, 0.05));
     final depth = view[4] * view[0] + view[5] * view[1] + view[6] * view[2];
     expect(depth, greaterThan(1.5));
+    // No leaf is on the first part of the way in the whole frame.
+    expect(f.values.camera.clearNear, inExclusiveRange(0.4, 0.7));
+    expect(view[8], closeTo(depth * f.values.camera.clearNear, 1e-4));
+    expect(view[9], closeTo(view[8] / 5, 1e-4));
     // The depth ahead of the frame has the same holes.
     final ahead = [
       for (final d in drawsOf(plan, 'occlusion'))
@@ -88,7 +92,7 @@ void main() {
     // The game's own camera has every leaf again.
     f.end(g);
     final after = frameOf(g, hordeSlice);
-    expect(rowsOf(after, drawsOf(after, 'main').first, 'ViewInfo')[7], 0);
+    expect(rowsOf(after, drawsOf(after, 'main').first, 'ViewInfo')[9], 0);
     expect(cutsOf(after).values.toSet(), isNot(contains(2.0)));
   }, skip: noHorde);
 }

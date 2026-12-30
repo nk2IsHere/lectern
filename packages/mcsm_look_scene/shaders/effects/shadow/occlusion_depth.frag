@@ -30,6 +30,7 @@ out vec4 frag_color;
 uniform TtPrepassInfo {
   vec4 camera_forward;  // xyz: the prepass's camera forward
   vec4 clear_way;       // the way that the camera wants to see
+  vec4 clear_near;      // (bodies/clear_way.glsl)
 }
 prepass_info;
 #include "bodies/clear_way.glsl"
@@ -55,7 +56,7 @@ void main() {
     if (d.a * va * material_params.lm.z <= material_params.lm.y) {
       discard;
     }
-    if (material_params.mode.z > 1.5 && clearsWay(v_viewvector, prepass_info.camera_forward.xyz, prepass_info.clear_way, 0.001)) {
+    if (material_params.mode.z > 1.5 && clearsWay(v_viewvector, prepass_info.camera_forward.xyz, prepass_info.clear_way, prepass_info.clear_near, 0.001)) {
       discard;
     }
   }
