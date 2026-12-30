@@ -253,7 +253,7 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
    to a frame. Lectern's own end by `quitPlayer` belongs to this step, with its check. The built-in HDR leaves the app
    only when the engine release with the patch is in use, since no other engine starts the mod.
 4. The game part with Free Combat. It is the largest piece. From here on a new version of the fight is one file.
-5. The look part with Vibrant Visuals.
+5. The look part with Vibrant Visuals ([plan](2026-12-30-vibrant-as-a-program.md)).
 6. The Mods page with the states and the warning. It comes before any mod by others can be added.
 7. The screens part with `mods/ui`.
 8. The guide for authors, a small example mod and signed updates of our mods.
@@ -294,4 +294,3 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
   and not marked. If the callable went away, the patch of the engine would export two functions for the same work,
   over the VM's `Dart_CreateIsolateInGroup` and `Dart_ShutdownIsolate`.
 - Windows: Dart's ELF loader there is used by the engine for the app itself. The patch is not tried on it yet.
-- The number of passes that Vibrant Visuals changes in each frame and thus the bytes of its orders.
