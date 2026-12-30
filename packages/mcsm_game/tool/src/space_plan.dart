@@ -119,7 +119,7 @@ final class SpacePlan {
   (int, bool) _shown(int c, double base) {
     var best = -1;
     var isReached = false;
-    for (var p = f.first[c]; p < f.first[c + 1]; p++) {
+    for (var p = f.first[c]; p < f.last[c]; p++) {
       final r = reached[p] != 0;
       if (isReached && !r) continue;
       if (best < 0 ||
@@ -167,7 +167,7 @@ final class SpacePlan {
     for (var c = 0; c < f.nx * f.nz; c++) {
       var isWalked = false, onBoxes = false, isBoth = false, isEdge = false;
       var inLava = false;
-      for (var p = f.first[c]; p < f.first[c + 1]; p++) {
+      for (var p = f.first[c]; p < f.last[c]; p++) {
         final r = reached[p] != 0, b = f.marks[p] & PlaceMark.boxes != 0;
         isWalked |= r;
         onBoxes |= b;

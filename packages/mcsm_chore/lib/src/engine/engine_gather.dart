@@ -8,9 +8,10 @@ extension _ChoreGather on ChoreEngine {
     // mFlags & 1 of the resource or of the receiving chore agent (see
     // formats/telltale/chore-values.md, "Clip movers and targeted blocking").
     final agentDrops = ai.agent.flags & 1 != 0;
-    // A chore that moves no agent (ChoreInst.dropsMovers: S2's style idles)
-    // drops its kind-4 values as mFlags & 1 does, not its Location Info.
-    final moverDrops = agentDrops || ai.inst.dropsMovers;
+    // A chore that moves no agent (ChoreInst.dropsMovers: S2's style idles) or
+    // not this one (ChoreInst.staysPut) drops its kind-4 values as mFlags & 1
+    // does, not its Location Info.
+    final moverDrops = agentDrops || _keptStill(ai);
     // An axis chore's bindings have no routing bits in the store, and the
     // kept records hold while their bits do, those that the pose order
     // leaves out as inactive too.

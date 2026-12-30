@@ -333,26 +333,54 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     the middle again. A row has places only in the directions in which one can stand, else all whose places are behind
     an edge or in a trunk stand in a heap before it. A parry and a dodge in the last moment keep new blows away for the
     time `breath` of the difficulty.
+    With the shield up the attackers are those whom it covers, as long as one is there. One from behind it comes only
+    after two seconds, and lets its voice be heard first.
   - A blow can be read: its wind-up is as long as the difficulty says. `Foe.landsIn` has the seconds until it can land.
     `Foe.open` is for a parry, after which the enemy stands open for a time.
   - An enemy looks at its opponent in every state but in the blow itself, and its legs step in each direction. A body
     whose stand has one side ahead, as an archer's, has `side_ahead`: its hips keep near to that stand. The session moves
     the time of the mod's clips on as they fade out at the end (`letGo`), else they would stay on the body.
+  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of
+    Jesse and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of
+    the heads and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a
+    blow. The pose of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but
+    for a blow, which counts as the hand touches (`Foe.handGap`). From the ground the hands get to the legs of
+    somebody on one block, and nobody there gets to one on two blocks. Enemies in Jesse's way slide aside, and Jesse
+    keeps a third of the speed. Jesse and the friends give way only to one that a wall holds, and never to one below
+    their block or behind a block. `bodies_data_test.dart` measures the drawn boxes in the horde and in the street,
+    and `bodies_blocks_data_test.dart` has the blocks.
+  - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy
+    that the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of
+    the way to the enemy of the swing. A look by hand ends the pull at once. The step of a swing stops at an edge of
+    more than half a block (`Fight.dropsBy`), as the player chose to stand there. A walk and a dodge go over it.
+  - No body goes into another one (`Bodies`, the values `bodies`). After the steps of a frame each enemy goes out of Jesse
+    and out of the friends, and each friend out of Jesse. The middles keep a least distance, and the boxes of the heads
+    and of the trunks keep apart where the poses have them (`BodyShape`), as a zombie leans far ahead in a blow. The pose
+    of a frame comes after its steps, so each box goes on by its last way. The arms keep off too, but for a blow, which
+    counts as the hand touches (`Foe.handGap`). Enemies in Jesse's way slide aside, and Jesse keeps a third of the speed.
+    Two enemies keep a metre between them, and the one farther from Jesse goes aside.
+    Jesse and the friends give way only to one that a wall holds, and never to one below their block or behind a block.
+    `bodies_data_test.dart` measures the drawn boxes in the horde and in the street, and `bodies_blocks_data_test.dart`
+    has the blocks.
   - A swing goes along the keys or the stick where these point away from the look (`Attack.choose`), and to the enemy that
     the player looks at when nobody stands there. `FightCamera` has the camera, and `Pull` turns it by a part of the way
     to the enemy of the swing. A look by hand ends the pull at once.
   - The camera (`FollowCamera`) weighs 16 ways around what is behind Jesse: over each shoulder, farther to the side,
-    lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most and
-    back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and the
-    trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`, single
-    trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the enemy that
-    attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7 s sends the
-    camera slowly to the other side. `Views` changes the view only when another one is wanted for a moment, and
-    `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that would come right
-    before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip Plane - Near`), so
-    that no leaf covers it, and nearer to a body that has to be whole. `ways_data_test.dart` measures all of it on ways
-    that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as the
-    one of the horde. A fight has that off, else the aim would not lie in the middle of the frame.
+    lower and higher. A wall lets it go over to a better way, and only then nearer, by 4 m/s in and 2 m/s out at most
+    and back after half a second of free room. It keeps 1.8 m to the head and goes up without that room. The head and
+    the trunk stay in the frame. Leaves and vines never bring it nearer. It goes through the things of `space: thin`,
+    single trees, which are a space of their own (`SpaceGround.thinOf`). `Veils` fades one before Jesse or before the
+    enemy that attacks, the bodies in between and Jesse where the camera is too near. A tree that stays there for 0.7
+    s sends the camera slowly to the other side. `Views` changes the view only when another one is wanted for a
+    moment, and `Shoulder` goes to the other side when somebody covers the enemy. The camera slips past a trunk that
+    would come right before the lens. The frame of a fight begins 1.3 m from the camera (`NearPlane`, the game's `Clip
+    Plane - Near`), so that no leaf covers it, and nearer to a body that has to be whole. Leaves and vines give way
+    beyond that, on the share `clear_near` of the way to Jesse in the whole frame, and up to Jesse within `clear`
+    metres around the chest and around the middle of the frame (`ClearWay`, "The clear way of a camera" in
+    [look](look.md)). The radius is in metres, as Jesse and a tree beside Jesse are. As a share of the frame it would
+    take the half of such a tree in the view of a crowd. `ways_data_test.dart` measures the way of the camera on ways
+    that were played. The game turns some cameras by up to three degrees after the pointer (`Pan Cam - Enabled`), as
+    the one of the horde. A fight has that off, else the aim would not lie in the middle of the frame.
   - A dodge (`Dodge`) is an upright leap with clips of the game for the sides, back and ahead (`BodyLayers.cover`). In a way
     between two of them the hips turn and the trunk keeps to the look. The way of the hips in the clip comes off the
     place of the agent, so that the body goes evenly. A parry (`Parry`) is a guard that goes up shortly before the blow,
@@ -360,15 +388,39 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`Openings`). A blow lands about 0.1 s after its `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - An enemy can fight somebody else than Jesse (`Target`, `Enemies.turnTo`). `Friends` has the figures who fight
     along, in the steps of `Gait` and with whole clips over them. One with a ring is free as soon as all of the ring
-    are dead, comes to Jesse then, keeps out of the camera's line and has a fifth of the dead at most. With friends in
-    need the rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that takes long
-    those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not come to
-    them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need, or at the
-    edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the subtitles
-    (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no file
-    (`ChoreData.ofLine`). An episode borrows the language file, the recording and the clip of the mouth.
+    are dead, comes to Jesse then, keeps out of the camera's line and has the part `share` of the dead at most. With
+    friends in need the rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that
+    takes long those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not
+    come to them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need,
+    or at the edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the
+    subtitles (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no
+    file (`ChoreData.ofLine`). The lines of the friends are read in the first steps of a fight, one in each. An
+    episode borrows the language file, the recording and the clip of the mouth.
+  - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
+    (`Machine`), Axel throws TNT into the thickest part of the crowd (`Charge`), and Petra leaps over the heads and
+    throws all around the place where she lands (`Vault`). `Shows` starts one at a time, 6 s after the last one, not
+    beside a burning creeper or a leap, only at a place in the middle of the frame, and only with enough time left
+    before the fight can end. No creeper comes near Jesse and lights itself while one is on. The last push of the crowd
+    brings the next ones. A place is one on which each body can stand, with room around it and nobody of ours before it.
+    A friend whose show is due leaves its enemies and runs to Jesse. The things are copies of the game's meshes with a
+    texture of their own (`Fight.things`, `make` in `s1/fight.lua`), and the lines come from other episodes by
+    `borrow.yml`. A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
+  - `Hands` has what the player holds, the sword with the shield, the bow or the blocks. The wheel, the bumpers and the
+    number keys go through those that the place gives, and the second button uses the one in the hand. The screen draws a
+    cell for each (`slotCells`) with the picture of the game's own icon of the weapon, which hides.
+  - The player builds with whole blocks (`Blocks`, the values `blocks`). The look decides where: at the side of what it
+    meets near Jesse, else on the ground under the cross, and in a jump under the feet. Held, a far look goes on with a
+    wall. The outline of the next place leaves out what is behind figures and blocks (`OutlineSight`). A block has the
+    light that Season One has baked on the ground under it (`SceneSpace.light`) and draws as a mesh of the scene with a
+    light map (`belongs`, `Render Light Map Color` in [look](look.md)). The meshes of
+    blocks can stand on their origin, thus a block goes by the box of its mesh (`meshBox`). The ground of a fight is a copy of the space of the scene (`SpaceBlocks`), so bodies, arrows, the camera
+    and the ways know of a block at once. `Siege` sends up to three enemies to a block when no way leads to Jesse
+    (`SpaceGround.leads`), and `Director` counts them as attackers. For them a block is a `Target` as a friend is. Its
+    cracks are the game's `fx_blockBreak`, whose stage is the property `fx_mcBlockBreak - Move V`. What stands on a
+    broken block comes down. Every blast breaks blocks through `Blasts.start`, and a block between Jesse and a blast or
+    a blow stops it. A fight in which nobody builds plays the same to the last bit with and without all this.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
   - A setting of the difficulty has values against lost fights: under `low` hearts a blow does `low_harm` of its harm.
@@ -415,6 +467,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   - The idles of Season One have a key for the place of a body in the middle of the scene. `Idles` keeps it from those who
     fight. The camera's agent has the property `Free Combat` during a fight, which the look asks for.
   - Before Ep105 the story has no shield for Jesse. `holds` of a place says who has one.
+  - `drawn_data_test.dart` builds a frame with every thing of the mod in each place and asks for its draws, and for the
+    meshes and textures of these.
   - A recording of a fight holds only as long as the files of the mod stay the same. The mod's tests in
     `fight_data_test.dart` play the second fight, press each key once and look for each sound in the episode's banks.
 - AgentDuplicate copies an agent's children that hang at its root, also a child whose attachment refers to a node the
@@ -806,6 +860,8 @@ mods whose Dart is compiled in. The Lua of a mod has none.
 | `SpaceBody.walk` | a step along walls, up stairs or a block, to an edge, within marked places. The caller does the fall |
 | `SpaceFloors.at`, `mark` | the place to stand next to a point, marks such as the limits of a fight |
 | `SpaceWays.aim`, `work`, `next` | a field of distances to a goal, computed in parts, and the way of a body down it |
+| `SpaceLight.under`, `SpaceBlocks.lightUnder` | the light of the scene's light maps on the floors under a block. Only the meshes of Season One name such maps |
+| `SpaceBlocks` | a copy of the space into which whole blocks come and go while it is in use. Its grid, its floors and its ways know of a block at once, and so do copies of other grids, such as that of a camera |
 
 - **Cells.** A cell is a quarter of a block and lines up with the most frequent edges of the blocks. A cell just inside
   of a surface has a kind and the height of its highest surface to a 32nd of the cell, thus a carpet or a path keeps its
@@ -831,8 +887,8 @@ mods whose Dart is compiled in. The Lua of a mod has none.
   0.2 to 0.8 MB each. The file's name changes with the meshes, their places, the rules and the box.
 
 A fight's place of about 70 x 70 x 32 units takes 1 to 5 MB in memory. In a compiled build on an M2 Pro its cut takes
-30 to 280 ms with the files in the system's cache and up to 1.4 s without, its floors 8 to 50 ms and the read from the
-disk 1 to 6 ms. A ray of 40 units takes 0.3 µs, the camera's sweep 2 µs, a step of a body 0.6 to 0.9 µs and a whole field
+30 to 280 ms with the files in the system's cache and up to 1.4 s without, its floors 8 to 50 ms, the light on them 30
+to 50 ms and the read from the disk 1 to 6 ms. A ray of 40 units takes 0.3 µs, the camera's sweep 2 µs, a step of a body 0.6 to 0.9 µs and a whole field
 of 12,000 to 21,000 places 1.4 to 2.1 ms.
 
 `dart run tool/space_plan.dart <slice> --entry=<n> --out=<png>` of `mcsm_game` draws the floors of a scene from above with

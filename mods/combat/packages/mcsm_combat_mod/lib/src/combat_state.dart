@@ -1,5 +1,4 @@
 // The combat mod's state in a session, with the calls of its Lua.
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -11,6 +10,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'attack.dart';
+import 'bomb.dart' show BombValues;
 import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
@@ -31,18 +31,20 @@ final _health = symbolOfLua('Health - Current');
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
-    String text(File? f) => f?.readAsStringSync() ?? '';
+    FightFile? read(String name) => switch (mod.ownFile(name)) {
+      final f? => (name: name, text: f.readAsStringSync()),
+      null => null,
+    };
     final slice = session.slice.root;
     final names = SliceOverlays.of(slice).stackNames;
     final rules = [
-      text(mod.ownFile('fights/rules.yml')),
+      ?read('fights/rules.yml'),
       // Those of the season, in the season's own folder.
-      for (final n in names)
-        if (mod.ownFile('$n/fights/rules.yml') case final f?) text(f),
+      for (final n in names) ?read('$n/fights/rules.yml'),
     ];
     for (final n in names) {
-      final f = mod.ownFile('fights/$n.yml');
-      if (f != null) places.addAll(FightValues.read(rules, text(f), _notes));
+      final f = read('fights/$n.yml');
+      if (f != null) places.addAll(FightValues.read(rules, f, _notes));
     }
   }
 
@@ -230,6 +232,12 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void reached(Foe foe) => _tell(_reach, foe);
 
+  /// What the player did in the fights so far that comes with a hint.
+  final _known = <String>{};
+
+  @override
+  bool isNew(String what) => _known.add(what);
+
   // alloc-cold: once per parry and dodge
   @override
   void opened(Foe foe) {
@@ -288,11 +296,16 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per blast
   @override
   void bursts(Foe foe) {
-    final k = foe.values.bomb;
-    final at = session.scenes.findAgent(k.at);
-    at?.placeWorld(foe.x, foe.y + 0.8, foe.z, 0, 0, 0, 1);
-    if (k.effect.isNotEmpty) session.playChore(k.effect, priority: 0);
+    explodes(foe.values.bomb, foe.x, foe.y, foe.z);
     _tell(_burst, foe);
+  }
+
+  // alloc-cold: once per blast
+  @override
+  void explodes(BombValues bomb, double x, double y, double z) {
+    final at = session.scenes.findAgent(bomb.at);
+    at?.placeWorld(x, y + 0.8, z, 0, 0, 0, 1);
+    if (bomb.effect.isNotEmpty) session.playChore(bomb.effect, priority: 0);
   }
 
   // alloc-cold: once per enemy and blast
@@ -356,11 +369,6 @@ final class CombatState extends GameExtensionState implements FightTells {
     });
     fn('Active', (L) {
       L.push(fight != null);
-      return 1;
-    });
-    // What the player holds, for the game's icon of it.
-    fn('Hand', (L) {
-      L.push(fight?.hands.bowOut ?? false ? 'bow' : 'sword');
       return 1;
     });
     // Adds an enemy to the fight or takes it out. True for an enemy whose
@@ -444,24 +452,32 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 1;
     });
     // The things that the player holds and the arrows, for the scripts to make.
-    // The first list has their names and the second one their meshes.
+    // The lists have their names, their meshes and the textures on them.
     fn('Things', (L) {
-      final names = LuaTable(), meshes = LuaTable();
-      var n = 0;
-      for (final (name, mesh) in fight?.things ?? const <(String, String)>[]) {
-        names.setInt(++n, name);
-        meshes.setInt(n, mesh);
+      final names = LuaTable(), meshes = LuaTable(), textures = LuaTable();
+      final all = fight?.things ?? const <(String, String)>[];
+      final own = fight?.textures ?? const <String>[];
+      for (final (i, (name, mesh)) in all.indexed) {
+        final at = i - (all.length - own.length);
+        names.setInt(i + 1, name);
+        meshes.setInt(i + 1, mesh);
+        textures.setInt(i + 1, at < 0 ? '' : own[at]);
       }
       L
         ..push(names)
-        ..push(meshes);
-      return 2;
+        ..push(meshes)
+        ..push(textures);
+      return 3;
     });
     fn('Thing', (L) {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
-        if (!f.blasts.take(s, name, a)) {
+        final taken =
+            f.blasts.take(s, name, a) ||
+            f.blocks.take(s, name, a) ||
+            f.friends.shows.take(s, name, a);
+        if (!taken) {
           lightAs(s, f.attack.swordOf(s) ?? f.player, a);
           f.hands.take(s, name, a);
         }
@@ -578,6 +594,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   }
 
   @override
+  void tickStarted(GameSession s) => fight?.controls.look(s);
+
+  @override
   void deliverInput(GameSession s) {
     final f = fight;
     if (f == null) return;
@@ -601,6 +620,7 @@ final class CombatState extends GameExtensionState implements FightTells {
   void afterTick(GameSession s) => switch (fight) {
     // The menu of a paused game has the screen alone.
     final f? when f.player.alive && f.player.scene.timeScale > 0 => _hud.show(
+      s,
       f,
       s.clock,
     ),
@@ -637,6 +657,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       ..ref(_clear)
       ..ref(_open)
       ..ref(_burst)
+      ..strs([..._known])
       ..boolean(f != null);
     if (f == null) return;
     w
@@ -657,6 +678,9 @@ final class CombatState extends GameExtensionState implements FightTells {
     _clear = r.ref<LuaFunction?>();
     _open = r.ref<LuaFunction?>();
     _burst = r.ref<LuaFunction?>();
+    _known
+      ..clear()
+      ..addAll(r.strs());
     if (!r.boolean()) return;
     _name = r.str();
     _isBack = true;

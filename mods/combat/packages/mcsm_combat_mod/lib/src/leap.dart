@@ -87,7 +87,7 @@ final class Leap {
   late final double _flight = 2 * rootOf(2 * values.height / Feet.gravity);
 
   /// The distance to the player at which it lands, and the one in which it hits.
-  static const _lands = 0.55, _hits = 0.85;
+  static const _lands = 0.55, _hits = 1.0;
 
   void _goes(LeapPhase next) {
     phase = next;

@@ -20,7 +20,10 @@ abstract final class FightKeys {
 
   /// The left and the right button of the mouse as held keys.
   static const attack = [1], guard = [2];
-  static const slots = [0x31, 0x32];
+  static const slots = [0x31, 0x32, 0x33];
+
+  /// The events of the mouse's wheel, up and down.
+  static const wheelUp = 0x321, wheelDown = 0x322;
 }
 
 /// The input of one frame.
@@ -56,24 +59,44 @@ final class FightControls {
   int _tap = 0, _tapHeld = 0;
   double _sinceTap = 9;
 
-  /// Whether the buttons of the attack and of the shield or the draw are down.
+  /// Whether the button of the attack is down, and the second one, which uses the
+  /// thing in the hands.
   bool attackHeld = false, guard = false;
+
+  /// Whether the second button went down in this frame.
+  bool uses = false;
 
   /// Whether the pad's trigger of the attack went down in this frame. The game
   /// has events for the other keys of it.
   bool trigger = false;
   bool _triggerHeld = false;
 
-  /// The slot that the player chose in this frame, 1 for the sword and 2 for the
-  /// bow, or 0 for none. A pad changes to the other one with [swaps].
+  /// The slot that the player chose in this frame, 1 for the sword, 2 for the bow
+  /// and 3 for the blocks, or 0 for none.
   int slot = 0;
-  bool swaps = false, _swapHeld = false;
+
+  /// How many slots the wheel or the bumpers of a pad go on in this frame, or back
+  /// below 0.
+  int turns = 0;
+  int _wheel = 0;
+  bool _backHeld = false, _onHeld = false;
 
   /// The speed of the look by the stick, which builds up.
   double _stickRight = 0, _stickDown = 0;
 
   /// Whether the last look came from the pad.
   bool byPad = false;
+
+  /// Counts the turns of the wheel among the events that wait for the scripts.
+  void look(GameSession s) {
+    final waiting = s.input.queue;
+    _wheel = 0;
+    for (var i = 0; i < waiting.length; i++) {
+      final code = waiting[i].code;
+      if (code == FightKeys.wheelUp) _wheel--;
+      if (code == FightKeys.wheelDown) _wheel++;
+    }
+  }
 
   /// Reads the input of the frame of [dt] seconds.
   void read(GameSession s, LookValues look, double dt) {
@@ -91,29 +114,37 @@ final class FightControls {
     lookDown = travel.down * look.mouse;
     if (lookRight != 0 || lookDown != 0) byPad = false;
     attackHeld = _isDown(keys, FightKeys.attack);
-    guard = _isDown(keys, FightKeys.guard);
+    var second = _isDown(keys, FightKeys.guard);
     slot = 0;
     for (var i = 0; i < FightKeys.slots.length; i++) {
       if (keys.contains(FightKeys.slots[i])) slot = i + 1;
     }
-    var jumps = _isDown(keys, FightKeys.jump), swap = false, shoots = false;
+    var jumps = _isDown(keys, FightKeys.jump), shoots = false;
+    var back = false, on = false;
     final dodges = _isDown(keys, FightKeys.dodge);
     final twice = _twice(dt);
     if (s.controls.pad case final pad?) {
       _readPad(pad, look, dt);
       if (pad.pressed(PadState.buttonA)) jumps = true;
       if (pad.pressed(PadState.buttonB)) sprint = dashes = true;
-      swap = pad.pressed(PadState.buttonLB) || pad.pressed(PadState.buttonRB);
+      back = pad.pressed(PadState.buttonLB);
+      on = pad.pressed(PadState.buttonRB);
       // One axis has both triggers, the left one up and the right one down.
       const half = 32767.5;
       final both = (pad.z + 0.5) / half - 1;
-      if (both > 0.35) guard = true;
+      if (both > 0.35) second = true;
       if (both < -0.35) attackHeld = shoots = true;
     }
+    uses = second && !guard;
+    guard = second;
     trigger = shoots && !_triggerHeld;
     _triggerHeld = shoots;
-    swaps = swap && !_swapHeld;
-    _swapHeld = swap;
+    turns = _wheel;
+    if (back && !_backHeld) turns--;
+    if (on && !_onHeld) turns++;
+    _wheel = 0;
+    _backHeld = back;
+    _onHeld = on;
     jump = jumps && !_jumpHeld;
     _jumpHeld = jumps;
     dodge = dodges && !_dodgeHeld || twice;
@@ -201,8 +232,10 @@ final class FightControls {
       ..boolean(_dodgeHeld)
       ..boolean(_dashHeld)
       ..boolean(_jumpHeld)
-      ..boolean(_swapHeld)
-      ..boolean(_triggerHeld);
+      ..boolean(_backHeld)
+      ..boolean(_onHeld)
+      ..boolean(_triggerHeld)
+      ..boolean(guard);
   }
 
   void snapRead(SnapReader r) {
@@ -216,7 +249,9 @@ final class FightControls {
     _dodgeHeld = r.boolean();
     _dashHeld = r.boolean();
     _jumpHeld = r.boolean();
-    _swapHeld = r.boolean();
+    _backHeld = r.boolean();
+    _onHeld = r.boolean();
     _triggerHeld = r.boolean();
+    guard = r.boolean();
   }
 }

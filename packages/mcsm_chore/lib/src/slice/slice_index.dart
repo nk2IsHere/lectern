@@ -465,7 +465,7 @@ class SliceIndex {
       'chore',
       key,
       _chores,
-      () => _find('json/chore', '$file.json'),
+      () => _choreFile(file),
       _choreLoader(_changes[key], fixes: fixes, quickCuts: quickCuts),
       priority,
     );
@@ -658,7 +658,7 @@ class SliceIndex {
       if (value != null) _landed(value);
       return value;
     }
-    final f = _find('json/chore', '$file.json');
+    final f = _choreFile(file);
     if (f == null) return _choreOfLine(file);
     final chore = ChoreData.load(
       f,

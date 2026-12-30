@@ -604,6 +604,25 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   a lamp of the look as well, with its own colour, strength and reach, and without a shadow. Characters keep the light
   itself. The flash of a blast in a free fight is one (`mods/combat`, `blast.dart`). No light of the game has the
   property.
+- **Made parts of a scene.** The meshes of a scene of S1 have their light in maps, and the lights that stand in the
+  scene are for the figures. A mesh that a mod makes has no map. Its agent can have the property
+  `Render Light Map Color`, the value that a light map would have everywhere on it (`AgentLook.lightMapColor`). Such a set
+  draws in all as one with a light map (`ttLightmapped`), with the shipped look and in a relit scene: its light group is
+  that of the scene, and the sun, the sky, the bounce and the air of a look reach it as they reach the floor. The programs
+  read the value in place of the texel (`bodies/light_map.glsl`), less on its sides than on its top, as the maps have less
+  on walls. The blocks of a free fight have the value of the map on the ground below them. No agent of the game has the
+  property.
+- **The clear way of a camera.** A camera that follows somebody can meet more leaves than it can go around. Its agent can
+  have the properties `Clear Way To`, the name of the agent that it has to show, `Clear Way Height`, the metres above that
+  agent's place, `Clear Way Radius`, the metres there, and `Clear Way Near`, a share of the depth of that place. The sets
+  with an alpha test of each agent with `Render Clears Way` then lose their texels in two parts. In the whole frame those
+  within that share of the depth go, and the last fifth of it is a fade. Nearer than the place itself they go in a cone
+  around the line to it and around the line through the middle of the frame. The rims are a soft pattern. The mark is a 2
+  in `mode.z` of the material's row, and the way is in the second and the third vector of `ViewInfo` and of the depth pass
+  (`look_clear_way.dart`, `bodies/clear_way.glsl`). The shipped look, the relit one and the pass of the depth ahead of
+  them leave out the same texels. The maps of the shadows keep all, so the shade on the ground does not flicker. A fight
+  sets the properties once (`mods/combat`, `clear_way.dart`, `clear` and `clear_near` in the camera's values). No agent of
+  the game has them. Only the renderer of S1 has the way.
 - **Beams** (`beam` in `materials.yml`, `lighting/lamp_beam.dart`, `bodies/lamp_beam.glsl`). A beacon's beam shines along
   its whole length. A place takes the light of the nearest point of the beam, a floor that of a point as high above it as
   the beam is away. The colour is the one that the agent gives the beam now. A beam is one lamp of the budget, where it

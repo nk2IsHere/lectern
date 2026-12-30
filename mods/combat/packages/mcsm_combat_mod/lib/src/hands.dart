@@ -1,4 +1,5 @@
-// What the player holds beside the sword, the shield at the left arm and the bow.
+// What the player holds beside the sword: the shield at the left arm, the bow and
+// the blocks. The second button uses what is in the hands.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -31,16 +32,28 @@ final class Hands {
   ShieldValues get _s => fight.values.shield;
   BowValues get _b => fight.values.bow;
 
-  /// The agents of the shield, of the bow at rest and drawn, and of the arrow on
-  /// its string.
-  GameAgent? _shield, _nock;
+  /// The agents of the shield, of the bow at rest and drawn, of the arrow on its
+  /// string and of the block in the hand.
+  GameAgent? _shield, _nock, _block;
   final _bows = <GameAgent>[];
 
   bool get hasShield => _shield != null;
   bool get hasBow => _bows.isNotEmpty;
 
-  /// Whether the player holds the bow in place of the sword.
-  bool bowOut = false;
+  /// What the player holds: [sword] with the shield, [bow] or [building].
+  int slot = sword;
+  static const sword = 1, bow = 2, building = 3;
+
+  bool get bowOut => slot == bow;
+  bool get blocksOut => slot == building;
+
+  /// Whether the player has the thing of the slot [n] now.
+  bool has(int n) => switch (n) {
+    sword => true,
+    bow => hasBow,
+    building => fight.blocks.canBuild,
+    _ => false,
+  };
 
   /// How far the shield is up, 0 to 1, and the seconds until a tired player can
   /// raise it again.
@@ -63,8 +76,14 @@ final class Hands {
   /// How far the body bends down for a blow from above.
   double _bend = 0;
 
-  /// The weight of the arm with the shield and that of the stand with the bow.
-  double _holds = 0, _stands = 0;
+  /// The weights of the arm with the shield, of the stand with the bow and of the
+  /// arm with a block, and how far that arm is out to put it.
+  double _holds = 0, _stands = 0, _carries = 0, _puts = 0;
+
+  /// The seconds since the last block was put, and whether that was under the
+  /// feet.
+  double _sincePut = 9;
+  bool _under = false;
   final _at = Float64List(7);
   final _line = Line();
 
@@ -128,6 +147,9 @@ final class Hands {
         a.setLocal(0, 0, 0, q.x, q.y, q.z, q.w);
       case 'nock':
         _nock = a;
+      case 'held':
+        _block = a;
+        fight.blocks.fits(s, a);
       default:
         arrows.take(a);
     }
@@ -138,7 +160,8 @@ final class Hands {
   void end(GameSession s) {
     shield.arm.stop(0.15);
     cross.arm.stop(0.15);
-    if (fight.attack.swordOf(s) case final w?) _show(s, w, true);
+    slot = sword;
+    show(s);
   }
 
   static void _show(GameSession s, GameAgent a, bool on) {
@@ -147,15 +170,44 @@ final class Hands {
 
   /// Shows what the player holds now.
   void show(GameSession s) {
-    if (hasBow) {
-      if (fight.attack.swordOf(s) case final w?) _show(s, w, !bowOut);
+    if (_isAway != (slot != sword)) {
+      _isAway = !_isAway;
+      // A chore of the game can show it in each frame.
+      if (fight.attack.swordOf(s) case final w?) {
+        shown.vanish(s, w, on: _isAway);
+      }
     }
-    if (_shield case final a?) _show(s, a, !bowOut);
+    if (_shield case final a?) _show(s, a, slot == sword);
+    if (_block case final a?) _show(s, a, blocksOut);
     final step = drawn < 0 ? 0 : (drawn < 0.7 * _b.full ? 1 : 2);
     for (var i = 0; i < _bows.length; i++) {
       _show(s, _bows[i], bowOut && i == math.min(step, _bows.length - 1));
     }
     if (_nock case final a?) _show(s, a, bowOut && drawn >= 0);
+  }
+
+  /// Takes the thing of the slot [n]. The second button has to be let go before
+  /// it uses that thing when the player did not ask for it, or for the bow.
+  void _takes(int n, {bool asked = true}) {
+    if (n == slot) return;
+    slot = n;
+    drawn = -1;
+    _waits = !asked || bowOut;
+    _after = 0;
+    _shows = true;
+    final f = fight;
+    if (n != building) return;
+    f.did.add('blocks');
+    if (f.tells.isNew('build')) f.hints.asks('build', f.did);
+  }
+
+  /// Takes the sword for a swing out of the blocks.
+  void takeSword() => _takes(sword);
+
+  /// The arm puts a block ahead or, in a jump, [under] the feet.
+  void put({required bool under}) {
+    _sincePut = 0;
+    _under = under;
   }
 
   /// Goes on by [dt] seconds with the keys of the player.
@@ -165,28 +217,40 @@ final class Hands {
     _down = math.max(0.0, _down - dt);
     _again = math.max(0.0, _again - dt);
     _after = math.max(0.0, _after - dt);
-    final to = c.swaps ? !bowOut : (c.slot == 0 ? bowOut : c.slot == 2);
-    if (to != bowOut && hasBow && !f.attack.strikes) {
-      bowOut = to;
-      drawn = -1;
-      _waits = true;
-      _after = 0;
-      show(s);
+    if (!has(slot)) _takes(sword, asked: false);
+    if (!f.attack.strikes) {
+      if (has(c.slot)) _takes(c.slot);
+      for (var n = c.turns; n != 0; n -= n.sign) {
+        var to = slot;
+        do {
+          to = (to - 1 + n.sign) % building + 1;
+        } while (!has(to));
+        _takes(to);
+      }
     }
+    if (!c.guard && !(bowOut && c.attackHeld)) _waits = false;
     if (_shows) {
       _shows = false;
       show(s);
     }
-    _raise(dt, c.guard);
+    _raise(dt, c.guard && !_waits);
     if (bowOut) _draw(s, dt, c.guard || c.attackHeld);
     final up = drawn >= 0 || _after > 0;
     aims += ((up ? 1 : 0) - aims) * easeShare(dt, up ? 0.08 : 0.14);
     if (aims < 1e-3) aims = 0;
     _stands += ((bowOut ? 1 : 0) - _stands) * easeShare(dt, 0.08);
     if (_stands < 1e-3) _stands = 0;
-    final hold = hasShield && !bowOut ? 1.0 : 0.0;
+    final hold = hasShield && slot == sword ? 1.0 : 0.0;
     _holds += (hold - _holds) * easeShare(dt, 0.08);
     if (_holds < 1e-3) _holds = 0;
+    // The arm of a swing is at once that of the sword.
+    final carries = blocksOut ? 1.0 : 0.0;
+    _carries += (carries - _carries) * easeShare(dt, blocksOut ? 0.06 : 0.02);
+    if (_carries < 1e-3) _carries = 0;
+    _sincePut = math.min(9, _sincePut + dt);
+    final puts = _sincePut < 0.08;
+    _puts += ((puts ? 1 : 0) - _puts) * easeShare(dt, puts ? 0.025 : 0.06);
+    if (_puts < 1e-3) _puts = 0;
     f.body.stances[1].share = _stands;
     f.body.stances[2].share = aims;
     _bend += (f.attack.bends - _bend) * easeShare(dt, 0.05);
@@ -198,7 +262,7 @@ final class Hands {
   void _raise(double dt, bool held) {
     // It lowers for a swing, a dodge and a fall.
     final can =
-        !bowOut && _down == 0 && !fight.attack.strikes && !fight.isMoved;
+        slot == sword && _down == 0 && !fight.attack.strikes && !fight.isMoved;
     fight.parry.update(dt, held: held, can: can);
     final up = held && hasShield && can;
     raised = up
@@ -219,12 +283,12 @@ final class Hands {
   /// Whether the things in the hands have to change in the next frame.
   bool _shows = false;
 
+  /// Whether the sword is out of the frame.
+  bool _isAway = false;
+
   void _draw(GameSession s, double dt, bool held) {
     final f = fight;
-    if (_waits) {
-      if (!held) _waits = false;
-      return;
-    }
+    if (_waits) return;
     if (drawn < 0) {
       if (!held || _again > 0 || f.stamina.tired) return;
       drawn = 0;
@@ -302,9 +366,9 @@ final class Hands {
     // A clip of a fall has the arms alone.
     final own = 1 - f.thrown.share;
     shield.arm.weight = _holds * own;
-    final crosses = f.parry.share * own;
-    cross.arm.weight = crosses;
-    if (_holds > 0 || crosses > 0) {
+    final crosses = f.parry.share * own, carries = _carries * own;
+    cross.arm.weight = math.max(crosses, carries);
+    if (_holds > 0 || crosses > 0 || carries > 0) {
       // The chest as the look sees it. It leans in its stand and in its steps.
       final m = s.runtime.world.jointLocal(p.name, _chestJoint, into: _joint);
       if (m != null) _turn.setMatrix(_joint.storage);
@@ -312,7 +376,9 @@ final class Hands {
         ..setYaw(f.body.yaw + f.body.turned - f.gait.trunk)
         ..setProduct(_chest, _turn);
     }
-    if (crosses > 0) {
+    if (carries > crosses) {
+      cross.carry(f.values.blocks, _chest, puts: _puts, under: _under);
+    } else if (crosses > 0) {
       // alloc: in a parry with the sword only
       if (f.attack.swordOf(s) case final w?) cross.hold(w, _chest);
     }
@@ -377,10 +443,12 @@ final class Hands {
   }
 
   /// Whether the shield stops a blow from the way [dx], [dz].
-  bool stops(double dx, double dz) {
-    if (raised < 0.99) return false;
+  bool stops(double dx, double dz) => raised >= 0.99 && covers(dx, dz);
+
+  /// Whether that way is within the angle of the shield less [margin].
+  bool covers(double dx, double dz, {double margin = 0}) {
     final from = wrapAngle(libm.atan2(dx, dz) - fight.gait.trunk);
-    return from.abs() <= _s.angle;
+    return from.abs() <= _s.angle - margin;
   }
 
   /// The shield takes a blow that goes along [dx], [dz], of the enemy [by] or of
@@ -407,8 +475,12 @@ final class Hands {
     w
       ..ref(_shield)
       ..ref(_nock)
+      ..ref(_block)
       ..list(_bows, w.ref)
-      ..boolean(bowOut)
+      ..int_(slot)
+      ..boolean(_isAway)
+      ..boolean(_under)
+      ..doubles([_carries, _puts, _sincePut])
       ..boolean(_waits)
       ..boolean(_shows)
       ..int_(blocks)
@@ -424,8 +496,15 @@ final class Hands {
   void snapRead(SnapReader r) {
     _shield = r.ref<GameAgent?>();
     _nock = r.ref<GameAgent?>();
+    _block = r.ref<GameAgent?>();
     r.listInto(_bows, r.ref<GameAgent>);
-    bowOut = r.boolean();
+    slot = r.int_();
+    _isAway = r.boolean();
+    _under = r.boolean();
+    final h = r.doubles();
+    _carries = h[0];
+    _puts = h[1];
+    _sincePut = h[2];
     _waits = r.boolean();
     _shows = r.boolean();
     blocks = r.int_();

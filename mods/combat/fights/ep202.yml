@@ -17,6 +17,7 @@
       body: 0.22
       rows: false
       alone: true
+      room: 0.7
       from: 4.6
       to: 6.2
       begin: 4.6

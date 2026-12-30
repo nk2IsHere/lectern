@@ -14,7 +14,10 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'attack.dart';
 import 'beside.dart';
 import 'blast.dart';
+import 'blocks.dart';
+import 'bodies.dart';
 import 'body.dart';
+import 'bomb.dart' show BombValues;
 import 'controls.dart';
 import 'dodge.dart';
 import 'effects.dart';
@@ -30,6 +33,7 @@ import 'hints.dart';
 import 'impact.dart';
 import 'jump.dart';
 import 'lens.dart';
+import 'machine.dart';
 import 'names.dart';
 import 'options.dart';
 import 'others.dart';
@@ -65,6 +69,9 @@ abstract interface class FightTells {
   /// An enemy stands open after a parry or a dodge.
   void opened(Foe foe);
 
+  /// Whether the player does [what] for the first time in the game.
+  bool isNew(String what);
+
   /// The armour of an enemy breaks.
   void breaks(Foe foe);
 
@@ -76,8 +83,9 @@ abstract interface class FightTells {
   void lights(Foe foe);
 
   /// A bomb goes off, and the blast of one does [harm] in whole swings to an
-  /// enemy.
+  /// enemy. One with the values [bomb] can also be a thing at [x], [y], [z].
   void bursts(Foe foe);
+  void explodes(BombValues bomb, double x, double y, double z);
   void blasted(Foe foe, double harm);
 
   /// A friend of the player hits an enemy with [harm] in whole swings. The hit
@@ -93,7 +101,7 @@ abstract interface class FightTells {
 }
 
 /// The fight of [player] at a place with [values].
-final class Fight {
+final class Fight implements Solid {
   Fight(
     this.values,
     this.player,
@@ -136,6 +144,7 @@ final class Fight {
     for (final b in beside) {
       if (b.hunt case final h?) enemies.targets.add(h);
     }
+    blocks = Blocks(this);
   }
 
   final FightValues values;
@@ -230,21 +239,47 @@ final class Fight {
   final did = <String>{};
 
   /// The hints of the keys. One of a thing that the player lacks is left out.
-  late final hints = Hints(values.hints, name, (n) {
-    final things = values.holds;
-    return switch (n) {
-      'guard' => things.contains('shield'),
-      'bow' => things.contains('bow'),
+  late final hints = Hints(
+    values.hints,
+    name,
+    (n) {
+      final things = values.holds;
+      return switch (n) {
+        'guard' => things.contains('shield'),
+        'bow' => things.contains('bow'),
+        'blocks' => blocks.isOn,
+        _ => true,
+      };
+    },
+    suits: (n) => switch (n) {
+      'guard' || 'parry' || 'archer' => hands.slot == Hands.sword,
+      'build' => hands.blocksOut,
       _ => true,
-    };
-  });
+    },
+  );
   late final effects = Effects(values.effects);
 
   /// The place of the player and the speed over the ground.
   final feet = Feet();
+  @override
   double get x => feet.x;
+  @override
   double get y => feet.y;
+  @override
   double get z => feet.z;
+  @override
+  double get scale => 1;
+  @override
+  final shape = BodyShape();
+  late final bodies = Bodies(this);
+
+  @override
+  void shifts(Ground ground, double dx, double dz) =>
+      feet.move(ground, dx, dz, 0);
+
+  @override
+  void stands(GameSession s) => _stand();
+
   double vx = 0, vz = 0;
 
   /// The speed of the steps, also of the one of a swing.
@@ -289,6 +324,9 @@ final class Fight {
 
   /// The chores that play on a part of a body alone.
   final parts = PartChores();
+
+  /// The blocks that the player builds with.
+  late final Blocks blocks;
 
   Ground get ground => eyes.ground;
   bool _placed = false;
@@ -398,7 +436,8 @@ final class Fight {
       limits: values.place.limits,
       thick: parts == null ? null : spaces.take(parts.thick),
       thin: parts == null ? null : spaces.take(parts.thin),
-    );
+      put: blocks.takePut(),
+    )..isShut = blocks.siege.wasShut;
   }
 
   void _jump(double dt) {
@@ -479,6 +518,7 @@ final class Fight {
     hints.update(dt, did);
     hands.update(s, dt);
     attack.update(s, dt, a);
+    blocks.update(s, dt);
     eyes.crowd.look(y, others.isNoBody);
     _walk(s, dt);
     _jump(dt);
@@ -511,6 +551,7 @@ final class Fight {
       beside[i].update(s, dt);
     }
     friends.update(s, dt);
+    bodies.settle(s, dt);
     hands.arrows.update(dt);
     camera.update(s, dt);
     veils.update(s, dt, this);
@@ -579,15 +620,31 @@ final class Fight {
       for (var i = 0; i < _arrows; i++) ('arrow', m),
     ],
     if (_bombs case final k?) ...Blasts.things(k),
+    ...Blocks.things(values.blocks),
     for (final g in values.guests)
       if (values.foes[g.kind]?.armour case final k? when !k.isEmpty)
         ...Blasts.shards(k),
+    for (final o in friends.shows.all)
+      for (final (name, mesh, _) in o.things) (name, mesh),
   ];
-  static const _arrows = 14;
 
-  /// The player presses the attack. With the bow the held button draws it.
+  /// The arrows of a fight, and those that one with a machine has beside them.
+  int get _arrows => 14 + (friends.shows.all.any((o) => o is Machine) ? 16 : 0);
+
+  // alloc-cold: once per fight
+  /// The textures on the last ones of [things], those of the shows, or empty for
+  /// their own.
+  List<String> get textures => [
+    for (final o in friends.shows.all)
+      for (final (_, _, texture) in o.things) texture,
+  ];
+
+  /// The player presses the attack. With the bow the held button draws it, and one
+  /// with blocks in the hand takes the sword for it.
   void press() {
-    if (!hands.bowOut) attack.sword.press();
+    if (hands.bowOut) return;
+    if (hands.blocksOut) hands.takeSword();
+    attack.sword.press();
   }
 
   /// The factor of the harm to the player. With friends to free the fight is
@@ -632,6 +689,16 @@ final class Fight {
     sprinting = false;
     _spent = 0.35;
   }
+
+  /// How far the ground is under the feet after a step of [dx], [dz], or 0 in the
+  /// air.
+  double dropsBy(double dx, double dz) {
+    if (feet.inAir) return 0;
+    ground.step(x, y, z, dx, dz, _there);
+    return y - _there[3];
+  }
+
+  final _there = Float64List(4);
 
   /// How far the keys go along the way [dx], [dz], from -1 to 1.
   double goesTo(double dx, double dz) {
@@ -739,26 +806,16 @@ final class Fight {
       nx = eyes.crowd.x;
       nz = eyes.crowd.z;
     }
-    // An enemy stands in the way, and the player slides along it.
-    for (var i = 0; i < foes.length; i++) {
-      final f = foes[i];
-      if (!f.alive) continue;
-      final dx = nx - f.x, dz = nz - f.z, d = rootOf(dx * dx + dz * dz);
-      if (d >= _body || d < 1e-3) continue;
-      nx = f.x + dx / d * _body;
-      nz = f.z + dz / d * _body;
-    }
+    // The enemies in the way go aside, and that takes a part of the speed.
+    bodies.slows(nx - x, nz - z, _wants * dt);
     final fromX = x, fromZ = z;
-    feet.move(ground, nx - x, nz - z, dt);
+    feet.move(ground, bodies.stepX, bodies.stepZ, dt);
     // The steps follow the way that a wall leaves, without the push of a hit.
     _gx = (x - fromX - px) / dt;
     _gz = (z - fromZ - pz) / dt;
     vx = _gx - sx / dt;
     vz = _gz - sz / dt;
   }
-
-  /// The least distance between the middles of two bodies.
-  static const _body = 0.75;
 
   void _sprint(double dt) {
     final c = controls, ahead = c.forward > 0.5;
@@ -786,6 +843,8 @@ final class Fight {
       ..boolean(sprinting)
       ..boolean(_forward)
       ..boolean(_isRed);
+    shape.snapWrite(w);
+    bodies.snapWrite(w);
     enemies.snapWrite(w);
     blasts.snapWrite(w);
     for (final b in beside) {
@@ -812,6 +871,7 @@ final class Fight {
     openings.snapWrite(w);
     stage.snapWrite(w);
     others.snapWrite(w);
+    blocks.snapWrite(w);
     final set = _set;
     w
       ..boolean(set != null)
@@ -852,6 +912,8 @@ final class Fight {
     sprinting = r.boolean();
     _forward = r.boolean();
     _isRed = r.boolean();
+    shape.snapRead(r);
+    bodies.snapRead(r);
     enemies.snapRead(r);
     blasts.snapRead(r);
     for (final b in beside) {
@@ -879,6 +941,7 @@ final class Fight {
     openings.snapRead(r);
     stage.snapRead(r);
     others.snapRead(r);
+    blocks.snapRead(r);
     final had = r.boolean();
     _setIn = r.uint();
     if (had) _setBytes = r.bytes();

@@ -270,9 +270,23 @@ abstract final class PlayerMods {
   /// overlays and in the mod's own folder all count, and one with a mistake
   /// counts as absent.
   static List<Borrow> borrowsOver(Set<String> names) => [
+    for (final (_, borrows) in borrowsByMod(names)) ...borrows,
+  ];
+
+  // alloc-cold: once per slice.
+  /// The mods of [borrowsOver] with what each one borrows.
+  static List<(PlayerMod, List<Borrow>)> borrowsByMod(Set<String> names) => [
     for (final m in activeOver(names).reversed)
-      for (final rel in [for (final n in names) '$n/$borrowFile', borrowFile])
-        if (_find(m.dir, rel) case (final path, false)) ..._borrowsIn(path),
+      (
+        m,
+        [
+          for (final rel in [
+            for (final n in names) '$n/$borrowFile',
+            borrowFile,
+          ])
+            if (_find(m.dir, rel) case (final path, false)) ..._borrowsIn(path),
+        ],
+      ),
   ];
 
   static List<Borrow> _borrowsIn(String path) {

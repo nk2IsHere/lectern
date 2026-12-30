@@ -125,7 +125,7 @@ final class _ShadowView {
   final cellBytes = <Uint8List?>[];
   // alloc: once per view
   final cellSpecs = <TargetSpec?>[];
-  final prepass = Float32List(4);
+  final prepass = Float32List(12);
   late final Uint8List prepassBytes = prepass.buffer.asUint8List();
   List<Attachment>? colors;
   Attachment? depth;

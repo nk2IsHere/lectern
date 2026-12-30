@@ -16,7 +16,8 @@ final class GameNames {
       speed = _of(v, 'speed', 'Combat Character - Speed Multiplier'),
       most = _of(v, 'stamina_most', 'Combat Player - Stamina Max'),
       stamina = _of(v, 'stamina', 'Combat Player - Current Stamina'),
-      tired = _of(v, 'tired', 'Combat Player - Is Exhausted') {
+      tired = _of(v, 'tired', 'Combat Player - Is Exhausted'),
+      icon = v.text('icon', 'ui_combat_weaponIcon') {
     v.check();
   }
 
@@ -39,4 +40,7 @@ final class GameNames {
 
   /// The most stamina, the stamina that is left and whether it is used up.
   final int most, stamina, tired;
+
+  /// The agent with the picture of the weapon. Its texture has this name too.
+  final String icon;
 }

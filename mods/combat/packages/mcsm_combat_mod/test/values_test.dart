@@ -40,8 +40,8 @@ void main() {
   test('a mistake gets a note and leaves the default', () {
     final notes = <String>[];
     final v = FightValues.read(
-      ['{steps: {walk: fast, wlak: 3}}'],
-      '[{scene: a}]',
+      [fileOf('{steps: {walk: fast, wlak: 3}}')],
+      fileOf('[{scene: a}]'),
       notes,
     ).single;
     expect(v.steps.walk, 4.3);
@@ -49,7 +49,21 @@ void main() {
       'steps.walk is not a number',
       'steps.wlak is no value of the mod',
     ]);
-    expect(FightValues.read(['{a: [}'], '', notes..clear()), isEmpty);
-    expect(notes.single, startsWith('a mistake in line 1'));
+    final bad = [fileOf('{a: [}')];
+    expect(FightValues.read(bad, fileOf(''), notes..clear()), isEmpty);
+    expect(notes.single, startsWith('here.yml has a mistake in line 1'));
+  });
+
+  test('a part that stands twice in a file is told by its name', () {
+    final notes = <String>[];
+    final rules = [
+      fightsFile('rules.yml'),
+      fileOf('camera: {lens: 60}\nstamina: {}\ncamera: {near: 2}\n'),
+    ];
+    expect(FightValues.read(rules, fileOf('[{scene: a}]'), notes), isEmpty);
+    expect(notes, [
+      'here.yml has "camera" twice, the second time in line 3. Put both parts '
+          'together. This episode has no free fight.',
+    ]);
   });
 }

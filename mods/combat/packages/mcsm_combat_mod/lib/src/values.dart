@@ -6,6 +6,8 @@ import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'beside.dart' show BesideValues;
+import 'block_values.dart';
+import 'bodies.dart';
 import 'dodge_values.dart';
 import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;
@@ -252,6 +254,9 @@ final class ViewValues {
   final double distance, height, aside;
 }
 
+/// A file of fights in YAML and its name in the folder of the mod.
+typedef FightFile = ({String name, String text});
+
 /// The values of the camera.
 final class CameraValues {
   CameraValues(ValueMap v)
@@ -263,6 +268,8 @@ final class CameraValues {
       sharp = v.flag('sharp'),
       near = v.number('near', 1.8),
       clip = v.number('clip', 1.3),
+      clear = v.number('clear', 0),
+      clearNear = v.number('clear_near', 0),
       waits = v.number('waits', 0.5),
       nearer = v.number('nearer', 4),
       farther = v.number('farther', 2),
@@ -310,6 +317,13 @@ final class CameraValues {
 
   /// The distance from the camera at which the frame begins, 0 for the game's own.
   final double clip;
+
+  /// The radius at the player of the way that leaves leave clear, 0 for none.
+  final double clear;
+
+  /// The share of the way to the player on which there are no leaves in the whole
+  /// frame, 0 for none.
+  final double clearNear;
 
   /// The seconds of free room before the camera goes back, and the most metres in a
   /// second by which it comes nearer and goes farther away.
@@ -392,6 +406,7 @@ final class FightValues {
       place = PlaceValues(v),
       steps = StepValues(v.part('steps')),
       look = LookValues(v.part('look')),
+      bodies = BodiesValues(v.part('bodies')),
       space = SpaceValues(v.part('space')),
       others = OthersValues(v.part('others')),
       sword = SwordValues(v.part('sword')),
@@ -403,6 +418,7 @@ final class FightValues {
       thrown = ThrownValues(v.part('thrown')),
       parry = ParryValues(v.part('parry')),
       arrows = ArrowValues(v.part('arrows')),
+      blocks = BlockValues(v.part('blocks')),
       holds = v.texts('holds'),
       signs = v.number('signs', 1).clamp(0, 2),
       effects = EffectValues(v.part('effects')),
@@ -454,6 +470,7 @@ final class FightValues {
   final PlaceValues place;
   final StepValues steps;
   final LookValues look;
+  final BodiesValues bodies;
   final SpaceValues space;
   final OthersValues others;
   final SwordValues sword;
@@ -467,6 +484,9 @@ final class FightValues {
   final ThrownValues thrown;
   final ParryValues parry;
   final ArrowValues arrows;
+
+  /// What the player builds with.
+  final BlockValues blocks;
 
   /// The strength of the signs of an attack on the screen, 0 for none and at most 2.
   final double signs;
@@ -504,28 +524,39 @@ final class FightValues {
 
   // alloc-cold: once per session
   /// Reads the fights of [episode], a list of places, over the [rules], of which
-  /// a later one counts before an earlier one. All are texts in YAML, and
-  /// [notes] gets their mistakes.
+  /// a later one counts before an earlier one. All are files in YAML, and
+  /// [notes] gets their mistakes. A file that YAML refuses leaves no fight.
   static List<FightValues> read(
-    List<String> rules,
-    String episode,
+    List<FightFile> rules,
+    FightFile episode,
     List<String> notes,
   ) {
-    final List<Object?> base;
-    final Object? places;
-    try {
-      base = [for (final r in rules) loadYaml(r)];
-      places = loadYaml(episode);
-    } on YamlException catch (e) {
-      notes.add(
-        'a mistake in line ${(e.span?.start.line ?? 0) + 1}: '
-        '${e.message}',
-      );
-      return const [];
+    var good = true;
+    Object? parse(FightFile f) {
+      try {
+        return loadYaml(f.text);
+      } on YamlException catch (e) {
+        good = false;
+        notes.add('${_mistakeIn(f.name, e)} This episode has no free fight.');
+        return null;
+      }
     }
+
+    final base = [for (final r in rules) parse(r)], places = parse(episode);
+    if (!good) return const [];
     return [
       if (places is List)
         for (final p in places) FightValues(ValueMap.of([...base, p], notes)),
     ];
+  }
+
+  /// What [e] says about the file [name]. A part that stands twice is easy to
+  /// miss in a long file, thus it has words of its own.
+  static String _mistakeIn(String name, YamlException e) {
+    final line = (e.span?.start.line ?? 0) + 1;
+    return e.message.startsWith('Duplicate mapping key')
+        ? '$name has "${e.span?.text}" twice, the second time in line $line. '
+              'Put both parts together.'
+        : '$name has a mistake in line $line: ${e.message}';
   }
 }

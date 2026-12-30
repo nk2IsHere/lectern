@@ -26,6 +26,15 @@ in vec4 v_tangent;
 out vec4 frag_color;
 
 #include "bodies/depth_params.glsl"
+#if !SOLID
+uniform TtPrepassInfo {
+  vec4 camera_forward;  // xyz: the prepass's camera forward
+  vec4 clear_way;       // the way that the camera wants to see
+  vec4 clear_near;      // (bodies/clear_way.glsl)
+}
+prepass_info;
+#include "bodies/clear_way.glsl"
+#endif
 
 #include "bodies/pulled_table.glsl"
 uniform sampler s0;
@@ -45,6 +54,9 @@ void main() {
                           material_params.uv_xform.zw);
     float va = material_params.mode.w > 0.5 ? v_color.a : 1.0;
     if (d.a * va * material_params.lm.z <= material_params.lm.y) {
+      discard;
+    }
+    if (material_params.mode.z > 1.5 && clearsWay(v_viewvector, prepass_info.camera_forward.xyz, prepass_info.clear_way, prepass_info.clear_near, 0.001)) {
       discard;
     }
   }

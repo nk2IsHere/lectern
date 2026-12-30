@@ -5,6 +5,7 @@ library;
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 
 export 'src/frame/frames.dart';
+export 'src/frame/fscene_pools.dart';
 export 'src/frame/fscene_vertices.dart';
 export 'src/frame/glb_source.dart';
 export 'src/frame/look_frame.dart';
@@ -62,6 +63,7 @@ export 'src/render/ecs/caster_store.dart' show CasterStore, buildWorkers;
 export 'src/render/exe_matrix.dart';
 export 'src/render/frame_look.dart';
 export 'src/render/frame_source.dart';
+export 'src/render/lent_meshes.dart';
 export 'src/render/lighting/light_env.dart';
 export 'src/render/lighting/light_env_model.dart';
 export 'src/render/look_light.dart';

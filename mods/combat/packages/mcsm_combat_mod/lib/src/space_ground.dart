@@ -16,7 +16,7 @@ final class SpaceGround implements Ground {
   // alloc-cold: once per fight and restore
   SpaceGround._(
     this.set,
-    this._space,
+    this.blocks,
     this._ways,
     this._only,
     this._boxes,
@@ -28,7 +28,8 @@ final class SpaceGround implements Ground {
   /// The ground of [space], which was cut from [set]. The fight stays in the
   /// [limits] of its place, or else in the walk [boxes]. Without both it stays in
   /// the box of the set. The camera has the spaces [thick] and [thin] of
-  /// [thinOf], or else the whole one.
+  /// [thinOf], or else the whole one. The blocks of [put] are there from the
+  /// start.
   factory SpaceGround(
     SpaceSet set,
     SceneSpace space,
@@ -36,27 +37,30 @@ final class SpaceGround implements Ground {
     LimitValues? limits,
     SceneSpace? thick,
     SceneSpace? thin,
+    List<int> put = const [],
   }) {
+    final live = SpaceBlocks(space, beside: [?thick?.grid]), at = live.floors;
     if (limits != null && !limits.isEmpty) {
       boxes = null;
-      space.floors.mark(PlaceMark.limits, (x, _, z) => limits.holds(x, z));
+      at.mark(PlaceMark.limits, (x, _, z) => limits.holds(x, z));
     } else if (boxes != null) {
-      markWalkBoxes(space.floors, boxes);
+      markWalkBoxes(at, boxes);
     } else {
       final [x0, _, z0, x1, _, z1] = set.box;
-      space.floors.mark(
+      at.mark(
         PlaceMark.limits,
         (x, _, z) => x > x0 + 1 && x < x1 - 1 && z > z0 + 1 && z < z1 - 1,
       );
     }
+    live.restore(put);
     final only = boxes != null ? PlaceMark.boxes : PlaceMark.limits;
     return SpaceGround._(
       set,
-      space,
-      space.ways(only: only),
+      live,
+      live.ways(only: only),
       only,
       boxes,
-      thin == null ? space.grid : thick?.grid,
+      thick != null ? live.beside(0) : (thin == null ? live.grid : null),
       thin?.grid,
     );
   }
@@ -114,7 +118,9 @@ final class SpaceGround implements Ground {
 
   /// What the space was cut from, for a snapshot.
   final SpaceSet set;
-  final SceneSpace _space;
+
+  /// The space of this fight, with the blocks that come into it.
+  final SpaceBlocks blocks;
 
   /// What stops a camera, and the things through which it goes.
   final SpaceGrid? _thick, _thin;
@@ -122,7 +128,7 @@ final class SpaceGround implements Ground {
   final int _only;
   final WalkBoxes? _boxes;
   late final _body = SpaceBody()
-    ..floors = _space.floors
+    ..floors = blocks.floors
     ..only = _only;
 
   /// The goal of the ways as it is now.
@@ -146,7 +152,7 @@ final class SpaceGround implements Ground {
       ..x = x
       ..y = _outOfFloor(x, y, z)
       ..z = z;
-    final free = b.walk(_space.grid, dx, dz);
+    final free = b.walk(blocks.grid, dx, dz);
     out
       ..[0] = b.x
       ..[1] = b.y
@@ -159,11 +165,11 @@ final class SpaceGround implements Ground {
   /// of the game can lie some hundredths under the blocks, and feet in a block
   /// neither step nor jump.
   double _outOfFloor(double x, double y, double z) {
-    final grid = _space.grid;
+    final grid = blocks.grid;
     if (grid.groundAt(x, y, z, half: SpaceBody.halfWidth) != double.infinity) {
       return y;
     }
-    final f = _space.floors, p = f.at(x, y, z, around: 0.8);
+    final f = blocks.floors, p = f.at(x, y, z, around: 0.8);
     return p >= 0 && f.heights[p] > y ? f.heights[p] : y;
   }
 
@@ -176,7 +182,7 @@ final class SpaceGround implements Ground {
     double by,
     double bz,
   ) {
-    final g = _space.grid;
+    final g = blocks.grid;
     return g.ray(ax, ay, az, bx, by, bz, _hit, mask: SpaceKind.body)
         ? _hit.share
         : 1;
@@ -184,7 +190,7 @@ final class SpaceGround implements Ground {
 
   @override
   double headroom(double x, double y, double z) =>
-      _space.grid.headroom(x, y, z, 4);
+      blocks.grid.headroom(x, y, z, 4);
 
   @override
   double nearest(double x, double y, double z, Float64List out) {
@@ -196,9 +202,9 @@ final class SpaceGround implements Ground {
       ax = out[0];
       az = out[2];
     }
-    final f = _space.floors, p = f.at(ax, y, az, up: 1.1);
+    final f = blocks.floors, p = f.at(ax, y, az, up: 1.1);
     if (p < 0 || f.marks[p] & _only != _only) return double.infinity;
-    if (_ways.goal >= 0 && _ways.field[p] >= SpaceWays.far) {
+    if (!isShut && _ways.goal >= 0 && _ways.field[p] >= SpaceWays.far) {
       return double.infinity;
     }
     final c = f.columns[p];
@@ -321,12 +327,31 @@ final class SpaceGround implements Ground {
     return true;
   }
 
+  /// Whether blocks shut the player off, so that no way leads to him from where
+  /// the enemies are.
+  bool isShut = false;
+
+  /// Whether a way leads from [x], [y], [z] to the place of [lead], as far as one
+  /// knows. One outside of the limits comes in by itself.
+  bool leads(double x, double y, double z) {
+    final f = blocks.floors, p = f.at(x, y, z);
+    if (p < 0 || _ways.goal < 0 || f.marks[p] & _only != _only) return true;
+    return _ways.field[p] < SpaceWays.far;
+  }
+
+  /// Whether the fight goes on at [x], [y], [z], as the ground there is in its
+  /// limits.
+  bool holds(double x, double y, double z) {
+    final f = blocks.floors, p = f.at(x, y, z, around: 0.8);
+    return p >= 0 && f.marks[p] & _only == _only;
+  }
+
   // alloc-cold: once per target
   @override
   Ground twin() => SpaceGround._(
     set,
-    _space,
-    _space.ways(only: _only),
+    blocks,
+    blocks.ways(only: _only),
     _only,
     _boxes,
     _thick,

@@ -30,17 +30,18 @@ local kLight = "Render EnvLight Group"
 local kCreeper, kSkeleton = "CreeperSpawn", "SkeletonSpawn"
 local kKinds = { "ZombieSpawn", kCreeper, kSkeleton }
 
--- The game's icon of the weapon with the button of its swing, as Season Two has them. The game's thread hides and shows
--- the others.
+-- The scene with the game's icon of the weapon. Lectern's screen draws the picture of the icon beside those of the other
+-- things that Jesse can take, thus none of the game's own shows. The game's thread would show them again.
 local kIcons = "ui_combat.scene"
-local kIcon, kMouse = "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse"
-local kOthers = {
+local kIconAgents = {
   "ui_combat_arrowLeft",
   "ui_combat_arrowRight",
+  "ui_combat_weaponIcon",
   "ui_combat_weaponIcon2",
   "ui_combat_weaponSwapArrows",
   "ui_combat_weaponSwapController",
   "ui_combat_weaponSwapController2",
+  "ui_combat_weaponSwapMouse",
   "ui_combat_weaponSwapMouse2",
   "ui_combat_weaponSwapTouch",
   "ui_combat_weaponSwapTouch2",
@@ -63,24 +64,30 @@ return function(game)
   -- Makes what the place gives to Jesse beside the sword, such as a shield, and what a blast shows. The mod's code holds
   -- and moves it. A thing takes the light of the sword. Those of the last fight can still be there, thus each fight has names of its own.
   local make = guard(function(player)
-    local names, meshes = FreeCombat.Things()
+    local names, meshes, textures = FreeCombat.Things()
     local sword = game.sword(player)
     local light = sword and sword.mProps[kLight]
     fights = fights + 1
     for i, name in ipairs(names) do
       local own = "freeCombat_" .. fights .. name .. i
-      local isLight = name == "light"
+      -- A thing without a mesh is a light, and one with a set of properties in its place is an effect.
+      local isLight, isEffect = meshes[i] == "", string.find(meshes[i], "%.prop$")
       if (isLight or ResourceExists(meshes[i])) and not AgentExists(own) then
-        local prop = isLight and "light.prop" or "module_renderable.prop"
+        local prop = isLight and "light.prop" or isEffect and meshes[i] or "module_renderable.prop"
         local thing = AgentCreate(own, prop, nil, nil, AgentGetScene(player), false, true)
-        if not isLight then
+        if not isLight and not isEffect then
           AgentSetProperty(thing, "D3D Mesh", meshes[i])
+          if textures[i] ~= "" then
+            ShaderOverrideAllTextures(thing, textures[i] .. ".d3dtx")
+          end
         end
-        if light then
+        if light and not isEffect then
           AgentSetProperty(thing, kLight, light)
         end
         if name == "shield" or name == "bow" then
           AgentAttachToNode(thing, player, "wrist_L")
+        elseif name == "held" then
+          AgentAttachToNode(thing, player, "wrist_R")
         end
         table.insert(things, thing)
         FreeCombat.Thing(name, thing)
@@ -119,10 +126,7 @@ return function(game)
   end)
 
   local function frame()
-    hide(kIcon, false)
-    -- The button that the icon shows for a pad jumps in a free fight.
-    hide(kMouse, not Input_UseCursor())
-    for _, name in ipairs(kOthers) do
+    for _, name in ipairs(kIconAgents) do
       hide(name, true)
     end
   end
@@ -582,8 +586,8 @@ return function(game)
 
   -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
   -- buttons for it.
-  -- On a pad the first one jumps, the second one dodges and the left trigger raises the shield. These are their codes, as
-  -- not every episode has the names of all.
+  -- On a pad the first one jumps, the second one dodges and the left trigger uses what Jesse holds. These are their codes,
+  -- as not every episode has the names of all.
   local function isOther(code)
     return code == 512 or code == 513 or code == 520
   end

@@ -46,6 +46,8 @@ local function make(player)
       end
       if name == "shield" or name == "bow" then
         AgentAttachToNode(thing, player, "wrist_L")
+      elseif name == "held" then
+        AgentAttachToNode(thing, player, "wrist_R")
       end
       FreeCombat.Keep(thing)
       FreeCombat.Thing(name, thing)
@@ -57,44 +59,20 @@ local icon
 local begun = guard(function(player)
   if FreeCombat.Active() then
     make(player)
-    icon(player)
+    icon()
     -- The steps have clips of their own.
     player.mProps[kWalkAnimator] = false
   end
 end)
 
--- The game's icon of the weapon in the hand. A bow has none, and its picture lies on a cell of the inventory then.
--- Lectern's screen draws the item too.
-local kIcon, kBow = "ui_combat_weaponIcon", "ui_combat_weaponItem"
-local shown
-function icon(player)
-  if not AgentExists(kIcon) then
-    return
-  end
-  local hand = FreeCombat.Hand()
-  local bow = hand == "bow"
-  if hand ~= shown then
-    if bow and not AgentExists(kBow) then
-      local agent = AgentCreate(kBow, "ui_combat_weaponIcon.prop", AgentGetWorldPos(kIcon), nil, "ui_combat.scene", false, true)
-      AgentSetProperty(agent, "Render Global Scale", 0.69)
-      AgentSetProperty(agent, "Render Layer", 3)
-      ShaderOverrideAllTextures(agent, "ui_icon_bow.d3dtx")
-      FreeCombat.Keep(agent)
+-- Lectern's screen draws the picture of the game's icon beside those of the other things that Jesse can take.
+local kIcons = { "ui_combat_weaponIcon", "ui_combat_weaponSwapMouse", "ui_combat_weaponSwapController" }
+function icon()
+  for _, name in ipairs(kIcons) do
+    if AgentExists(name) and not AgentIsHidden(name) then
+      AgentHide(name, true)
     end
-    if bow then
-      ShaderOverrideAllTextures(AgentFind(kIcon), "ui_inventory_cell.d3dtx")
-    elseif shown and player.currentWeapon then
-      ShaderOverrideAllTextures(AgentFind(kIcon), player.currentWeapon:GetUITexture())
-    end
-    shown = hand
   end
-  if AgentExists(kBow) and AgentIsHidden(kBow) == bow then
-    AgentHide(kBow, not bow)
-  end
-  -- The game's picture beside it has the mouse button of the sword. The button that it shows for a pad jumps in a free fight.
-  AgentHide(kIcon, false)
-  AgentHide("ui_combat_weaponSwapMouse", bow or not Input_UseCursor())
-  AgentHide("ui_combat_weaponSwapController", true)
 end
 
 -- Gives the game's bar the stamina of the mod, with the part of the last use that goes out of it.
@@ -134,7 +112,7 @@ local finish = guard(function(player)
     if empty then
       ControllerKill(empty)
     end
-    shown, had, empty = nil, nil, nil
+    had, empty = nil, nil
   end
 end)
 
@@ -155,7 +133,7 @@ local function frame(player)
   local anchor = AgentFind("obj_" .. AgentGetName(player) .. "_combatAnchor")
   AgentSetWorldPos(anchor, AgentGetWorldPos(player))
   AgentSetWorldRot(anchor, AgentGetWorldRot(player))
-  icon(player)
+  icon()
   stamina(player)
 end
 
@@ -255,7 +233,7 @@ _G.CombatPlayer_Damaged = function(player, weapon, ...)
 end
 
 -- The keys and the pad of the fight are read by the mod's code, in each frame. The attack comes with the game's own
--- buttons for it. On a pad the first one jumps, the second one dodges and the left trigger raises the shield.
+-- buttons for it. On a pad the first one jumps, the second one dodges and the left trigger uses what Jesse holds.
 local function isOther(code)
   return code == kEventCodeButtonA or code == kEventCodeButtonB or code == kEventCodeTriggerL
 end

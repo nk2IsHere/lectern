@@ -38,6 +38,7 @@ uniform texture2D view_occlusion;
 #define SUNLIT_KEY
 
 #include "bodies/four_lights.glsl"
+#include "bodies/light_map.glsl"
 #include "bodies/sunlit.glsl"
 #include "bodies/sunlit_lamps.glsl"
 
@@ -57,6 +58,7 @@ uniform texture2D giSides;
 #include "bodies/look_sides.glsl"
 #endif
 #include "bodies/view_open.glsl"
+#include "bodies/clear_way.glsl"
 
 const vec3 LUMINANCE = vec3(0.3, 0.59, 0.11);
 
@@ -112,6 +114,7 @@ void main() {
   half4 vc = half4(materialRow(M_MODE).w > 0.5 ? GetVertexColor() : vec4(1.0));
   float a = d.a * vc.a * materialRow(M_LM).z;
   if (materialRow(M_MODE).z > 0.5 && a <= materialRow(M_LM).y) discard;
+  if (materialRow(M_MODE).z > 1.5 && clearsWay(v_viewvector, view_info.camera_forward.xyz, view_info.clear_way, view_info.clear_near, 0.0)) discard;
 
   vec3 p = TtFrame(GetWorldPosition());
   vec3 side = normalize(TtFrame(GetWorldNormal()));
@@ -158,7 +161,13 @@ void main() {
     vec2 at = materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0();
     vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
     half3 places[9];
-    lightAround(at + dFdx(at) * way.x + dFdy(at) * way.y, places);
+    at += dFdx(at) * way.x + dFdy(at) * way.y;
+    if (lightMapIsColor()) {
+      half3 all = half3(lightMapTexel().rgb);
+      for (int i = 0; i < 9; i++) places[i] = all;
+    } else {
+      lightAround(at, places);
+    }
     map = half3(litHardLight(places, mapHue) * materialRow(M_LM).x);
   }
   half1 shadow = half1(0.0);
@@ -382,7 +391,7 @@ void main() {
     float deep = hot * smoothstep(0.75, 0.95, 1.0 - min(shines.r, min(shines.g, shines.b)) / most);
     vec3 shipped = lit4.rgb + emissiveTexel(GetUV0()).rgb * materialRow(M_LM).w;
     if (mapped) {
-      vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+      vec4 lm = lightMapTexel();
       vec3 map = lm.rgb * materialRow(M_LM).x * lm.a;
       shipped += map * map;
     }

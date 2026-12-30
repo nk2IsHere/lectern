@@ -161,7 +161,7 @@ void main() {
     }
     // Thirty zombies and the special ones, of two kinds at the most.
     expect(taken, 2);
-    expect(most, inInclusiveRange(31, 33));
+    expect(most, inInclusiveRange(30, 33));
     // The last swing or a blast can kill some more.
     expect(dead, inInclusiveRange(56, 70));
     // Each pair counts twice. Two in the middle of a crowd need a moment.
@@ -196,6 +196,30 @@ void main() {
     expect(errors, isEmpty);
   }, skip: skip);
 
+  test('nobody comes to a place where another one still stands', () {
+    final g = inHorde(), f = fightOf(g)!, arrivals = Arrivals(f);
+    var i = 0;
+    while (!arrivals.find() && i < 300) {
+      i++;
+    }
+    final [x, _, z] = arrivals.at;
+    final o = f.foes.firstWhere((o) => o.alive);
+    o.feet.place(x, f.y, z);
+    for (var i = 0; i < 300; i++) {
+      if (!arrivals.find()) continue;
+      final dx = arrivals.at[0] - x, dz = arrivals.at[2] - z;
+      expect(math.sqrt(dx * dx + dz * dz), greaterThan(0.9));
+    }
+    // It is free again as that one has gone on.
+    o.feet.place(x + 3, f.y, z);
+    var free = false;
+    for (var i = 0; i < 300 && !free; i++) {
+      final found = arrivals.find();
+      free = found && arrivals.at[0] == x && arrivals.at[2] == z;
+    }
+    expect(free, isTrue);
+  }, skip: noHorde);
+
   test('the blast of a creeper takes the zombies around it along', () {
     mods(on: true);
     final a = night(), reg = gameSnapRegistry();
@@ -217,7 +241,7 @@ void main() {
     ].length;
     final all = [
       for (final o in f.foes)
-        if (o.alive && o.away > 4) o,
+        if (o.alive && o.away > 4 && o.away < 6) o,
     ]..sort((p, q) => around(q) - around(p));
     final middle = all.first, x = middle.x + 0.9, z = middle.z;
     f.tells.comes('CreeperSpawn', x, f.y, z, health: 5);

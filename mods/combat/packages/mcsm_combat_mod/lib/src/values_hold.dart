@@ -88,6 +88,7 @@ final class ShieldValues {
 final class BowValues {
   BowValues(ValueMap v)
     : meshes = v.texts('meshes'),
+      icon = v.text('icon'),
       low = v.text('low'),
       aim = v.text('aim'),
       rest = v.numbers('rest', const [0.3, -0.6, 0.75]),
@@ -111,6 +112,9 @@ final class BowValues {
   /// The meshes of the bow at rest and drawn, in the order of the draw. Without
   /// any the player has no bow.
   final List<String> meshes;
+
+  /// Its picture in an inventory.
+  final String icon;
 
   /// The clips in which the player stands with it, at rest and drawn.
   final String low, aim;

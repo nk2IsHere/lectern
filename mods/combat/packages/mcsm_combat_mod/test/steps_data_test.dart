@@ -27,7 +27,7 @@ void main() {
     test('$kind steps in all directions without a slide', () {
       final v = FightValues.read(
         rulesOf('$episode.yml'),
-        '[{scene: a}]',
+        fileOf('[{scene: a}]'),
         [],
       ).single.foes[kind]!.steps;
       final index = SliceIndex(slice);
@@ -47,7 +47,7 @@ void main() {
       mods(on: true);
       final v = FightValues.read(
         rulesOf('$episode.yml'),
-        '[{scene: a}]',
+        fileOf('[{scene: a}]'),
         [],
       ).single.steps;
       final index = SliceIndex(slice);

@@ -9,6 +9,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'blast.dart';
 import 'fight.dart';
 import 'foe.dart';
+import 'friend.dart';
 import 'gait.dart' show rootOf;
 import 'impact.dart' show SoundPick;
 import 'thrown.dart' show Blow;
@@ -114,11 +115,12 @@ final class Fuse {
     _byHit = lit = false;
   }
 
-  /// Goes on by [dt] seconds at the distance [away] from the player.
-  void update(double dt, double away) {
+  /// Goes on by [dt] seconds at the distance [away] from the player. It does not
+  /// light itself while it is [quiet].
+  void update(double dt, double away, {required bool quiet}) {
     bursts = false;
     if (!burns) {
-      if (away < values.lights) light(byHit: false);
+      if (!quiet && away < values.lights) light(byHit: false);
       return;
     }
     since += dt;
@@ -162,40 +164,85 @@ final class Fuse {
 /// The bomb [o] of the fight [f] goes off. It throws everybody near it.
 void burst(Fight f, Foe o) {
   final k = o.values.bomb;
+  explode(
+    f,
+    k,
+    o.x,
+    o.z,
+    (k.takes, k.staggers, k.throws),
+    of: o,
+    harms: (blow) {
+      o.fuse!.part = switch (blow) {
+        Blow.fall => 1,
+        Blow.stagger => 0.5,
+        _ => 0,
+      };
+      if (o.fuse!.part > 0 && f.canBeHurt) f.tells.reached(o);
+    },
+  );
+  f.tells.bursts(o);
+}
+
+/// The distances within which a blast takes and staggers one, and the way by
+/// which it throws one beside it.
+typedef BlastSize = (double, double, double);
+
+// alloc-cold: once per blast
+/// A blast with the values [k] and the [size] at [x], [z]. It throws everybody
+/// near it but for the bomb [of]. A dead one is one of [by] or of the player.
+/// It [harms] the player by what it does to him, and only throws him without that.
+void explode(
+  Fight f,
+  BombValues k,
+  double x,
+  double z,
+  BlastSize size, {
+  Foe? of,
+  Friend? by,
+  void Function(Blow blow)? harms,
+}) {
+  final (takes, staggers, throws) = size;
   // The scripts take the dead out of the list.
   for (final e in [...f.foes]) {
-    if (identical(e, o) || !e.alive) continue;
-    final dx = e.x - o.x, dz = e.z - o.z, d = rootOf(dx * dx + dz * dz);
-    if (d > k.staggers) continue;
+    if (identical(e, of) || !e.alive) continue;
+    final dx = e.x - x, dz = e.z - z, d = rootOf(dx * dx + dz * dz);
+    if (d > staggers) continue;
     final way = math.max(d, 0.1), ex = dx / way, ez = dz / way;
-    if (d > k.takes) {
+    if (d > takes) {
       if (e.fuse != null) continue;
-      e.open(0.7, ex, ez, 0.4 + 0.9 * (1 - d / k.staggers));
+      e.open(0.7, ex, ez, 0.4 + 0.9 * (1 - d / staggers));
       f.tells.opened(e);
       continue;
     }
     if (e.armour?.isWhole ?? false) f.tells.breaks(e);
     // One beside it flies farther.
-    final near = 1 - 0.4 * d / k.takes;
-    e.blast(ex, ez, k.throws * near, k.hop * near);
-    e.fuse != null ? e.fuse!.chain() : f.tells.blasted(e, k.points);
+    final near = 1 - 0.4 * d / takes;
+    e.blast(ex, ez, throws * near, k.hop * near);
+    if (e.fuse case final u?) {
+      u.chain();
+    } else if (by == null || by.friends.takes(e, k.points)) {
+      f.tells.blasted(e, k.points);
+    }
   }
-  final dx = f.x - o.x, dz = f.z - o.z, way = math.max(o.away, 0.1);
-  final cx = f.follow.x - o.x, cz = f.follow.z - o.z;
+  final dx = f.x - x, dz = f.z - z;
+  var away = rootOf(dx * dx + dz * dz), covered = false;
+  if (f.blocks.all.isNotEmpty) {
+    // One on a pillar is farther away, and a block between them is as good as a
+    // shield.
+    final y = of?.y ?? f.feet.ground, high = f.y - y;
+    away = rootOf(away * away + high * high);
+    covered = f.blocks.between(x, y + 0.8, z, f.x, f.y + 1.1, f.z) != null;
+  }
+  final cx = f.follow.x - x, cz = f.follow.z - z;
   final far = math.max(0.1, rootOf(cx * cx + cz * cz)), see = k.blast;
-  final push = see.camera * math.max(0.0, 1 - o.away / see.far);
+  final push = see.camera * math.max(0.0, 1 - away / see.far);
   f.impact.away(cx / far, cz / far, push);
   // Who dodges it feels the shake alone.
   final blow = f.dodge.isSafe
       ? Blow.none
-      : f.thrown.blowAt(o.away, guarded: f.hands.stops(-dx, -dz));
-  o.fuse!.part = switch (blow) {
-    Blow.fall => 1,
-    Blow.stagger => 0.5,
-    _ => 0,
-  };
-  if (o.fuse!.part > 0 && f.canBeHurt) f.tells.reached(o);
-  f.thrown.meets(blow, dx / way, dz / way, o.away);
+      : f.thrown.blowAt(away, guarded: covered || f.hands.stops(-dx, -dz));
+  harms?.call(blow);
+  final way = math.max(away, 0.1);
+  f.thrown.meets(blow, dx / way, dz / way, away);
   f.impact.says(k.sounds, 1);
-  f.tells.bursts(o);
 }

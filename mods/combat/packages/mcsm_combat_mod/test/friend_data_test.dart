@@ -35,6 +35,42 @@ void main() {
     }
   }
 
+  test('no line of a friend is read in the step in which somebody says it', () {
+    final g = inHorde(), f = fightOf(g)!;
+    final reads = <(String, double)>[];
+    final ids = {
+      for (final p in f.friends.all)
+        for (final l in p.values.lines.values) ...l,
+    };
+    g.slice.onLoad = (kind, name, ms) {
+      if (ids.any((id) => name.contains('$id'))) reads.add((name, ms));
+    };
+    var i = 0;
+    while (!f.friends.isRead) {
+      waits(g, 1 / 60);
+      i++;
+    }
+    // One in a step, before the first of them can call for help.
+    expect((i, i < 60), (ids.length, true));
+    expect(reads, isNotEmpty);
+    // A folder's listing for a file that is not there takes 0.3 s.
+    for (final (name, ms) in reads) {
+      expect(ms, lessThan(150), reason: name);
+    }
+    reads.clear();
+    for (final p in f.friends.all) {
+      for (final id in p.values.lines.values.expand((l) => l)) {
+        final name = 'say_$id.chore', to = {'speaker': p.agent!.name};
+        final c = g.playChore(name, priority: 9000, remap: to);
+        expect(c?.length, greaterThan(0.2), reason: name);
+        waits(g, 3 / 60);
+        c!.fadeOut(0);
+      }
+    }
+    expect(reads, isEmpty);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('a friend holds off a ring, is freed and fights along', () {
     final g = inHorde(), f = fightOf(g)!, p = f.friends.all.first;
     expect(isShown(g, p.agent!), isTrue);
@@ -83,8 +119,9 @@ void main() {
     expect(near, greaterThan(60 * 15));
     expect(blows, greaterThan(150));
     expect(most, greaterThan(0));
-    // A fifth of the dead are its, and a creeper has others.
-    expect(f.friends.kills, lessThanOrEqualTo(0.2 * f.stage.dead + 1));
+    // A part of the dead are its, and a creeper has others.
+    final share = f.values.friends.share;
+    expect(f.friends.kills, lessThanOrEqualTo(share * f.stage.dead + 1));
     expect(f.stage.dead, greaterThan(before));
     expect(f.friends.kills, greaterThan(0));
     expect(errors, isEmpty);
@@ -94,7 +131,7 @@ void main() {
     final g = inHorde(), f = fightOf(g)!;
     final screen = FightHud();
     Object? hud(String item, String key) {
-      screen.show(f, g.clock);
+      screen.show(g, f, g.clock);
       return screen.model.get(fightScreenName, item, key);
     }
 

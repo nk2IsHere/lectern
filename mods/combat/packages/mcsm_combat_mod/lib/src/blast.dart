@@ -9,10 +9,12 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
+import 'blocks.dart' show Block;
 import 'dice.dart';
 import 'fight.dart';
 import 'float_key.dart';
 import 'gait.dart' show rootOf, wrapAngle;
+import 'lamp.dart';
 import 'shown.dart';
 import 'values.dart';
 
@@ -40,7 +42,8 @@ final class BlastValues {
       up = v.numbers('up', const [4.5, 8]),
       out = v.numbers('out', const [1.4, 4.4]),
       stay = v.number('stay', 3),
-      past = v.number('past', 8).round() {
+      past = v.number('past', 8).round(),
+      breaks = v.number('breaks', 2.5) {
     v.check();
   }
 
@@ -85,24 +88,11 @@ final class BlastValues {
   /// The number of small pieces that fly past the camera from a blast near the
   /// player.
   final int past;
+
+  /// The metres within which it breaks the blocks of the player.
+  final double breaks;
 }
 
-/// The keys of a light in each season.
-final _lights = [
-  for (final p in const ['Light', 'EnvLight -'])
-    (
-      on: symbolOfLua(p == 'Light' ? 'Light Turned On' : 'EnvLight - Enabled'),
-      colour: symbolOfLua('$p Color'),
-      strength: symbolOfLua('$p Intensity'),
-      reach: symbolOfLua(
-        p == 'Light' ? 'Light Max Distance' : 'EnvLight - Radius',
-      ),
-    ),
-];
-final _whole = symbolOfLua('Light Min Distance');
-final _baked = symbolOfLua('Dynamic on LightMap');
-final _lamp = symbolOfLua('Light Look Lamp');
-final _groups = symbolOfLua('Light Groups');
 final _size = symbolOfLua('Render Global Scale');
 final _colourOf = symbolOfLua('Render Diffuse Color');
 final _tint = symbolOfLua('Emitter - Global Tint');
@@ -113,8 +103,9 @@ final _livesLeast = symbolOfLua('Emitter - PP Lifespan Min');
 
 /// The light of one blast.
 final class _Light {
-  _Light(this.agent);
-  final GameAgent agent;
+  _Light(this.lamp);
+  final Lamp lamp;
+  GameAgent get agent => lamp.agent;
 
   /// The seconds since its blast, or -1.
   double since = -1;
@@ -123,11 +114,11 @@ final class _Light {
 /// A piece of the ground. Its whole way is known as it starts: a flight and two
 /// bounces to its place, where it lies on a face.
 final class _Piece {
-  _Piece(this.agent, {this.isShard = false});
+  _Piece(this.agent, this.kind);
   final GameAgent agent;
 
-  /// Whether it is a piece of an armour.
-  final bool isShard;
+  /// What it is a piece of: `earth`, `shard` of an armour or `chip` of a block.
+  final String kind;
   double since = -1;
 
   /// Its size, the place of its start, the way over the ground, the way of its
@@ -180,10 +171,9 @@ final class Blasts {
   bool take(GameSession s, String name, GameAgent a) {
     switch (name) {
       case 'light':
-        _shines.add(_Light(a));
-        _joinGroups(s, a);
-      case 'earth' || 'shard':
-        _pieces.add(_Piece(a, isShard: name == 'shard'));
+        _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
+      case 'earth' || 'shard' || 'chip':
+        _pieces.add(_Piece(a, name));
         lightAs(s, fight.attack.swordOf(s) ?? fight.player, a);
         show(s, a, false);
       default:
@@ -192,37 +182,10 @@ final class Blasts {
     return true;
   }
 
-  // alloc-cold: once per light and fight
-  /// Lets the light [a] reach all that the lights of the scene reach. A group of
-  /// the first season has its own lights.
-  void _joinGroups(GameSession s, GameAgent a) {
-    final all = <String, Object?>{};
-    var type = '';
-    for (final o in fight.player.scene.agents) {
-      final name = o.nameLower;
-      if (!name.contains('light_') || _above.any(name.contains)) continue;
-      final v = s.propsOf(o).get(_groups);
-      if (v?.value case final List groups) {
-        type = v!.type;
-        for (final g in groups) {
-          all['$g'] = g;
-        }
-      }
-    }
-    if (type.isEmpty) return;
-    s.runtime.agentTransientSet(a.name, entry: a.data)
-      ..setLocal(_groups, type, [...all.values])
-      ..setLocal(_baked, 'bool', true)
-      ..setLocal(_lamp, 'bool', true)
-      ..setLocal(_lights.first.on, 'bool', false);
-  }
-
-  /// The parts of the names of lights that light the sky or a page.
-  static const _above = ['sky', 'moon', 'star', 'cloud', 'logo', 'ui_', 'lens'];
-
   // alloc-cold: once per blast
   /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
-  /// the agent [at]. Of a [close] one some earth flies past the camera.
+  /// the agent [at]. Of a [close] one some earth flies past the camera. It breaks
+  /// the blocks around it.
   void start(
     GameSession s,
     BlastValues k,
@@ -231,8 +194,10 @@ final class Blasts {
     double z,
     GameAgent? at, {
     required bool close,
+    double? breaks,
   }) {
     _now = k;
+    fight.blocks.blast(s, x, y, z, breaks ?? k.breaks);
     _Light? light;
     for (final l in _shines) {
       if (light == null || l.since < 0 || l.since > light.since) light = l;
@@ -271,7 +236,7 @@ final class Blasts {
     for (final p in _pieces) {
       if (left == 0) break;
       if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
-      if (p.isShard) continue;
+      if (p.kind != 'earth') continue;
       left--;
       left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
     }
@@ -283,13 +248,35 @@ final class Blasts {
     _now ??= k.pieces;
     var i = 0;
     for (final p in _pieces) {
-      if (!p.isShard || !p.agent.alive) continue;
+      if (p.kind != 'shard' || !p.agent.alive) continue;
       s.runtime.agentTransientSet(p.agent.name, entry: p.agent.data).setLocal(
         _colourOf,
         'Color',
         [...k.tint, 1.0],
       );
       _fly(s, p, k.pieces, x, y, z, i++, from: 1.1);
+    }
+  }
+
+  // alloc-cold: some times in a fight
+  /// Lets some small pieces [k] of the [kind] fall apart around [x], [y], [z],
+  /// those of a block without one. They have the light of the block [of].
+  void crumble(
+    GameSession s,
+    BlastValues k,
+    double x,
+    double y,
+    double z, {
+    String kind = 'chip',
+    Block? of,
+  }) {
+    _now ??= k;
+    var left = k.count;
+    for (final p in _pieces) {
+      if (left == 0) return;
+      if (p.kind != kind || p.since >= 0 || !p.agent.alive) continue;
+      if (of != null) fight.blocks.lit(s, p.agent, of);
+      _fly(s, p, k, x, y, z, left--, from: 0.5);
     }
   }
 
@@ -432,23 +419,15 @@ final class Blasts {
 
   /// Gives the light [l] its strength and its colour.
   void _shine(GameSession s, _Light l, BlastValues k) {
-    final a = l.agent, t = l.since;
-    if (!a.alive) return;
-    // alloc: the frames in which a blast shines
-    final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-    final own = s.propsOf(a).has(_lights.last.strength)
-        ? _lights.last
-        : _lights.first;
-    final on = t <= k.flash + k.glow;
-    p.setLocal(own.on, 'bool', on);
-    if (!on) return setFloat(s, a, own.strength, 0);
-    final white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
-    final c = white ? k.white : k.fire;
-    // alloc: the frames in which a blast shines
-    p.setLocal(own.colour, 'Color', [c[0], c[1], c[2], 1.0]);
-    setFloat(s, a, own.strength, white ? k.bright : k.warm * left * left);
-    setFloat(s, a, own.reach, k.reach);
-    if (identical(own, _lights.first)) setFloat(s, a, _whole, k.whole);
+    final t = l.since, white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
+    final fades = t > k.flash + k.glow ? 0.0 : k.warm * left * left;
+    l.lamp.shine(
+      s,
+      white ? k.white : k.fire,
+      white ? k.bright : fades,
+      k.reach,
+      whole: k.whole,
+    );
   }
 
   /// The seconds in which the smoke has the colour of the fire, those until it
@@ -538,14 +517,18 @@ final class Blasts {
         ch = libm.cos(h),
         sf = libm.sin(f),
         cf = libm.cos(f);
+    final x = ch * sf, y = sh * cf, z = -sh * sf, q = ch * cf;
+    // The mesh of a block can stand on its origin, and a piece turns around its
+    // middle.
+    final off = p.kind == 'chip' ? p.size * fight.blocks.rise : 0.0;
     a.placeWorld(
-      p.x + p.dx * along,
-      height,
-      p.z + p.dz * along,
-      ch * sf,
-      sh * cf,
-      -sh * sf,
-      ch * cf,
+      p.x + p.dx * along - off * 2 * (x * y - q * z),
+      height - off * (1 - 2 * (x * x + z * z)),
+      p.z + p.dz * along - off * 2 * (y * z + q * x),
+      x,
+      y,
+      z,
+      q,
     );
   }
 
@@ -570,7 +553,7 @@ final class Blasts {
       ..list(_pieces, (p) {
         w
           ..ref(p.agent)
-          ..boolean(p.isShard)
+          ..str(p.kind)
           ..doubles([p.since, p.size, p.x, p.z, p.dx, p.dz, p.heading, p.stay])
           ..doubles(p.way);
       })
@@ -593,9 +576,12 @@ final class Blasts {
   void snapRead(SnapReader r) {
     _dice.snapRead(r);
     r
-      ..listInto(_shines, () => _Light(r.ref<GameAgent>())..since = r.f64())
+      ..listInto(
+        _shines,
+        () => _Light(Lamp(r.ref<GameAgent>()))..since = r.f64(),
+      )
       ..listInto(_pieces, () {
-        final p = _Piece(r.ref<GameAgent>(), isShard: r.boolean());
+        final p = _Piece(r.ref<GameAgent>(), r.str());
         final d = r.doubles();
         p
           ..since = d[0]

@@ -103,3 +103,77 @@
     - animations/skM1_olivia/skM1_action_jesseShovesEnderman.glb
     - animations/skM1_olivia/skM1_action_jesseShovesEnderman.json
   reason: The push of a friend with a bow and of one without a weapon.
+- from: ep102
+  files:
+    - textures/obj_dispenser.ktx2
+    - textures/obj_dispenserSide.ktx2
+    - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.glb
+    - animations/skM1_jesse/skM1_idle_jesseHoldsTNTOverHead.json
+    - animations/skM1_jesse/skM1_action_nohrTossesTNTDownAtJesse.glb
+    - animations/skM1_jesse/skM1_action_nohrTossesTNTDownAtJesse.json
+  reason: The TNT that Axel throws, and the parts from which Olivia builds a small arrow machine.
+- from: ep103
+  files:
+    - json/landb/env_sorenvalley_english.landb.json
+    - audio/voice/367248745.mp3
+    - animations/skM1_axel/367248745.glb
+    - animations/skM1_axel/367248745.json
+    - json/landb/env_sorengrinder_english.landb.json
+    - audio/voice/367211307.mp3
+    - animations/skM1_axel/367211307.glb
+    - animations/skM1_axel/367211307.json
+  reason: What Axel calls as he throws, with the movements of the mouth.
+- from: ep101
+  files:
+    - json/landb/env_foresttreehouse_english.landb.json
+    - audio/voice/367345729.mp3
+    - animations/skM1_axel/367345729.glb
+    - animations/skM1_axel/367345729.json
+  reason: What Axel calls at the blast.
+- from: ep102
+  files:
+    - json/landb/env_elliecourtyard_english.landb.json
+    - audio/voice/367174761.mp3
+    - animations/skM1_olivia/367174761.glb
+    - animations/skM1_olivia/367174761.json
+    - json/landb/env_thenethertransition_english.landb.json
+    - audio/voice/367148774.mp3
+    - animations/skM1_olivia/367148774.glb
+    - animations/skM1_olivia/367148774.json
+  reason: What Olivia says at her machine.
+- from: ep104
+  files:
+    - json/landb/env_sorencourtyard104destroyed_english.landb.json
+    - audio/voice/367323050.mp3
+    - animations/skM1_olivia/367323050.glb
+    - animations/skM1_olivia/367323050.json
+    - audio/voice/367322413.mp3
+    - animations/skM1_axel/367322413.glb
+    - animations/skM1_axel/367322413.json
+  reason: What Olivia says when the machine works, and what Axel calls as he throws.
+- from: ep106
+  files:
+    - animations/skM1_jesse/skM1_action_jesseSpinAttackKillsZombieWithSword.glb
+    - animations/skM1_jesse/skM1_action_jesseSpinAttackKillsZombieWithSword.json
+  reason: The leap of Petra into the crowd.
+- from: ep107
+  files:
+    - json/landb/env_badlandsoutskirts_english.landb.json
+    - audio/voice/367523996.mp3
+    - animations/skM1_petra/367523996.glb
+    - animations/skM1_petra/367523996.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.
+- from: ep103
+  files:
+    - json/landb/env_sorengrinder_english.landb.json
+    - audio/voice/367211350.mp3
+    - animations/skM1_petra/367211350.glb
+    - animations/skM1_petra/367211350.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.
+- from: ep104
+  files:
+    - json/landb/env_forestchasm_english.landb.json
+    - audio/voice/367375596.mp3
+    - animations/skM1_petra/367375596.glb
+    - animations/skM1_petra/367375596.json
+  reason: What Petra calls as she leaps, with the movements of the mouth.

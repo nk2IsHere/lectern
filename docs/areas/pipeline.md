@@ -295,7 +295,13 @@ season's install of the same places without the options and without the checks.
 - The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
   settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`
   (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other
-  form: an S1 draw of a mesh in no set fails its frame ("S1/TtMeshBlendUnskinnedVertex.vert is not bundled").
+  form: a draw of one in no set is left out, and the log has "draw skipped" with the mesh.
+- The player cooks the meshes that a mod borrows for an episode of S1 itself (`prepareLentMeshes`, `lent_meshes.dart` of
+  `mcsm_look`), with the converter's own code for them (`addFsceneMeshes`). An isolate does it as the episode opens,
+  into `.prepared/<id>/meshes/<episode>/` beside the mod's prepared textures, and again only when a file or the version
+  of the cook changes. `withLentMeshes` puts these sets beside those of the scenes, so the game folder stays as it is.
+  They have no texture arrays, as a pulled draw takes a texture without one from its file. The log says what each mod
+  got, which mesh the game folder lacks and which one could not be read. S2 draws a mesh from its file and needs no set.
 - The cook keeps a slice's form unless `--into=archive|folder` says otherwise. On a packed slice it reads its inputs
   through `GameFile` (the arrays' and the programs' cooks get the files they read by path in a temporary folder),
   writes its files loose into the slice and then folds them in once: `cooked.zip` written again in the order of first

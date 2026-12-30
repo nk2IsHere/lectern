@@ -109,12 +109,17 @@ attack at once and the pause between their attacks.
 |---|---|---|
 | Walk, look | W, A, S, D, mouse | sticks |
 | Attack | left button | right trigger |
-| Shield, or draw the bow | right button | left trigger |
+| Use what is in the hand: shield with the sword, draw the bow, put a block | right button | left trigger |
 | Jump | Space | A |
 | Sprint | Shift held | B held, or the left stick pressed |
-| Sword, bow | 1, 2 | bumpers |
+| Take the sword, the bow, the blocks | 1, 2, 3 or the wheel | bumpers |
 | Dodge | Shift pressed, or Left Alt | B pressed |
 | Pause | Escape | Start |
+
+The second button always uses the thing in the hand, as in Minecraft. The owner asked for it in place of a key for
+building ("sane controls. right click of a mouse or triggers on controller"). The wheel and the bumpers go through the
+things that the place gives. Each has a cell at the lower right, and the one in the hand has the season's frame of a
+chosen cell and the picture of the button.
 
 Space pauses the game today. It jumps while a fight runs. The keys are rows on the Controls page.
 
@@ -131,7 +136,8 @@ It keeps Jesse at the left third and the aim at the middle. Each value moves smo
 | The bow drawn | 2.2 m | 1.8 m | 0.8 m |
 
 - A ray from Jesse's head to the camera keeps it out of walls. The camera comes nearer at once and goes back slowly.
-- A thing between the camera and Jesse that is no wall fades.
+- A thing between the camera and Jesse that is no wall fades. Leaves and vines have a soft hole there instead, since they
+  are parts of large meshes, and there are none close to the camera in the whole frame.
 - The fight begins with a cut, as today. The camera then looks to the nearest enemy. It ends with the game's own cut.
 - The mouse is slower near an enemy in the middle with a gamepad alone. Speed and inversion are settings.
 
@@ -172,14 +178,18 @@ These are parts of the core with values for each place, for both seasons.
 
 ### Building in a fight
 
-Blocks change the ground of a fight, they do no harm themselves. One key places a block, thus it fits between two swings.
+Blocks change the ground of a fight, they do no harm themselves. They are a thing in the hand like the sword. The attack
+takes the sword out and swings in the same press, thus Jesse always has a defence.
 
 | Rule | Value |
 |---|---|
-| Key | E, and X on a gamepad. A press places one block, held it places one every 0.2 s |
-| Place | The cell before Jesse where the look meets the ground or a block, up to 3 m away. Its outline shows while the key is held |
-| Under the feet | In a jump with the look down, the block comes under Jesse. This is the way up onto a wall or a pillar |
-| Number | 8 at the start of a fight. The count stands at the weapon's icon. A blast and a beaten armoured enemy leave some more, 12 at most |
+| Button | The one that uses the thing in the hand. A press places one block. Held for 0.35 s, it goes on every 0.2 s |
+| Place | Where the look meets the ground, a block or a wall within 4 m of Jesse, on the side that is looked at. A farther look puts it on the ground under the cross, 2.5 m from Jesse, and held it goes on with a wall across the look: two high, then to both sides. The wall stays in its line when Jesse turns |
+| Never dead | Where Jesse or an enemy stands at the place that is looked at, the block goes under the cross. A held button puts nothing at the side of its own blocks, as the wall would come towards Jesse |
+| Outline | Shows the next place while the blocks are in the hand. What is behind figures and blocks is not drawn |
+| Under the feet | In a jump the block comes under Jesse, or at a wall that is looked at. This is the way up onto a pillar |
+| In the hand | A block of 0.35 m in place of the sword, and the arm goes out as one is placed. No shield meanwhile, which is the price of building |
+| Number | 8 at the start of a fight, in the cell of the blocks. A blast and a beaten armoured enemy leave some more, 12 at most. After the last one the sword comes back by itself |
 | Hold | A block takes 4 blows of a zombie. Its cracks show how many are left. A creeper's blast breaks all within 2.5 m |
 | End | All blocks break when the fight ends, thus no later shot has them |
 | Material | By the place: dirt in the first night, cobblestone from the fortress and the street |
@@ -197,7 +207,10 @@ The grid of a scene is shared and stays as it is. A fight has a small set of pla
 the bodies and the floors ask both. The ways know of a placed cell by a mark at the places around it, and the field of
 distances is computed again within the next 0.5 s as today. Sight and arrows ask the same cells.
 
-The blocks use the block meshes of the season, lit as the scene. Sounds are those of the material.
+The blocks use the block meshes of the season, and the sounds are those of the material. A block counts as a part of the
+scene: it has the light of the ground on which it stands. Season One has that light in maps, which the space of the scene
+reads as it is cut. The lights of the figures do not reach a block, as they are two to three times brighter than a scene
+at night. Season Two lights the loose things of a scene by the lights of the scene, and a block with them.
 
 ## The story
 

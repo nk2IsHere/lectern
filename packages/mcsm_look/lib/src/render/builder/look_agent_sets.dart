@@ -231,7 +231,7 @@ extension _TtAgentSets on LookPasses {
           continue;
         }
         final group = look.groupFor(tt.diffuseTexture);
-        final lightmapped = tt.family == Family.lightmapped;
+        final lightmapped = ttLightmapped(tt, look);
         final o = _objects.putIfAbsent(
           '${a.name}|$group|$lightmapped',
           () => LookObject(a.name, group, lightmapped: lightmapped),

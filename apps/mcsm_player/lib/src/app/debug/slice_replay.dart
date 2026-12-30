@@ -44,7 +44,10 @@ Future<void> runPlanReplay(
   if (cooked != null) {
     final replaced = replacedTextures(slice);
     runner.pulled = kind == PlanKind.ttEffects
-        ? ttPulledFrom(cooked, replaced: replaced)
+        ? ttPulledFrom(
+            withLentMeshes(cooked, await prepareLentMeshes(slice, log: print)),
+            replaced: replaced,
+          )
         : pulledFrom(cooked, replaced: replaced);
   }
   ProgramLog.shared?.watch(runner);

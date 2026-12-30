@@ -387,6 +387,16 @@ class ChoreInst {
   set dropsMovers(bool v) => _dropsMovers = v;
   bool _dropsMovers = false;
 
+  /// The agents that the chore does not move, by their names in the scene, or
+  /// null for none. [dropsMovers] keeps all of them in place. With this one the
+  /// weapon in a fighter's hand still gets its grip, which is a mover of the
+  /// weapon, while the fighter stays. Nested chores take their root's. Not in
+  /// snapshots, as [dropsMovers] is not.
+  bool Function(String agent)? get staysPut =>
+      parent == null ? _staysPut : parent!.staysPut;
+  set staysPut(bool Function(String agent)? v) => _staysPut = v;
+  bool Function(String agent)? _staysPut;
+
   /// The part of an agent's body that the pose of this root chore reaches, or
   /// null for the whole body. The other agents of the chore keep all of
   /// theirs. Not in snapshots, as [dropsMovers] is not. Set it before the

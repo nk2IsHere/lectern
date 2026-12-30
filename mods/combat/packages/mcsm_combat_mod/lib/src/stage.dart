@@ -58,7 +58,7 @@ final class Stage {
   /// be out of reach.
   void counts(double dt, {required bool some}) {
     _empty = some || goal <= 0 ? 0 : _empty + dt;
-    if (_empty > _alone) dead = goal;
+    if (_empty > _alone && dead < goal) dead = goal;
   }
 
   // alloc-cold: once per fight

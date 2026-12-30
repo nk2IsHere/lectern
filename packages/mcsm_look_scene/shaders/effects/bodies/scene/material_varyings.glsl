@@ -29,6 +29,8 @@ out vec4 frag_color;
 // w: 1 for an orthographic camera, 0 for perspective.
 uniform ViewInfo {
   highp vec4 camera_forward;
+  highp vec4 clear_way;  // the way that the camera wants to see (bodies/clear_way.glsl)
+  highp vec4 clear_near;
 }
 view_info;
 #endif  // FLUTTER_SCENE_NO_VIEW_INFO

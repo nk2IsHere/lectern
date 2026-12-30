@@ -30,15 +30,24 @@ final class HintValues {
 /// done what it is about, and one of a thing that the player did before does not
 /// come at all.
 final class Hints {
-  Hints(this.values, String fight, bool Function(String name) fits)
-    : names = [
-        if (values.fights.contains(fight))
-          for (final n in values.names)
-            if (fits(n)) n,
-      ],
-      _wait = values.from;
+  Hints(
+    this.values,
+    String fight,
+    bool Function(String name) fits, {
+    this.suits = _always,
+  }) : names = [
+         if (values.fights.contains(fight))
+           for (final n in values.names)
+             if (fits(n)) n,
+       ],
+       _wait = values.from;
   final HintValues values;
   final List<String> names;
+
+  /// Whether a hint is about what the player does now. One about a thing waits
+  /// until the thing is in the hands.
+  final bool Function(String name) suits;
+  static bool _always(String name) => true;
 
   /// The hint that shows or comes next, the seconds until it comes, and those
   /// for which it has been there and still is.
@@ -70,9 +79,11 @@ final class Hints {
     if (left > 0) {
       age += dt;
       left -= dt;
-      if (left > _goes && did.contains(names[_next])) left = _goes;
+      final done = did.contains(names[_next]), waits = !suits(names[_next]);
+      if (left > _goes && (done || waits)) left = _goes;
       if (left > 0) return;
       left = 0;
+      if (waits && !done) return;
       _next++;
       _wait = values.gap;
       return;
@@ -83,6 +94,14 @@ final class Hints {
     if (_next >= names.length) return;
     _wait = math.max(0.0, _wait - dt);
     if (_wait > 0) return;
+    // One that suits comes before those that have to wait.
+    var at = _next;
+    while (at < names.length &&
+        (did.contains(names[at]) || !suits(names[at]))) {
+      at++;
+    }
+    if (at >= names.length) return;
+    if (at > _next) names.insert(_next, names.removeAt(at));
     age = 0;
     left = values.seconds;
   }

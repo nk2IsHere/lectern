@@ -8,6 +8,7 @@ import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import 'clear_way.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show easeShare, rootOf, wrapAngle;
@@ -25,6 +26,7 @@ final class FightCamera {
       follow = FollowCamera(fight.values.camera.followOf(fight.values.look)),
       lens = Lens(fight.values.camera.lens),
       plane = NearPlane(fight.values.camera.clip),
+      way = ClearWay(fight.values.camera.clear, fight.values.camera.clearNear),
       pull = Pull(fight.values.camera.pull, fight.options.camera),
       views = Views(fight),
       shoulder = Shoulder(fight);
@@ -36,6 +38,7 @@ final class FightCamera {
   final FollowCamera follow;
   final Lens lens;
   final NearPlane plane;
+  final ClearWay way;
   final Pull pull;
   final Views views;
   final Shoulder shoulder;
@@ -67,6 +70,7 @@ final class FightCamera {
       ..setAll(0, carrier.localTransform)
       ..setAll(7, agent.localTransform);
     lens.begin(s, agent);
+    way.begin(s, agent, fight.player);
     _pointer(s, false);
     final v = values.usual, f = fight;
     follow
@@ -101,6 +105,7 @@ final class FightCamera {
     _pointer(s, true);
     lens.end(s, agent);
     plane.end(s, agent);
+    way.end(s, agent);
     final v = _was;
     agent.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
     carrier.setLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
@@ -307,6 +312,7 @@ final class FightCamera {
     follow.snapWrite(w);
     lens.snapWrite(w);
     plane.snapWrite(w);
+    way.snapWrite(w);
     _dodges.snapWrite(w);
     pull.snapWrite(w);
     views.snapWrite(w);
@@ -325,6 +331,7 @@ final class FightCamera {
     follow.snapRead(r);
     lens.snapRead(r);
     plane.snapRead(r);
+    way.snapRead(r);
     _dodges.snapRead(r);
     pull.snapRead(r);
     views.snapRead(r);

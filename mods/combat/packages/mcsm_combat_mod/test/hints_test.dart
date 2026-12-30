@@ -51,6 +51,27 @@ void main() {
     },
   );
 
+  test('one about a thing waits until the thing is in the hands', () {
+    var holds = false;
+    final h = Hints(
+      v,
+      'first',
+      (_) => true,
+      suits: (n) => n != 'guard' || holds,
+    );
+    final did = <String>{}, all = <String?>[];
+    for (var i = 0; i < 220; i++) {
+      // Between 4 and 7 the shield is there, and from 12 on for good.
+      holds = i > 40 && i < 70 || i > 120;
+      h.update(0.1, did);
+      if (all.isEmpty || all.last != h.now) all.add(h.now);
+    }
+    expect(all, [
+      ...[null, 'attack', null, 'guard', null, 'jump', null, 'guard'],
+      ...[null, 'bow', null],
+    ]);
+  });
+
   test('another fight has none', () {
     expect(Hints(v, 'second', (_) => true).names, isEmpty);
   });

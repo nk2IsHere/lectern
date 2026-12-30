@@ -26,6 +26,11 @@ class AgentLook {
         v(agent, 'Render Diffuse Color'),
         Vector4(1, 1, 1, 1),
       ),
+      lightMapColor = switch (v(agent, 'Render Light Map Color')) {
+        final v? => keyColor(v, Vector4.zero()).xyz,
+        null => null,
+      },
+      clearsWay = keyBool(v(agent, 'Render Clears Way'), false),
       emissionColor = keyColor(
         v(agent, 'Render Emission Color'),
         Vector4(0, 0, 0, 0),
@@ -180,6 +185,17 @@ class AgentLook {
   final _swap = <String, String?>{};
 
   Map<String, String>? _overrides;
+
+  /// `Render Light Map Color`, the value that a light map of the agent's sets would
+  /// have everywhere, for a mesh without one that belongs to a scene with baked
+  /// light. Such a set draws in all as one with a light map ([ttLightmapped]). The
+  /// key is a mod's. No agent of the game has it.
+  final Vector3? lightMapColor;
+
+  /// `Render Clears Way`: the cut-out sets of the agent, such as leaves and vines,
+  /// give way to a camera that has to show something behind them (the key
+  /// `Clear Way To` of the camera). The key is a mod's.
+  final bool clearsWay;
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
