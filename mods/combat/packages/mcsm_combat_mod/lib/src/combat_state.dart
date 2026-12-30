@@ -1,5 +1,4 @@
 // The combat mod's state in a session, with the calls of its Lua.
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -32,18 +31,20 @@ final _health = symbolOfLua('Health - Current');
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
-    String text(File? f) => f?.readAsStringSync() ?? '';
+    FightFile? read(String name) => switch (mod.ownFile(name)) {
+      final f? => (name: name, text: f.readAsStringSync()),
+      null => null,
+    };
     final slice = session.slice.root;
     final names = SliceOverlays.of(slice).stackNames;
     final rules = [
-      text(mod.ownFile('fights/rules.yml')),
+      ?read('fights/rules.yml'),
       // Those of the season, in the season's own folder.
-      for (final n in names)
-        if (mod.ownFile('$n/fights/rules.yml') case final f?) text(f),
+      for (final n in names) ?read('$n/fights/rules.yml'),
     ];
     for (final n in names) {
-      final f = mod.ownFile('fights/$n.yml');
-      if (f != null) places.addAll(FightValues.read(rules, text(f), _notes));
+      final f = read('fights/$n.yml');
+      if (f != null) places.addAll(FightValues.read(rules, f, _notes));
     }
   }
 

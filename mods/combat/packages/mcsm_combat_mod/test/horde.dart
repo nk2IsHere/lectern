@@ -90,6 +90,7 @@ GameSession inHorde() {
   while (fightOf(g) == null && g.clock < 30) {
     g.tick(1 / 60);
   }
+  if (fightOf(g) == null) fail('no fight: ${errors.join('\n')}');
   return g;
 }
 

@@ -253,6 +253,9 @@ final class ViewValues {
   final double distance, height, aside;
 }
 
+/// A file of fights in YAML and its name in the folder of the mod.
+typedef FightFile = ({String name, String text});
+
 /// The values of the camera.
 final class CameraValues {
   CameraValues(ValueMap v)
@@ -513,28 +516,39 @@ final class FightValues {
 
   // alloc-cold: once per session
   /// Reads the fights of [episode], a list of places, over the [rules], of which
-  /// a later one counts before an earlier one. All are texts in YAML, and
-  /// [notes] gets their mistakes.
+  /// a later one counts before an earlier one. All are files in YAML, and
+  /// [notes] gets their mistakes. A file that YAML refuses leaves no fight.
   static List<FightValues> read(
-    List<String> rules,
-    String episode,
+    List<FightFile> rules,
+    FightFile episode,
     List<String> notes,
   ) {
-    final List<Object?> base;
-    final Object? places;
-    try {
-      base = [for (final r in rules) loadYaml(r)];
-      places = loadYaml(episode);
-    } on YamlException catch (e) {
-      notes.add(
-        'a mistake in line ${(e.span?.start.line ?? 0) + 1}: '
-        '${e.message}',
-      );
-      return const [];
+    var good = true;
+    Object? parse(FightFile f) {
+      try {
+        return loadYaml(f.text);
+      } on YamlException catch (e) {
+        good = false;
+        notes.add('${_mistakeIn(f.name, e)} This episode has no free fight.');
+        return null;
+      }
     }
+
+    final base = [for (final r in rules) parse(r)], places = parse(episode);
+    if (!good) return const [];
     return [
       if (places is List)
         for (final p in places) FightValues(ValueMap.of([...base, p], notes)),
     ];
+  }
+
+  /// What [e] says about the file [name]. A part that stands twice is easy to
+  /// miss in a long file, thus it has words of its own.
+  static String _mistakeIn(String name, YamlException e) {
+    final line = (e.span?.start.line ?? 0) + 1;
+    return e.message.startsWith('Duplicate mapping key')
+        ? '$name has "${e.span?.text}" twice, the second time in line $line. '
+              'Put both parts together.'
+        : '$name has a mistake in line $line: ${e.message}';
   }
 }
