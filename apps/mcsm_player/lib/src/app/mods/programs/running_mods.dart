@@ -11,10 +11,18 @@ import 'package:prismarine_programs/host.dart' show ProgramHandle;
 
 /// A mod whose program runs. An isolate can receive it and make parts of it.
 final class RunningMod {
-  RunningMod(this.id, ProgramHandle this.handle, this.folders)
-    : hasPlayer = handle.parts.contains(playerPart),
-      _look = handle.parts.contains(lookPart) ? programLook(handle) : null,
-      _stages = _stagesOf(folders.own);
+  /// A call of the look that takes longer than [lookLimit] milliseconds ends the
+  /// mod, 0 for never.
+  RunningMod(
+    this.id,
+    ProgramHandle this.handle,
+    this.folders, {
+    int lookLimit = 250,
+  }) : hasPlayer = handle.parts.contains(playerPart),
+       _look = handle.parts.contains(lookPart)
+           ? programLook(handle, limit: lookLimit)
+           : null,
+       _stages = _stagesOf(folders.own);
 
   /// A mod with [look] alone whose code is in Lectern, for tests.
   RunningMod.inside(this.id, this.folders, {required Look Function() look})

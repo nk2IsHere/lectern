@@ -46,6 +46,9 @@ abstract final class FrameOutputs {
   /// the plain copy then unless the run asks for its own pictures.
   static bool offscreen = false;
 
+  /// Notifies of a change of the outputs, also of the first one that comes.
+  static Listenable get changes => _joined;
+
   /// The registered outputs as one, or null without any.
   static FrameOutput? get output => _joined.all.isEmpty ? null : _joined;
 
