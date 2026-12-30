@@ -21,15 +21,16 @@ final fightActions = [
     'Attack',
     UiInput.mouse(kPrimaryButton),
     'Swings the sword. A swing does its whole harm once the bar under the aim '
-        'is full.',
+        'is full. With blocks in the hand it takes the sword first.',
   ),
   const GameAction(
     'guard',
-    'Shield or Bow',
+    'Use What You Hold',
     UiInput.mouse(kSecondaryButton),
-    'Raises the shield while you hold it. A press just before a blow parries '
-        'it, with the sword too. With the bow in the hand it draws, and '
-        'letting go shoots.',
+    'With the sword it raises the shield while you hold it, and a press just '
+        'before a blow parries it. With the bow it draws, and letting go '
+        'shoots. With blocks it puts one, in a jump under your feet, and held '
+        'it goes on.',
   ),
   GameAction(
     'jump',
@@ -52,23 +53,23 @@ final fightActions = [
     'Leaps like the key above and never runs.',
   ),
   GameAction(
-    'build',
-    'Build',
-    _k(LogicalKeyboardKey.keyE),
-    'Puts a block before you, and held it goes on with a wall. In a jump the '
-        'block comes under your feet.',
-  ),
-  GameAction(
     'sword',
     'Take the Sword',
     _k(LogicalKeyboardKey.digit1),
-    'Takes the sword and the shield.',
+    'Takes the sword and the shield. The wheel of the mouse goes through all '
+        'that you have.',
   ),
   GameAction(
     'bow',
     'Take the Bow',
     _k(LogicalKeyboardKey.digit2),
     'Takes the bow in a fight in which you have one.',
+  ),
+  GameAction(
+    'blocks',
+    'Take the Blocks',
+    _k(LogicalKeyboardKey.digit3),
+    'Takes the blocks to build with. An outline shows where the next one goes.',
   ),
 ];
 
@@ -77,10 +78,9 @@ final fightActions = [
 const fightPad = {
   'a': 'It jumps in a free fight.',
   'b': 'It dodges in a free fight, and held it runs.',
-  'x': 'It builds with blocks in a free fight.',
-  'lb': 'It changes between sword and bow in a free fight.',
-  'rb': 'It changes between sword and bow in a free fight.',
-  'lt': 'It raises the shield or draws the bow in a free fight.',
+  'lb': 'It takes the thing before the one that you hold in a free fight.',
+  'rb': 'It takes the next thing in a free fight.',
+  'lt': 'It uses what you hold in a free fight: shield, bow or blocks.',
   'rt': 'It attacks or draws the bow in a free fight.',
   'ls': 'It runs in a free fight.',
 };

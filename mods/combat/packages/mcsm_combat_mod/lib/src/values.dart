@@ -6,7 +6,7 @@ import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'beside.dart' show BesideValues;
-import 'blocks.dart' show BlockValues;
+import 'block_values.dart';
 import 'dodge_values.dart';
 import 'effects.dart';
 import 'friend_values.dart' show FriendsValues;

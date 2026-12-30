@@ -33,25 +33,91 @@ void main() {
     g.controls.keysDown.clear();
   }
 
-  const build = 0x45, jump = 0x20;
+  const use = 2, jump = 0x20, sword = 0x31, blocks = 0x33;
 
   List<(int, int, int)> cells(Fight f) => [
     for (final b in f.blocks.all) (b.bx, b.by, b.bz),
   ];
 
-  test('a press puts one block before the player, which stops him', () {
-    final g = inHorde(), f = fightOf(g)!;
+  /// Takes the blocks into the hand.
+  Fight taken(GameSession g) {
     waits(g, 1);
+    waits(g, 2 / 60, [blocks]);
+    waits(g, 0.3);
+    return fightOf(g)!;
+  }
+
+  /// Turns the look down to [tilt] by the mouse.
+  void looks(GameSession g, double tilt) {
+    final f = fightOf(g)!;
+    for (var i = 0; i < 120 && (f.follow.tilt - tilt).abs() > 0.01; i++) {
+      final way = (tilt - f.follow.tilt).clamp(-0.05, 0.05);
+      g.controls.hostCursor = (x: 0.5, y: 0.5 + way / 2);
+      waits(g, 1 / 60);
+    }
+    g.controls.hostCursor = (x: 0.5, y: 0.5);
+    waits(g, 0.2);
+    expect(f.follow.tilt, closeTo(tilt, 0.05));
+  }
+
+  test(
+    'the blocks are a thing in the hand, and the sword is one press away',
+    () {
+      final g = inHorde();
+      final f = taken(g), h = f.hands;
+      GameAgent? held() => f.player.scene.agents
+          .where((a) => a.name.contains('held'))
+          .firstOrNull;
+      final blade = f.attack.swordOf(g)!;
+      expect((h.slot, blade.hidden), (Hands.building, true));
+      expect(isShown(g, held()!), isTrue);
+      expect(f.blocks.aims, isTrue, reason: 'the outline without a button');
+      // No shield with them.
+      f.blocks.left = 0;
+      waits(g, 2 / 60);
+      expect((h.slot, blade.hidden), (Hands.sword, false));
+      f.blocks.left = 3;
+      waits(g, 2 / 60, [blocks]);
+      expect(h.slot, Hands.building);
+      // The press of a swing takes the sword and swings.
+      g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
+      waits(g, 2 / 60);
+      expect((h.slot, f.attack.plays), (Hands.sword, true));
+      expect((blade.hidden, held()!.hidden), (false, true));
+      waits(g, 1);
+      // The wheel goes through all that is there, on and back.
+      void wheel(int code) {
+        g.post(InputEvent(code, 1, x: 0.5, y: 0.5));
+        waits(g, 1 / 60);
+      }
+
+      wheel(FightKeys.wheelDown);
+      expect(h.slot, Hands.building);
+      wheel(FightKeys.wheelDown);
+      expect(h.slot, Hands.sword);
+      wheel(FightKeys.wheelUp);
+      expect(h.slot, Hands.building);
+      waits(g, 2 / 60, [sword]);
+      expect(h.slot, Hands.sword);
+      expect(errors, isEmpty);
+    },
+    skip: noHorde,
+  );
+
+  test('a press puts one block before the player, which stops him', () {
+    final g = inHorde(), f = taken(g);
     final had = f.blocks.left, x = f.x, z = f.z;
     expect(had, f.values.blocks.count);
-    waits(g, 2 / 60, [build]);
+    // One that is let go in time puts no second one.
+    waits(g, 0.3, [use]);
     waits(g, 0.5);
     expect((f.blocks.left, f.blocks.all.length), (had - 1, 1));
     final b = f.blocks.all.single, s = f.blocks.space!;
     final at = b.agent.world.$1;
     expect(isShown(g, b.agent), isTrue);
     expect(at.x, closeTo(s.xOf(b.bx) + 0.5, 1e-4));
-    expect(at.y - 0.5, closeTo(f.y, 0.1));
+    // The mesh of this place stands on its origin.
+    expect(at.y, closeTo(f.y, 0.1));
     final dx = at.x - x, dz = at.z - z, far = math.sqrt(dx * dx + dz * dz);
     expect(far, inInclusiveRange(1, 2.6));
     final way = math.atan2(dx, dz) - f.follow.yaw;
@@ -67,27 +133,69 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
-  test('the held key goes on with a wall, two blocks high and in one line', () {
-    final g = inHorde(), f = fightOf(g)!, had = f.blocks.left;
-    waits(g, 1);
-    waits(g, 1.1, [build]);
+  test('the held button goes on with a wall, also while the player turns', () {
+    final g = inHorde(), f = taken(g), had = f.blocks.left;
+    waits(g, 0.4, [use]);
+    expect(f.blocks.all.length, 2);
+    for (var i = 0; i < 40; i++) {
+      g.controls.hostCursor = (x: 0.51, y: 0.5);
+      waits(g, 1 / 60, [use]);
+    }
     final all = cells(f);
-    expect(all.length, inInclusiveRange(5, 7));
+    expect(all.length, inInclusiveRange(4, 6));
     expect({for (final c in all) c.$2}, hasLength(2));
     final xs = {for (final c in all) c.$1}, zs = {for (final c in all) c.$3};
     expect(math.min(xs.length, zs.length), 1);
-    waits(g, 3, [build]);
+    waits(g, 3, [use]);
     expect((f.blocks.left, f.blocks.all.length), (0, had));
+    // After the last one the sword is back. The button is still that of the block.
+    expect(f.hands.slot, Hands.sword);
+    expect(f.hands.raised, 0);
+    waits(g, 0.1);
+    waits(g, 0.4, [use]);
+    expect(f.hands.raised, 1);
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
+  test('a look at a near place puts the block there', () {
+    final g = inHorde(), f = taken(g), s = f.blocks.space!;
+    looks(g, 0.75);
+    double far(Block b) {
+      final dx = s.xOf(b.bx) + 0.5 - f.x, dz = s.zOf(b.bz) + 0.5 - f.z;
+      return math.sqrt(dx * dx + dz * dz);
+    }
+
+    // The middle of the frame meets the ground this far from the player.
+    final c = f.follow, way = (c.y - f.y) / math.tan(c.tilt);
+    final px = c.x + math.sin(c.yaw) * way, pz = c.z + math.cos(c.yaw) * way;
+    expect((f.blocks.tx, f.blocks.tz), (s.blockX(px), s.blockZ(pz)));
+    waits(g, 2 / 60, [use]);
+    expect(
+      (s.blockX(px), s.blockZ(pz)),
+      (f.blocks.all.single.bx, f.blocks.all.single.bz),
+    );
+    expect(far(f.blocks.all.single), lessThan(4.6));
+    // The side of a block that is looked at has the next one.
+    waits(g, 0.2);
+    waits(g, 2 / 60, [use]);
+    final [one, two] = cells(f);
+    expect((one.$1 - two.$1).abs() + (one.$3 - two.$3).abs(), 1);
+    expect(one.$2, two.$2);
+    // Held on one place it can go up there, but no block comes at its side.
+    f.blocks
+      ..blast(g, f.x, f.y, f.z, 60)
+      ..left = 8;
+    waits(g, 0.2);
+    waits(g, 1.5, [use]);
+    expect({for (final b in f.blocks.all) (b.bx, b.bz)}, hasLength(1));
     expect(errors, isEmpty);
   }, skip: noHorde);
 
   test('in a jump the block comes under the feet', () {
-    final g = inHorde(), f = fightOf(g)!;
-    waits(g, 1);
-    final y = f.y;
+    final g = inHorde(), f = taken(g), y = f.y;
     for (var n = 1; n <= 3; n++) {
       waits(g, 2 / 60, [jump]);
-      waits(g, 2 / 60, [build]);
+      waits(g, 2 / 60, [use]);
       waits(g, 0.9);
       expect(f.blocks.all, hasLength(n));
       expect(f.feet.inAir, isFalse);
@@ -103,10 +211,10 @@ void main() {
 
   /// Jesse stands on a pillar of [n] blocks.
   void stands(GameSession g, int n) {
-    waits(g, 1);
+    taken(g);
     for (var i = 0; i < n; i++) {
       waits(g, 2 / 60, [jump]);
-      waits(g, 2 / 60, [build]);
+      waits(g, 2 / 60, [use]);
       waits(g, 0.9);
     }
     expect(fightOf(g)!.blocks.all, hasLength(n));
@@ -143,9 +251,8 @@ void main() {
   }, skip: noHorde);
 
   test('a snapshot has the blocks, and the space without them is whole', () {
-    final a = inHorde(), f = fightOf(a)!, reg = gameSnapRegistry();
-    waits(a, 1);
-    waits(a, 0.7, [build]);
+    final a = inHorde(), f = taken(a), reg = gameSnapRegistry();
+    waits(a, 0.7, [use]);
     waits(a, 0.1);
     final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
     List<Object?> state(GameSession g) {
@@ -160,7 +267,7 @@ void main() {
       for (final g in [a, b]) {
         g.controls.keysDown
           ..clear()
-          ..addAll([if (i > 60 && i < 75) build, if (i > 90) 0x57]);
+          ..addAll([if (i > 60 && i < 75) use, if (i > 90) 0x57]);
         g.tick(1 / 60);
       }
       expect(state(b), state(a), reason: '$i');

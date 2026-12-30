@@ -207,9 +207,9 @@ void main() {
         final p = FightPainter.edgeOf((i - 180) * math.pi / 180, w);
         expect(p.dx, inInclusiveRange(60, w - 60));
         expect(p.dy, inInclusiveRange(60, 930));
-        // The hearts, the bar and a long hint, and the weapon.
+        // The hearts, the bar and a long hint, and the cells.
         expect(p.dx < 780 && p.dy < 350, isFalse, reason: '$i $p');
-        expect(p.dx > w - 330 && p.dy > 810, isFalse, reason: '$i $p');
+        expect(p.dx > w - 600 && p.dy > 810, isFalse, reason: '$i $p');
       }
     }
   });
@@ -224,7 +224,8 @@ void main() {
       'guard': 'guard',
       'parry': 'guard',
       'jump': 'jump',
-      'build': 'build',
+      'build': 'blocks',
+      'pillar': 'guard',
       'bow': 'bow',
     };
     for (final MapEntry(:key, :value) in keys.entries) {
@@ -255,16 +256,44 @@ void main() {
     expect(at(480 + 30, 270 + 30), 0);
   });
 
-  testWidgets('the cell of the blocks has their number', (tester) async {
+  testWidgets('each thing has a cell, the last one at the same place', (
+    tester,
+  ) async {
     final model = UiModel()
       ..open('fight')
-      ..set('fight', 'blocks', 'icon', 'ui_icon_dirt')
-      ..set('fight', 'blocks', 'left', 7.0);
-    final c = UiScreenContext(model.screens['fight']!, (_) {});
-    await tester.pumpWidget(
-      Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
-    );
+      ..set('fight', 'slot1', 'icon', 'ui_combat_weaponIcon')
+      ..set('fight', 'slot1', 'chosen', true);
+    Future<List<Rect>> cells() async {
+      final c = UiScreenContext(model.screens['fight']!, (_) {});
+      await tester.pumpWidget(
+        Directionality(textDirection: TextDirection.ltr, child: FightScreen(c)),
+      );
+      return [
+        for (final n in const ['slot1', 'slot2', 'slot3'])
+          if (find.byKey(ValueKey(n)).evaluate().isNotEmpty)
+            tester.getRect(find.byKey(ValueKey(n))),
+      ];
+    }
+
+    final alone = await cells();
+    expect(alone.length, 1);
+    model
+      ..set('fight', 'slot1', 'chosen', false)
+      ..set('fight', 'slot2', 'icon', 'ui_icon_bow')
+      ..set('fight', 'slot2', 'chosen', false)
+      ..set('fight', 'slot3', 'icon', 'ui_icon_dirt')
+      ..set('fight', 'slot3', 'chosen', true)
+      ..set('fight', 'slot3', 'left', 7.0);
+    final three = await cells();
     expect(find.text('7'), findsOneWidget);
+    expect(three.length, 3);
+    expect(three.last, alone.single);
+    expect(three[0].right, lessThan(three[1].left));
+    expect(three[1].right, lessThan(three[2].left));
+    // The button is at the one in the hands alone.
+    final button = find.byType(UiInputGlyph);
+    expect(button, findsOneWidget);
+    expect(tester.getRect(button).left, greaterThan(three[2].left));
   });
 
   testWidgets('the screen reads the facts of the model', (tester) async {
