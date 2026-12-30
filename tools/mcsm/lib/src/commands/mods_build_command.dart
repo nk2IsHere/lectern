@@ -367,7 +367,7 @@ Future<int> buildShaders(
         ].join('\n'),
       );
     }
-    Directory('${work.path}/bundle').renameSync('${target.path}/bundle');
+    renameFolder('${work.path}/bundle', '${target.path}/bundle');
     File(
       '${target.path}/records.json',
     ).writeAsStringSync(const JsonEncoder.withIndent(' ').convert(records));
