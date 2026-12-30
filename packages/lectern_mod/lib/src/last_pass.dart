@@ -4,8 +4,8 @@ final class Frame {
   /// than one at a time, such as one for a preview.
   int renderer = 0;
 
-  /// Whether the frame holds display values, as the scenes with baked light
-  /// do. Otherwise it holds linear light.
+  /// Whether the frame holds display values. It holds linear light in Season
+  /// Two while [LastPass.look] has `Render - Extended Range`.
   bool displayValues = false;
 
   /// The exponent of the player's brightness on display values, 1 for none.

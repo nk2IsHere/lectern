@@ -821,8 +821,9 @@ form. It has these parts:
 - `uniform texture2D source; // t0` and `uniform sampler s0;` are the finished frame. The comment `// t0` must stay.
 - `layout(location = 0) out vec4` is the new colour.
 
-`frame.displayValues` is false for a frame with linear light. The shader then has to encode it, as the example does. It
-also applies `frame.brightness`, the Brightness setting of the player.
+The mod applies `frame.brightness`, the Brightness setting of the player, as the example does. `frame.displayValues` is
+false for a frame with linear light, which the shader has to encode. Season Two has such frames when the `look` of
+`LastPass` has `Render - Extended Range`, the option for a pass that shows more than white.
 
 ### Rules for a program
 
