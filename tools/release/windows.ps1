@@ -94,9 +94,9 @@ $info = '{"version": "' + $version + '", "commit": "' + $commit + '", "engine": 
 foreach ($m in Get-ChildItem 'mods\*\program\lib\main.dart') {
   $rel = 'mods\' + $m.Directory.Parent.Parent.Name
   $to = Join-Path $res $rel
-  $programs = Join-Path $res 'programs'
-  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $rel "--to=$to" "--library=$programs"; Must "mods build $rel"
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build $rel "--to=$to" "--library=$res"; Must "mods build $rel"
 }
+& (Join-Path $tools 'bin\mcsm.exe') mods shipped; Must 'mods shipped'
 $global:LASTEXITCODE = 0
 
 # The zip holds the folder itself, so that it unpacks into one folder. The tar

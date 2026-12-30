@@ -13,6 +13,7 @@ class ModsCommand extends Command<int> {
   ModsCommand(StringSink out) {
     addSubcommand(_Check(out));
     addSubcommand(ModsBuildCommand(out));
+    addSubcommand(ModsShippedCommand(out));
     addSubcommand(ModsPrepareCommand(out));
     addSubcommand(ModsTexturesCommand(out));
     addSubcommand(ModsChoreCommand(out));

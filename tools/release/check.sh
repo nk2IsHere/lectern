@@ -8,9 +8,9 @@
 #   tools/release/check.sh <bundle> [--player] [--work=<folder>]
 #
 # The bundle is a .dmg, .zip, .tar.gz or .AppImage of the checkout's version.
-# --player also starts the player unattended over an empty data folder, checks
-# its line of the declarations and waits up to 120 s for the setup's main menu, on Linux in the session of
-# WAYLAND_DISPLAY or DISPLAY. --work is the folder of the copy.
+# --player also starts the player over a data folder without a game, checks its
+# declarations and compiled mods and waits up to 120 s for the setup's menu, on
+# Linux in the session of WAYLAND_DISPLAY or DISPLAY. --work is the copy's folder.
 
 # The checks are strings for eval, whose variables shellcheck does not see.
 # shellcheck disable=SC2034
@@ -170,9 +170,14 @@ programs_held() {
     d=${m%/program/lib/main.dart}
     [[ -s $(dirname "$info")/mods/$(basename "$d")/program.dill ]] || { echo "info: $(basename "$d") has no program.dill"; return 1; }
   done
-  compgen -G "$(dirname "$info")/programs/*" >/dev/null || { echo "info: no library in programs/"; return 1; }
 }
 check "the resources hold the mods' programs" 'programs_held'
+shipped_held() {
+  local out
+  out=$(cd "$work/run" && "${clean[@]}" "$tool" mods shipped 2>&1)
+  grep -q '^mods shipped: ok' <<< "$out" || { tail -5 <<< "$out"; return 1; }
+}
+check "each compiled mod has its library for each CPU" 'shipped_held'
 
 if ((player)); then
   log=$work/player.log
@@ -184,6 +189,12 @@ if ((player)); then
   # The display of the session goes to the player too.
   for v in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND; do
     [[ -n ${!v:-} ]] && extra+=("$v=${!v}")
+  done
+  # The player starts the compiled mods that its game folder points to.
+  mkdir -p "$work/data/converted/game"
+  for m in "$repo"/mods/*/program/lib/main.dart; do
+    m=$(basename "${m%/program/lib/main.dart}")
+    echo "path: mods/$m" > "$work/data/converted/game/$m.yml"
   done
   logpath=$log
   [[ $file == *-windows-* ]] && logpath=$(cygpath -m "$log")
@@ -200,6 +211,15 @@ if ((player)); then
   check "the player found its release $version" 'grep -q "release $version " "$log"'
   check "the player read the base declarations" 'grep -q "declarations: seasons s1, s2" "$log"'
   check "the player showed the main menu with the setup" 'grep -q "main menu: shown" "$log"'
+  # The player's own folder gets a library only when a mod lacks one.
+  own_programs() {
+    local m
+    for m in "$repo"/mods/*/program/lib/main.dart; do
+      grep -q "mod $(basename "${m%/program/lib/main.dart}"): started" "$log" || { echo "info: $m did not start"; return 1; }
+    done
+    ! compgen -G "$work/data/programs/*" || return 1
+  }
+  check "the player started the mods' programs and compiled none" 'own_programs'
   grep -h -m4 "release \|renderer: \|main menu\|error" "$log" "$work/player.out" 2>/dev/null | cut -c1-200 | sed 's/^/info: /'
   [[ -s $log ]] || tail -20 "$work/player.out" | sed 's/^/info: /'
 fi

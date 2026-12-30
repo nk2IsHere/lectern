@@ -75,11 +75,19 @@ void main() {
       }
       expect(File('${work.path}/shaders/records.json').existsSync(), isTrue);
       expect(Directory('${work.path}/shaders/.work').existsSync(), isFalse);
-      final library = await ProgramCompiler(
-        genSnapshot: tools.genSnapshot,
-        cache: Directory('${work.path}/libraries'),
-      ).compile(kernel);
+      // The build of a release puts it where the player and the check look.
+      final root = '${work.path}/res';
+      final shipped = kernel.copySync(
+        (File('$root/mods/hdr/program.dill')..createSync(recursive: true)).path,
+      );
+      final cpu = EngineTools.cpu;
+      final library = await shipProgram(shipped, root, cpu, tools.genSnapshot);
       expect(library.lengthSync(), greaterThan(100000));
+      expect(library.path, ShippedPrograms.of(root, shipped).path);
+      final bin = Directory('${work.path}/bin')..createSync();
+      tools.genSnapshot.copySync('${bin.path}/gen_snapshot_$cpu');
+      final check = ShippedPrograms.problems(root, EngineTools.at(bin.path));
+      expect(check, isEmpty);
     },
     skip: complete ? false : 'PRISMARINE_IMPELLERC gives no engine',
   );

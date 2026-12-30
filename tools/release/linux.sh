@@ -87,8 +87,9 @@ EOF
 # this CPU.
 for m in mods/*/program/lib/main.dart; do
   d=${m%/program/lib/main.dart}
-  prismarine dart run tools/mcsm/bin/mcsm.dart mods build "$d" --to="$res/$d" --library="$res/programs"
+  prismarine dart run tools/mcsm/bin/mcsm.dart mods build "$d" --to="$res/$d" --library="$res"
 done
+"$folder/tools/bin/mcsm" mods shipped
 
 base=$name-$version-linux-$cpu
 tar -C "$work" -czf "$out/$base.tar.gz" "$name"

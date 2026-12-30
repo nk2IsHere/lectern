@@ -43,7 +43,8 @@ final class EngineTools {
     return null;
   }
 
-  static final _cpu = switch (Abi.current()) {
+  /// The CPU of the running program, `x64` or `arm64`.
+  static final cpu = switch (Abi.current()) {
     Abi.macosX64 || Abi.linuxX64 || Abi.windowsX64 => 'x64',
     _ => 'arm64',
   };
@@ -55,10 +56,19 @@ final class EngineTools {
 
   /// The compiler from a kernel file to a library of this computer.
   File? get genSnapshot => _first([
-    'gen_snapshot_$_cpu',
-    'universal/gen_snapshot_$_cpu',
+    'gen_snapshot_$cpu',
+    'universal/gen_snapshot_$cpu',
     Platform.isWindows ? 'gen_snapshot.exe' : 'gen_snapshot',
   ]);
+
+  /// The compilers of [folder] by their CPU. A release for macOS has two.
+  Map<String, File> get compilers {
+    final both = {
+      for (final cpu in const ['arm64', 'x64'])
+        cpu: ?_first(['gen_snapshot_$cpu']),
+    };
+    return both.isNotEmpty ? both : {cpu: ?genSnapshot};
+  }
 
   /// The kernel file of the libraries of Dart and Flutter.
   File? get platform => _first([
