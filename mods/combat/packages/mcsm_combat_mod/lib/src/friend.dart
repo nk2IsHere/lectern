@@ -9,6 +9,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart';
+import 'charge.dart';
 import 'dice.dart';
 import 'feet.dart';
 import 'fight.dart';
@@ -18,7 +19,9 @@ import 'friends.dart';
 import 'gait.dart';
 import 'ground.dart';
 import 'impact.dart' show SoundPick;
+import 'machine.dart';
 import 'reach.dart';
+import 'show.dart';
 import 'shown.dart';
 import 'target.dart';
 import 'values_fight.dart' show Manner;
@@ -33,7 +36,11 @@ final class Friend extends Target {
       health = friends.values.health,
       _dice = Dice(seed),
       super(fight.enemies.view) {
-    body = BodyLayers(gait, stances: [_stand], covers: way.covers);
+    body = BodyLayers(
+      gait,
+      stances: [_stand],
+      covers: [...way.covers, ...?stunt?.covers],
+    );
     if (size == 0) state = FriendState.fights;
   }
   final Fight fight;
@@ -44,6 +51,19 @@ final class Friend extends Target {
   final Dice _dice;
   late final BodyLayers body;
   late final _stand = Stance(way.stand);
+
+  /// Its showy act, or null.
+  late final Show? stunt = !values.machine.isEmpty
+      ? Machine(this, values.machine)
+      : !values.charge.isEmpty
+      ? Charge(this, values.charge)
+      : null;
+
+  /// Whether the show has it for itself.
+  bool get _shows => stunt?.holds ?? false;
+
+  /// Whether it is free for a show.
+  bool get isFree => agent != null && state == FriendState.fights && !_shows;
 
   /// The agent, or null while it is not in the scene, the things that it holds, and
   /// those of them that the game hid.
@@ -109,7 +129,7 @@ final class Friend extends Target {
   bool get isUp => agent != null && state != FriendState.down;
 
   @override
-  bool get mayBeHit => isUp && _noHarm <= 0;
+  bool get mayBeHit => isUp && _noHarm <= 0 && !_shows;
 
   @override
   double get every => friends.values.every;
@@ -193,7 +213,7 @@ final class Friend extends Target {
     if (friends.isLong) _help = math.max(0.0, _help - dt);
     if (state == FriendState.needs) _lookAround();
     _goOnState(s);
-    _choose();
+    if (!_shows) _choose();
     _goOnClip(s, dt);
     _step(dt);
     body.apply();
@@ -229,14 +249,14 @@ final class Friend extends Target {
       case FriendState.needs:
         if (_ringed && ring.isEmpty) {
           _to(FriendState.thanks);
-          _play(FriendAct.thanks);
+          play(FriendAct.thanks);
           friends.say(s, this, 'thanks', now: true);
         } else if (_ringed && _calls <= 0 && !isBusy && _left > 0.8) {
           _calls = _dice.between(9, 14);
           // The player is on the way or there already.
           if (_long(fight.x - x, fight.z - z) < _heard) return;
           friends.say(s, this, 'call');
-          _play(FriendAct.calls);
+          play(FriendAct.calls);
         }
       case FriendState.thanks:
         if (since < 1.2 || isBusy) return;
@@ -252,7 +272,7 @@ final class Friend extends Target {
         health = math.min(k.health, health + 1);
       case FriendState.down:
         if (since > k.down && !does(FriendAct.rises)) {
-          if (since < k.down + 0.3) _play(FriendAct.rises);
+          if (since < k.down + 0.3) play(FriendAct.rises);
           if (isBusy) return;
           _to(FriendState.fights);
           health = k.health;
@@ -380,7 +400,7 @@ final class Friend extends Target {
       _guards = _dice.roll() < way.guards;
       return;
     }
-    if (_guards) _play(FriendAct.guard);
+    if (_guards) play(FriendAct.guard);
     _guards = false;
   }
 
@@ -402,7 +422,15 @@ final class Friend extends Target {
     fight.impact.says(fight.values.impact.swish, 0.7 * _loud);
   }
 
-  void _play(FriendAct a) {
+  // alloc-cold: some times in a show
+  /// Plays the clip [i] of its show from [from] on until it begins to end at
+  /// [ends].
+  void acts(int i, {double from = 0, double ends = double.infinity}) {
+    final n = way.covers.length + i;
+    _start(n, from, 1, math.min(ends, body.coverLength(n) - 0.2));
+  }
+
+  void play(FriendAct a) {
     final i = _blows + a.index, c = way.acts[a.index];
     if (c.clip.isEmpty) return;
     // One who fell lies there until it gets up.
@@ -494,12 +522,14 @@ final class Friend extends Target {
     double dz, {
     required double push,
     required double harm,
+    double hop = 0,
   }) {
     final f = fight, k = f.values.sword;
     if (o.armour case final a? when a.isWhole) {
       return o.push.start(dx, dz, a.values.push, 0.2, 0);
     }
-    final stops = o.hit(dx, dz, push, k, stops: true, flies: false);
+    if (hop > 0) o.blast(dx, dz, push, hop);
+    final stops = hop > 0 || o.hit(dx, dz, push, k, stops: true, flies: false);
     f.impact.says(o.values.struck, 0.8 * _loud);
     if (state == FriendState.needs) return _helpsItself(o, harm, stops);
     // The most of the dead are the player's.
@@ -546,9 +576,9 @@ final class Friend extends Target {
       health--;
       since = 0;
     }
-    if (health > 0) return _play(FriendAct.hurt);
+    if (health > 0) return play(FriendAct.hurt);
     _to(FriendState.down);
-    _play(FriendAct.falls);
+    play(FriendAct.falls);
     friends.leaves(this);
   }
 
@@ -558,10 +588,15 @@ final class Friend extends Target {
     _think -= dt;
     if (_think <= 0) {
       _think = 0.15;
-      _travels() ? _comes() : _findWay();
+      !_shows && _travels() ? _comes() : _findWay();
     }
-    final o = goal, stays = isBusy || !isUp || state == FriendState.thanks;
-    final far = o == null
+    final acts = _shows ? stunt : null, o = acts == null ? goal : null;
+    final stays = acts != null
+        ? !acts.goes
+        : isBusy || !isUp || state == FriendState.thanks;
+    final far = acts != null
+        ? _long(acts.goX - x, acts.goZ - z) + 1
+        : o == null
         ? _long(f.x - x, f.z - z) - friends.values.near
         : _long(o.x - x, o.z - z) - way.far;
     final goes = !stays && (_dx != 0 || _dz != 0);
@@ -582,7 +617,9 @@ final class Friend extends Target {
     _vz = (z - fromZ) / dt;
     if (isUp) {
       final double look;
-      if (goes && far > (o == null ? 0 : 3)) {
+      if (acts != null && !(goes && far > 1.8)) {
+        look = acts.look;
+      } else if (goes && far > (o == null ? 0 : 3)) {
         look = libm.atan2(_dx, _dz);
       } else if (state == FriendState.thanks || o == null) {
         look = libm.atan2(f.x - x, f.z - z);
@@ -641,6 +678,16 @@ final class Friend extends Target {
   double _bad(double px, double pz) {
     final f = fight, k = friends.values, limits = f.values.place.limits;
     var bad = 0.0;
+    if (stunt case final a? when a.holds) {
+      // It runs through the crowd to its place.
+      bad = 3 * _long(a.goX - px, a.goZ - pz);
+      for (var i = 0; i < f.foes.length; i++) {
+        final o = f.foes[i];
+        if (!o.alive) continue;
+        bad += math.max<double>(0.0, 0.9 - _long(o.x - px, o.z - pz));
+      }
+      return bad;
+    }
     if (goal case final o?) {
       final d = _long(o.x - px, o.z - pz), middle = (way.near + way.far) / 2;
       bad +=
@@ -660,6 +707,7 @@ final class Friend extends Target {
     }
     bad += 3 * math.max<double>(0.0, k.room - _long(f.x - px, f.z - pz));
     bad += _before(px, pz) + friends.crowds(this, px, pz);
+    bad += 4 * f.eyes.crowd.inThings(px, pz);
     if (!limits.isEmpty && !limits.holds(px, pz)) bad += 6;
     return bad;
   }

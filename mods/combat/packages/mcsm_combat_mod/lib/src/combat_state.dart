@@ -11,6 +11,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'attack.dart';
+import 'bomb.dart' show BombValues;
 import 'fight.dart';
 import 'foe.dart';
 import 'hud.dart';
@@ -288,11 +289,16 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per blast
   @override
   void bursts(Foe foe) {
-    final k = foe.values.bomb;
-    final at = session.scenes.findAgent(k.at);
-    at?.placeWorld(foe.x, foe.y + 0.8, foe.z, 0, 0, 0, 1);
-    if (k.effect.isNotEmpty) session.playChore(k.effect, priority: 0);
+    explodes(foe.values.bomb, foe.x, foe.y, foe.z);
     _tell(_burst, foe);
+  }
+
+  // alloc-cold: once per blast
+  @override
+  void explodes(BombValues bomb, double x, double y, double z) {
+    final at = session.scenes.findAgent(bomb.at);
+    at?.placeWorld(x, y + 0.8, z, 0, 0, 0, 1);
+    if (bomb.effect.isNotEmpty) session.playChore(bomb.effect, priority: 0);
   }
 
   // alloc-cold: once per enemy and blast
@@ -444,24 +450,32 @@ final class CombatState extends GameExtensionState implements FightTells {
       return 1;
     });
     // The things that the player holds and the arrows, for the scripts to make.
-    // The first list has their names and the second one their meshes.
+    // The lists have their names, their meshes and the textures on them.
     fn('Things', (L) {
-      final names = LuaTable(), meshes = LuaTable();
-      var n = 0;
-      for (final (name, mesh) in fight?.things ?? const <(String, String)>[]) {
-        names.setInt(++n, name);
-        meshes.setInt(n, mesh);
+      final names = LuaTable(), meshes = LuaTable(), textures = LuaTable();
+      final all = fight?.things ?? const <(String, String)>[];
+      final own = fight?.textures ?? const <String>[];
+      for (final (i, (name, mesh)) in all.indexed) {
+        final at = i - (all.length - own.length);
+        names.setInt(i + 1, name);
+        meshes.setInt(i + 1, mesh);
+        textures.setInt(i + 1, at < 0 ? '' : own[at]);
       }
       L
         ..push(names)
-        ..push(meshes);
-      return 2;
+        ..push(meshes)
+        ..push(textures);
+      return 3;
     });
     fn('Thing', (L) {
       final a = ctx.toAgent(L.arg(2)), f = fight;
       if (a != null && f != null) {
         final name = L.toStr(1) ?? '', s = ctx.session;
-        if (!f.blasts.take(s, name, a) && !f.blocks.take(s, name, a)) {
+        final taken =
+            f.blasts.take(s, name, a) ||
+            f.blocks.take(s, name, a) ||
+            f.friends.shows.take(s, name, a);
+        if (!taken) {
           lightAs(s, f.attack.swordOf(s) ?? f.player, a);
           f.hands.take(s, name, a);
         }

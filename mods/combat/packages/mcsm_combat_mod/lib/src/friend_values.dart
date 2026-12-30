@@ -1,6 +1,7 @@
 // The values of the friends who fight with the player.
 import 'body.dart' show BodyCover;
 import 'impact.dart' show SoundPick;
+import 'show_values.dart';
 import 'values.dart';
 
 /// A blow of a friend.
@@ -109,6 +110,8 @@ final class FriendValues {
           k: v.part('rings').number(k, 0).toInt(),
       },
       way = ways[v.text('way', 'sword')],
+      machine = MachineValues(v.part('machine')),
+      charge = ChargeValues(v.part('charge')),
       lines = {
         for (final k in v.part('says').keys)
           k: [for (final t in v.part('says').texts(k)) int.tryParse(t) ?? 0],
@@ -135,8 +138,12 @@ final class FriendValues {
   /// How it fights. Null for a way that the rules do not have.
   final FriendWay? way;
 
+  /// Its showy act, of which it has one at most.
+  final MachineValues machine;
+  final ChargeValues charge;
+
   /// The numbers of the voice lines by what they are for: `call`, `thanks`,
-  /// `fights` and `warns`.
+  /// `fights` and `warns`, and those of its show.
   final Map<String, List<int>> lines;
 
   /// The sounds of its blows and of the hits that it takes.

@@ -83,8 +83,9 @@ void main() {
     expect(near, greaterThan(60 * 15));
     expect(blows, greaterThan(150));
     expect(most, greaterThan(0));
-    // A fifth of the dead are its, and a creeper has others.
-    expect(f.friends.kills, lessThanOrEqualTo(0.2 * f.stage.dead + 1));
+    // A part of the dead are its, and a creeper has others.
+    final share = f.values.friends.share;
+    expect(f.friends.kills, lessThanOrEqualTo(share * f.stage.dead + 1));
     expect(f.stage.dead, greaterThan(before));
     expect(f.friends.kills, greaterThan(0));
     expect(errors, isEmpty);

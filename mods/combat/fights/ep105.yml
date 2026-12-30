@@ -79,6 +79,8 @@
     harm: 1.6
     # The horde ends also for a player who only goes out of the way or fights the crowd.
     helps: {from: 40, every: 5}
+    # With the machine and the TNT more of the dead are theirs.
+    share: 0.33
     all:
       - agent: Petra
         way: sword
@@ -108,6 +110,41 @@
           thanks: [367064061, 367411709]
           fights: [367408037]
           warns: [367323046]
+          machine: [367174761]
+          works: [367323050, 367148774]
+        # She builds a small arrow machine behind which she stands, two dispensers on a trestle with a lever. The big one of
+        # the story comes in the next scene. It begins `from` s after she is free and `every` s after the last one, `most`
+        # times. The parts come in `time` s, and it shoots `volleys` with so many `arrows` from each dispenser, over the
+        # angle `fan` to each side.
+        machine:
+          block: obj_blockTNT.d3dmesh   # a cube, with the textures below
+          lever: obj_leverCrafting.d3dmesh
+          stone: obj_dispenser
+          wood: tile_woodPlanksSpruce
+          builds: skM1_idle_oliviaFiddlingWithMachine
+          pulls: skM1_action_gabrielFlipsHighSwitch
+          from: 4
+          every: 14
+          most: 2
+          time: 1.8
+          click: 0.66
+          volleys: 3
+          apart: 0.8
+          arrows: 4
+          fan: 25
+          speed: 26
+          harm: 0.8
+          push: 2.4
+          hop: 0.35
+          stays: 1.2
+          least: 4
+          sounds:
+            places: [{any: ["event:/105/105 SFX/06_env_skylandSpeakeasy/sfx_ironBlock_placement_01", "event:/105/105 SFX/06_env_skylandSpeakeasy/sfx_ironBlock_placement_02"], volume: 1}]
+            clicks: [{any: ["event:/105/105 Common/Com SFX/sfx_LeverPull"], volume: 1.2}]
+            volley:
+              - {any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_arrow_volley_01", "event:/105/105 SFX/01_env_jungleFortressNight/SFX_arrow_volley_02",
+                       "event:/105/105 SFX/01_env_jungleFortressNight/SFX_arrow_volley_03"], volume: 1.2}
+            breaks: [{any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_PistonImpact"], volume: 1}]
         voices:
           attack:
             - any: ["event:/Common/Com NV's/Olivia/NV_Olivia_exert_light_1", "event:/Common/Com NV's/Olivia/NV_Olivia_exert_light_3",
@@ -124,6 +161,38 @@
           call: [367363783]
           thanks: [367218478, 367411710]
           fights: [367407988, 367218649]
+          throws: [367248745, 367322413, 367211307]
+          blast: [367345729]
+        # He throws a block of TNT into the thickest part of the crowd, at least `clear` m from Jesse and the friends and with
+        # `least` enemies around it. It is over his head for `lifts` s, in the air for `flies` s and lies there for `lies` s.
+        # Its blast is that of the kind `like`, up to `takes` and `staggers` m.
+        charge:
+          block: obj_blockTNT.d3dmesh
+          white: color_FFFFFF
+          holds: skM1_idle_jesseHoldsTNTOverHead
+          tosses: skM1_action_nohrTossesTNTDownAtJesse
+          like: CreeperSpawn
+          from: 7
+          every: 13
+          most: 4
+          lifts: 0.9
+          begin: 0.3
+          leaves: 0.5
+          flies: 1
+          turns: 1.25
+          lies: 1
+          size: 1
+          least: 4
+          clear: 5
+          reach: [4, 13]
+          takes: 3.8
+          staggers: 6
+          throws: 5
+          breaks: 3.3   # the blocks of Jesse within this many m
+          sounds:
+            fuse: [{any: ["event:/Common/Com SFX/Mojang source SFX/random/source_random_fuse"], volume: 1}]
+            toss: [{any: ["event:/Common/Com SFX/Telltale custom SFX/Foley/fol_generic_jump_land"], volume: 0.6}]
+            lands: [{any: ["event:/105/105 SFX/01_env_jungleFortressNight/SFX_tnt_land_01", "event:/105/105 SFX/01_env_jungleFortressNight/SFX_tnt_land_02"], volume: 1.2}]
         voices:
           attack:
             - any: ["event:/Common/Com NV's/Axel/NV_Axel_Uuh!", "event:/Common/Com NV's/Axel/NV_Axel_Uuh!_2",

@@ -1,0 +1,155 @@
+// The values of the showy acts of friends.
+import 'bomb.dart' show BombValues;
+import 'impact.dart' show SoundPick;
+import 'values.dart';
+
+/// The times of an act.
+final class ShowTimes {
+  ShowTimes(ValueMap v)
+    : from = v.number('from', 6),
+      every = v.number('every', 20),
+      most = v.number('most', 2).toInt();
+
+  /// The seconds for which the friend is free before the first one, those from
+  /// one to the next, and the most of them in a fight.
+  final double from, every;
+  final int most;
+}
+
+/// The values of a small machine that shoots arrows.
+final class MachineValues {
+  MachineValues(ValueMap v)
+    : times = ShowTimes(v),
+      block = v.text('block'),
+      lever = v.text('lever'),
+      stone = v.text('stone'),
+      wood = v.text('wood'),
+      builds = v.text('builds'),
+      pulls = v.text('pulls'),
+      time = v.number('time', 1.8),
+      click = v.number('click', 0.66),
+      volleys = v.number('volleys', 3).toInt(),
+      apart = v.number('apart', 0.8),
+      arrows = v.number('arrows', 4).toInt(),
+      fan = v.angle('fan', 25),
+      speed = v.number('speed', 26),
+      harm = v.number('harm', 0.8),
+      push = v.number('push', 2.2),
+      hop = v.number('hop', 0.35),
+      stays = v.number('stays', 1.2),
+      least = v.number('least', 4).toInt(),
+      glow = v.numbers('glow', const [1, 0.12, 0.05]) {
+    final s = v.part('sounds');
+    places = SoundPick.list(s, 'places');
+    clicks = SoundPick.list(s, 'clicks');
+    volley = SoundPick.list(s, 'volley');
+    breaks = SoundPick.list(s, 'breaks');
+    s.check();
+    v.check();
+  }
+
+  /// The times of it.
+  final ShowTimes times;
+
+  /// The mesh of a block, a cube of a metre around its middle, and that of a
+  /// lever, and the textures of the dispensers and of the trestle on the blocks.
+  final String block, lever, stone, wood;
+
+  /// The clip of the one who builds and the one of the lever.
+  final String builds, pulls;
+
+  /// The seconds in which the parts come, and the time in the clip of the lever
+  /// at which it is down.
+  final double time, click;
+
+  /// The volleys and the seconds between two, the arrows of one dispenser in each
+  /// and the angle to each side over which they spread.
+  final int volleys, arrows;
+  final double apart, fan;
+
+  /// The speed of an arrow, its harm in whole swings of the player, the way by
+  /// which it throws an enemy and the height of that.
+  final double speed, harm, push, hop;
+
+  /// The seconds from the last volley until it falls apart.
+  final double stays;
+
+  /// The least enemies before it for which one builds it.
+  final int least;
+
+  /// The colour of its light.
+  final List<double> glow;
+
+  late final List<SoundPick> places, clicks, volley, breaks;
+
+  bool get isEmpty => block.isEmpty;
+}
+
+/// The values of a block of TNT that a friend throws.
+final class ChargeValues {
+  ChargeValues(ValueMap v)
+    : times = ShowTimes(v),
+      block = v.text('block'),
+      white = v.text('white'),
+      holds = v.text('holds'),
+      tosses = v.text('tosses'),
+      like = v.text('like'),
+      lifts = v.number('lifts', 0.9),
+      begin = v.number('begin', 0.3),
+      leaves = v.number('leaves', 0.5),
+      flies = v.number('flies', 1),
+      turns = v.number('turns', 1.25),
+      lies = v.number('lies', 1),
+      size = v.number('size', 1),
+      least = v.number('least', 4).toInt(),
+      clear = v.number('clear', 5),
+      reach = v.numbers('reach', const [4, 13]),
+      takes = v.number('takes', 3.8),
+      staggers = v.number('staggers', 6),
+      throws = v.number('throws', 5),
+      breaks = v.number('breaks', 3.3) {
+    final s = v.part('sounds');
+    fuse = SoundPick.list(s, 'fuse');
+    toss = SoundPick.list(s, 'toss');
+    lands = SoundPick.list(s, 'lands');
+    s.check();
+    v.check();
+  }
+
+  final ShowTimes times;
+
+  /// The mesh of the block, a cube of a metre around its middle, and the texture
+  /// of its white flashes.
+  final String block, white;
+
+  /// The clip in which one holds it over the head and the one that throws it,
+  /// from the time [begin] on. It is out of the hands at [leaves].
+  final String holds, tosses;
+  final double begin, leaves;
+
+  /// The kind of enemies whose blast it has.
+  final String like;
+
+  /// The seconds over the head, in the air and on the ground, and the turns on its
+  /// way.
+  final double lifts, flies, lies, turns;
+  final double size;
+
+  /// The least enemies around the place to which it flies, the distance of that
+  /// to the player and to each friend, and the least and the most from the one who
+  /// throws.
+  final int least;
+  final double clear;
+  final List<double> reach;
+
+  /// The distances of the blast, as those of [BombValues], and the way by which it
+  /// throws one beside it.
+  final double takes, staggers, throws;
+
+  /// The metres within which it breaks the blocks of the player.
+  final double breaks;
+
+  late final List<SoundPick> fuse, toss, lands;
+
+  bool get isEmpty => block.isEmpty;
+}

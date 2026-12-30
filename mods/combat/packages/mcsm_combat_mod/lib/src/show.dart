@@ -1,0 +1,242 @@
+// The showy acts of friends: one after another and only before the eyes of the
+// player.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'body.dart' show BodyCover;
+import 'fight.dart';
+import 'friend.dart';
+import 'friends.dart';
+import 'gait.dart' show rootOf, wrapAngle;
+import 'show_values.dart';
+import 'shown.dart';
+
+/// The turn of a block and its size.
+final _size = symbolOfLua('Render Global Scale');
+final _axes = symbolOfLua('Render Axis Scale');
+
+/// A thing of a show that a script made. It has a place, a turn and a size.
+final class ShowPart {
+  ShowPart(this.agent);
+  final GameAgent agent;
+  bool shown = false;
+
+  // alloc-cold: some times in a show
+  void shows(GameSession s, bool on) {
+    if (shown == on) return;
+    shown = on;
+    show(s, agent, on);
+  }
+
+  // alloc-cold: some frames of a show
+  void sizes(GameSession s, double size) => s.runtime
+      .agentTransientSet(agent.name, entry: agent.data)
+      .setLocal(_size, 'float', size);
+
+  // alloc-cold: once per thing and fight
+  /// Makes it [x], [y] and [z] times as long along its sides.
+  void axes(GameSession s, double x, double y, double z) => s.runtime
+      .agentTransientSet(agent.name, entry: agent.data)
+      .setLocal(_axes, 'Vector3', [x, y, z]);
+
+  /// Puts it at [x], [y], [z], turned around the height by [yaw] and before that
+  /// forward over its side by [over].
+  void place(double x, double y, double z, double yaw, double over) {
+    final sh = libm.sin(yaw / 2), ch = libm.cos(yaw / 2);
+    final sf = libm.sin(over / 2), cf = libm.cos(over / 2);
+    agent.placeWorld(x, y, z, ch * sf, sh * cf, -sh * sf, ch * cf);
+  }
+}
+
+/// A showy act of [friend].
+abstract base class Show {
+  Show(this.friend, this.times);
+  final Friend friend;
+  final ShowTimes times;
+  Fight get fight => friend.fight;
+
+  /// The clips that the friend needs for it on the whole body.
+  List<BodyCover> get covers;
+
+  /// The names, the meshes and the textures of its things.
+  List<(String, String, String)> get things;
+
+  /// Takes the thing [a] with the [name] of [things]. False for another one.
+  bool take(GameSession s, String name, GameAgent a);
+
+  /// The seconds until the next one, and how many there were.
+  double wait = 0;
+  int count = 0;
+
+  /// Whether something of it is in the scene, and whether the friend does nothing
+  /// else.
+  bool get isOn;
+  bool get holds;
+
+  /// The place to which the friend goes for it, and the way of its look.
+  double goX = 0, goZ = 0, look = 0;
+  bool get goes;
+
+  /// The seconds that it takes until the best of it is over.
+  double get needs;
+
+  // alloc-cold: some times in a second while it may begin
+  /// Finds a place for it in the view of the player and begins there, or not.
+  bool begins(GameSession s);
+
+  void update(GameSession s, double dt);
+
+  // alloc-cold: once per fight
+  /// Takes its things out of the scene.
+  void end(GameSession s);
+
+  void snapWrite(SnapWriter w) => w
+    ..doubles([wait, goX, goZ, look])
+    ..uint(count);
+
+  void snapRead(SnapReader r) {
+    final d = r.doubles();
+    wait = d[0];
+    goX = d[1];
+    goZ = d[2];
+    look = d[3];
+    count = r.uint();
+  }
+}
+
+/// The shows of a fight. There is one big thing at a time.
+final class Shows {
+  Shows(this.friends);
+  final Friends friends;
+  Fight get fight => friends.fight;
+
+  late final all = <Show>[for (final f in friends.all) ?f.stunt];
+
+  /// The seconds until one may look for its place again, and those since the last
+  /// one was over.
+  double _next = 1, _since = 9;
+  static const _apart = 3.0;
+
+  Show? get now {
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].isOn) return all[i];
+    }
+    return null;
+  }
+
+  // alloc-cold: once per thing and fight
+  bool take(GameSession s, String name, GameAgent a) =>
+      all.any((o) => o.take(s, name, a));
+
+  /// The last push of the crowd began, and nobody has to wait any more.
+  void pushes() {
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (o.wait > 2 && o.count < o.times.most) o.wait = 2;
+    }
+  }
+
+  void update(GameSession s, double dt) {
+    if (all.isEmpty) return;
+    var on = false;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (o.isOn) {
+        on = true;
+        o.update(s, dt);
+      } else if (o.friend.isFree) {
+        o.wait -= dt;
+      }
+    }
+    _since = on ? 0 : _since + dt;
+    _next -= dt;
+    if (on || _next > 0 || _since < _apart || fight.stage.isOver) return;
+    _next = 0.4;
+    if (_isBusy) return;
+    for (var i = 0; i < all.length; i++) {
+      final o = all[i];
+      if (o.wait > 0 || o.count >= o.times.most || !o.friend.isFree) continue;
+      if (o.needs > _left) continue;
+      if (!o.begins(s)) continue;
+      o.count++;
+      return;
+    }
+  }
+
+  /// The seconds until the fight can be over.
+  double get _left {
+    final f = fight;
+    if (f.stage.inNeed != 0) return double.infinity;
+    return f.values.place.goal.after - f.stage.freedFor;
+  }
+
+  /// Whether the player has another big thing before the eyes.
+  bool get _isBusy {
+    if (fight.eyes.lane.isTaken || fight.thrown.isSafe) return true;
+    final foes = fight.foes;
+    for (var i = 0; i < foes.length; i++) {
+      if (foes[i].alive && (foes[i].fuse?.burns ?? false)) return true;
+    }
+    return false;
+  }
+
+  final _at = Float64List(7);
+
+  /// Whether one can stand at [x], [z] on the height of the player.
+  bool stands(double x, double z) {
+    final k = fight.values.place.limits;
+    if (!k.isEmpty && !k.holds(x, z)) return false;
+    final off = fight.ground.nearest(x, fight.y, z, _at);
+    return off < 0.45 && (_at[1] - fight.y).abs() < 0.4;
+  }
+
+  /// Whether the player sees the place [x], [y], [z] in the frame.
+  bool sees(double x, double y, double z) {
+    final c = fight.follow, dx = x - c.x, dz = z - c.z;
+    final off = wrapAngle(libm.atan2(dx, dz) - c.yaw).abs();
+    if (off > fight.lens.side * 0.8) return false;
+    if (dx * dx + dz * dz > 18 * 18) return false;
+    return fight.ground.flight(c.x, c.y, c.z, x, y, z) > 0.95;
+  }
+
+  /// The distance from [x], [z] to the nearest of the player and the friends but
+  /// for [who].
+  double toOurs(double x, double z, Friend? who) {
+    double far(double ax, double az) =>
+        rootOf((ax - x) * (ax - x) + (az - z) * (az - z));
+    var out = far(fight.x, fight.z);
+    for (var i = 0; i < friends.all.length; i++) {
+      final f = friends.all[i];
+      if (identical(f, who) || f.agent == null) continue;
+      out = math.min(out, far(f.x, f.z));
+    }
+    return out;
+  }
+
+  // alloc-cold: once per fight
+  void end(GameSession s) {
+    for (final o in all) {
+      o.end(s);
+    }
+  }
+
+  void snapWrite(SnapWriter w) {
+    w.doubles([_next, _since]);
+    for (final o in all) {
+      o.snapWrite(w);
+    }
+  }
+
+  void snapRead(SnapReader r) {
+    final d = r.doubles();
+    _next = d[0];
+    _since = d[1];
+    for (final o in all) {
+      o.snapRead(r);
+    }
+  }
+}

@@ -10,6 +10,7 @@ import 'foe.dart';
 import 'friend.dart';
 import 'friend_values.dart';
 import 'gait.dart' show rootOf;
+import 'show.dart';
 
 /// The friends of [fight].
 final class Friends {
@@ -22,6 +23,9 @@ final class Friends {
     }
     fight.enemies.targets.addAll(all);
   }
+
+  /// Their showy acts.
+  late final shows = Shows(this);
   final Fight fight;
   final FriendsValues values;
   final all = <Friend>[];
@@ -39,6 +43,15 @@ final class Friends {
   /// Whether one of them may do harm, so that the most of the dead are the
   /// player's.
   bool get mayKill => kills + 1 <= values.share * (fight.stage.dead + 1);
+
+  /// Whether a hit with the [harm] in whole swings may take [o]. One that dies of
+  /// it is one of theirs.
+  bool takes(Foe o, double harm) {
+    if (o.health > harm) return true;
+    if (!mayKill) return false;
+    kills++;
+    return true;
+  }
 
   /// Whether somebody needed help at the beginning.
   late final bool _begins = all.any((f) => f.size > 0);
@@ -89,6 +102,7 @@ final class Friends {
 
   // alloc-cold: once per fight
   void end(GameSession s) {
+    shows.end(s);
     for (final f in all) {
       f.end(s);
     }
@@ -123,6 +137,7 @@ final class Friends {
     for (var i = 0; i < all.length; i++) {
       all[i].update(s, dt);
     }
+    shows.update(s, dt);
   }
 
   /// The player has found one of them, and the hint about them goes.
@@ -143,6 +158,7 @@ final class Friends {
     if (fight.stage.inNeed != 0 || fight.stage.freedFor < 3) return;
     _pushed = true;
     fight.enemies.rushes(goal.push);
+    shows.pushes();
     for (var i = 0; i < all.length; i++) {
       say(s, all[i], 'push', now: true);
     }
@@ -246,6 +262,7 @@ final class Friends {
     for (final f in all) {
       f.snapWrite(w);
     }
+    shows.snapWrite(w);
   }
 
   /// Reads after the enemies of the fight.
@@ -265,5 +282,6 @@ final class Friends {
     for (final f in all) {
       f.snapRead(r);
     }
+    shows.snapRead(r);
   }
 }

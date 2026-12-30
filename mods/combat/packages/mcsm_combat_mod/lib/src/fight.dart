@@ -16,6 +16,7 @@ import 'beside.dart';
 import 'blast.dart';
 import 'blocks.dart';
 import 'body.dart';
+import 'bomb.dart' show BombValues;
 import 'controls.dart';
 import 'dodge.dart';
 import 'effects.dart';
@@ -31,6 +32,7 @@ import 'hints.dart';
 import 'impact.dart';
 import 'jump.dart';
 import 'lens.dart';
+import 'machine.dart';
 import 'names.dart';
 import 'options.dart';
 import 'others.dart';
@@ -77,8 +79,9 @@ abstract interface class FightTells {
   void lights(Foe foe);
 
   /// A bomb goes off, and the blast of one does [harm] in whole swings to an
-  /// enemy.
+  /// enemy. One with the values [bomb] can also be a thing at [x], [y], [z].
   void bursts(Foe foe);
+  void explodes(BombValues bomb, double x, double y, double z);
   void blasted(Foe foe, double harm);
 
   /// A friend of the player hits an enemy with [harm] in whole swings. The hit
@@ -590,8 +593,20 @@ final class Fight {
     for (final g in values.guests)
       if (values.foes[g.kind]?.armour case final k? when !k.isEmpty)
         ...Blasts.shards(k),
+    for (final o in friends.shows.all)
+      for (final (name, mesh, _) in o.things) (name, mesh),
   ];
-  static const _arrows = 14;
+
+  /// The arrows of a fight, and those that one with a machine has beside them.
+  int get _arrows => 14 + (friends.shows.all.any((o) => o is Machine) ? 16 : 0);
+
+  // alloc-cold: once per fight
+  /// The textures on the last ones of [things], those of the shows, or empty for
+  /// their own.
+  List<String> get textures => [
+    for (final o in friends.shows.all)
+      for (final (_, _, texture) in o.things) texture,
+  ];
 
   /// The player presses the attack. With the bow the held button draws it.
   void press() {
