@@ -8,8 +8,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'calls.dart';
-
 import 'enemies.dart';
+import 'game_side.dart';
 import 'horde.dart';
 import 'street.dart' show play;
 
@@ -134,7 +134,7 @@ void main() {
     final g = inHorde(), f = fightOf(g)!;
     final screen = FightHud();
     Object? hud(String item, String key) {
-      screen.show(g, f, g.clock);
+      within(g, () => screen.show(f, g.clock));
       return screen.model.get(fightScreenName, item, key);
     }
 

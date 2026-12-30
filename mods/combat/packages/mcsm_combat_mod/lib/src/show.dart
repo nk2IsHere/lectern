@@ -2,22 +2,19 @@
 // player.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
-import 'bridge.dart';
 import 'fight.dart';
 import 'friend.dart';
 import 'friends.dart';
 import 'gait.dart' show rootOf, wrapAngle;
 import 'show_values.dart';
-import 'shown.dart';
 
-final _size = symbolOfLua('Render Global Scale');
-final _axes = symbolOfLua('Render Axis Scale');
+const _size = Property('Render Global Scale');
+const _axes = Property('Render Axis Scale');
 
 /// A thing of a show that a script made. It has a place, a turn and a size. The
 /// middle of its mesh is [middle] above the origin of the mesh.
@@ -31,24 +28,20 @@ final class ShowPart {
   double size = 1;
 
   // alloc-cold: some times in a show
-  void shows(GameSession s, bool on) {
+  void shows(bool on) {
     if (shown == on) return;
     shown = on;
-    show(s, agent, on);
+    agent.show(on);
   }
 
   // alloc-cold: once per thing and fight
   /// Makes it [x], [y] and [z] times as long along its sides.
-  void axes(GameSession s, double x, double y, double z) => s.runtime
-      .agentTransientSet(agent.name, entry: agent.data)
-      .setLocal(_axes, 'Vector3', [x, y, z]);
+  void axes(double x, double y, double z) => agent.setVector(_axes, x, y, z);
 
   // alloc-cold: some frames of a show
-  void sizes(GameSession s, double size) {
+  void sizes(double size) {
     this.size = size;
-    s.runtime
-        .agentTransientSet(agent.name, entry: agent.data)
-        .setLocal(_size, 'float', size);
+    agent.setNumber(_size, size);
   }
 
   /// Puts its middle at [x], [y], [z], turned around the height by [yaw] and
@@ -57,7 +50,7 @@ final class ShowPart {
     final sh = libm.sin(yaw / 2), ch = libm.cos(yaw / 2);
     final sf = libm.sin(over / 2), cf = libm.cos(over / 2);
     final m = middle * size, out = m * libm.sin(over);
-    agent.placeWorld(
+    agent.place(
       x - out * libm.sin(yaw),
       y - m * libm.cos(over),
       z - out * libm.cos(yaw),
@@ -83,7 +76,7 @@ abstract base class Show {
   List<(String, String, String)> get things;
 
   /// Takes the thing [a] with the [name] of [things]. False for another one.
-  bool take(GameSession s, String name, Agent a);
+  bool take(String name, Agent a);
 
   /// The seconds until the next one, and how many there were.
   double wait = 0;
@@ -109,13 +102,13 @@ abstract base class Show {
 
   // alloc-cold: some times in a second while it may begin
   /// Finds a place for it in the view of the player and begins there, or not.
-  bool begins(GameSession s);
+  bool begins();
 
-  void update(GameSession s, double dt);
+  void update(double dt);
 
   // alloc-cold: once per fight
   /// Takes its things out of the scene.
-  void end(GameSession s);
+  void end();
 
   void snapWrite(SnapWriter w) => w
     ..doubles([wait, goX, goZ, look])
@@ -145,8 +138,7 @@ final class Shows {
   static const _apart = 6.0;
 
   // alloc-cold: once per thing and fight
-  bool take(GameSession s, String name, Agent a) =>
-      all.any((o) => o.take(s, name, a));
+  bool take(String name, Agent a) => all.any((o) => o.take(name, a));
 
   /// The last push of the crowd began, and nobody has to wait any more.
   void pushes() {
@@ -156,13 +148,13 @@ final class Shows {
     }
   }
 
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     if (all.isEmpty) return;
     var on = false;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (o.isOn) {
-        o.update(s, dt);
+        o.update(dt);
         on |= o.isBig;
       } else if (o.friend.isFree) {
         o.wait -= dt;
@@ -179,7 +171,7 @@ final class Shows {
       if (!o.isDue || o.isOn) continue;
       if (!o.friend.isFree) continue;
       if (o.needs > _left || _waits(o)) continue;
-      if (!o.begins(s)) continue;
+      if (!o.begins()) continue;
       o.count++;
       return;
     }
@@ -289,9 +281,9 @@ final class Shows {
   static double _far(double dx, double dz) => rootOf(dx * dx + dz * dz);
 
   // alloc-cold: once per fight
-  void end(GameSession s) {
+  void end() {
     for (final o in all) {
-      o.end(s);
+      o.end();
     }
     fight.eyes.quiet = false;
   }

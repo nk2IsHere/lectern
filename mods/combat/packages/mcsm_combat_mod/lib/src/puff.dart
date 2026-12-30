@@ -1,9 +1,7 @@
 // A puff of smoke of the game: an emitter that a script made and the chore of its
 // burst.
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Game;
 
-import 'bridge.dart';
 import 'values.dart';
 
 /// The effect of a puff.
@@ -27,10 +25,9 @@ final class Puff {
 
   // alloc-cold: some times in a show
   /// Bursts at [x], [y], [z].
-  void bursts(GameSession s, double x, double y, double z) {
-    if (!agent.alive) return;
-    agent.placeWorld(x, y, z, 0, 0, 0, 1);
-    s.game.play(
+  void bursts(Game game, double x, double y, double z) {
+    agent.place(x, y, z, 0, 0, 0, 1);
+    game.play(
       k.chore,
       priority: 0,
       roles: {k.prop.split('.').first: agent.name},

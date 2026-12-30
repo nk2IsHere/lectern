@@ -209,7 +209,7 @@ final class GameProgramState extends GameExtensionState {
 
   void _readFrame(GameSession s) {
     final f = _memory.frame.floats, i = _memory.frame.ints;
-    if (orders.holdsPointer) orders.travel.take(s);
+    orders.takeTravel();
     f
       ..[frameSeconds] = s.dt
       ..[frameClock] = s.clock

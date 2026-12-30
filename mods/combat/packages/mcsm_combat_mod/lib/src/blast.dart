@@ -3,21 +3,17 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'armour.dart' show ArmourValues;
 import 'blocks.dart' show Block;
-import 'bridge.dart';
 import 'dice.dart';
 import 'fight.dart';
-import 'float_key.dart';
 import 'gait.dart' show rootOf, wrapAngle;
 import 'lamp.dart';
-import 'shown.dart';
 import 'values.dart';
 
 /// The values of the sight of a blast.
@@ -95,13 +91,13 @@ final class BlastValues {
   final double breaks;
 }
 
-final _size = symbolOfLua('Render Global Scale');
-final _colourOf = symbolOfLua('Render Diffuse Color');
-final _tint = symbolOfLua('Emitter - Global Tint');
-final _rate = symbolOfLua('Emitter - Spawn Rate');
-final _alpha = symbolOfLua('Emitter - Global Alpha');
-final _lives = symbolOfLua('Emitter - PP Lifespan Max');
-final _livesLeast = symbolOfLua('Emitter - PP Lifespan Min');
+const _size = Property('Render Global Scale');
+const _colourOf = Property('Render Diffuse Color');
+const _tint = Property('Emitter - Global Tint');
+const _rate = Property('Emitter - Spawn Rate');
+const _alpha = Property('Emitter - Global Alpha');
+const _lives = Property('Emitter - PP Lifespan Max');
+const _livesLeast = Property('Emitter - PP Lifespan Min');
 
 /// The light of one blast.
 final class _Light {
@@ -170,14 +166,17 @@ final class Blasts {
 
   // alloc-cold: once per thing and fight
   /// Takes the thing [a] that a script made. False for one of another kind.
-  bool take(GameSession s, String name, Agent a) {
+  bool take(String name, Agent a) {
     switch (name) {
       case 'light':
-        _shines.add(_Light(Lamp(a)..joins(s, fight.player)));
+        _shines.add(_Light(Lamp(a..watch())));
+        a.joinLights(fight.player);
       case 'earth' || 'shard' || 'chip':
         _pieces.add(_Piece(a, name));
-        lightAs(s, fight.attack.weapon ?? fight.player, a);
-        show(s, a, false);
+        a
+          ..watch()
+          ..lightLike(fight.attack.weapon ?? fight.player)
+          ..show(false);
       default:
         return false;
     }
@@ -189,7 +188,6 @@ final class Blasts {
   /// the agent [at]. Of a [close] one some earth flies past the camera. It breaks
   /// the blocks around it.
   void start(
-    GameSession s,
     BlastValues k,
     double x,
     double y,
@@ -205,58 +203,53 @@ final class Blasts {
       if (light == null || l.since < 0 || l.since > light.since) light = l;
       if (l.since < 0) break;
     }
-    if (light != null && light.agent.alive) {
+    if (light != null && light.agent.exists) {
       light
         ..since = 0
-        ..agent.placeWorld(x, y + 1.1, z, 0, 0, 0, 1);
+        ..agent.place(x, y + 1.1, z, 0, 0, 0, 1);
     }
     _burns = 0;
-    _clear(s);
-    if (at != null) _emittersOf(s, at);
+    _clear();
+    if (at != null) _emittersOf(at);
     for (final a in _smoke) {
-      final had = s.propsOf(a.live);
-      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-      final rate = had.get(_rate)?.value, lives = had.get(_lives)?.value;
+      final rate = a.value(_rate), lives = a.value(_lives);
       if (rate is! num || lives is! num) continue;
       // The puffs of the fire are gone soon. The others would stand there for
       // seconds.
       if (lives < 0.6) {
-        p.setLocal(_rate, 'float', rate * k.burns);
+        a.setNumber(_rate, rate * k.burns);
         continue;
       }
-      p
-        ..setLocal(_livesLeast, 'float', k.clears * 0.7)
-        ..setLocal(_lives, 'float', k.clears);
+      a
+        ..setNumber(_livesLeast, k.clears * 0.7)
+        ..setNumber(_lives, k.clears);
     }
     if (k.poofs.isNotEmpty) {
-      for (final a in fight.player.scene.handles) {
-        if (a.nameLower.startsWith(k.poofs)) _poofs.add(a);
+      for (final o in fight.game.agentsBeside(fight.player)) {
+        if (o.agent.nameLower.startsWith(k.poofs)) _poofs.add(o.agent);
       }
     }
     final past = close ? k.past : 0;
     var left = k.count + past;
     for (final p in _pieces) {
       if (left == 0) break;
-      if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.alive) continue;
+      if (p.since >= 0 && p.since < p.stay * 0.6 || !p.agent.exists) continue;
       if (p.kind != 'earth') continue;
       left--;
-      left < k.count ? _fly(s, p, k, x, y, z, left) : _pass(s, p, x, y, z);
+      left < k.count ? _fly(p, k, x, y, z, left) : _pass(p, x, y, z);
     }
   }
 
   // alloc-cold: once per armour
   /// Lets the armour [k] break into pieces at [x], [y], [z].
-  void shatter(GameSession s, ArmourValues k, double x, double y, double z) {
+  void shatter(ArmourValues k, double x, double y, double z) {
     _now ??= k.pieces;
     var i = 0;
     for (final p in _pieces) {
-      if (p.kind != 'shard' || !p.agent.alive) continue;
-      s.runtime.agentTransientSet(p.agent.name, entry: p.agent.data).setLocal(
-        _colourOf,
-        'Color',
-        [...k.tint, 1.0],
-      );
-      _fly(s, p, k.pieces, x, y, z, i++, from: 1.1);
+      if (p.kind != 'shard' || !p.agent.exists) continue;
+      final t = k.tint;
+      p.agent.setColour(_colourOf, t[0], t[1], t[2]);
+      _fly(p, k.pieces, x, y, z, i++, from: 1.1);
     }
   }
 
@@ -264,7 +257,6 @@ final class Blasts {
   /// Lets some small pieces [k] of the [kind] fall apart around [x], [y], [z],
   /// those of a block without one. They have the light of the block [of].
   void crumble(
-    GameSession s,
     BlastValues k,
     double x,
     double y,
@@ -276,16 +268,16 @@ final class Blasts {
     var left = k.count;
     for (final p in _pieces) {
       if (left == 0) return;
-      if (p.kind != kind || p.since >= 0 || !p.agent.alive) continue;
+      if (p.kind != kind || p.since >= 0 || !p.agent.exists) continue;
       if (of != null) fight.blocks.lit(p.agent, of);
-      _fly(s, p, k, x, y, z, left--, from: 0.5);
+      _fly(p, k, x, y, z, left--, from: 0.5);
     }
   }
 
   // alloc-cold: some times per blast
   /// Lets the small piece [p] fly from the blast past the camera and to the
   /// ground behind it.
-  void _pass(GameSession s, _Piece p, double x, double y, double z) {
+  void _pass(_Piece p, double x, double y, double z) {
     final d = _dice, w = p.way, c = fight.follow;
     final cx = c.x - x, cz = c.z - z;
     final way = math.max(0.5, rootOf(cx * cx + cz * cz));
@@ -317,22 +309,21 @@ final class Blasts {
         ..[4 * n + 2] = 12
         ..[4 * n + 3] = 0;
     }
-    show(s, p.agent, true);
-    _scale(s, p.agent, p.size);
+    p.agent.show(true);
+    _scale(p.agent, p.size);
   }
 
   // alloc-cold: once per blast
-  void _emittersOf(GameSession s, Agent a) {
-    if (s.propsOf(a.live).get(_tint) != null) _smoke.add(a);
-    for (final c in a.liveChildren) {
-      _emittersOf(s, c);
+  void _emittersOf(Agent a) {
+    if (a.value(_tint) != null) _smoke.add(a);
+    for (final c in a.children) {
+      _emittersOf(c);
     }
   }
 
   // alloc-cold: once per piece and blast
   /// Plans the way of [p], the piece [i] of a blast.
   void _fly(
-    GameSession s,
     _Piece p,
     BlastValues k,
     double x,
@@ -375,8 +366,8 @@ final class Blasts {
         ..[o + 2] = turn
         ..[o + 3] = speed * _back[n];
     }
-    show(s, a, true);
-    _scale(s, a, p.size);
+    a.show(true);
+    _scale(a, p.size);
   }
 
   final _at = Float64List(7);
@@ -390,11 +381,10 @@ final class Blasts {
   /// The seconds in which a piece gets small before it is gone.
   static const _goes = 0.35;
 
-  static void _scale(GameSession s, Agent a, double size) =>
-      setFloat(s, a, _size, size);
+  static void _scale(Agent a, double size) => a.setNumber(_size, size);
 
   /// Goes on by [dt] seconds.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final k = _now;
     if (k == null) return;
     var some = false;
@@ -402,29 +392,28 @@ final class Blasts {
       final l = _shines[i];
       if (l.since < 0) continue;
       some = true;
-      _shine(s, l, k);
+      _shine(l, k);
       l.since = l.since > k.flash + k.glow ? -1 : l.since + dt;
     }
     if (_burns >= 0) {
       some = true;
-      _colour(s, k);
+      _colour(k);
       _burns = _burns > _over ? -1 : _burns + dt;
     }
     for (var i = 0; i < _pieces.length; i++) {
       final p = _pieces[i];
       if (p.since < 0) continue;
       some = true;
-      _move(s, p, dt);
+      _move(p, dt);
     }
     if (!some) _now = null;
   }
 
   /// Gives the light [l] its strength and its colour.
-  void _shine(GameSession s, _Light l, BlastValues k) {
+  void _shine(_Light l, BlastValues k) {
     final t = l.since, white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
     final fades = t > k.flash + k.glow ? 0.0 : k.warm * left * left;
     l.lamp.shine(
-      s,
       white ? k.white : k.fire,
       white ? k.bright : fades,
       k.reach,
@@ -437,8 +426,8 @@ final class Blasts {
   static const _fire = 0.2, _sooty = 0.4, _over = 2.6;
 
   /// Gives the smoke the colour of the fire, then that of soot, and lets it go.
-  void _colour(GameSession s, BlastValues k) {
-    if (_burns > _over) return _clear(s);
+  void _colour(BlastValues k) {
+    if (_burns > _over) return _clear();
     final t = clampDouble((_burns - _fire) / (_sooty - _fire), 0, 1);
     final c = k.fire, d = k.soot;
     final red = _part(c[0], d[0], t), green = _part(c[1], d[1], t);
@@ -449,22 +438,18 @@ final class Blasts {
         : k.dense * rootOf(clampDouble(left, 0, 1));
     for (var i = 0; i < _smoke.length; i++) {
       final a = _smoke[i];
-      if (!a.alive) continue;
-      final own = s.runtime.agentTransientSet(a.name, entry: a.data);
-      // alloc: the frames in which a blast burns
-      own.setLocal(_tint, 'Color', [red, green, blue, 1.0]);
-      setFloat(s, a, _alpha, dense);
+      a
+        ..setColour(_tint, red, green, blue)
+        ..setNumber(_alpha, dense);
     }
     if (_burns > 0) return;
     for (var i = 0; i < _poofs.length; i++) {
       final a = _poofs[i];
-      if (!a.alive) continue;
-      final own = s.runtime.agentTransientSet(a.name, entry: a.data);
-      // alloc: once per blast
-      own.setLocal(_tint, 'Color', [d[0], d[1], d[2], 1.0]);
-      setFloat(s, a, _alpha, k.dense);
-      setFloat(s, a, _livesLeast, 0.4);
-      setFloat(s, a, _lives, 0.8);
+      a
+        ..setColour(_tint, d[0], d[1], d[2])
+        ..setNumber(_alpha, k.dense)
+        ..setNumber(_livesLeast, 0.4)
+        ..setNumber(_lives, 0.8);
     }
   }
 
@@ -474,30 +459,26 @@ final class Blasts {
 
   // alloc-cold: once per blast
   /// Gives the emitters back what is their own.
-  void _clear(GameSession s) {
+  void _clear() {
     for (final a in [..._smoke, ..._poofs]) {
-      if (!a.alive) continue;
-      final p = s.runtime.agentTransientSet(a.name, entry: a.data);
-      for (final key in [_tint, _alpha, _rate, _lives, _livesLeast]) {
-        p.remove(key);
-      }
+      const [_tint, _alpha, _rate, _lives, _livesLeast].forEach(a.clear);
     }
     _smoke.clear();
     _poofs.clear();
   }
 
   /// Moves the piece [p], which turns forward on its way.
-  void _move(GameSession s, _Piece p, double dt) {
+  void _move(_Piece p, double dt) {
     final a = p.agent, w = p.way, was = p.since;
-    if (!a.alive) return;
+    if (!a.exists) return;
     p.since += dt;
     if (p.since > p.stay) {
       final left = 1 - (p.since - p.stay) / _goes;
       if (left <= 0) {
         p.since = -1;
-        return show(s, a, false);
+        return a.show(false);
       }
-      _scale(s, a, p.size * left);
+      _scale(a, p.size * left);
     }
     if (was > w[12]) return;
     var n = 0;
@@ -523,7 +504,7 @@ final class Blasts {
     // The mesh of a block can stand on its origin, and a piece turns around its
     // middle.
     final off = p.kind == 'chip' ? p.size * fight.blocks.rise : 0.0;
-    a.placeWorld(
+    a.place(
       p.x + p.dx * along - off * 2 * (x * y - q * z),
       height - off * (1 - 2 * (x * x + z * z)),
       p.z + p.dz * along - off * 2 * (y * z + q * x),
@@ -536,8 +517,8 @@ final class Blasts {
 
   // alloc-cold: once per fight
   /// Takes the colours back. The scripts take their things away.
-  void end(GameSession s) {
-    _clear(s);
+  void end() {
+    _clear();
     _shines.clear();
     _pieces.clear();
     _burns = -1;

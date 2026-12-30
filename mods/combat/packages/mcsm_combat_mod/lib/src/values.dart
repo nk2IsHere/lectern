@@ -2,7 +2,7 @@
 // default, so that a file lists only what it changes.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart' show FollowValues;
+import 'package:lectern_mod/camera.dart' show FollowValues;
 import 'package:yaml/yaml.dart';
 
 import 'beside.dart' show BesideValues;

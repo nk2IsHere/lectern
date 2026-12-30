@@ -5,7 +5,6 @@ import 'package:lectern_mod/game.dart' show Agent;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -65,7 +64,7 @@ final class Arrows {
     a
       ..age = -1
       ..flies = a.harms = false;
-    if (a.agent.alive) a.agent.placeWorld(0, -500, 0, 0, 0, 0, 1);
+    a.agent.place(0, -500, 0, 0, 0, 0, 1);
   }
 
   /// Lets one fly from [x], [y], [z] with the speed [vx], [vy], [vz].
@@ -284,7 +283,7 @@ final class Arrows {
   void _show(Arrow a) {
     a.shows = _clear(a);
     if (!a.shows) {
-      a.agent.placeWorld(0, -500, 0, 0, 0, 0, 1);
+      a.agent.place(0, -500, 0, 0, 0, 0, 1);
       return;
     }
     final l = rootOf(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
@@ -297,7 +296,7 @@ final class Arrows {
       _turn.setFacing(a.vx / l, a.vy / l, a.vz / l);
     }
     final t = _turn;
-    a.agent.placeWorld(a.x, a.y, a.z, t.x, t.y, t.z, t.w);
+    a.agent.place(a.x, a.y, a.z, t.x, t.y, t.z, t.w);
   }
 
   // alloc-cold: once per snapshot

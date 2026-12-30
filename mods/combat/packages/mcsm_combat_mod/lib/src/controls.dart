@@ -2,7 +2,7 @@
 // keys, the pad and the cursor.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show GameInput;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'gait.dart' show rootOf;
@@ -24,12 +24,13 @@ abstract final class FightKeys {
 
   /// The events of the mouse's wheel, up and down.
   static const wheelUp = 0x321, wheelDown = 0x322;
+
+  /// The buttons of the pad.
+  static const padA = 0, padB = 1, padLB = 4, padRB = 5, padL3 = 8;
 }
 
 /// The input of one frame.
 final class FightControls {
-  final travel = CursorTravel();
-
   /// The way that the player wants to go, seen from the camera, to the right
   /// and forward. Its length is at most 1.
   double right = 0, forward = 0;
@@ -78,7 +79,6 @@ final class FightControls {
   /// How many slots the wheel or the bumpers of a pad go on in this frame, or back
   /// below 0.
   int turns = 0;
-  int _wheel = 0;
   bool _backHeld = false, _onHeld = false;
 
   /// The speed of the look by the stick, which builds up.
@@ -87,20 +87,19 @@ final class FightControls {
   /// Whether the last look came from the pad.
   bool byPad = false;
 
-  /// Counts the turns of the wheel among the events that wait for the scripts.
-  void look(GameSession s) {
-    final waiting = s.input.queue;
-    _wheel = 0;
-    for (var i = 0; i < waiting.length; i++) {
-      final code = waiting[i].code;
-      if (code == FightKeys.wheelUp) _wheel--;
-      if (code == FightKeys.wheelDown) _wheel++;
+  /// The turns of the wheel in this frame.
+  static int _wheelOf(GameInput input) {
+    var out = 0;
+    for (var i = 0; i < input.eventCount; i++) {
+      final code = input.event(i);
+      if (code == FightKeys.wheelUp) out--;
+      if (code == FightKeys.wheelDown) out++;
     }
+    return out;
   }
 
   /// Reads the input of the frame of [dt] seconds.
-  void read(GameSession s, LookValues look, double dt) {
-    final keys = s.controls.keysDown;
+  void read(GameInput keys, LookValues look, double dt) {
     right =
         (_isDown(keys, FightKeys.right) ? 1.0 : 0.0) -
         (_isDown(keys, FightKeys.left) ? 1.0 : 0.0);
@@ -109,29 +108,28 @@ final class FightControls {
         (_isDown(keys, FightKeys.back) ? 1.0 : 0.0);
     sprint = _isDown(keys, FightKeys.sprint);
     var dashes = sprint;
-    travel.take(s);
-    lookRight = travel.right * look.mouse;
-    lookDown = travel.down * look.mouse;
+    lookRight = keys.right * look.mouse;
+    lookDown = keys.down * look.mouse;
     if (lookRight != 0 || lookDown != 0) byPad = false;
     attackHeld = _isDown(keys, FightKeys.attack);
     var second = _isDown(keys, FightKeys.guard);
     slot = 0;
     for (var i = 0; i < FightKeys.slots.length; i++) {
-      if (keys.contains(FightKeys.slots[i])) slot = i + 1;
+      if (keys.isDown(FightKeys.slots[i])) slot = i + 1;
     }
     var jumps = _isDown(keys, FightKeys.jump), shoots = false;
     var back = false, on = false;
     final dodges = _isDown(keys, FightKeys.dodge);
     final twice = _twice(dt);
-    if (s.controls.pad case final pad?) {
-      _readPad(pad, look, dt);
-      if (pad.pressed(PadState.buttonA)) jumps = true;
-      if (pad.pressed(PadState.buttonB)) sprint = dashes = true;
-      back = pad.pressed(PadState.buttonLB);
-      on = pad.pressed(PadState.buttonRB);
+    if (keys.hasPad) {
+      _readPad(keys, look, dt);
+      if (keys.isPressed(FightKeys.padA)) jumps = true;
+      if (keys.isPressed(FightKeys.padB)) sprint = dashes = true;
+      back = keys.isPressed(FightKeys.padLB);
+      on = keys.isPressed(FightKeys.padRB);
       // One axis has both triggers, the left one up and the right one down.
       const half = 32767.5;
-      final both = (pad.z + 0.5) / half - 1;
+      final both = (keys.triggers + 0.5) / half - 1;
       if (both > 0.35) second = true;
       if (both < -0.35) attackHeld = shoots = true;
     }
@@ -139,10 +137,9 @@ final class FightControls {
     guard = second;
     trigger = shoots && !_triggerHeld;
     _triggerHeld = shoots;
-    turns = _wheel;
+    turns = _wheelOf(keys);
     if (back && !_backHeld) turns--;
     if (on && !_onHeld) turns++;
-    _wheel = 0;
     _backHeld = back;
     _onHeld = on;
     jump = jumps && !_jumpHeld;
@@ -158,9 +155,9 @@ final class FightControls {
     }
   }
 
-  static bool _isDown(Set<int> keys, List<int> of) {
+  static bool _isDown(GameInput keys, List<int> of) {
     for (var i = 0; i < of.length; i++) {
-      if (keys.contains(of[i])) return true;
+      if (keys.isDown(of[i])) return true;
     }
     return false;
   }
@@ -184,16 +181,16 @@ final class FightControls {
     return again && taps;
   }
 
-  void _readPad(PadState pad, LookValues look, double dt) {
-    final lx = _axis(pad.lx), ly = -_axis(pad.ly);
+  void _readPad(GameInput pad, LookValues look, double dt) {
+    final lx = _axis(pad.leftX), ly = -_axis(pad.leftY);
     final walk = rootOf(lx * lx + ly * ly);
     if (walk > _dead) {
       final k = math.min(1.0, (walk - _dead) / (0.95 - _dead)) / walk;
       right += lx * k;
       forward += ly * k;
     }
-    if (pad.pressed(PadState.buttonL3)) sprint = true;
-    final rx = _axis(pad.rx), ry = _axis(pad.ry);
+    if (pad.isPressed(FightKeys.padL3)) sprint = true;
+    final rx = _axis(pad.rightX), ry = _axis(pad.rightY);
     final turn = rootOf(rx * rx + ry * ry);
     var wantRight = 0.0, wantDown = 0.0;
     if (turn > _dead) {
@@ -221,7 +218,6 @@ final class FightControls {
   static const _dead = 0.16;
 
   void snapWrite(SnapWriter w) {
-    travel.snapWrite(w);
     w
       ..f64(_stickRight)
       ..f64(_stickDown)
@@ -239,7 +235,6 @@ final class FightControls {
   }
 
   void snapRead(SnapReader r) {
-    travel.snapRead(r);
     _stickRight = r.f64();
     _stickDown = r.f64();
     byPad = r.boolean();

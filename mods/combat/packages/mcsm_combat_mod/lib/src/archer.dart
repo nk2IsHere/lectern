@@ -2,11 +2,8 @@
 // arrow goes out of the hand as the chore of the shot lets it go, and the fight
 // lets one of its own fly then.
 import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
-import 'shown.dart';
 import 'values.dart';
 
 /// The values of a bow in the hands of an enemy.
@@ -51,33 +48,33 @@ final class Archer {
 
   // alloc-cold: once per archer
   /// Takes the bow and the arrow that the scripts made and put to the wrists.
-  void take(GameSession s, Agent bow, Agent arrow) {
+  void take(Agent bow, Agent arrow) {
     _bow = bow;
     _arrow = arrow;
     void put(Agent a, List<double> p) =>
-        a.setLocal(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
+        a.placeLocal(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
     put(bow, values.at);
     put(arrow, values.nock);
-    show(s, bow, true);
-    show(s, arrow, _has = true);
+    bow.show(true);
+    arrow.show(_has = true);
   }
 
   /// Goes on with the attack at the time [striking] of it, or -1. True in the
   /// frame in which the arrow leaves, at the time [leaves].
-  bool update(GameSession s, double striking, double leaves) {
+  bool update(double striking, double leaves) {
     final goes = _was >= 0 && _was < leaves && striking >= leaves;
     _was = striking;
     final has = striking < leaves || striking > values.again;
     final a = _arrow;
-    if (a != null && has != _has) show(s, a, _has = has);
+    if (a != null && has != _has) a.show(_has = has);
     return goes;
   }
 
   // alloc-cold: once per archer
   /// The two go with the enemy.
-  void ends(GameSession s) {
+  void ends() {
     for (final a in [?_bow, ?_arrow]) {
-      show(s, a, false);
+      a.show(false);
     }
     _bow = _arrow = null;
   }

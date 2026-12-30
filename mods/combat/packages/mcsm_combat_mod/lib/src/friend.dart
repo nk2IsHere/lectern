@@ -3,15 +3,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Game, SceneAgent;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'bodies.dart';
 import 'body.dart';
-import 'bridge.dart';
 import 'charge.dart';
 import 'dice.dart';
 import 'feet.dart';
@@ -25,7 +23,6 @@ import 'impact.dart' show SoundPick;
 import 'machine.dart';
 import 'reach.dart';
 import 'show.dart';
-import 'shown.dart';
 import 'target.dart';
 import 'values_fight.dart' show Manner;
 import 'vault.dart';
@@ -74,7 +71,7 @@ final class Friend extends Target implements Solid {
   /// The agent, or null while it is not in the scene, the things that it holds, and
   /// those of them that the game hid.
   Agent? agent;
-  final _things = <Agent>[], _shown = <Agent>[];
+  final _things = <Agent>[], _lent = <Agent>[];
 
   /// Whether the game hides it, and the place where the game had it.
   bool _hidden = false;
@@ -106,9 +103,12 @@ final class Friend extends Target implements Solid {
       feet.move(ground, dx, dz, 0);
 
   @override
-  void stands(GameSession s) {
+  void stands(Game game) {
     if (agent case final a?) _write(a);
   }
+
+  @override
+  final shown = Float64List(7);
 
   FriendState state = FriendState.needs;
 
@@ -167,16 +167,17 @@ final class Friend extends Target implements Solid {
   double get every => friends.values.every;
 
   // alloc-cold: once per fight
-  void begin(GameSession s) {
+  void begin(List<SceneAgent> scene) {
     final name = values.agent.toLowerCase();
-    for (final a in fight.player.scene.handles) {
+    for (final (agent: a, kind: _, skeleton: _) in scene) {
       if (a.nameLower == name) agent = a;
       if (values.holds.contains(a.nameLower)) _things.add(a);
     }
     final a = agent;
     if (a == null) return;
-    a.liveInto(_was, 0);
-    _hidden = !isShown(s, a);
+    fight.game.readShown([a..watch(), ..._things.map((t) => t..watch())]);
+    (a..read()).worldInto(_was);
+    _hidden = !a.isShown;
     final [hx, hz] = values.at;
     fight.ground.nearest(hx, fight.y, hz, _at);
     feet.place(hx, _at[1].isFinite ? _at[1] : fight.y, hz);
@@ -187,65 +188,65 @@ final class Friend extends Target implements Solid {
     // They do not all beat one at the same time.
     final k = friends.values, all = friends.all;
     _help = k.helpsEvery * all.indexOf(this) / all.length;
-    for (final m in body.start(s.game, a)) {
-      s.game.log('Free Combat: the game has no clip $m');
+    for (final m in body.start(fight.game, a)) {
+      fight.game.log('Free Combat: the game has no clip $m');
     }
-    _show(s, a);
+    _show(a);
     _tell();
     _write(a);
   }
 
   final _at = Float64List(7);
 
-  void _show(GameSession s, Agent a) {
-    if (!isShown(s, a)) {
+  void _show(Agent a) {
+    if (!a.isShown) {
       _hidden = true;
-      show(s, a, true);
+      a.show(true);
     }
     for (var i = 0; i < _things.length; i++) {
       final t = _things[i];
-      if (isShown(s, t)) continue;
-      if (!_shown.contains(t)) _shown.add(t);
-      show(s, t, true);
+      if (t.isShown) continue;
+      if (!_lent.contains(t)) _lent.add(t);
+      t.show(true);
     }
   }
 
   // alloc-cold: once per fight
   /// Gives it back to the game, where the game had it.
-  void end(GameSession s) {
+  void end() {
     body.stop();
     final a = agent, p = _was;
     agent = null;
-    for (final t in _shown) {
-      show(s, t, false);
+    for (final t in _lent) {
+      t.show(false);
     }
     // The next scene can have it already, on a thing of its own.
-    if (a == null || !a.alive || a.liveParent != null) return;
-    a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
-    if (_hidden) show(s, a, false);
+    if (a == null || !a.exists || a.parent != null) return;
+    a.place(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
+    if (_hidden) a.show(false);
   }
 
   // alloc-cold: once per restore
-  void restored(GameSession s) {
+  void restored() {
     if (agent case final a?) {
-      body.restored(s.game, a);
+      body.restored(fight.game, a);
     }
   }
 
   /// Goes on by [dt] seconds, after the enemies.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final a = agent;
-    if (a == null || !a.alive) return;
-    _show(s, a);
+    if (a == null || !a.exists) return;
+    _show(a);
     since += dt;
     _noHarm = math.max(0.0, _noHarm - dt);
     _rest = math.max(0.0, _rest - dt);
     _calls -= dt;
     if (friends.isLong) _help = math.max(0.0, _help - dt);
     if (state == FriendState.needs) _lookAround();
-    _goOnState(s);
+    _goOnState();
     if (!_shows) _choose();
-    _goOnClip(s, dt);
+    _goOnClip(dt);
     _step(dt);
     body.apply();
     _tell();
@@ -274,7 +275,7 @@ final class Friend extends Target implements Solid {
     ..look = gait.trunk
     ..busyWith = isBusy && _act < _blows ? goal : null;
 
-  void _goOnState(GameSession s) {
+  void _goOnState() {
     final k = friends.values;
     switch (state) {
       case FriendState.needs:
@@ -498,7 +499,7 @@ final class Friend extends Target implements Solid {
   void _sound(List<SoundPick> all) => fight.impact.says(all, _loud);
 
   /// Goes on with the clip of the whole body.
-  void _goOnClip(GameSession s, double dt) {
+  void _goOnClip(double dt) {
     if (_act < 0) {
       _share = 0;
       return;
@@ -790,15 +791,13 @@ final class Friend extends Target implements Solid {
   void _write(Agent a) {
     final b = body, to = b.yaw, h = to / 2;
     final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
-    a.placeWorld(
-      x - sx * cs - sz * sn,
-      feet.shown + lift,
-      z + sx * sn - sz * cs,
-      0,
-      libm.sin(h),
-      0,
-      libm.cos(h),
-    );
+    final p = shown
+      ..[0] = x - sx * cs - sz * sn
+      ..[1] = feet.shown + lift
+      ..[2] = z + sx * sn - sz * cs
+      ..[4] = libm.sin(h)
+      ..[6] = libm.cos(h);
+    a.place(p[0], p[1], p[2], 0, p[4], 0, p[6]);
   }
 
   @override
@@ -808,7 +807,7 @@ final class Friend extends Target implements Solid {
     w
       ..ref(agent)
       ..list(_things, w.ref)
-      ..list(_shown, w.ref)
+      ..list(_lent, w.ref)
       ..boolean(_hidden)
       ..doubles(_was)
       ..doubles([lift])
@@ -837,7 +836,7 @@ final class Friend extends Target implements Solid {
     Foe? at(int i) => i < 0 ? null : fight.foes[i];
     agent = r.ref<Agent?>();
     r.listInto(_things, r.ref<Agent>);
-    r.listInto(_shown, r.ref<Agent>);
+    r.listInto(_lent, r.ref<Agent>);
     _hidden = r.boolean();
     _was.setAll(0, r.doubles());
     lift = r.doubles()[0];

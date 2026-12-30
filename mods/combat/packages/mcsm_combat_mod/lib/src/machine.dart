@@ -4,12 +4,10 @@
 import 'dart:math' as math;
 
 import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
-import 'bridge.dart';
 import 'friend.dart';
 import 'friend_values.dart' show FriendAct;
 import 'gait.dart' show rootOf, wrapAngle;
@@ -17,7 +15,6 @@ import 'lamp.dart';
 import 'puff.dart';
 import 'show.dart';
 import 'show_values.dart';
-import 'shown.dart' show lightAs;
 
 /// How far the machine is.
 enum MachinePhase { off, runs, builds, pulls, fires, stays, falls }
@@ -113,9 +110,9 @@ final class Machine extends Show {
 
   // alloc-cold: once per thing and fight
   @override
-  bool take(GameSession s, String name, Agent a) {
+  bool take(String name, Agent a) {
     if (name == 'glow' && _lamp == null) {
-      _lamp = Lamp(a)..joins(s, fight.player);
+      _lamp = Lamp(a..joinLights(fight.player));
       return true;
     }
     if (name == 'puff' && _puffs.length < 2) {
@@ -123,11 +120,11 @@ final class Machine extends Show {
       return true;
     }
     if (name != 'machine' || _parts.length == _spots.length) return false;
-    final p = ShowPart(a)..shown = true;
-    lightAs(s, fight.player, a);
-    p.shows(s, false);
+    final p = ShowPart(a..watch())..shown = true;
+    a.lightLike(fight.player);
+    p.shows(false);
     // The face of a dispenser is the upper side of a very flat block.
-    if (_spots[_parts.length].kind == _Kind.face) p.axes(s, 1, _flat, 1);
+    if (_spots[_parts.length].kind == _Kind.face) p.axes(1, _flat, 1);
     _parts.add(p);
     return true;
   }
@@ -140,7 +137,7 @@ final class Machine extends Show {
   }
 
   @override
-  bool begins(GameSession s) {
+  bool begins() {
     if (_parts.length < _spots.length || !_find()) return false;
     _to(MachinePhase.runs);
     _step = _volley = 0;
@@ -241,7 +238,7 @@ final class Machine extends Show {
   }
 
   @override
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final k = values;
     time += dt;
     switch (phase) {
@@ -261,7 +258,7 @@ final class Machine extends Show {
           count--;
         }
       case MachinePhase.builds:
-        _build(s);
+        _build();
         // The first block comes under the feet.
         friend.lift = time < 0.16 ? time / 0.16 : 1;
         if (time < k.time + 0.15) return;
@@ -272,35 +269,35 @@ final class Machine extends Show {
         _placeLever(down: true);
         fight.impact.says(k.clicks, 1);
         _world(0, 0.8);
-        _lamp?.agent.placeWorld(_wx, y + _high, _wz, 0, 0, 0, 1);
+        _lamp?.agent.place(_wx, y + _high, _wz, 0, 0, 0, 1);
         _to(MachinePhase.fires);
       case MachinePhase.fires:
-        _shakes(s);
+        _shakes();
         if (time < 0.25 + _volley * k.apart) return;
         if (_volley == k.volleys) {
           // One of the two got too hot.
-          _smokes(s, 0, 0.5, _high + 0.55);
+          _smokes(0, 0.5, _high + 0.55);
           return _to(MachinePhase.stays);
         }
-        _shoots(s);
+        _shoots();
         _volley++;
         if (_volley == 2) friend.friends.say(friend, 'works', now: true);
         if (_volley == k.volleys) friend.play(FriendAct.thanks);
       case MachinePhase.stays:
         final dies = 1 - time / k.stays, down = time / 0.3;
-        _lamp?.shine(s, k.glow, dies > 0 ? k.bright * dies : 0.0, k.shines);
+        _lamp?.shine(k.glow, dies > 0 ? k.bright * dies : 0.0, k.shines);
         // The friend jumps off.
         friend.lift = down < 1 ? 1 - down * down : 0;
         _trembles(k.stays - time);
         if (time < k.stays) return;
         fight.impact.says(k.breaks, 1);
-        _smokes(s, 0, -0.5, 1.5);
-        _smokes(s, 1, 0.5, 1.5);
+        _smokes(0, -0.5, 1.5);
+        _smokes(1, 0.5, 1.5);
         _to(MachinePhase.falls);
       case MachinePhase.falls:
-        _fall(s);
+        _fall();
         if (time < _falls) return;
-        end(s);
+        end();
         wait = times.every;
       case MachinePhase.off:
     }
@@ -315,7 +312,7 @@ final class Machine extends Show {
   }
 
   /// The parts pop up one after another.
-  void _build(GameSession s) {
+  void _build() {
     final apart = values.time / _steps;
     if (_step < _steps && time >= _step * apart) {
       fight.impact.says(values.places, 1);
@@ -324,14 +321,14 @@ final class Machine extends Show {
     for (var i = 0; i < _parts.length; i++) {
       final t = time - _spots[i].step * apart;
       if (t < 0 || t > 0.3) continue;
-      final p = _parts[i]..shows(s, true);
+      final p = _parts[i]..shows(true);
       // Somewhat too large for a moment.
       final size = t < 0.12
           ? 0.3 + 0.85 * t / 0.12
           : t < 0.22
           ? 1.15 - 0.15 * (t - 0.12) / 0.1
           : 1.0;
-      p.sizes(s, size);
+      p.sizes(size);
       _put(i, 0, 0);
     }
   }
@@ -371,11 +368,11 @@ final class Machine extends Show {
   }
 
   /// The dispensers jump back at a volley, and the light is brighter.
-  void _shakes(GameSession s) {
+  void _shakes() {
     final since = time - 0.25 - (_volley - 1) * values.apart;
     final hot = _volley == 0 || since > 0.25 ? 0.0 : 1 - since / 0.25;
     final k = values;
-    _lamp?.shine(s, k.glow, k.bright * (1 + 1.5 * hot), k.shines);
+    _lamp?.shine(k.glow, k.bright * (1 + 1.5 * hot), k.shines);
     for (var i = 5; i < _lever; i++) {
       _put(i, 0.12 * hot, 0.03 * hot);
     }
@@ -393,17 +390,17 @@ final class Machine extends Show {
 
   // alloc-cold: some times in a show
   /// Lets the puff [i] burst at the side [lx] of the machine at the height [up].
-  void _smokes(GameSession s, int i, double lx, double up) {
+  void _smokes(int i, double lx, double up) {
     if (i >= _puffs.length) return;
     _world(lx, 0);
-    _puffs[i].bursts(s, _wx, y + up, _wz);
+    _puffs[i].bursts(fight.game, _wx, y + up, _wz);
   }
 
   /// The distances at which the arrows come down to the height of a body.
   static const _ways = [5.5, 11.0, 8.0];
 
   // alloc-cold: some times in a show
-  void _shoots(GameSession s) {
+  void _shoots() {
     final k = values, f = fight, arrows = f.hands.arrows;
     f.impact.says(k.volley, 1);
     final n = 2 * k.arrows;
@@ -432,7 +429,7 @@ final class Machine extends Show {
   static const _falls = 1.3;
 
   /// The parts fly apart and get small.
-  void _fall(GameSession s) {
+  void _fall() {
     final t = time, end = (t - 0.9) / 0.35;
     final size = end < 0 ? 1.0 : (end > 0.98 ? 0.02 : 1 - end);
     final flown = t < 0.75 ? t : 0.75, turned = t < 0.7 ? t : 0.7;
@@ -445,7 +442,7 @@ final class Machine extends Show {
       final low = 0.5 * size + 0.02;
       final high = k.y + (2.2 + 0.4 * (n % 2)) * t - 9 * t * t;
       final turn = k.over + (n.isEven ? 3.0 : -3.0) * turned;
-      _parts[i].sizes(s, size);
+      _parts[i].sizes(size);
       _place(
         i,
         _wx,
@@ -459,11 +456,11 @@ final class Machine extends Show {
 
   // alloc-cold: once per show and fight
   @override
-  void end(GameSession s) {
+  void end() {
     for (final p in _parts) {
-      if (p.agent.alive) p.shows(s, false);
+      if (p.agent.exists) p.shows(false);
     }
-    _lamp?.shine(s, values.glow, 0, values.shines);
+    _lamp?.shine(values.glow, 0, values.shines);
     friend.lift = 0;
     fight.eyes.crowd.keeps(0, x, z, 0);
     _to(MachinePhase.off);

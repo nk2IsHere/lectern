@@ -175,6 +175,7 @@ enum GameRequest {
   children,
   watch,
   readAgent,
+  readAgents,
   watchValue,
   readValue,
   readShown,

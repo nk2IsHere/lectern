@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
 import 'horde.dart';
 
 /// The raised shield in the crowd of the horde of Ep105.
@@ -34,7 +35,7 @@ void main() {
       o
         ..feet.place(f.x + math.sin(a) * d, f.y, f.z + math.cos(a) * d)
         ..pause = n < 0 ? 99 : 0
-        ..write();
+        ..writeIn(g);
     }
     return (g, f, near);
   }

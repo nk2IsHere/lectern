@@ -8,7 +8,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'calls.dart';
-
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The enemies of the mod's own kinds, before the fortress of Ep105.
@@ -30,7 +30,7 @@ void main() {
           ..feet.place(f.x + 25 + i, f.y, f.z)
           ..pause = 3;
       }
-      o.write();
+      o.writeIn(g);
     }
     g.tick(1 / 60);
   }
@@ -56,7 +56,7 @@ void main() {
     final o = comes(g, 'ArmouredZombie', 4), a = o.armour!;
     expect(f.foes, hasLength(greaterThan(20)));
     final parts = [
-      for (final c in o.agent.children)
+      for (final c in within(g, () => o.agent.children))
         if (c.name.startsWith('freeCombat_suit')) c,
     ]..sort((p, q) => p.name.length - q.name.length);
     expect(parts, hasLength(2));
@@ -170,7 +170,7 @@ void main() {
       for (final (i, p) in between.indexed) {
         final r = 1.8 + i;
         p.feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r);
-        p.write();
+        p.writeIn(g);
       }
       o
         ..pause = 0
@@ -244,7 +244,7 @@ void main() {
       if (i < 120) {
         final to = f.follow.yaw + math.pi;
         o.feet.place(f.x + math.sin(to) * 5, f.y, f.z + math.cos(to) * 5);
-        o.write();
+        o.writeIn(g);
       }
       g.tick(1 / 60);
       if (i < 120) expect(o.turn, isFalse);
@@ -267,7 +267,7 @@ void main() {
       final o = comes(g, 'SkeletonSpawn', 3);
       expect(o.values.manner, Manner.shoot);
       final things = [
-        for (final c in o.agent.children)
+        for (final c in within(g, () => o.agent.children))
           if (c.name.contains('_thing')) c,
       ];
       expect(things, hasLength(2));
@@ -317,7 +317,7 @@ void main() {
       expect(f.parry.count, parries + 1);
       expect(o.health, lessThan(health));
       // It dies as the others, and its bow goes with it.
-      f.tells.blasted(o, 9);
+      within(g, () => f.tells.blasted(o, 9));
       for (var i = 0; i < 120; i++) {
         frame(g);
       }

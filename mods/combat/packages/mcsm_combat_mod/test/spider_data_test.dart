@@ -9,6 +9,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+import 'game_side.dart';
 import 'horde.dart' show plays;
 import 'places.dart';
 import 'street.dart';
@@ -176,7 +178,7 @@ end)''');
     ], to);
     final sn = math.sin(to * math.pi / 2), cs = math.cos(to * math.pi / 2);
     o.feet.place(f.x + sn * 8.5, o.y, f.z + cs * 8.5);
-    o.write();
+    o.writeIn(g);
     var high = 0.0, steep = 1.0, passed = false;
     for (var i = 0; i < 60 * 10 && !passed; i++) {
       // It comes on foot and does not leap.

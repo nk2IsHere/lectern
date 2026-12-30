@@ -2,18 +2,15 @@
 // get their turns, their places in the crowd and their blows from here.
 import 'dart:math' as math;
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'arrivals.dart';
 import 'bomb.dart';
-import 'bridge.dart';
 import 'dice.dart';
 import 'director.dart';
 import 'fight.dart';
-import 'float_key.dart';
 import 'foe.dart';
 import 'gait.dart' show rootOf;
 import 'ground.dart';
@@ -24,8 +21,7 @@ import 'target.dart';
 import 'values_fight.dart' show Manner;
 import 'waves.dart';
 
-final _health = symbolOfLua('Health - Current');
-final _size = symbolOfLua('Render Global Scale');
+const _size = Property('Render Global Scale');
 
 /// The enemies of [fight].
 final class Enemies {
@@ -105,45 +101,38 @@ final class Enemies {
   // alloc-cold: once per enemy and fight
   /// Adds the enemy [a] of the kind [kind], whose attacks a hit can stop with
   /// [canStop]. False for a kind without values.
-  bool join(
-    GameSession s,
-    Agent a,
-    String kind, {
-    bool canStop = true,
-    bool added = false,
-  }) {
+  bool join(Agent a, String kind, {bool canStop = true, bool added = false}) {
     final f = fight, v = f.values.foes[kind], place = f.values.place;
     if (v == null) return false;
     all.removeWhere((o) => identical(o.agent, a));
     a.keepPlace(true);
-    f.others.joined(s, a);
+    a.watch();
+    f.others.joined(a);
     final own = f.starts && !added ? place.at[a.name.toLowerCase()] : null;
     if (own case [final px, final pz]) {
       final half = libm.atan2(f.x - px, f.z - pz) / 2;
-      a.placeWorld(px, f.y, pz, 0, libm.sin(half), 0, libm.cos(half));
+      a.place(px, f.y, pz, 0, libm.sin(half), 0, libm.cos(half));
     }
-    final o = Foe(a, v, canStop: canStop, added: added)..begin(s, view);
+    a.read();
+    final o = Foe(a, v, canStop: canStop, added: added)
+      ..begin(f.game, view, f.values.names);
     // Those who are there from the start stand on the ground.
     if (v.drops > 0 && (added || waves.hasBegun)) {
       o.feet.y += v.drops;
       o.body.says = v.crawl.comes;
     }
     all.add(o);
-    if (v.size != 1) {
-      s.runtime
-          .agentTransientSet(a.name, entry: a.data)
-          .setLocal(_size, 'float', v.size);
-    }
+    if (v.size != 1) a.setNumber(_size, v.size);
     f.veils.take(a);
     return true;
   }
 
   // alloc-cold: once per enemy and fight
   /// Takes the enemy [a] out. A dead one still falls to the ground.
-  void leave(GameSession s, Agent a) {
+  void leave(Agent a) {
     for (final o in all) {
       if (!identical(o.agent, a)) continue;
-      o.look(s, fight.values.names);
+      o.look(fight.game);
       if (o.died) _counts(o);
       if (o.dying < 0) o.end();
     }
@@ -168,9 +157,9 @@ final class Enemies {
   }
 
   // alloc-cold: once per restore
-  void restored(GameSession s) {
+  void restored() {
     for (final o in all) {
-      o.restored(s);
+      o.restored(fight.game);
     }
   }
 
@@ -192,15 +181,15 @@ final class Enemies {
   }
 
   /// Reads which of them live, and counts the dead.
-  void look(GameSession s) {
+  void look() {
     for (var i = 0; i < all.length; i++) {
-      final o = all[i]..look(s, fight.values.names);
+      final o = all[i]..look(fight.game);
       if (o.died) _counts(o);
     }
   }
 
   /// Goes on by [dt] seconds, after the player has moved.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final f = fight;
     view
       ..x = f.x
@@ -232,17 +221,17 @@ final class Enemies {
       if (++_leads >= targets.length) _leads = 0;
       if (targets[_leads].isThere) break;
     }
-    _wave(s, dt);
+    _wave(dt);
     rush = math.max(0.0, rush - dt);
     director.update(dt);
     var fell = false;
     for (var i = 0; i < all.length; i++) {
       final o = all[i];
       if (!o.alive) {
-        o.hat?.place(s, o);
-        if (o.archer?.bow != null) o.archer!.ends(s);
+        o.hat?.place(f.game, o);
+        if (o.archer?.bow != null) o.archer!.ends();
         if (o.dying < 0) continue;
-        o.fall(dt, view, s);
+        o.fall(dt, view, f.game);
         _hears(o);
         if (o.dying < 0) fell = true;
         continue;
@@ -251,7 +240,7 @@ final class Enemies {
       o
         ..update(dt, viewOf(o))
         ..write()
-        ..hat?.place(s, o);
+        ..hat?.place(f.game, o);
       if (o.leap case final l? when l.missed) _dazes(o, l);
       _hears(o);
       o.fromPlayer = o.target == null ? o.away : _wayTo(o);
@@ -259,8 +248,8 @@ final class Enemies {
         f.tells.attacks(o);
         if (o.target == null) f.hints.asks(o.values.hint, f.did);
       }
-      if (o.fuse case final u?) _burns(s, o, u);
-      if (o.archer?.update(s, o.striking, o.values.strike) ?? false) shoots(o);
+      if (o.fuse case final u?) _burns(o, u);
+      if (o.archer?.update(o.striking, o.values.strike) ?? false) shoots(o);
       if (!o.reaches) continue;
       final t = o.target;
       t == null ? _reached(o) : t.reached(o);
@@ -305,7 +294,7 @@ final class Enemies {
   }
 
   /// Shows the fuse [u] of the bomb [o] and lets it go off.
-  void _burns(GameSession s, Foe o, Fuse u) {
+  void _burns(Foe o, Fuse u) {
     if (u.lit) {
       u.lit = false;
       fight.tells.lights(o);
@@ -316,21 +305,18 @@ final class Enemies {
     }
     final a = o.agent, size = u.size;
     if (size != 1 || u.isOver) {
-      u.isOver
-          ? s.runtime.agentTransientSet(a.name, entry: a.data).remove(_size)
-          : setFloat(s, a, _size, size);
+      u.isOver ? a.clear(_size) : a.setNumber(_size, size);
     }
     if (!u.bursts) return;
     burst(fight, o);
     fight.blocks.gains(fight.values.blocks.byBlast);
     final k = o.values.bomb;
     fight.blasts.start(
-      s,
       k.blast,
       o.x,
       o.y,
       o.z,
-      s.named(k.at),
+      fight.game.agent(k.at),
       close: o.away < fight.values.thrown.staggers,
     );
   }
@@ -389,14 +375,13 @@ final class Enemies {
 
   /// Whether the story has to wait with the death of [o], its last enemy, for
   /// those who came beside its own.
-  bool holds(GameSession s, Foe o) {
+  bool holds(Foe o) {
     if (o.added) return false;
     var others = waves.open;
     for (var i = 0; i < all.length; i++) {
       final e = all[i];
       // One swing can kill two in the same frame.
-      final left = s.propsOf(e.agent.live).get(_health)?.value;
-      if (identical(e, o) || left is num && left <= 0) continue;
+      if (identical(e, o) || e.hasNoHealth) continue;
       if (!e.added) return false;
       others = true;
     }
@@ -407,19 +392,18 @@ final class Enemies {
   // alloc-cold: once per enemy that comes
   /// Whether one of [kind], or the one of the story whose name that is, falls into
   /// the fight.
-  bool _drops(GameSession s, String kind) {
+  bool _drops(String kind) {
     Object? k = kind;
     if (kind.startsWith(Waves.own)) {
-      final a = s.named(kind.substring(Waves.own.length));
-      k = a == null
-          ? null
-          : s.propsOf(a.live).get(fight.values.names.kind.key)?.value;
+      final own = fight.values.names.kind;
+      final a = fight.game.agent(kind.substring(Waves.own.length));
+      k = own == null ? null : a?.value(own);
     }
     return (fight.values.foes[k]?.drops ?? 0) > 0;
   }
 
   /// Lets the enemies of the next wave come.
-  void _wave(GameSession s, double dt) {
+  void _wave(double dt) {
     final f = fight, tells = f.tells;
     if (f.stage.isOver) return;
     var alive = 0;
@@ -440,7 +424,7 @@ final class Enemies {
     final kind = waves.update(dt, alive);
     f.stage.counts(dt, some: alive > 0 || waves.open);
     // The scripts make the guest after this step, thus its place looks free.
-    if (kind != null && !came && _arrivals.find(falls: _drops(s, kind))) {
+    if (kind != null && !came && _arrivals.find(falls: _drops(kind))) {
       waves.came(view.dice.between(0.3, 0.8));
       final at = _arrivals.at;
       tells.comes(kind, at[0], at[1], at[2]);

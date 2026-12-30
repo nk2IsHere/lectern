@@ -1,9 +1,7 @@
 // The effects of the scene of a fight, such as smoke and frost.
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property, SceneAgent;
+import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
-import 'float_key.dart';
 import 'values.dart';
 
 /// The values of the effects while a fight runs.
@@ -49,21 +47,21 @@ final class EffectChange {
 }
 
 /// The keys of an emitter and of a group of emitters.
-final _froms = [
-  symbolOfLua('Emitter - Fade Near Start'),
-  symbolOfLua('Emitters - Fade Near Start'),
+const _froms = [
+  Property('Emitter - Fade Near Start'),
+  Property('Emitters - Fade Near Start'),
 ];
-final _gones = [
-  symbolOfLua('Emitter - Fade Near End'),
-  symbolOfLua('Emitters - Fade Near End'),
+const _gones = [
+  Property('Emitter - Fade Near End'),
+  Property('Emitters - Fade Near End'),
 ];
-final _sizes = [
-  symbolOfLua('Emitter - Geometry Scale'),
-  symbolOfLua('Emitters - Geometry Scale'),
+const _sizes = [
+  Property('Emitter - Geometry Scale'),
+  Property('Emitters - Geometry Scale'),
 ];
-final _biases = [
-  symbolOfLua('Emitter - Geometry Camera Bias'),
-  symbolOfLua('Emitters - Geometry Camera Bias'),
+const _biases = [
+  Property('Emitter - Geometry Camera Bias'),
+  Property('Emitters - Geometry Camera Bias'),
 ];
 
 /// The effects in the scene of a fight. The fades of the game begin a metre from
@@ -78,68 +76,69 @@ final class Effects {
   /// The distance that the columns have now, in steps of a tenth of a metre.
   int _now = -1;
 
+  /// All whose values it changed.
+  final _changed = <Agent>[];
+
   // alloc-cold: once per fight and restore
-  /// Finds the columns in the scene of [player].
-  void find(Agent player) {
+  /// Finds the columns in the [scene].
+  void find(List<SceneAgent> scene) {
     _now = -1;
     _columns.clear();
-    for (final a in player.scene.handles) {
-      final name = a.name.toLowerCase();
-      if (values.behind.any(name.startsWith)) _columns.add(a);
+    for (final (:agent, kind: _, skeleton: _) in scene) {
+      if (values.behind.any(agent.nameLower.startsWith)) _columns.add(agent);
     }
   }
 
   // alloc-cold: once per fight
-  /// Lets the particles in the scene of [player] fade near the camera and makes
-  /// the changes of the single ones.
-  void begin(GameSession s, Agent player) {
-    find(player);
-    for (final a in player.scene.handles) {
-      final had = s.propsOf(a.live),
-          change = values.change[a.name.toLowerCase()];
+  /// Lets the particles in the [scene] fade near the camera and makes the changes
+  /// of the single ones.
+  void begin(List<SceneAgent> scene) {
+    find(scene);
+    for (final (agent: a, kind: _, skeleton: _) in scene) {
+      final change = values.change[a.nameLower];
       for (var i = 0; i < _froms.length; i++) {
-        final from = had.get(_froms[i])?.value;
+        final from = a.value(_froms[i]);
         if (from is! num) continue;
+        _changed.add(a);
         // An effect that fades from farther away keeps that.
         if (from < values.from) {
-          setFloat(s, a, _froms[i], values.from);
-          setFloat(s, a, _gones[i], values.gone);
+          a
+            ..setNumber(_froms[i], values.from)
+            ..setNumber(_gones[i], values.gone);
         }
         if (change == null) continue;
-        setFloat(s, a, _sizes[i], change.size);
-        setFloat(s, a, _biases[i], -change.back);
+        a
+          ..setNumber(_sizes[i], change.size)
+          ..setNumber(_biases[i], -change.back);
       }
     }
   }
 
   /// Clears the columns up to the player, who is [away] from the camera.
-  void update(GameSession s, double away) {
+  void update(double away) {
     if (_columns.isEmpty) return;
     final to = ((away + values.after) * 10).round();
     if (to == _now) return;
     _now = to;
     for (var i = 0; i < _columns.length; i++) {
       final a = _columns[i];
-      if (!a.alive) continue;
-      // alloc: the camera went nearer or farther
-      setFloat(s, a, _froms.first, to / 10 + values.over);
-      setFloat(s, a, _gones.first, to / 10);
+      a
+        ..setNumber(_froms.first, to / 10 + values.over)
+        ..setNumber(_gones.first, to / 10);
     }
   }
 
   // alloc-cold: once per fight
   /// Takes the changes back.
-  void end(GameSession s, Agent player) {
-    for (final a in player.scene.handles) {
-      final had = s.propsOf(a.live);
-      for (var i = 0; i < _froms.length; i++) {
-        if (had.get(_froms[i]) == null) continue;
-        s.runtime.agentTransientSet(a.name, entry: a.data)
-          ..remove(_froms[i])
-          ..remove(_gones[i])
-          ..remove(_sizes[i])
-          ..remove(_biases[i]);
+  void end() {
+    for (final a in _changed) {
+      for (final all in const [_froms, _gones, _sizes, _biases]) {
+        all.forEach(a.clear);
       }
     }
+    _changed.clear();
   }
+
+  void snapWrite(SnapWriter w) => w.list(_changed, w.ref);
+  void snapRead(SnapReader r) => r.listInto(_changed, r.ref<Agent>);
 }

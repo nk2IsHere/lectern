@@ -3,9 +3,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/camera.dart';
 import 'package:lectern_mod/game.dart'
-    show Agent, BodyPart, Chore, Game, SceneCut;
-import 'package:mcsm_game/mcsm_game.dart';
+    show Agent, BodyPart, Chore, Game, Property, SceneCut, Watched;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -17,7 +17,6 @@ import 'blocks.dart';
 import 'bodies.dart';
 import 'body.dart';
 import 'bomb.dart' show BombValues;
-import 'bridge.dart';
 import 'controls.dart';
 import 'dodge.dart';
 import 'effects.dart';
@@ -48,8 +47,8 @@ import 'values.dart';
 import 'values_fight.dart';
 import 'veil.dart';
 
-final _health = symbolOfLua('Health - Current');
-final _colour = symbolOfLua('Render Diffuse Color');
+const _health = Property('Health - Current');
+const _colour = Property('Render Diffuse Color');
 
 /// What a fight tells the game's scripts.
 abstract interface class FightTells {
@@ -278,7 +277,10 @@ final class Fight implements Solid {
       feet.move(ground, dx, dz, 0);
 
   @override
-  void stands(GameSession s) => _stand();
+  void stands(Game game) => _stand();
+
+  @override
+  final shown = Float64List(7);
 
   double vx = 0, vz = 0;
 
@@ -339,9 +341,10 @@ final class Fight implements Solid {
 
   // alloc-cold: once per fight
   /// Takes the player and the camera over, looking along [look] in radians.
-  void begin(GameSession s, double look) {
-    player.liveInto(_at, 0);
-    feet.place(_at[0], _at[1], _at[2]);
+  void begin(double look) {
+    player.read();
+    feet.place(player.x, player.y, player.z);
+    final scene = game.agentsBeside(player);
     _place();
     final k = values.space;
     _box = SpaceGround.boxOf(
@@ -361,7 +364,7 @@ final class Fight implements Solid {
     for (final m in body.start(game, player)) {
       game.log('Free Combat: the game has no clip $m');
     }
-    hands.start(s);
+    hands.start();
     // The chore of the place leaves out all that the fight moves.
     final own = [
       player.name,
@@ -371,25 +374,31 @@ final class Fight implements Solid {
       for (final f in friends.all) f.values.agent,
     ];
     stage.begin(game, view, own);
-    others.begin(s, own);
-    veils.begin(player, values.space.thin);
-    effects.begin(s, player);
-    eyes.crowd.begin(player);
+    others.begin(scene, own);
+    veils.begin(player, scene, values.space.thin);
+    effects.begin(scene);
+    eyes.crowd.begin(player, scene);
     for (final b in beside) {
-      b.begin(s);
+      b.begin(scene);
     }
-    friends.begin(s);
+    friends.begin(scene);
     if (friends.inNeed > 0) hints.asks('friends', did);
-    _factor = _number(s, _names.speed.key, 1);
+    _hearts = player.watchValue(_health);
+    if (_names.speed case final p?) _speed = player.watchValue(p);
+    if (_names.moves case final p?) _moves = player.watchValue(p);
+    _factor = _speed?.or(1) ?? 1;
     // A fight begins with all hearts, as the time between two of them is long.
-    final had = _number(s, _health, 0);
+    final had = _hearts.or(0);
     most = hearts = math.max(values.hurt.hearts, had);
     // The game's row of hearts answers each write, also while it comes.
-    if (hearts != had) s.propsOf(player.live).set(_health, hearts);
-    _give(s, _names.most.key, values.stamina.most);
-    _give(s, _names.stamina.key, stamina.left);
-    _give(s, _names.tired.key, false);
-    camera.begin(s, look);
+    if (hearts != had) player.give(_health, hearts);
+    if (_names.most case final p?) player.give(p, values.stamina.most);
+    if (_names.stamina case final p?) player.give(p, stamina.left);
+    if (_names.tired case final p?) player.giveFlag(p, false);
+    camera.begin(look, scene);
+    game
+      ..movesCamera(true)
+      ..holdPointer(true, during: player);
   }
 
   // alloc-cold: once per fight and restore
@@ -446,49 +455,45 @@ final class Fight implements Solid {
     }
   }
 
-  /// Gives the game a value of the player, where the game has it.
-  void _give(GameSession s, int key, Object value) {
-    if (key != 0) s.propsOf(player.live).set(key, value);
-  }
-
-  double _number(GameSession s, int key, double otherwise) =>
-      switch (s.propsOf(player.live).get(key)?.value) {
-        final num n => n.toDouble(),
-        _ => otherwise,
-      };
+  /// The values of the player in the game: the hearts, the factor of the speed and
+  /// whether the player may move.
+  late Watched _hearts;
+  Watched? _speed, _moves;
 
   // alloc-cold: once per fight
   /// Gives the player and the camera back to the game.
-  void end(GameSession s) {
+  void end() {
     body.stop(0.15);
-    hands.end(s);
+    hands.end();
     sinceHurt = 99;
-    _redden(s);
+    _redden();
     enemies.end();
-    blasts.end(s);
+    blasts.end();
     for (final b in beside) {
-      b.end(s);
+      b.end();
     }
-    friends.end(s);
-    controls.travel.release(s);
-    veils.end(s);
+    friends.end();
+    game
+      ..movesCamera(false)
+      ..holdPointer(false);
+    veils.end();
     stage.end(view);
-    others.end(s);
-    effects.end(s, player);
-    camera.end(s);
+    others.end();
+    effects.end();
+    camera.end();
   }
 
   /// Set after a restore, as a snapshot does not hold the parts of the chores.
   bool _restored = false;
 
-  /// Goes on by the frame of [s]. A paused game stands.
-  void step(GameSession s) {
-    final dt = s.dt * player.scene.timeScale;
-    if (_restored) _again(s);
-    if (!(dt > 0) || !player.alive) return;
+  /// Goes on by the frame of the game. A paused one stands.
+  void step() {
+    final dt = game.seconds * player.sceneSpeed;
+    if (_restored) _again();
+    if (!(dt > 0) || !player.exists) return;
     if (!_placed) _place();
     if (_cutIn > 0 && --_cutIn == 0) _takeSpace(_cut!);
-    controls.read(s, values.look, dt);
+    controls.read(game.controls, values.look, dt);
     camera.turn(dt);
     if (controls.trigger) press();
     if (controls.dash) dodge.dash();
@@ -497,22 +502,22 @@ final class Fight implements Solid {
     thrown.update(dt);
     sinceClank = math.min(9, sinceClank + dt);
     openings.update(dt);
-    enemies.look(s);
-    others.update(s, dt);
+    enemies.look();
+    others.update(dt);
     if (stage.update(game, dt) && values.place.goal.runs.isNotEmpty) {
       tells.cleared();
     }
-    _heal(s, dt);
-    _redden(s);
-    _tire(s, dt);
+    _heal(dt);
+    _redden();
+    _tire(dt);
     final a = camera.aim;
     impact.update(dt);
     hints.update(dt, did);
-    hands.update(s, dt);
+    hands.update(dt);
     attack.update(dt, a);
     blocks.update(dt);
     eyes.crowd.look(y, others.isNoBody);
-    _walk(s, dt);
+    _walk(dt);
     _jump(dt);
     target = hands.bowOut ? null : attack.choose(a);
     // In a dodge and in a fall the legs have a clip of their own.
@@ -536,41 +541,63 @@ final class Fight implements Solid {
           body.yaw
       ..apply();
     _stand();
-    hands.pose(s);
-    enemies.update(s, dt);
-    blasts.update(s, dt);
+    hands.pose();
+    enemies.update(dt);
+    blasts.update(dt);
+    _readShown();
     for (var i = 0; i < beside.length; i++) {
-      beside[i].update(s, dt);
+      beside[i].update(dt);
     }
-    friends.update(s, dt);
-    bodies.settle(s, dt);
+    friends.update(dt);
+    bodies.settle(dt);
     hands.arrows.update(dt);
-    camera.update(s, dt);
-    veils.update(s, dt, this);
-    effects.update(s, follow.away);
+    camera.update(dt);
+    // The places of those who moved in this frame.
+    game.refresh();
+    veils.update(dt, this);
+    effects.update(follow.away);
   }
 
   /// Gives the player's agent its place.
   void _stand() {
     final b = body, to = b.yaw + b.turned, half = to / 2;
     final sn = libm.sin(to), cs = libm.cos(to), sx = b.slideX, sz = b.slideZ;
-    player.placeWorld(
-      x - sx * cs - sz * sn,
-      feet.shown + dodge.height + thrown.height,
-      z + sx * sn - sz * cs,
-      0,
-      libm.sin(half),
-      0,
-      libm.cos(half),
-    );
+    final p = shown
+      ..[0] = x - sx * cs - sz * sn
+      ..[1] = feet.shown + dodge.height + thrown.height
+      ..[2] = z + sx * sn - sz * cs
+      ..[4] = libm.sin(half)
+      ..[6] = libm.cos(half);
+    player.place(p[0], p[1], p[2], 0, p[4], 0, p[6]);
   }
+
+  /// Reads which of those with the player and of their things the frame has.
+  void _readShown() {
+    if (beside.isEmpty && friends.all.isEmpty) return;
+    _seen.clear();
+    for (var i = 0; i < beside.length; i++) {
+      // alloc: the list keeps its room
+      if (beside[i].agent case final a?) _seen.add(a);
+    }
+    for (var i = 0; i < friends.all.length; i++) {
+      final f = friends.all[i];
+      if (f.agent case final a?) {
+        _seen
+          ..add(a)
+          ..addAll(f.weapons);
+      }
+    }
+    if (_seen.isNotEmpty) game.readShown(_seen);
+  }
+
+  final _seen = <Agent>[];
 
   /// The bytes of the cut and the state of the ways from a snapshot.
   Uint8List? _cutBytes;
   List<double> _ways = const [];
 
   // alloc-cold: once per restore
-  void _again(GameSession s) {
+  void _again() {
     _restored = false;
     _place();
     if (_cutBytes case final bytes?) {
@@ -586,13 +613,13 @@ final class Fight implements Solid {
       }
     }
     body.restored(game, player);
-    enemies.restored(s);
+    enemies.restored();
     for (final b in beside) {
-      b.restored(s);
+      b.restored();
     }
-    friends.restored(s);
-    hands.restored(s);
-    effects.find(player);
+    friends.restored();
+    hands.restored();
+    effects.find(game.agentsBeside(player));
   }
 
   // alloc-cold: once per fight
@@ -652,8 +679,8 @@ final class Fight implements Solid {
     sprinting = false;
     enemies.of(by)?.landed();
     if (by != null) {
-      by.liveInto(_at, 0);
-      final dx = x - _at[0], dz = z - _at[2];
+      by.read();
+      final dx = x - by.x, dz = z - by.z;
       final d = rootOf(dx * dx + dz * dz);
       if (d > 1e-3) {
         push.start(dx / d, dz / d, values.hurt.push, 0.3, values.hurt.hop);
@@ -694,16 +721,17 @@ final class Fight implements Solid {
   }
 
   /// Goes on with the stamina and gives it to the game's own values.
-  void _tire(GameSession s, double dt) {
+  void _tire(double dt) {
     final k = stamina, had = k.left, was = k.tired;
     k.update(dt, runs: sprinting && _isNear(k.values.free));
     if (k.tired) sprinting = false;
     final slump = body.stances.first;
     slump.share += ((k.tired ? 1 : 0) - slump.share) * easeShare(dt, 0.15);
     if (slump.share < 0.001) slump.share = 0;
-    // alloc: a changed value only
-    if (k.left != had) _give(s, _names.stamina.key, k.left);
-    if (k.tired != was) _give(s, _names.tired.key, k.tired);
+    if (_names.stamina case final p? when k.left != had) player.give(p, k.left);
+    if (_names.tired case final p? when k.tired != was) {
+      player.giveFlag(p, k.tired);
+    }
   }
 
   /// Whether an enemy is within [reach], or true for 0.
@@ -716,28 +744,26 @@ final class Fight implements Solid {
   }
 
   /// Colours the player red for a moment after a hit.
-  void _redden(GameSession s) {
+  void _redden() {
     const time = 0.45, most = 0.5;
     final red = sinceHurt < time;
     if (!red && !_isRed) return;
-    final p = s.runtime.agentTransientSet(player.name, entry: player.data);
     _isRed = red;
     if (!red) {
-      p.remove(_colour);
+      player.clear(_colour);
       return;
     }
     final left = 1 - most * libm.sin(math.pi * sinceHurt / time);
-    // alloc: some frames after a hit
-    p.setLocal(_colour, 'Color', [1.0, left, left, 1.0]);
+    player.setColour(_colour, 1, left, left);
   }
 
   bool _isRed = false;
 
   /// Gives a half of a heart back at a time after some time without a hit, as
   /// the game plays each change.
-  void _heal(GameSession s, double dt) {
+  void _heal(double dt) {
     sinceHurt = math.min(99, sinceHurt + dt);
-    hearts = _number(s, _health, 0);
+    hearts = _hearts.or(0);
     final k = values.hurt;
     if (sinceHurt < k.wait || hearts <= 0 || hearts >= most) {
       _healing = 0;
@@ -747,15 +773,14 @@ final class Fight implements Solid {
     if (_healing < 0.5) return;
     _healing -= 0.5;
     hearts = math.min(most, hearts + 0.5);
-    // alloc: every half of a heart that comes back
-    s.propsOf(player.live).set(_health, hearts);
+    player.give(_health, hearts);
   }
 
-  void _walk(GameSession s, double dt) {
+  void _walk(double dt) {
     final k = values.steps, c = controls;
     _sprint(dt);
     final sn = libm.sin(follow.yaw), cs = libm.cos(follow.yaw);
-    final can = s.propsOf(player.live).get(_names.moves.key)?.value != false;
+    final can = _moves?.flag != false;
     var top = 0.0;
     if (can && !isMoved) {
       // The way against the trunk decides the speed, as it decides the steps.
@@ -763,7 +788,7 @@ final class Fight implements Solid {
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
       if (sprinting && feet.inAir) top *= values.jump.sprint;
       top *= hands.steps;
-      final snow = _number(s, _names.speed.key, _factor) / _factor;
+      final snow = (_speed?.or(_factor) ?? _factor) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }
@@ -820,6 +845,9 @@ final class Fight implements Solid {
     w
       ..doubles([vx, vz, _sinceForward])
       ..doubles([sinceHurt, _spent, _factor, most, _healing])
+      ..ref(_hearts)
+      ..ref(_speed)
+      ..ref(_moves)
       ..int_(hits)
       ..int_(criticals)
       ..doubles([critX, critY, critZ])
@@ -833,6 +861,7 @@ final class Fight implements Solid {
     bodies.snapWrite(w);
     enemies.snapWrite(w);
     blasts.snapWrite(w);
+    effects.snapWrite(w);
     for (final b in beside) {
       b.snapWrite(w);
     }
@@ -880,6 +909,9 @@ final class Fight implements Solid {
     _factor = e[2];
     most = e[3];
     _healing = e[4];
+    _hearts = r.ref<Watched>();
+    _speed = r.ref<Watched?>();
+    _moves = r.ref<Watched?>();
     hits = r.int_();
     criticals = r.int_();
     final c = r.doubles();
@@ -902,6 +934,7 @@ final class Fight implements Solid {
     bodies.snapRead(r);
     enemies.snapRead(r);
     blasts.snapRead(r);
+    effects.snapRead(r);
     for (final b in beside) {
       b.snapRead(r);
     }

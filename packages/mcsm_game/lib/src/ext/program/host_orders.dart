@@ -46,6 +46,18 @@ final class HostOrders {
   final travel = CursorTravel();
   bool holdsPointer = false;
 
+  /// The agent in whose paused scene the pointer is free, or null.
+  GameAgent? _pointerOf;
+
+  /// Takes the way of the mouse in this frame.
+  void takeTravel() {
+    if (!holdsPointer) return;
+    if (_pointerOf case final a?) {
+      if (!a.alive || !(session.dt * a.scene.timeScale > 0)) return;
+    }
+    travel.take(session);
+  }
+
   /// The chores that play on a part of a body.
   final _onParts = <_PartChore>[];
 
@@ -181,6 +193,7 @@ final class HostOrders {
         final on = i[at] != 0;
         if (holdsPointer && !on) travel.release(session);
         holdsPointer = on;
+        _pointerOf = i[at + 1] < 0 ? null : rows.agents[i[at + 1]];
       case GameOrder.movesCamera:
         _movesCamera(i[at] != 0);
       case GameOrder.joinLights:
@@ -269,6 +282,7 @@ final class HostOrders {
     w
       ..f64(loudness)
       ..boolean(holdsPointer)
+      ..ref(_pointerOf)
       ..boolean(session.render.ownCamera)
       ..strs(kept.names)
       ..list(_onParts, (p) {
@@ -289,6 +303,7 @@ final class HostOrders {
   void snapRead(SnapReader r) {
     loudness = r.f64();
     holdsPointer = r.boolean();
+    _pointerOf = r.ref<GameAgent?>();
     _movesCamera(r.boolean());
     _names = r.strs();
     r.listInto(

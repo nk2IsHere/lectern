@@ -2,7 +2,7 @@
 // dead are theirs, and who of them speaks.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show SceneAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
@@ -94,24 +94,24 @@ final class Friends {
   }
 
   // alloc-cold: once per fight
-  void begin(GameSession s) {
+  void begin(List<SceneAgent> scene) {
     for (final f in all) {
-      f.begin(s);
+      f.begin(scene);
     }
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s) {
-    shows.end(s);
+  void end() {
+    shows.end();
     for (final f in all) {
-      f.end(s);
+      f.end();
     }
   }
 
   // alloc-cold: once per restore
-  void restored(GameSession s) {
+  void restored() {
     for (final f in all) {
-      f.restored(s);
+      f.restored();
     }
   }
 
@@ -139,7 +139,7 @@ final class Friends {
   static String _choreOf(int id) => 'say_$id.chore';
 
   /// Goes on by [dt] seconds, after the enemies.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     if (all.isEmpty) return;
     if (!isRead) _reads();
     _quiet += dt;
@@ -159,9 +159,9 @@ final class Friends {
     fight.stage.inNeed = _begins ? inNeed : -1;
     if (_begins && !fight.did.contains('friends')) _seen();
     for (var i = 0; i < all.length; i++) {
-      all[i].update(s, dt);
+      all[i].update(dt);
     }
-    shows.update(s, dt);
+    shows.update(dt);
   }
 
   /// The player has found one of them, and the hint about them goes.

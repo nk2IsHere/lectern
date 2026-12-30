@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 
 import 'boxes.dart';
 import 'calls.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 final _value = symbolOfLua('Render Light Map Color');
@@ -31,7 +32,7 @@ void main() {
         if (o.alive && o.fromPlayer < 9) {
           o
             ..feet.place(f.x + 14, o.y, f.z + 14)
-            ..write();
+            ..writeIn(g);
         }
       }
       g.tick(1 / 60);
@@ -351,7 +352,7 @@ void main() {
         final r = identical(e, o) ? 2.6 : 20.0 + n;
         e
           ..feet.place(x + math.sin(to) * r, y, z + math.cos(to) * r)
-          ..write();
+          ..writeIn(g);
       }
       if (i % 60 == 0) click(g);
       g.tick(1 / 60);

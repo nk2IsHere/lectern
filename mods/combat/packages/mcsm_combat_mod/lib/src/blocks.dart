@@ -8,7 +8,6 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'block_values.dart';
-import 'bridge.dart';
 import 'feet.dart';
 import 'fight.dart';
 import 'gait.dart' show rootOf;
@@ -521,7 +520,6 @@ final class Blocks {
     fight.impact.says(values.breaks, 1);
     if (g == null) return;
     fight.blasts.crumble(
-      fight.game.session,
       values.pieces,
       g.xOf(b.bx) + 0.5,
       g.yOf(b.by),

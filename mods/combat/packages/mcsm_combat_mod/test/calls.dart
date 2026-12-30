@@ -26,3 +26,8 @@ T within<T>(GameSession g, T Function() body) {
   if (error case (final e, final stack)) Error.throwWithStackTrace(e, stack);
   return result;
 }
+
+extension FoeInCall on Foe {
+  /// Gives the agent its place, after a test has moved the feet.
+  void writeIn(GameSession g) => within(g, write);
+}

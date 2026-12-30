@@ -1,13 +1,10 @@
 // The armour of an enemy. A blade bounces off it until a hit from above, a parry
 // or a blast breaks it.
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'blast.dart' show BlastValues;
-import 'bridge.dart';
 import 'impact.dart' show SoundPick;
-import 'shown.dart';
 import 'values.dart';
 
 /// The values of an armour.
@@ -63,41 +60,39 @@ final class Armour {
   final _suit = <Agent>[];
 
   late final _hides = [
-    for (final n in values.hides) symbolOfLua('Mesh $n - Visible'),
+    for (final n in values.hides) Property('Mesh $n - Visible'),
   ];
 
   // alloc-cold: once per enemy with an armour
   /// Puts the armour [parts] on the enemy [of].
-  void wear(GameSession s, List<Agent> parts, Agent of) {
+  void wear(List<Agent> parts, Agent of) {
     final [x, y, z] = values.head;
     _suit
       ..clear()
       ..addAll(parts);
     isWhole = true;
     for (final (i, a) in parts.indexed) {
-      show(s, a, true);
-      if (i > 0) a.setLocal(-x, -y, -z, 0, 0, 0, 1);
+      a.show(true);
+      if (i > 0) a.placeLocal(-x, -y, -z, 0, 0, 0, 1);
     }
-    _bare(s, of, false);
+    _bare(of, false);
   }
 
   // alloc-cold: once per enemy with an armour
   /// The armour breaks, and the enemy is one without it.
-  void breaks(GameSession s, Agent of) {
+  void breaks(Agent of) {
     isWhole = false;
     for (final a in _suit) {
-      show(s, a, false);
+      a.show(false);
     }
     _suit.clear();
-    _bare(s, of, true);
+    _bare(of, true);
   }
 
   /// Shows the body below the armour, or hides it without [on].
-  void _bare(GameSession s, Agent of, bool on) {
-    if (!of.alive) return;
-    final p = s.runtime.agentTransientSet(of.name, entry: of.data);
+  void _bare(Agent of, bool on) {
     for (final key in _hides) {
-      on ? p.remove(key) : p.setLocal(key, 'bool', false);
+      on ? of.clear(key) : of.setFlag(key, false);
     }
   }
 

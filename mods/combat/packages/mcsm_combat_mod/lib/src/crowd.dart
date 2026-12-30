@@ -2,10 +2,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
+import 'package:lectern_mod/game.dart' show Agent, SceneAgent;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
 import 'gait.dart' show rootOf;
 
 /// The room of the friends of the player and of others who only stand there.
@@ -15,7 +14,6 @@ final class Crowd {
   /// The x and z of those that count in this frame, and their number.
   var _places = Float64List(0);
   int _count = 0;
-  final _at = Float64List(7);
 
   /// The x, the z and the radius of the things of the fight around which all go,
   /// for each of [_things] one or none with a radius of 0, and the radius that a
@@ -38,12 +36,12 @@ final class Crowd {
   double x = 0, z = 0;
 
   // alloc-cold: once per fight
-  /// Takes the characters of the scene of [player] in.
-  void begin(Agent player) {
+  /// Takes the characters of the [scene] in but for the [player].
+  void begin(Agent player, List<SceneAgent> scene) {
     _agents.clear();
-    for (final a in player.scene.handles) {
-      if (a.data.kind != 'character' || a.data.skeleton == null) continue;
-      if (!identical(a, player)) _agents.add(a);
+    for (final o in scene) {
+      if (o.kind != 'character' || o.skeleton.isEmpty) continue;
+      if (!identical(o.agent, player)) _agents.add(o.agent..watch());
     }
     _places = Float64List(2 * _agents.length);
   }
@@ -57,11 +55,10 @@ final class Crowd {
     }
     for (var i = 0; i < _agents.length; i++) {
       final a = _agents[i];
-      if (!a.alive || a.hidden || fighters(a)) continue;
-      a.liveInto(_at, 0);
-      if ((_at[1] - y).abs() > 2) continue;
-      _places[2 * _count] = _at[0];
-      _places[2 * _count + 1] = _at[2];
+      if (!a.exists || a.isHidden || fighters(a)) continue;
+      if ((a.y - y).abs() > 2) continue;
+      _places[2 * _count] = a.x;
+      _places[2 * _count + 1] = a.z;
       _count++;
     }
   }

@@ -73,7 +73,6 @@ export 'src/script_table.dart';
 export 'src/shooter.dart';
 export 'src/show.dart';
 export 'src/show_values.dart';
-export 'src/shown.dart';
 export 'src/siege.dart';
 export 'src/space_ground.dart';
 export 'src/stage.dart';

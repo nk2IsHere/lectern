@@ -3,8 +3,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent, Chore;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart'
+    show Agent, Chore, Game, Property, Watched;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -13,7 +13,6 @@ import 'archer.dart';
 import 'armour.dart';
 import 'bodies.dart';
 import 'bomb.dart' show Fuse;
-import 'bridge.dart';
 import 'climb.dart';
 import 'crawler.dart';
 import 'feet.dart';
@@ -32,13 +31,11 @@ import 'shooter.dart';
 import 'target.dart';
 import 'values_fight.dart';
 
-final _health = symbolOfLua('Health - Current');
+const _health = Property('Health - Current');
 
 /// An enemy.
 final class Foe implements Solid {
-  Foe(this.agent, this.values, {this.canStop = true, this.added = false}) {
-    _adopt(first: true);
-  }
+  Foe(this.agent, this.values, {this.canStop = true, this.added = false});
 
   final Agent agent;
   final FoeValues values;
@@ -87,18 +84,58 @@ final class Foe implements Solid {
   }
 
   @override
-  void stands(GameSession s) {
+  void stands(Game game) {
     if (alive) {
       write();
-      hat?.place(s, this);
+      hat?.place(game, this);
       return;
     }
     // A dying one has the height of its clip.
-    agent.liveInto(_fell, 0);
-    agent.placeWorld(x, _fell[1], z, _fell[3], _fell[4], _fell[5], _fell[6]);
+    final a = shown;
+    _place(x, a[1], z, a[3], a[4], a[5], a[6]);
   }
 
-  final _fell = Float64List(7);
+  /// The place that the agent has by now.
+  @override
+  final shown = Float64List(7);
+
+  /// Takes the place that the agent has by its facts. On another one it is a
+  /// rounded one.
+  void readsBack() {
+    agent.worldInto(shown);
+    if (alive) _wrote.setAll(0, shown);
+  }
+
+  /// The same at the beginning of a frame, unless the game moved it far.
+  void _readsLast() {
+    final a = _now, b = shown;
+    agent.worldInto(a);
+    for (var i = 0; i < 7; i++) {
+      if ((a[i] - b[i]).abs() > 1e-4) return;
+    }
+    readsBack();
+  }
+
+  void _place(
+    double x,
+    double y,
+    double z,
+    double qx,
+    double qy,
+    double qz,
+    double qw,
+  ) {
+    agent.place(x, y, z, qx, qy, qz, qw);
+    shown
+      ..[0] = x
+      ..[1] = y
+      ..[2] = z
+      ..[3] = qx
+      ..[4] = qy
+      ..[5] = qz
+      ..[6] = qw;
+  }
+
   double vx = 0, vz = 0;
 
   /// Whom it fights, null for the player, and its distance to that one in this
@@ -224,8 +261,12 @@ final class Foe implements Solid {
   double _pace = 1, _off = 0, _offAside = 0;
 
   // alloc-cold: once per fight
-  void begin(GameSession s, FoeView view) {
-    _dress(s);
+  /// It comes into the fight with the [names] of the game's values.
+  void begin(Game game, FoeView view, GameNames names) {
+    _adopt(first: true);
+    _hearts = agent.watchValue(_health);
+    if (names.on case final n?) _on = agent.watchValue(n);
+    _dress(game);
     body.stand(_yaw);
     pause = view.dice.between(0, 0.5);
     pretence.begin(view.dice);
@@ -239,50 +280,55 @@ final class Foe implements Solid {
 
   // alloc-cold: once per fight
   /// Puts the clips of its steps on it.
-  void _dress(GameSession s) => body.start(s.game);
+  void _dress(Game game) => body.start(game);
 
   // alloc-cold: once per restore
-  void restored(GameSession s) => body.restored(s.game);
+  void restored(Game game) => body.restored(game);
 
   // alloc-cold: once per fight
   void end() {
     if (body.isOn) body.stop(0.15);
-    if (dying >= 0 && agent.alive) {
+    if (dying >= 0 && agent.exists) {
       final h = _yaw / 2;
-      agent.placeWorld(x, y, z, 0, libm.sin(h), 0, libm.cos(h));
+      agent.place(x, y, z, 0, libm.sin(h), 0, libm.cos(h));
     }
     alive = turn = false;
     dying = -1;
   }
 
-  /// Reads whether the enemy still fights, by the [names] of the game.
-  void look(GameSession s, GameNames names) {
+  /// Its health in the game and whether the game lets it fight.
+  Watched? _hearts, _on;
+
+  /// Whether the game has taken all of its health.
+  bool get hasNoHealth => switch (_hearts?.number) {
+    final n? => n <= 0,
+    null => false,
+  };
+
+  /// Reads whether the enemy still fights.
+  void look(Game game) {
     died = false;
-    if (!agent.alive) {
+    if (!agent.exists) {
       alive = false;
       dying = -1;
       return;
     }
-    final p = s.propsOf(agent.live);
-    health = switch (p.get(_health)?.value) {
-      final num n => n.toDouble(),
-      _ => 0,
-    };
-    final lives =
-        p.get(names.on.key)?.value == true && health > 0 && !agent.hidden;
+    if (alive) _readsLast();
+    health = _hearts?.or(0) ?? 0;
+    final lives = (_on?.flag ?? false) && health > 0 && !agent.isHidden;
     if (alive && !lives) {
       died = health <= 0;
-      dying = died && !agent.hidden ? 0 : -1;
+      dying = died && !agent.isHidden ? 0 : -1;
       turn = begins = reaches = false;
       if (body.isOn && !(body.isOwn && dying >= 0)) body.stop(0.1);
       fuse?.stop();
     } else if (lives && !body.isOn) {
       // The end of the scene before can hide one in the first frame.
-      _dress(s);
+      _dress(game);
     }
     alive = lives;
     if (_attack case final a? when striking >= 0 && values.arm.isNotEmpty) {
-      _arm.read(s.game, a.time);
+      _arm.read(game, a.time);
     }
   }
 
@@ -297,7 +343,8 @@ final class Foe implements Solid {
   /// the game turned it.
   void _adopt({bool first = false}) {
     final a = _now, b = _wrote;
-    agent.liveInto(a, 0);
+    agent.worldInto(a);
+    shown.setAll(0, a);
     feet.place(a[0], a[1], a[2]);
     final to = 2 * libm.atan2(a[4], a[6]);
     _yaw = first ? to : wrapAngle(_yaw + to - 2 * libm.atan2(b[4], b[6]));
@@ -307,7 +354,7 @@ final class Foe implements Solid {
   /// Whether something else than the fight moved the agent since [write].
   bool get _moved {
     final a = _now, b = _wrote;
-    agent.liveInto(a, 0);
+    agent.worldInto(a);
     final dx = a[0] - b[0], dz = a[2] - b[2];
     return dx * dx + dz * dz > 1e-6;
   }
@@ -796,24 +843,23 @@ final class Foe implements Solid {
   void write() {
     body.pose();
     final h = body.yaw / 2;
-    agent
-      ..placeWorld(
-        x + body.offX,
-        feet.shown + push.height + body.offY,
-        z + body.offZ,
-        0,
-        libm.sin(h),
-        0,
-        libm.cos(h),
-      )
-      ..liveInto(_wrote, 0);
+    _place(
+      x + body.offX,
+      feet.shown + push.height + body.offY,
+      z + body.offZ,
+      0,
+      libm.sin(h),
+      0,
+      libm.cos(h),
+    );
+    _wrote.setAll(0, shown);
   }
 
   /// Goes on with a dying enemy. The push of the last hit ends, and it flies
   /// half as high as in the game's clip and not over the values' limit.
-  void fall(double dt, FoeView v, GameSession s) {
+  void fall(double dt, FoeView v, Game game) {
     dying += dt;
-    if (dying > 1.6 || !agent.alive || agent.hidden) {
+    if (dying > 1.6 || !agent.exists || agent.isHidden) {
       dying = -1;
       if (body.isOn) body.stop(0);
       return;
@@ -825,7 +871,7 @@ final class Foe implements Solid {
       return write();
     }
     var low = 0.0;
-    if (_arm.lift(s.game) case final up when up >= 0 && !_blown) {
+    if (_arm.lift(game) case final up when up >= 0 && !_blown) {
       final over = up + push.height;
       low = math.max(_flies ? 0 : up / 2, over - values.highest);
     }
@@ -834,7 +880,7 @@ final class Foe implements Solid {
       _yaw = wrapAngle(_yaw + clampDouble(to, -most, most));
     }
     final h = _yaw / 2;
-    agent.placeWorld(
+    _place(
       x,
       feet.shown + push.height - low,
       z,
@@ -860,6 +906,9 @@ final class Foe implements Solid {
       ..boolean(isThrown)
       ..boolean(_blown)
       ..doubles([..._wrote, _blownFrom])
+      ..doubles(shown)
+      ..ref(_hearts)
+      ..ref(_on)
       ..boolean(alive)
       ..boolean(turn)
       ..boolean(_reached)
@@ -931,6 +980,9 @@ final class Foe implements Solid {
     final to = r.doubles();
     _wrote.setRange(0, 7, to);
     _blownFrom = to[7];
+    shown.setAll(0, r.doubles());
+    _hearts = r.ref<Watched?>();
+    _on = r.ref<Watched?>();
     alive = r.boolean();
     turn = r.boolean();
     _reached = r.boolean();

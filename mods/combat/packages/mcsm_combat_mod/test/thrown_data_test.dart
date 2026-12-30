@@ -8,7 +8,6 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'calls.dart';
-
 import 'horde.dart';
 
 /// What the blast of a creeper does to Jesse, before the fortress of Ep105.
@@ -30,13 +29,13 @@ void main() {
       o
         ..feet.place(f.x + 25 + i, f.y, f.z)
         ..pause = 3
-        ..write();
+        ..writeIn(g);
     }
     if (bomb != null && bomb.alive) {
       final to = f.follow.yaw;
       bomb
         ..feet.place(f.x + math.sin(to) * away, f.y, f.z + math.cos(to) * away)
-        ..write();
+        ..writeIn(g);
     }
     g.tick(1 / 60);
   }

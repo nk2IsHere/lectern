@@ -2,19 +2,16 @@
 import 'dart:math' as math;
 
 import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import 'body.dart' show BodyCover;
 import 'bomb.dart';
-import 'bridge.dart';
 import 'friend.dart';
 import 'gait.dart' show rootOf;
 import 'show.dart';
 import 'show_values.dart';
-import 'shown.dart' show lightAs;
 
 /// How far a block is.
 enum ChargePhase { off, runs, lifts, tosses, flies, lies }
@@ -78,11 +75,11 @@ final class Charge extends Show {
 
   // alloc-cold: once per thing and fight
   @override
-  bool take(GameSession s, String name, Agent a) {
+  bool take(String name, Agent a) {
     if (name != 'charge' && name != 'flash') return false;
-    final p = _part(a)..shown = true;
-    lightAs(s, fight.player, a);
-    p.shows(s, false);
+    final p = _part(a..watch())..shown = true;
+    a.lightLike(fight.player);
+    p.shows(false);
     name == 'charge' ? _block = p : _white = p;
     return true;
   }
@@ -96,7 +93,7 @@ final class Charge extends Show {
   }
 
   @override
-  bool begins(GameSession s) {
+  bool begins() {
     if (_block == null || _bomb == null) return false;
     goX = friend.x;
     goZ = friend.z;
@@ -139,9 +136,9 @@ final class Charge extends Show {
   }
 
   // alloc-cold: once per show
-  void _lifts(GameSession s) {
+  void _lifts() {
     _to(ChargePhase.lifts);
-    _carry(s, 0);
+    _carry(0);
     friend.acts(0, ends: values.lifts + _holds);
     fight.impact.says(values.fuse, 1);
   }
@@ -227,14 +224,14 @@ final class Charge extends Show {
   }
 
   @override
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final k = values;
     time += dt;
     switch (phase) {
       case ChargePhase.runs:
         final dx = goX - friend.x, dz = goZ - friend.z;
         if (dx * dx + dz * dz < 0.4 * 0.4 && _isGood(friend.x, friend.z)) {
-          _lifts(s);
+          _lifts();
         } else if (time > 3.5) {
           // Somebody is in the way, or the player looks elsewhere.
           _to(ChargePhase.off);
@@ -244,7 +241,7 @@ final class Charge extends Show {
       case ChargePhase.lifts:
         goX = friend.x;
         goZ = friend.z;
-        _carry(s, math.min(1.0, time / 0.22));
+        _carry(math.min(1.0, time / 0.22));
         if (time < k.lifts) return;
         // The crowd and the player have gone on.
         if (!_find(now: true)) {
@@ -256,7 +253,7 @@ final class Charge extends Show {
           ..acts(1, from: k.begin)
           ..friends.say(friend, 'throws', now: true);
       case ChargePhase.tosses:
-        _carry(s, 1);
+        _carry(1);
         if (time < k.leaves - k.begin) return;
         fight.impact.says(k.toss, 1);
         _leaves();
@@ -264,7 +261,6 @@ final class Charge extends Show {
       case ChargePhase.flies:
         final t = math.min(1.0, time / k.flies), on = t * k.flies;
         _put(
-          s,
           _fromX + (x - _fromX) * t,
           _fromY + _rises * on - _gravity * on * on / 2,
           _fromZ + (z - _fromZ) * t,
@@ -276,18 +272,17 @@ final class Charge extends Show {
       case ChargePhase.lies:
         // It jumps once on the ground.
         final t = time / 0.28, up = t < 1 ? 0.22 * 4 * t * (1 - t) : 0.0;
-        _put(s, x, y + k.size / 2 + up, z, k.turns * 2 * math.pi);
+        _put(x, y + k.size / 2 + up, z, k.turns * 2 * math.pi);
         if (time < k.lies) return;
-        _explodes(s);
+        _explodes();
       case ChargePhase.off:
     }
   }
 
   /// Holds it over the head, with the [part] of its size and height.
-  void _carry(GameSession s, double part) {
+  void _carry(double part) {
     final to = friend.gait.trunk, high = _high * (0.7 + 0.3 * part);
     _put(
-      s,
       friend.x + libm.sin(to) * _ahead,
       friend.feet.shown + high,
       friend.z + libm.cos(to) * _ahead,
@@ -321,14 +316,7 @@ final class Charge extends Show {
   }
 
   /// Puts the middle of the block there.
-  void _put(
-    GameSession s,
-    double px,
-    double py,
-    double pz,
-    double over, {
-    double part = 1,
-  }) {
+  void _put(double px, double py, double pz, double over, {double part = 1}) {
     final k = values, block = _block!;
     final left = phase == ChargePhase.lies ? k.lies - time : 9.0;
     final white = _isWhite;
@@ -337,46 +325,45 @@ final class Charge extends Show {
     final size = k.size * (part + swells);
     at.setValues(px, py, pz);
     if (phase == ChargePhase.lifts && time < 0.4 || swells > 0) {
-      block.sizes(s, size);
-      _white?.sizes(s, size * 1.02);
+      block.sizes(size);
+      _white?.sizes(size * 1.02);
     }
     block
-      ..shows(s, !white || _white == null)
+      ..shows(!white || _white == null)
       ..place(px, py, pz, look, over);
     _white
-      ?..shows(s, white)
+      ?..shows(white)
       ..place(px, py, pz, look, over);
   }
 
   // alloc-cold: once per show
-  void _explodes(GameSession s) {
+  void _explodes() {
     final k = values, bomb = _bomb!, f = fight;
     explode(f, bomb, x, z, (k.takes, k.staggers, k.throws), by: friend);
     f.tells.explodes(bomb, x, y, z);
     final close = rootOf((x - f.x) * (x - f.x) + (z - f.z) * (z - f.z)) < 8;
     f.blasts.start(
-      s,
       bomb.blast,
       x,
       y,
       z,
-      s.named(bomb.at),
+      f.game.agent(bomb.at),
       close: close,
       breaks: k.breaks,
     );
     friend.friends.say(friend, 'blast', now: true);
-    end(s);
+    end();
     wait = times.every;
   }
 
   // alloc-cold: once per show and fight
   @override
-  void end(GameSession s) {
+  void end() {
     for (final p in [?_block, ?_white]) {
-      if (!p.agent.alive) continue;
+      if (!p.agent.exists) continue;
       p
-        ..shows(s, false)
-        ..sizes(s, values.size);
+        ..shows(false)
+        ..sizes(values.size);
     }
     _to(ChargePhase.off);
   }

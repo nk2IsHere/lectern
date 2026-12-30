@@ -7,6 +7,8 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
+import 'game_side.dart';
 import 'places.dart';
 import 'street.dart';
 
@@ -64,7 +66,7 @@ void main() {
     }
     expect(high, inInclusiveRange(1, 1.3));
     expect(f.hearts, lessThan(had));
-    f.tells.blasted(o, 1);
+    within(g, () => f.tells.blasted(o, 1));
     for (var i = 0; i < 180; i++) {
       frame(g);
     }

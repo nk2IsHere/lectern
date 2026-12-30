@@ -4,14 +4,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, SceneAgent;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart';
-import 'bridge.dart';
 import 'dice.dart';
 import 'feet.dart';
 import 'fight.dart';
@@ -19,7 +17,6 @@ import 'foe.dart';
 import 'gait.dart';
 import 'hunt.dart';
 import 'impact.dart' show SoundPick;
-import 'shown.dart';
 import 'values.dart';
 
 /// The values of one who stays beside a fight.
@@ -104,15 +101,16 @@ final class Beside {
   double _voice = 2, _since = 9;
 
   // alloc-cold: once per fight
-  void begin(GameSession s) {
+  void begin(List<SceneAgent> scene) {
     final name = values.agent.toLowerCase();
-    for (final a in fight.player.scene.handles) {
+    for (final (agent: a, kind: _, skeleton: _) in scene) {
       if (a.nameLower == name) agent = a;
     }
     final a = agent;
     if (a == null) return;
-    a.liveInto(_was, 0);
-    _hidden = !isShown(s, a);
+    fight.game.readShown([a..watch()]);
+    (a..read()).worldInto(_was);
+    _hidden = !a.isShown;
     final [hx, hz] = values.at;
     fight.ground.nearest(hx, fight.y, hz, _at);
     feet.place(hx, _at[1].isFinite ? _at[1] : fight.y, hz);
@@ -121,51 +119,51 @@ final class Beside {
     _yaw = libm.atan2(fight.x - hx, fight.z - hz);
     gait.stand(_yaw);
     _voice = _dice.between(1.5, values.to);
-    _dress(s, a);
-    _show(s, a);
+    _dress(a);
+    _show(a);
     _write(a);
   }
 
   final _at = Float64List(7);
 
   // alloc-cold: once per fight
-  void _dress(GameSession s, Agent a) {
-    for (final m in body.start(s.game, a)) {
-      s.game.log('Free Combat: the game has no clip $m');
+  void _dress(Agent a) {
+    for (final m in body.start(fight.game, a)) {
+      fight.game.log('Free Combat: the game has no clip $m');
     }
   }
 
-  void _show(GameSession s, Agent a) {
-    if (isShown(s, a)) return;
+  void _show(Agent a) {
+    if (a.isShown) return;
     _hidden = true;
-    show(s, a, true);
+    a.show(true);
   }
 
   // alloc-cold: once per fight
   /// Gives it back to the game, where the game had it.
-  void end(GameSession s) {
+  void end() {
     body.stop();
     final a = agent, p = _was;
     agent = null;
     // The next scene can have it already, on a thing of its own.
-    if (a == null || !a.alive || a.liveParent != null) return;
-    a.placeWorld(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
-    if (_hidden) show(s, a, false);
+    if (a == null || !a.exists || a.parent != null) return;
+    a.place(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
+    if (_hidden) a.show(false);
   }
 
   // alloc-cold: once per restore
-  void restored(GameSession s) {
+  void restored() {
     if (agent case final a?) {
-      body.restored(s.game, a);
+      body.restored(fight.game, a);
     }
   }
 
   /// Goes on by [dt] seconds, after the enemies.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final a = agent;
-    if (a == null || !a.alive) return;
-    _show(s, a);
-    hunt?.update(s, dt);
+    if (a == null || !a.exists) return;
+    _show(a);
+    hunt?.update(dt);
     final was = near;
     var tx = fight.x, tz = fight.z;
     near = double.infinity;
@@ -223,7 +221,7 @@ final class Beside {
 
   void _write(Agent a) {
     final h = body.yaw / 2;
-    a.placeWorld(x, feet.shown, z, 0, libm.sin(h), 0, libm.cos(h));
+    a.place(x, feet.shown, z, 0, libm.sin(h), 0, libm.cos(h));
   }
 
   /// The speed of a hop to the side and its direction.

@@ -1,14 +1,13 @@
 // A leap of a friend over the heads into the crowd, with a turn in the air and a
 // blow as it lands.
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'body.dart' show BodyCover;
-import 'bridge.dart';
 import 'foe.dart';
 import 'friend.dart';
 import 'gait.dart' show rootOf;
@@ -65,7 +64,7 @@ final class Vault extends Show {
   @override
   List<(String, String, String)> get things => const [];
   @override
-  bool take(GameSession s, String name, Agent a) => false;
+  bool take(String name, Agent a) => false;
 
   void _to(VaultPhase next) {
     phase = next;
@@ -73,7 +72,7 @@ final class Vault extends Show {
   }
 
   @override
-  bool begins(GameSession s) {
+  bool begins() {
     final f = friend;
     if (!_find(9, now: false)) return false;
     goX = x;
@@ -174,7 +173,7 @@ final class Vault extends Show {
   }
 
   @override
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final k = values, f = friend;
     time += dt;
     switch (phase) {
@@ -185,7 +184,7 @@ final class Vault extends Show {
           goZ = f.z;
           look = libm.atan2(x - f.x, z - f.z);
           _ready += dt;
-          if (_ready >= _steady - (k.jumps - k.begin)) _leaps(s);
+          if (_ready >= _steady - (k.jumps - k.begin)) _leaps();
           return;
         }
         if (_ready > 0) {
@@ -202,7 +201,7 @@ final class Vault extends Show {
         final at = k.begin + time;
         if (at < k.jumps && !(_may(x, z) && _isOpen(x, z))) {
           // The player turned away. The body goes back to its steps.
-          end(s);
+          end();
           wait = 1.5;
           count--;
           return f.stops();
@@ -211,10 +210,10 @@ final class Vault extends Show {
         _holds(on: true);
         if (!_landed && at >= k.lands) {
           _landed = true;
-          _strikes(s);
+          _strikes();
         }
         if (at < k.ends) return;
-        end(s);
+        end();
         wait = times.every;
       case VaultPhase.off:
     }
@@ -223,7 +222,7 @@ final class Vault extends Show {
   }
 
   // alloc-cold: once per show
-  void _leaps(GameSession s) {
+  void _leaps() {
     _to(VaultPhase.leaps);
     _landed = false;
     _fromX = friend.x;
@@ -287,10 +286,10 @@ final class Vault extends Show {
 
   // alloc-cold: once per show
   /// Throws all around the landing. A bomb does not go off by it.
-  void _strikes(GameSession s) {
+  void _strikes() {
     final k = values, f = fight;
     f.impact.says(k.land, 1);
-    f.blasts.crumble(s, k.dirt, x, y, z, kind: 'earth');
+    f.blasts.crumble(k.dirt, x, y, z, kind: 'earth');
     // The scripts take the dead out of the list.
     for (final o in [...f.foes]) {
       if (!o.alive) continue;
@@ -323,17 +322,24 @@ final class Vault extends Show {
     if (on && !_held) {
       _grip
         ..clear()
-        ..addAll(t.localTransform); // alloc: once per show
+        ..addAll(_local(t)); // alloc: once per show
     }
     if (!on && !_held) return;
     _held = on;
-    if (k.length != 7 || !t.alive) return;
-    t.putLocal(k[0], k[1], k[2], k[3], k[4], k[5], k[6]);
+    if (k.length != 7) return;
+    t.placeLocal(k[0], k[1], k[2], k[3], k[4], k[5], k[6]);
+  }
+
+  // alloc-cold: once per show
+  static Float64List _local(Agent a) {
+    final out = Float64List(7);
+    (a..read()).localInto(out);
+    return out;
   }
 
   // alloc-cold: once per show and fight
   @override
-  void end(GameSession s) {
+  void end() {
     _holds(on: false);
     friend.lift = 0;
     _landed = false;

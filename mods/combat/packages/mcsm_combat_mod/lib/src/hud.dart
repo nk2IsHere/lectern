@@ -2,15 +2,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Game;
 import 'package:mcsm_space/mcsm_space.dart' show SpaceBlocks;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'blocks.dart';
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -74,7 +72,7 @@ final class FightHud {
   /// The seconds since the last frame.
   double _step = 0;
 
-  void show(GameSession s, Fight f, double clock) {
+  void show(Fight f, double clock) {
     _step = clampDouble(clock - _clock, 0, 0.1);
     _age(f, _step);
     _clock = clock;
@@ -87,7 +85,7 @@ final class FightHud {
       _number('bar', 'beat', _beat);
       _flag('bar', 'tired', f.stamina.tired);
     }
-    _slots(s, f);
+    _slots(f);
     _flag('hand', 'bow', f.hands.bowOut);
     _number('hand', 'draw', f.hands.power);
     _number('aim', 'ready', f.attack.sword.ready);
@@ -308,22 +306,17 @@ final class FightHud {
 
   static const _slotNames = ['slot1', 'slot2', 'slot3'];
 
-  /// The picture of the weapon, which the scripts give to the game's own icon, and
-  /// the count of its changes by then.
-  String _weapon = '';
-  int _changes = -1;
+  /// The game's own icon of the weapon, to which the scripts give a picture.
+  Agent? _icon;
 
-  void _pictureOf(GameSession s, Agent at) {
-    final own = s.textureOverridesOf(at.live), n = own?.version ?? 0;
-    if (n == _changes) return;
-    _changes = n;
-    _weapon = own?.textureFor(at.name) ?? at.name;
-  }
+  // alloc-cold: once per scene
+  void _findIcon(Game game, String name) => _icon = game.agent(name)?..watch();
 
   /// Notes the things that the player can take.
-  void _slots(GameSession s, Fight f) {
-    final h = f.hands, at = s.named(f.values.names.icon);
-    if (at != null) _pictureOf(s, at);
+  void _slots(Fight f) {
+    final h = f.hands;
+    if (!(_icon?.exists ?? false)) _findIcon(f.game, f.values.names.icon);
+    final at = _icon;
     for (var i = 0; i < _slotNames.length; i++) {
       final n = i + 1, item = _slotNames[i];
       if (!h.has(n) || at == null) {
@@ -332,7 +325,7 @@ final class FightHud {
         continue;
       }
       final icon = switch (n) {
-        Hands.sword => _weapon,
+        Hands.sword => at.picture,
         Hands.bow => f.values.bow.icon,
         _ => f.blocks.values.icon,
       };

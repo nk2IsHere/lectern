@@ -3,13 +3,12 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/camera.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property, SceneAgent;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
 import 'clear_way.dart';
 import 'fight.dart';
 import 'foe.dart';
@@ -19,7 +18,7 @@ import 'pull.dart';
 import 'values.dart';
 import 'views.dart';
 
-final _pans = symbolOfLua('Pan Cam - Enabled');
+const _pans = Property('Pan Cam - Enabled');
 
 /// The camera of [fight] over the game's own one, [agent].
 final class FightCamera {
@@ -54,8 +53,8 @@ final class FightCamera {
 
   /// The agent that gets the place of the camera. The game's shake of a hit
   /// sets the camera itself back to its place on its carrier.
-  Agent get carrier => switch (agent.liveParent) {
-    final p? when p.alive && !identical(p, fight.player) => p,
+  Agent get carrier => switch (agent.parent) {
+    final p? when !identical(p, fight.player) => p,
     _ => agent,
   };
 
@@ -67,13 +66,12 @@ final class FightCamera {
   Foe? _turn;
 
   // alloc-cold: once per fight
-  void begin(GameSession s, double look) {
-    _was
-      ..setAll(0, carrier.localTransform)
-      ..setAll(7, agent.localTransform);
-    lens.begin(s, agent);
-    way.begin(s, agent, fight.player);
-    _pointer(s, false);
+  void begin(double look, List<SceneAgent> scene) {
+    (carrier..read()).localInto(_was);
+    agent.localInto(_was, 7);
+    lens.begin(agent);
+    way.begin(fight.game, agent, fight.player, scene);
+    _pointer(false);
     final v = values.usual, f = fight;
     follow
       ..yaw = look
@@ -92,25 +90,19 @@ final class FightCamera {
   /// Some cameras of the game turn by up to three degrees after the pointer,
   /// which a fight does not have [LOCAL S1 ReticleCameraControl.lua].
   // alloc-cold: twice per fight
-  void _pointer(GameSession s, bool on) {
-    final own = s.runtime.agentTransientSet(agent.name, entry: agent.data);
-    if (on) {
-      own.remove(_pans);
-    } else {
-      own.setLocal(_pans, 'bool', false);
-    }
-  }
+  void _pointer(bool on) =>
+      on ? agent.clear(_pans) : agent.setFlag(_pans, false);
 
   // alloc-cold: once per fight
-  void end(GameSession s) {
-    if (!agent.alive) return;
-    _pointer(s, true);
-    lens.end(s, agent);
-    plane.end(s, agent);
-    way.end(s, agent);
+  void end() {
+    if (!agent.exists) return;
+    _pointer(true);
+    lens.end(agent);
+    plane.end(agent);
+    way.end(agent);
     final v = _was;
-    agent.setLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
-    carrier.setLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
+    agent.placeLocal(v[7], v[8], v[9], v[10], v[11], v[12], v[13]);
+    carrier.placeLocal(v[0], v[1], v[2], v[3], v[4], v[5], v[6]);
   }
 
   /// Turns with the player's look, and by the pull after it.
@@ -195,7 +187,7 @@ final class FightCamera {
   }
 
   /// Goes on by [dt] seconds after the player's step.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final f = fight;
     views.update(dt);
     final v = views.now;
@@ -232,8 +224,8 @@ final class FightCamera {
     _run += ((f.sprinting ? 1 : 0) - _run) * easeShare(dt, 0.25);
     if (_run < 1e-3) _run = 0;
     final closer = f.values.bow.closer * f.hands.power - k.run * _run;
-    lens.update(s, agent, dt, closer);
-    plane.update(s, agent, dt, _nearest);
+    lens.update(agent, dt, closer);
+    plane.update(agent, dt, _nearest);
     _show();
   }
 
@@ -285,7 +277,7 @@ final class FightCamera {
     final sp = libm.sin(p), cp = libm.cos(p);
     final sy = libm.sin(w), cy = libm.cos(w);
     // A shake would else leave its last place on the camera.
-    agent.putLocal(0, 0, 0, 0, 0, 0, 1);
+    agent.placeLocal(0, 0, 0, 0, 0, 0, 1);
     final hit = fight.impact, on = hit.push, flat = on * libm.cos(f.tilt);
     var ax = hit.awayX, az = hit.awayZ;
     if (ax != 0 || az != 0) {
@@ -294,7 +286,7 @@ final class FightCamera {
       ax *= k;
       az *= k;
     }
-    carrier.placeWorld(
+    carrier.place(
       f.x + libm.sin(f.yaw) * flat + ax,
       f.y - libm.sin(f.tilt) * on + shakeUp,
       f.z + libm.cos(f.yaw) * flat + az,

@@ -14,6 +14,7 @@ import 'package:test/test.dart';
 
 import 'calls.dart';
 import 'enemies.dart';
+import 'game_side.dart';
 
 /// The first fights of the game, in the wilderness of Ep101, played by a hand
 /// that goes to the nearest zombie and swings.
@@ -293,7 +294,7 @@ void main() {
         for (var i = 0; i < 300 && !f.foes.any((o) => o.alive); i++) {
           waits(g);
         }
-        f.tells.blasted(f.foes.firstWhere((o) => o.alive), 9);
+        within(g, () => f.tells.blasted(f.foes.firstWhere((o) => o.alive), 9));
         waits(g);
       }
       for (var i = 0; i < 900 && !h.isOn; i++) {
@@ -323,7 +324,7 @@ void main() {
         if (g.clock > from + 3 && b.feet.height == 0) {
           expect((b.x - 206.2).abs() + (b.z - 5.2).abs(), lessThan(3.5));
         }
-        if (helps && g.clock > from + 6) f.tells.blasted(o, 1);
+        if (helps && g.clock > from + 6) within(g, () => f.tells.blasted(o, 1));
       }
       expect(least, inInclusiveRange(0.7, 3));
       expect(blows, greaterThan(0));

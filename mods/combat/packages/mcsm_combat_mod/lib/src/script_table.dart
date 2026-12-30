@@ -35,12 +35,11 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
     final a = v.agent(0), f = m.fight;
     var joined = false;
     if (a != null && f != null && !identical(a, f.player)) {
-      f.enemies.leave(m.session, a);
+      f.enemies.leave(a);
       final own = v.text(4) ?? '';
       final kind = own.isNotEmpty ? own : m.kindOf(a);
       if (v[1] == true && kind != null) {
         joined = f.enemies.join(
-          m.session,
           a,
           kind,
           canStop: v[2] != false,
@@ -65,7 +64,7 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
     for (final a in parts.skip(1)) {
       a.lightLike(m.fight!.player);
     }
-    f.armour?.wear(m.session, parts, f.agent);
+    f.armour?.wear(parts, f.agent);
     return const [];
   },
   // The files of the bow and the arrow of an enemy that the mod shoots with, or
@@ -75,7 +74,7 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
     if (a == null) return const [];
     final bow = v.agent(1), arrow = v.agent(2);
     if (bow == null || arrow == null) return [a.values.bow, a.values.arrow];
-    a.take(m.session, bow, arrow);
+    a.take(bow, arrow);
     return const [];
   },
   // The file of the hat of an enemy, or nothing. With another agent it is its
@@ -85,7 +84,7 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
     if (h == null) return const [];
     final thing = v.agent(1);
     if (thing == null) return [h.values.mesh];
-    h.take(m.session, thing, f!.agent);
+    h.take(thing, f!.agent);
     return const [];
   },
   // The things that the player holds and the arrows, for the scripts to make.
@@ -102,14 +101,14 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
   'Thing': (v) {
     final a = v.agent(1), f = m.fight;
     if (a == null || f == null) return const [];
-    final name = v.text(0) ?? '', s = m.session;
+    final name = v.text(0) ?? '';
     final taken =
-        f.blasts.take(s, name, a) ||
+        f.blasts.take(name, a) ||
         f.blocks.take(name, a) ||
-        f.friends.shows.take(s, name, a);
+        f.friends.shows.take(name, a);
     if (taken) return const [];
     a.lightLike(f.attack.weapon ?? f.player);
-    f.hands.take(s, name, a);
+    f.hands.take(name, a);
     return const [];
   },
   // Whether the arrows of an enemy are the mod's. It lets one fly then.
@@ -135,7 +134,7 @@ Map<String, ScriptFunction> scriptFunctions(CombatState m) => {
   // Whether the story has to wait with the death of an enemy.
   'Holds': (v) {
     final f = m.fight?.enemies.of(v.agent(0));
-    return [f != null && m.fight!.enemies.holds(m.session, f)];
+    return [f != null && m.fight!.enemies.holds(f)];
   },
   // The attack of an enemy plays by a controller. Its legs go on with their
   // steps.

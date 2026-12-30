@@ -246,7 +246,7 @@ void main() {
       g.propsOf(o.agent.live).set(symbolOfLua('Health - Current'), 0.5);
       final to = f.follow.yaw + (i - 0.5) * 0.5;
       o.feet.place(f.x + math.sin(to) * 1.5, f.y, f.z + math.cos(to) * 1.5);
-      o.write();
+      o.writeIn(g);
     }
     g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
     for (var i = 0; i < 300; i++) {
@@ -296,7 +296,7 @@ void main() {
               f.z + math.cos(to) * 1.6,
             )
             ..pause = 3
-            ..write();
+            ..writeIn(g);
         }
       }
 

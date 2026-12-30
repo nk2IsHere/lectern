@@ -2,17 +2,15 @@
 // drawn bow.
 import 'dart:math' as math;
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/camera.dart';
+import 'package:lectern_mod/game.dart' show Agent, Property;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
-import 'float_key.dart';
 import 'gait.dart' show easeShare;
 
-final _view = symbolOfLua('Field of View');
+const _view = Property('Field of View');
 
 /// The field of view of one fight, in the game's own number. The frame shows
 /// three quarters of so many degrees from its top to its bottom.
@@ -34,29 +32,27 @@ final class Lens {
   double get side => libm.atan2(libm.tan(halfOf(now)) * 16 / 9, 1);
 
   // alloc-cold: once per fight
-  void begin(GameSession s, Agent camera) => _set(s, camera);
+  void begin(Agent camera) => _set(camera);
 
-  void _set(GameSession s, Agent camera) => setFloat(s, camera, _view, now);
+  void _set(Agent camera) => camera.setNumber(_view, now);
 
   /// Goes to the share [closer] nearer than the usual view.
-  void update(GameSession s, Agent camera, double dt, double closer) {
+  void update(Agent camera, double dt, double closer) {
     final goal = usual * (1 - closer);
     if (now == goal) return;
     now += (goal - now) * easeShare(dt, 0.12);
     if ((now - goal).abs() < 0.01) now = goal;
-    _set(s, camera);
+    _set(camera);
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s, Agent camera) => s.runtime
-      .agentTransientSet(camera.name, entry: camera.data)
-      .remove(_view);
+  void end(Agent camera) => camera.clear(_view);
 
   void snapWrite(SnapWriter w) => w.f64(now);
   void snapRead(SnapReader r) => now = r.f64();
 }
 
-final _plane = symbolOfLua('Clip Plane - Near');
+const _plane = Property('Clip Plane - Near');
 
 /// The distance from the camera of one fight at which the frame begins. A leaf
 /// right before the lens would cover the half of it.
@@ -75,7 +71,7 @@ final class NearPlane {
 
   /// Goes on by [dt] seconds. The middle of the nearest one who has to be seen is
   /// [depth] metres before the camera.
-  void update(GameSession s, Agent camera, double dt, double depth) {
+  void update(Agent camera, double dt, double depth) {
     if (usual <= 0) return;
     final goal = clampDouble(depth - _body - _room, _least, usual);
     _now.within(goal, goal < now ? 0.1 : 0.4, dt, 12, 3);
@@ -83,16 +79,16 @@ final class NearPlane {
     if (now > depth - _body) _now.set(math.max(_least, depth - _body));
     if ((now - _set).abs() < 0.005) return;
     _set = now;
-    setFloat(s, camera, _plane, now);
+    camera.setNumber(_plane, now);
   }
 
   static const _least = 0.25;
 
   // alloc-cold: once per fight
-  void end(GameSession s, Agent camera) {
+  void end(Agent camera) {
     if (_set < 0) return;
     _set = -1;
-    s.runtime.agentTransientSet(camera.name, entry: camera.data).remove(_plane);
+    camera.clear(_plane);
   }
 
   void snapWrite(SnapWriter w) {

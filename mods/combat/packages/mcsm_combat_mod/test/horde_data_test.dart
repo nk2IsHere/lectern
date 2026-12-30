@@ -11,8 +11,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'calls.dart';
-
 import 'enemies.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The horde before the fortress of Ep105, played by a hand that goes to the

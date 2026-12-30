@@ -159,15 +159,22 @@ abstract class Game extends ProgramPart {
   /// again.
   void refresh() => _link._send(GameRequest.refresh);
 
+  /// Carries out the orders so far and fills the facts of [agents] again. It is
+  /// cheaper than [refresh] for a few of them.
+  void readAgents(List<Agent> agents) =>
+      _askFor(GameRequest.readAgents, agents);
+
   /// Reads whether the frame has each of [agents], into [Agent.isShown].
-  void readShown(List<Agent> agents) {
+  void readShown(List<Agent> agents) => _askFor(GameRequest.readShown, agents);
+
+  void _askFor(GameRequest which, List<Agent> agents) {
     final to = _link._give
       ..begin()
       ..integer(agents.length);
     for (var i = 0; i < agents.length; i++) {
       to.integer(agents[i].id);
     }
-    _link._request(GameRequest.readShown);
+    _link._request(which);
   }
 
   /// Reads the pose of the first [count] of [bones] as the last frame had it.
@@ -397,9 +404,12 @@ abstract class Game extends ProgramPart {
 
   /// Keeps the pointer in the middle and gives the way of the mouse to
   /// [GameInput.right] and [GameInput.down].
-  void holdPointer(bool on) => _link
-    .._order(GameOrder.holdPointer, 1)
-    .._int(on ? 1 : 0);
+  /// With [during] it is free while the scene of that agent is paused, as in a
+  /// menu.
+  void holdPointer(bool on, {Agent? during}) => _link
+    .._order(GameOrder.holdPointer, 2)
+    .._int(on ? 1 : 0)
+    .._int(during?.id ?? -1);
 
   /// Says that the mod moves the camera now. The game then holds no frame for the
   /// camera of a chore that ends.

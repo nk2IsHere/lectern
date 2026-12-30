@@ -4,19 +4,16 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:lectern_mod/game.dart' show Agent, Bone;
-import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'arms.dart';
 import 'arrows.dart';
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart';
 import 'reach.dart';
-import 'shown.dart' as shown;
 import 'turn.dart';
 import 'values_hold.dart';
 
@@ -97,31 +94,31 @@ final class Hands {
   double get power => drawn < 0 ? 0 : _b.powerAt(drawn);
 
   // alloc-cold: once per fight
-  void start(GameSession s) {
+  void start() {
     for (final a in [shield.arm, cross.arm]) {
       a.start(fight.game, fight.player);
     }
   }
 
   // alloc-cold: once per restore
-  void restored(GameSession s) {
+  void restored() {
     shield.arm.measure(fight.player);
     cross.arm.measure(fight.player);
   }
 
   // alloc-cold: once per thing and fight
   /// Takes the agent of a thing that the scripts made.
-  void take(GameSession s, String name, Agent a) {
+  void take(String name, Agent a) {
     final g = shield.grip;
     switch (name) {
       case 'shield':
         _shield = a;
         g.rotate(0, 0, _s.grip);
-        a.setLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
+        a.placeLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
       case 'bow':
         _bows.add(a);
         final q = _grip;
-        a.setLocal(0, 0, 0, q.x, q.y, q.z, q.w);
+        a.placeLocal(0, 0, 0, q.x, q.y, q.z, q.w);
       case 'nock':
         _nock = a;
       case 'held':
@@ -130,37 +127,35 @@ final class Hands {
       default:
         arrows.take(a);
     }
-    show(s);
+    show();
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s) {
+  void end() {
     shield.arm.stop(0.15);
     cross.arm.stop(0.15);
     slot = sword;
-    show(s);
+    show();
   }
 
-  static void _show(GameSession s, Agent a, bool on) {
-    if (a.hidden == on) shown.show(s, a, on);
+  static void _show(Agent a, bool on) {
+    if ((a..read()).isHidden == on) a.show(on);
   }
 
   /// Shows what the player holds now.
-  void show(GameSession s) {
+  void show() {
     if (_isAway != (slot != sword)) {
       _isAway = !_isAway;
       // A chore of the game can show it in each frame.
-      if (fight.attack.weapon case final w?) {
-        shown.vanish(s, w, on: _isAway);
-      }
+      fight.attack.weapon?.vanish(_isAway);
     }
-    if (_shield case final a?) _show(s, a, slot == sword);
-    if (_block case final a?) _show(s, a, blocksOut);
+    if (_shield case final a?) _show(a, slot == sword);
+    if (_block case final a?) _show(a, blocksOut);
     final step = drawn < 0 ? 0 : (drawn < 0.7 * _b.full ? 1 : 2);
     for (var i = 0; i < _bows.length; i++) {
-      _show(s, _bows[i], bowOut && i == math.min(step, _bows.length - 1));
+      _show(_bows[i], bowOut && i == math.min(step, _bows.length - 1));
     }
-    if (_nock case final a?) _show(s, a, bowOut && drawn >= 0);
+    if (_nock case final a?) _show(a, bowOut && drawn >= 0);
   }
 
   /// Takes the thing of the slot [n]. The second button has to be let go before
@@ -188,7 +183,7 @@ final class Hands {
   }
 
   /// Goes on by [dt] seconds with the keys of the player.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final f = fight, c = f.controls;
     sinceBlock = math.min(9, sinceBlock + dt);
     _down = math.max(0.0, _down - dt);
@@ -208,10 +203,10 @@ final class Hands {
     if (!c.guard && !(bowOut && c.attackHeld)) _waits = false;
     if (_shows) {
       _shows = false;
-      show(s);
+      show();
     }
     _raise(dt, c.guard && !_waits);
-    if (bowOut) _draw(s, dt, c.guard || c.attackHeld);
+    if (bowOut) _draw(dt, c.guard || c.attackHeld);
     final up = drawn >= 0 || _after > 0;
     aims += ((up ? 1 : 0) - aims) * easeShare(dt, up ? 0.08 : 0.14);
     if (aims < 1e-3) aims = 0;
@@ -263,14 +258,14 @@ final class Hands {
   /// Whether the sword is out of the frame.
   bool _isAway = false;
 
-  void _draw(GameSession s, double dt, bool held) {
+  void _draw(double dt, bool held) {
     final f = fight;
     if (_waits) return;
     if (drawn < 0) {
       if (!held || _again > 0 || f.stamina.tired) return;
       drawn = 0;
       f.tells.sound(_b.draws, 0.8);
-      show(s);
+      show();
       return;
     }
     final was = drawn;
@@ -279,12 +274,12 @@ final class Hands {
     // Only the hold after the full draw costs.
     final over = math.min(dt, drawn - _b.full);
     if (over > 0) f.stamina.use(f.values.stamina.draw * over);
-    if ((was < 0.7 * _b.full) != (drawn < 0.7 * _b.full)) show(s);
+    if ((was < 0.7 * _b.full) != (drawn < 0.7 * _b.full)) show();
     if (held && !f.stamina.tired) return;
     if (drawn >= _b.least) _shoot();
     drawn = -1;
     _again = _b.again;
-    show(s);
+    show();
   }
 
   /// The place that the middle of the frame covers, into [_line] as its end.
@@ -312,7 +307,7 @@ final class Hands {
 
   void _shoot() {
     final f = fight, k = _b, p = power;
-    _bows.first.liveInto(_at, 0);
+    (_bows.first..read()).worldInto(_at);
     _aim();
     final dx = _line.bx - _at[0], dy = _line.by - _at[1];
     final dz = _line.bz - _at[2];
@@ -338,7 +333,7 @@ final class Hands {
 
   /// Gives the arms and the things in them their poses, after the body has its
   /// own and its place.
-  void pose(GameSession s) {
+  void pose() {
     final f = fight, p = f.player;
     // A clip of a fall has the arms alone.
     final own = 1 - f.thrown.share;
@@ -367,7 +362,7 @@ final class Hands {
       final t = raised;
       shield.hold(t * t * (3 - 2 * t), _chest, jolt: _jolt);
       final g = shield.grip..rotate(0, 0, _s.grip - _s.gives * _jolt);
-      _shield?.putLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
+      _shield?.placeLocal(g.vx, g.vy, g.vz, g.x, g.y, g.z, g.w);
     }
     if (bowOut && _bows.isNotEmpty) _turnBow();
   }
@@ -384,7 +379,7 @@ final class Hands {
   /// Turns the bow in the hand to the aim, or to its rest at the side.
   void _turnBow() {
     final f = fight, k = _b.rest, flat = libm.cos(f.follow.tilt);
-    _bows.first.liveInto(_at, 0);
+    (_bows.first..read()).worldInto(_at);
     _hand.set(_at[3], _at[4], _at[5], _at[6]);
     _turn.set(-_grip.x, -_grip.y, -_grip.z, _grip.w);
     // The rounding of each frame would else add up.
@@ -401,13 +396,13 @@ final class Hands {
     _to.setProduct(_turn, _to);
     _grip.setWithin(_hand, _to);
     for (var i = 0; i < _bows.length; i++) {
-      _bows[i].putLocal(0, 0, 0, _grip.x, _grip.y, _grip.z, _grip.w);
+      _bows[i].placeLocal(0, 0, 0, _grip.x, _grip.y, _grip.z, _grip.w);
     }
     final n = _nock;
     if (n == null || drawn < 0) return;
     // The arrow goes back with the string.
     _to.rotate(0, 0, 0.3 - 0.27 * math.min<double>(1.0, drawn / _b.full));
-    n.placeWorld(
+    n.place(
       _at[0] + _to.vx,
       _at[1] + _to.vy,
       _at[2] + _to.vz,

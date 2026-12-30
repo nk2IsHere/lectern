@@ -2,20 +2,15 @@
 // are in the way, and the player too where the camera has no room.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, SceneAgent;
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import 'bridge.dart';
 import 'fight.dart';
-import 'float_key.dart';
 import 'gait.dart' show rootOf;
 import 'lens.dart';
 import 'space_ground.dart';
-
-final _alpha = symbolOfLua('Render Constant Alpha');
 
 /// The veil of one agent.
 final class _Veil {
@@ -35,47 +30,50 @@ final class _Veil {
 final class Veils {
   final _bodies = <_Veil>[], _things = <_Veil>[], _player = <_Veil>[];
 
-  final _at = Float64List(7), _hit = Float64List(3);
+  final _hit = Float64List(3);
 
   // alloc-cold: once per fight
-  /// Takes the characters of the scene of [player] in, and the things whose names
-  /// begin with one of [thin].
-  void begin(Agent player, List<String> thin) {
+  /// Takes the characters of the [scene] in, and the things whose names begin with
+  /// one of [thin].
+  void begin(Agent player, List<SceneAgent> scene, List<String> thin) {
     _bodies.clear();
     _things.clear();
     _player
       ..clear()
-      ..add(_Veil(player));
-    for (final a in player.scene.handles) {
-      if (thin.any(a.nameLower.startsWith)) _things.add(_Veil(a));
-      if (a.data.kind != 'character' || a.data.skeleton == null) continue;
-      if (!identical(a, player)) _bodies.add(_Veil(a));
+      ..add(_Veil(player..watch()));
+    for (final (agent: a, :kind, :skeleton) in scene) {
+      if (thin.any(a.nameLower.startsWith)) {
+        _things.add(_Veil(a..watch()));
+      }
+      if (kind != 'character' || skeleton.isEmpty) continue;
+      if (!identical(a, player)) _bodies.add(_Veil(a..watch()));
     }
   }
 
   // alloc-cold: once per enemy
   /// Takes the enemy [a] in, who can come after the beginning.
   void take(Agent a) {
-    if (!_bodies.any((b) => identical(b.agent, a))) _bodies.add(_Veil(a));
+    if (_bodies.any((b) => identical(b.agent, a))) return;
+    _bodies.add(_Veil(a..watch()));
   }
 
   // alloc-cold: once per fight
-  void end(GameSession s) {
+  void end() {
     for (final l in [_bodies, _things, _player]) {
       for (final b in l) {
-        if (b.shown < 1 && b.agent.alive) _show(s, b.agent, 1);
+        if (b.shown < 1) b.agent.fade(1);
       }
       l.clear();
     }
   }
 
   /// Goes on by [dt] seconds, after the camera of [f].
-  void update(GameSession s, double dt, Fight f) {
-    _fadeBodies(s, dt, f);
-    if (_things.isNotEmpty) _fadeThings(s, dt, f);
+  void update(double dt, Fight f) {
+    _fadeBodies(dt, f);
+    if (_things.isNotEmpty) _fadeThings(dt, f);
     // The head of the player would cover the enemies.
     final near = clampDouble((f.follow.away - 0.9) / 0.8, _least, 1);
-    _fade(s, _player[0], near, dt);
+    _fade(_player[0], near, dt);
   }
 
   /// The least share of the player and of a tree that shows.
@@ -83,7 +81,7 @@ final class Veils {
 
   /// Fades the bodies at the camera and on the way from it to the player. An enemy
   /// on the way keeps a part of itself, as it may be about to strike.
-  void _fadeBodies(GameSession s, double dt, Fight f) {
+  void _fadeBodies(double dt, Fight f) {
     final cx = f.follow.x, cz = f.follow.z;
     final dx = f.x - cx, dz = f.z - cz, way = rootOf(dx * dx + dz * dz);
     if (way < 1e-3) return;
@@ -91,9 +89,8 @@ final class Veils {
     final sn = libm.sin(f.follow.yaw), cs = libm.cos(f.follow.yaw);
     for (var i = 0; i < _bodies.length; i++) {
       final b = _bodies[i], a = b.agent;
-      if (!a.alive || a.hidden) continue;
-      a.liveInto(_at, 0);
-      final px = _at[0] - cx, pz = _at[2] - cz;
+      if (!a.exists || a.isHidden) continue;
+      final px = a.x - cx, pz = a.z - cz;
       final along = px * fx + pz * fz, aside = (px * fz - pz * fx).abs();
       // One at the camera hides more than the player alone. The camera looks past
       // the player, thus the way of the look counts too.
@@ -107,13 +104,13 @@ final class Veils {
           : between
           ? (f.enemies.fights(a) ? 0.25 : 0.0)
           : 1.0;
-      _fade(s, b, to, dt);
+      _fade(b, to, dt);
     }
   }
 
   /// Fades the trees before the player, before the enemy that attacks and before
   /// the camera.
-  void _fadeThings(GameSession s, double dt, Fight f) {
+  void _fadeThings(double dt, Fight f) {
     for (var i = 0; i < _things.length; i++) {
       _things[i].holds -= dt;
     }
@@ -138,7 +135,7 @@ final class Veils {
     }
     for (var i = 0; i < _things.length; i++) {
       final b = _things[i];
-      if (b.agent.alive) _fade(s, b, b.holds > 0 ? _tree : 1, dt);
+      if (b.agent.exists) _fade(b, b.holds > 0 ? _tree : 1, dt);
     }
   }
 
@@ -180,9 +177,8 @@ final class Veils {
     var best = double.infinity;
     for (var i = 0; i < _things.length; i++) {
       final b = _things[i];
-      if (!b.agent.alive || b.agent.hidden) continue;
-      b.agent.liveInto(_at, 0);
-      final dx = _at[0] - _hit[0], dz = _at[2] - _hit[2];
+      if (!b.agent.exists || b.agent.isHidden) continue;
+      final dx = b.agent.x - _hit[0], dz = b.agent.z - _hit[2];
       final d = dx * dx + dz * dz;
       if (d >= best) continue;
       best = d;
@@ -192,24 +188,11 @@ final class Veils {
   }
 
   /// Brings [b] nearer to the share [to].
-  static void _fade(GameSession s, _Veil b, double to, double dt) {
+  static void _fade(_Veil b, double to, double dt) {
     if (b.shown == to) return;
     final step = dt / 0.1;
     b.shown += clampDouble(to - b.shown, -step, step);
-    _show(s, b.agent, b.shown);
-  }
-
-  /// Lets the share [shown] of [a] and of all that hangs on it show.
-  static void _show(GameSession s, Agent a, double shown) {
-    if (shown >= 1) {
-      s.runtime.agentTransientSet(a.name, entry: a.data).remove(_alpha);
-    } else {
-      setFloat(s, a, _alpha, shown);
-    }
-    final kids = a.liveChildren;
-    for (var i = 0; i < kids.length; i++) {
-      _show(s, kids[i], shown);
-    }
+    b.agent.fade(b.shown);
   }
 
   void snapWrite(SnapWriter w) {

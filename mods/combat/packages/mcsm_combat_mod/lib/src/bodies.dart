@@ -2,13 +2,9 @@
 // it leans in its pose, and the enemies give way to the player.
 import 'dart:typed_data';
 
-import 'package:lectern_mod/game.dart' show Agent;
-import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Agent, Bone, Game;
 import 'package:prismarine_snap/prismarine_snap.dart';
-import 'package:vector_math/vector_math.dart' show Matrix4;
 
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'friend.dart';
@@ -85,49 +81,39 @@ final class BodyShape {
   /// The most that a box goes on in a frame.
   static const _step = 0.12;
 
-  List<String>? _joints;
-  final _m = Matrix4.zero(), _at = Float64List(7);
+  List<Bone>? _bones;
 
   /// Whether the body has these boxes at all.
   bool get isKnown => _read >= 0;
 
   // alloc-cold: once per body
-  List<String> _find(GameSession s, Agent a) {
-    final file = a.data.skeleton;
-    final sk = file == null ? null : s.slice.skeleton(file);
-    return [
-      for (final n in _names)
-        for (final j in sk?.joints ?? const [])
-          if (j.name == n || j.name == symbolOf(n)) j.name as String,
-    ];
+  static List<Bone> _find(Agent a) => [for (final n in _names) ?a.bone(n)];
+
+  /// The bones of the body of [a] that [read] needs, or none.
+  List<Bone> bonesOf(Agent a) {
+    final all = _bones ??= _find(a);
+    return all.length == parts ? all : const [];
   }
 
-  /// Reads the pose of [a] in the frame [n]. It stands at [x], [y], [z] and is
-  /// [size] times as large as a grown body.
-  void read(
-    GameSession s,
-    int n,
-    Agent a,
-    double x,
-    double y,
-    double z,
-    double size,
-  ) {
-    final names = _joints ??= _find(s, a);
-    if (names.length != parts) return;
-    final w = s.runtime.world, m = _m.storage, goesOn = _read == n - 1;
+  /// Reads the pose of the frame [n] out of the bones. The agent has the place
+  /// [at], and the body stands at [x], [y], [z] and is [size] times as large as a
+  /// grown one.
+  void read(int n, Float64List at, double x, double y, double z, double size) {
+    final bones = _bones!;
+    if (bones.length != parts) return;
+    final goesOn = _read == n - 1;
     shifted = 0;
-    a.liveInto(_at, 0);
     // The agent stands upright, thus only its turn counts.
-    final sn = 2 * _at[4] * _at[6], cs = 1 - 2 * _at[4] * _at[4];
+    final sn = 2 * at[4] * at[6], cs = 1 - 2 * at[4] * at[4];
     for (var i = 0; i < parts; i++) {
-      if (w.jointLocal(a.name, names[i], into: _m) == null) return;
+      final m = bones[i];
+      if (!m.isKnown) return;
       final up = _up[i], half = _half[i], o = 3 * i, c = i < trunk ? 4 : 8;
       final jx = (m[12] + m[c] * up) * size;
       final jz = (m[14] + m[c + 2] * up) * size;
-      _goes(o, _at[0] + jx * cs + jz * sn - x, goesOn);
-      _goes(o + 1, _at[1] + (m[13] + m[c + 1] * up) * size - y, goesOn);
-      _goes(o + 2, _at[2] - jx * sn + jz * cs - z, goesOn);
+      _goes(o, at[0] + jx * cs + jz * sn - x, goesOn);
+      _goes(o + 1, at[1] + (m[13] + m[c + 1] * up) * size - y, goesOn);
+      _goes(o + 2, at[2] - jx * sn + jz * cs - z, goesOn);
       for (var k = 0; k < 3; k++) {
         final h = half[k] * size, ax = m[4 * k], az = m[4 * k + 2];
         axes
@@ -178,7 +164,10 @@ abstract interface class Solid {
   void shifts(Ground ground, double dx, double dz);
 
   /// Shows it at its new place.
-  void stands(GameSession s);
+  void stands(Game game);
+
+  /// The place that its agent has by now.
+  Float64List get shown;
 }
 
 /// The room between the bodies of [fight].
@@ -322,23 +311,51 @@ final class Bodies {
     return true;
   }
 
+  /// The bones of all who are near, for one request.
+  final _all = <Bone>[];
+
+  final _agents = <Agent>[];
+
+  void _takes(BodyShape shape, Agent a) {
+    _all.addAll(shape.bonesOf(a));
+    _agents.add(a);
+  }
+
   /// Parts all bodies after their steps of [dt] seconds.
-  void settle(GameSession s, double dt) {
+  void settle(double dt) {
     final f = fight, foes = f.foes, friends = f.friends.all;
     _near.clear();
     _moved.clear();
     _frame++;
-    f.shape.read(s, _frame, f.player, f.x, f.y, f.z, 1);
+    final game = f.game;
+    _all.clear();
+    _agents.clear();
+    _takes(f.shape, f.player);
     for (var i = 0; i < friends.length; i++) {
-      final p = friends[i];
-      if (_isThere(p)) p.shape.read(s, _frame, p.agent!, p.x, p.y, p.z, 1);
+      if (_isThere(friends[i])) _takes(friends[i].shape, friends[i].agent!);
     }
     for (var i = 0; i < foes.length; i++) {
       final o = foes[i];
-      if (!o.agent.alive || o.agent.hidden || !_isNear(o)) continue;
-      o.shape.read(s, _frame, o.agent, o.x, o.y, o.z, o.scale);
+      if (!o.agent.exists || o.agent.isHidden || !_isNear(o)) continue;
+      _takes(o.shape, o.agent);
       // alloc: the list keeps its room
       _near.add(o);
+    }
+    // An agent on another one gets a place that is rounded.
+    game
+      ..readAgents(_agents)
+      ..readBones(_all);
+    f.player.worldInto(f.shown);
+    f.shape.read(_frame, f.shown, f.x, f.y, f.z, 1);
+    for (var i = 0; i < friends.length; i++) {
+      final p = friends[i];
+      if (!_isThere(p)) continue;
+      p.agent!.worldInto(p.shown);
+      p.shape.read(_frame, p.shown, p.x, p.y, p.z, 1);
+    }
+    for (var i = 0; i < _near.length; i++) {
+      final o = _near[i]..readsBack();
+      o.shape.read(_frame, o.shown, o.x, o.y, o.z, o.scale);
     }
     for (var n = 0; n < _passes; n++) {
       if (!_pass(dt, first: n == 0)) break;
@@ -357,7 +374,7 @@ final class Bodies {
       _stops(_near[i]);
     }
     for (var i = 0; i < _moved.length; i++) {
-      _moved[i].stands(s);
+      _moved[i].stands(game);
     }
   }
 

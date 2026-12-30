@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'calls.dart';
 import 'horde.dart';
 
 /// Bodies beside the blocks of the player. Nobody is pushed off a block or away
@@ -28,7 +29,7 @@ void main() {
         if (o.alive && o.fromPlayer < 9) {
           o
             ..feet.place(f.x + 14, o.y, f.z + 14)
-            ..write();
+            ..writeIn(g);
         }
       }
       g.tick(1 / 60);

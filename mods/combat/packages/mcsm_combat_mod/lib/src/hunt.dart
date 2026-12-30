@@ -4,12 +4,11 @@
 // player. Nothing ever happens to it.
 import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart';
+import 'package:lectern_mod/game.dart' show Property;
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'beside.dart';
-import 'bridge.dart';
 import 'fight.dart';
 import 'foe.dart';
 import 'gait.dart' show rootOf, wrapAngle;
@@ -18,7 +17,7 @@ import 'target.dart';
 import 'values.dart';
 import 'values_fight.dart' show Manner;
 
-final _health = symbolOfLua('Health - Current');
+const _health = Property('Health - Current');
 
 /// The values of a hunt.
 final class HuntValues {
@@ -128,7 +127,7 @@ final class Hunt extends Target {
   bool get hurries => phase != HuntPhase.waits && phase != HuntPhase.over;
 
   /// Goes on by [dt] seconds.
-  void update(GameSession s, double dt) {
+  void update(double dt) {
     final f = fight, k = values;
     view
       ..x = prey.x
@@ -138,13 +137,13 @@ final class Hunt extends Target {
     time += dt;
     switch (phase) {
       case HuntPhase.waits:
-        _look(s);
+        _look();
       case HuntPhase.runs:
         final o = hunter!;
         if (!o.alive || o.health < _least - 1e-6) return _ends(saved: true);
         if (time > k.time || f.stage.isOver) {
           // alloc: once per hunt
-          s.propsOf(o.agent.live).set(_health, _had);
+          o.agent.give(_health, _had);
           return _ends(saved: false);
         }
         _hops(o);
@@ -178,7 +177,7 @@ final class Hunt extends Target {
 
   /// Begins the hunt once enough enemies are dead and the player sees both of
   /// them, or some seconds later in any case.
-  void _look(GameSession s) {
+  void _look() {
     final f = fight, st = f.stage;
     if (st.isOver || st.dead < math.max(1, (st.goal * values.after).ceil())) {
       time = 0;
@@ -198,7 +197,7 @@ final class Hunt extends Target {
     }
     if (best == null) return;
     final sees = _isSeen(prey.x, prey.z) && _isSeen(best.x, best.z);
-    if (sees || time > values.waits) _begin(s, best);
+    if (sees || time > values.waits) _begin(best);
   }
 
   /// Whether the place [x], [z] is in the frame and not far away.
@@ -210,7 +209,7 @@ final class Hunt extends Target {
   }
 
   // alloc-cold: once per hunt
-  void _begin(GameSession s, Foe o) {
+  void _begin(Foe o) {
     final f = fight;
     final [tx, tz] = values.tree;
     phase = HuntPhase.runs;
@@ -219,7 +218,7 @@ final class Hunt extends Target {
     _had = o.health;
     // One whole swing is enough.
     _least = math.min(_had, 1);
-    s.propsOf(o.agent.live).set(_health, _least);
+    o.agent.give(_health, _least);
     // Before the tree, seen from the enemy and from the camera.
     double ux = 0, uz = 0;
     for (final (px, pz) in [(o.x, o.z), (f.follow.x, f.follow.z)]) {

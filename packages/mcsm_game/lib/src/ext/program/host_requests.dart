@@ -38,6 +38,7 @@ final class HostRequests {
       GameRequest.refresh => _refresh(),
       GameRequest.readBones => _readBones(),
       GameRequest.readShown => _readShown(),
+      GameRequest.readAgents => _readAgents(),
       GameRequest.seed => session.time(),
       GameRequest.agent => _agent(take.text()),
       GameRequest.agentsOf => _agentsOf(take.integer()),
@@ -101,6 +102,15 @@ final class HostRequests {
       for (var i = 0; i < 16; i++) {
         to[at + i] = m[i];
       }
+    }
+    return 0;
+  }
+
+  int _readAgents() {
+    final take = rows.memory.take;
+    orders.apply();
+    for (var n = take.integer(); n > 0; n--) {
+      rows.readAgent(take.integer());
     }
     return 0;
   }

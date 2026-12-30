@@ -23,8 +23,6 @@ import 'waves.dart' show Waves;
 /// The mod's id, the name of its folder.
 const combatMod = 'combat';
 
-final _health = symbolOfLua('Health - Current');
-
 final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per session
   CombatState(this.session, PlayerMod mod) {
@@ -102,20 +100,25 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (fight != null) return true;
     final values = placeOf(player, rail);
     if (values == null) return false;
-    final view = session.named(values.cameraAgent);
+    final view = part.agent(values.cameraAgent);
     if (view == null) return false;
     _options = options;
-    _name = switch (session
-        .propsOf(player.live)
-        .get(values.names.lost.key)
-        ?.value) {
+    final lost = values.names.lost;
+    player
+      ..watch()
+      ..read();
+    view
+      ..watch()
+      ..read();
+    _name = switch (lost == null ? null : player.value(lost)) {
       final String n when n.isNotEmpty => n,
       _ => values.place.lost,
     };
     final atStart = _toStart(player, values.place, starts);
+    _seed = part.seed;
     final f = fight = _new(values, player, view)..starts = atStart;
     player.keepPlace(true);
-    f.begin(session, _firstLook(player));
+    f.begin(_firstLook(player..read()));
     return true;
   }
 
@@ -126,15 +129,17 @@ final class CombatState extends GameExtensionState implements FightTells {
   bool _toStart(Agent player, PlaceValues place, bool starts) {
     if (!place.hasStart) return true;
     final [x, y, z, look] = place.start;
-    final (at, turn) = player.world;
     if (!starts && place.goesOn) {
-      if (place.limits.near(at.x, at.z) case (final nx, final nz)) {
-        player.placeWorld(nx, at.y, nz, turn.x, turn.y, turn.z, turn.w);
+      if (place.limits.near(player.x, player.z) case (final nx, final nz)) {
+        final p = Float64List(7);
+        player
+          ..worldInto(p)
+          ..place(nx, p[1], nz, p[3], p[4], p[5], p[6]);
         return false;
       }
     }
     final half = look * math.pi / 360;
-    player.placeWorld(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
+    player.place(x, y, z, 0, libm.sin(half), 0, libm.cos(half));
     return true;
   }
 
@@ -154,17 +159,18 @@ final class CombatState extends GameExtensionState implements FightTells {
   }
 
   /// The kind of the enemy [a] in the game, or null.
-  String? kindOf(Agent a) => switch (session
-      .propsOf(a.live)
-      .get(fight!.values.names.kind.key)
-      ?.value) {
-    final String kind => kind,
-    _ => null,
-  };
+  String? kindOf(Agent a) {
+    final name = fight!.values.names.kind;
+    return switch (name == null ? null : a.value(name)) {
+      final String kind => kind,
+      _ => null,
+    };
+  }
 
   /// The player's options and the name of the fight that runs.
   FightOptions _options = const FightOptions();
   String _name = '';
+  int _seed = 0;
 
   Fight _new(FightValues values, Agent player, Agent view) => Fight(
     part,
@@ -172,25 +178,36 @@ final class CombatState extends GameExtensionState implements FightTells {
     player,
     view,
     this,
-    seed: session.time(),
+    seed: _seed,
     options: _options,
     name: _name,
   );
 
   /// The way that [player] faces as a fight begins.
   double _firstLook(Agent player) {
-    final f = player.world.$2.rotate(const Vec(0, 0, 1));
-    return libm.atan2(f.x, f.z);
+    final at = Float64List(7), one = Float32List(1);
+    player.worldInto(at);
+    double round(double v) {
+      one[0] = v;
+      return one[0];
+    }
+
+    // In the single precision of the game.
+    final x = at[3], y = at[4], z = at[5], w = at[6];
+    final u = round(2 * round(y)), v = round(-2 * round(x));
+    return libm.atan2(
+      round(round(w * u) - round(z * v)),
+      round(1 + round(round(x * v) - round(y * u))),
+    );
   }
 
   // alloc-cold: once per fight
   void end() {
     final f = fight;
     if (f == null) return;
-    f.end(session);
+    f.end();
     fight = null;
     _hears(1);
-    session.render.ownCamera = false;
     f.player.keepPlace(false);
   }
 
@@ -207,8 +224,7 @@ final class CombatState extends GameExtensionState implements FightTells {
       // Whether the mod has sounds in the place of the game's.
       now.values.impact.hit.isNotEmpty,
     ]);
-    final left = session.propsOf(hit.foe.agent.live).get(_health)?.value;
-    now.impact.hit(hit, last: left is num && left <= 0);
+    now.impact.hit(hit, last: hit.foe.hasNoHealth);
   }
 
   // alloc-cold: once per attack
@@ -303,9 +319,9 @@ final class CombatState extends GameExtensionState implements FightTells {
   void breaks(Foe foe) {
     final f = fight, a = foe.armour;
     if (f == null || a == null || !a.isWhole) return;
-    a.breaks(session, foe.agent);
+    a.breaks(foe.agent);
     f.impact.says(a.values.breaks, 1);
-    f.blasts.shatter(session, a.values, foe.x, foe.y, foe.z);
+    f.blasts.shatter(a.values, foe.x, foe.y, foe.z);
   }
 
   // alloc-cold: once per fuse
@@ -329,8 +345,8 @@ final class CombatState extends GameExtensionState implements FightTells {
   // alloc-cold: once per blast
   @override
   void explodes(BombValues bomb, double x, double y, double z) {
-    final at = session.named(bomb.at);
-    at?.placeWorld(x, y + 0.8, z, 0, 0, 0, 1);
+    final at = part.agent(bomb.at);
+    at?.place(x, y + 0.8, z, 0, 0, 0, 1);
     if (bomb.effect.isNotEmpty) part.play(bomb.effect, priority: 0);
   }
 
@@ -346,8 +362,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     final f = onHit;
     if (f == null) return false;
     f.call([foe.agent, harm, 1.0, stops, true]);
-    final left = session.propsOf(foe.agent.live).get(_health)?.value;
-    return left is num && left <= 0;
+    return foe.hasNoHealth;
   }
 
   // alloc-cold: once per fight
@@ -381,7 +396,6 @@ final class CombatState extends GameExtensionState implements FightTells {
   @override
   void tickStarted(GameSession s) {
     _host.tickStarted(s);
-    fight?.controls.look(s);
   }
 
   @override
@@ -389,18 +403,17 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   /// One frame of the fight.
   void steps() {
-    final s = session, f = fight;
-    // The game leaves out a frame as the chore of a hit on the player ends, for a
-    // camera that such a chore can have.
-    s.render.ownCamera = f != null;
+    final f = fight;
     if (f == null) return;
-    if (!f.player.alive || !f.view.alive) {
+    if (!f.player.exists || !f.view.exists) {
       fight = null;
       _hears(1);
-      s.render.ownCamera = false;
+      part
+        ..movesCamera(false)
+        ..holdPointer(false);
       return;
     }
-    f.step(s);
+    f.step();
     _hears(f.thrown.loudness);
   }
 
@@ -419,12 +432,11 @@ final class CombatState extends GameExtensionState implements FightTells {
 
   void shows() => switch (fight) {
     // The menu of a paused game has the screen alone.
-    final f? when f.player.alive && f.player.scene.timeScale > 0 => _hud.show(
-      session,
+    final f? when f.player.exists && f.player.sceneSpeed > 0 => _hud.show(
       f,
-      session.clock,
+      part.clock,
     ),
-    _ => _hud.hide(session.clock),
+    _ => _hud.hide(part.clock),
   };
 
   @override
@@ -464,6 +476,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     if (f == null) return;
     w
       ..str(_name)
+      ..int_(_seed)
       ..uint(places.indexOf(f.values))
       ..ref(f.player)
       ..ref(f.view);
@@ -490,6 +503,7 @@ final class CombatState extends GameExtensionState implements FightTells {
     _loudness = r.f64();
     if (!r.boolean()) return;
     _name = r.str();
+    _seed = r.int_();
     final v = places[r.uint()];
     final player = r.ref<Agent>(), view = r.ref<Agent>();
     _options = FightOptions.snapMake(r);
