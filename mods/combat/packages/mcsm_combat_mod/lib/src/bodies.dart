@@ -20,6 +20,7 @@ final class BodiesValues {
   BodiesValues(ValueMap v)
     : apart = v.number('apart', 1.1),
       blow = v.number('blow', 1),
+      among = v.number('among', 1),
       room = v.number('room', 0.03),
       most = v.number('most', 2.5),
       yields = v.number('yields', 9),
@@ -30,6 +31,9 @@ final class BodiesValues {
   /// The least distance between the middles of two grown bodies, and that of one
   /// who strikes to the one whom it strikes.
   final double apart, blow;
+
+  /// The least distance between the middles of two enemies.
+  final double among;
 
   /// The room between the head or the trunk of one and that of another where their
   /// poses have them, and the most distance that a pose asks for.
@@ -207,6 +211,7 @@ final class Bodies {
     if (sizeOf(a.y - b.y) > _level) return 0;
     if (a is Friend && _flies(a) || b is Friend && _flies(b)) return 0;
     if (a is Foe && a.isLeaping || b is Foe && b.isLeaping) return 0;
+    if (a is Foe && b is Foe) return a.alive && b.alive ? k.among * size : 0;
     final foe = a is Foe ? a : (b is Foe ? b : null);
     if (foe != null) {
       if (!foe.alive) return 0;
@@ -289,8 +294,10 @@ final class Bodies {
     final falls = a is Foe && !a.alive;
     var most = k.yields * dt * (falls ? 2 : 1);
     if (gap < 0.003) {
-      // The hands touch the other one in a blow alone, and go back slowly.
-      if (a is! Foe || !a.alive || a.isInBlow || a.isLeaping) return false;
+      // The hands touch the other one in a blow alone, and go back slowly. Those of
+      // a crowd may touch each other.
+      if (a is! Foe || b is Foe || !a.alive) return false;
+      if (a.isInBlow || a.isLeaping) return false;
       gap = _asks(a, b, nx, nz, arms: true) - d;
       if (gap < 0.003) return false;
       most = _back * dt;
@@ -432,7 +439,7 @@ final class Bodies {
 
   bool _pass(double dt, {required bool first}) {
     final f = fight, friends = f.friends.all;
-    var any = false;
+    var any = _amongFoes(dt);
     for (var i = 0; i < friends.length; i++) {
       final p = friends[i];
       if (!_isThere(p)) continue;
@@ -452,6 +459,27 @@ final class Bodies {
     }
     return any;
   }
+
+  /// Moves the enemies out of each other. The one who is farther from the player
+  /// goes, thus nobody is pushed into him.
+  bool _amongFoes(double dt) {
+    var any = false;
+    for (var i = 1; i < _near.length; i++) {
+      final o = _near[i];
+      if (!_canMeet(o)) continue;
+      for (var n = 0; n < i; n++) {
+        final p = _near[n];
+        if (!_canMeet(p)) continue;
+        any |= o.fromPlayer >= p.fromPlayer
+            ? _parts(o, p, dt, aside: false)
+            : _parts(p, o, dt, aside: false);
+      }
+    }
+    return any;
+  }
+
+  /// Whether [o] stands on its feet and goes around others.
+  static bool _canMeet(Foe o) => o.alive && !o.isLeaping && !o.push.on;
 
   bool _isNear(Foe o) {
     final f = fight, friends = f.friends.all;

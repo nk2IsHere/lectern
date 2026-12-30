@@ -73,6 +73,17 @@ void main() {
     p.feet.place(f.x + cs * 2.2, f.y, f.z - sn * 2.2);
   }
 
+  /// Holds the crowd in its rows until the camera is near again, as it stands far
+  /// back while many are around the player.
+  void waitsFor(GameSession g, Fight f, Friend p, double far) {
+    for (var i = 0; i < 240; i++) {
+      rows(f, p, far);
+      final dx = f.follow.x - f.x, dz = f.follow.z - f.z;
+      if (dx * dx + dz * dz < 4.5 * 4.5) return;
+      frame(g);
+    }
+  }
+
   List<GameAgent> things(GameSession g, Fight f, String name) => [
     for (final a in f.player.scene.agents)
       if (a.alive && RegExp('freeCombat_\\d+$name\\d').hasMatch(a.name)) a,
@@ -157,7 +168,7 @@ void main() {
 
   test('a friend throws TNT into the crowd, away from all of ours', () {
     final (g, f, c) = stage<Charge>();
-    rows(f, c.friend, 7.5);
+    waitsFor(g, f, c.friend, 7.5);
     c.wait = 0;
     for (var i = 0; i < 120 && !c.isOn; i++) {
       frame(g);
@@ -384,7 +395,7 @@ void main() {
       goesOn(g, part.name);
     }
     final (h, k, c) = stage<Charge>();
-    rows(k, c.friend, 7.5);
+    waitsFor(h, k, c.friend, 7.5);
     c.wait = 0;
     for (var i = 0; i < 300 && c.phase != ChargePhase.flies; i++) {
       frame(h);
