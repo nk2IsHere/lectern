@@ -51,6 +51,9 @@ load of 8 to 14. Every way ran in every one of the 1,000 frames and all gave the
 
 - An empty step by the native call takes 2 µs, its slowest 1 % from 18 µs. The time on a thread of its own went into
   waking that thread. The same holds on the Mac and with plain Dart.
+- On macOS the same test in a copy of Lectern gave 22, 46 and 103 µs built in, 20, 55 and 318 µs by the native call and
+  41, 139 and 758 µs on a thread of its own. It ran in the scene of the horde without the fight. The fight on macOS
+  comes with Free Combat itself.
 - These are from a Mac under load, with plain Dart. A request in the middle of a step takes about 1 µs, 100 of them 31
   to 64 µs. An endless loop, one that allocates without end and one that never stops asking each ended within 6 ms of
   the order to stop, and Lectern's thread went on in its own isolate.
@@ -87,6 +90,7 @@ program: {file: program.dill, api: 1, dart: 3.13.5, parts: [game, screens]}
 2. Otherwise it runs `gen_snapshot`, which the release carries, as a child in the background. It writes an ELF file for
    Linux and Windows and a Mach-O library with an ad hoc signature for macOS. The library is written under another
    name and renamed when it is complete, since macOS ends a process that loads a library written over an older one.
+   On macOS it is then loaded once, since the first load of a new library takes 50 to 180 ms there.
 3. `Isolate.spawnUri` starts the library as an isolate group of its own, with its own heap. A pause of the mod's garbage
    collector does not stop Lectern.
 4. The mod's `main` gets the address of its channel, checks the interface's number and makes one isolate for each part.
@@ -101,7 +105,23 @@ folder of the same mod in the player's mods folder takes their place.
 Flutter's callback for `Isolate.spawnUri` takes a `file://` address and starts the new group with the snapshot of the
 app itself. Patch 0057 gives the group the snapshot of the library at that address, as the engine does already for its
 debugging service. On macOS the system's loader opens the library, elsewhere Dart's ELF loader. An address without a
-library keeps the old way.
+file keeps the old way, which is a second run of Lectern's own `main`. The patch has a feature bit. Lectern starts a
+mod only when the engine has it and says so otherwise, in the log and on the mod's row.
+
+### Without a compiled library
+
+- A debug build of Lectern starts no mods from files. It says so in the same two places.
+- The headless tools run in Dart's JIT and take the mod as a second kernel file of about 30 KB, which `mcsm mods build`
+  writes beside `program.dill`. The JIT does not take `program.dill`. It has no time limits there.
+- The tests of a mod make its parts in their own isolate from the constructor. The memory and the calls are the same.
+
+## The end of Lectern
+
+Dart waits without end at its shutdown for the isolate of a part, which does not get the order to end. The engine
+shuts Dart down when the window closes. Measured on macOS with a small Flutter app, which hung with a live part and
+ended after 2 s without one. `exit` ends the process at once. Lectern therefore ends itself by `quitPlayer` in
+`onExitRequested` in place of the answer `AppExitResponse.exit`. An engine that still shuts down with a live part logs
+one line with the part.
 
 ## The channel
 
@@ -127,6 +147,12 @@ The call and the call back are one native function of a few lines in the package
   for a step of the game and 50 ms for the others. The watcher is an isolate of Lectern on another thread. It sends
   the part Dart's order to stop, which a loop of Dart code obeys at its next turn.
 - No memory is allocated in a step on Lectern's side.
+- A step is call 0 of a part. Other calls have numbers, such as the save and the restore of a state, a change of the
+  options and the start and end of a scene. Each can have its own time limit.
+- An area grows between two calls. A mod can make room in its output during every call but a step, as for a state to
+  save.
+- Each isolate that needs a part makes one, with a state and memory of its own. Two simulations have two parts of a mod.
+  One can leave without the other. A part that is ended ends the whole mod.
 
 ## The interface
 
@@ -205,7 +231,7 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 2. In prismarine: the start of a program, the compile step, the channel with its limits and tests of its speed inside a
    running game.
 3. HDR, the smallest one: the file, the last pass, its settings rows. It proves the whole way from the author's folder
-   to a frame.
+   to a frame. Lectern's own end by `quitPlayer` belongs to this step, with its check.
 4. The game part with Free Combat. It is the largest piece. From here on a new version of the fight is one file.
 5. The look part with Vibrant Visuals.
 6. The Mods page with the states and the warning. It comes before any mod by others can be added.
@@ -221,6 +247,9 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 - Lectern goes on after each of these: a mod that throws, one that throws inside a request, an endless loop, one that
   allocates without end, one that never stops asking, one that ends its program, a file of another Dart version, a
   broken file, a full disk.
+- Lectern's process is gone within 3 s with a mod's part alive in the middle of a scene, after each of a closed window,
+  Cmd+Q or Alt+F4, Quit in the menu and the request of a logout where it can be tried, on macOS, Linux and Windows. A
+  case that Lectern cannot close itself brings back the question of a patch in the Dart VM.
 - No code of a new, a changed or a hand-copied mod runs before the confirmation. A test tries each.
 - The executable has no code of a mod. A test looks for the mods' packages in it.
 
