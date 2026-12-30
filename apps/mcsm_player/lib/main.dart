@@ -61,13 +61,9 @@ final RandomAccessFile? _logFile = () {
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // MCSM_HDR_BUILT_IN=1 takes the HDR mod that is compiled into Lectern, for a
-  // comparison with the one of mods/hdr.
   FrameOutputs.offscreen = _opt(argv, 'capture') != null;
-  final hdr =
-      Platform.environment['MCSM_HDR_BUILT_IN'] != '1' &&
-      await ModPrograms.start('hdr', log: log);
-  registerBuildMods(screens: true, hdr: !hdr);
+  await ModPrograms.start('hdr', log: log);
+  registerBuildMods(screens: true);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
   UiSettingsExtensions.register(FrameRateLimitSetting());
   UiSettingsExtensions.register(FrameDeliverySetting());

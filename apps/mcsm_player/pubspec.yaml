@@ -38,8 +38,6 @@ dependencies:
     path: ../../mods/combat/packages/mcsm_combat_mod_screens
   lectern_mod:
     path: ../../packages/lectern_mod
-  mcsm_hdr_mod:
-    path: ../../mods/hdr/packages/mcsm_hdr_mod
   mcsm_ui_mod:
     path: ../../mods/ui/packages/mcsm_ui_mod
   mcsm_ui_mod_screens:
