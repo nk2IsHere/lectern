@@ -1,6 +1,5 @@
 // The showy acts of friends: one after another and only before the eyes of the
 // player.
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -206,16 +205,17 @@ final class Shows {
   /// The distance from [x], [z] to the nearest of the player and the friends but
   /// for [who].
   double toOurs(double x, double z, Friend? who) {
-    double far(double ax, double az) =>
-        rootOf((ax - x) * (ax - x) + (az - z) * (az - z));
-    var out = far(fight.x, fight.z);
+    var out = _far(fight.x - x, fight.z - z);
     for (var i = 0; i < friends.all.length; i++) {
       final f = friends.all[i];
       if (identical(f, who) || f.agent == null) continue;
-      out = math.min(out, far(f.x, f.z));
+      final far = _far(f.x - x, f.z - z);
+      if (far < out) out = far;
     }
     return out;
   }
+
+  static double _far(double dx, double dz) => rootOf(dx * dx + dz * dz);
 
   // alloc-cold: once per fight
   void end(GameSession s) {

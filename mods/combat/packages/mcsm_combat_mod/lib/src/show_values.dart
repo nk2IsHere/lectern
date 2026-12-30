@@ -1,6 +1,7 @@
 // The values of the showy acts of friends.
 import 'bomb.dart' show BombValues;
 import 'impact.dart' show SoundPick;
+import 'puff.dart' show PuffValues;
 import 'values.dart';
 
 /// The times of an act.
@@ -38,7 +39,8 @@ final class MachineValues {
       hop = v.number('hop', 0.35),
       stays = v.number('stays', 1.2),
       least = v.number('least', 4).toInt(),
-      glow = v.numbers('glow', const [1, 0.12, 0.05]) {
+      glow = v.numbers('glow', const [1, 0.12, 0.05]),
+      smoke = PuffValues(v.part('smoke')) {
     final s = v.part('sounds');
     places = SoundPick.list(s, 'places');
     clicks = SoundPick.list(s, 'clicks');
@@ -79,6 +81,9 @@ final class MachineValues {
 
   /// The colour of its light.
   final List<double> glow;
+
+  /// The smoke of the hot dispensers and of the machine that falls apart.
+  final PuffValues smoke;
 
   late final List<SoundPick> places, clicks, volley, breaks;
 

@@ -99,7 +99,9 @@ final class Crowd {
     for (var i = 0; i < _things; i++) {
       final at = 4 * i, dx = px - _kept[at], dz = pz - _kept[at + 1];
       final r = _kept[at + 2];
-      if (r > 0) out += math.max(0.0, r + 0.4 - rootOf(dx * dx + dz * dz));
+      if (r <= 0) continue;
+      final deep = r + 0.4 - rootOf(dx * dx + dz * dz);
+      if (deep > 0) out += deep;
     }
     return out;
   }

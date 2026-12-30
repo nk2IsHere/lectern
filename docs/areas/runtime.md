@@ -360,13 +360,20 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     (`Openings`). A blow lands about 0.1 s after its `strike`, as the arm needs that time to the body (`Dodge.leftOf`).
   - An enemy can fight somebody else than Jesse (`Target`, `Enemies.turnTo`). `Friends` has the figures who fight
     along, in the steps of `Gait` and with whole clips over them. One with a ring is free as soon as all of the ring
-    are dead, comes to Jesse then, keeps out of the camera's line and has a fifth of the dead at most. With friends in
-    need the rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that takes long
+    are dead, comes to Jesse then, keeps out of the camera's line and has the part `share` of the dead at most. With
+    friends in need the rescue is the goal of a place in place of the dead (`goal: after`, `push`). In a fight that takes long
     those in need beat one of their ring now and then (`helps`), so that it ends for a player who does not come to
     them. The values have the text of its hint (`friends: hint`). A white arrow is over each friend in need, or at the
     edge of the frame on the way to one outside of it, beside the hearts, the hint, the weapon and the subtitles
     (`FightPainter.edgeOf`). A line of any episode plays as the chore `say_<number>.chore`, which has no file
     (`ChoreData.ofLine`). An episode borrows the language file, the recording and the clip of the mouth.
+  - A friend can have a showy act (`Show`): Olivia builds a small arrow machine and shoots three volleys with it
+    (`Machine`), and Axel throws TNT into the thickest part of the crowd (`Charge`). `Shows` starts one at a time, not
+    beside a burning creeper or a leap, only at a place that the player sees, and only with enough time left before the
+    fight can end. The last push of the crowd brings the next ones. A place is one on which each body can stand, with
+    room around it and nobody of ours before it. The things are copies of the game's meshes with a texture of their own
+    (`Fight.things`, `make` in `s1/fight.lua`), and their files and the lines come from other episodes by `borrow.yml`.
+    A blast of a friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the

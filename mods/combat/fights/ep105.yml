@@ -135,8 +135,9 @@
           harm: 0.8
           push: 2.4
           hop: 0.35
-          stays: 1.2
+          stays: 1.6
           least: 4
+          smoke: {prop: fx_smokePuffDeathEmitter.prop, chore: fx_smokePuffDeath_burst.chore}
           sounds:
             places: [{any: ["event:/105/105 SFX/06_env_skylandSpeakeasy/sfx_ironBlock_placement_01", "event:/105/105 SFX/06_env_skylandSpeakeasy/sfx_ironBlock_placement_02"], volume: 1}]
             clicks: [{any: ["event:/105/105 Common/Com SFX/sfx_LeverPull"], volume: 1.2}]

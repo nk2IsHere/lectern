@@ -91,10 +91,19 @@ void main() {
     expect(f.friends.shows.sees(m.x, m.y + 1.5, m.z), isTrue);
     expect(f.friends.shows.toOurs(m.x, m.z, m.friend), greaterThan(2));
     final order = <int>[], seen = <MachinePhase>{}, flew = <Arrow>{};
+    final puffs = things(g, f, 'puff'), smoked = <String>{};
+    expect(puffs, hasLength(2));
+    final smokes = symbolOfLua('Emitter - Enabled');
     var thrown = 0, shots = 0, was = 0;
     for (var i = 0; i < 60 * 14 && m.isOn; i++) {
       frame(g);
       seen.add(m.phase);
+      for (final a in puffs) {
+        if (g.propsOf(a).get(smokes)?.value != true) continue;
+        smoked.add('${m.phase.name} ${a.name}');
+        final at = a.world.$1, dx = at.x - m.x, dz = at.z - m.z;
+        expect(math.sqrt(dx * dx + dz * dz), closeTo(0.5, 0.01));
+      }
       if (m.phase == MachinePhase.builds) {
         final n = parts.where((a) => isShown(g, a)).length;
         if (n != was) order.add(was = n);
@@ -126,6 +135,9 @@ void main() {
     expect(thrown, greaterThan(2));
     expect(f.hearts, greaterThan(5));
     expect(parts.any((a) => isShown(g, a)), isFalse);
+    // One of the dispensers smokes before the end, and both at the end.
+    expect(smoked.map((n) => n.split(' ').first), contains('stays'));
+    expect(smoked.where((n) => n.startsWith('falls')), hasLength(2));
     expect(m.friend.isFree, isTrue);
     expect(errors, isEmpty);
   }, skip: noHorde);
