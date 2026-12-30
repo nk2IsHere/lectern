@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:lectern_mod/host.dart'
-    show ModFolders, Player, PlayerHost, modApi;
+    show ModFolders, ModLog, Player, PlayerHost, modApi;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -94,7 +94,7 @@ abstract final class ModPrograms {
         player,
         orders,
         folders: foldersOf(id, folder),
-        log: (text) => log('mod $id: $text'),
+        log: ModLog(id, log).add,
       ),
       folder: folder,
       window: WindowDisplay.shared,
@@ -134,11 +134,7 @@ abstract final class ModPrograms {
     String id,
     File library,
     void Function(String line) log,
-  ) => Program.start(
-    library,
-    api: modApi,
-    onLog: (text) => log('mod $id: $text'),
-  );
+  ) => Program.start(library, api: modApi, onLog: ModLog(id, log).add);
 
   /// Compiles the program [kernel] of the player's mod [m] and starts it. The
   /// caller has the player's word for this very file ([PlayerPrograms]).
@@ -209,7 +205,7 @@ abstract final class ModPrograms {
         program,
         orders,
         folders: mod.folders,
-        log: (text) => log('mod $id: $text'),
+        log: ModLog(id, log).add,
       ),
       folder: folder,
       window: WindowDisplay.shared,
