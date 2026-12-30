@@ -68,6 +68,7 @@ import '../menu/game_catalog.dart' show CatalogEntry;
 import '../menu/game_menu.dart' show PlayerOptions;
 import '../mods/mod_notice.dart';
 import '../mods/play_mods.dart' show modsScreen;
+import '../mods/player_programs.dart';
 import '../mods/scripts/play_session.dart';
 import '../mods/scripts/player_scripts.dart' show PlayerScripts, ScriptControls;
 import '../mods/scripts/script_screens.dart';

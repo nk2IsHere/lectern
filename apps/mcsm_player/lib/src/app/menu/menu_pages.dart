@@ -9,7 +9,8 @@ import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_paths/mcsm_paths.dart' show TracedExe;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import '../mods/mods_rows.dart' show modOfPage, modPage, playedWith;
+import '../mods/mods_rows.dart' show modName, modOfPage, modPage, playedWith;
+import '../mods/program_warning.dart';
 import '../session/save_preview.dart' show previewFresh;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_declared.dart' show seasonEngine;
@@ -158,6 +159,7 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       carousel: null,
       settings: settingsPage(m),
     ),
+    ['settings', 'program'] => _programQuestion(m, id),
     ['settings', 'mod', ...] => (
       page: UiMenuPage(id: id, onBack: m.back),
       side: false,
@@ -225,6 +227,31 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
     ),
     _ => _main(m),
   };
+}
+
+/// The warning before a mod with a program. Cancel comes first and has the
+/// focus.
+MenuPage _programQuestion(GameMenuState m, String id) {
+  final q = m.mods.question;
+  if (q == null) return _main(m);
+  return _list(
+    UiMenuPage(
+      id: id,
+      path: [
+        m.text('label_mainmenu', 'Main Menu'),
+        m.text('label_settings', 'Settings'),
+        'Mods',
+        modName(q.mod),
+      ],
+      top: ProgramWarning.buttonsTop,
+      items: [
+        UiMenuButton('cancel', 'Cancel', m.back),
+        UiMenuButton('trust', q.yes, () => m.mods.answer(yes: true)),
+      ],
+      onBack: m.back,
+    ),
+    body: ProgramWarning(q.mod, about: q.about),
+  );
 }
 
 MenuPage _list(UiMenuPage p, {Widget? body}) => (

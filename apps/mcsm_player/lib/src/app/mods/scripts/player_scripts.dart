@@ -278,10 +278,7 @@ final class PlayerScripts {
   void sync({bool force = false}) {
     final mods = [
       for (final m in PlayerMods.all().reversed)
-        if (m.on &&
-            m.problem == null &&
-            m.ownFile(PlayerMods.playerFile) != null)
-          m,
+        if (m.runs && m.ownFile(PlayerMods.playerFile) != null) m,
     ];
     final made = [for (final m in mods) '${m.id} ${m.version}'].join('\n');
     if (made == _made && !force) return;

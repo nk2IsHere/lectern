@@ -46,6 +46,7 @@ final class UiSettingCheck extends UiSetting {
     this.onOpen,
     this.switchable = true,
     this.status = '',
+    this.kind = '',
     this.warning,
     super.description,
     super.disabled,
@@ -60,6 +61,9 @@ final class UiSettingCheck extends UiSetting {
   /// shows under the description in the colour of a disabled row's reason.
   final String status;
   final String? warning;
+
+  /// A faint word before the chevron, such as Program.
+  final String kind;
 
   /// The value that Reset to Defaults sets, or null for a row that it
   /// leaves.

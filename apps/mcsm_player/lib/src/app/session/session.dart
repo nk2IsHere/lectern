@@ -37,6 +37,7 @@ import '../developer_options.dart';
 import '../launch/args.dart';
 import '../menu/menu_look.dart' show MenuLook;
 import '../mods/mods_mark.dart';
+import '../mods/player_programs.dart';
 import '../mods/session_mod_errors.dart';
 import 'build_isolate.dart';
 import 'device_check.dart';
@@ -535,7 +536,11 @@ class Session {
     // The game simulation: on its own isolate (real time; its tick overlaps
     // the paint) or in this one (capture, --sim=inline).
     String? crashed;
-    if (a.modsRoot != null) ModsMark.set(a.slice);
+    if (a.modsRoot != null) {
+      // The player's own work takes part with its last change.
+      await PlayerPrograms.shared?.sync();
+      ModsMark.set(a.slice);
+    }
     final SimClient sim = a.sim == 'isolate'
         ? await IsolateSim.spawn(
             a,
@@ -806,7 +811,7 @@ class Session {
     modScreens.value.dispose();
     modScreens.dispose();
     await output?.dispose();
-    if (_args.modsRoot != null) ModsMark.clear();
+    if (_args.modsRoot != null) ModsMark.sessionEnded();
     // The C heap's pages that the session's threads freed, off the UI thread.
     unawaited(Isolate.run(returnFreeMemory));
   }

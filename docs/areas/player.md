@@ -981,8 +981,8 @@ one for each CPU (`ShippedPrograms`). Its name has the hash of `program.dill` an
 compiler, whose file changes when the app is signed. `mcsm mods shipped` checks that the compilers in the release have
 the version that made the libraries. The release scripts end with an error when it fails.
 
-`ModPrograms.start` (`lib/src/app/mods/programs/`) starts the program before the first frame's shaders load. It takes a
-mod only from Lectern's own `mods/` and never from the player's folder. It compiles a program without a library into
+`ModPrograms.start` (`lib/src/app/mods/programs/`) starts a program of Lectern's own `mods/` before the first frame's
+shaders load. It compiles a program without a library into
 `programs/` of the data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine
 start none. The log has the reason in a line `mod hdr: not started`.
 
@@ -990,6 +990,28 @@ start none. The log has the reason in a line `mod hdr: not started`.
 settings. The mod gives its rows, the values of its pages and the values of its last pass as data. Lectern draws them.
 A page is a file of the mod's `screens/` (`ModPage`). `WindowDisplay` is the bridge to the runner's channel.
 `MCSM_HDR_PROBE` logs the values that a page's bright mask has in the window's surface.
+
+The programs in the player's mods folder start by `PlayerPrograms` (`lib/src/app/mods/player_programs.dart`), in the
+background and one after another. No code of one runs before the player confirmed that very file:
+
+- `ModTrust` (`mcsm_paths`) keeps the SHA-256 of each confirmed `program.dill` in `trusted_programs.json` of the data
+  folder. It is outside of the mods folder, so a folder that somebody copies there brings no answer of its own.
+- `PlayerMod.runs` says whether a mod takes part. A mod whose program waits for the player, or was made for another
+  interface or another Dart, is off as a whole, with its scripts and files too.
+- `PlayerPrograms` reads the file once, compares the hash of these bytes and compiles a copy of them, so a file that
+  changes in between does not run. A file that changed ends the running program at the next `sync`: as Settings
+  opens, as a mod is added or switched, at the start of an episode and by Reload Mods.
+- With Developer Options, My Own Work on the mod's page marks its folder. A changed program there is confirmed by
+  itself. A new version through Add a Mod and Remove take the mark away.
+- The mark of a session with mods (`ModsMark`) is set before the first program starts and stays until Lectern ends.
+  After a run that ended early no program starts before the player answered the question in the main menu.
+
+Several mods can have a last pass. The one that started last draws while it is active (`FrameOutputs`), and each
+follows the display. The programs of a mod's `shaders/` load as it starts (`FramePrograms.addMod`).
+
+The header of a recording names each mod of the player with its version, the hash of its files and that of its program,
+and under `programs` those of Lectern's own compiled mods. The name of a snapshot has the player's mods with the hash
+of their files. A replay with another hash logs it, and the README of a report by F7 lists them.
 
 Dart does not end while a part is alive. Lectern therefore ends its process itself when the system asks it to exit
 (`ModsMark`), such as for a closed window or Cmd+Q. On Linux a SIGTERM, as from a logout, takes the way of the closed
@@ -1014,6 +1036,13 @@ title, the author, the seasons, the parts of Lectern that its player script uses
 the story and the saves. For an installed mod it shows both versions. Cancel has the focus. A mod that a check refuses
 shows its reason and nothing is installed. The mod's own texts go through `plainMarkup`, which keeps the characters of
 the game's markup as plain text.
+
+Each row says Program or Script in grey, the mods of Lectern's own code none. A mod with a program asks on a page of
+its own (`ProgramWarning`) in place of the popup, with Cancel in the focus: as it is added, and as its switch goes on
+while it waits. Its words are those of the design. The author's name has a line that nobody checked it. The states of
+such a mod are Confirm, Confirm again after a change of its file, Other version with both numbers, Compiling, Does not
+compile with the compiler's words, and Stopped. Add a Mod refuses one for another version. The panel of every row on the
+page of such a mod has the first sentence of the warning.
 
 In play the same tab shows the mods with their switches greyed and "Change mods from the main menu.". Only the options
 change there, and Copy Error works. The page keeps the value in `mods.json` and sends it to the sim as an event of the
@@ -1621,8 +1650,8 @@ and pads on Windows need a run on the desktop.
   `pointer_scroll_test.dart`, `row_actions_test.dart`, `settings_changes_test.dart` and `credits_roll_test.dart`
   (mcsm_ui), `prompt_art_test.dart` (the mod's screens), `ui_pause_data_test.dart` (the mod), the app's `audio_output_test.dart`, `bindings_test.dart`,
   `credits_data_test.dart`, `game_menu_data_test.dart`, `menu_delete_data_test.dart`, `save_delete_data_test.dart` and
-  `debug/frame_recorder_test.dart`, `mods/` (the Mods page, which writes its pictures into the folder of
-  `MCSM_MODS_SHOTS`) and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
+  `debug/frame_recorder_test.dart`, `mods/` (the Mods page and the programs of mods, which write their frames into the
+  folder of `MCSM_MODS_SHOTS`) and mcsm_audio_out's `player_volume_test.dart` and `menu_music_test.dart`.
 - The D1 reference and the capture sets ([testing](testing.md)). Real-time checks with recorded frames run one player at
   a time on the Mac.
 - An unattended real run of the main menu: `--background=on --menu-press=…` with `--window`, `--shot-scale=display` and
