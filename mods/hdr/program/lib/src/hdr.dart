@@ -5,6 +5,7 @@ import 'package:lectern_mod/lectern_mod.dart';
 
 import 'hdr_options.dart';
 import 'hdr_rows.dart';
+import 'hdr_setup.dart';
 
 /// The HDR output that follows from the display and the player's options.
 final class Hdr extends Player with HdrOptions {
@@ -49,6 +50,21 @@ final class Hdr extends Player with HdrOptions {
   @override
   List<SettingRow> settings(String tab) =>
       tab == 'display' && display.canShowHdr ? hdrRows(this) : const [];
+
+  HdrSetup? _setup;
+
+  @override
+  void openSetup() {
+    _setup = HdrSetup(this);
+    openPage('setup');
+  }
+
+  @override
+  Map<String, Map<String, Object>> page(String name) =>
+      _setup?.values ?? const {};
+
+  @override
+  void pageInput(String name, PageInput input) => _setup?.take(input);
 
   @override
   LastPass? get lastPass => active

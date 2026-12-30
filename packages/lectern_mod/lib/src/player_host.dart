@@ -19,6 +19,9 @@ abstract interface class PlayerOrders {
   /// Opens the page [name] of the mod.
   void openPage(String name);
 
+  /// Closes the page of the mod.
+  void closePage();
+
   /// The mod gives another [PlayerHost.lastPass] than before.
   void lastPassChanged();
 }
@@ -98,6 +101,21 @@ final class PlayerHost {
     ];
   }
 
+  /// The values of the page [name], by item and by key.
+  Map<String, Map<String, Object>> page(String name) {
+    writeJson(_part.input, name);
+    if (_part.call(pageCall) != ProgramCall.done) return _gone(const {});
+    return {
+      for (final MapEntry(:key, :value)
+          in (readJson(_part.output)! as Map<String, Object?>).entries)
+        key: (value! as Map).cast(),
+    };
+  }
+
+  /// Gives the mod an input of its page [name].
+  void pageInput(String name, PageInput input) =>
+      _give(pageInputCall, [name, input.item, input.action, input.value]);
+
   /// Runs the last pass for a frame. Returns the size of its values in bytes,
   /// which are then in [frameValues], or 0 to show the frame as it is.
   int drawFrame(
@@ -143,6 +161,8 @@ final class PlayerHost {
           _orders.showRange(DisplayRange.fromJson(range.cast()));
         case ['open', final String name]:
           _orders.openPage(name);
+        case ['close']:
+          _orders.closePage();
       }
     }
   }

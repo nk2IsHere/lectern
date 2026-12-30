@@ -4,8 +4,7 @@
 // surfaces. On macOS the range is relative to the system's SDR white. On
 // Windows and Linux it is in nits with a paper white of its own (the HDR
 // output's design in docs/superpowers/specs).
-import 'dart:io' show File, Platform;
-import 'dart:ui' as ui;
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,8 +12,6 @@ import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import 'exr.dart';
-import 'hdr_curve.dart';
 import 'hdr_renderer.dart';
 
 /// The HDR setting in the player's render options, `1` for on. Off by
@@ -125,6 +122,7 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
 
   /// The peak over paper white that the output pass maps the highlights to.
   /// 0 leaves out the curve.
+  @override
   double get peak {
     if (capturePeak case final p?) return p;
     if (relative) {
@@ -160,26 +158,6 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
   @override
   FrameOutputRenderer open({required bool displayValues}) =>
       HdrRenderer(this, displayValues: displayValues);
-
-  @override
-  Future<void> captured(ui.Image picture, String path) async {
-    final data = await picture.toByteData(
-      format: ui.ImageByteFormat.rawUnmodified,
-    );
-    if (data == null) return;
-    final rgba = readExtended(data, picture.width * picture.height);
-    // The copy holds extended sRGB. The file holds linear light.
-    for (var i = 0; i < rgba.length; i++) {
-      if (i % 4 != 3) rgba[i] = srgbDecode(rgba[i]);
-    }
-    final exr = path.replaceFirst(RegExp(r'\.png$'), '.exr');
-    File(exr).writeAsBytesSync(halfExr(rgba, picture.width, picture.height));
-    final range = rangeAbove(rgba);
-    debugPrint(
-      'hdr: $exr at peak $peak, ${(range.share * 100).toStringAsFixed(2)} % '
-      'of pixels above paper white, largest ${range.largest.toStringAsFixed(3)}',
-    );
-  }
 
   /// Returns, at each of [points] in the view's logical pixels, each window
   /// surface's width, bytes a pixel and RGBA there, for checks of what

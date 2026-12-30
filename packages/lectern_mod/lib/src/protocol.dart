@@ -15,6 +15,8 @@ const displayCall = 2;
 const rowsCall = 3;
 const rowSetCall = 4;
 const rendererClosedCall = 5;
+const pageCall = 6;
+const pageInputCall = 7;
 
 // The input of a step, as 64-bit floats.
 const frameRenderer = 0;

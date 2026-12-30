@@ -343,7 +343,7 @@ class _PaperWhiteExample extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 UiText('Paper White', style: UiStyles.rowLabel, width: 500),
-                const SizedBox(height: 24),
+                SizedBox(height: 24 * px),
                 // The swatches keep inside the panel at any window size.
                 FittedBox(
                   fit: BoxFit.scaleDown,

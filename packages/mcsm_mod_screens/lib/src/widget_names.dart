@@ -151,6 +151,16 @@ const lecternWidgets = <String, Set<String>>{
   },
   'Zoomed': {'from', 'to', 'child'},
   'Line': {'x1', 'y1', 'x2', 'y2', 'width', 'color'},
+  'SettingSlider': {
+    'value',
+    'step',
+    'width',
+    'autofocus',
+    'onChange',
+    'onPress',
+  },
+  'StoneButton': {'label', 'width', 'autofocus', 'onPress'},
+  'BrightMask': {'name', 'left', 'top', 'right', 'bottom', 'mask', 'field'},
 };
 
 /// The arguments of an event. An item is the first argument of the mod's

@@ -23,6 +23,21 @@ final class Options {
   void set(String name, String? value) => _orders.add(['set', name, value]);
 }
 
+/// An input of the player on a page of the mod.
+final class PageInput {
+  const PageInput(this.item, this.action, [this.value]);
+
+  /// The action of Escape and of a pad's back button.
+  static const back = 'back';
+
+  /// The item and the name of the widget's event.
+  final String item, action;
+
+  /// The value of the event, such as a slider's, a number, a text or a bool,
+  /// or null.
+  final Object? value;
+}
+
 /// The part of a mod that works beside the game: its rows in the settings, its
 /// use of the display and the last pass of each frame.
 ///
@@ -67,8 +82,20 @@ abstract class Player extends ProgramPart {
   /// Asks the window to show [range].
   void showRange(DisplayRange range) => _orders.add(['range', range.toJson()]);
 
-  /// Opens the mod's page [name].
+  /// Opens the mod's page [name], whose widgets are in the mod's file
+  /// `screens/<name>.rfwtxt`.
   void openPage(String name) => _orders.add(['open', name]);
+
+  /// Closes the page that the player sees.
+  void closePage() => _orders.add(['close']);
+
+  /// The values of the page [name], by item and by key. The widgets read them
+  /// as `data.<item>.<key>`. A value is a number, a text or a bool. Lectern
+  /// asks when the page opens and after each of its inputs.
+  Map<String, Map<String, Object>> page(String name) => const {};
+
+  /// Takes an input of the page [name].
+  void pageInput(String name, PageInput input) {}
 
   @override
   void step() {
@@ -111,6 +138,13 @@ abstract class Player extends ProgramPart {
         final row = _rows[id];
         if (row == null) throw StateError('No row $id was shown.');
         row.set(value.toDouble());
+      case pageCall:
+        writeJson(output, page(readJson(input)! as String));
+        return 0;
+      case pageInputCall:
+        final [name as String, item as String, action as String, value] =
+            readJson(input)! as List;
+        pageInput(name, PageInput(item, action, value));
       case rendererClosedCall:
         rendererClosed(readJson(input)! as int);
       default:

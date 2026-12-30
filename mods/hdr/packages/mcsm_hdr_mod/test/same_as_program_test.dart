@@ -53,6 +53,8 @@ class _Asked implements UiOptions, PlayerOrders {
   @override
   void back() {}
   @override
+  void closePage() {}
+  @override
   void lastPassChanged() {}
 }
 

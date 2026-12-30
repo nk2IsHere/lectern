@@ -1353,6 +1353,9 @@ or episode replaces the mod's own (`PlayerMod.file`).
 | `Picture` | `name` (of `pictures/<name>.png` of the mod, else of the season's UI textures), `width`, `height`, `fit`, `color`, `opacity`, `nearest` |
 | `PanZoom` | `width` and `height` of the content, `x` and `y` of its point in the middle, `scale`, `minScale`, `maxScale`, `children` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+| `SettingSlider` | `value` from 0 to 1, `step`, `width`, `autofocus`, `onChange` (its event carries `value`), `onPress` (Enter). It is the slider of the settings without a row |
+| `StoneButton` | `label`, `width`, `autofocus`, `onPress`. It is the button of Lectern's own pages |
+| `BrightMask` | `name` (of the season's UI textures), `left`, `top`, `right`, `bottom` (shares of its size), `mask` and `field` (values in extended sRGB, 1 for white) |
 
 - **Data.** `data.<item>.<key>` is a value of the screen's item. The items `nodes#1`, `nodes#2` and so on are the list
   `data.nodes` in the order of their numbers, for a loop such as `...for n in data.nodes:`. Each entry has its item's

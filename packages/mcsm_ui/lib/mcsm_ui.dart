@@ -18,6 +18,8 @@ export 'src/menu/list_menu.dart';
 export 'src/menu/loading_screen.dart';
 export 'src/menu/side_menu.dart';
 export 'src/menu/strip_arrow.dart';
+export 'src/mods/mod_bright_mask.dart' show ModBrightMask;
+export 'src/mods/mod_page.dart';
 export 'src/mods/mod_pointer.dart' show ModPointer;
 export 'src/mods/mod_scope.dart' show ModScreenErrors;
 export 'src/mods/mod_screen_view.dart';

@@ -23,6 +23,9 @@ const particlesDefault = 400;
 
 /// The mod's options and the values that follow from them and the display.
 mixin HdrOptions on Player {
+  /// Opens the setup page at its first step.
+  void openSetup();
+
   /// The HDR option.
   bool get on => options[hdrOption] == '1';
 

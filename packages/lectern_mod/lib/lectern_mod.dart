@@ -4,6 +4,6 @@ library;
 
 export 'src/display.dart' show Display, DisplayRange;
 export 'src/last_pass.dart' show Frame, LastPass;
-export 'src/player.dart' show Options, Player;
+export 'src/player.dart' show Options, PageInput, Player;
 export 'src/rows.dart' show ButtonRow, ChoiceRow, SettingRow, SliderRow;
 export 'src/run_mod.dart' show runMod;

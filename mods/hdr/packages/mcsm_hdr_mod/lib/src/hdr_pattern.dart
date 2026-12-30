@@ -8,7 +8,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 
-import 'exr.dart' show halfBits;
+import 'hdr_curve.dart' show halfBits;
 
 /// A logo's mask, one value from 0 to 1 a pixel, rows from the top.
 class PatternMask {
@@ -80,7 +80,7 @@ class PatternMask {
         ..setUint16(i * 8 + 4, h, Endian.host)
         ..setUint16(i * 8 + 6, one, Endian.host);
     }
-    return _halfImage(bytes, width, height);
+    return halfImage(bytes, width, height);
   }
 }
 
@@ -92,8 +92,12 @@ ui.Image solidPicture(double v) {
     ..setUint16(2, h, Endian.host)
     ..setUint16(4, h, Endian.host)
     ..setUint16(6, halfBits(1), Endian.host);
-  return _halfImage(bytes, 1, 1);
+  return halfImage(bytes, 1, 1);
 }
+
+/// Makes the image of [bytes], half floats of [width] x [height] pixels. A test
+/// without a GPU sets another way.
+ui.Image Function(ByteData bytes, int width, int height) halfImage = _halfImage;
 
 ui.Image _halfImage(ByteData bytes, int width, int height) {
   final texture = gpu.gpuContext.createTexture(

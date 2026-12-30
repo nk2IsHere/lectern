@@ -9,7 +9,6 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'src/hdr_display.dart';
 import 'src/hdr_settings.dart';
 
-export 'src/exr.dart';
 export 'src/hdr_curve.dart';
 export 'src/hdr_display.dart';
 export 'src/hdr_pattern.dart' show patternRect;

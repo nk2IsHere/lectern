@@ -7,6 +7,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart' show mcsmPath;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiMotion, UiSettingsExtensions;
 
+import 'capture_range.dart';
 import 'capture_ui.dart';
 import 'debug/fast_forward.dart';
 import 'launch/args.dart';
@@ -99,7 +100,11 @@ Future<void> runCapture(
       s.view.showFrame(s.renderer!.doneFrame);
       final path = '${out.path}/frame_${t.toStringAsFixed(2)}.png';
       if (shot != null && FrameOutputs.active) {
-        await FrameOutputs.output!.captured(shot, path);
+        await writeCapturedRange(
+          shot,
+          path,
+          peak: FrameOutputs.output!.peak,
+        );
       }
       final image = await frames.compose(shot, screen());
       final png = await image.toByteData(format: ui.ImageByteFormat.png);

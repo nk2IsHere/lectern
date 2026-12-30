@@ -2,9 +2,6 @@ import 'package:lectern_mod/lectern_mod.dart';
 
 import 'hdr_options.dart';
 
-/// The mod's setup page.
-const setupPage = 'setup';
-
 const _peakLeast = 400.0, _peakMost = 10000.0;
 
 /// The rows of [m] in the Display tab. With HDR off there is only its switch.
@@ -90,7 +87,7 @@ List<SettingRow> hdrRows(HdrOptions m) {
         'hdrSetup',
         'HDR Setup',
         action: 'Set Up',
-        onPressed: () => m.openPage(setupPage),
+        onPressed: () => m.openSetup(),
         description:
             'Opens a screen that helps you set Peak Brightness, Paper '
             'White and Black Level in three steps.',

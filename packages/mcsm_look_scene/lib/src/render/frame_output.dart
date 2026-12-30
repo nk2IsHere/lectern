@@ -3,8 +3,6 @@
 // presentation copy with a program of its own in place of the copy of the
 // back buffer. Without a registered output the renderer copies the back
 // buffer as it is.
-import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
 import 'package:prismarine_render/prismarine_render.dart' show PresentProgram;
 
@@ -23,9 +21,9 @@ abstract class FrameOutput implements Listenable {
   /// buffer holds display values, as S1's does, rather than linear light.
   FrameOutputRenderer open({required bool displayValues});
 
-  /// Writes what the output keeps of a captured frame beside the PNG file
-  /// [path], from the frame's presentation copy [picture].
-  Future<void> captured(ui.Image picture, String path) async {}
+  /// The brightest value over white that the output draws, for the log of a
+  /// captured frame.
+  double get peak;
 }
 
 /// A [FrameOutput]'s state in one renderer.
