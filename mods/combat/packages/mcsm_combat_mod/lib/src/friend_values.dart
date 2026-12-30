@@ -161,6 +161,10 @@ final class FriendsValues {
       down = v.number('down', 5),
       every = v.number('every', 1.6),
       harm = v.number('harm', 1) {
+    final h = v.part('helps');
+    helpsFrom = h.number('from', 0);
+    helpsEvery = h.number('every', 7);
+    h.check();
     final w = v.part('ways');
     final ways = {for (final k in w.keys) k: FriendWay(w.part(k), steps)};
     all = [for (final f in v.list('all')) FriendValues(f, ways)];
@@ -195,5 +199,9 @@ final class FriendsValues {
   /// The least seconds between two blows at one of them, and the factor of the harm
   /// to the player in a fight with them.
   final double every, harm;
+
+  /// The seconds of the fight after which one in need beats one of its ring now
+  /// and then, 0 for never, and the least seconds from one to the next.
+  late final double helpsFrom, helpsEvery;
   late final List<FriendValues> all;
 }

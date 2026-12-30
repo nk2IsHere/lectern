@@ -191,6 +191,33 @@ void main() {
     expect(errors, isEmpty);
   }, skip: noHorde);
 
+  test('those in need help themselves when the fight takes long', () {
+    final g = inHorde(), f = fightOf(g)!, all = f.friends.all;
+    final from = f.values.friends.helpsFrom;
+    final health = symbolOfLua('Health - Current');
+    int held() => [for (final p in all) p.ring.length].reduce((a, b) => a + b);
+    // Nobody strikes the ring, and Jesse is safe.
+    void rests(double seconds) {
+      for (var i = 0; i < seconds * 60; i++) {
+        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        g.tick(1 / 60);
+      }
+    }
+
+    rests(2);
+    final had = held();
+    expect(had, 13);
+    rests(from - 3);
+    expect(held(), had);
+    // One after another falls, not all of them at once.
+    rests(8);
+    expect(held(), inInclusiveRange(had - 7, had - 3));
+    expect(f.stage.inNeed, 3);
+    rests(25);
+    expect((held(), f.stage.inNeed), (0, 0));
+    expect(errors, isEmpty);
+  }, skip: noHorde);
+
   test('one who fell gets up again, and its enemies turn to the player', () {
     final g = inHorde(), f = fightOf(g)!, p = f.friends.all.first;
     waits(g, 1);

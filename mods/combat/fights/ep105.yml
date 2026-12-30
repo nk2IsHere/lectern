@@ -71,6 +71,8 @@
     hint: Free your friends!
     # The fight with them has about the half of the length, and a blow at Jesse does more.
     harm: 1.6
+    # The horde ends also for a player who only goes out of the way or fights the crowd.
+    helps: {from: 40, every: 5}
     all:
       - agent: Petra
         way: sword
