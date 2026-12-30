@@ -1,6 +1,5 @@
 // A thing on the head of an enemy, by which one knows it in the crowd. It has
 // its own size, as an enemy smaller than its model has a head as small.
-import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_math/libm.dart' as libm;
@@ -72,16 +71,14 @@ final class Hat {
     // its nod.
     final x = j[12] * k, y = j[13] * k + values.up, z = j[14] * k;
     final half = libm.atan2(at[4], at[6]);
-    final sine = math.sin(half); // alloc: no box in the compiled code
-    final cosine = math.cos(half); // alloc: no box in the compiled code
     a.placeWorld(
       at[0] + x * cs + z * sn,
       at[1] + y,
       at[2] - x * sn + z * cs,
       0,
-      sine,
+      libm.sin(half),
       0,
-      cosine,
+      libm.cos(half),
     );
   }
 

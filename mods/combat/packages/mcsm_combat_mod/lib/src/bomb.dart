@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'blast.dart';
@@ -135,8 +136,7 @@ final class Fuse {
   double get size {
     if (!burns) return 1;
     final t = since / values.time, late = _late;
-    // alloc: no box in the compiled code
-    final beat = 0.5 + 0.5 * math.sin(t * t * 26);
+    final beat = 0.5 + 0.5 * libm.sin(t * t * 26);
     return 1 + values.swells * (0.25 * t * beat * (1 - late) + late);
   }
 
