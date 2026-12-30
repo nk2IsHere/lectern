@@ -108,7 +108,8 @@ program: {api: 1, dart: 3.13.5}
    step. The isolate of a part has no event loop. Lectern calls it and nothing else runs in it.
 
 Our own mods are files of a release with a library that the release job has compiled. Nobody waits for them. A newer
-folder of the same mod in the player's mods folder takes their place.
+version can take their place ([updates of our mods](2026-12-30-updates-of-mods.md)). A folder with the name of one of
+them in the player's mods folder counts for nothing.
 
 ### The engine's patch
 
@@ -257,8 +258,9 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 4. The game part with Free Combat. It is the largest piece. From here on a new version of the fight is one file.
 5. The look part with Vibrant Visuals ([plan](2026-12-30-vibrant-as-a-program.md)).
 6. The Mods page with the states and the warning. It comes before any mod by others can be added.
-7. The screens part with `mods/ui`.
-8. The guide for authors, a small example mod and signed updates of our mods.
+7. The screens part with `mods/ui`. The [plan](2026-12-30-interface-as-a-program.md) recommends to leave it in Lectern
+   and to give programs a drawing of their own, which needs the owner's yes.
+8. The guide for authors, a small example mod and [signed updates of our mods](2026-12-30-updates-of-mods.md).
 
 ## Checks
 

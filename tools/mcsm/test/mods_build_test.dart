@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/commands/mods_build_command.dart';
+import 'package:mcsm_tool/src/mods/program_notices.dart';
 import 'package:prismarine_programs/compile.dart';
 import 'package:test/test.dart';
 
@@ -67,6 +68,12 @@ void main() {
       final mod = '${mcsmRepo()}/mods/hdr';
       final kernel = await buildModProgram(mod, work.path, tools, dartSdk: sdk);
       expect(await buildModShaders(mod, work.path, tools), 1);
+      final notices = File(
+        '${work.path}/$programNoticesFile',
+      ).readAsStringSync();
+      expect(notices, contains('The Lectern authors'));
+      expect(notices, contains('The prismarine authors'));
+      expect(notices, contains('the Dart project authors'));
       for (final backend in ['metal', 'vulkan']) {
         final bundle = File(
           '${work.path}/shaders/bundle/$backend/hdr.0.shaderbundle.gz',
