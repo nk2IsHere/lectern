@@ -20,7 +20,23 @@ extension _MenuPresses on GameMenuState {
     return primaryFocus?.context;
   }
 
-  /// Presses [GameMenu.presses] on the pages they open, each after a shot.
+  /// Presses [GameMenu.presses] on the pages they open, each after a shot, a
+  /// second apart once the seasons' texts are read. An entry is the id of a
+  /// button or one of these:
+  /// - `wait` presses nothing, `wait:<ms>` waits that long more.
+  /// - `enter` presses the focused control as Enter does. `delete` and `delete2`
+  ///   run the focused row's first and second actions as Delete and Shift with
+  ///   Delete do.
+  /// - `back` goes back a page. `up` and `down` move the focus as the arrow keys
+  ///   do, `left` and `right` change the focused value. `page`, `home` and `end`
+  ///   scroll a credits roll.
+  /// - On the episode select a card's id selects that card, `action` presses its
+  ///   button and `more` opens its More Options. On the settings a tab's id
+  ///   shows that tab and a row's id presses that row.
+  /// - `move:<x>:<y>`, `click`, `wheel:<dy>` and `pan:<dx>:<dy>` work a mouse and
+  ///   a trackpad (menu_pointer_presses.dart).
+  /// - `unclean` asks about the mods after a run that ended by itself, which a
+  ///   run with presses does not do on its own.
   Future<void> _press() async {
     final presses = widget.presses;
     final env = Platform.environment;
@@ -82,6 +98,10 @@ extension _MenuPresses on GameMenuState {
         if (ctx != null && ctx.mounted) {
           Actions.maybeInvoke(ctx, const ActivateIntent());
         }
+        continue;
+      }
+      if (presses[i] == 'unclean') {
+        mods.askAfterUncleanEnd();
         continue;
       }
       if (presses[i] == 'back') {

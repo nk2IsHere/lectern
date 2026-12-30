@@ -33,8 +33,8 @@ abstract interface class ModsMenu {
   void back();
   void openMod(PlayerMod m);
 
-  /// Opens the page with [MenuMods.question].
-  void openProgram();
+  /// Opens the page with [MenuMods.question], which is about [m].
+  void openProgram(PlayerMod m);
 
   /// Whether Developer Options is on.
   bool get developer;
@@ -240,7 +240,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
 
   void _open(ProgramQuestion q) {
     question = q;
-    _menu.openProgram();
+    _menu.openProgram(q.mod);
   }
 
   /// The player's answer to [question].

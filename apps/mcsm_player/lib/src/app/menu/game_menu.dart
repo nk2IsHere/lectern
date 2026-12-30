@@ -208,17 +208,7 @@ class GameMenu extends StatefulWidget {
   /// kit's look's season without saves.
   final ValueChanged<int>? onBackdropSeason;
 
-  /// The ids of the buttons to press in turn, a second apart once the
-  /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `wait:<ms>` waits that long more, `enter` presses the
-  /// focused control as Enter does, `delete` and `delete2` run the focused
-  /// row's first and second actions as Delete and Shift with Delete do,
-  /// `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `page`, `home` and `end` scroll a credits roll, `left` and
-  /// `right` change the focused value as they do. On the
-  /// episode select a card's id selects that card, `action` presses its
-  /// button and `more` opens its More Options. On the settings a tab's id
-  /// shows that tab and a row's id presses that row. `move:<x>:<y>`,
-  /// `click`, `wheel:<dy>` and `pan:<dx>:<dy>` work a mouse and a trackpad
-  /// (menu_pointer_presses.dart).
+  /// The buttons to press in turn (`--menu-press`, menu_presses.dart).
   final List<String> presses;
 
   /// Saves the picture of the menu as the [n]th shot, before each press and
@@ -642,7 +632,10 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
   }
 
   @override
-  void openProgram() => open(programPageId);
+  void openProgram(PlayerMod m) {
+    focusOf['settings'] = modRowId(m.id);
+    open(programPageId);
+  }
 
   @override
   bool get developer => developerOptionsOn(options.renderPrefs);
@@ -754,8 +747,6 @@ class GameMenuState extends State<GameMenu> implements SettingsHost, ModsMenu {
 
   List<GraphicsOption> get graphics => graphicsOptions;
 
-  /// The hint of a pad's top button on an episode select whose cards have
-  /// More Options.
   /// The selected card of [c] has an action. A page without cards has its
   /// Select.
   bool _cardStarts(UiCarouselPage? c) {
