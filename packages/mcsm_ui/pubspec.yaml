@@ -6,6 +6,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  lectern_mod:
+    path: ../lectern_mod
   mcsm_look:
     path: ../mcsm_look
   mcsm_mod_screens:
@@ -16,7 +18,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   # The screens of a player's mods. mcsm_mod_screens holds a copy of its text
   # format.
   rfw: 2.0.0
@@ -28,5 +30,5 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: e94ef1b4aa27720a4d86cdc461891f9449407309
   flutter_lints: ^6.0.0

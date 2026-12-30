@@ -87,6 +87,14 @@ abstract final class UiScreens {
   /// for.
   static final reads = <ReadCount>[];
 
+  /// Counts the screens that came and went while the game runs.
+  static int version = 0;
+
+  /// Takes the screen [name] away, as the mod that draws it ended.
+  static void unregister(String name) {
+    if (builders.remove(name) != null) version++;
+  }
+
   /// Adds [screens] in their order, the [textures] they draw and the
   /// [reads] of their own assets. A screen of a name that is registered
   /// already keeps its builder and place.
@@ -98,6 +106,7 @@ abstract final class UiScreens {
     for (final MapEntry(:key, :value) in screens.entries) {
       builders.putIfAbsent(key, () => value);
     }
+    version++;
     for (final t in textures) {
       if (!UiScreens.textures.contains(t)) UiScreens.textures.add(t);
     }
@@ -121,9 +130,14 @@ class UiLayer extends StatefulWidget {
     this.linearBlend = false,
     this.clock = noGameClock,
     this.standIns,
+    this.owner = '',
   });
 
   final UiReplica ui;
+
+  /// The extension whose model [ui] is. A mod registers its screens with its id
+  /// and a dot before their names, and its own model has the names alone.
+  final String owner;
 
   /// The screens that others stand in for, which the layer leaves out.
   final UiStandIns? standIns;
@@ -146,7 +160,7 @@ class UiLayer extends StatefulWidget {
 
 class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
-  int _seen = -1, _seenStandIns = 0;
+  int _seen = -1, _seenStandIns = 0, _seenScreens = 0;
 
   @override
   void initState() {
@@ -155,7 +169,8 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     // rebuilds the layer and the others cost a compare.
     _ticker = createTicker((_) {
       if (widget.ui.version != _seen ||
-          (widget.standIns?.version ?? 0) != _seenStandIns) {
+          (widget.standIns?.version ?? 0) != _seenStandIns ||
+          UiScreens.version != _seenScreens) {
         setState(() {});
       }
     })..start();
@@ -177,7 +192,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     var last = double.negativeInfinity;
     var i = 0;
     for (final name in UiScreens.builders.keys) {
-      final s = widget.ui.screens[name];
+      final s = widget.ui.screens[name] ?? _own(name);
       i++;
       if (s == null || !s.open) continue;
       if (widget.standIns?.has(name) ?? false) continue;
@@ -191,6 +206,19 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     }
     out.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2 - b.$2);
     return [for (final (_, _, name, s) in out) (name, s)];
+  }
+
+  /// The screen of the owner's model that has a mod's screen [name] without the
+  /// owner's id.
+  UiScreen? _own(String name) {
+    final from = widget.owner.length;
+    return from > 0 &&
+            name.length > from &&
+            name.codeUnitAt(from) == 0x2e &&
+            name.startsWith(widget.owner)
+        // alloc: a screen of a mod that is a program
+        ? widget.ui.screens[name.substring(from + 1)]
+        : null;
   }
 
   /// The widget of each screen as last built, with the screen object and
@@ -244,6 +272,10 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     _seen = widget.ui.version;
     _seenStandIns = widget.standIns?.version ?? 0;
+    if (_seenScreens != UiScreens.version) {
+      _seenScreens = UiScreens.version;
+      _built.clear();
+    }
     // A layer of its own. The 3D view repaints every frame and the screens
     // only when the model or the kit change.
     return RepaintBoundary(

@@ -71,7 +71,7 @@ class ToolFieldView extends StatelessWidget {
     final ToolClock f => ToolClockRow(f),
     final ToolPad f => ToolPadView(f),
     final ToolText f => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         f.text,
         style: f.warns ? toolDim.copyWith(color: toolWarning) : toolDim,

@@ -1014,7 +1014,16 @@ background and one after another. No code of one runs before the player confirme
   the question in an unattended run.
 - `RunningProgram.onEnd` reports the end of a running program with its reason. The log gets a line and the settings lose
   the mod's rows at once. `ModLog` writes at most 20 texts of a mod in each second and counts the rest.
+  The lines that a part prints have the same limit (`ModPart`), those of a mod's own isolates none.
 - The rows of a mod can be in Controls, Audio, Display, Graphics and Gameplay (`UiSettingsExtensions.rowsOf`).
+- A mod with the part `Player` can draw screens over the game (`Player.drawScreen`). The host registers each with
+  `UiScreens` as `<mod>.<screen>`, and in the model of the mod's own part `Game` it has the name alone (`UiLayer.owner`).
+  `DrawnScreen` of `mcsm_ui` sends the changed values and takes the drawing back, a list of 64-bit floats (`DrawOp`) that
+  it copies. `DrawingBrush` paints its shapes and pictures and keeps its paints, ways and shapes. Texts, buttons and
+  notes are the widgets of our own screens, built again only when one of them changes. A text and a shape go over once,
+  by a number. After 2,000 texts, a throw or another look both sides forget them.
+- The screen of a fight is such a drawing (`FightPlayer` of `mcsm_combat_mod_screens`, without Flutter). It runs inside
+  Lectern until Free Combat is a program.
 
 [docs/modding.md](../modding.md) is the guide for authors. `mods/examples/colour_strength` is its example, a slider and
 a last pass. It is under the MIT licence as `packages/lectern_mod` is, and `licence_test.dart` there keeps every package
