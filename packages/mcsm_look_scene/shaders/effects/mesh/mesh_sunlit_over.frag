@@ -28,6 +28,7 @@ uniform texture2DArray sun_near;
 uniform texture2D sun_far;
 
 #include "bodies/four_lights.glsl"
+#include "bodies/light_map.glsl"
 #include "bodies/sunlit.glsl"
 // A stage that declares a block and does not read it crashes on NVIDIA.
 #if KIND != 2
@@ -64,7 +65,7 @@ vec4 aroundHere(vec3 side, vec3 lit) {
     float open = clamp(dot(lit, LUMINANCE) / max(sunlit.shade.x, 0.001), 0.0, 1.0);
     return vec4(mix(lit, sky, 0.5 + 0.5 * open), open);
   }
-  vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+  vec4 lm = lightMapTexel();
   vec3 light = lm.rgb * materialRow(M_LM).x * lm.a, baked = toLight(light * light);
   float open = clamp(dot(baked, LUMINANCE) / max(sunlit.shade.x, 0.001), 0.0, 1.0);
   return vec4(mix(baked, sky, open), open);
@@ -101,7 +102,7 @@ void writeOver(vec3 own, vec3 behind, vec3 passes, vec2 at, float depth, float l
 // from the lights for its object.
 vec3 shippedLight(vec3 own) {
   if (materialRow(M_MODE).x < 0.5) return own;
-  vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+  vec4 lm = lightMapTexel();
   vec3 map = lm.rgb * materialRow(M_LM).x * lm.a;
   return own + map * map;
 }

@@ -1,8 +1,13 @@
 // Shows and hides agents, and takes them out of the frame for a while.
+import 'dart:typed_data';
+
 import 'package:mcsm_game/mcsm_game.dart';
+
+import 'gait.dart' show rootOf;
 
 final _visible = symbolOfLua('Runtime: Visible');
 final _groups = symbolOfLua('Render Lighting Groups');
+final _baked = symbolOfLua('Render Light Map Color');
 
 final _meshes = symbolOfLua('D3D Mesh List'), _mesh = symbolOfLua('D3D Mesh');
 
@@ -59,4 +64,26 @@ void lightAs(GameSession s, GameAgent like, GameAgent a) {
   s.runtime
       .agentTransientSet(a.name, entry: a.data)
       .setLocal(_groups, v.type, v.value);
+}
+
+// alloc-cold: once per block and piece
+/// Lets the thing [a] that a script made count as a part of a scene with baked
+/// light. It draws as a mesh with a light map that has the light [light] everywhere,
+/// red, green and blue. It leaves the light groups of the figures for the one of the
+/// scene. Without a light it is a loose thing again.
+void belongs(GameSession s, GameAgent a, Float64List? light) {
+  final had = s.propsOf(a).get(_groups);
+  final own = s.runtime.agentTransientSet(a.name, entry: a.data);
+  if (light == null) {
+    own.remove(_baked);
+    return;
+  }
+  if (had != null) {
+    own.setLocal(_groups, had.type, const {r'$map': <Object?>[]});
+  }
+  // The game draws the square of a texel.
+  own.setLocal(_baked, 'Color', [
+    for (var i = 0; i < 3; i++) rootOf(light[i]),
+    1.0,
+  ]);
 }

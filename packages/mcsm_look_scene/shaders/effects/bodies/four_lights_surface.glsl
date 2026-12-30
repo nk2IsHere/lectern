@@ -8,6 +8,8 @@
 // SURFACE_OCCLUSION moves a receiver toward the shadow colour by the
 // occlusion buffer (TtShadowOcc).
 
+#include "bodies/light_map.glsl"
+
 // BUMP_TEXTURE's normal (vs 294 / ps 295), Telltale frame: the vertex
 // shader normalises (world tangent, w) as a 4-vector (unit tangent, |w| = 1:
 // T/√2, and the bitangent (N × T)·w gets 1/2), then
@@ -60,7 +62,7 @@ void Surface(inout MaterialInputs material) {
   vec3 alb = d.rgb * materialRow(M_DIFFUSE_COLOR).rgb;
   vec3 col;
   if (materialRow(M_MODE).x > 0.5) {
-    vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+    vec4 lm = lightMapTexel();
     vec3 l = lm.rgb * materialRow(M_LM).x * lm.a;
     // With a normal map the lightmap is × sat(dot(0.57735, normalize(the
     // tangent-space normal))) (ps 1175).

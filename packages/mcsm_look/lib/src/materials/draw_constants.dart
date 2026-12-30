@@ -12,6 +12,19 @@ import 'surface_maps.dart';
 /// "Texture instance draw keys").
 const ttEmissiveIntensity = 2.0;
 
+/// Whether [tt] draws as a set with a light map under [look]'s keys: one with a map
+/// of its own, or one of an agent that has the value of a map
+/// ([AgentLook.lightMapColor]).
+bool ttLightmapped(TtMaterial tt, AgentLook look) =>
+    tt.family == Family.lightmapped || _takesLightMapColor(tt, look);
+
+/// Whether the value of [look] stands for a light map of [tt]. A set with a rig has
+/// none, and one with a detail map uses the row of the value for that.
+bool _takesLightMapColor(TtMaterial tt, AgentLook look) =>
+    look.lightMapColor != null &&
+    tt.family == Family.vertexLit &&
+    tt.detail == null;
+
 /// The alpha mode [tt] draws with under [look]'s keys now.
 int ttDrawMode(TtMaterial tt, AgentLook look) => drawAlphaMode(
   tt,
@@ -85,7 +98,11 @@ Map<String, Vector4> ttDrawConstants(
   if (specOn || tt.normalMap != null) m['mode']!.y = 1;
   m['aux'] = surfaceMapParams(tt);
   final detail = detailParams(tt, look);
-  m['detail_xform'] = detail.xform;
+  // The shaders read the value of a light map from this row (bodies/light_map.glsl).
+  final color = _takesLightMapColor(tt, look) ? look.lightMapColor : null;
+  m['detail_xform'] = color == null
+      ? detail.xform
+      : Vector4(color.x, color.y, color.z, 0);
   m['detail_move'] = detail.move;
   m['spec'] = Vector4(spec.a, spec.b, spec.intensity, specOn ? 1 : 0);
   m['spec_color'] = Vector4(c.x, c.y, c.z, 0);
@@ -108,11 +125,12 @@ Map<String, Vector4> ttMaterialParams(
 }) {
   final m = mode ?? ttDrawMode(tt, look);
   return materialParams(
-    family: tt.family,
+    family: ttLightmapped(tt, look) ? Family.lightmapped : tt.family,
     alphaTest: modeAlphaTests(m),
     vertexColor: tt.vertexColor,
     lightmapScale: tt.lightmapScale,
     lightmapOnUv1: tt.lightmapUvSet == 1,
+    lightmapIsColor: _takesLightMapColor(tt, look),
     materialDiffuse: tt.diffuseColor,
     materialAmbient: tt.ambientColor,
     agent: look,

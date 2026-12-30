@@ -10,9 +10,8 @@ import 'package:test/test.dart';
 
 import 'horde.dart';
 
-final _colour = symbolOfLua('Render Diffuse Color');
+final _value = symbolOfLua('Render Light Map Color');
 final _groups = symbolOfLua('Render Lighting Groups');
-final _lights = symbolOfLua('Light Groups');
 
 /// The blocks of the player in the horde of Ep105.
 void main() {
@@ -152,37 +151,22 @@ void main() {
 
   test('a block has the baked light of the ground under it', () {
     final g = inHorde(), f = taken(g), s = f.blocks.space!;
-    List<double> colour(GameAgent a) => [
-      for (final c in (g.propsOf(a).get(_colour)!.value! as List).take(3))
-        (c as num).toDouble(),
-    ];
     waits(g, 2 / 60, [use]);
     final b = f.blocks.all.single, light = Float64List(3);
     expect(s.lightUnder(b.bx, b.by, b.bz, light), isTrue);
-    expect(colour(b.agent), light);
+    // A light map holds the root of the light.
+    final value = g.propsOf(b.agent).get(_value)!.value! as List;
+    for (var i = 0; i < 3; i++) {
+      final v = (value[i] as num).toDouble();
+      expect(v * v, closeTo(light[i], 1e-9));
+    }
     // The moonlight there is blue and weak, as in the map of that ground.
     expect(light[0], inInclusiveRange(0.08, 0.35));
     expect(light[2], greaterThan(light[0] * 1.3));
     // One on top of it has the same.
     expect(s.lightUnder(b.bx, b.by + 1, b.bz, Float64List(3)), isTrue);
-    // No light of the figures reaches it, and the two of its own do.
-    bool reaches(GameAgent a, String light) {
-      final groups = '${g.propsOf(a).get(_lights)?.value}';
-      final mine = '${g.propsOf(b.agent).get(_groups)!.value}';
-      return a.name.contains(light) &&
-          RegExp(
-            'sym: ([0-9a-f]+)',
-          ).allMatches(groups).any((m) => mine.contains(m[1]!));
-    }
-
-    final all = f.player.scene.agents;
-    expect(all.where((a) => reaches(a, 'light_')), isEmpty);
-    expect(all.where((a) => reaches(a, 'sky') || reaches(a, 'side')), [
-      isNotNull,
-      isNotNull,
-    ]);
-    // The flash of a blast reaches it.
-    expect(all.where((a) => reaches(a, 'freeCombat_1light')), isNotEmpty);
+    // It has left the lights of the figures for the group of the scene.
+    expect(g.propsOf(b.agent).get(_groups)!.value, {r'$map': isEmpty});
     expect(errors, isEmpty);
   }, skip: noHorde);
 

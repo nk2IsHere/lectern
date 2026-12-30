@@ -376,9 +376,15 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     friend's TNT kills enemies alone and only throws Jesse who runs into it.
   - The ways to each target are a field of their own. One of the fields goes on in a frame, as they take the most time of
     a step. The last push of the horde, with 37 enemies and 3 friends, takes 0.4 ms for a step on the Mac.
-  - The player builds with whole blocks (`Blocks`, the values `blocks`). The key puts one before Jesse, and held it
-    goes on with a wall across the look. In a jump the block comes under the feet. A look down chooses the place
-    itself. The ground of a fight is a copy of the space of the scene (`SpaceBlocks`), so bodies, arrows, the camera
+  - `Hands` has what the player holds, the sword with the shield, the bow or the blocks. The wheel, the bumpers and the
+    number keys go through those that the place gives, and the second button uses the one in the hand. The screen draws a
+    cell for each (`slotCells`) with the picture of the game's own icon of the weapon, which hides.
+  - The player builds with whole blocks (`Blocks`, the values `blocks`). The look decides where: at the side of what it
+    meets near Jesse, else on the ground under the cross, and in a jump under the feet. Held, a far look goes on with a
+    wall. The outline of the next place leaves out what is behind figures and blocks (`OutlineSight`). A block has the
+    light that Season One has baked on the ground under it (`SceneSpace.light`) and draws as a mesh of the scene with a
+    light map (`belongs`, `Render Light Map Color` in [look](look.md)). The meshes of
+    blocks can stand on their origin, thus a block goes by the box of its mesh (`meshBox`). The ground of a fight is a copy of the space of the scene (`SpaceBlocks`), so bodies, arrows, the camera
     and the ways know of a block at once. `Siege` sends up to three enemies to a block when no way leads to Jesse
     (`SpaceGround.leads`), and `Director` counts them as attackers. For them a block is a `Target` as a friend is. Its
     cracks are the game's `fx_blockBreak`, whose stage is the property `fx_mcBlockBreak - Move V`. What stands on a
@@ -823,6 +829,7 @@ mods whose Dart is compiled in. The Lua of a mod has none.
 | `SpaceBody.walk` | a step along walls, up stairs or a block, to an edge, within marked places. The caller does the fall |
 | `SpaceFloors.at`, `mark` | the place to stand next to a point, marks such as the limits of a fight |
 | `SpaceWays.aim`, `work`, `next` | a field of distances to a goal, computed in parts, and the way of a body down it |
+| `SpaceLight.under`, `SpaceBlocks.lightUnder` | the light of the scene's light maps on the floors under a block. Only the meshes of Season One name such maps |
 | `SpaceBlocks` | a copy of the space into which whole blocks come and go while it is in use. Its grid, its floors and its ways know of a block at once, and so do copies of other grids, such as that of a camera |
 
 - **Cells.** A cell is a quarter of a block and lines up with the most frequent edges of the blocks. A cell just inside
@@ -849,8 +856,8 @@ mods whose Dart is compiled in. The Lua of a mod has none.
   0.2 to 0.8 MB each. The file's name changes with the meshes, their places, the rules and the box.
 
 A fight's place of about 70 x 70 x 32 units takes 1 to 5 MB in memory. In a compiled build on an M2 Pro its cut takes
-30 to 280 ms with the files in the system's cache and up to 1.4 s without, its floors 8 to 50 ms and the read from the
-disk 1 to 6 ms. A ray of 40 units takes 0.3 µs, the camera's sweep 2 µs, a step of a body 0.6 to 0.9 µs and a whole field
+30 to 280 ms with the files in the system's cache and up to 1.4 s without, its floors 8 to 50 ms, the light on them 30
+to 50 ms and the read from the disk 1 to 6 ms. A ray of 40 units takes 0.3 µs, the camera's sweep 2 µs, a step of a body 0.6 to 0.9 µs and a whole field
 of 12,000 to 21,000 places 1.4 to 2.1 ms.
 
 `dart run tool/space_plan.dart <slice> --entry=<n> --out=<png>` of `mcsm_game` draws the floors of a scene from above with

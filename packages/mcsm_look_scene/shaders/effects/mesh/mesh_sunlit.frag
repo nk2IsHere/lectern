@@ -38,6 +38,7 @@ uniform texture2D view_occlusion;
 #define SUNLIT_KEY
 
 #include "bodies/four_lights.glsl"
+#include "bodies/light_map.glsl"
 #include "bodies/sunlit.glsl"
 #include "bodies/sunlit_lamps.glsl"
 
@@ -158,7 +159,13 @@ void main() {
     vec2 at = materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0();
     vec2 way = g.footprint < 0.7 ? centre : vec2(0.0);
     half3 places[9];
-    lightAround(at + dFdx(at) * way.x + dFdy(at) * way.y, places);
+    at += dFdx(at) * way.x + dFdy(at) * way.y;
+    if (lightMapIsColor()) {
+      half3 all = half3(lightMapTexel().rgb);
+      for (int i = 0; i < 9; i++) places[i] = all;
+    } else {
+      lightAround(at, places);
+    }
     map = half3(litHardLight(places, mapHue) * materialRow(M_LM).x);
   }
   half1 shadow = half1(0.0);
@@ -382,7 +389,7 @@ void main() {
     float deep = hot * smoothstep(0.75, 0.95, 1.0 - min(shines.r, min(shines.g, shines.b)) / most);
     vec3 shipped = lit4.rgb + emissiveTexel(GetUV0()).rgb * materialRow(M_LM).w;
     if (mapped) {
-      vec4 lm = lightTexel(materialRow(M_MISC).x > 0.5 ? GetUV1() : GetUV0());
+      vec4 lm = lightMapTexel();
       vec3 map = lm.rgb * materialRow(M_LM).x * lm.a;
       shipped += map * map;
     }

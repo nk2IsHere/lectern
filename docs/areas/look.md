@@ -604,6 +604,14 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   a lamp of the look as well, with its own colour, strength and reach, and without a shadow. Characters keep the light
   itself. The flash of a blast in a free fight is one (`mods/combat`, `blast.dart`). No light of the game has the
   property.
+- **Made parts of a scene.** The meshes of a scene of S1 have their light in maps, and the lights that stand in the
+  scene are for the figures. A mesh that a mod makes has no map. Its agent can have the property
+  `Render Light Map Color`, the value that a light map would have everywhere on it (`AgentLook.lightMapColor`). Such a set
+  draws in all as one with a light map (`ttLightmapped`), with the shipped look and in a relit scene: its light group is
+  that of the scene, and the sun, the sky, the bounce and the air of a look reach it as they reach the floor. The programs
+  read the value in place of the texel (`bodies/light_map.glsl`), less on its sides than on its top, as the maps have less
+  on walls. The blocks of a free fight have the value of the map on the ground below them. No agent of the game has the
+  property.
 - **Beams** (`beam` in `materials.yml`, `lighting/lamp_beam.dart`, `bodies/lamp_beam.glsl`). A beacon's beam shines along
   its whole length. A place takes the light of the nearest point of the beam, a floor that of a point as high above it as
   the beam is away. The colour is the one that the agent gives the beam now. A beam is one lamp of the budget, where it

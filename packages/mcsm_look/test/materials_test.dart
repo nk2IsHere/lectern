@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_assets/prismarine_assets.dart'
     show Ktx2Format, encodeKtx2;
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
 
 import 'support/glb.dart';
 
@@ -198,6 +201,73 @@ void main() {
       expect(lm.lightmapScale, closeTo(1.6, 1e-9));
     },
   );
+
+  test('the value of a light map stands for the map of a set without one, and '
+      'nothing else of the set changes', () {
+    final all = read({
+      'materials': [
+        material('m.d3dmesh#0', textures: {'lightmap': '../textures/lm.ktx2'}),
+        material('m.d3dmesh#1'),
+      ],
+      'meshes': [
+        {
+          'extras': {
+            'uvSets': {'lightmap': 1},
+          },
+          'primitives': [
+            for (var i = 0; i < 2; i++)
+              {
+                'material': i,
+                'attributes': {'POSITION': 0, 'TEXCOORD_1': 1},
+              },
+          ],
+        },
+      ],
+    });
+    final mapped = all['m.d3dmesh#0']!, plain = all['m.d3dmesh#1']!;
+    final fx = SliceFixture();
+    addTearDown(fx.close);
+    fx.json('manifest.json', {
+      'scene': 's.scene',
+      'agents': [
+        {'name': 's.scene', 'kind': 'scene', 'skeleton': null, 'keys': {}},
+      ],
+    });
+    final scene = SceneLook.read(SliceIndex(fx.path), (_, _) => null);
+    AgentLook look([List<double>? value]) => AgentLook.read(
+      'A',
+      (_, k) => k == 'Render Light Map Color' ? value : null,
+    );
+    Map<String, Vector4> rows(TtMaterial tt, AgentLook a) => ttDrawConstants(
+      tt,
+      a,
+      scene,
+      1,
+      ttSpec(tt, a),
+      false,
+      null,
+      mode: ttDrawMode(tt, a),
+      instance: a.textureInstance(tt.diffuseTexture),
+      emissiveKey: 1,
+    );
+    final value = look([0.3, 0.4, 0.5, 1]);
+    expect(ttLightmapped(plain, look()), isFalse);
+    expect(ttLightmapped(plain, value), isTrue);
+    final had = rows(plain, look()), now = rows(plain, value);
+    expect((had['mode']!.x, now['mode']!.x), (0, 1));
+    expect(now['misc']!.x, 2);
+    expect(now['detail_xform']!.xyz, Vector3(0.3, 0.4, 0.5));
+    for (final k in had.keys) {
+      if (const {'mode', 'misc', 'detail_xform'}.contains(k)) continue;
+      expect(now[k], had[k], reason: k);
+    }
+    // A set with a map of its own keeps that.
+    final own = rows(mapped, value), before = rows(mapped, look());
+    for (final k in own.keys) {
+      expect(own[k], before[k], reason: k);
+    }
+    expect(own['misc']!.x, 1);
+  });
 
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
       'one blend state; mode 5 has VAR_ALPHA only when alpha is '

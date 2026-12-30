@@ -176,7 +176,7 @@ void main() {
       'cs_fightSetup',
       kinds: ['ArmouredZombie', 'SmallZombie', 'SkeletonSpawn'],
       has: [
-        ...['shield', 'arrow', 'earth', 'shard', 'block', 'chip'],
+        ...['shield', 'arrow', 'earth', 'shard', 'block', 'chip', 'held'],
         ...['crack', 'machine'],
         ...['charge', 'flash', 'suit', '_hat', '_thing1', '_thing2'],
       ],
@@ -184,7 +184,11 @@ void main() {
   }, skip: noPlace(horde));
 
   test('the renderer draws each thing of the first night', () async {
-    await check(wilderness, 'cs_combatBegins', has: ['block', 'chip', 'crack']);
+    await check(
+      wilderness,
+      'cs_combatBegins',
+      has: ['block', 'chip', 'crack', 'held'],
+    );
   }, skip: noPlace(wilderness));
 
   test('the renderer draws each thing of the street', () async {
@@ -192,7 +196,10 @@ void main() {
       town,
       'cs_moreStrays',
       kinds: ['SmallZombie'],
-      has: ['shield', 'bow', 'nock', 'arrow', 'block', 'chip', '_hat'],
+      has: [
+        ...['shield', 'bow', 'nock', 'arrow', 'block', 'chip', 'crack'],
+        ...['held', '_hat'],
+      ],
     );
   }, skip: noPlace(town));
 }

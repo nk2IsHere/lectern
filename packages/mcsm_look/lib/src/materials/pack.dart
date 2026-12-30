@@ -118,8 +118,8 @@ void packLightingValues(List<Vector4> out, ObjectLighting o) {
 /// The TtMesh material constants that change only with the agent's or the
 /// scene's keys (BufferMaterial/BufferScene):
 /// `mode` (lightmapped, per-pixel, alpha test, vertex colour), `lm` (HDR
-/// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (UV1
-/// lightmap, exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
+/// lightmap scale, alpha ref, vertex alpha, emissive intensity), `misc` (1 for a
+/// UV1 lightmap and 2 for [lightmapIsColor], exposure, fog on, [varAlpha]: the program has VAR_ALPHA, read by
 /// TtMeshAdd), the diffuse and ambient colours, the fog and
 /// `uv_xform` (the [diffuseTexture]'s animated Scale/Move keys on the agent)
 /// and `color_plane` (the scene's FX Color plane, [colorPlane], unless the
@@ -130,6 +130,7 @@ Map<String, Vector4> materialParams({
   required bool vertexColor,
   required double lightmapScale,
   required bool lightmapOnUv1,
+  bool lightmapIsColor = false,
   required Vector4 materialDiffuse,
   required Vector4 materialAmbient,
   required AgentLook agent,
@@ -183,7 +184,7 @@ Map<String, Vector4> materialParams({
       emissiveIntensity,
     ),
     'misc': Vector4(
-      lightmapOnUv1 ? 1 : 0,
+      lightmapIsColor ? 2 : (lightmapOnUv1 ? 1 : 0),
       exposure,
       on ? 1 : 0,
       varAlpha ? 1 : 0,

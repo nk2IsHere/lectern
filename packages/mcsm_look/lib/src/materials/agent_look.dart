@@ -26,6 +26,10 @@ class AgentLook {
         v(agent, 'Render Diffuse Color'),
         Vector4(1, 1, 1, 1),
       ),
+      lightMapColor = switch (v(agent, 'Render Light Map Color')) {
+        final v? => keyColor(v, Vector4.zero()).xyz,
+        null => null,
+      },
       emissionColor = keyColor(
         v(agent, 'Render Emission Color'),
         Vector4(0, 0, 0, 0),
@@ -180,6 +184,12 @@ class AgentLook {
   final _swap = <String, String?>{};
 
   Map<String, String>? _overrides;
+
+  /// `Render Light Map Color`, the value that a light map of the agent's sets would
+  /// have everywhere, for a mesh without one that belongs to a scene with baked
+  /// light. Such a set draws in all as one with a light map ([ttLightmapped]). The
+  /// key is a mod's. No agent of the game has it.
+  final Vector3? lightMapColor;
 
   /// Diffuse-texture Symbol → light group Symbol (hex).
   final Map<String, String> lightingGroups;
