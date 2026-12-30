@@ -94,6 +94,17 @@ class FramePrograms {
   /// Add one before the set is [load]ed.
   static final modFolders = <String, String>{};
 
+  /// Adds the programs of the mod [id] in [folder], also after the set is
+  /// [load]ed.
+  static Future<void> addMod(String id, String folder) async {
+    modFolders[id] = folder;
+    if (_loading case final f?) await f;
+    if (loaded case final set?) await set._addMod(id, folder, _backend);
+  }
+
+  static String get _backend =>
+      Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan';
+
   /// Loads the set through [asset] and [text] (the app's asset bundle:
   /// `rootBundle.load`, `rootBundle.loadString`), every shard of each group
   /// of programs of [outputs] for this computer's backend, into [loaded].
@@ -110,7 +121,7 @@ class FramePrograms {
     Future<ByteData> Function(String key) asset,
     Future<String> Function(String key) text,
   ) async {
-    final backend = Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan';
+    final backend = _backend;
     final libraries = <gpu.ShaderLibrary>[];
     final records = <String, ShaderRecord>{};
     for (final out in outputs) {

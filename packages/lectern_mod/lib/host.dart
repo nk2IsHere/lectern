@@ -8,5 +8,5 @@ export 'src/game/layout.dart';
 export 'src/last_pass.dart' show Frame, LastPass;
 export 'src/player.dart' show PageInput, Player;
 export 'src/player_host.dart';
-export 'src/protocol.dart' show modApi;
+export 'src/protocol.dart' show modApi, playerPart;
 export 'src/rows.dart' show ButtonRow, ChoiceRow, SettingRow, SliderRow;

@@ -1,4 +1,4 @@
-// The extension point of the renderer's last pass. A build-time mod
+// The extension point of the renderer's last pass. A mod
 // registers a FrameOutput, which may draw each finished frame into its
 // presentation copy with a program of its own in place of the copy of the
 // back buffer. Without a registered output the renderer copies the back
@@ -37,27 +37,100 @@ abstract class FrameOutputRenderer {
   void close() {}
 }
 
-/// The output registered in this isolate, if any.
+/// The outputs registered in this isolate. The one registered last draws, as
+/// long as it is active, else the one before it.
 abstract final class FrameOutputs {
-  static FrameOutput? _output;
+  static final _joined = _Joined();
 
   /// True for runs that render offscreen, such as captures. An output keeps
   /// the plain copy then unless the run asks for its own pictures.
   static bool offscreen = false;
 
-  /// The registered output, or null.
-  static FrameOutput? get output => _output;
+  /// The registered outputs as one, or null without any.
+  static FrameOutput? get output => _joined.all.isEmpty ? null : _joined;
 
-  /// True while the registered output draws the frames.
-  static bool get active => _output?.active ?? false;
+  /// True while a registered output draws the frames.
+  static bool get active => _joined.active;
 
-  /// Registers [o] in this isolate in place of the one registered before.
-  static void register(FrameOutput o) => _output = o;
+  /// Registers [o] in this isolate over those registered before.
+  static void register(FrameOutput o) => _joined.add(o);
 
-  /// Returns [prefs] as the registered output gives them to the plan makers.
+  /// Takes [o] away again.
+  static void unregister(FrameOutput o) => _joined.remove(o);
+
+  /// Returns [prefs] as the output that draws gives them to the plan makers.
   static Map<String, String> renderPrefs(Map<String, String> prefs) =>
-      _output?.renderPrefs(prefs) ?? prefs;
+      _joined.renderPrefs(prefs);
 
-  /// Removes the output, for a test that runs without it.
-  static void clear() => _output = null;
+  /// Removes the outputs, for a test that runs without them.
+  static void clear() => [..._joined.all].forEach(unregister);
+}
+
+/// All registered outputs as one.
+final class _Joined extends ChangeNotifier implements FrameOutput {
+  final all = <FrameOutput>[];
+
+  // alloc-cold: a change of the mods
+  void add(FrameOutput o) {
+    if (all.contains(o)) return;
+    all.add(o..addListener(notifyListeners));
+    notifyListeners();
+  }
+
+  // alloc-cold: a change of the mods
+  void remove(FrameOutput o) {
+    if (!all.remove(o)) return;
+    o.removeListener(notifyListeners);
+    notifyListeners();
+  }
+
+  /// The one that draws, or null.
+  FrameOutput? get top {
+    for (var i = all.length - 1; i >= 0; i--) {
+      if (all[i].active) return all[i];
+    }
+    return null;
+  }
+
+  @override
+  bool get active => top != null;
+
+  @override
+  double get peak => top?.peak ?? 1;
+
+  @override
+  Map<String, String> renderPrefs(Map<String, String> prefs) =>
+      top?.renderPrefs(prefs) ?? prefs;
+
+  @override
+  FrameOutputRenderer open({required bool displayValues}) =>
+      _JoinedRenderer(this, displayValues: displayValues);
+}
+
+/// The outputs' states in one renderer, each made at its first frame.
+final class _JoinedRenderer extends FrameOutputRenderer {
+  _JoinedRenderer(this._outputs, {required this.displayValues});
+
+  final _Joined _outputs;
+  final bool displayValues;
+  final _open = <FrameOutput, FrameOutputRenderer>{};
+
+  @override
+  PresentProgram? next(double brightness) {
+    final top = _outputs.top;
+    if (top == null) return null;
+    return (_open[top] ?? _make(top)).next(brightness);
+  }
+
+  // alloc-cold: an output's first frame in this renderer
+  FrameOutputRenderer _make(FrameOutput o) =>
+      _open[o] = o.open(displayValues: displayValues);
+
+  @override
+  void close() {
+    for (final r in _open.values) {
+      r.close();
+    }
+    _open.clear();
+  }
 }

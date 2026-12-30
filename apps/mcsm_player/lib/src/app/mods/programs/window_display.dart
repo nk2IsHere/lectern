@@ -40,13 +40,27 @@ final class WindowDisplay {
 
   DisplayRange? _range;
 
+  /// The displays of all mods, as the runner tells one place of a change.
+  static final _started = <WindowDisplay>{};
+
   /// Asks the runner for the display and follows its changes.
   void start() {
+    _started.add(this);
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'changed') _take(call.arguments);
+      if (call.method == 'changed') {
+        for (final d in [..._started]) {
+          d._take(call.arguments);
+        }
+      }
       return null;
     });
     _channel.invokeMethod<Object?>('range').then(_take, onError: (_) {});
+  }
+
+  /// Follows no more changes, and gives a range beyond white back.
+  void stop() {
+    _started.remove(this);
+    if (!offscreen && (_range?.hdr ?? false)) unawaited(_switch(false));
   }
 
   void _take(Object? answer) {

@@ -48,6 +48,17 @@ final class ModPlayer extends UiSettingsExtension
   /// The start of the ids of the mod's pages in the menus.
   String get _pages => 'mod:$id:';
 
+  /// The reason that the part ended, or null while it runs.
+  String? get endReason => _host.endReason;
+
+  /// Ends the part and takes it out of the renderer and the settings.
+  void leave() {
+    FrameOutputs.unregister(this);
+    UiSettingsExtensions.unregister(this);
+    window.stop();
+    if (!_host.isEnded) _host.leave();
+  }
+
   /// Takes the display after a change.
   void displayChanged(Display display) => _host.display(display);
 
