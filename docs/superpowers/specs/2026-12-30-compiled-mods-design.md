@@ -57,8 +57,12 @@ load of 8 to 14. Every way ran in every one of the 1,000 frames and all gave the
 - These are from a Mac under load, with plain Dart. A request in the middle of a step takes about 1 µs, 100 of them 31
   to 64 µs. An endless loop, one that allocates without end and one that never stops asking each ended within 6 ms of
   the order to stop, and Lectern's thread went on in its own isolate.
-- Garbage costs a step about the same in both heaps. With 256 KB in each of 6,000 steps the slowest 1 % began at 83 µs
-  in the host and 123 µs in the program, in a second run at 20 and 34 µs.
+- Garbage costs more in a program than in Lectern. With 256 KB in each of 1,000 steps inside Lectern on Linux the
+  slowest 1 % began at 272 µs built in and at 695 µs in the program, the slowest took 1.2 and 3.0 ms. With plain Dart
+  there it began at 0.7 and 1.5 ms built in and at 2.3 and 2.1 ms in the program. The cause is not looked into. A mod
+  therefore keeps its storage and makes no garbage in a step, as Lectern does.
+- The package of prismarine with the final patch, in the horde on Linux, took 43, 84 and 181 µs for the crowd built in
+  and 45, 97 and 998 µs in the program.
 - `gen_snapshot` compiles a small program in 0.7 s to 620 to 920 KB. The compiler has 5.5 MB on Linux.
 - The whole game logic of the horde takes about 1.1 ms a frame. Free Combat is a part of that.
 
