@@ -25,6 +25,21 @@ final class Arc {
   /// Those who wait, the nearest one first, and then row by row.
   final _all = <Foe>[];
 
+  /// Whether one can stand at a place, by its x and its z. The edge of the ground
+  /// and a trunk take places away, and all those of them would go to the last
+  /// one before it.
+  bool Function(double x, double z)? free;
+
+  /// The angles from the middle at which a row has places, in the order around
+  /// the player.
+  final _spots = <double>[];
+
+  /// The angles around the player at which nobody can stand in the first row, a
+  /// bit for each part of the circle from [_from] on.
+  int _shut = 0;
+  double _from = 0;
+  static const _parts = 36, _part = 2 * math.pi / _parts;
+
   /// The distance from the middle of the ground within which the crowd stays
   /// where it is, and the fastest turn around the player in radians per second.
   static const _free = 6.0, _drives = 1.6;
@@ -105,7 +120,9 @@ final class Arc {
     var from = 0, row = 0;
     while (from < _all.length) {
       final k = _all[from].values, r = _radius(k, row);
-      final room = (k.arc * r / k.between).floor() + 1;
+      _look(x, z, r, k.arc, row: row);
+      final last = _spots.length - 1;
+      final room = (last * _part * r / k.between).floor() + 1;
       final n = math.min(room, _all.length - from);
       _sort(
         from,
@@ -113,16 +130,82 @@ final class Arc {
         (f) => wrapAngle(libm.atan2(f.x - x, f.z - z) - middle),
       );
       // Few of them stand as far apart as the arc lets them.
-      final step = n < 2 ? 0.0 : math.min(k.arc / (n - 1), _widest);
+      final step = n < 2 ? 0.0 : math.min(last / (n - 1), _widest / _part);
+      // Around the middle, as far as there are places.
+      final first = clampDouble(
+        _middleSpot() - (n - 1) / 2 * step,
+        0,
+        last - (n - 1) * step,
+      );
       for (var i = 0; i < n; i++) {
+        final at = first + i * step, low = at.floor();
+        final high = math.min(low + 1, last);
         _all[from + i]
           ..row = row
-          ..aside = (i - (n - 1) / 2) * step;
+          ..aside = _spots[low] + (_spots[high] - _spots[low]) * (at - low);
       }
       from += n;
       row++;
     }
     _all.clear();
+  }
+
+  /// Finds the places of a row at the distance [r] from [x], [z], those that are
+  /// nearest to the middle and as many as fill the angle [arc].
+  void _look(double x, double z, double r, double arc, {required int row}) {
+    var shut = 0;
+    if (free case final f?) {
+      for (var i = 0; i < _parts; i++) {
+        final a = middle + i * _part;
+        if (!f(x + libm.sin(a) * r, z + libm.cos(a) * r)) shut |= 1 << i;
+      }
+    }
+    if (row == 0) {
+      _shut = shut;
+      _from = middle;
+    }
+    // Without a place at all it stands as on open ground.
+    if (shut == (1 << _parts) - 1) shut = 0;
+    bool open(int i) => shut >> (i % _parts) & 1 == 0;
+    var left = (arc / _part).round() + 1, far = 0;
+    if (open(0)) left--;
+    while (left > 0 && far < _parts ~/ 2 - 1) {
+      far++;
+      if (open(far)) left--;
+      if (open(-far)) left--;
+    }
+    _spots.clear();
+    for (var i = -far; i <= far; i++) {
+      if (open(i)) _spots.add(i * _part);
+    }
+  }
+
+  /// The number of the place that is the nearest one to the middle.
+  double _middleSpot() {
+    var best = 0;
+    for (var i = 1; i < _spots.length; i++) {
+      if (_spots[i].abs() < _spots[best].abs()) best = i;
+    }
+    return best.toDouble();
+  }
+
+  /// The way around the player from the angle [from] to the angle [to], not over
+  /// a part without ground where there is another way.
+  double way(double from, double to) {
+    final short = wrapAngle(to - from);
+    if (_shut == 0 || !_isShut(from, short)) return short;
+    final long = short - short.sign * 2 * math.pi;
+    return _isShut(from, long) ? short : long;
+  }
+
+  bool _isShut(double from, double way) {
+    final n = (way.abs() / _part).floor();
+    for (var i = 1; i < n; i++) {
+      final a = from + way.sign * i * _part - _from;
+      final at = (a / _part).round() % _parts;
+      if (_shut >> at & 1 == 1) return true;
+    }
+    return false;
   }
 
   static double _radius(FoeValues k, int row) =>
@@ -149,12 +232,16 @@ final class Arc {
     ..f64(middle)
     ..boolean(_on)
     ..f64(_next)
-    ..uint(_had);
+    ..uint(_had)
+    ..uint(_shut)
+    ..f64(_from);
 
   void snapRead(SnapReader r) {
     middle = r.f64();
     _on = r.boolean();
     _next = r.f64();
     _had = r.uint();
+    _shut = r.uint();
+    _from = r.f64();
   }
 }
