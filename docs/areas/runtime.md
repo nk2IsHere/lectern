@@ -362,6 +362,26 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     and the clip of the mouth.
   - Enemies beside those of the story come in waves. They are copies by `AgentDuplicate`. The story goes on after the
     last of them, and the dialog that the game runs for a lost fight tells the fights apart.
+  - `guests` of a place are enemies of single kinds that come now and then (`Guests`). A kind of the mod's own is `like`
+    one of the game's and changes some of its values. `ArmouredZombie` wears a copy of Jesse's armour in the pose of the
+    zombie, and a hit from above, a parry or a blast breaks it (`Armour`). `SmallZombie` has a pumpkin on its head (`Hat`)
+    and leaps (`Leap`). The others go out of its way (`Lane`), and it leaps only from inside the frame. `SkeletonSpawn`
+    gets a bow and an arrow at the wrists (`Archer`), as the game's chore of a shot has an arrow that flies straight on. A
+    kind with `alone` has its turns beside those of the crowd, one at a time. `CreeperSpawn` comes near and burns down
+    (`Fuse`), and a hit in time throws it back.
+  - A blast (`Blasts`) has the game's effect, two lights, earth that flies and soot. The lights have `Light Look Lamp`, by
+    which the look counts them as lamps. The enemies near it fly, and Jesse staggers or falls by the distance (`Thrown`).
+    He takes no harm while he lies there, and the sounds are dull for a moment (`GameExtensionState.loudness`).
+  - A figure is visible by its property `Runtime: Visible` in the frame and by `GameAgent.hidden` in the session, and a
+    script sets both (`show`). What a script of the mod makes has no light groups in Season One until it gets those of
+    another agent (`lightAs`).
+  - A chore of the game can write in each frame that a figure is visible. So the figures without a part in the fight have
+    no mesh while it runs (`vanish`, `Others`): those of `hides` in any case, and people and monsters that are near Jesse
+    (`others` in the values). At the end the game has them back. `others_data_test.dart` looks for them in all places.
+  - `Beside` has those who only stay with Jesse, as Reuben in the first night. He goes out of the way of the zombies. Once
+    in the fight a zombie goes for him (`Hunt`, the values `hunted`). He runs to a tree and cries, and the screen has a
+    hint and an arrow over the zombie. One whole swing is enough to save him. Without help he bolts, the zombie turns to
+    Jesse, and nothing is lost.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that
     the UI mod's screen binds for the mod, for the picture of the bow. The screen `fight` has the aim, the signs and the
     hints (`packages/mcsm_combat_mod_screens`).

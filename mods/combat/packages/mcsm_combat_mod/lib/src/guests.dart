@@ -15,7 +15,8 @@ final class GuestValues {
       to = v.number('to', 9999),
       every = v.number('every', 12),
       most = v.number('most', 1).round(),
-      health = v.number('health', 3) {
+      health = v.number('health', 3),
+      fights = v.texts('fights') {
     v.check();
   }
 
@@ -31,6 +32,10 @@ final class GuestValues {
 
   /// The health of one.
   final double health;
+
+  /// The fights of the place in which they come, by the dialogs of a lost one, or
+  /// empty for all.
+  final List<String> fights;
 }
 
 /// The guests of a fight.

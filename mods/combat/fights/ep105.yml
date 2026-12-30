@@ -70,7 +70,7 @@
     on: true
     hint: Free your friends!
     # The fight with them has about the half of the length, and a blow at Jesse does more.
-    harm: 1.9
+    harm: 1.6
     all:
       - agent: Petra
         way: sword

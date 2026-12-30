@@ -593,7 +593,9 @@ final class Fight {
   /// The factor of the harm to the player. With friends to free the fight is
   /// shorter, and a blow does more.
   double get harm =>
-      setting.harm * (friends.all.isEmpty ? 1 : values.friends.harm);
+      setting.harm *
+      (friends.all.isEmpty ? 1 : values.friends.harm) *
+      (hearts < setting.low ? setting.lowHarm : 1);
 
   /// Whether an enemy can harm the player now.
   bool get canBeHurt => sinceHurt >= values.hurt.noHarm && !isSafe;
@@ -641,7 +643,9 @@ final class Fight {
   /// Goes on with the stamina and gives it to the game's own values.
   void _tire(GameSession s, double dt) {
     final k = stamina, had = k.left, was = k.tired;
-    if (sprinting) k.use(k.values.sprint * dt);
+    if (sprinting && _isNear(k.values.free)) {
+      k.use(k.values.sprint * dt, light: true);
+    }
     k.update(dt);
     if (k.tired) sprinting = false;
     final slump = body.stances.first;
@@ -650,6 +654,15 @@ final class Fight {
     // alloc: a changed value only
     if (k.left != had) _give(s, _names.stamina, k.left);
     if (k.tired != was) _give(s, _names.tired, k.tired);
+  }
+
+  /// Whether an enemy is within [reach], or true for 0.
+  bool _isNear(double reach) {
+    if (reach <= 0) return true;
+    for (var i = 0; i < foes.length; i++) {
+      if (foes[i].alive && foes[i].fromPlayer < reach) return true;
+    }
+    return false;
   }
 
   /// Colours the player red for a moment after a hit.

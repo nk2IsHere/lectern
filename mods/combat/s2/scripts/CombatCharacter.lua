@@ -19,7 +19,7 @@ local joins = guard(function(agent, on)
     agent.freeCombat = nil
     props[kStops] = agent.freeCombatStops
   end
-  if not FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true) then
+  if not FreeCombat.Foe(agent, on == true, props[kStops], agent.freeCombatMore == true, agent.freeCombatKind or "") then
     return
   end
   agent.freeCombat, agent.freeCombatStops = true, props[kStops]
@@ -116,7 +116,23 @@ local function arm(copy, from)
   end
 end
 
-FreeCombat.OnMore(guard(function(kind, x, y, z)
+-- A thing on the head by which one knows an enemy. The mod's code moves it.
+local kGroup = "Render EnvLight Group"
+local function crown(enemy)
+  local mesh = FreeCombat.Hat(enemy)
+  if not mesh or not ResourceExists(mesh) then
+    return
+  end
+  local hat = AgentCreate(AgentGetName(enemy) .. "_hat", "obj_arrowA201.prop", nil, nil, AgentGetScene(enemy), false, true)
+  AgentSetProperty(hat, "D3D Mesh", mesh)
+  if enemy.mProps[kGroup] then
+    AgentSetProperty(hat, kGroup, enemy.mProps[kGroup])
+  end
+  table.insert(more, hat)
+  FreeCombat.Hat(enemy, hat)
+end
+
+FreeCombat.OnMore(guard(function(kind, x, y, z, health, own)
   local from = fighter(kind)
   if not from then
     return
@@ -132,6 +148,7 @@ FreeCombat.OnMore(guard(function(kind, x, y, z)
     return
   end
   copy.freeCombatMore = true
+  copy.freeCombatKind = own ~= "" and own or nil
   table.insert(more, copy)
   arm(copy, from)
   local at = Vector(x, y, z)
@@ -139,7 +156,19 @@ FreeCombat.OnMore(guard(function(kind, x, y, z)
   AgentFacePos(copy, AgentGetWorldPos(Game_GetPlayer()))
   AgentHide(copy, false)
   copy.mProps[kAfterDeath] = ""
+  if health > 0 then
+    copy.mProps["Health - Current"] = health
+  end
   copy.mProps[kEnabled] = true
+  if copy.freeCombatKind then
+    -- The game starts the enemy in a thread of its own.
+    ThreadStart(function()
+      WaitForNextFrame()
+      if AgentIsValid(copy) and copy.freeCombat then
+        crown(copy)
+      end
+    end)
+  end
 end))
 
 local hold = guard(function(agent)

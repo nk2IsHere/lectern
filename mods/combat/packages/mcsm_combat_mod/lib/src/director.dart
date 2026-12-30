@@ -65,6 +65,8 @@ final class Director {
   /// there is left out, and only one attacks from outside the frame.
   void _give() {
     final f = fight, k = f.setting, all = f.foes;
+    // A leap has the frame for itself.
+    if (f.eyes.lane.isTaken) return;
     final turns = k.turns + (f.enemies.rush > 0 ? 1 : 0);
     var taken = 0, others = 0, hidden = 0;
     Foe? coming;
@@ -118,7 +120,9 @@ final class Director {
       if (!o.alive || !o.values.alone || o.target != null) continue;
       if (o.turn) return;
       if (!o.ready || !o.mayBegin(v)) continue;
-      if (!sees(o) && _sinceHidden < fight.setting.behind) continue;
+      if (!sees(o)) {
+        if (o.leap != null || _sinceHidden < fight.setting.behind) continue;
+      }
       if (next == null || o.waited > next.waited) next = o;
     }
     if (next == null) return;

@@ -11,7 +11,6 @@ import 'foe.dart';
 import 'friend.dart';
 import 'gait.dart' show wrapAngle;
 import 'sweep.dart';
-import 'values_fight.dart';
 
 /// The screen's name in the UI model.
 const fightScreenName = 'fight';
@@ -140,7 +139,9 @@ final class FightHud {
       final foe = f.foes[i], k = foe.values;
       if (!foe.alive || foe.striking < 0) continue;
       // The seconds until the blow or the shot.
-      final left = (k.strike - foe.striking) / k.rate;
+      final left = foe.leap == null
+          ? (k.strike - foe.striking) / k.rate
+          : foe.landsIn;
       if (left < 0) continue;
       final way = wrapAngle(
         f.follow.yaw - libm.atan2(foe.x - f.follow.x, foe.z - f.follow.z),
@@ -150,7 +151,7 @@ final class FightHud {
         _number(_names[n], 'way', way);
         _number(_names[n], 'age', foe.striking / k.rate);
         n++;
-      } else if (k.manner == Manner.shoot && left <= _glint && m < warnings) {
+      } else if (k.isFar && left <= _glint && m < warnings) {
         _draw(f, foe, _draws[m], 1 - left / _glint);
         m++;
       }
@@ -308,7 +309,8 @@ final class FightHud {
   void _draw(Fight f, Foe foe, String item, double close) {
     final to = foe.gait.trunk;
     final x = foe.x + libm.sin(to) * 0.45, z = foe.z + libm.cos(to) * 0.45;
-    if (_see(f, item, x, foe.y + 1.35, z)) _number(item, 'close', close);
+    final y = foe.feet.shown + foe.values.height * 0.7;
+    if (_see(f, item, x, y, z)) _number(item, 'close', close);
   }
 
   /// Notes where the frame shows the place [x], [y], [z]. False for one behind
