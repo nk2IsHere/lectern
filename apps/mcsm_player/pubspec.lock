@@ -66,7 +66,7 @@ packages:
     source: hosted
     version: "1.19.1"
   combat_program:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       path: "../../mods/combat/program"
       relative: true
@@ -405,13 +405,6 @@ packages:
     dependency: "direct main"
     description:
       path: "../../packages/mcsm_chore"
-      relative: true
-    source: path
-    version: "0.0.0"
-  mcsm_combat_mod:
-    dependency: "direct main"
-    description:
-      path: "../../mods/combat/packages/mcsm_combat_mod"
       relative: true
     source: path
     version: "0.0.0"

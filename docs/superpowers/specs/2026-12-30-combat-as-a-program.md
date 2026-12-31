@@ -1,6 +1,6 @@
 # Free Combat as a program
 
-Status: steps 1 to 6 are done and step 7 waits for its measurement on Linux (2026-12-31). It is step 4 of the
+Status: done, all eight steps (2026-12-31). It is step 4 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at 2c692511e of the branch `combat`.
 
 ## Result
@@ -144,9 +144,10 @@ Steps 4 to 6 as they went:
 
 Step 7 as it is:
 
-- The code is in `mods/combat/program`. `packages/mcsm_combat_mod` puts it into Lectern and has its tests.
+- The code and its tests are in `mods/combat/program`. Lectern has none of it since step 8, and a debug build plays the
+  game's own fights.
 - The program runs only while the mod is on, as one of a mod that the player added does.
-- The six recordings are equal in every frame in both forms, the program in the JIT.
+- The six recordings were equal in every frame in both forms, the program in the JIT.
 - A snapshot of the mod at dc9b24dba in the middle of the horde is refused, as its section has another version. The
   recording then plays from its start. The saves of a player are the game's own and hold nothing of the mod.
 
@@ -192,7 +193,7 @@ step 4 change only for one commit.
   session's agent by its number, mostly in the helpers.
 - These tests cannot reach into the compiled file. The recordings check that one, with a snapshot in the middle of the
   horde.
-- The screen's test stays in `mcsm_combat_mod_screens`, as it needs Flutter.
+- The screen's test is one of Lectern's (`fight_screen_test.dart`), as it needs Flutter.
 
 ## How sure this is
 

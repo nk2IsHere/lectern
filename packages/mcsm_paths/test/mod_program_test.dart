@@ -47,7 +47,7 @@ void main() {
     PlayerMods.shipped = true;
     PlayerMods.root = '${slashed(tmp.path)}/player';
     write('a/metadata.yml', '$meta$fits');
-    expect((read().program, read().runs), (null, true));
+    expect((read().program?.fits, read().runs), (true, true));
     write('a/program.dill', 'one');
     final m = read();
     expect((m.program?.fits, m.isConfirmed, m.runs), (true, true, true));

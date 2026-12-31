@@ -83,8 +83,8 @@ dependencies:
   vector_math: ^2.1.4
 dev_dependencies:
   # The build-time mods that the tools register (tool/src/build_mods.dart).
-  mcsm_combat_mod:
-    path: ../../mods/combat/packages/mcsm_combat_mod
+  combat_program:
+    path: ../../mods/combat/program
   mcsm_ui_mod:
     path: ../../mods/ui/packages/mcsm_ui_mod
   mcsm_vibrant_mod:

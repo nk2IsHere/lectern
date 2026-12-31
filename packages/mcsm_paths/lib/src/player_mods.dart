@@ -509,11 +509,12 @@ abstract final class PlayerMods {
           'Its $meta lists "$part" in "player". The parts are '
           '${playerParts.join(', ')}.';
     }
-    // Without the file the code of a mod of Lectern is in Lectern itself.
-    final program = hasProgram || (y['program'] != null && !shipped)
+    final program = hasProgram || y['program'] != null
         ? ModProgram.of(y['program'])
         : null;
-    if (program != null && !hasProgram) {
+    // A checkout builds the file of a mod of Lectern. Without it the program does
+    // not start, which its row and the log say.
+    if (program != null && !hasProgram && !shipped) {
       problem ??=
           'It has no ${ModProgram.file}. Its author makes the file with mcsm '
           'mods build.';

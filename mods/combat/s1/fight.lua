@@ -1,5 +1,5 @@
 -- The player's side and the enemies' side of a free fight of Season One. The mod's own code moves Jesse, the camera and
--- the enemies (FreeCombat, packages/mcsm_combat_mod). The game's scripts keep the mode of the fight, the weapon, the
+-- the enemies (FreeCombat, program/). The game's scripts keep the mode of the fight, the weapon, the
 -- health and the deaths. Their line, along which Jesse goes, and their thread of each frame do not start.
 -- The first episode has another script for its player than the later ones. The script of the mod for each of them gives
 -- its names in the table `game`:

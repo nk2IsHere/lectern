@@ -63,9 +63,8 @@ final RandomAccessFile? _logFile = () {
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
   FrameOutputs.offscreen = _opt(argv, 'capture') != null;
-  final inside = (_opt(argv, 'mods-inside') ?? '').split(',');
   for (final id in ModPrograms.shipped) {
-    if (!inside.contains(id)) await ModPrograms.start(id, log: log);
+    await ModPrograms.start(id, log: log);
   }
   registerBuildMods(screens: true, running: ModPrograms.running.values);
   UiSettingsExtensions.register(UiMsaaSetting(log: log));
@@ -108,7 +107,6 @@ Future<void> main(List<String> argv) async {
             copies: mcsmPath('programs'),
             run: (m, kernel) => ModPrograms.runTrusted(m, kernel, log: log),
             log: log,
-            inside: inside,
           )
           ..onStart = ModsMark.setForPrograms
           // A run that draws into files has the mods of Lectern alone.

@@ -270,8 +270,6 @@ bad command line exits with code 64.
 | `--mixer=native\|dart` | The native mixer (default) or the Dart engine ([audio](audio.md)). |
 | `--sim=`, `--plan-build=isolate\|inline` | The sim and S2's frame plan on their own isolates (real time) or on the UI isolate (a capture). |
 | `--mods=on\|off` | The mods that the player added. On by default only in a start without `--start`, `--load`, `--start-at`, `--route`, `--input`, `--capture` and `--background=on`. |
-| `--mods-inside=<id>,…` | The mods of Lectern whose code inside Lectern runs in place of their program, for a comparison of both forms. `vibrant` and `combat` have such code. |
-| `--mods-inside=<id>,…` | The mods of Lectern whose code inside Lectern runs in place of their program, for a comparison of both forms. No mod in the list of programs has such code now. |
 | `--snapshots=on\|off\|read\|write` | Read: `--start-at` starts from the latest snapshot. Write: snapshots in `<run>/snapshots` at scene opens and every 180 s. A capture only reads. |
 | `--preload=on\|off`, `--prewarm=on\|off` | Audio decoded ahead and scenes made ready before their switch; a capture does neither. |
 | `--render-quality=<1-9>` | S1's Render Quality without changing the prefs ([post](../formats/telltale/visual/post.md) "Render Quality"). |
@@ -1027,9 +1025,9 @@ background and one after another. No code of one runs before the player confirme
 
 `PlayerPrograms` also starts the program of a mod that comes with Lectern and has a row in the Mods page, such as Free
 Combat. It needs no word of the player, no mark and no answer after a run that ended early. It starts as Lectern starts,
-or as the player turns the mod on, and takes part from the next episode. It ends as the player turns the mod off. While
-it runs, the same code inside Lectern is away (`ModPrograms.registerInside`). That code plays when the program does not
-start, with the reason in the log. A capture has these programs alone and none of the player's.
+or as the player turns the mod on, and takes part from the next episode. It ends as the player turns the mod off. A
+program that does not start, as in a debug build, says why in its row and in the log, and the game is as without the
+mod. A capture has these programs alone and none of the player's.
 
 [docs/modding.md](../modding.md) is the guide for authors. `mods/examples/colour_strength` is its example, a slider and
 a last pass. It is under the MIT licence as `packages/lectern_mod` is, and `licence_test.dart` there keeps every package

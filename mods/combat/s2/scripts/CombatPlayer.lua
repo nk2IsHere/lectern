@@ -1,4 +1,4 @@
--- The player's side of a free fight. The mod's own code moves Jesse and the camera (FreeCombat, packages/mcsm_combat_mod).
+-- The player's side of a free fight. The mod's own code moves Jesse and the camera (FreeCombat, program/).
 -- The game's script keeps the start and the end of the fight, the weapon, the health and the death.
 local PrismUI, Mod = ...
 local guard = Mod.Require("guard.lua")

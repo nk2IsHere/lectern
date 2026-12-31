@@ -3,7 +3,8 @@
 // code only when it registers the mod.
 import 'dart:io';
 
-import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
+import 'package:combat_program/combat.dart';
+import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
@@ -16,6 +17,6 @@ void registerBuildMods() {
     PlayerMods.root = dir;
   }
   registerUiMod();
-  registerCombatMod();
+  GameExtensions.replace(GameProgram.ofCode(combatMod, CombatPart.new));
   registerVibrantMod();
 }

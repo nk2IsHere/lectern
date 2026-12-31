@@ -318,11 +318,10 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   spiders of Xara's town in Ep204, the first night in the wilderness of Ep101 and the horde before the fortress in Ep105:
   - `fights/rules.yml` has every value of the rules with its meaning, a season's or an episode's file only what it
     changes. A part that nothing reads gets a note in the log. Reload Mods reads the files again.
-  - The Dart is a program of its own (`program/`). It is also in Lectern still, for an engine that starts no programs
-    (`packages/mcsm_combat_mod`, "Mods as programs"). `Fight` moves Jesse, the enemies and the camera in each tick,
-    from the input that a recording holds. Its chance comes from the seed of the session, and its state is in the
-    snapshots. The scripts in `s2/scripts/` begin and end a fight with those of the game, which keep the health, the
-    death, the weapon and the dialogs. The table `FreeCombat` is between the two.
+  - The Dart is a program of its own (`program/`, "Mods as programs"). `Fight` moves Jesse, the enemies and the camera
+    in each tick, from the input that a recording holds. Its chance comes from the seed of the session, and its state
+    is in the snapshots. The scripts in `s2/scripts/` begin and end a fight with those of the game, which keep the
+    health, the death, the weapon and the dialogs. The table `FreeCombat` is between the two.
   - The clips are the game's. A walking body plays the clip of a step on the legs, a swing on the trunk and a shield by
     directions (`BodyLayers`, `ShieldArm`), with parts of the chore engine that only this mod adds (`BodyClip`,
     `JointTurn` and `JointPose` in `engine_body.dart`). A swing turns the hips in its clip, so the trunk makes that turn
@@ -667,8 +666,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Game`
 (`packages/lectern_mod/lib/game.dart`) is an extension of the session by `GameProgram` (`ext/program/`). Free Combat
 is such a part ([plan](../superpowers/specs/2026-12-30-combat-as-a-program.md)). Its program runs while the player has the
-mod on (`RunningMod.registerGame`, [player](player.md)). The same code in the isolate of the session (`directGame`) plays
-where no program can start and with `--mods-inside=combat`.
+mod on (`RunningMod.registerGame`, [player](player.md)). Lectern has none of its code. The tools and tests make the part
+in their own isolate (`GameProgram.ofCode`). Without the program the mod's scripts leave the fights to the game.
 
 - **Memory.** `HostMemory` has twelve blocks that both sides see, with their addresses in a directory
   (`lectern_mod/lib/src/game/layout.dart`). A block is moved when it grows. The mod has numbers for agents, watched
@@ -692,7 +691,7 @@ where no program can start and with `--mods-inside=combat`.
   snapshot with another version of it is refused, and a recording then plays from its start.
 - **Places.** An agent with `keepPlace` stays where the mod puts it against idles up to priority -500 (`KeptPlaces`).
 - **Tests of a mod.** A mod can ask for something in a call of Lectern alone. A test that reaches into a mod registers
-  the part with a function of its own and runs its code in there (`mods/combat/packages/mcsm_combat_mod/test/game_side.dart`).
+  the part with a function of its own and runs its code in there (`mods/combat/program/test/game_side.dart`).
 - **The cost.** The tick of the horde in Ep105 takes 2.59 ms with Free Combat behind the interface and 2.51 ms on the
   session itself, with some 130 watched agents and 9 requests (machine code, Apple M2 Pro, no window).
 - **The check.** `game_program_data_test.dart` runs a small mod in the isolate of the session and as a program in the

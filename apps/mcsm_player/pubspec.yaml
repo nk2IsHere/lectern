@@ -32,8 +32,6 @@ dependencies:
   mcsm_game:
     path: ../../packages/mcsm_game
   # The build-time mods (lib/src/mods.dart).
-  mcsm_combat_mod:
-    path: ../../mods/combat/packages/mcsm_combat_mod
   lectern_mod:
     path: ../../packages/lectern_mod
   mcsm_ui_mod:
@@ -135,7 +133,9 @@ dependencies:
   win32: ^5.15.0
   ffi: ^2.2.0
 dev_dependencies:
-  # The code of a mod that is a program, for the tests alone.
+  # The code of the mods that are programs, for the tests alone.
+  combat_program:
+    path: ../../mods/combat/program
   mcsm_vibrant_mod:
     path: ../../mods/vibrant/packages/mcsm_vibrant_mod
   # For tool/d1_check.dart.

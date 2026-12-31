@@ -114,9 +114,10 @@ void main() {
             multiLine: true,
           ).firstMatch(f.readAsStringSync())![1]!,
     ];
-    expect(programs, containsAll(['hdr_program', 'vibrant_program']));
-    // The form inside Lectern, for an engine that cannot run programs.
-    expect(programs.remove('combat_program'), isTrue);
+    expect(
+      programs,
+      containsAll(['combat_program', 'hdr_program', 'vibrant_program']),
+    );
     // What the app itself needs, without the packages of its tests.
     final graph =
         jsonDecode(File('.dart_tool/package_graph.json').readAsStringSync())
