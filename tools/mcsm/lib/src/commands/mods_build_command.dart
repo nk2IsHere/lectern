@@ -233,18 +233,22 @@ Future<File> buildModProgram(
 
 String _sdkOnPath() {
   final windows = Platform.isWindows;
-  final exe = windows ? 'dart.exe' : 'dart';
+  // On Windows the dart of a Flutter SDK is a batch file.
+  final names = windows ? const ['dart.exe', 'dart.bat'] : const ['dart'];
   for (final dir in (Platform.environment['PATH'] ?? '').split(
     windows ? ';' : ':',
   )) {
-    final dart = File('$dir/$exe');
-    if (dir.isEmpty || !dart.existsSync()) continue;
-    final bin = File(dart.resolveSymbolicLinksSync()).parent.path;
-    // The dart of a Flutter SDK is a script beside its Dart SDK.
-    for (final sdk in [File(bin).parent.path, '$bin/cache/dart-sdk']) {
-      if (File('$sdk/version').existsSync() &&
-          Directory('$sdk/bin/snapshots').existsSync()) {
-        return sdk;
+    if (dir.isEmpty) continue;
+    for (final name in names) {
+      final dart = File('$dir/$name');
+      if (!dart.existsSync()) continue;
+      final bin = File(dart.resolveSymbolicLinksSync()).parent.path;
+      // The dart of a Flutter SDK is a script beside its Dart SDK.
+      for (final sdk in [File(bin).parent.path, '$bin/cache/dart-sdk']) {
+        if (File('$sdk/version').existsSync() &&
+            Directory('$sdk/bin/snapshots').existsSync()) {
+          return sdk;
+        }
       }
     }
   }
