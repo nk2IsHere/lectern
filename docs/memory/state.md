@@ -37,7 +37,11 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## In flight
 
-- **0.6.0** is a draft release that the owner keeps unpublished for now, on the workstation and the Mac (tag `v0.6.0`, game folder format 7, engine prismarine18, prismarine pin 69f3e2f). Its corpus was 32 of 32 runs the same. It brings the mods that players add: the Mods page in Settings, the installer, the limits on a mod's Lua, the `rfw` screens, texture packs and the [guide](../modding.md) with an example mod ([spec](../superpowers/specs/2026-12-21-player-mods-design.md)). The open checks are in [player](../areas/player.md) "Open items".
+- **0.6.0** is the next release, and there is no 0.5.4 before it. It waits until Free Combat covers every fight, the
+  bosses and the special fights included (the owner, 2026-12-31). A first draft of 2026-12-22 is deleted, unpublished. The
+  release brings the mods that players add ([guide](../modding.md),
+  [spec](../superpowers/specs/2026-12-21-player-mods-design.md)), the look, the four mods below and Free Combat. A test
+  holds each version to the data folder of 0.5.3: its mods, options, save and game folder.
 - Four mods come with Lectern beside the look and the UI, on main and in no release. **Original Game Fixes** (`mods/fixes`,
   on by default) corrects more than eighty faults of the shipped games: jumps and snaps, sounds and lines that were cut or
   never played, prompts and verbs outside of the frame, clouds, glass and shadows. Seven rules in the engine and records in
@@ -49,21 +53,20 @@ Rewrite this page when a landing changes what is live or in flight; never append
   choice plays again in a copy of the playthrough.
 - **Free Combat** (`mods/combat`, off by default, on main and in no release) replaces the game's fights with fights by
   Minecraft's rules: free steps, a camera behind Jesse, a sword with a cooldown, shield, bow, dodge and parry, in the HUD
-  of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). It covers the
-  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. It
-  has blocks to build with, showy moves of the friends and the spiders of Ep204's Xara Town. Next come readable swings, a crowd with targets of its own, the fifteen ordinary
-  fights that are left and the bosses (the owner, 2026-12-30).
+  of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). Seven fights
+  are done, among them the first night of Ep101, the horde of Ep105 with the rescue of three friends, the street of Ep202
+  and the spiders of Ep204's Xara Town. It has blocks to build with and showy moves of the friends. On branches: a sword
+  held across the hand with three readable swings, and the zombie mine and the maze of Ep203. Then come a crowd with
+  targets of its own, friends whom Jesse helps up, the rest of the fifteen ordinary fights, and the thirteen bosses and
+  special fights with the rival first. Fights that are prompts alone stay as they are.
 - **Mods as programs of their own** ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). A mod in Dart is
   compiled alone and starts inside Lectern, so our mods leave the executable and others can write such mods. On main:
   HDR, Vibrant Visuals and Free Combat as such programs, mods by others behind a warning, the drawing of a program on
   the screen, the [guide](../modding.md) with two examples and the kit `lectern_mod` under the MIT licence. Checked on
-  macOS, Linux and on a Windows tablet. The forms inside Lectern of the look, its old editor and Free Combat leave with
-  the branch `combat-leaves`, after the owner has tried the new editor. Designs only: the interface stays in Lectern with
-  more screens open to mods (the owner decides), and updates of our mods without a new Lectern. Unchecked: HDR on a
-  display with HDR.
-- **Engine prismarine21** is built and waits for the owner to publish it. It repairs a crash at the start on Windows for
-  every user name with a letter outside of ASCII. 0.5.3 has it too, and `FLUTTER_VK_CACHE_DIR=0` avoids it. The branch
-  `pin-21` takes the engine.
+  macOS, Linux and on a Windows tablet. No form of these mods is inside Lectern any more, and the look's old editor is
+  gone. The interface stays in Lectern (the owner, 2026-12-31), and a mod can replace more of its screens. A design
+  only: updates of our mods without a new Lectern. Unchecked: HDR on a display with HDR, the replaced screens on Windows
+  and Linux.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
@@ -75,7 +78,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Free Combat on its new base: the swings, the crowd and the rescue of friends, the fifteen ordinary fights, then the bosses.
+- Free Combat to its end, in this order: the swings, the crowd and the rescue of friends, the fifteen ordinary fights,
+  the bosses and special fights, the balance. Then the release 0.6.0.
 - Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
