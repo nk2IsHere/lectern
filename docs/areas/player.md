@@ -1785,6 +1785,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The six screens that `Player.Replace` got on 2026-12-31. Their facts were read from headless runs of both games: timed
+  and plain prompts, an arrow, the rings, a dialog box, both death screens, Season One's inventory and the empty recipe
+  pages. Not checked: a built Lectern, a real pad, a filled recipe, Season Two's inventory, a verb of Season Two, the
+  meter of a real struggle, a press in the inventory or on a crafting page, and the prompts in the scene as they make
+  room for a mod's.
 - Mods that players add, checked in the released Linux build with a real mouse and keys at 1920 by 1080
   (`$MCSM_DATA/evidence/mods-app/`): a zip and a folder through the system's dialogs, a refused zip with its Lua error,
   the switch by a click on the box, the order, Remove, Open Folder, Get Help, the progress of a texture pack, an option
