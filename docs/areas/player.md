@@ -96,11 +96,11 @@ reads our sources through `readText`, which gives LF for CRLF files.
 
 ### Releases
 
-A release is one bundle per target with the player, the `mcsm` tool that makes the game folder, impellerc of the
-engine and the files that both read at run time. It holds no game data. One script per OS in `tools/release/` builds
-it from the checkout on that OS for the CPU of that computer and writes the bundle with its SHA-256 into
-`build/release/`. The bundle's name is `PRODUCT_NAME` of the macOS runner's `AppInfo.xcconfig`, the one place that
-sets it. The version is the player's pubspec `version:`.
+A release is one bundle per target with the player, the `mcsm` tool that makes the game folder, impellerc and the
+compiler for mods of the engine, the libraries of our own compiled mods and the files that these read at run time. It
+holds no game data. One script per OS in `tools/release/` builds it from the checkout on that OS for the CPU of that
+computer and writes the bundle with its SHA-256 into `build/release/`. The bundle's name is `PRODUCT_NAME` of the macOS
+runner's `AppInfo.xcconfig`, the one place that sets it. The version is the player's pubspec `version:`.
 
 | OS | Script | Bundle |
 |---|---|---|
@@ -115,8 +115,9 @@ checkout's version, commit and engine, the bundled `mcsm` and impellerc started 
 game declarations`), one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`, twice,
 the second time from its cache of compiled entries), the libraries of the compiled mods (`mcsm mods shipped`) and, with
 `--player`, the player's start over a data folder without a game, with its line of the declarations and the start of
-the compiled mods without a compile, up to the setup's main menu. A player or a tool that does not read the
-declarations stops at its start.
+the compiled mods without a compile, up to the setup's main menu. The game folder of that start has the pointers of
+0.5.3, and Free Combat is on by the Mods page's file. A player or a tool that does not read the declarations stops at
+its start.
 
 #### Making a release
 
@@ -128,6 +129,11 @@ message and push the tag. `--cleanup=verbatim` keeps the notes' `##` headings, w
 git tag -a v0.2.1 --cleanup=verbatim -F <the notes file>
 git push origin v0.2.1
 ```
+
+After a release, add its data folder to `apps/mcsm_player/test/fixtures/` as `data_<version>`, written by the published
+version and cut down to files without game data. `upgrade_test.dart`, `upgrade_data_test.dart` and
+`upgrade_plan_test.dart` of `tools/mcsm` then hold every later version to it: each mod that comes with Lectern reaches a
+player who updates, the options keep their names, the save is found and an older game folder has its migration.
 
 The workflow stops at once when the tag is not `v` and the pubspec's version. Then one job per target builds and checks
 its bundle on the patched engine of `prismarine.yaml`, which `tools/ci/prismarine.sh` fetches from prismarine's release:
@@ -155,21 +161,23 @@ the file `bundle.json` (version, commit, engine, target):
 |---|---|---|
 | The player | `<Name>.app/Contents/MacOS/` | the folder itself |
 | `bundle.json`, `mods/` and the shader sources | `Contents/Resources/` | `data/` |
-| `mcsm` and `impellerc` with impeller's `shader_lib/` | `Contents/Helpers/bin/` | `tools/bin/` |
+| `mcsm`, `impellerc` with impeller's `shader_lib/`, `gen_snapshot` for mods that are programs and `platform_strong.dill`, which `mcsm mods build` reads | `Contents/Helpers/bin/` | `tools/bin/` |
+| The libraries of our compiled mods, one for each CPU | `Contents/Resources/programs/` | `data/programs/` |
 | The tool's native libraries | `Contents/Helpers/<cpu>/lib/` | `tools/lib/` |
 
 The tool loads its libraries from `../lib/` beside its executable, which `dart build cli` sets: `bin/` and `lib/` stay
 together. lipo does not join two Dart programs into one file. The macOS app holds the tool of each CPU in
 `Contents/Helpers/arm64/` and `Contents/Helpers/x86_64/`, and `Contents/Helpers/bin/mcsm` is a launcher that starts the
-one of the Mac's CPU. The resources keep their paths in the repository: `mods/ui` and `mods/hdr` without their Dart
-packages, which are compiled into the player, the effects of `mcsm_convert` that the S2 shader stage reads, the shader
-sources of `mcsm_look_scene` that S1's program cook reads and the packages' notices. `mcsmRoot()` is this folder in a
-release and the checkout otherwise. The game folder's mod pointers (`ui.yml`, `path: mods/ui`) start from it, in a
-checkout and in a release alike, as does the setup's own kit in `mods/ui/made`. The tool finds the release's impellerc
-after `$PRISMARINE_IMPELLERC`. `mcsm game update` runs from a release without a checkout: the provenance takes the
-release's commit, a new folder gets pointers to the release's mods before its first season, the installs come from the
-places of the install lookup except `s1/` and `s2/` beside a checkout and the reminder of slicer commits is left out. A
-player started from a release logs the release, its tools and the game folder's mods.
+one of the Mac's CPU. The resources keep their paths in the repository: the mods without the Dart packages of
+`mods/ui`, which are compiled into the player, and without the sources of the programs, the effects of `mcsm_convert`
+that the S2 shader stage reads, the shader sources of `mcsm_look_scene` that S1's program cook reads and the packages'
+notices. `mcsmRoot()` is this folder in a release and the checkout otherwise. The game folder's mod pointers (`ui.yml`,
+`path: mods/ui`) start from it, in a checkout and in a release alike, as does the setup's own kit in `mods/ui/made`.
+The tool finds the release's impellerc after `$PRISMARINE_IMPELLERC`. `mcsm game update` runs from a release without a
+checkout: the provenance takes the release's commit, a new folder gets pointers to the release's mods before its first
+season, the installs come from the places of the install lookup except `s1/` and `s2/` beside a checkout and the
+reminder of slicer commits is left out. A player started from a release logs the release, its tools and the game
+folder's mods.
 
 A release's data folder is the user's own: `~/Library/Application Support/Lectern` on macOS, `%LOCALAPPDATA%/Lectern`
 on Windows and `$XDG_DATA_HOME/lectern`, by default `~/.local/share/lectern`, on Linux (`userDataDir` of
@@ -962,14 +970,15 @@ Display and the main menu's first start without `--menu-press`, has S2's gamma s
 (`ui_gamma_image`). A game folder without S2, such as one whose conversion has made only S1 so far, shows S1's title
 scaled to the same near black.
 
-HDR output is the mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)), on when the game
-folder points to it (`hdr.yml`). It is a program of its own ("Compiled mods" below). On a display that can show HDR it adds HDR (off by default), Peak
-Brightness, Paper White (Windows and Linux), a three-step HDR Setup and Glowing Particles (400 % by default on S2's
-flames, sparks and glows, [look](look.md)), kept as `Player - HDR*` and `Player - Paper White`. While HDR is on, the
-window's surfaces hold extended sRGB in half floats and the output pass applies the brightness, maps the highlights
-toward the display's peak and encodes the picture. On macOS the peak follows the display's EDR headroom, which the
-runner reports once a second, easing over half a second. On Windows a surface switch at the start retries five times
-while the view has no swapchain, then stays SDR with a log line. A captured frame in this range also goes into an EXR file of linear light (`capture_range.dart`).
+HDR output is the mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)), a program of its own
+("Compiled mods" below). On a display that can show HDR it adds HDR (off by default), Peak Brightness, Paper White
+(Windows and Linux), a three-step HDR Setup and Glowing Particles (400 % by default on S2's flames, sparks and glows,
+[look](look.md)), kept as `Player - HDR*` and `Player - Paper White`. While HDR is on, the window's surfaces hold
+extended sRGB in half floats and the output pass applies the brightness, maps the highlights toward the display's peak
+and encodes the picture. On macOS the peak follows the display's EDR headroom, which the runner reports once a second,
+easing over half a second. On Windows a surface switch at the start retries five times while the view has no swapchain,
+then stays SDR with a log line. A captured frame in this range also goes into an EXR file of linear light
+(`capture_range.dart`).
 A mod extends the player through `UiSettingsExtensions` (mcsm_ui: rows, pages and the render options) and
 `FrameOutputs` (mcsm_look_scene: the renderer's last pass). The runners' channel `mcsm/display` has the display's range
 and switches the window's (`range`, `changed`, `setRange`; [engine](engine.md)).
@@ -986,9 +995,12 @@ compiler, whose file changes when the app is signed. `mcsm mods shipped` checks 
 the version that made the libraries. The release scripts end with an error when it fails.
 
 `ModPrograms.start` (`lib/src/app/mods/programs/`) starts a program of Lectern's own `mods/` before the first frame's
-shaders load. It compiles a program without a library into
-`programs/` of the data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine
-start none. The log has the reason in a line `mod hdr: not started`.
+shaders load. These are the mods of `ShippedPrograms.own`, HDR and Vibrant Visuals. The game folder's pointer decides where
+there is one: `enabled: false` turns the mod off, and a pointer to a folder outside of Lectern's `mods/` starts nothing.
+Without the pointer the mod starts too, as a game folder that an older Lectern made has no pointer to a newer mod. Free
+Combat is a mod of the Mods page and takes no pointer. A program without a library is compiled into `programs/` of the
+data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine start none. The log
+has the reason in a line `mod hdr: not started`.
 
 `ModPlayer` joins the program's part in the UI isolate. It is the renderer's `FrameOutput` and an extension of the
 settings. The mod gives its rows, the values of its pages and the values of its last pass as data. Lectern draws them.
@@ -2119,19 +2131,18 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the Gatekeeper dialog and Open Anyway on screen (an unattended run must not show it), SmartScreen on a downloaded
   zip, the setup's own start of the bundled tool and a computer without the redistributable or the SDKs. A player of a
   release logs "snapshot shadow: not built", a developer's line.
-- `release.yml` has not run on GitHub. Its macOS steps ran on the Mac and its Linux x64 steps in the container of
-  `tool/linux/Dockerfile`, each bundle's check passing with the player at the setup's main menu (on Metal and on Vulkan
-  with llvmpipe under headless mutter). The engine archives of prismarine5 for `linux-arm64` and `windows-arm64` hold no
-  impellerc. `prismarine engine` refuses such an engine. The arm64 jobs stop at the engine step until an engine release
-  packs impellerc for arm64. Not checked: the Windows steps, Xcode on the macos-26 runner, the player's start on a
-  Windows runner and the signing step with the secret.
+- `release.yml` has built every release since 0.2.0, last the draft of 0.6.0 on 2026-12-22 for all five targets. It has
+  not run since mods are programs. The build of their shaders on the macos-26 runner, the tool for Intel Macs beside them
+  and the bundles for Arm of Linux and Windows are open. The bundles for x64 of Linux and Windows were built with them in
+  our container and VM. The Windows runner has no Vulkan, so the player's start there does not count. The signing step
+  has not run, as the repository has no key.
 - `--menu-press` stops the Linux player at its first picture with a null check in `RenderRepaintBoundary.toImage` on
   the headless GNOME Shell, with and without `--background=on`; the menu and the setup draw without it. Not traced.
 - Updates (`$MCSM_DATA/evidence/updater/`): an update from 0.1.0 to 0.1.1 and a go back, both built from the branch,
   ran through the main menu on macOS and on Linux from the tarball and the AppImage (`update_check.sh`). Not checked:
-  Windows (`update_check.ps1` is ready), an Intel Mac, the real GitHub address while the repository is private, an
-  update with migrations (plan step U4), the file picker of Update from File and Release Notes' browser. `hdiutil
-  attach` warns on macOS 27 that it is deprecated in favour of `diskutil image attach`.
+  Windows (`update_check.ps1` is ready), an Intel Mac, an update with migrations (plan step U4), the file picker of
+  Update from File and Release Notes' browser. `hdiutil attach` warns on macOS 27 that it is deprecated in favour of
+  `diskutil image attach`.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - Restart-at reopens the slice (10 to 20 s) and music restarts from its event start after a skip.
 - A route replayed faster than real time shows the UI's screens seconds behind the game (Ep201's settings route at 38 to

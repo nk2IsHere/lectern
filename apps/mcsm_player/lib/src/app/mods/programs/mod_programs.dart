@@ -25,7 +25,7 @@ abstract final class ModPrograms {
   static const file = 'program.dill';
 
   /// The compiled mods that come with Lectern, in the order of their start.
-  static const shipped = ['hdr', 'vibrant'];
+  static const shipped = ShippedPrograms.own;
 
   /// The mods that run in this isolate, by id. The other isolates of a session
   /// get them at their start.
@@ -33,26 +33,6 @@ abstract final class ModPrograms {
 
   /// The reason why a mod does not run, by its id.
   static final problems = <String, String>{};
-
-  /// The folder of the compiled mod [id], or null when the game folder has no
-  /// pointer to it.
-  ///
-  /// Only the mods that come with Lectern count. The folder has to be the one
-  /// in Lectern's own `mods/`, whatever the pointer says.
-  static String? folderOf(String id, {String? game, String? root}) {
-    final own = root ?? mcsmRoot();
-    if (own == null) return null;
-    final folder = SliceOverlays.pointedFolder('${game ?? gameDir()}/$id.yml');
-    if (folder == null) return null;
-    try {
-      final there = Directory(folder).resolveSymbolicLinksSync();
-      final mine = Directory('$own/mods/$id').resolveSymbolicLinksSync();
-      if (there == mine) return slashed(folder);
-    } on FileSystemException {
-      // A folder that is gone.
-    }
-    return null;
-  }
 
   /// The folders of the mod [id], whose files are in [folder].
   static ModFolders foldersOf(String id, String folder) =>
@@ -65,7 +45,7 @@ abstract final class ModPrograms {
     String id, {
     required void Function(String line) log,
   }) async {
-    final folder = folderOf(id);
+    final folder = ShippedPrograms.folderOf(id, gameDir());
     if (folder == null) return false;
     try {
       final clock = Stopwatch()..start();

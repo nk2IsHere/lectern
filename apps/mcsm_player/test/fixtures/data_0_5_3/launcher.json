@@ -1,0 +1,22 @@
+{
+  "input": {
+    "kind": "auto"
+  },
+  "renderPrefs": {
+    "Player - Brightness": "115",
+    "Player - Check for Updates": "0",
+    "Player - Developer Options": "1",
+    "Player - Frame Delivery": "low latency",
+    "Player - Frame Rate Limit": "60",
+    "Player - HDR": "1",
+    "Player - HDR Black": "64",
+    "Player - HDR Particles": "200",
+    "Player - HDR Peak": "30",
+    "Player - Interface MSAA": "4",
+    "Player - Paper White": "200",
+    "Render - Bokeh Quality": "3",
+    "Render - DOF Quality": "2",
+    "Render - HBAO Platform Preset": "5"
+  },
+  "windowMode": "windowed"
+}

@@ -1,0 +1,82 @@
+{
+ "name": "_saveslot1_id.estore",
+ "lastEventId": 6,
+ "pageSize": 32768,
+ "events": [
+  {
+   "id": 1,
+   "data": [
+    {
+     "key": {
+      "sym": "22b4f702006e4e3a"
+     },
+     "values": [
+      {
+       "sym": "8f9b539b0a8e7019"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "data": [
+    {
+     "key": {
+      "sym": "625874a31ea13bb1"
+     },
+     "values": [
+      {
+       "sym": "74d47db52dd9d10b"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "data": [
+    {
+     "key": {
+      "sym": "625874a31ea13bb1"
+     },
+     "values": [
+      {
+       "sym": "29d825585e7e3c46"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "data": [
+    {
+     "key": {
+      "sym": "625874a31ea13bb1"
+     },
+     "values": [
+      {
+       "sym": "9c366bd4300a97d6"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "data": [
+    {
+     "key": {
+      "sym": "48fa4cc44ade92f3"
+     },
+     "values": [
+      {
+       "num": 1.0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

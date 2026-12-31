@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../mcsm_paths.dart' show mcsmRoot;
 import 'engine_tools.dart';
 import 'list_slashed.dart';
 import 'mod_program.dart';
@@ -20,24 +21,62 @@ abstract final class ShippedPrograms {
   /// The folder of the libraries in a release's resources.
   static const folder = 'programs';
 
+  /// The compiled mods that are parts of Lectern, in the order of their start.
+  /// The Mods page has the others, which need no pointer.
+  static const own = ['hdr', 'vibrant'];
+
+  /// The folder of the mod [id] of [own] for the game folder [game], in `mods/`
+  /// of [root] or of the running Lectern. Null when the mod does not run.
+  ///
+  /// The pointer `<id>.yml` of the game folder decides where there is one. It
+  /// can turn the mod off, and one to another folder starts nothing, as a game
+  /// folder can come from another computer. A game folder without the pointer,
+  /// such as one that an older Lectern made, has the mod.
+  static String? folderOf(String id, String game, {String? root}) {
+    final lectern = root ?? mcsmRoot();
+    if (lectern == null) return null;
+    final mine = '${slashed(lectern)}/mods/$id', pointer = '$game/$id.yml';
+    if (!File(pointer).existsSync()) {
+      return Directory(mine).existsSync() ? mine : null;
+    }
+    final folder = SliceOverlays.pointedFolder(pointer);
+    if (folder == null) return null;
+    try {
+      final there = Directory(folder).resolveSymbolicLinksSync();
+      if (there == Directory(mine).resolveSymbolicLinksSync()) {
+        return slashed(folder);
+      }
+    } on FileSystemException {
+      // A folder that is gone.
+    }
+    return null;
+  }
+
   // alloc-cold: once per recording and replay.
-  /// The compiled mods of Lectern that the game folder [game] points to, each
-  /// with its version and the hash of its program, as the header of a recording
-  /// names them.
-  static List<Map<String, String>> inUse(String game) {
+  /// The compiled mods that the game folder [game] has, those it points to and
+  /// those of [own] without a pointer, each with its version and the hash of
+  /// its program, as the header of a recording names them.
+  static List<Map<String, String>> inUse(String game, {String? root}) {
     final d = Directory(game);
     if (!d.existsSync()) return const [];
-    return [
-      for (final e in listSlashed(d)..sort((a, b) => a.path.compareTo(b.path)))
+    final folders = {
+      for (final id in own)
+        if (!File('$game/$id.yml').existsSync())
+          id: ?folderOf(id, game, root: root),
+      for (final e in listSlashed(d))
         if (e is File && e.path.endsWith('.yml'))
-          if (SliceOverlays.pointedFolder(e.path) case final folder?)
-            if (ModProgram.hashIn(folder) case final hash?)
-              {
-                'id': baseNameOf(e.path).replaceFirst(RegExp(r'\.yml$'), ''),
-                'version':
-                    '${SliceOverlays.metadataOf(folder)?['version'] ?? ''}',
-                'program': hash.substring(0, 16),
-              },
+          baseNameOf(e.path).replaceFirst(RegExp(r'\.yml$'), ''):
+              ?SliceOverlays.pointedFolder(e.path),
+    };
+    return [
+      for (final id in folders.keys.toList()..sort())
+        if (ModProgram.hashIn(folders[id]!) case final hash?)
+          {
+            'id': id,
+            'version':
+                '${SliceOverlays.metadataOf(folders[id]!)?['version'] ?? ''}',
+            'program': hash.substring(0, 16),
+          },
     ];
   }
 

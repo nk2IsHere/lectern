@@ -1,0 +1,43 @@
+{
+ "name": "saveslot1.bundle",
+ "entries": {
+  "metadata_slot.prop": {
+   "flags": 0,
+   "parents": [
+    {
+     "file": "metadata_slot.prop"
+    }
+   ],
+   "props": [
+    {
+     "type": "float",
+     "key": {
+      "$sym": "034f44fffd2e41f8"
+     },
+     "value": 4.0
+    },
+    {
+     "type": "int32",
+     "key": {
+      "$sym": "b218e7c003a67ce9"
+     },
+     "value": 1
+    },
+    {
+     "type": "int32",
+     "key": {
+      "$sym": "7c725227a47fd1ba"
+     },
+     "value": 1
+    },
+    {
+     "type": "String",
+     "key": {
+      "$sym": "f235e9fce9562e01"
+     },
+     "value": "_saveslot1_autosave.bundle"
+    }
+   ]
+  }
+ }
+}

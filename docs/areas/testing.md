@@ -361,8 +361,6 @@ sent to a new agent.
 
 ## Open items
 
-- The workflows have not run on GitHub. Without game data the lints and `tools/ci/dart_tests.sh` pass on the Mac. The
-  steps of the Flutter job and `dart_tests.sh` pass in the container of `tool/linux/Dockerfile` on Linux x64.
 - Tests that still need private data, against "Test data": the `mcsm_enlighten` crate's `duster_oracle` needs a
   RenderDoc capture of the duster pass in `$MCSM_DUSTER_CAPTURE` (Cave Wonders' `cap3` is no longer kept; a new capture
   and a fixture of its words would make it an oracle fixture test) and its `slice_same` reads the `.enl` files extracted

@@ -1,0 +1,63 @@
+{
+ "name": "_saveslot1_autosave.bundle",
+ "entries": {
+  "metadata_save.prop": {
+   "flags": 0,
+   "parents": [
+    {
+     "file": "metadata_save.prop"
+    }
+   ],
+   "props": [
+    {
+     "type": "String",
+     "key": {
+      "$sym": "5c36a605e4e7890f"
+     },
+     "value": "2026-12-31 10:05:50"
+    },
+    {
+     "type": "String",
+     "key": {
+      "$sym": "e8945ced513e60cd"
+     },
+     "value": "Minecraft101"
+    },
+    {
+     "type": "int32",
+     "key": {
+      "$sym": "7e7be4fd8f464350"
+     },
+     "value": 1
+    },
+    {
+     "type": "String",
+     "key": {
+      "$sym": "98a7e965982e6e98"
+     },
+     "value": ""
+    },
+    {
+     "type": "String",
+     "key": {
+      "$sym": "cf3df642133f0f79"
+     },
+     "value": "TheEnd"
+    },
+    {
+     "type": "int32",
+     "key": {
+      "$sym": "037b536d294d9d9a"
+     },
+     "value": 1
+    }
+   ]
+  }
+ },
+ "save": {
+  "script": "TheEnd.lua",
+  "locations": [],
+  "runtimeSets": {},
+  "resourceSets": []
+ }
+}
