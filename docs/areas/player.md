@@ -271,6 +271,7 @@ bad command line exits with code 64.
 | `--sim=`, `--plan-build=isolate\|inline` | The sim and S2's frame plan on their own isolates (real time) or on the UI isolate (a capture). |
 | `--mods=on\|off` | The mods that the player added. On by default only in a start without `--start`, `--load`, `--start-at`, `--route`, `--input`, `--capture` and `--background=on`. |
 | `--mods-inside=<id>,…` | The mods of Lectern whose code inside Lectern runs in place of their program, for a comparison of both forms. `vibrant` and `combat` have such code. |
+| `--mods-inside=<id>,…` | The mods of Lectern whose code inside Lectern runs in place of their program, for a comparison of both forms. No mod in the list of programs has such code now. |
 | `--snapshots=on\|off\|read\|write` | Read: `--start-at` starts from the latest snapshot. Write: snapshots in `<run>/snapshots` at scene opens and every 180 s. A capture only reads. |
 | `--preload=on\|off`, `--prewarm=on\|off` | Audio decoded ahead and scenes made ready before their switch; a capture does neither. |
 | `--render-quality=<1-9>` | S1's Render Quality without changing the prefs ([post](../formats/telltale/visual/post.md) "Render Quality"). |

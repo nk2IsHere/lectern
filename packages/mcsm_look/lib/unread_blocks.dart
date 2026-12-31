@@ -1,3 +1,6 @@
+/// The check of cooked Vulkan shaders for uniform blocks that nothing reads.
+library;
+
 import 'dart:io';
 import 'dart:typed_data';
 

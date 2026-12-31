@@ -7,8 +7,6 @@ import 'package:mcsm_paths/mcsm_paths.dart' show mcsmRoot;
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
-import 'package:mcsm_vibrant_mod/mcsm_vibrant_mod.dart';
-import 'package:mcsm_vibrant_mod_screens/mcsm_vibrant_mod_screens.dart';
 
 import 'app/mods/programs/mod_programs.dart';
 import 'app/mods/programs/running_mods.dart';
@@ -25,7 +23,6 @@ void registerBuildMods({
   final programs = {for (final m in running) m.id};
   registerUiMod();
   if (!programs.contains(combatMod)) registerCombatMod();
-  if (!programs.contains(vibrantId)) registerVibrantMod();
   for (final m in running) {
     m
       ..registerLook()
@@ -42,15 +39,6 @@ void registerBuildMods({
         game: registerCombatMod,
       );
     }
-    if (vibrantFolder() case final folder? when !programs.contains(vibrantId)) {
-      ModPrograms.registerInside(
-        vibrantId,
-        VibrantPlayer.new,
-        folder: folder,
-        log: debugPrint,
-      );
-    }
-    registerVibrantScreens(asProgram: programs.contains(vibrantId));
     ModScreenErrors.install();
   }
 }
