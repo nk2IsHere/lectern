@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-30)
+# State (2026-12-31)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -50,14 +50,20 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - **Free Combat** (`mods/combat`, off by default, on main and in no release) replaces the game's fights with fights by
   Minecraft's rules: free steps, a camera behind Jesse, a sword with a cooldown, shield, bow, dodge and parry, in the HUD
   of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). It covers the
-  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. The branch `combat`
-  adds blocks to build with, showy moves of the friends and the spiders of Ep204's Xara Town. It lands with the move of
-  the mod into a program of its own. Then come readable swings, a crowd with targets of its own, the fifteen ordinary
+  first night of Ep101, the horde of Ep105 with the rescue of three friends, and the street of Ep202. It
+  has blocks to build with, showy moves of the friends and the spiders of Ep204's Xara Town. Next come readable swings, a crowd with targets of its own, the fifteen ordinary
   fights that are left and the bosses (the owner, 2026-12-30).
 - **Mods as programs of their own** ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). A mod in Dart is
-  compiled alone and starts inside Lectern, so our mods leave the executable and others can write such mods. HDR is the
-  first one and on main. In work on branches: Vibrant Visuals, Free Combat, mods by others with a warning before
-  anything of them runs, and the guide for authors. Unchecked: HDR on a display with HDR and on Windows.
+  compiled alone and starts inside Lectern, so our mods leave the executable and others can write such mods. On main:
+  HDR, Vibrant Visuals and Free Combat as such programs, mods by others behind a warning, the drawing of a program on
+  the screen, the [guide](../modding.md) with two examples and the kit `lectern_mod` under the MIT licence. Checked on
+  macOS, Linux and on a Windows tablet. The forms inside Lectern of the look, its old editor and Free Combat leave with
+  the branch `combat-leaves`, after the owner has tried the new editor. Designs only: the interface stays in Lectern with
+  more screens open to mods (the owner decides), and updates of our mods without a new Lectern. Unchecked: HDR on a
+  display with HDR.
+- **Engine prismarine21** is built and waits for the owner to publish it. It repairs a crash at the start on Windows for
+  every user name with a letter outside of ASCII. 0.5.3 has it too, and `FLUTTER_VK_CACHE_DIR=0` avoids it. The branch
+  `pin-21` takes the engine.
 - The Vibrant Visuals look (`mods/vibrant`, [look](../areas/look.md)) is on main, off by default and in no release. Every
   scene of both seasons is lit as the environment that it is: its place, its hour and its story choose the light, the
   shade and the air, and the original gives one signature colour at most ([decisions](decisions.md)). Each was seen at
@@ -69,7 +75,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Mods as programs of their own in full, before any new fight (the owner, 2026-12-30), then Free Combat on that base.
+- Free Combat on its new base: the swings, the crowd and the rescue of friends, the fifteen ordinary fights, then the bosses.
 - Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
