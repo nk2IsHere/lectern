@@ -1,0 +1,7 @@
+# ep101: an episode of s1.
+dependencies: [s1]
+options: [male]
+format: 7
+compatible: 6
+contents: "0000000000000002"
+base: {s1: "0000000000000001"}

@@ -190,18 +190,15 @@ if ((player)); then
   for v in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND; do
     [[ -n ${!v:-} ]] && extra+=("$v=${!v}")
   done
-  # The player starts the compiled mods that its game folder points to, and with
-  # --mods=on those of the Mods page that are on. The latter have an api of
-  # their own in metadata.yml and take no pointer.
+  # The game folder has the pointers that 0.5.3 wrote. The compiled mods that
+  # are parts of Lectern start without theirs, and those of the Mods page, with
+  # an api of their own in metadata.yml, where that page's file has them on.
   mkdir -p "$work/data/converted/game" "$work/data/mods"
+  cp "$app_src"/test/fixtures/data_0_5_3/converted/game/*.yml "$work/data/converted/game/"
   on=
   for m in "$repo"/mods/*/program/lib/main.dart; do
     m=$(basename "${m%/program/lib/main.dart}")
-    if grep -q '^api:' "$repo/mods/$m/metadata.yml"; then
-      on+="${on:+, }{\"id\": \"$m\", \"on\": true}"
-    else
-      echo "path: mods/$m" > "$work/data/converted/game/$m.yml"
-    fi
+    grep -q '^api:' "$repo/mods/$m/metadata.yml" && on+="${on:+, }{\"id\": \"$m\", \"on\": true}"
   done
   echo "{\"mods\": [$on]}" > "$work/data/mods/mods.json"
   logpath=$log

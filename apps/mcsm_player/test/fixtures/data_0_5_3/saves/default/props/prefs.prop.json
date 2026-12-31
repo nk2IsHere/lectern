@@ -1,0 +1,57 @@
+{
+ "name": "prefs.prop",
+ "set": {
+  "flags": 0,
+  "parents": [],
+  "props": [
+   {
+    "type": "Vector2",
+    "key": {
+     "$sym": "64cde7932abc79e4"
+    },
+    "value": [
+     1920.0,
+     1080.0
+    ]
+   },
+   {
+    "type": "Vector2",
+    "key": {
+     "$sym": "ee36f14c927951dc"
+    },
+    "value": [
+     1920.0,
+     1080.0
+    ]
+   },
+   {
+    "type": "String",
+    "key": {
+     "$sym": "dff4ea0911a41969"
+    },
+    "value": "Minecraft101"
+   },
+   {
+    "type": "String",
+    "key": {
+     "$sym": "65b970e41456f09e"
+    },
+    "value": "saveslot1.bundle"
+   },
+   {
+    "type": "bool",
+    "key": {
+     "$sym": "8cf63c967fe4ae9f"
+    },
+    "value": true
+   },
+   {
+    "type": "bool",
+    "key": {
+     "$sym": "d0456d1ebef449b1"
+    },
+    "value": false
+   }
+  ]
+ }
+}

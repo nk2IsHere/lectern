@@ -1,0 +1,5 @@
+# ep101_male: the male layer of ep101.
+dependencies: [ep101]
+format: 7
+compatible: 6
+base: {ep101: "0000000000000002", s1: "0000000000000001"}
