@@ -31,9 +31,6 @@
     "packages/mcsm_look": {
       "dart:unintended_html_in_doc_comment": 1
     },
-    "packages/mcsm_look_scene": {
-      "flutter:unawaited_futures": 1
-    },
     "packages/mcsm_lua": {
       "dart:prefer_final_locals": 3,
       "dart:prefer_single_quotes": 1
