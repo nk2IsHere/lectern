@@ -156,16 +156,17 @@ String? _inputOf(UiScreenContext c, String name, String kind) {
   return shown == null ? null : inputName(shown);
 }
 
-/// The way that the arrow [p] points. Its mesh points along its y axis.
+/// The way that the arrow [p] stands for. Most arrows have it in their name,
+/// however the scene has turned them. One of several arrows has a number there,
+/// and the game turns it. Its mesh points along its y axis.
 String _directionOf(BoundAgent p) {
-  final x = p.n('yx'), y = p.n('yy');
-  if (x == 0 && y == 0) {
+  final name = p.name.toLowerCase();
+  if (!name.contains('multi') && name.contains('arrow')) {
     for (final way in _ways) {
-      if (p.name.toLowerCase().contains(way.toLowerCase())) {
-        return way.toLowerCase();
-      }
+      if (name.contains(way.toLowerCase())) return way.toLowerCase();
     }
   }
+  final x = p.n('yx'), y = p.n('yy');
   return x.abs() > y.abs()
       ? (x < 0 ? 'left' : 'right')
       : (y > 0 ? 'down' : 'up');

@@ -123,13 +123,14 @@ void main() {
       expect(left(0, 0, shown: ''), isNull);
     });
 
-    test('the arrows point where they are turned', () {
+    test('the arrows and their ways', () {
       const mesh = {'mesh': 'ui_quicktimeEvent_arrow.d3dmesh'};
       final got = facts('prompt', 'qte', {
+        // A scene can turn an arrow. It stays the one for its key.
         'ui_quicktimeEvent_arrowLeft': {
           ...mesh,
-          'yx': -0.225,
-          'yy': 0.022,
+          'yx': 0.022,
+          'yy': -0.225,
           'tex.ui_quicktimeEvent_arrow': 'ui_quicktimeEvent_arrow',
         },
         'ui_quicktimeEvent_arrowDown': {
