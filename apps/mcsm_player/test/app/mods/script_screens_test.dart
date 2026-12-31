@@ -21,6 +21,7 @@ widget root = Center(child: Text(text: data.line.text));
 /// The screens of the player scripts, in the main menu and in the place of
 /// Lectern's own.
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   registerUiModScreens();
   late Directory tmp;
   late String root, slice;
