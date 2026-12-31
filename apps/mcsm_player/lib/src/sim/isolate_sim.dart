@@ -18,6 +18,8 @@ import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';
 import '../app/launch/args.dart';
+import '../app/mods/programs/mod_programs.dart';
+import '../app/mods/programs/running_mods.dart';
 import '../mods.dart';
 import 'sim_client.dart';
 import 'sim_host.dart';
@@ -65,6 +67,10 @@ class IsolateSim implements SimClient {
         start,
         // The menu's hidden sessions run without the mods' Lua.
         a.modsRoot == null ? null : PlayerMods.root,
+        [
+          for (final m in ModPrograms.running.values)
+            if (m.hasGame) m,
+        ],
       ),
       onError: errors.sendPort,
       onExit: exits.sendPort,
@@ -294,13 +300,13 @@ class IsolateSim implements SimClient {
 
   /// The sim isolate: opens the game, then serves requests in order.
   static Future<void> _main(
-    (SendPort, PlayerArgs, SimStart?, String?) args,
+    (SendPort, PlayerArgs, SimStart?, String?, List<RunningMod>) args,
   ) async {
-    final (reply, a, start, modsRoot) = args;
+    final (reply, a, start, modsRoot, running) = args;
     PlayerMods.root = modsRoot;
     // Keeps the isolate alive after a crash ends the request loop.
     final alive = RawReceivePort();
-    registerBuildMods();
+    registerBuildMods(running: running);
     final host = SimHost.open(
       a,
       log: (m) => reply.send(('log', m)),

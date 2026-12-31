@@ -169,7 +169,7 @@ final class MenuMods extends ModsView with ChangeNotifier {
     _errors = null;
     _textures.look();
     changed();
-    if (on && m.program != null && (_programs?.held ?? false)) {
+    if (on && m.program != null && !m.shipped && (_programs?.held ?? false)) {
       askAfterUncleanEnd();
     }
   }

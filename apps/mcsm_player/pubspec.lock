@@ -65,6 +65,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.1"
+  combat_program:
+    dependency: transitive
+    description:
+      path: "../../mods/combat/program"
+      relative: true
+    source: path
+    version: "0.0.0"
   cross_file:
     dependency: transitive
     description:
@@ -405,13 +412,6 @@ packages:
     dependency: "direct main"
     description:
       path: "../../mods/combat/packages/mcsm_combat_mod"
-      relative: true
-    source: path
-    version: "0.0.0"
-  mcsm_combat_mod_screens:
-    dependency: "direct main"
-    description:
-      path: "../../mods/combat/packages/mcsm_combat_mod_screens"
       relative: true
     source: path
     version: "0.0.0"

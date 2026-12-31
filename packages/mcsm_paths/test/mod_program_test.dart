@@ -40,6 +40,19 @@ void main() {
     expect((m.program, m.isConfirmed, m.runs), (null, true, true));
   });
 
+  test('a mod of Lectern runs with and without the file of its program', () {
+    final repo = SliceOverlays.repo;
+    addTearDown(() => SliceOverlays.repo = repo);
+    SliceOverlays.repo = slashed(tmp.path);
+    PlayerMods.shipped = true;
+    PlayerMods.root = '${slashed(tmp.path)}/player';
+    write('a/metadata.yml', '$meta$fits');
+    expect((read().program, read().runs), (null, true));
+    write('a/program.dill', 'one');
+    final m = read();
+    expect((m.program?.fits, m.isConfirmed, m.runs), (true, true, true));
+  });
+
   test('a program is confirmed by the hash of its file', () {
     write('a/metadata.yml', '$meta$fits');
     write('a/program.dill', 'one');
