@@ -57,7 +57,7 @@ final class ModScreenWatch {
       painter != null || foregroundPainter != null,
     RawImage(:final image) => image != null,
     ColoredBox(:final color) => color.a > 0,
-    DecoratedBox() || LeafRenderObjectWidget() => true,
+    DecoratedBox() || RichText() || LeafRenderObjectWidget() => true,
     _ => false,
   };
 }
