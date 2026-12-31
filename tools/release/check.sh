@@ -190,19 +190,36 @@ if ((player)); then
   for v in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR GDK_BACKEND; do
     [[ -n ${!v:-} ]] && extra+=("$v=${!v}")
   done
-  # The player starts the compiled mods that its game folder points to.
-  mkdir -p "$work/data/converted/game"
+  # The player starts the compiled mods that its game folder points to, and with
+  # --mods=on those of the Mods page that are on. The latter have an api of
+  # their own in metadata.yml and take no pointer.
+  mkdir -p "$work/data/converted/game" "$work/data/mods"
+  on=
   for m in "$repo"/mods/*/program/lib/main.dart; do
     m=$(basename "${m%/program/lib/main.dart}")
-    echo "path: mods/$m" > "$work/data/converted/game/$m.yml"
+    if grep -q '^api:' "$repo/mods/$m/metadata.yml"; then
+      on+="${on:+, }{\"id\": \"$m\", \"on\": true}"
+    else
+      echo "path: mods/$m" > "$work/data/converted/game/$m.yml"
+    fi
   done
+  echo "{\"mods\": [$on]}" > "$work/data/mods/mods.json"
   logpath=$log
   [[ $file == *-windows-* ]] && logpath=$(cygpath -m "$log")
   (cd "$work/run" && exec ${group[@]+"${group[@]}"} "${clean[@]}" ${extra[@]+"${extra[@]}"} MCSM_BACKGROUND=1 "MCSM_LOG_FILE=$logpath" \
-    "$exe" --saves=off --audio=mute --menu > "$work/player.out" 2>&1 < /dev/null) &
+    "$exe" --saves=off --audio=mute --menu --mods=on > "$work/player.out" 2>&1 < /dev/null) &
   pid=$!
+  # A mod of the Mods page starts as the menu shows, after its line in the log.
+  programs_up() {
+    local m
+    for m in "$repo"/mods/*/program/lib/main.dart; do
+      grep -qE "mod $(basename "${m%/program/lib/main.dart}"): (not )?started" "$log" || return 1
+    done
+  }
+  shown=0
   for _ in $(seq 1 120); do
-    grep -q "main menu: shown" "$log" 2>/dev/null && break
+    grep -q "main menu: shown" "$log" 2>/dev/null && shown=$((shown + 1))
+    ((shown > 0)) && { programs_up || ((shown > 20)); } && break
     kill -0 $pid 2>/dev/null || break
     sleep 1
   done
