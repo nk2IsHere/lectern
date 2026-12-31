@@ -9,8 +9,8 @@ import 'play_assets.dart';
 import 'play_screens.dart' show lookMeshes;
 import 'prompt_inputs.dart';
 
-const _s1 = 'ui_action_', _s2 = 'ui_quicktimeEvent_';
-const _s2Scene = 'ui_quicktimeEventInWorld_';
+const _action = 'ui_action_', _event = 'ui_quicktimeEvent_';
+const _inScene = 'ui_quicktimeEventInWorld_';
 const _hold = 'ui_pressAndHold_';
 const _ways = ['Up', 'Down', 'Left', 'Right'];
 
@@ -19,33 +19,33 @@ const _ways = ['Up', 'Down', 'Left', 'Right'];
 /// Struggle.lua, S2 StruggleQTE.lua, MultiQTE.lua, Drag.lua]
 final _prompts = <(String, String)>[
   for (final way in _ways) ...[
-    ('${_s1}prompt$way', 'press'),
-    ('${_s2}prompt$way', 'press'),
-    ('${_s2Scene}prompt$way', 'press'),
+    ('${_action}prompt$way', 'press'),
+    ('${_event}prompt$way', 'press'),
+    ('${_inScene}prompt$way', 'press'),
   ],
   for (final side in const ['Left', 'Right']) ...[
-    ('${_s2}promptTrigger$side', 'press'),
-    ('${_s2Scene}promptTrigger$side', 'press'),
+    ('${_event}promptTrigger$side', 'press'),
+    ('${_inScene}promptTrigger$side', 'press'),
   ],
   for (final button in const ['a', 'b', 'x', 'y'])
     ('ui_actionInWorld_${button}_icon', 'press'),
   for (var i = 1; i <= 5; i++) ...[
-    ('${_s2}multiPrompt$i', 'press'),
-    ('${_s2Scene}multiPrompt$i', 'press'),
-    ('${_s2}multiArrow$i', 'direction'),
+    ('${_event}multiPrompt$i', 'press'),
+    ('${_inScene}multiPrompt$i', 'press'),
+    ('${_event}multiArrow$i', 'direction'),
   ],
   for (final way in _ways) ...[
-    ('${_s1}arrow$way', 'direction'),
-    ('${_s2}arrow$way', 'direction'),
+    ('${_action}arrow$way', 'direction'),
+    ('${_event}arrow$way', 'direction'),
     ('${_hold}defaultArrow$way', 'direction'),
     ('${_hold}actionArrow$way', 'direction'),
   ],
   ('ui_struggle_buttonMash', 'mash'),
-  ('${_s2}struggleMash', 'mash'),
+  ('${_event}struggleMash', 'mash'),
   ('ui_quicktimeEventInworld_struggleMash', 'mash'),
   for (final button in const ['Y', 'X', 'B'])
     ('ui_struggle_buttonFinish$button', 'press'),
-  ('${_s2}struggleMashFinish', 'press'),
+  ('${_event}struggleMashFinish', 'press'),
   ('ui_quicktimeEventInworld_struggleMashFinish', 'press'),
   ('${_hold}defaultRingInner', 'hold'),
   ('${_hold}actionRingInner', 'hold'),
@@ -54,7 +54,7 @@ final _prompts = <(String, String)>[
 /// The meters of a struggle.
 const _meters = [
   'ui_struggle_mashProgressFill',
-  '${_s2}struggleMashProgressFill',
+  '${_event}struggleMashProgressFill',
 ];
 
 /// The arrow keys, whose prompts are not among [promptMeshInputs].
@@ -65,7 +65,7 @@ final _arrowKeys = {
     ('left', LogicalKeyboardKey.arrowLeft),
     ('right', LogicalKeyboardKey.arrowRight),
   ])
-    '${_s2}promptkeyboard$way'.toLowerCase(): UiInput.key(key.keyId),
+    '${_event}promptkeyboard$way'.toLowerCase(): UiInput.key(key.keyId),
 };
 
 /// The list `prompts` has an entry per prompt with its `kind`, which is
@@ -75,7 +75,7 @@ final _arrowKeys = {
 /// a struggle how far it is `filled`. An arrow that the player took is `done`.
 bool promptFacts(UiScreenContext c, UiFactSink set) {
   var any = false;
-  final letGo = BoundAgent(c, '${_s2}pressReleaseFill').shown;
+  final letGo = BoundAgent(c, '${_event}pressReleaseFill').shown;
   for (var i = 0; i < _prompts.length; i++) {
     final (name, kind) = _prompts[i];
     final p = BoundAgent(c, name);
