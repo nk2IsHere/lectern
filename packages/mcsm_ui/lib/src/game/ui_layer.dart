@@ -252,23 +252,37 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     _builtLinear = widget.linearBlend;
   }
 
+  UiScreenContext _context(String name, UiScreen s, UiUnits units, UiKit kit) =>
+      UiScreenContext(
+        s,
+        widget.post,
+        units: units,
+        season: kit.assets.root,
+        linearBlend: widget.linearBlend,
+        clock: widget.clock,
+        standIn: widget.standIns?.touches(name) ?? false,
+      );
+
+  /// Lets the screens that others stand in for read their art.
+  void _prepare(UiUnits units, UiKit kit) {
+    final standIns = widget.standIns;
+    if (standIns == null) return;
+    for (final name in standIns.whole) {
+      final s = widget.ui.screens[name];
+      if (s == null || !s.open) continue;
+      UiReplaceables.of(
+        name,
+      )?.prepare?.call(name, _context(name, s, units, kit));
+    }
+  }
+
   Widget _screen(String name, UiScreen s, UiUnits units, UiKit kit) {
     final had = _built[name];
     if (had != null && identical(had.$1, s) && had.$2 == s.version) {
       return had.$3;
     }
     final w = Positioned.fill(
-      child: UiScreens.builders[name]!(
-        UiScreenContext(
-          s,
-          widget.post,
-          units: units,
-          season: kit.assets.root,
-          linearBlend: widget.linearBlend,
-          clock: widget.clock,
-          standIn: widget.standIns?.touches(name) ?? false,
-        ),
-      ),
+      child: UiScreens.builders[name]!(_context(name, s, units, kit)),
     );
     _built[name] = (s, s.version, w);
     return w;
@@ -303,6 +317,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                       builder: (context, view) {
                         _keepBuilt(view.biggest, kit);
                         final units = UiUnits(Offset.zero & view.biggest);
+                        _prepare(units, kit);
                         return Stack(
                           children: [
                             for (final (name, s) in _ordered())

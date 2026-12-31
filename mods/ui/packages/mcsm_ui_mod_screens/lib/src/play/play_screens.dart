@@ -2,6 +2,8 @@
 // the reticle, the notifications and the HUD drawn piece by piece, and
 // QTEs, struggles, health, death, crafting, inventory and the rest, each the
 // mirror of one hidden UI scene ([SceneScreen]).
+import 'dart:ui' show PictureRecorder;
+
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -12,6 +14,7 @@ import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
 import 'menu_screen.dart';
+import 'play_assets.dart';
 import 'prompt_art.dart';
 import 'reticle_verbs.dart';
 import 'scene_screen.dart';
@@ -113,17 +116,54 @@ final Map<String, UiScreenBuilder> playScreens = {
     'airBubbles',
     'harperVR',
   ])
-    name: (c) => _playScreen(
-      c,
-      SceneScreen(
-        name,
-        meshes: lookMeshes,
-        own: _ownPlay,
-        textures: lookTextures,
-        ownParts: const {'ui_action_pointer'},
-      ),
-    ),
+    name: (c) => _playScreen(c, _sceneOf(name)),
 };
+
+SceneScreen _sceneOf(String name) => SceneScreen(
+  name,
+  meshes: lookMeshes,
+  own: _ownPlay,
+  textures: lookTextures,
+  ownParts: const {'ui_action_pointer'},
+);
+
+/// The meshes that [preparePlayScreen] has seen in each season's look.
+final _prepared = <(String?, String)>{};
+
+/// Reads the meshes and the textures of what the play screen [name] shows, as a
+/// mod draws in its place. Each is drawn once and shown nowhere.
+void preparePlayScreen(String name, UiScreenContext c) {
+  final s2 = c.season;
+  if (s2 == null) return;
+  SceneScreenPainter? painter;
+  for (final item in c.screen.items.values) {
+    final v = item.values, mesh = v['mesh'];
+    if (v['shown'] != true || mesh is! String) continue;
+    if (!_prepared.add((s2, mesh))) continue;
+    // alloc: once for each mesh
+    final canvas = Canvas(PictureRecorder());
+    (painter ??= _painterOf(
+      name,
+      c,
+      s2,
+    )).drawAgent(canvas, c.units.screen.size, v);
+  }
+}
+
+// alloc-cold: once for each mesh
+SceneScreenPainter _painterOf(String name, UiScreenContext c, String s2) {
+  PromptArt.use(c);
+  final look = PlayAssets.of([s2]), season = c.text('scene', 'season');
+  return SceneScreenPainter(
+    screen: c.screen,
+    spec: _sceneOf(name),
+    look: look,
+    own: season.isEmpty
+        ? look
+        : PlayAssets.of(['${s2.substring(0, s2.lastIndexOf('/'))}/$season']),
+    linearBlend: c.linearBlend,
+  );
+}
 
 /// A play screen draws as a mirror: its meshes in S2's look and its texts
 /// (the death screen's title) in S2's bitmap fonts. Its texts' button

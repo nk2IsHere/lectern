@@ -20,6 +20,10 @@ typedef UiFacts = bool Function(UiScreenContext c, UiFactSink set);
 typedef UiFactPress =
     Offset? Function(UiScreenContext c, String item, String action);
 
+/// Reads the art of what the screen [model] shows, for the moment that it has to
+/// draw again.
+typedef UiPrepare = void Function(String model, UiScreenContext c);
+
 /// Gives the agents of a 3D scene that the game's screen shows, by name.
 typedef UiSceneAgents = Set<String> Function(UiScreenContext c);
 
@@ -33,6 +37,7 @@ final class UiReplaceable {
     this.parts = const {},
     this.answered = false,
     this.inScene,
+    this.prepare,
   });
 
   /// The names of the model's screens that show it. Its facts are those of all
@@ -51,6 +56,10 @@ final class UiReplaceable {
   /// The agents that the renderer draws in a 3D scene for this screen. It
   /// leaves them out while another one stands in.
   final UiSceneAgents? inScene;
+
+  /// Runs on each change while another one stands in. The game's screen is then
+  /// whole in its first frame when that one fails.
+  final UiPrepare? prepare;
   final UiFactPress? press;
 
   /// Keeps the cursor out of the hidden controls, which the stand-in does not
@@ -89,6 +98,9 @@ final class UiStandIns {
 
   /// Whether another screen stands in for all of [model].
   bool has(String model) => _models[model] ?? false;
+
+  /// The models that are left out as a whole.
+  Iterable<String> get whole => _models.keys.where(has);
 
   /// Whether another screen stands in for [model] or for a part of it.
   bool touches(String model) => _models.containsKey(model);

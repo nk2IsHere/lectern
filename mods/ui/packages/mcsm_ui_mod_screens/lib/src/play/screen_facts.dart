@@ -9,6 +9,7 @@ import 'bound_parts.dart';
 import 'dialog_screen.dart' show choiceSelected, dialogButtons;
 import 'pad_choices.dart';
 import 'page_facts.dart';
+import 'play_screens.dart' show preparePlayScreen;
 import 'prompt_facts.dart';
 
 /// The screens that a mod can replace, by the names of `Player.Replace`. The
@@ -32,6 +33,7 @@ final replaceableScreens = <String, UiReplaceable>{
     promptFacts,
     answered: true,
     inScene: promptsInScene,
+    prepare: preparePlayScreen,
   ),
   'reticle': const UiReplaceable(['reticle'], reticleFacts),
   'popup': const UiReplaceable(
@@ -42,7 +44,12 @@ final replaceableScreens = <String, UiReplaceable>{
     parts: {'menu'},
     answered: true,
   ),
-  'death': const UiReplaceable(['death'], deathFacts, answered: true),
+  'death': const UiReplaceable(
+    ['death'],
+    deathFacts,
+    answered: true,
+    prepare: preparePlayScreen,
+  ),
   'inventory': const UiReplaceable(
     ['inventory'],
     inventoryFacts,
@@ -54,6 +61,7 @@ final replaceableScreens = <String, UiReplaceable>{
     craftingFacts,
     press: pressCrafting,
     answered: true,
+    prepare: preparePlayScreen,
   ),
 };
 
