@@ -99,15 +99,14 @@ void main() {
     PlayerMods.setOn('ours', false);
     await programs.sync();
     expect(ended, ['ours ours']);
-    // The run was started with the form of the mod inside Lectern.
+    // A checkout in which nobody has built it.
+    File('$own/${ModProgram.file}').deleteSync();
     PlayerMods.setOn('ours', true);
-    final inside = PlayerPrograms(
-      copies: '${f.tmp.path}/copies',
-      run: programs.run,
-      inside: ['ours'],
-    );
-    await inside.sync();
-    expect(ran, ['ours ours', 'a one']);
+    lines.clear();
+    await programs.sync();
+    expect(ran, ['ours ours']);
+    expect(stage('ours'), ProgramStage.stopped);
+    expect(lines.single, contains('Run mcsm mods build $own.'));
   });
 
   test('a folder of mods cannot bring its own answer', () async {

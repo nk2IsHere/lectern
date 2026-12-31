@@ -30,12 +30,7 @@ typedef ProgramRunner =
 /// The programs of the mods of the Mods page: those in the player's folder and
 /// those of Lectern itself, which need no word of the player.
 final class PlayerPrograms extends ChangeNotifier {
-  PlayerPrograms({
-    required this.run,
-    required this.copies,
-    this.log,
-    this.inside = const [],
-  });
+  PlayerPrograms({required this.run, required this.copies, this.log});
 
   /// The programs of this run of Lectern, or null in a run without the player's
   /// mods.
@@ -51,10 +46,6 @@ final class PlayerPrograms extends ChangeNotifier {
   }
 
   final ProgramRunner run;
-
-  /// The mods of Lectern whose code inside Lectern takes part in the place of
-  /// their program.
-  final List<String> inside;
 
   /// The folder for the copies of the trusted files.
   final String copies;
@@ -133,8 +124,7 @@ final class PlayerPrograms extends ChangeNotifier {
   Future<void> _sync({required bool again}) async {
     final wanted = {
       for (final m in PlayerMods.all())
-        if (m.program != null && m.runs)
-          if (m.shipped ? !inside.contains(m.id) : !held) m.id: m,
+        if (m.program != null && m.runs && (m.shipped || !held)) m.id: m,
     };
     for (final id in _running.keys.toList()) {
       final r = _running[id]!;
@@ -159,6 +149,11 @@ final class PlayerPrograms extends ChangeNotifier {
     notifyListeners();
     File? copy;
     try {
+      if (hash.isEmpty) {
+        throw ProgramException(
+          'It has no ${ModProgram.file}. Run mcsm mods build ${m.dir}.',
+        );
+      }
       // What runs is a copy of the bytes that have this hash, as another
       // program can write to the mod's folder at any time.
       final bytes = File('${m.dir}/${ModProgram.file}').readAsBytesSync();

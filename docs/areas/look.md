@@ -884,11 +884,13 @@ light: the sun stands on the side of that light, from which the baked light come
 mood until the sun is moved. They are saved in
 `vibrant/edits.yml` in the player's data folder, whose maps `scenes` and `moods` cover the look's files (`LookLayers`),
 and stay for the next start. They have the form of the look's own files, so a finished mood can be copied from there into
-`mods/vibrant/look`. The editor is `mcsm_vibrant_mod_screens/lib/src/editor/`. `look_fields.dart` lists its values with
-their ranges, and a test finds a value of the look that no topic has. A build-time mod gives the player such a tool by
-`UiSettingsExtension.tool`.
+`mods/vibrant/look`. The editor is a tool of the mod's part beside the game: `LookTool` in
+`mods/vibrant/program/lib/src/editor/` gives its fields as data (`ToolPanel` of `lectern_mod`), and Lectern draws them
+(`apps/mcsm_player/lib/src/app/mods/tools/`). `look_fields.dart` lists its values with their ranges, and a test finds a
+value of the look that no topic has. Before the first change in a data folder the edits are copied to
+`edits.before-program.yml`.
 
-**The way through the game.** The row above the moods goes from scene to scene and from cut to cut (`jump_row.dart`,
+**The way through the game.** The row above the fields goes from scene to scene and from cut to cut (`jump_row.dart`,
 `UiToolHost.jumps`, `realtime/look_jumps.dart` in the player). The keys work while the editor is open and no field has
 the keyboard. They are the three keys at the right end of the bottom row by their place, `,` `.` `/` on an English
 keyboard, since a laptop can lack Page Up and Page Down.
@@ -1241,8 +1243,8 @@ A mod that is a program of its own can give the look
 ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Look`
 (`packages/lectern_mod/lib/look.dart`) stands behind a `ProgramLook`, which is registered as any other `FrameLook`
 (`packages/mcsm_look/lib/src/render/program/`). Vibrant Visuals is such a program, `mods/vibrant/program`. The tools
-and tests make its look from the constructor in their own isolate (`mcsm_vibrant_mod`). So does Lectern when the program
-does not start, or for a comparison with `--mods-inside=vibrant`
+and tests make its look from the constructor in their own isolate (`mcsm_vibrant_mod`). Lectern has none of its code. In
+a debug build, which starts no programs, the game keeps its original look
 ([plan](../superpowers/specs/2026-12-30-vibrant-as-a-program.md)).
 
 - **Calls.** Lectern calls the part at the hooks of `FrameLookPasses`, up to six times a frame, and once for the light,
