@@ -107,11 +107,10 @@ final class Fight implements Solid {
     this.player,
     Agent view,
     this.tells, {
-    required int seed,
+    required this._seed,
     this.options = const FightOptions(),
     this.name = '',
-  }) : _seed = seed,
-       signs = options.signs ? values.signs : 0,
+  }) : signs = options.signs ? values.signs : 0,
        setting =
            values.difficulties[options.difficulty] ??
            values.difficulties['normal']!,

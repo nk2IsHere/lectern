@@ -40,13 +40,17 @@ JoinGame programGame(ProgramHandle handle) =>
 final class GameProgram extends GameExtension {
   const GameProgram(
     this.id, {
-    required this.version,
+    this.version = format,
     required this.join,
     this.applies = _always,
     this.hasScreen = false,
     this.folders = const ModFolders(own: '', data: '', cache: ''),
   });
   static bool _always(GameSession session) => true;
+
+  /// The version of the section of a mod in a snapshot, for as long as all mods
+  /// have the same rows before their own bytes.
+  static const format = 2;
 
   @override
   final String id;

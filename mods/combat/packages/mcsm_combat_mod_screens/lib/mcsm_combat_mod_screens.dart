@@ -1,6 +1,5 @@
-/// The combat mod's screen over a fight, drawn from the facts that the mod's
-/// part of the game writes.
+/// The combat mod's screen over a fight, for Lectern's tests of what it draws.
 library;
 
-export 'src/fight_drawing.dart' show FightDrawing, FightPlayer;
-export 'src/fight_hint.dart' show hintText;
+export 'package:combat_program/combat.dart'
+    show FightDrawing, FightPlayer, barTextures, hintText;
