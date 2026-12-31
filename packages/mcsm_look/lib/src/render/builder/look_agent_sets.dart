@@ -156,6 +156,13 @@ extension _TtAgentSets on LookPasses {
       ..heldFor(a, look);
   }
 
+  /// Whether the texture of [tt] shows on [a]: neither its Visible key nor a
+  /// Shader* call, by either name of the texture, hides it.
+  bool _shownTexture(SceneAgent a, AgentLook look, TtMaterial tt) =>
+      look.textureVisible(tt.diffuseTexture) &&
+      !(a.textures != null &&
+          _TtTextures._textureNames(tt).any(a.textures!.hidden));
+
   // alloc-cold: an agent whose sets changed
   _AgentSets _makeSets(
     SceneAgent a,
@@ -212,8 +219,11 @@ extension _TtAgentSets on LookPasses {
         final name = prim.material;
         final tt = name == null ? null : glb.materials[name];
         if (tt == null) continue;
-        // An outline hull draws after its set ([_hullDraw]).
+        // An outline hull draws after its set ([_hullDraw]), and not at all
+        // while the texture of its set is hidden. The alpha of a hull is
+        // read from the draw of its set, which a hidden set has not.
         if (tt.outlineHull || name!.endsWith(' hull')) {
+          if (!_shownTexture(a, look, tt)) continue;
           hulls.add((
             rig == null ? '$stem#$i' : '$mesh#$i',
             tt,
@@ -222,14 +232,9 @@ extension _TtAgentSets on LookPasses {
           ));
           continue;
         }
+        if (!_shownTexture(a, look, tt)) continue;
         setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
         final mode = ttDrawMode(tt, look);
-        if (!look.textureVisible(tt.diffuseTexture)) continue;
-        // A Shader* call hides the set (its texture by either name).
-        if (a.textures case final sw?
-            when _TtTextures._textureNames(tt).any(sw.hidden)) {
-          continue;
-        }
         final group = look.groupFor(tt.diffuseTexture);
         final lightmapped = ttLightmapped(tt, look);
         final o = _objects.putIfAbsent(
