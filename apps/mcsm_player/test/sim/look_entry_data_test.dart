@@ -9,6 +9,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
+import 'package:mcsm_player/src/app/mods/programs/mod_programs.dart';
+import 'package:mcsm_player/src/app/mods/programs/running_mods.dart';
 import 'package:mcsm_player/src/app/session/build_isolate.dart';
 import 'package:mcsm_player/src/app/session/plan_maker.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
@@ -33,6 +35,16 @@ const _scenes = [
 ];
 
 void main() {
+  // No program starts in a test, thus the mod's look runs from its code.
+  setUp(
+    () => ModPrograms.running[vibrantId] = RunningMod.inside(
+      vibrantId,
+      vibrantLook('../../mods/vibrant').folders,
+      look: Vibrant.new,
+    ),
+  );
+  tearDown(ModPrograms.running.clear);
+
   for (final s in _scenes) {
     final slice = convertedSlice(s.overlay, season: s.season);
     test(

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:lectern_mod/host.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_programs/host.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -46,7 +47,27 @@ final class GameProgram extends GameExtension {
     this.hasScreen = false,
     this.folders = const ModFolders(own: '', data: '', cache: ''),
   });
+
+  // alloc-cold: once per isolate that makes sessions.
+  /// The mod [id] of Lectern whose part [game] is code of this isolate, for the
+  /// tools and the tests. Lectern itself runs the mod's program.
+  factory GameProgram.ofCode(String id, Game Function() game) => GameProgram(
+    id,
+    join: directGame(game),
+    applies: whileOn(id),
+    hasScreen: true,
+    folders: ModFolders(
+      own: '${mcsmRoot() ?? ''}/mods/$id',
+      data: mcsmPath(id),
+      cache: mcsmPath('cache'),
+    ),
+  );
   static bool _always(GameSession session) => true;
+
+  // alloc-cold: once per isolate that makes sessions.
+  /// Applies to the sessions in which the mod [id] of the Mods page is on.
+  static bool Function(GameSession session) whileOn(String id) =>
+      (session) => PlayerMods.active(session.slice.root).any((m) => m.id == id);
 
   /// The version of the section of a mod in a snapshot, for as long as all mods
   /// have the same rows before their own bytes.

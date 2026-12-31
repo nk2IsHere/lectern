@@ -81,35 +81,6 @@ abstract final class ModPrograms {
     return false;
   }
 
-  /// Makes the part beside the game of a mod whose code is in Lectern still, in
-  /// this isolate and without a program. Its files are in [folder]. While the
-  /// program of the mod runs this form is away, and [game] registers its part of
-  /// the game after that.
-  static void registerInside(
-    String id,
-    Player Function() player, {
-    required String folder,
-    required void Function(String line) log,
-    void Function()? game,
-  }) {
-    ModPlayer make() => ModPlayer(
-      id,
-      (orders) => PlayerHost.direct(
-        player,
-        orders,
-        folders: foldersOf(id, folder),
-        log: ModLog(id, log).add,
-      ),
-      folder: folder,
-      window: WindowDisplay.shared,
-      log: log,
-    );
-    _inside[id] = _Inside(make, game)..register();
-  }
-
-  /// The mods whose code is in Lectern, by id.
-  static final _inside = <String, _Inside>{};
-
   static Future<RunningMod> _start(
     String id,
     String folder,
@@ -186,7 +157,6 @@ abstract final class ModPrograms {
                 cache: mcsmPath('cache/mods/${m.id}'),
               ),
       );
-      _inside[m.id]?.leave();
       final player = mod.hasPlayer
           ? await _join(mod, program.handle, log)
           : null;
@@ -196,7 +166,6 @@ abstract final class ModPrograms {
       return _Trusted(m.id, program, player);
     } on Object {
       unawaited(program.stop());
-      _inside[m.id]?.register();
       rethrow;
     }
   }
@@ -277,25 +246,6 @@ abstract final class ModPrograms {
   );
 }
 
-/// A mod whose code is in Lectern, in the isolate of the player.
-final class _Inside {
-  _Inside(this._make, this._game);
-  final ModPlayer Function() _make;
-  final void Function()? _game;
-  ModPlayer? _player;
-
-  void register() {
-    if (_player != null) return;
-    UiSettingsExtensions.register(_player = _make());
-    _game?.call();
-  }
-
-  void leave() {
-    _player?.leave();
-    _player = null;
-  }
-}
-
 /// A program of a mod of the player.
 final class _Trusted implements RunningProgram {
   _Trusted(this._id, this._program, this._player);
@@ -319,7 +269,6 @@ final class _Trusted implements RunningProgram {
     FrameLooks.unregister(_id);
     FramePrograms.modFolders.remove(_id);
     GameExtensions.unregister(_id);
-    ModPrograms._inside[_id]?.register();
     await _program.stop();
   }
 }

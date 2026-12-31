@@ -52,8 +52,7 @@ jobs:
       # The mods' Flutter packages are in no workspace and resolve first.
       - name: analysis and format
         run: |
-          for p in mods/ui/packages/mcsm_ui_mod_screens \
-            mods/vibrant/packages/mcsm_vibrant_mod_screens mods/combat/packages/mcsm_combat_mod_screens; do
+          for p in mods/ui/packages/mcsm_ui_mod_screens; do
             (cd "$p" && flutter pub get >/dev/null)
           done
           dart tools/lint/lint.dart analyze --only=dart,format

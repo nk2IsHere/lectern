@@ -66,7 +66,7 @@ packages:
     source: hosted
     version: "1.19.1"
   combat_program:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       path: "../../mods/combat/program"
       relative: true
@@ -408,13 +408,6 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
-  mcsm_combat_mod:
-    dependency: "direct main"
-    description:
-      path: "../../mods/combat/packages/mcsm_combat_mod"
-      relative: true
-    source: path
-    version: "0.0.0"
   mcsm_enlighten:
     dependency: transitive
     description:
@@ -542,16 +535,9 @@ packages:
     source: path
     version: "0.0.0"
   mcsm_vibrant_mod:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       path: "../../mods/vibrant/packages/mcsm_vibrant_mod"
-      relative: true
-    source: path
-    version: "0.0.0"
-  mcsm_vibrant_mod_screens:
-    dependency: "direct main"
-    description:
-      path: "../../mods/vibrant/packages/mcsm_vibrant_mod_screens"
       relative: true
     source: path
     version: "0.0.0"

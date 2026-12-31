@@ -461,8 +461,6 @@ class PlayerArgs {
         'menu-press',
         'diagnostics',
         'mods',
-        // Read by main, which starts the programs of mods.
-        'mods-inside',
         'start',
         'choices',
         'jesse',

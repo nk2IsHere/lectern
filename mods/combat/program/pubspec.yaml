@@ -31,3 +31,26 @@ dependencies:
   yaml: ^3.1.2
 dev_dependencies:
   lints: ^6.1.0
+  # Lectern's game, for the tests of the fights.
+  mcsm_audio:
+    path: ../../../packages/mcsm_audio
+  mcsm_chore:
+    path: ../../../packages/mcsm_chore
+  mcsm_game:
+    path: ../../../packages/mcsm_game
+  mcsm_look:
+    path: ../../../packages/mcsm_look
+  mcsm_paths:
+    path: ../../../packages/mcsm_paths
+  mcsm_runtime:
+    path: ../../../packages/mcsm_runtime
+  mcsm_space:
+    path: ../../../packages/mcsm_space
+  mcsm_ui_mod:
+    path: ../../ui/packages/mcsm_ui_mod
+  prismarine_frame:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_frame
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
+  test: ^1.33.0

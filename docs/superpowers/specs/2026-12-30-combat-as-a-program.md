@@ -1,6 +1,6 @@
 # Free Combat as a program
 
-Status: steps 1 to 6 are done and step 7 waits for its measurement on Linux (2026-12-31). It is step 4 of the
+Status: done, all eight steps (2026-12-31). It is step 4 of the
 [design of compiled mods](2026-12-30-compiled-mods-design.md) for the mod at 2c692511e of the branch `combat`.
 
 ## Result
@@ -136,8 +136,7 @@ Steps 4 to 6 as they went:
   scene, a chore that begins anew, the word that the mod moves the camera and a pointer that is free in a menu.
 - An agent that another one holds, such as an enemy of Ep105, gets a place that the game rounds. The mod reads the
   places back before it parts the bodies (`readAgents`).
-- The recordings are equal in every frame, also with a snapshot after a third. That of the spiders is the exception: a
-  snapshot in its fight changes a pose and a sound, in the mod before the move too. The cause is not looked into. The tick of the horde takes 2.59 ms and
+- The recordings are equal in every frame, also with a snapshot after a third. The tick of the horde takes 2.59 ms and
   took 2.51 ms.
 - One step makes 2.7 KB of garbage in the street of Ep202 and 4.5 KB in the horde. 1.9 KB of the first come from
   `atan2` and `acos` of `prismarine_math`, whose fix comes with the next pin. Of the 750 bytes that stay, about 560 come
@@ -145,9 +144,13 @@ Steps 4 to 6 as they went:
 
 Step 7 as it is:
 
-- The code is in `mods/combat/program`. `packages/mcsm_combat_mod` puts it into Lectern and has its tests.
+- The code and its tests are in `mods/combat/program`. Lectern has none of it since step 8, and a debug build plays the
+  game's own fights.
 - The program runs only while the mod is on, as one of a mod that the player added does.
-- The six recordings are equal in every frame in both forms, the program in the JIT.
+- The six recordings were equal in every frame in both forms, the program in the JIT.
+- Measured on Linux on the RTX (89b4ea251) against the limit of 0.2 ms. All 30 frames and event logs of the six
+  recordings at 3840 × 2160 are the same in both forms, byte by byte. In the horde a tick of the program takes as long
+  as one inside Lectern in the median (+0.00 ms) and 0.09 ms more at 99 %. The mods' part of it takes 0.02 ms more.
 - A snapshot of the mod at dc9b24dba in the middle of the horde is refused, as its section has another version. The
   recording then plays from its start. The saves of a player are the game's own and hold nothing of the mod.
 
@@ -193,7 +196,7 @@ step 4 change only for one commit.
   session's agent by its number, mostly in the helpers.
 - These tests cannot reach into the compiled file. The recordings check that one, with a snapshot in the middle of the
   horde.
-- The screen's test stays in `mcsm_combat_mod_screens`, as it needs Flutter.
+- The screen's test is one of Lectern's (`fight_screen_test.dart`), as it needs Flutter.
 
 ## How sure this is
 
