@@ -20,14 +20,37 @@ typedef UiFacts = bool Function(UiScreenContext c, UiFactSink set);
 typedef UiFactPress =
     Offset? Function(UiScreenContext c, String item, String action);
 
+/// Gives the agents of a 3D scene that the game's screen shows, by name.
+typedef UiSceneAgents = Set<String> Function(UiScreenContext c);
+
 /// A screen of the layer that another one can stand in for.
 final class UiReplaceable {
-  const UiReplaceable(this.models, this.facts, {this.press, this.pointer});
+  const UiReplaceable(
+    this.models,
+    this.facts, {
+    this.press,
+    this.pointer,
+    this.parts = const {},
+    this.answered = false,
+    this.inScene,
+  });
 
-  /// The names of the model's screens that show it. A season uses one of
-  /// them.
+  /// The names of the model's screens that show it. Its facts are those of all
+  /// that are open.
   final List<String> models;
   final UiFacts facts;
+
+  /// Those of [models] that show more than this screen. They stay in the layer
+  /// and leave out this part alone ([UiScreenContext.standIn]).
+  final Set<String> parts;
+
+  /// The game waits here for an answer of the player. A stand-in that draws
+  /// nothing then gives the place back.
+  final bool answered;
+
+  /// The agents that the renderer draws in a 3D scene for this screen. It
+  /// leaves them out while another one stands in.
+  final UiSceneAgents? inScene;
   final UiFactPress? press;
 
   /// Keeps the cursor out of the hidden controls, which the stand-in does not
@@ -58,19 +81,30 @@ abstract final class UiReplaceables {
 
 /// The screens of the model that the UI layer leaves out for now.
 final class UiStandIns {
-  final _models = <String>{};
+  /// Whether the whole screen is left out, by the model's name.
+  final _models = <String, bool>{};
 
   /// Counts the changes.
   int version = 0;
 
-  bool has(String model) => _models.contains(model);
+  /// Whether another screen stands in for all of [model].
+  bool has(String model) => _models[model] ?? false;
 
-  void add(String model) {
-    if (_models.add(model)) version++;
+  /// Whether another screen stands in for [model] or for a part of it.
+  bool touches(String model) => _models.containsKey(model);
+
+  /// Leaves out the screens of [r].
+  void add(UiReplaceable r) {
+    for (final model in r.models) {
+      _models[model] = !r.parts.contains(model);
+    }
+    version++;
   }
 
-  void remove(String model) {
-    if (_models.remove(model)) version++;
+  /// Shows the screens of [r] again.
+  void remove(UiReplaceable r) {
+    r.models.forEach(_models.remove);
+    version++;
   }
 
   void clear() {

@@ -10,7 +10,8 @@ The player gets a warning before it runs. Prefer Lua where it is enough.
 the lines of dialog and the player's choices, its `player.lua` keeps them and its screen shows them at a key and from the
 pause menu. [mods/flowchart](../mods/flowchart) is a larger one, with a chart that the player moves and zooms.
 [mods/examples/play_time](../mods/examples/play_time) changes Lectern itself. It has a page in the main menu, a key for
-the speed and larger subtitles. Copy one of them as a start.
+the speed and larger subtitles. [mods/examples/large_prompts](../mods/examples/large_prompts) has the prompts and the
+subtitles in another form. Copy one of them as a start.
 
 ## A first mod
 
@@ -287,7 +288,7 @@ A screen keeps its values while it is closed. They do not mix with those that `P
 same file.
 
 `Player.Replace` takes these names. Lectern sets the values itself on each frame, and the screen shows only while the
-game would show ours.
+game would show ours. `x` and `y` are a place in the view, from 0 to 1 from the top left, and `fade` is an opacity.
 
 | Name | Values | Events |
 |---|---|---|
@@ -295,13 +296,108 @@ game would show ours.
 | `dialog` | The list `choices`: `number`, `text`, `selected`, `fade` from 0 to 1 and with a controller its `button`, `a`, `b`, `x` or `y`. `timer`: the share of the time that is `left`, from 1 to 0, only while a timer runs | `choose` with the item of a choice, such as `choices#2` |
 | `notification` | `note`: the `text`, the `fade` and the `kind`, which is `choice`, `tutorial`, `branch`, `codex`, `relationship`, `move` or empty. A `move` has no text | |
 | `hud` | `health`: the `hearts` that are left, in halves, and the `most` that there can be | |
+| `prompt` | The list `prompts`: the `kind`, which is `press`, `hold`, `mash` or `direction`, its `x`, `y` and `fade`, and the `input` to use, by the names of `Player.Press`. An arrow has a `direction` instead, `up`, `down`, `left` or `right`, and `done` once the player took it. `timed` is true for a prompt that shows the share of its time that is `left`, from 1 to 0 in eight steps. A `mash` has the share that is `filled` | |
+| `reticle` | `cursor`: its `x` and `y`, `over` something to use and the one of a `fight`. `thing`: the `text` and the `fade` of what is under it. The list `verbs`: `number`, `text`, `selected`, `x`, `y`, `fade` and with a controller the `input` | |
+| `popup` | `popup`: the `title`, which can be empty, the `text` and the `fade`. The list `buttons` from the top: `number`, `label` and `selected` | `press` with the item of a button, such as `buttons#1` |
+| `death` | `death`: the `title`, only in Season One, the `text` below it, their `fade` and the opacity of the `black` over everything | |
+| `inventory` | The list `things` from the top: `number`, `picture` for the widget `Picture`, `count`, `selected`, `fade` and the `name`, only of the thing whose name the game shows. `more`: `shown` is true when there is another page | `press` with the item of a thing or `more` |
+| `crafting` | `recipe`: the `title` and the `fade`, while a recipe shows. The list `cells`: `number` from the upper left, and `picture`, empty for an empty place. The list `buttons`: `name`, which is `recipes`, `create`, `before`, `next`, `close` or `leave`, `label`, `selected`, `x`, `y` and `fade`. `hand`: the `x` and `y` of the cursor and the `count` of what it carries | `press` with the item of a button |
 | `menu` | `menu`: the `title`. The list `entries`: `number` and `label` | `press` with the item of an entry, such as `entries#1` |
 
 - Keys and a controller still work in the game's own way. They select and take a choice whatever the screen draws.
 - Escape always closes the pause menu.
-- A replacement with a mistake gives its place back to ours until the episode starts again. The Mods page shows the
-  mistake.
+- A replacement that fails gives its place back to ours with the next frame, until the episode starts again. The Mods
+  page shows the reason.
+- `dialog`, `prompt`, `popup`, `death` and `crafting` wait for the player. A replacement of these that draws nothing for
+  0.3 seconds fails too. Draw something for each `kind` of prompt. The others may stay empty, to hide the hearts for
+  example.
+- Draw the verbs of the `reticle` and the buttons of `crafting` at their places. The player clicks there.
+- The slots of the crafting table, what lies on them and the result are part of the 3D scene and stay. So do the large
+  arrows that some prompts of Season Two put into it.
 - When two mods replace the same screen, the higher one in the order draws. The page of the other one says that.
+
+[mods/examples/large_prompts](../mods/examples/large_prompts) puts larger subtitles and prompts in the place of ours.
+Its `player.lua` has a line for each:
+
+```lua
+local Player = ...
+
+Player.Replace("subtitle", "line")
+Player.Replace("prompt", "prompts")
+```
+
+`screens/line.rfwtxt`:
+
+```
+import core;
+import lectern;
+
+widget root = Align(
+  alignment: { x: 0.0, y: 0.88 },
+  child: Panel(
+    look: "plain",
+    padding: [28.0, 16.0],
+    child: Text(text: data.line.text, color: data.line.color, scale: 1.6, width: 1300.0, align: "center"),
+  ),
+);
+```
+
+`screens/prompts.rfwtxt`, with the button that the player has set and a bar for the time that is left:
+
+```
+import core;
+import lectern;
+
+// A bar that is full at a share of 1.
+widget bar = Panel(
+  color: 0xFF303030,
+  width: 220.0,
+  height: 18.0,
+  padding: [0.0],
+  child: Align(
+    alignment: { x: -1.0, y: 0.0 },
+    child: FractionallySizedBox(
+      widthFactor: args.share,
+      child: Panel(color: args.color, height: 18.0, padding: [0.0]),
+    ),
+  ),
+);
+
+// The word and the button to use, or the way for an arrow.
+widget what = switch args.p.kind {
+  "press": Input(name: args.p.input, height: 110.0),
+  "hold": Column(mainAxisSize: "min", children: [
+    Text(text: "Hold"),
+    Input(name: args.p.input, height: 110.0),
+  ]),
+  "mash": Column(mainAxisSize: "min", children: [
+    Text(text: "Press again and again"),
+    Input(name: args.p.input, height: 110.0),
+    SizedBox(height: 14.0),
+    bar(share: args.p.filled, color: 0xFF24C108),
+  ]),
+  "direction": Text(text: ["Move ", args.p.direction], style: "title"),
+  default: Text(text: "Now"),
+};
+
+widget prompt = Panel(
+  color: 0xD0101010,
+  padding: [24.0, 20.0],
+  child: Column(mainAxisSize: "min", children: [
+    what(p: args.p),
+    SizedBox(height: 14.0),
+    switch args.p.timed {
+      true: bar(share: args.p.left, color: 0xFFFFCC00),
+      default: SizedBoxShrink(),
+    },
+  ]),
+);
+
+widget root = Stack(children: [
+  ...for p in data.prompts:
+    Place(x: p.x, y: p.y, child: prompt(p: p)),
+]);
+```
 
 ### Playthroughs and episodes
 
@@ -475,6 +571,8 @@ A screen imports two libraries. `core` has the layout: `Align`, `AspectRatio`, `
 | `PanZoom` | `width`, `height`, `x`, `y`, `scale`, `minScale`, `maxScale`, `children` |
 | `Zoomed` | `from`, `to`, `child`, inside a `PanZoom`. The child shows while the scale is at least `from` and below `to` |
 | `Line` | `x1`, `y1`, `x2`, `y2`, `width`, `color`, inside a `Stack` or a `PanZoom` |
+| `Place` | `x`, `y` and `child`, inside a `Stack`: the middle of the child is at these shares of the stack, from 0 to 1 from the top left |
+| `Input` | `name` and `height`: the picture of a key, a button of the mouse or one of the player's controller. The names are those of `Player.Press`, such as `q`, `mouse left` or `pad a` |
 | `SettingSlider` | `value` from 0 to 1, `step`, `width`, `autofocus`, `onChange`, `onPress` for Enter: the slider of the settings without a row |
 | `StoneButton` | `label`, `width`, `autofocus`, `onPress`: the button of Lectern's own pages |
 | `BrightMask` | `name` of a texture of the game's menus, `left`, `top`, `right` and `bottom` of the part to use, as shares of its size, `mask` and `field`: the shape of the texture at the brightness `mask` over `field`. 1 is white and an HDR display shows more |
@@ -808,6 +906,7 @@ and override what you need:
 | `display`, `displayChanged()` | The facts of the display |
 | `openPage(name)`, `page(name)`, `pageInput(name, input)` | A page of the mod. Its widgets are in `screens/<name>.rfwtxt` |
 | `screens`, `drawScreen(name, values, to)` | The screens over the game that the mod draws itself, see below |
+| `replaces` | Which of them stand in for screens of Lectern, see below |
 | `folders.data`, `folders.cache` | The folders for the mod's own files |
 
 The comments in `lectern_mod` describe each member. There are two more parts. `Game` in `package:lectern_mod/game.dart`
@@ -864,6 +963,29 @@ the mouse. A drawing that moves by itself calls `to.again()` in each frame, as t
   pad. `to.pad` is true while he uses one. `Drawing.label` gives the name of such an input inside a text.
 - `picture` takes a texture of the game's menus by its name. List those of the first frame in `pictures`. `lacks` is
   true for one that the player's game does not have.
+
+A drawing can also stand in for a screen of Lectern. `replaces` has the name from the table of `Player.Replace` and the
+screen of the mod that draws it:
+
+```dart
+@override
+List<String> get screens => const ['ask'];
+
+@override
+Map<String, String> get replaces => const {'prompt': 'ask'};
+
+@override
+void drawScreen(String name, ScreenValues values, Drawing to) {
+  values.each('prompts', (p) {
+    final x = values.number(p, 'x') * to.width, y = values.number(p, 'y') * 1080;
+    to.text(values.text(p, 'input') ?? '', x, y, ax: 0.5, ay: 0.5, size: 3);
+  });
+}
+```
+
+- The values are those of the table, and the rules for a replacement that fails are the same.
+- A drawing has no buttons. It can replace `subtitle`, `notification`, `hud`, `prompt`, `reticle` and `death`.
+- Do not open such a screen with `PrismUI.Open`.
 
 ### Rules for a program
 

@@ -1,7 +1,8 @@
 # The game's interface as a program
 
-Status: plan (2026-12-30), steps 1 and 2 are done and step 3 for the part `Player`. It is step 7 of the [design of compiled
-mods](2026-12-30-compiled-mods-design.md) for `mods/ui` at 2f0a8c8a6 of the branch `mods-page`.
+Status: steps 1, 2, 4 and 5 are done (2026-12-31), step 3 for the part `Player`. Step 6 is open. It is step 7 of the
+[design of compiled mods](2026-12-30-compiled-mods-design.md) for `mods/ui`, counted at 2f0a8c8a6 of the branch
+`mods-page`.
 
 ## Result
 
@@ -165,6 +166,9 @@ The plan was:
 
 ### Screens from a program
 
+Built as `Player.replaces`, a map from a name of `Player.Replace` to a screen that the mod draws. A drawing takes no
+press, thus it cannot replace the screens with buttons. The plan was:
+
 - `screens` with the open ones, `values` for their data and `input` for their events, as the pages of today, over the
   game and in the pause menu.
 - `replace(name, screen)` with the names of `Player.Replace`. The file of the screen can hold a `Drawing`.
@@ -182,6 +186,15 @@ The plan was:
 | `crafting` | The nine places, the things at hand, the result | `press` |
 
 The prompt is first. It is the only one that helps people who cannot play otherwise.
+
+Built with these differences:
+
+- The guide's table of `Player.Replace` has the values as they are.
+- The slots of the crafting table, what lies on them and the result are parts of the 3D scene in both games. `crafting`
+  has the pages of the recipes, the buttons and the hand.
+- The game names one thing of the inventory at a time.
+- Season Two has the title of the death screen in its picture.
+- The time of a prompt comes in eight steps, as the game's picture shows it.
 
 ## Steps
 

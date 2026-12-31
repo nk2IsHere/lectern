@@ -84,7 +84,8 @@ Widget menuScreen(UiScreenContext c) {
     hide: _legendMeshes,
     skip: popup == null ? null : (name, _) => isMenuPopupItem(name),
   );
-  if (popup == null) return mirror;
+  // A mod's screen stands in for the popup alone.
+  if (popup == null || c.standIn) return mirror;
   return Stack(
     children: [
       Positioned.fill(child: mirror),

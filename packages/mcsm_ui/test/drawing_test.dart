@@ -48,7 +48,9 @@ void main() {
       log: fail,
     );
     addTearDown(host.leave);
-    UiScreens.register({'m.sign': (c) => DrawnScreen(c, mod: host, index: 0)});
+    UiScreens.register({
+      'm.sign': (c) => DrawnScreen(c, id: 'm', mod: host, index: 0),
+    });
     addTearDown(() => UiScreens.unregister('m.sign'));
     tester.view
       ..physicalSize = size

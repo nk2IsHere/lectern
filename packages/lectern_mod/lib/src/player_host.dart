@@ -59,11 +59,16 @@ final class PlayerHost {
     drawsLast = about['drawsLast'] as bool;
     screens = (about['screens']! as List).cast();
     pictures = (about['pictures']! as List).cast();
+    replaces = (about['replaces'] as Map?)?.cast() ?? const {};
     toolTitle = about['tool'] as String?;
   }
 
   /// The screens that the mod draws, and the pictures that it wants loaded.
   List<String> screens = const [], pictures = const [];
+
+  /// The screens of Lectern that the mod draws, by their names, each with the one
+  /// of [screens] that draws it.
+  Map<String, String> replaces = const {};
 
   /// Whether the mod may draw the last pass.
   bool drawsLast = false;
@@ -253,8 +258,9 @@ final class PlayerHost {
   }
 
   /// Draws the [screen] of the mod, by its place in [screens], from [source] into
-  /// [into], which is empty when the mod threw or ended.
-  void draw(
+  /// [into], which is empty when the mod threw or ended. Returns whether the mod
+  /// drew it.
+  bool draw(
     int screen,
     DrawnList into,
     ScreenSource source, {
@@ -263,7 +269,10 @@ final class PlayerHost {
     required bool pad,
     required double time,
   }) {
-    if (_left || _part.isEnded) return into.clear();
+    if (_left || _part.isEnded) {
+      into.clear();
+      return false;
+    }
     final anew = _anew || _writer.isFull || names.texts.length >= _mostNames;
     if (anew) {
       _anew = false;
@@ -292,13 +301,15 @@ final class PlayerHost {
       // The mod may not have read its input to the end.
       _anew = true;
       into.clear();
-      return _gone(null);
+      return _gone(false);
     }
     try {
       into.take(_output, names);
+      return true;
     } on FormatException catch (e) {
       _anew = true;
       _log?.call(e.message);
+      return false;
     }
   }
 

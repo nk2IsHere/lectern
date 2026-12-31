@@ -18,6 +18,7 @@ import 'mod_core_widgets.dart';
 import 'mod_list.dart';
 import 'mod_pan_zoom.dart';
 import 'mod_picture.dart';
+import 'mod_place.dart';
 import 'mod_pointer.dart';
 import 'mod_scope.dart';
 import 'mod_screen_data.dart' show modText;
@@ -66,6 +67,8 @@ const _lectern = <String, Widget Function(BuildContext, _Source)>{
   'PanZoom': _panZoom,
   'Zoomed': _zoomed,
   'Line': _line,
+  'Place': _place,
+  'Input': _input,
   'SettingSlider': _settingSlider,
   'StoneButton': _stoneButton,
   'BrightMask': _brightMask,
@@ -371,6 +374,17 @@ Widget _legend(BuildContext context, _Source s) => UiHintRow([
       modText(s.v<String>(['entries', i, 'input'])),
     ),
 ], style: _Ground.styleOn(context, UiHintRow.labelStyle));
+
+Widget _place(BuildContext context, _Source s) => ModPlace(
+  x: s.number('x') ?? 0.5,
+  y: s.number('y') ?? 0.5,
+  child: s.optionalChild(['child']),
+);
+
+Widget _input(BuildContext context, _Source s) => ModInput(
+  name: s.text('name'),
+  height: (s.number('height') ?? 48).clamp(8, 400),
+);
 
 Widget _picture(BuildContext context, _Source s) => ModPicture(
   name: s.text('name'),

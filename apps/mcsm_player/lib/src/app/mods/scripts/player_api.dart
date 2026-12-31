@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:mcsm_game/mcsm_game.dart' show luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show UiInput, UiInputKind, inputName, inputNamed;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 
 import '../../platform/input_map.dart' show postedOf;
-import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../mods_rows.dart' show modName;
 import 'library_api.dart';

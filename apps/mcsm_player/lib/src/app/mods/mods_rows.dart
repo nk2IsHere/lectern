@@ -317,6 +317,12 @@ const _screenNames = {
   'dialog': 'the choices',
   'notification': 'the notifications',
   'hud': 'the health bar',
+  'prompt': 'the prompts',
+  'reticle': 'the cursor',
+  'popup': 'the popups',
+  'death': 'the death screen',
+  'inventory': 'the inventory',
+  'crafting': 'the crafting pages',
   'menu': 'the pause menu',
 };
 

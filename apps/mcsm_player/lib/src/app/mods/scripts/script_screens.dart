@@ -8,6 +8,7 @@ import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import '../session_mod_errors.dart';
 import 'player_scripts.dart';
 
 /// A row of the main menu or the pause menu that opens the screen [screen],
@@ -18,15 +19,21 @@ typedef ScriptEntry = ({ScriptRun run, String label, String screen});
 /// itself.
 const pauseReplaceable = 'menu';
 
-/// The data of a stand-in, with the state of the game's screen that it was
+/// The data of a stand-in, with the state of the game's screens that it was
 /// read from.
 final class _Feed {
-  _Feed(this.name, this.screen);
+  _Feed(this.name, this.screen, this.what);
 
   /// The name of `Player.Replace` and the mod's screen in the UI model.
   final String name, screen;
-  UiScreen? _from;
-  int _version = -1;
+
+  /// The screen of the game, or null for the pause menu.
+  final UiReplaceable? what;
+
+  /// The open screens of the model for each of [UiReplaceable.models] and the
+  /// versions of them that the facts have.
+  late final _from = List<UiScreen?>.filled(what?.models.length ?? 0, null);
+  late final _versions = List<int>.filled(_from.length, -1);
 
   /// The values that the facts gave, by the number of the read that gave them
   /// last.
@@ -37,7 +44,12 @@ final class _Feed {
 /// The screens that the player scripts open and fill. Their data is a UI
 /// model of its own on the UI isolate, apart from the game's.
 final class ScriptScreens extends ChangeNotifier {
-  ScriptScreens(this._call, this._failed);
+  ScriptScreens(this._call, this._failed) {
+    DrawnStandIns.onFailed = (mod, screen, reason) => SessionModErrors.drawn(
+      mod,
+      '${screen.substring(mod.length + 1)}: $reason',
+    );
+  }
 
   /// Calls a function of a script with the item, the action and the value of
   /// an event.
@@ -83,6 +95,8 @@ final class ScriptScreens extends ChangeNotifier {
     _owners.clear();
     _inputs.clear();
     _replaces.clear();
+    _names.clear();
+    _programs = -1;
     _changed = true;
     closeAll();
     model.clear();
@@ -206,32 +220,75 @@ final class ScriptScreens extends ChangeNotifier {
   void replace(ScriptRun r, String what, String? name) {
     final m = _replaces[what] ??= {};
     name == null ? m.remove(r.id) : m[r.id] = name;
+    _names.add(what);
   }
 
   /// The mod that draws a screen that [mod] replaces too, with the screen's
   /// name, or null. [order] has the mods, the highest first.
   (String, String)? coveredBy(String mod, Iterable<String> order) {
-    for (final MapEntry(key: what, value: m) in _replaces.entries) {
-      if (!m.containsKey(mod)) continue;
-      final first = order.where(m.containsKey).firstOrNull;
+    _takePrograms();
+    for (final what in _names) {
+      if (!_replacesIt(mod, what)) continue;
+      final first = order.where((m) => _replacesIt(m, what)).firstOrNull;
       if (first != null && first != mod) return (first, what);
     }
     return null;
   }
 
+  bool _replacesIt(String mod, String what) =>
+      (_replaces[what]?.containsKey(mod) ?? false) ||
+      (DrawnStandIns.of(mod)?.screens.containsKey(what) ?? false);
+
+  /// The names that a script or a program replaces.
+  final _names = <String>{};
+  int _programs = -1;
+
+  // alloc-cold: when a program starts or ends
+  void _takePrograms() {
+    if (_programs == DrawnStandIns.version) return;
+    _programs = DrawnStandIns.version;
+    for (final p in DrawnStandIns.all) {
+      _names.addAll(p.screens.keys);
+    }
+  }
+
+  /// The mods of the session [_ofSession], the highest first.
+  var _order = const <String>[];
+  ScriptSession? _ofSession;
+
+  // alloc-cold: once for each session
+  void _takeSession(ScriptSession s) {
+    if (identical(s, _ofSession)) return;
+    _ofSession = s;
+    _order = [
+      for (final m in PlayerMods.active(s.slice).reversed) m.id, //
+    ];
+    DrawnStandIns.tryAgain();
+  }
+
   /// The screen that stands in for [what] in [s]: that of the highest mod
-  /// whose screen draws.
+  /// whose screen draws, of its script or else of its program.
   String? _standIn(String what, ScriptSession s, List<ScriptRun> runs) {
     final m = _replaces[what];
-    if (m == null || m.isEmpty) return null;
-    for (var i = runs.length - 1; i >= 0; i--) {
-      final r = runs[i];
-      if (!r.plays || r.stopped != null) continue;
-      final name = m[r.id];
-      final screen = name == null ? null : s.screens.screens[name];
-      if (screen != null && screen.problem == null) return name;
+    for (var i = 0; i < _order.length; i++) {
+      final id = _order[i];
+      if (m?[id] case final name? when _runs(id, runs)) {
+        final screen = s.screens.screens[name];
+        if (screen != null && screen.problem == null) return name;
+      }
+      final p = DrawnStandIns.of(id);
+      final name = p?.screens[what];
+      if (name != null && !p!.failed.contains(name)) return name;
     }
     return null;
+  }
+
+  /// Whether the script of the mod [id] runs in the session.
+  static bool _runs(String id, List<ScriptRun> runs) {
+    for (var i = 0; i < runs.length; i++) {
+      if (runs[i].id == id) return runs[i].plays && runs[i].stopped == null;
+    }
+    return false;
   }
 
   /// The screen that draws the pause menu, or null for Lectern's own.
@@ -239,15 +296,25 @@ final class ScriptScreens extends ChangeNotifier {
 
   /// Gives the stand-ins what the game's screens show in this frame.
   void feed(ScriptSession s, List<ScriptRun> runs) {
-    if (_replaces.isEmpty) return;
-    for (final what in _replaces.keys) {
+    _takePrograms();
+    if (_names.isEmpty) return;
+    _takeSession(s);
+    for (final what in _names) {
       final name = _standIn(what, s, runs);
       var f = _feeds[what];
       if (f?.screen != name) {
         if (f != null) _endFeed(f);
-        f = name == null ? null : _feeds[what] = _Feed(what, name);
+        final of = UiReplaceables.all[what];
+        // alloc-cold: another screen stands in
+        f = name == null ? null : _feeds[what] = _Feed(what, name, of);
         if (f != null) {
-          UiReplaceables.all[what]?.models.forEach(standIns.add);
+          if (of != null) standIns.add(of);
+          final answered = of?.answered ?? false;
+          if (s.screens.screens[name] case final screen?) {
+            screen.answered = answered;
+          } else if (answered) {
+            DrawnStandIns.answered.add(name!);
+          }
         }
       }
       if (f != null && what != pauseReplaceable) _facts(f, s);
@@ -257,31 +324,49 @@ final class ScriptScreens extends ChangeNotifier {
 
   void _endFeed(_Feed f) {
     _feeds.remove(f.name);
-    UiReplaceables.all[f.name]?.models.forEach(standIns.remove);
+    if (f.what case final what?) {
+      standIns.remove(what);
+      if (what.inScene != null) _hideInScene(const {});
+    }
     _read(f, (_) => false);
   }
 
+  /// Leaves the agents [names] of 3D scenes to the stand-in, which the renderer
+  /// draws otherwise.
+  static void _hideInScene(Set<String> names) {
+    final had = UiAssets.worldDrawn.value;
+    if (had.length == names.length && had.containsAll(names)) return;
+    UiAssets.worldDrawn.value = names;
+  }
+
   void _facts(_Feed f, ScriptSession s) {
-    final what = UiReplaceables.all[f.name]!;
-    UiScreen? from;
-    for (var i = 0; i < what.models.length && from == null; i++) {
+    final what = f.what!, from = f._from;
+    var same = true;
+    for (var i = 0; i < from.length; i++) {
       final screen = _of(s, what.models[i]);
-      if (screen != null && screen.open) from = screen;
+      final open = screen != null && screen.open ? screen : null;
+      final version = open?.version ?? -1;
+      if (identical(open, from[i]) && version == f._versions[i]) continue;
+      from[i] = open;
+      f._versions[i] = version;
+      same = false;
     }
-    if (identical(from, f._from) && (from?.version ?? -1) == f._version) {
-      return;
+    if (same) return;
+    // alloc: only on a frame that changed the screen
+    _read(f, (set) {
+      var shows = false;
+      for (final screen in from) {
+        if (screen == null) continue;
+        if (what.facts(UiScreenContext(screen, (_) {}), set)) shows = true;
+      }
+      return shows;
+    });
+    if (what.inScene case final inScene?) {
+      _hideInScene({
+        for (final screen in from)
+          if (screen != null) ...inScene(UiScreenContext(screen, (_) {})),
+      });
     }
-    f
-      .._from = from
-      .._version = from?.version ?? -1;
-    final screen = from;
-    _read(
-      f,
-      screen == null
-          ? (_) => false
-          // alloc: only on a frame that changed the screen
-          : (set) => what.facts(UiScreenContext(screen, (_) {}), set),
-    );
   }
 
   static UiScreen? _of(ScriptSession s, String model) {
@@ -340,11 +425,15 @@ final class ScriptScreens extends ChangeNotifier {
   void _press(UiEvent e, ScriptSession s) {
     for (final f in _feeds.values) {
       if (f.screen != e.screen) continue;
-      final press = UiReplaceables.all[f.name]?.press;
-      final from = f._from;
-      if (press == null || from == null) return;
-      final at = press(UiScreenContext(from, (_) {}), e.item, e.action);
-      if (at != null) s.controls.click(at);
+      final press = f.what?.press;
+      if (press == null) return;
+      for (final from in f._from) {
+        if (from == null) continue;
+        final at = press(UiScreenContext(from, (_) {}), e.item, e.action);
+        if (at == null) continue;
+        s.controls.click(at);
+        return;
+      }
       return;
     }
   }

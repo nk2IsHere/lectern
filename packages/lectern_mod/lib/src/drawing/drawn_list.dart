@@ -51,11 +51,15 @@ final class DrawnList {
   /// Whether the drawing asks for the next frame.
   bool again = false;
 
+  /// Whether the drawing has a shape, a picture or a text and not only their
+  /// colours and places.
+  bool paints = false;
+
   DrawnPart operator [](int i) => _parts[i];
 
   void clear() {
     length = count = 0;
-    again = false;
+    again = paints = false;
   }
 
   /// Copies the drawing in [area] and puts its new texts and shapes into
@@ -100,10 +104,20 @@ final class DrawnList {
           pixels = true;
         case DrawOp.lengths:
           pixels = false;
+        case DrawOp.rect ||
+            DrawOp.line ||
+            DrawOp.arc ||
+            DrawOp.fill ||
+            DrawOp.stroke:
+          paints = true;
         case DrawOp.shape:
           _check(words[at + 1], names.shapes.length, order, at);
+          paints = true;
         case DrawOp.picture || DrawOp.words || DrawOp.note:
           _check(words[at + 1], names.texts.length, order, at);
+          paints = true;
+        case DrawOp.button:
+          paints = true;
       }
       if (order >= DrawOp.firstWidget) {
         part.to = at;

@@ -13,6 +13,7 @@ import 'mod_list.dart';
 import 'mod_pan_zoom.dart' show ModPanZoomState;
 import 'mod_scope.dart';
 import 'mod_screen_data.dart';
+import 'mod_screen_watch.dart';
 import 'mod_screens.dart';
 
 /// The open screens of [screens] over the game's own, in the game's screen
@@ -156,16 +157,25 @@ class _ModScreenViewState extends State<ModScreenView>
     with SingleTickerProviderStateMixin {
   final _data = ModScreenData();
   late final Ticker _ticker;
+  final _watch = ModScreenWatch();
   UiScreen? _model;
   int _seen = -1;
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((_) {
-      final m = widget.ui.screens[widget.screen.name];
-      if (m != null && (m != _model || m.version != _seen)) setState(() {});
-    })..start();
+    _ticker = createTicker(_tick)..start();
+  }
+
+  void _tick(Duration now) {
+    final m = widget.ui.screens[widget.screen.name];
+    if (m != null && (m != _model || m.version != _seen)) setState(() {});
+    if (widget.screen.answered &&
+        _seen >= 0 &&
+        !widget.screens.reads.reading &&
+        _watch.isEmpty(context as Element, now, version: _seen)) {
+      _stop(drawsNothing);
+    }
   }
 
   @override

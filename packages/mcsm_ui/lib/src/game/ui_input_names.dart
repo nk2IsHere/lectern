@@ -1,8 +1,10 @@
-// The names of keys, mouse buttons and pad buttons in a mod's player script.
+// The names of keys, mouse buttons and pad buttons for mods, in their player
+// scripts and in their screens.
 import 'package:flutter/gestures.dart'
     show kMiddleMouseButton, kPrimaryButton, kSecondaryButton;
 import 'package:flutter/services.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
+
+import '../settings/settings_data.dart' show UiInput, UiInputKind;
 
 /// The keys without a character of their own.
 final _keys = {

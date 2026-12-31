@@ -3,8 +3,7 @@ import 'dart:ui' show Offset;
 
 import 'package:mcsm_game/mcsm_game.dart' show CameraShift;
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
-import 'package:mcsm_player/src/app/platform/input_names.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput;
+import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput, inputName;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 

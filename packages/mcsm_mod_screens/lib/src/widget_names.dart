@@ -151,6 +151,8 @@ const lecternWidgets = <String, Set<String>>{
   },
   'Zoomed': {'from', 'to', 'child'},
   'Line': {'x1', 'y1', 'x2', 'y2', 'width', 'color'},
+  'Place': {'x', 'y', 'child'},
+  'Input': {'name', 'height'},
   'SettingSlider': {
     'value',
     'step',

@@ -13,14 +13,18 @@ void main() {
   Map<String, Map<String, Object>>? facts(String name, UiModel m) {
     final ui = UiReplica()..apply(m.takeDelta()!);
     final what = UiReplaceables.all[name]!;
-    final from = what.models
-        .map((n) => ui.screens[n])
-        .firstWhere((s) => s != null && s.open)!;
     final out = <String, Map<String, Object>>{};
-    final shows = what.facts(
-      UiScreenContext(from, (_) {}),
-      (item, key, value) => (out[item] ??= {})[key] = value,
-    );
+    var shows = false;
+    for (final n in what.models) {
+      final from = ui.screens[n];
+      if (from == null || !from.open) continue;
+      if (what.facts(
+        UiScreenContext(from, (_) {}),
+        (item, key, value) => (out[item] ??= {})[key] = value,
+      )) {
+        shows = true;
+      }
+    }
     return shows ? out : null;
   }
 
@@ -40,6 +44,12 @@ void main() {
       'dialog',
       'notification',
       'hud',
+      'prompt',
+      'reticle',
+      'popup',
+      'death',
+      'inventory',
+      'crafting',
     ]);
   });
 
@@ -159,11 +169,11 @@ void main() {
       ),
     );
     expect(find.byType(UiText), findsOneWidget);
-    standIns.add('subtitle');
+    standIns.add(UiReplaceables.all['subtitle']!);
     await tester.pump();
     await tester.pump();
     expect(find.byType(UiText), findsNothing);
-    standIns.remove('subtitle');
+    standIns.remove(UiReplaceables.all['subtitle']!);
     await tester.pump();
     await tester.pump();
     expect(find.byType(UiText), findsOneWidget);

@@ -14,6 +14,9 @@ final class _Mod extends Player {
   List<String> get pictures => const ['ahead'];
 
   @override
+  Map<String, String> get replaces => const {'prompt': 'two'};
+
+  @override
   void drawScreen(String name, ScreenValues values, Drawing to) {
     drawn.add(name);
     draws(values, to);
@@ -100,6 +103,7 @@ void main() {
   test('the mod says which screens and pictures it has', () {
     expect(host.screens, ['one', 'two']);
     expect(host.pictures, ['ahead']);
+    expect(host.replaces, {'prompt': 'two'});
     draw(1);
     expect(mod.drawn, ['two']);
     expect(list.count, 1);
@@ -222,5 +226,32 @@ void main() {
     host.leave();
     draw();
     expect(list.count, 0);
+  });
+
+  test('the items of a list', () {
+    final got = <String>[];
+    mod.draws = (v, _) {
+      got.clear();
+      v.each('prompts', got.add);
+    };
+    source
+      ..set('prompts#2', {'kind': 'press'})
+      ..set('prompts#10', {'kind': 'mash'})
+      ..set('prompts', {'kind': 'none'})
+      ..set('other#1', {'kind': 'none'});
+    draw();
+    expect(got, ['prompts#2', 'prompts#10']);
+    source.set('prompts#2', const {});
+    draw();
+    expect(got, ['prompts#10']);
+  });
+
+  test('a drawing without a shape paints nothing', () {
+    mod.draws = (_, to) => to.colour(0xFFFFFFFF);
+    draw();
+    expect(list.paints, isFalse);
+    mod.draws = (_, to) => to.rect(1, 2, 3, 4);
+    draw();
+    expect(list.paints, isTrue);
   });
 }

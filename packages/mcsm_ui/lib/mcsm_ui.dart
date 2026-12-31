@@ -8,7 +8,9 @@ library;
 
 export 'src/drawing/drawing_painter.dart';
 export 'src/drawing/drawn_screen.dart';
+export 'src/drawing/drawn_stand_ins.dart';
 export 'src/game/ui_active_input.dart';
+export 'src/game/ui_input_names.dart';
 export 'src/game/ui_layer.dart';
 export 'src/game/ui_pointer.dart';
 export 'src/game/ui_stand_ins.dart';

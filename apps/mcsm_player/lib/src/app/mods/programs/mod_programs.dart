@@ -102,6 +102,7 @@ abstract final class ModPrograms {
       ),
       folder: folder,
       window: WindowDisplay.shared,
+      log: log,
     );
     _inside[id] = _Inside(make, game)..register();
   }
@@ -235,6 +236,7 @@ abstract final class ModPrograms {
       folder: folder,
       window: WindowDisplay.shared,
       screens: screens,
+      log: log,
     );
     ModBrightMask.makeImage = halfFloatImage;
     if (Platform.environment['MCSM_HDR_PROBE'] != null) {

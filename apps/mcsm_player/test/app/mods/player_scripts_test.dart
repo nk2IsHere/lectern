@@ -7,8 +7,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_store.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
-import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show inputName, inputNamed;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 
 import 'fake_session.dart';

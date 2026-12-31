@@ -63,6 +63,13 @@ final class SessionModErrors {
     _write(mod);
   }
 
+  /// Adds the error [text] of a screen that the program of [mod] draws in the
+  /// running session.
+  static void drawn(String mod, String text) {
+    final s = _last;
+    if (s != null && s._versions.containsKey(mod)) s.screen(mod, text);
+  }
+
   void _write(String mod) {
     final (count, text) = _screens[mod] ?? (0, '');
     final e = joinErrors(_lua[mod], _player[mod]);

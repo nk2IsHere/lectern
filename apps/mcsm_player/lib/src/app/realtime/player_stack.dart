@@ -136,6 +136,22 @@ extension _PlayerStack on _PlayerAppState {
                                   standIns: _scriptScreens?.standIns,
                                 ),
                               ),
+                            // The screens that programs draw in the place of
+                            // the game's.
+                            if (_scriptScreens case final mine?)
+                              Offstage(
+                                offstage:
+                                    (_pause.modScreen ?? _pause.scriptScreen) !=
+                                    null,
+                                child: UiLayer(
+                                  ui: mine.ui,
+                                  kit: s.uiKit,
+                                  screenOf: _screen,
+                                  post: _scriptEvent,
+                                  linearBlend: s.linearUiBlend,
+                                  clock: _shownClock,
+                                ),
+                              ),
                             for (final (id, ui) in s.view.shownUis)
                               ValueListenableBuilder(
                                 valueListenable: s.modScreens,

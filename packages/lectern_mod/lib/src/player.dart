@@ -103,6 +103,12 @@ abstract class Player extends ModPart {
   /// `PrismUI.Open` and fills it with `PrismUI.Set`, or its part `Game` does.
   List<String> get screens => const [];
 
+  /// The screens of Lectern that the mod draws in their place, by their names in
+  /// the guide with the one of [screens] that draws. Lectern gives it the values
+  /// that the guide lists. A screen that throws gives the place back until the
+  /// next episode.
+  Map<String, String> get replaces => const {};
+
   /// The pictures of the game's look that a drawing uses, which Lectern loads
   /// ahead. It loads others at their first use, a few frames late.
   List<String> get pictures => const [];
@@ -224,6 +230,7 @@ abstract class Player extends ModPart {
         writeJson(output, {
           'drawsLast': drawsLast,
           'screens': _screens,
+          'replaces': replaces,
           'pictures': pictures,
           'tool': toolTitle,
         });

@@ -29,6 +29,7 @@ final class ModPlayer extends UiSettingsExtension
     required this.folder,
     required this.window,
     this.screens,
+    void Function(String line)? log,
     ModStates? states,
   }) : _states = states ?? ModStates.shared {
     _host = join(this);
@@ -36,8 +37,30 @@ final class ModPlayer extends UiSettingsExtension
     _host.display(window.display);
     UiScreens.register({
       for (final (i, name) in _host.screens.indexed)
-        '$id.$name': (c) => DrawnScreen(c, mod: _host, index: i),
+        '$id.$name': (c) => DrawnScreen(c, id: id, mod: _host, index: i),
     }, textures: _host.pictures);
+    _replace(log);
+  }
+
+  /// Puts the mod's screens in the place of the game's that they replace.
+  void _replace(void Function(String line)? log) {
+    final taken = <String, String>{};
+    for (final MapEntry(key: name, value: screen) in _host.replaces.entries) {
+      final what = UiReplaceables.all[name];
+      final problem = what == null
+          ? 'Lectern has no such screen'
+          : what.press != null
+          ? 'it has buttons, which a drawing has not'
+          : !_host.screens.contains(screen)
+          ? 'the mod draws no screen $screen'
+          : null;
+      if (problem == null) {
+        taken[name] = screen;
+      } else {
+        log?.call('mod $id: it cannot replace $name, $problem');
+      }
+    }
+    if (taken.isNotEmpty) DrawnStandIns.register(DrawnStandIn(id, taken));
   }
 
   final String folder;
@@ -75,6 +98,7 @@ final class ModPlayer extends UiSettingsExtension
   void leave() {
     FrameOutputs.unregister(this);
     UiSettingsExtensions.unregister(this);
+    DrawnStandIns.unregister(id);
     for (final name in _host.screens) {
       UiScreens.unregister('$id.$name');
     }

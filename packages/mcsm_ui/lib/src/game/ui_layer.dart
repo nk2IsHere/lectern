@@ -35,9 +35,14 @@ final class UiScreenContext {
     this.season,
     this.linearBlend = false,
     this.clock = noGameClock,
+    this.standIn = false,
   });
 
   final UiScreen screen;
+
+  /// Whether a mod's screen stands in for the part of this one that a mod can
+  /// replace ([UiReplaceable.parts]).
+  final bool standIn;
 
   /// The game's screen of the layer, local to a screen's widget.
   final UiUnits units;
@@ -261,6 +266,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
           season: kit.assets.root,
           linearBlend: widget.linearBlend,
           clock: widget.clock,
+          standIn: widget.standIns?.touches(name) ?? false,
         ),
       ),
     );
@@ -271,7 +277,11 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     _seen = widget.ui.version;
-    _seenStandIns = widget.standIns?.version ?? 0;
+    final standIns = widget.standIns?.version ?? 0;
+    if (_seenStandIns != standIns) {
+      _seenStandIns = standIns;
+      _built.clear();
+    }
     if (_seenScreens != UiScreens.version) {
       _seenScreens = UiScreens.version;
       _built.clear();

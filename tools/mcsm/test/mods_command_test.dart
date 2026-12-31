@@ -68,5 +68,9 @@ void main() {
       0,
       'play_time: Play Time 1.0 passes every check\n',
     ));
+    expect(await check('${mcsmRepo()}/mods/examples/large_prompts'), (
+      0,
+      'large_prompts: Large Prompts 1.0 passes every check\n',
+    ));
   });
 }

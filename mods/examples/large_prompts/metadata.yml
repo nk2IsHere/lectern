@@ -1,0 +1,7 @@
+title: Large Prompts
+author: Lectern
+version: "1.0"
+description: Shows the prompts and the subtitles larger, with a bar for the time that is left.
+api: 1
+dependencies: [s1, s2]
+player: [menus]

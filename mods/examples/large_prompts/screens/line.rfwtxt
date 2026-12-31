@@ -1,0 +1,11 @@
+import core;
+import lectern;
+
+widget root = Align(
+  alignment: { x: 0.0, y: 0.88 },
+  child: Panel(
+    look: "plain",
+    padding: [28.0, 16.0],
+    child: Text(text: data.line.text, color: data.line.color, scale: 1.6, width: 1300.0, align: "center"),
+  ),
+);

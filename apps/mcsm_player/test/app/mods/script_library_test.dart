@@ -12,8 +12,8 @@ import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/mods/scripts/script_library.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
-import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show inputNamed;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show modsScreen, ranItem;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 

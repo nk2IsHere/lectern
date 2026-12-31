@@ -3,18 +3,20 @@
 // our own screens use.
 import 'dart:typed_data';
 
-import 'package:flutter/scheduler.dart' show Ticker;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:lectern_mod/host.dart';
 
 import '../game/ui_active_input.dart';
 import '../game/ui_layer.dart';
+import '../mods/mod_screen_watch.dart' show ModScreenWatch, drawsNothing;
 import '../settings/settings_binding.dart';
 import '../settings/settings_data.dart';
 import '../theme/ui_assets.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import 'drawing_painter.dart';
+import 'drawn_stand_ins.dart';
 import 'screen_feed.dart';
 
 /// Makes the widget of a note in the look of the game's own.
@@ -29,14 +31,17 @@ typedef DrawnNoteBuilder =
       required bool linear,
     });
 
-/// The screen [index] of the mod [mod], filled from [c].
+/// The screen [index] of the mod [mod] with the id [id], filled from [c].
 class DrawnScreen extends StatefulWidget {
   const DrawnScreen(
     this.c, {
     super.key,
+    required this.id,
     required this.mod,
     required this.index,
   });
+
+  final String id;
 
   final UiScreenContext c;
   final PlayerHost mod;
@@ -114,7 +119,7 @@ class _DrawnScreenState extends State<DrawnScreen>
     }
     final c = widget.c, size = c.units.screen.size;
     _feed.screen = c.screen;
-    widget.mod.draw(
+    final drew = widget.mod.draw(
       widget.index,
       _list,
       _feed,
@@ -123,7 +128,7 @@ class _DrawnScreenState extends State<DrawnScreen>
       pad: UiActiveInput.pad,
       time: c.clock(),
     );
-    if (_list.again) {
+    if (_list.again || _waits(drew: drew)) {
       final t = _ticker ??= createTicker(_nextFrame);
       if (!t.isActive) t.start();
     }
@@ -132,6 +137,33 @@ class _DrawnScreenState extends State<DrawnScreen>
       return _body!;
     }
     return _body = _newBody(size);
+  }
+
+  Duration? _emptySince;
+
+  /// Gives the game's own screen its place back when this one stands in for it
+  /// and failed, or stays empty where the player needs it. Returns whether an
+  /// empty one still has time.
+  bool _waits({required bool drew}) {
+    final at = DrawnStandIns.of(widget.id);
+    if (at == null) return false;
+    final name = '${widget.id}.${widget.mod.screens[widget.index]}';
+    if (!drew) {
+      DrawnStandIns.fail(
+        widget.id,
+        name,
+        widget.mod.endReason ?? 'Its drawing failed. The log has the error.',
+      );
+      return false;
+    }
+    if (_list.paints || !DrawnStandIns.answered.contains(name)) {
+      _emptySince = null;
+      return false;
+    }
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    if (now - (_emptySince ??= now) <= ModScreenWatch.patience) return true;
+    DrawnStandIns.fail(widget.id, name, drawsNothing);
+    return false;
   }
 
   int _at = 0;

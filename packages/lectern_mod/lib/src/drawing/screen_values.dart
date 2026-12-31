@@ -36,6 +36,23 @@ final class ScreenValues {
 
   bool has(String item, String key) => _of(item, key) != null;
 
+  /// Calls [body] with each item of the list [list] that has a value, such as
+  /// `prompts#7` of the list `prompts`.
+  void each(String list, void Function(String item) body) {
+    for (final MapEntry(key: item, value: values) in _items.entries) {
+      if (item.length <= list.length ||
+          item.codeUnitAt(list.length) != 0x23 ||
+          !item.startsWith(list)) {
+        continue;
+      }
+      for (final v in values.values) {
+        if (v.kind == 0) continue;
+        body(item);
+        break;
+      }
+    }
+  }
+
   double number(String item, String key, [double fallback = 0]) {
     final v = _of(item, key);
     return v == null || v.kind != ValueOp.number ? fallback : v.number;

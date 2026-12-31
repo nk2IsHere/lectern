@@ -11,13 +11,13 @@ import 'dart:ui' show Offset;
 import 'package:mcsm_game/mcsm_game.dart' show CameraShift, luaString, luaText;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show ModScreens, UiInput, UiInputKind;
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show ModScreens, UiInput, UiInputKind, inputName;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import '../../menu/game_menu.dart' show MenuStart;
-import '../../platform/input_names.dart';
 import '../../platform/mod_actions.dart';
 import '../session_mod_errors.dart';
 import 'player_api.dart';
@@ -599,7 +599,9 @@ final class PlayerScripts {
   /// one. The events of the frame come before `frame` itself.
   void frame(double dt) {
     final s = _session;
-    if (s == null || _runs.isEmpty) return;
+    if (s == null) return;
+    // A program draws in the place of our screens without a script.
+    if (_runs.isEmpty) return screens.feed(s, _runs);
     for (var i = 0; i < _runs.length; i++) {
       _runs[i].meter.refill();
     }

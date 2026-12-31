@@ -8,6 +8,8 @@ import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
 import 'bound_parts.dart';
 import 'dialog_screen.dart' show choiceSelected, dialogButtons;
 import 'pad_choices.dart';
+import 'page_facts.dart';
+import 'prompt_facts.dart';
 
 /// The screens that a mod can replace, by the names of `Player.Replace`. The
 /// pause menu is the player's own and not among them.
@@ -18,12 +20,41 @@ final replaceableScreens = <String, UiReplaceable>{
     dialogFacts,
     press: _pressChoice,
     pointer: _offChoices,
+    answered: true,
   ),
   'notification': const UiReplaceable([
     'notification',
     'ui_notification',
   ], notificationFacts),
   'hud': const UiReplaceable(['health'], hudFacts),
+  'prompt': const UiReplaceable(
+    ['qte', 'struggle', 'pressAndHold'],
+    promptFacts,
+    answered: true,
+    inScene: promptsInScene,
+  ),
+  'reticle': const UiReplaceable(['reticle'], reticleFacts),
+  'popup': const UiReplaceable(
+    ['dialogBox', 'menu'],
+    popupFacts,
+    press: pressPopup,
+    pointer: offPopup,
+    parts: {'menu'},
+    answered: true,
+  ),
+  'death': const UiReplaceable(['death'], deathFacts, answered: true),
+  'inventory': const UiReplaceable(
+    ['inventory'],
+    inventoryFacts,
+    press: pressInventory,
+    pointer: offInventory,
+  ),
+  'crafting': const UiReplaceable(
+    ['crafting'],
+    craftingFacts,
+    press: pressCrafting,
+    answered: true,
+  ),
 };
 
 String _hex(Color c) =>
@@ -73,31 +104,14 @@ bool dialogFacts(UiScreenContext c, UiFactSink set) {
 /// The event `choose` with a choice's item presses the hidden button of the
 /// mouse's layout.
 Offset? _pressChoice(UiScreenContext c, String item, String action) {
-  if (action != 'choose') return null;
-  final n = int.tryParse(item.replaceFirst('choices#', ''));
-  if (n == null || n < 1 || n > dialogButtons.length) return null;
-  final b = BoundAgent(c, dialogButtons[n - 1]);
-  if (!b.shown || !b.hasBox) return null;
-  final at = b.box().center, view = c.units.screen.size;
-  return Offset(at.dx / view.width, at.dy / view.height);
+  final n = numberOf(item, 'choices');
+  return action != 'choose' || n < 1 || n > dialogButtons.length
+      ? null
+      : middleOf(BoundAgent(c, dialogButtons[n - 1]));
 }
 
-Offset? _offChoices(UiScreen screen, Size view, Offset p) {
-  final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
-  return pointerByRects([
-    for (final name in dialogButtons)
-      if (BoundAgent(c, name) case final b when b.shown && b.hasBox)
-        (
-          Rect.zero,
-          Rect.fromLTRB(
-            b.box().left / view.width,
-            b.box().top / view.height,
-            b.box().right / view.width,
-            b.box().bottom / view.height,
-          ),
-        ),
-  ], p);
-}
+Offset? _offChoices(UiScreen screen, Size view, Offset p) =>
+    pointerOff(screen, view, p, (_) => dialogButtons);
 
 /// The item `note` has the `text`, the `kind` (`choice`, `tutorial`, `branch`,
 /// `codex`, `relationship`, `move` or empty) and the `fade` of 0 to 1.

@@ -1,0 +1,52 @@
+import core;
+import lectern;
+
+// A bar that is full at a share of 1.
+widget bar = Panel(
+  color: 0xFF303030,
+  width: 220.0,
+  height: 18.0,
+  padding: [0.0],
+  child: Align(
+    alignment: { x: -1.0, y: 0.0 },
+    child: FractionallySizedBox(
+      widthFactor: args.share,
+      child: Panel(color: args.color, height: 18.0, padding: [0.0]),
+    ),
+  ),
+);
+
+// The word and the button to use, or the way for an arrow.
+widget what = switch args.p.kind {
+  "press": Input(name: args.p.input, height: 110.0),
+  "hold": Column(mainAxisSize: "min", children: [
+    Text(text: "Hold"),
+    Input(name: args.p.input, height: 110.0),
+  ]),
+  "mash": Column(mainAxisSize: "min", children: [
+    Text(text: "Press again and again"),
+    Input(name: args.p.input, height: 110.0),
+    SizedBox(height: 14.0),
+    bar(share: args.p.filled, color: 0xFF24C108),
+  ]),
+  "direction": Text(text: ["Move ", args.p.direction], style: "title"),
+  default: Text(text: "Now"),
+};
+
+widget prompt = Panel(
+  color: 0xD0101010,
+  padding: [24.0, 20.0],
+  child: Column(mainAxisSize: "min", children: [
+    what(p: args.p),
+    SizedBox(height: 14.0),
+    switch args.p.timed {
+      true: bar(share: args.p.left, color: 0xFFFFCC00),
+      default: SizedBoxShrink(),
+    },
+  ]),
+);
+
+widget root = Stack(children: [
+  ...for p in data.prompts:
+    Place(x: p.x, y: p.y, child: prompt(p: p)),
+]);

@@ -46,6 +46,10 @@ final class ModScreen {
 
   /// The reason that the screen draws nothing, null while it draws.
   String? problem;
+
+  /// The screen stands in for one where the game waits for an answer of the
+  /// player. It stops when it draws nothing there.
+  bool answered = false;
 }
 
 /// The screens of a session's mods.

@@ -1154,12 +1154,22 @@ player scripts, and a session that replays an input gives them no events.
   - The main menu has room for one more row beside Continue. The rows of the mods thus go onto the page Mod Pages as
     soon as there are two (`menu_mod_screens.dart`).
   - `Player.Replace` gives a screen of ours to a mod. `UiStandIns` names the models that `UiLayer` leaves out and
-    `UiReplaceables` has the facts that the mod's screen gets for them
-    (`mcsm_ui_mod_screens/lib/src/play/screen_facts.dart`, for the pause menu `pause_page.dart`). The facts are part of
-    the API and `screen_facts_test.dart` pins them.
+    `UiReplaceables` has the facts that the mod's screen gets for them (`screen_facts.dart`, `prompt_facts.dart` and
+    `page_facts.dart` in `mcsm_ui_mod_screens/lib/src/play/`, for the pause menu `pause_page.dart`). The facts are part
+    of the API. `screen_facts_test.dart` and `more_facts_test.dart` pin them.
+  - A name can have several models, such as the prompts with those of a struggle. Its facts are those of all that are
+    open. Of the model `menu` the popup alone is replaced (`UiReplaceable.parts`). The prompts that the renderer draws in
+    the 3D scene go too while a mod draws the prompts (`UiAssets.worldDrawn`).
+  - The time of a prompt is the cell of its ring's picture, 8 steps in both seasons. The game gives no finer value.
   - A choice that is picked on a mod's screen is a click of the game's cursor on the hidden button, five frames long.
     A recording holds the click and replays without the mod. The pointer stays off the hidden buttons otherwise.
-  - A replacement that fails is dropped for the session and ours draws again.
+  - A replacement that fails is dropped for the session and ours draws again from the next frame. That is one with an
+    error in its build, layout or paint, one whose script stopped, and where the game waits for the player
+    (`UiReplaceable.answered`) one that painted nothing for 0.3 seconds (`ModScreenWatch`). Its reason is in the mod's
+    errors of the session. `script_failures_test.dart` tries each.
+  - A program replaces screens with `Player.replaces` of `lectern_mod`. `DrawnStandIns` has them, and `ScriptScreens`
+    fills them like those of the scripts and draws them in a `UiLayer` of its own. A drawing that throws, a program that
+    ended and an empty drawing where the game waits give the place back in the same way.
 - A call of the part `saves` reads `ScriptLibrary` (`script_library.dart`). The main menu gives it the lists that it read
   for its own pages (`menu_library.dart`), each time that it reads a season or its choices.
   - `Player.Start` makes the same start map as the main menu's pages (`ScriptLibrary.startOf`) and refuses one that they

@@ -24,7 +24,7 @@ const dialogBoxTextures = ['ui_popupOverlay'];
 const _buttons = ['ui_dialogBox_button2', 'ui_dialogBox_button1'];
 
 /// The dialog box of [c], null while none shows.
-PopupLook? _boxOf(UiScreenContext c) {
+PopupLook? dialogBoxOf(UiScreenContext c) {
   BoundAgent? window;
   for (final name in _windows) {
     final w = BoundAgent(c, name);
@@ -69,13 +69,13 @@ PopupLook? _boxOf(UiScreenContext c) {
 /// their hidden agents.
 Offset? dialogBoxPointerMap(UiScreen screen, Size view, Offset p) {
   final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
-  final box = _boxOf(c);
+  final box = dialogBoxOf(c);
   return box == null ? null : pointerByRects(box.pairs(), p);
 }
 
 /// The widget of the screen `dialogBox`.
 Widget dialogBoxScreen(UiScreenContext c) {
-  final box = _boxOf(c);
+  final box = dialogBoxOf(c);
   final legend = BoundAgent(c, 'ui_dialogBox_legend');
   return Stack(
     children: [

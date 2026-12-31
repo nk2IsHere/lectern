@@ -41,7 +41,7 @@ abstract final class UiPointerMaps {
       for (final MapEntry(:key, :value) in maps.entries) {
         final s = ui.screens[key];
         if (s == null || !s.open) continue;
-        final map = standIns != null && standIns.has(key)
+        final map = standIns != null && standIns.touches(key)
             ? UiReplaceables.of(key)?.pointer
             : value;
         if (map?.call(s, view, p) case final q?) return q;

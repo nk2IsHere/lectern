@@ -24,7 +24,6 @@ import 'package:mcsm_player/src/app/mods/play_mods.dart';
 import 'package:mcsm_player/src/app/mods/scripts/player_scripts.dart';
 import 'package:mcsm_player/src/app/mods/session_mod_errors.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
-import 'package:mcsm_player/src/app/platform/input_names.dart';
 import 'package:mcsm_player/src/app/platform/mod_actions.dart';
 import 'package:mcsm_player/src/app/realtime/play_settings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
