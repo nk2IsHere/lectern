@@ -1,4 +1,4 @@
-engine: engine-deb287481e3c-prismarine20
+engine: engine-deb287481e3c-prismarine21
 flutter: 3.47.7
 shaders:
   # Our own programs of the parts both seasons draw one way (the one-builder
@@ -58,6 +58,11 @@ assets:
     out: ../../mods/vibrant/program.dill
     inputs: [../../mods/vibrant/program, ../../mods/vibrant/metadata.yml, ../../packages/lectern_mod/lib,
       ../../packages/mcsm_paths/lib, ../../pubspec.lock]
+  # The same for Free Combat, which runs while the player has it on.
+  combat:
+    run: [build/mcsm-tool/bundle/bin/mcsm, mods, build, ../../mods/combat]
+    out: ../../mods/combat/program.dill
+    inputs: [../../mods/combat/program, ../../packages/lectern_mod/lib, ../../pubspec.lock]
   # The game folder (converted/game/ of the data folder) brought up to date
   # from the installs (s1/, s2/ beside the repo): a season without a folder
   # made whole, an episode whose slicer changed made again, cooked records

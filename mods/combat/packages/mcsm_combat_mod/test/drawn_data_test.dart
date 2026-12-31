@@ -12,6 +12,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 import 'frames.dart';
+import 'game_side.dart';
 import 'places.dart';
 import 'street.dart';
 
@@ -54,7 +55,7 @@ void main() {
     final kHearts = symbolOfLua('Health - Current');
     void frame() {
       g.tick(1 / 60);
-      if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+      if (fightOf(g) case final f?) g.propsOf(f.player.live).set(kHearts, 10.0);
     }
 
     while (fightOf(g) == null && g.clock < 60) {
@@ -65,7 +66,10 @@ void main() {
       frame();
     }
     for (final (i, k) in kinds.indexed) {
-      f.tells.comes(k, f.x + 2.0 * i - 2, f.y, f.z - 6, health: 4);
+      within(
+        g,
+        () => f.tells.comes(k, f.x + 2.0 * i - 2, f.y, f.z - 6, health: 4),
+      );
     }
     for (var i = 0; i < 60; i++) {
       frame();
@@ -81,7 +85,7 @@ void main() {
       r'^freeCombat_\d+[a-z]|^freeCombat_suit|_hat$|_thing\d$',
     );
     final things = [
-      for (final a in f.player.scene.agents)
+      for (final a in f.player.live.scene.agents)
         if (a.alive && own.hasMatch(a.name) && hasMesh(a)) a,
     ];
     for (final n in has) {

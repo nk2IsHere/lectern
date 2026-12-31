@@ -22,6 +22,7 @@ workspace:
   - packages/mcsm_space
   - packages/mcsm_update
   - mods/combat/packages/mcsm_combat_mod
+  - mods/combat/program
   - mods/hdr/program
   - mods/ui/packages/mcsm_ui_mod
   - mods/vibrant/packages/mcsm_vibrant_mod

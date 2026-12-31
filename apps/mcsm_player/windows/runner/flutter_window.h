@@ -36,6 +36,14 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       cursor_channel_;
 
+  // Lets Dart end the player at a logout or a shutdown. Returns after a few
+  // seconds when Dart did not.
+  void EndSession();
+
+  // "mcsm/quit": the end of the session of Windows.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      quit_channel_;
+
   // "mcsm/display": the display's dynamic range for the build-time mods.
   std::unique_ptr<DisplayBridge> display_bridge_;
 };

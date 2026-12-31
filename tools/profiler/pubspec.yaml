@@ -10,6 +10,6 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: tools/profiler
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
 dev_dependencies:
   lints: ^6.1.0

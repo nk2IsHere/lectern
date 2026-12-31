@@ -2,6 +2,7 @@
 // and their checks, the folders that the player chooses and the game
 // folder's choices.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -617,6 +618,9 @@ final class SetupController extends ChangeNotifier {
         tool ?? mcsmToolPath() ?? 'mcsm',
         ['game', 'check', '--files', '--out=${gameDir()}'],
         environment: {'MCSM_DATA': mcsmPath('')},
+        // The tool writes UTF-8. The default on Windows is the code page.
+        stdoutEncoding: const Utf8Codec(allowMalformed: true),
+        stderrEncoding: const Utf8Codec(allowMalformed: true),
       );
       log.writeAsStringSync('${r.stdout}${r.stderr}', mode: FileMode.append);
       ok = r.exitCode == 0;

@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// The camera and the body in a dodge.
@@ -56,7 +57,7 @@ void main() {
         final to = f.follow.yaw + (n == 0 ? 0.9 : math.pi);
         final r = n == 0 && close ? 2.6 : 14.0;
         o.feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r);
-        o.write();
+        o.writeIn(g);
       }
       g.tick(1 / 60);
     }

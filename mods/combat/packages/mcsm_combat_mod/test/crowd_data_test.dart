@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The horde around a player who only stands there.
@@ -22,7 +23,7 @@ void main() {
     while (g.clock < from + 45) {
       g.tick(1 / 60);
       final f = fightOf(g)!;
-      g.propsOf(f.player).set(kHearts, 10.0);
+      g.propsOf(f.player.live).set(kHearts, 10.0);
       if (g.clock < from + 5) continue;
       final all = [
         for (final o in f.foes)

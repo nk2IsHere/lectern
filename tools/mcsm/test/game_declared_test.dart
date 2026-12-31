@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // The base declarations' slices with the arguments of `mcsm slice`, which
 // must stay those that the tool made the game folder's overlays with.
 
@@ -93,6 +95,30 @@ void main() {
     expect(GameSlices(d).slices, hasLength(15));
     expect(scopesOf('check', release: true), {SliceScope.check});
     expect(scopesOf(null, release: false), SliceScope.values.toSet());
+  });
+
+  test('a named slice that a run cannot make is refused with its reason', () {
+    final tmp = Directory.systemTemp.createTempSync('game_declared');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final play = GameSlices(d, scopes: defaultScopes(release: true));
+    expect(
+      play.refused(['ep101', 'ep101_male', 'ep203_female'], tmp.path),
+      isEmpty,
+    );
+    final why = play.refused(['ep101', 'adv_forestTreehouse', 'ep9'], tmp.path);
+    expect(why, hasLength(2));
+    expect(why.first, contains('of the scope check'));
+    expect(why.first, contains('Nothing was converted'));
+    expect(why.last, startsWith('no slice has the name ep9'));
+    expect(GameSlices(d).refused(['adv_forestTreehouse'], tmp.path), isEmpty);
+    expect(play.refused(['ep201'], tmp.path, 's2'), isEmpty);
+    expect(
+      play.refused(['ep201'], tmp.path, 's1').single,
+      startsWith('ep201 is a slice of s2'),
+    );
+    // A folder of it can still be migrated.
+    Directory('${tmp.path}/adv_forestTreehouse').createSync();
+    expect(play.refused(['adv_forestTreehouse'], tmp.path), isEmpty);
   });
 
   test('an overlay of any scope leads to its slice', () {

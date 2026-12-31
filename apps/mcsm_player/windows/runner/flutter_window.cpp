@@ -66,6 +66,11 @@ bool FlutterWindow::OnCreate() {
         result->Success();
       });
 
+  quit_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "mcsm/quit",
+          &flutter::StandardMethodCodec::GetInstance());
+
   display_bridge_ = std::make_unique<DisplayBridge>(flutter_controller_.get());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -82,12 +87,33 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   cursor_channel_ = nullptr;
+  quit_channel_ = nullptr;
   display_bridge_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+}
+
+void FlutterWindow::EndSession() {
+  if (!quit_channel_) return;
+  // Windows ends a program that takes longer than about 5 s.
+  constexpr ULONGLONG kMostMilliseconds = 4000;
+  quit_channel_->InvokeMethod("closed",
+                              std::make_unique<flutter::EncodableValue>());
+  // Dart runs in this thread's messages and ends the process there.
+  const ULONGLONG end = ::GetTickCount64() + kMostMilliseconds;
+  for (ULONGLONG now = ::GetTickCount64(); now < end;
+       now = ::GetTickCount64()) {
+    ::MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(end - now),
+                                  QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+    ::MSG msg;
+    while (::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+      ::TranslateMessage(&msg);
+      ::DispatchMessageW(&msg);
+    }
+  }
 }
 
 LRESULT
@@ -108,6 +134,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
+    case WM_ENDSESSION:
+      // Windows ends the process after this message.
+      if (wparam) EndSession();
+      return 0;
   }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);

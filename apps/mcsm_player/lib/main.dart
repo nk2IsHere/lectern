@@ -102,15 +102,17 @@ Future<void> main(List<String> argv) async {
     ModScreens.savePreview = PlayerScripts.shared!.library.previewOf;
   }
   ModsMark.start();
-  if (args.modsRoot != null && args.capture == null) {
+  if (args.modsRoot != null) {
     PlayerPrograms.shared =
         PlayerPrograms(
             copies: mcsmPath('programs'),
             run: (m, kernel) => ModPrograms.runTrusted(m, kernel, log: log),
             log: log,
+            inside: inside,
           )
           ..onStart = ModsMark.setForPrograms
-          ..held = ModsMark.left;
+          // A run that draws into files has the mods of Lectern alone.
+          ..held = args.capture != null || ModsMark.left;
   }
   // A run that nobody watches keeps its window where the runner put it.
   if (!args.background && args.capture == null) {
@@ -143,6 +145,7 @@ Future<void> main(List<String> argv) async {
     () async {
       try {
         if (args.capture != null) {
+          await PlayerPrograms.shared?.sync();
           await runCapture(args, log: log);
           exit(0);
         }

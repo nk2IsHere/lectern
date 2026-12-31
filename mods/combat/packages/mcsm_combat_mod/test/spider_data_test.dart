@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart' show plays;
 import 'places.dart';
 import 'street.dart';
@@ -176,7 +177,7 @@ end)''');
     ], to);
     final sn = math.sin(to * math.pi / 2), cs = math.cos(to * math.pi / 2);
     o.feet.place(f.x + sn * 8.5, o.y, f.z + cs * 8.5);
-    o.write();
+    o.writeIn(g);
     var high = 0.0, steep = 1.0, passed = false;
     for (var i = 0; i < 60 * 10 && !passed; i++) {
       // It comes on foot and does not leap.
@@ -283,25 +284,29 @@ end)''');
     }
   }, skip: skip);
 
-  test('the light of the scene is on each side of a block and of the shield', () {
-    final (g, f) = begins();
-    final scene = f.player.scene;
-    waits(g, 1.5);
-    for (final n in ['block', 'shield', 'chip']) {
-      final a = scene.agents.firstWhere(
-        (a) => RegExp('^freeCombat_\\d+$n').hasMatch(a.name),
-      );
-      show(g, a, true);
-      if (a.parent == null) a.placeWorld(f.x + 2, f.y, f.z, 0, 0, 0, 1);
-      g.tick(1 / 60);
-      show(g, a, true);
-      // The light of the probes, of which the first number of each colour is for
-      // all sides. The light for all things of the scene alone is 0.008.
-      final light = enlightenOf(g).probeSHs(scene, (_) => true)[a.data.index];
-      expect(light, isNotNull, reason: n);
-      expect(light![0] + light[12], greaterThan(0.02), reason: n);
-    }
-  }, skip: skip);
+  test(
+    'the light of the scene is on each side of a block and of the shield',
+    () {
+      final (g, f) = begins();
+      final scene = f.player.live.scene;
+      waits(g, 1.5);
+      for (final n in ['block', 'shield', 'chip']) {
+        final a = scene.agents.firstWhere(
+          (a) => RegExp('^freeCombat_\\d+$n').hasMatch(a.name),
+        );
+        show(g, a, true);
+        if (a.parent == null) a.placeWorld(f.x + 2, f.y, f.z, 0, 0, 0, 1);
+        g.tick(1 / 60);
+        show(g, a, true);
+        // The light of the probes, of which the first number of each colour is for
+        // all sides. The light for all things of the scene alone is 0.008.
+        final light = enlightenOf(g).probeSHs(scene, (_) => true)[a.data.index];
+        expect(light, isNotNull, reason: n);
+        expect(light![0] + light[12], greaterThan(0.02), reason: n);
+      }
+    },
+    skip: skip,
+  );
 
   test('the episode has each sound and each clip of the fight', () {
     final slice = convertedSlice(cave.slice, season: cave.season);

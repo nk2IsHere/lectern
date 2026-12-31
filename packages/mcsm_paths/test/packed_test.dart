@@ -55,6 +55,16 @@ void main() {
     'manifest.json',
   ];
 
+  test('a pack of a folder that is not there names it', () {
+    expect(
+      () => packOverlay('$folder/ep9'),
+      throwsA(
+        isA<ArgumentError>().having((e) => '$e', 'text', contains('ep9')),
+      ),
+    );
+    expect(Directory('$folder/ep9').existsSync(), isFalse);
+  });
+
   test('every file reads the same bytes in both forms', () {
     for (final rel in paths) {
       final f = sliceGameFile('$folder/ep101', rel);

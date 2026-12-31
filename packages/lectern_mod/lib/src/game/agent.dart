@@ -48,6 +48,9 @@ final class Agent {
   Float64List get _facts => _link._agents.floats;
   int get _flags => _link._agents.ints[_row + agentFlags];
 
+  /// Whether it is an agent of [game], for a test with several of them.
+  bool isOf(Game game) => identical(_link, game._link);
+
   /// Whether the game still has it.
   bool get exists => _flags & agentExists != 0;
 
@@ -77,15 +80,19 @@ final class Agent {
   /// The agent that holds this one, or null.
   Agent? get parent => _link._known(_link._agents.ints[_row + agentParent]);
 
-  bool _isWatched = false;
+  bool _isWatched = false, _isWatchedAtEnd = false;
 
-  /// Lets Lectern fill the facts before each call of the mod.
-  void watch() {
-    if (_isWatched) return;
+  /// Lets Lectern fill the facts before each call of the mod. Before
+  /// [Game.shown] it does so for one that is watched [atEnd] alone, as the
+  /// others are read there seldom.
+  void watch({bool atEnd = false}) {
+    if (_isWatched && (_isWatchedAtEnd || !atEnd)) return;
     _isWatched = true;
+    _isWatchedAtEnd |= atEnd;
     _link._give
       ..begin()
-      ..integer(id);
+      ..integer(id)
+      ..flag(atEnd);
     _link._request(GameRequest.watch);
   }
 
@@ -138,7 +145,8 @@ final class Agent {
       ..integer(id)
       ..text(joint);
     final row = _link._request(GameRequest.bone);
-    return row < 0 ? null : Bone._(_link, row, this);
+    if (row < 0) return null;
+    return Bone._(_link, row, this, _link._take.integer());
   }
 
   // alloc-cold: once per agent
@@ -152,6 +160,16 @@ final class Agent {
       for (var i = 0; i < count; i++)
         Joint._(take.text(), take.integer(), take.numbers()),
     ];
+  }
+
+  // alloc-cold: some times in a fight
+  /// The file of its scene, such as `adv_beaconTown.scene`.
+  String get scene {
+    _link._give
+      ..begin()
+      ..integer(id);
+    _link._request(GameRequest.sceneOf);
+    return _link._take.text();
   }
 
   // alloc-cold: some times in a fight
@@ -319,11 +337,19 @@ final class Agent {
     .._int(id)
     .._double(share);
 
-  /// Lets the lights that reach [other] reach this one.
+  /// Lets the lights that reach [other] reach this one, and the light that comes
+  /// back from the scene.
   void lightLike(Agent other) => _link
     .._order(GameOrder.lightLike, 2)
     .._int(id)
     .._int(other.id);
+
+  /// Lets this light, which a script made, reach all that the lights in the scene
+  /// of [figure] reach. It is off until the mod turns it on.
+  void joinLights(Agent figure) => _link
+    .._order(GameOrder.joinLights, 2)
+    .._int(id)
+    .._int(figure.id);
 
   /// Gives it the baked light [red], [green], [blue] of a scene everywhere, as
   /// a part of the scene.
@@ -368,10 +394,13 @@ final class Joint {
 
 /// The bone of an agent. [Game.readBones] reads where it is.
 final class Bone {
-  Bone._(this._link, this._id, this.agent) : _row = _id * boneWords;
+  Bone._(this._link, this._id, this.agent, this.index) : _row = _id * boneWords;
   final GameLink _link;
   final int _id, _row;
   final Agent agent;
+
+  /// Its place in [Agent.skeleton].
+  final int index;
 
   /// Whether it had a pose at the last read.
   bool get isKnown => _link._bones.floats[_row + 15] != 0;
@@ -385,7 +414,7 @@ final class Bone {
   double get z => this[14];
 
   /// Writes the 16 numbers of the matrix into [out].
-  void matrixInto(List<double> out) {
+  void matrixInto(Float64List out) {
     final all = _link._bones.floats;
     for (var i = 0; i < 16; i++) {
       out[i] = all[_row + i];

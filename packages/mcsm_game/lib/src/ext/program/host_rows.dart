@@ -7,6 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../../lua/objects.dart' show symbolOfLua;
 import '../../scenes/scenes.dart';
 import '../../session/session.dart';
+import '../../walk/walk_boxes.dart';
 import 'agent_looks.dart';
 import 'host_memory.dart';
 
@@ -26,7 +27,13 @@ final class HostRows {
 
   /// The numbers of the agents whose facts each call fills.
   final watched = <int>[];
+
+  /// Those of them whose facts are filled for the end of a frame too.
+  final atEnd = <int>[];
   final values = <WatchedValue>[];
+
+  /// The rows of [values] whose agent the game still has.
+  final _open = <int>[];
   final bones = <({GameAgent agent, String joint})>[];
   final functions = <LuaFunction>[];
 
@@ -36,6 +43,11 @@ final class HostRows {
   final turns = <int, chore.JointTurn>{};
   final poses = <int, chore.JointPose>{};
   int _posesEnd = 0;
+
+  /// The walk boxes that the mod asked for, and the first byte of each.
+  final _walks = <WalkBoxes>[];
+  final _walksAt = <int>[];
+  int _walksEnd = 0;
 
   /// Rows whose controller was over at the last look, and those of the clips,
   /// turns and poses that the mod put on a body.
@@ -72,8 +84,10 @@ final class HostRows {
   int watchValue(int id, String name) {
     values.add((agent: agents[id], name: name, key: symbolOfLua(name)));
     memory.values.reserve(values.length * valueWords * 8);
-    readValue(values.length - 1);
-    return values.length - 1;
+    final row = values.length - 1;
+    _open.add(row);
+    readValue(row);
+    return row;
   }
 
   // alloc-cold: a request
@@ -144,19 +158,57 @@ final class HostRows {
     return at;
   }
 
+  // alloc-cold: once per fight
+  /// Returns the byte at which the triangles of [boxes] begin.
+  int walksAt(WalkBoxes boxes) {
+    var i = _walks.indexWhere((b) => identical(b, boxes));
+    if (i < 0) {
+      i = _walks.length;
+      _walks.add(boxes);
+      _walksAt.add(_walksEnd);
+      _walksEnd += boxes.triCount;
+      memory.walks.reserve(_walksEnd);
+    }
+    _readWalks(i);
+    return _walksAt[i];
+  }
+
+  void _readWalks(int i) =>
+      memory.walks.bytes.setAll(_walksAt[i], _walks[i].triangles.usable);
+
   // The facts.
 
-  /// Fills the rows of the watched agents and values and of what plays.
+  /// Fills the rows of the watched agents and values, of what plays and of the
+  /// walk boxes.
   void readAll() {
-    for (var i = 0; i < watched.length; i++) {
-      readAgent(watched[i]);
+    // One that is gone is read once more. The last row takes its place.
+    for (var i = watched.length - 1; i >= 0; i--) {
+      final id = watched[i];
+      readAgent(id);
+      if (agents[id].alive) continue;
+      watched[i] = watched.last;
+      watched.length--;
     }
-    for (var i = 0; i < values.length; i++) {
-      readValue(i);
+    for (var i = _open.length - 1; i >= 0; i--) {
+      final row = _open[i];
+      readValue(row);
+      if (values[row].agent.alive) continue;
+      _open[i] = _open.last;
+      _open.length--;
     }
     for (var i = 0; i < playing.length; i++) {
       // The values of a layer are the mod's own.
       if (playing[i] != null && !_isLayer[i]) readPlaying(i);
+    }
+    for (var i = 0; i < _walks.length; i++) {
+      _readWalks(i);
+    }
+  }
+
+  /// Fills the rows for the end of a frame.
+  void readAtEnd() {
+    for (var i = 0; i < atEnd.length; i++) {
+      readAgent(atEnd[i]);
     }
   }
 
@@ -300,6 +352,7 @@ final class HostRows {
     w
       ..list(agents, w.ref)
       ..list(watched, w.uint)
+      ..list(atEnd, w.uint)
       ..list(values, (v) {
         w
           ..uint(idOf(v.agent))
@@ -338,7 +391,9 @@ final class HostRows {
       agents.add(a);
     }
     memory.agents.reserve(agents.length * agentWords * 8);
-    r.listInto(watched, r.uint);
+    r
+      ..listInto(watched, r.uint)
+      ..listInto(atEnd, r.uint);
     r.listInto(values, () {
       final a = agents[r.uint()], name = r.str();
       return (agent: a, name: name, key: symbolOfLua(name));
@@ -371,6 +426,9 @@ final class HostRows {
 
   /// Fills all rows once the snapshot is read.
   void restored() {
+    _open
+      ..clear()
+      ..addAll([for (var i = 0; i < values.length; i++) i]);
     for (var i = 0; i < agents.length; i++) {
       readAgent(i);
     }

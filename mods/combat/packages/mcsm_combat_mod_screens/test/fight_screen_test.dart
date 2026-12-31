@@ -6,7 +6,6 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lectern_mod/host.dart';
 import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
-import 'package:mcsm_combat_mod_screens/src/fight_bar.dart' show barTextures;
 import 'package:mcsm_ui/mcsm_ui.dart' show DrawingBrush;
 
 /// The values of the screen `fight` by item and key, as `FightHud` gives them.

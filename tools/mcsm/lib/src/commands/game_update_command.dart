@@ -164,14 +164,17 @@ class GameUpdateCommand extends Command<int> {
     // `--slice=ep101,ep102` limits the update to those slices, a slice
     // with options standing for its default option's layer. A layer's run
     // also takes its episode's base.
-    final only = (argResults!['slice'] as String?)
-        ?.split(',')
-        .map(declared.overlayNamed)
+    final named = (argResults!['slice'] as String?)?.split(',');
+    final only = named
+        ?.map(declared.overlayNamed)
         .expand((n) => [n, ?declared.baseOfLayer(n)])
         .toSet();
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
     final check = argResults!['check'] as bool;
+    final no = declared.refused(named, game, argResults!['season'] as String?);
+    no.map((why) => 'game: $why').forEach(out.writeln);
+    if (no.isNotEmpty) return 1;
     if (argResults!['stage'] as bool) {
       final s = declared.slices.where((s) => only?.contains(s.name) ?? false);
       if (s.length != 1) {
@@ -213,7 +216,8 @@ class GameUpdateCommand extends Command<int> {
       for (final season in declared.seasons)
         if ((argResults!['season'] == null ||
                 argResults!['season'] == season) &&
-            (installs.containsKey(season) ||
+            (installs.containsKey(season) &&
+                    (only == null || declared.anyOf(season, only)) ||
                 File(
                   '$game/$season/${SliceOverlays.metadataFile}',
                 ).existsSync()))

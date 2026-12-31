@@ -68,6 +68,48 @@ void main() {
     expect(PlayerMods.activeOver({'s1'}).single.id, 'a');
   });
 
+  test('a mod of Lectern starts without a question while it is on, also when '
+      "the player's own wait", () async {
+    final repo = SliceOverlays.repo;
+    addTearDown(() => SliceOverlays.repo = repo);
+    SliceOverlays.repo = '${slashed(f.tmp.path)}/lectern';
+    PlayerMods.shipped = true;
+    final own = '${f.tmp.path}/lectern/mods/ours';
+    Directory(own).createSync(recursive: true);
+    File('$own/metadata.yml').writeAsStringSync(
+      'title: O\napi: 1\non: false\ndependencies: [s1]\n'
+      'program: {api: 1, dart: ${ModProgram.lecternDart}}\n',
+    );
+    File('$own/${ModProgram.file}').writeAsStringSync('ours');
+    f.mod('a', title: 'A', program: 'one');
+    confirm('a');
+    PlayerMods.setOn('a', true);
+    var asked = 0;
+    programs
+      ..held = true
+      ..onStart = () => asked++;
+    await programs.sync();
+    expect(ran, isEmpty);
+    PlayerMods.setOn('ours', true);
+    await programs.sync();
+    expect(ran, ['ours ours']);
+    expect(asked, 0);
+    expect(stage('ours'), ProgramStage.ready);
+    expect(stage('a'), ProgramStage.held);
+    PlayerMods.setOn('ours', false);
+    await programs.sync();
+    expect(ended, ['ours ours']);
+    // The run was started with the form of the mod inside Lectern.
+    PlayerMods.setOn('ours', true);
+    final inside = PlayerPrograms(
+      copies: '${f.tmp.path}/copies',
+      run: programs.run,
+      inside: ['ours'],
+    );
+    await inside.sync();
+    expect(ran, ['ours ours', 'a one']);
+  });
+
   test('a folder of mods cannot bring its own answer', () async {
     f.mod('a', title: 'A', program: 'one');
     final hash = mod('a').programHash;

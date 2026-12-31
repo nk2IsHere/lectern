@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The enemies of the mod's own kinds, before the fortress of Ep105.
@@ -28,7 +29,7 @@ void main() {
           ..feet.place(f.x + 25 + i, f.y, f.z)
           ..pause = 3;
       }
-      o.write();
+      o.writeIn(g);
     }
     g.tick(1 / 60);
   }
@@ -36,7 +37,7 @@ void main() {
   /// Lets one of [kind] come and waits until it is there.
   Foe comes(GameSession g, String kind, double health) {
     final f = fightOf(g)!;
-    f.tells.comes(kind, f.x, f.y, f.z - 9, health: health);
+    within(g, () => f.tells.comes(kind, f.x, f.y, f.z - 9, health: health));
     for (var i = 0; i < 6; i++) {
       frame(g);
     }
@@ -54,7 +55,7 @@ void main() {
     final o = comes(g, 'ArmouredZombie', 4), a = o.armour!;
     expect(f.foes, hasLength(greaterThan(20)));
     final parts = [
-      for (final c in o.agent.children)
+      for (final c in within(g, () => o.agent.children))
         if (c.name.startsWith('freeCombat_suit')) c,
     ]..sort((p, q) => p.name.length - q.name.length);
     expect(parts, hasLength(2));
@@ -63,7 +64,7 @@ void main() {
     expect(isShown(g, suit), isTrue);
     expect(
       g
-          .propsOf(suit)
+          .propsOf(suit.live)
           .get(symbolOfLua('Render Share Skeleton With Agent'))!
           .value,
       o.agent.name,
@@ -73,15 +74,15 @@ void main() {
       ('skM1_jesse_head', false),
       ('skM1_jesse_armLeft', false),
     ]) {
-      expect(meshShown(g, suit, m), on, reason: m);
+      expect(meshShown(g, suit.live, m), on, reason: m);
     }
-    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isFalse);
-    expect(meshShown(g, o.agent, 'skM1_zombie_head'), isTrue);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_torso'), isFalse);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_head'), isTrue);
 
     // The model of this episode has no helmet, which is a thing on the head. Its
     // mesh is around the head of the model, 1.5 to 2 units over the ground.
     expect(isShown(g, helmet), isTrue);
-    final mesh = g.propsOf(helmet).get(symbolOfLua('D3D Mesh'))!.value;
+    final mesh = g.propsOf(helmet.live).get(symbolOfLua('D3D Mesh'))!.value;
     expect('$mesh', contains('skM1_jesse_helmetIvor'));
     final (at, turn) = helmet.world;
     final middle = turn.rotate(const Vec(0, 1.79, 0));
@@ -119,9 +120,9 @@ void main() {
     expect((o.alive, a.isWhole), (true, false));
     expect(o.health, lessThan(4));
     expect(isShown(g, suit) || isShown(g, helmet), isFalse);
-    expect(meshShown(g, o.agent, 'skM1_zombie_torso'), isTrue);
+    expect(meshShown(g, o.agent.live, 'skM1_zombie_torso'), isTrue);
     final shards = [
-      for (final p in f.player.scene.agents)
+      for (final p in f.player.live.scene.agents)
         if (p.name.contains('shard') && isShown(g, p)) p,
     ];
     expect(shards, hasLength(10));
@@ -138,7 +139,7 @@ void main() {
     final o = comes(g, 'SmallZombie', 2), leap = o.leap!, k = leap.values;
     num scale(GameAgent a) =>
         g.propsOf(a).get(symbolOfLua('Render Global Scale'))!.value! as num;
-    expect(scale(o.agent), closeTo(0.56, 1e-6));
+    expect(scale(o.agent.live), closeTo(0.56, 1e-6));
     // It has a pumpkin on its head.
     final hat = g.scenes.findAgent('${o.agent.name}_hat')!;
     expect(isShown(g, hat), isTrue);
@@ -150,7 +151,7 @@ void main() {
     );
     final kHearts = symbolOfLua('Health - Current');
     double hearts() =>
-        (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
+        (g.propsOf(f.player.live).get(kHearts)!.value as num).toDouble();
 
     /// Lets it leap over two others between it and Jesse, who does [each] frame
     /// something. Returns the seconds of the crouch, the way that it went then
@@ -168,7 +169,7 @@ void main() {
       for (final (i, p) in between.indexed) {
         final r = 1.8 + i;
         p.feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r);
-        p.write();
+        p.writeIn(g);
       }
       o
         ..pause = 0
@@ -242,7 +243,7 @@ void main() {
       if (i < 120) {
         final to = f.follow.yaw + math.pi;
         o.feet.place(f.x + math.sin(to) * 5, f.y, f.z + math.cos(to) * 5);
-        o.write();
+        o.writeIn(g);
       }
       g.tick(1 / 60);
       if (i < 120) expect(o.turn, isFalse);
@@ -265,7 +266,7 @@ void main() {
       final o = comes(g, 'SkeletonSpawn', 3);
       expect(o.values.manner, Manner.shoot);
       final things = [
-        for (final c in o.agent.children)
+        for (final c in within(g, () => o.agent.children))
           if (c.name.contains('_thing')) c,
       ];
       expect(things, hasLength(2));
@@ -300,7 +301,7 @@ void main() {
 
       final kHearts = symbolOfLua('Health - Current');
       double hearts() =>
-          (g.propsOf(f.player).get(kHearts)!.value as num).toDouble();
+          (g.propsOf(f.player.live).get(kHearts)!.value as num).toDouble();
       final had = hearts();
       shot((_) {});
       expect(hearts(), lessThan(had));
@@ -315,7 +316,7 @@ void main() {
       expect(f.parry.count, parries + 1);
       expect(o.health, lessThan(health));
       // It dies as the others, and its bow goes with it.
-      f.tells.blasted(o, 9);
+      within(g, () => f.tells.blasted(o, 9));
       for (var i = 0; i < 120; i++) {
         frame(g);
       }

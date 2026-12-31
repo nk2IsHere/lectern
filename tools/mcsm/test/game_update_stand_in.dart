@@ -211,6 +211,7 @@ echo "end \$run" >> \$log
   Future<(int, String)> update({
     int jobs = 4,
     RunPriority priority = const NoPriority(),
+    List<String> args = const [],
   }) async {
     GameUpdateCommand.command = command;
     GameUpdateCommand.staging = staging;
@@ -228,6 +229,7 @@ echo "end \$run" >> \$log
             '--repo=$root',
             '--installs=$installs',
             '--jobs=$jobs',
+            ...args,
           ]);
       return (code!, '$out');
     } finally {

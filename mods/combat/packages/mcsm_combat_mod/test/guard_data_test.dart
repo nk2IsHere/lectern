@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// The dodge and the parry against the zombies in the street of Ep202.
@@ -39,7 +40,7 @@ void main() {
       g.tick(1 / 60);
       g.controls.hostCursor = (x: 0.5, y: 0.5);
       // The hand does not defend itself in this time.
-      if (f.hearts < 6) g.propsOf(f.player).set(_hearts, 10.0);
+      if (f.hearts < 6) g.propsOf(f.player.live).set(_hearts, 10.0);
     }
     fail('no enemy attacks');
   }
@@ -91,7 +92,7 @@ void main() {
         o
           ..feet.place(f.x + math.sin(to) * 2, f.y, f.z + math.cos(to) * 2)
           ..pause = 0
-          ..write();
+          ..writeIn(g);
       }
     }
 
@@ -197,7 +198,7 @@ void main() {
             f.y,
             f.z + math.cos(to) * away,
           )
-          ..write();
+          ..writeIn(g);
       }
       g.tick(1 / 60);
     }

@@ -4,6 +4,8 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
+  combat_program:
+    path: ../../program
   lectern_mod:
     path: ../../../../packages/lectern_mod
 dev_dependencies:
@@ -22,4 +24,4 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: 5910167eed4f296b7376acbefd4e3cd8ed7e195c
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734

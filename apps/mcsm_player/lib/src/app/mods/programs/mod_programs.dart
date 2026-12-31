@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:lectern_mod/host.dart'
     show ModFolders, ModLog, Player, PlayerHost, modApi;
+import 'package:mcsm_game/mcsm_game.dart' show GameExtensions;
 import 'package:mcsm_look/mcsm_look.dart' show FrameLooks;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -81,14 +82,17 @@ abstract final class ModPrograms {
   }
 
   /// Makes the part beside the game of a mod whose code is in Lectern still, in
-  /// this isolate and without a program. Its files are in [folder].
+  /// this isolate and without a program. Its files are in [folder]. While the
+  /// program of the mod runs this form is away, and [game] registers its part of
+  /// the game after that.
   static void registerInside(
     String id,
     Player Function() player, {
     required String folder,
     required void Function(String line) log,
-  }) => UiSettingsExtensions.register(
-    ModPlayer(
+    void Function()? game,
+  }) {
+    ModPlayer make() => ModPlayer(
       id,
       (orders) => PlayerHost.direct(
         player,
@@ -98,8 +102,12 @@ abstract final class ModPrograms {
       ),
       folder: folder,
       window: WindowDisplay.shared,
-    ),
-  );
+    );
+    _inside[id] = _Inside(make, game)..register();
+  }
+
+  /// The mods whose code is in Lectern, by id.
+  static final _inside = <String, _Inside>{};
 
   static Future<RunningMod> _start(
     String id,
@@ -146,8 +154,9 @@ abstract final class ModPrograms {
     void Function(String line) log,
   ) => Program.start(library, api: modApi, onLog: ModLog(id, log).add);
 
-  /// Compiles the program [kernel] of the player's mod [m] and starts it. The
-  /// caller has the player's word for this very file ([PlayerPrograms]).
+  /// Compiles the program [kernel] of the mod [m] and starts it. The caller has
+  /// the player's word for this very file ([PlayerPrograms]), or it is a mod of
+  /// Lectern.
   static Future<RunningProgram> runTrusted(
     PlayerMod m,
     File kernel, {
@@ -168,19 +177,25 @@ abstract final class ModPrograms {
       final mod = _mod(
         m.id,
         program,
-        ModFolders(
-          own: m.dir,
-          data: '${PlayerMods.root}/${PlayerMods.dataFolder}/${m.id}',
-          cache: mcsmPath('cache/mods/${m.id}'),
-        ),
+        m.shipped
+            ? foldersOf(m.id, m.dir)
+            : ModFolders(
+                own: m.dir,
+                data: '${PlayerMods.root}/${PlayerMods.dataFolder}/${m.id}',
+                cache: mcsmPath('cache/mods/${m.id}'),
+              ),
       );
+      _inside[m.id]?.leave();
       final player = mod.hasPlayer
           ? await _join(mod, program.handle, log)
           : null;
-      running[m.id] = mod..registerLook();
+      running[m.id] = mod
+        ..registerLook()
+        ..registerGame();
       return _Trusted(m.id, program, player);
     } on Object {
       unawaited(program.stop());
+      _inside[m.id]?.register();
       rethrow;
     }
   }
@@ -260,6 +275,25 @@ abstract final class ModPrograms {
   );
 }
 
+/// A mod whose code is in Lectern, in the isolate of the player.
+final class _Inside {
+  _Inside(this._make, this._game);
+  final ModPlayer Function() _make;
+  final void Function()? _game;
+  ModPlayer? _player;
+
+  void register() {
+    if (_player != null) return;
+    UiSettingsExtensions.register(_player = _make());
+    _game?.call();
+  }
+
+  void leave() {
+    _player?.leave();
+    _player = null;
+  }
+}
+
 /// A program of a mod of the player.
 final class _Trusted implements RunningProgram {
   _Trusted(this._id, this._program, this._player);
@@ -282,6 +316,8 @@ final class _Trusted implements RunningProgram {
     ModPrograms.running.remove(_id);
     FrameLooks.unregister(_id);
     FramePrograms.modFolders.remove(_id);
+    GameExtensions.unregister(_id);
+    ModPrograms._inside[_id]?.register();
     await _program.stop();
   }
 }
