@@ -510,7 +510,8 @@ final class ModScripts {
         'id': r.id,
         'version': r.mod.version,
         'hash': PlayerMods.hashOf(r.mod),
-        if (r.mod.program != null)
+        // A checkout can have the mod without its built program.
+        if (r.mod.programHash.length > 16)
           'program': r.mod.programHash.substring(0, 16),
         'options': {...r.options},
       },
