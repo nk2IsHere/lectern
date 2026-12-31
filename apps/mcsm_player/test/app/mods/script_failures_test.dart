@@ -194,9 +194,10 @@ void main() {
     show('ui_quicktimeEventInworld_struggleMash', {'world': true});
     scripts.frame(1 / 60);
     // The game's own prompt in the scene makes room for the mod's.
-    expect(UiAssets.worldDrawn.value, {
-      'ui_quicktimeEventInworld_struggleMash',
-    });
+    expect(
+      UiAssets.worldDrawn.value,
+      contains('ui_quicktimeEventInworld_struggleMash'),
+    );
     final before = FlutterError.onError;
     FlutterError.onError = (_) {};
     await tester.pump(const Duration(milliseconds: 16));

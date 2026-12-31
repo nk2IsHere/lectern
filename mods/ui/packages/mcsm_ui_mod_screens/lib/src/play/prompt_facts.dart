@@ -108,11 +108,24 @@ bool promptFacts(UiScreenContext c, UiFactSink set) {
   return any;
 }
 
-/// The prompts that the renderer draws in the 3D scene.
-Set<String> promptsInScene(UiScreenContext c) => {
-  for (final (name, _) in _prompts)
-    if (c.flag(name, 'world') && BoundAgent(c, name).shown) name,
-};
+/// What the games add to a prompt in the 3D scene: the arrow over the button of a
+/// struggle, its meter and the sign between two buttons. [LOCAL S2
+/// StruggleQTE.lua, MultiQTE.lua]
+const _besideInScene = [
+  'ui_quicktimeEventInworld_struggleMashPointer',
+  'ui_quicktimeEventInworld_struggleMashProgressFill',
+  '${_inScene}iconPlus',
+];
+
+/// The agents that the renderer draws in the 3D scene for the prompts, none
+/// without a prompt there.
+Set<String> promptsInScene(UiScreenContext c) {
+  final shown = {
+    for (final (name, _) in _prompts)
+      if (c.flag(name, 'world') && BoundAgent(c, name).shown) name,
+  };
+  return shown.isEmpty ? shown : (shown..addAll(_besideInScene));
+}
 
 String _stemOf(UiScreenContext c, String name) =>
     PlayAssets.stemOf(c.text(name, 'mesh'));

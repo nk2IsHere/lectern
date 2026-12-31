@@ -231,9 +231,19 @@ void main() {
         'ui_actionInWorld_a_icon': {'world': true, 'shown': false},
         'ui_action_promptLeft': {},
       }).screens['qte']!;
-      expect(what.inScene!(UiScreenContext(screen, (_) {})), {
-        'ui_actionInWorld_b_icon',
-      });
+      final hidden = what.inScene!(UiScreenContext(screen, (_) {}));
+      expect(hidden, contains('ui_actionInWorld_b_icon'));
+      expect(hidden, isNot(contains('ui_actionInWorld_a_icon')));
+      expect(hidden, isNot(contains('ui_action_promptLeft')));
+      // The meter and the arrow of a struggle go with its button.
+      expect(
+        hidden,
+        contains('ui_quicktimeEventInworld_struggleMashProgressFill'),
+      );
+      final none = shown('qte', const {
+        'ui_action_promptLeft': {},
+      }).screens['qte']!;
+      expect(what.inScene!(UiScreenContext(none, (_) {})), isEmpty);
     });
 
     test('nothing without a prompt', () {
