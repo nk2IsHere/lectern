@@ -307,8 +307,7 @@ game would show ours. `x` and `y` are a place in the view, from 0 to 1 from the 
 - Keys and a controller still work in the game's own way. They select and take a choice whatever the screen draws.
 - Escape always closes the pause menu.
 - A replacement that fails gives its place back to ours. One frame shows neither of them, and the next one has ours,
-  until the episode starts again. The Mods
-  page shows the reason.
+  until the episode starts again. The Mods page shows the reason.
 - `dialog`, `prompt`, `popup`, `death` and `crafting` wait for the player. A replacement of these that draws nothing for
   0.3 seconds fails too. Draw something for each `kind` of prompt. The others may stay empty, to hide the hearts for
   example.
