@@ -10,6 +10,11 @@ import 'package:flutter/services.dart' show MethodChannel;
 /// They free what the raster thread and the workers of Dart still use, and
 /// a run then ends in a segmentation fault now and then. The kernel frees all
 /// of it anyway.
+///
+/// On Windows `exit` first ends every other thread and then runs the end code of
+/// each DLL, that of the graphics driver too. A lock that one of these threads
+/// held stays closed, on which that code can hang. The process therefore ends
+/// without it.
 Never quitPlayer(int code) {
   if (Platform.isLinux) {
     final c = DynamicLibrary.process();
@@ -19,6 +24,17 @@ Never quitPlayer(int code) {
       int Function(Pointer<Void>)
     >('fflush')(nullptr);
     c.lookupFunction<Void Function(Int32), void Function(int)>('_exit')(code);
+  }
+  if (Platform.isWindows) {
+    final kernel = DynamicLibrary.open('kernel32.dll');
+    final self = kernel
+        .lookupFunction<Pointer<Void> Function(), Pointer<Void> Function()>(
+          'GetCurrentProcess',
+        )();
+    kernel.lookupFunction<
+      Int32 Function(Pointer<Void>, Uint32),
+      int Function(Pointer<Void>, int)
+    >('TerminateProcess')(self, code);
   }
   exit(code);
 }
