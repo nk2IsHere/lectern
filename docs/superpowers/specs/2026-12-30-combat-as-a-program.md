@@ -148,6 +148,9 @@ Step 7 as it is:
   game's own fights.
 - The program runs only while the mod is on, as one of a mod that the player added does.
 - The six recordings were equal in every frame in both forms, the program in the JIT.
+- Measured on Linux on the RTX (89b4ea251) against the limit of 0.2 ms. All 30 frames and event logs of the six
+  recordings at 3840 × 2160 are the same in both forms, byte by byte. In the horde a tick of the program takes as long
+  as one inside Lectern in the median (+0.00 ms) and 0.09 ms more at 99 %. The mods' part of it takes 0.02 ms more.
 - A snapshot of the mod at dc9b24dba in the middle of the horde is refused, as its section has another version. The
   recording then plays from its start. The saves of a player are the game's own and hold nothing of the mod.
 
