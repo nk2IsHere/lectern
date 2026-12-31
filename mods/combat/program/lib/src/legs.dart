@@ -558,11 +558,15 @@ final class Legs {
     _last + 0.0,
     _free ? 1 : 0,
     _cycle,
+    // The next step goes by the last pose, and its sound is one frame late.
+    stepped ? 1 : 0,
+    ...[_x, _y, _z, _yaw, _size],
+    ...[_root.x, _root.y, _root.z, _root.w],
   ];
 
   // alloc-cold: a restore
   void takeState(List<double> s) {
-    if (s.length != 13 * count + 5) return;
+    if (s.length != 13 * count + 15) return;
     var at = 0;
     void take(Float64List to) {
       to.setRange(0, to.length, s, at);
@@ -573,5 +577,12 @@ final class Legs {
     _last = s[at].toInt();
     _free = s[at + 1] != 0;
     _cycle = s[at + 2];
+    stepped = s[at + 3] != 0;
+    _x = s[at + 4];
+    _y = s[at + 5];
+    _z = s[at + 6];
+    _yaw = s[at + 7];
+    _size = s[at + 8];
+    _root.put(s[at + 9], s[at + 10], s[at + 11], s[at + 12]);
   }
 }

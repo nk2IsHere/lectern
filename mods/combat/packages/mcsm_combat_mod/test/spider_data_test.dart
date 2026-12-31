@@ -285,6 +285,53 @@ end)''');
   }, skip: skip);
 
   test(
+    'a snapshot at any moment of its steps keeps the pose and the sounds',
+    () {
+      final (a, f, o) = one();
+      final reg = gameSnapRegistry();
+      List<(String, double)> heard(GameSession g) {
+        final out = <(String, double)>[];
+        g.extensions.takeSounds((e, volume) => out.add((e, volume)));
+        return out;
+      }
+
+      List<String> pose(GameSession g) => [
+        for (final MapEntry(:key, :value)
+            in g.runtime.states['Spider1']!.pose.entries)
+          '$key ${value.rotation} ${value.translation}',
+      ];
+      Legs legs() => (o.body as CrawlingBody).legs!;
+      // As both groups of legs stand, in a step, and as a step ended just now.
+      final moments = <String, bool Function()>{
+        'stands': () => [for (var i = 0; i < 8; i++) i].every(legs().stand),
+        'steps': () => !legs().stand(0) && !legs().stepped,
+        'steps with the others': () => !legs().stand(1) && !legs().stepped,
+        'ended a step': () => legs().stepped,
+        'is thrown back': () => o.push.on,
+        'is in the air': () => o.feet.inAir,
+        'ran on after that': () => !o.feet.inAir && legs().stepped,
+      };
+      for (final MapEntry(key: moment, value: isThere) in moments.entries) {
+        for (var i = 0; i < 60 * 20 && !isThere(); i++) {
+          sees(a, f, o, i % 40 < 2 ? const [1] : const []);
+        }
+        expect(isThere(), isTrue, reason: moment);
+        heard(a);
+        final b = emptyIn(cave)..readSnapshot(reg, a.writeSnapshot(reg));
+        final fb = fightOf(b)!..enemies.waves.waves.clear(),
+            ob = fb.foes.single;
+        for (var i = 0; i < 12; i++) {
+          sees(a, f, o);
+          sees(b, fb, ob);
+          expect(pose(b), pose(a), reason: '$moment, frame $i');
+          expect(heard(b), heard(a), reason: '$moment, frame $i');
+        }
+      }
+    },
+    skip: skip,
+  );
+
+  test(
     'the light of the scene is on each side of a block and of the shield',
     () {
       final (g, f) = begins();
