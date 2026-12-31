@@ -414,6 +414,12 @@ Future<bool> buildSeason(
   bool intoArchive = true,
   String? staging,
 }) async {
+  if (slices.isEmpty) {
+    out.writeln(
+      '$season: no chosen slice belongs to it, nothing was converted',
+    );
+    return false;
+  }
   staging ??= seasonStaging(season);
   final sources = <GameSource>[];
   for (final s in slices) {

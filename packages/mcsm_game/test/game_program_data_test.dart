@@ -4,6 +4,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:lectern_mod/lectern_mod.dart' show ModFolders;
+import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_programs/host.dart';
@@ -25,7 +27,14 @@ void main() {
 
   GameSession session(JoinGame join) {
     GameExtensions.clear();
-    GameExtensions.register(GameProgram('walker', version: 1, join: join));
+    GameExtensions.register(
+      GameProgram(
+        'walker',
+        version: 1,
+        join: join,
+        folders: const ModFolders(own: 'the folder', data: '', cache: ''),
+      ),
+    );
     return GameSession(slice, timeSeed: fixedTimeSeed, log: log.add)
       ..setDevice(1920, 1080)
       ..controls.focused = true
@@ -118,7 +127,7 @@ return Walker.Begin("Jesse")''';
         isEmpty,
       );
       expect(log.where((l) => l.contains('Error')), isEmpty);
-      expect(log, contains('the walker begins'));
+      expect(log, contains('mod walker: the walker begins'));
     });
 
     test('its functions reach the parts of the game', () {
@@ -149,6 +158,19 @@ return Walker.Begin("Jesse")''';
       );
       expect(double.parse(length), greaterThan(0));
       expect(count, '49');
+      const walk = 'skM1_minecraftGM_walk';
+      final sk = g.slice.skeleton(jesse.data.skeleton!)!.joints;
+      final clip = g.runtime.engine.clipFor('Jesse', '$walk.anm')!;
+      final [at0, joints, w0] = lua(
+        g,
+        'local h, n, q = Walker.Pose("Jesse", "$walk") return h, n, q[4]',
+      );
+      final name = sk[int.parse(at0)].name;
+      expect(
+        [name, int.parse(joints)],
+        [anyOf('head', symbolOf('head')), sk.length],
+      );
+      expect(double.parse(w0), closeTo(clip.sample(name, 0)!.rotation.w, 1e-6));
       final beside = lua(g, 'local n, l = Walker.Beside("Jesse") return n, #l');
       expect(int.parse(beside[0]), jesse.scene.agents.length);
       expect(int.parse(beside[1]), greaterThan(3));
@@ -158,6 +180,19 @@ return Walker.Begin("Jesse")''';
       expect(g.extensions.loudness, 0.25);
       expect(g.scenes.findAgent('Petra')!.hidden, isTrue);
       expect(one('Walker.Seed()'), isNotEmpty);
+      expect(one('Walker.Mesh("nobody")'), 'nil');
+      final [own, last, scene] = lua(
+        g,
+        'local own, all, scene = Walker.About("Jesse") '
+        'return own, all[1], scene',
+      );
+      expect([own, last], ['the folder', startsWith('ep105')]);
+      expect(scene.toLowerCase(), 'adv_junglefortressnight.scene');
+      expect(one('Walker.Line(0)'), 'nil');
+      lua(g, 'Walker.Camera(true)');
+      expect(g.render.ownCamera, isTrue);
+      lua(g, 'Walker.Camera(false)');
+      expect(g.render.ownCamera, isFalse);
       expect(log.where((l) => l.contains('Error')), isEmpty);
     });
 
@@ -169,6 +204,27 @@ return Walker.Begin("Jesse")''';
       expect(found, 'true');
       expect(double.parse(hit), closeTo(double.parse(floor), 0.3));
       expect(int.parse(places), greaterThan(100));
+    });
+
+    test('a script blocks walk boxes in the middle of a call', () {
+      final jesse = g.scenes.findAgent('Jesse')!, at = jesse.world.$1;
+      final boxes = g.walkBoxesOf(jesse)!, out = Float64List(3);
+      final had = boxes.nearestFlat(at.x, at.y, at.z, out);
+      // All triangles but the last one.
+      final [before, after, x, y, z] = [
+        for (final v in lua(
+          g,
+          'return Walker.Blocks("Jesse", function() '
+          'for i = 0, ${boxes.triCount - 2} do '
+          'WalkBoxesDisableTri("${boxes.name}", i) end end)',
+        ))
+          double.parse(v),
+      ];
+      expect(before, closeTo(had, 1e-6));
+      expect(after, greaterThan(before + 0.1));
+      expect(after, closeTo(boxes.nearestFlat(at.x, at.y, at.z, out), 1e-6));
+      expect([x, y, z], [for (final v in out) closeTo(v, 1e-6)]);
+      expect(log.where((l) => l.contains('Error')), isEmpty);
     });
 
     test('a chore plays on the upper body, and its row goes with it', () {
@@ -210,6 +266,20 @@ return Walker.Begin("Jesse")''';
       }
       expect(lua(b, 'return turned'), lua(g, 'return turned'));
       expect(lua(b, 'return turned'), ['8']);
+    });
+
+    test('a mod that throws in each frame does not flood the log', () {
+      lua(g, 'Walker.ThrowInFrames()');
+      final from = log.length, clock = Stopwatch()..start();
+      for (var i = 0; i < 300; i++) {
+        g.tick(1 / 60);
+        g.extensions.afterTick(g);
+      }
+      // The end of its frame goes well, thus the mod goes on.
+      expect(walker(g).isEnded, isFalse);
+      final most = 22 * (clock.elapsedMilliseconds ~/ 1000 + 2);
+      expect(log.length - from, inInclusiveRange(20, most));
+      expect(log.join('\n'), contains('too many texts'));
     });
 
     test('a mod that throws in a row ends and gives back what it holds', () {

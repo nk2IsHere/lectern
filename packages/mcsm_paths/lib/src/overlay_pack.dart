@@ -181,6 +181,11 @@ int packOverlay(
   bool Function(String rel) store = storedEntry,
 }) {
   dir = slashed(dir);
+  if (!Directory(dir).existsSync()) {
+    throw ArgumentError(
+      'pack: there is no folder $dir. Nothing was converted into it.',
+    );
+  }
   final zips = [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)];
   final olds = [
     for (final z in zips) File(z).existsSync() ? Archive.open(z) : null,

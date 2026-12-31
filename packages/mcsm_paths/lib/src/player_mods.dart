@@ -509,7 +509,8 @@ abstract final class PlayerMods {
           'Its $meta lists "$part" in "player". The parts are '
           '${playerParts.join(', ')}.';
     }
-    final program = hasProgram || y['program'] != null
+    // Without the file the code of a mod of Lectern is in Lectern itself.
+    final program = hasProgram || (y['program'] != null && !shipped)
         ? ModProgram.of(y['program'])
         : null;
     if (program != null && !hasProgram) {

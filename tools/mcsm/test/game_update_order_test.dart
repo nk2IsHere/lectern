@@ -70,6 +70,28 @@ void main() {
     expect(Directory('${t.staging}/s1/slices').listSync(), isEmpty);
   });
 
+  test(
+    'a run whose slice it does not make says so and writes nothing',
+    () async {
+      // A release makes the play slices alone.
+      for (final jobs in [1, 4]) {
+        final (code, out) = await t.update(
+          jobs: jobs,
+          args: ['--scope=play', '--slice=adv_forestTreehouse'],
+        );
+        expect(code, 1, reason: out);
+        expect(out, contains('of the scope check'));
+        final (other, said) = await t.update(
+          jobs: jobs,
+          args: ['--season=s1', '--slice=ep201'],
+        );
+        expect(other, 1, reason: said);
+        expect(said, contains('ep201 is a slice of s2'));
+      }
+      expect(Directory('${t.game}/s1').existsSync(), isFalse);
+    },
+  );
+
   test('the stages that run or wait number at most the tasks that the new '
       "seasons' runs leave, and no more than four runs go at once", () async {
     final (code, out) = await t.update();

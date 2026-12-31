@@ -157,6 +157,15 @@ abstract final class GameExtensions {
     _all.add(e);
   }
 
+  /// Registers [e] in the place of the one with its id, for the next session.
+  static void replace(GameExtension e) {
+    final at = _all.indexWhere((x) => x.id == e.id);
+    at < 0 ? _all.add(e) : _all[at] = e;
+  }
+
+  /// Takes the extension [id] away again.
+  static void unregister(String id) => _all.removeWhere((x) => x.id == id);
+
   // alloc-cold: once per audio output.
   /// The bank folders that the registered extensions ask the audio of a
   /// session at [slice] to load beside the slice's own banks.

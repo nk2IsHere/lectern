@@ -13,6 +13,7 @@ import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
 import 'enemies.dart';
+import 'game_side.dart';
 
 /// The first fights of the game, in the wilderness of Ep101, played by a hand
 /// that goes to the nearest zombie and swings.
@@ -22,7 +23,7 @@ void main() {
 
   setUpAll(() {
     registerUiMod();
-    registerCombatMod();
+    registerCombat();
     final dir = Directory.systemTemp.createTempSync('combat');
     File('${dir.path}/${PlayerMods.stateFile}').writeAsStringSync(
       jsonEncode({
@@ -71,11 +72,9 @@ void main() {
     return g;
   }
 
-  Fight? fightOf(GameSession g) =>
-      (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+  Fight? fightOf(GameSession g) => partOf(g)?.fight;
 
-  List<FightValues> fightsOf(GameSession g) =>
-      (g.extensions.stateOf(combatMod)! as CombatState).places;
+  List<FightValues> fightsOf(GameSession g) => partOf(g)!.places;
 
   bool plays(GameSession g, String chore) => g.runtime.engine.playing.any(
     (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),
@@ -126,7 +125,7 @@ void main() {
     expect(first.foes.single.agent.name, 'Zombie01');
     expect(first.foes.single.z, closeTo(2.3, 0.1));
     // The name of the only weapon is a text in this episode.
-    expect(first.attack.swordOf(g)?.name, 'obj_swordWooden');
+    expect(within(g, () => first.attack.weapon)?.name, 'obj_swordWooden');
     until(g, () => plays(g, 'cs_firsthit'), 15, 'the scene of the first hit');
     expect(fightOf(g), isNull);
     until(g, () => fightOf(g) != null, 8, 'the fight goes on');
@@ -178,7 +177,7 @@ void main() {
     }
     final from = g.clock;
     while (fightOf(g) != null && g.clock < from + 30) {
-      g.propsOf(fightOf(g)!.player).set(kHearts, 0.1);
+      g.propsOf(fightOf(g)!.player.live).set(kHearts, 0.1);
       g.tick(1 / 60);
     }
     expect(fightOf(g), isNull, reason: 'the fight is lost');
@@ -243,9 +242,8 @@ void main() {
     final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
     var most = 0.0;
     for (var i = 0; i < 90; i++) {
-      one.stagger = fightOf(
-        c,
-      )!.enemies.of(c.scenes.findAgent(one.agent.name))!.stagger = 1;
+      one.stagger = fightOf(c)!.enemies.of(c.named(one.agent.name))!.stagger =
+          1;
       g.tick(1 / 60);
       c.tick(1 / 60);
       final d = fightOf(c)!.beside.single;
@@ -258,7 +256,7 @@ void main() {
     }
     expect(most, greaterThan(2.9));
     expect(f.values.place.limits.holds(b.x, b.z), isTrue);
-    expect(f.foes.any((o) => identical(o.agent, pig())), isFalse);
+    expect(f.foes.any((o) => identical(o.agent.live, pig())), isFalse);
     until(g, () => fightOf(g) == null, 60, 'the end of the fight');
     expect(pig().world.$1.x, lessThan(202));
     expect(errors, isEmpty);
@@ -292,7 +290,7 @@ void main() {
         for (var i = 0; i < 300 && !f.foes.any((o) => o.alive); i++) {
           waits(g);
         }
-        f.tells.blasted(f.foes.firstWhere((o) => o.alive), 9);
+        within(g, () => f.tells.blasted(f.foes.firstWhere((o) => o.alive), 9));
         waits(g);
       }
       for (var i = 0; i < 900 && !h.isOn; i++) {
@@ -303,7 +301,7 @@ void main() {
       expect((f.hints.now, f.marked), ('reuben', o));
       final c = night('')..readSnapshot(reg, g.writeSnapshot(reg));
       final kHearts = symbolOfLua('Health - Current');
-      final hearts = g.propsOf(f.player).get(kHearts)!.value;
+      final hearts = g.propsOf(f.player.live).get(kHearts)!.value;
       var least = 99.0, blows = 0, was = false;
       while (h.isOn && g.clock < from + 12) {
         waits(g);
@@ -322,11 +320,11 @@ void main() {
         if (g.clock > from + 3 && b.feet.height == 0) {
           expect((b.x - 206.2).abs() + (b.z - 5.2).abs(), lessThan(3.5));
         }
-        if (helps && g.clock > from + 6) f.tells.blasted(o, 1);
+        if (helps && g.clock > from + 6) within(g, () => f.tells.blasted(o, 1));
       }
       expect(least, inInclusiveRange(0.7, 3));
       expect(blows, greaterThan(0));
-      expect(g.propsOf(f.player).get(kHearts)!.value, hearts);
+      expect(g.propsOf(f.player.live).get(kHearts)!.value, hearts);
       expect(f.marked, isNull);
       if (helps) {
         expect((h.phase, o.alive), (HuntPhase.saved, false));

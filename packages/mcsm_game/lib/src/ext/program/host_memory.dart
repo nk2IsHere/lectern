@@ -17,7 +17,7 @@ final class HostMemory {
   static const _sizes = [
     frameWords * 8, 65536, 65536, 131072, 16384, //
     256 * agentWords * 8, 256 * valueWords * 8, 1024 * playWords * 8,
-    512 * turnWords * 8, 4096, 256 * boneWords * 8,
+    512 * turnWords * 8, 4096, 256 * boneWords * 8, 4096,
   ];
 
   final _directory = calloc<Int64>(directorySlots);
@@ -35,6 +35,7 @@ final class HostMemory {
   late final Block turns = blocks[turnsBlock];
   late final Block poses = blocks[posesBlock];
   late final Block bones = blocks[bonesBlock];
+  late final Block walks = blocks[walksBlock];
   late final WireReader take = WireReader(blocks[toHostBlock]);
   late final WireWriter give = WireWriter(blocks[toModBlock]);
 

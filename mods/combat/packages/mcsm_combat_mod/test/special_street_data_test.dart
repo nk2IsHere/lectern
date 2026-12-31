@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'places.dart';
 import 'street.dart';
 
@@ -39,7 +40,7 @@ void main() {
     expect(f.enemies.guests.all.map((k) => k.kind), contains('SmallZombie'));
     Foe? small() => f.foes.where((o) => identical(o.values, v)).firstOrNull;
     for (var i = 0; i < 60 * 25 && small() == null; i++) {
-      g.propsOf(f.player).set(kHearts, 10.0);
+      g.propsOf(f.player.live).set(kHearts, 10.0);
       frame(g);
     }
     final o = small()!, l = o.leap!;
@@ -64,7 +65,7 @@ void main() {
     }
     expect(high, inInclusiveRange(1, 1.3));
     expect(f.hearts, lessThan(had));
-    f.tells.blasted(o, 1);
+    within(g, () => f.tells.blasted(o, 1));
     for (var i = 0; i < 180; i++) {
       frame(g);
     }

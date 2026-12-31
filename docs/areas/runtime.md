@@ -318,7 +318,8 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
   spiders of Xara's town in Ep204, the first night in the wilderness of Ep101 and the horde before the fortress in Ep105:
   - `fights/rules.yml` has every value of the rules with its meaning, a season's or an episode's file only what it
     changes. A part that nothing reads gets a note in the log. Reload Mods reads the files again.
-  - The Dart is compiled in (`packages/mcsm_combat_mod`). `Fight` moves Jesse, the enemies and the camera in each tick,
+  - The Dart is a program of its own (`program/`). It is also in Lectern still, for an engine that starts no programs
+    (`packages/mcsm_combat_mod`, "Mods as programs"). `Fight` moves Jesse, the enemies and the camera in each tick,
     from the input that a recording holds. Its chance comes from the seed of the session, and its state is in the
     snapshots. The scripts in `s2/scripts/` begin and end a fight with those of the game, which keep the health, the
     death, the weapon and the dialogs. The table `FreeCombat` is between the two.
@@ -458,7 +459,7 @@ The frame order, bindings and rules are traced from the exe; the facts are in `d
     Jesse, and nothing is lost.
   - The hearts, the stamina and the weapon icon are the game's own scenes. `ui_combat_weaponItem` is the one agent that
     the UI mod's screen binds for the mod, for the picture of the bow. The screen `fight` has the aim, the signs and the
-    hints (`packages/mcsm_combat_mod_screens`).
+    hints (`program/lib/src/screen/`).
   - Season One's part is `s1/fight.lua`. Ep101 has another script for its player than the later episodes, so
     `ep101/scripts/CombatJesse.lua` and `s1/scripts/CombatPlayer.lua` give it the names of the game's functions. The free
     walk of the game is on under its fights and gets no direction for their time (`Navigate_SetEventOverrides`). The
@@ -664,17 +665,21 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 ### Mods as programs
 
 A mod can be a program of its own ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). Its part `Game`
-(`packages/lectern_mod/lib/game.dart`) is an extension of the session by `GameProgram` (`ext/program/`). Nothing in
-Lectern uses it yet. Free Combat moves to it by its
-[plan](../superpowers/specs/2026-12-30-combat-as-a-program.md), whose steps 1 to 3 are done.
+(`packages/lectern_mod/lib/game.dart`) is an extension of the session by `GameProgram` (`ext/program/`). Free Combat
+is such a part ([plan](../superpowers/specs/2026-12-30-combat-as-a-program.md)). Its program runs while the player has the
+mod on (`RunningMod.registerGame`, [player](player.md)). The same code in the isolate of the session (`directGame`) plays
+where no program can start and with `--mods-inside=combat`.
 
-- **Memory.** `HostMemory` has eleven blocks that both sides see, with their addresses in a directory
+- **Memory.** `HostMemory` has twelve blocks that both sides see, with their addresses in a directory
   (`lectern_mod/lib/src/game/layout.dart`). A block is moved when it grows. The mod has numbers for agents, watched
   values, bones, functions and for what plays, and `HostRows` has the objects behind them.
 - **A frame.** The step runs at the hook `deliverInput`. Lectern fills the facts first: the time, the input, the watched
   agents with place, turn, holder and scene speed, the watched values and the chores that the mod holds. The mod writes
   orders into one list and the values of its clips, turns and poses into their rows. `HostOrders` carries both out when
-  the step returns.
+  the step returns. The facts are filled again for the end of the frame, where the mod fills its screen. An agent that
+  is gone is read once more and then left out.
+- **An own place.** An order does not change the facts. The mod knows the place that it gave an agent. On an agent that
+  another one holds the game rounds that place, thus `readAgents` reads those back whose bits count.
 - **Requests.** Lectern carries out the orders so far before it serves a request that reads the scene or starts a
   script. It fills the facts again after a script. A script that the mod started can call functions of the mod before
   the request returns.
@@ -683,13 +688,16 @@ Lectern uses it yet. Free Combat moves to it by its
 - **A throw.** The orders before it stay, since a text gets its number by an order. Three calls in a row that throw end
   the mod. `HostOrders.giveBack` then fades its clips out, takes its values off the agents and lets go of the pointer.
 - **Snapshots.** The section of a mod has the objects behind its rows and the bytes that the mod wrote with `save`. A
-  restore makes a new part, which reads them before its first call.
+  restore makes a new part, which reads them before its first call. Both forms of a mod write the same section. A
+  snapshot with another version of it is refused, and a recording then plays from its start.
 - **Places.** An agent with `keepPlace` stays where the mod puts it against idles up to priority -500 (`KeptPlaces`).
-- **The cost.** A step with the counts of the horde takes 0.075 to 0.08 ms against 0.046 ms for the same work on the
-  session, as machine code on an Apple M2 Pro. It has 121 watched agents, 30 places, 180 clips, 210 turns and 6
-  requests.
+- **Tests of a mod.** A mod can ask for something in a call of Lectern alone. A test that reaches into a mod registers
+  the part with a function of its own and runs its code in there (`mods/combat/packages/mcsm_combat_mod/test/game_side.dart`).
+- **The cost.** The tick of the horde in Ep105 takes 2.59 ms with Free Combat behind the interface and 2.51 ms on the
+  session itself, with some 130 watched agents and 9 requests (machine code, Apple M2 Pro, no window).
 - **The check.** `game_program_data_test.dart` runs a small mod in the isolate of the session and as a program in the
-  JIT, with a snapshot in its middle.
+  JIT, with a snapshot in its middle. Six recordings of fights gave the same places, poses, values, screens, sounds and
+  events in every frame in both forms.
 
 ### The UI mod and PrismUI
 

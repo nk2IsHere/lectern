@@ -8,6 +8,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
+
 final String hordeSlice = convertedSlice('ep105_male', season: 's1');
 
 /// Why a test has to be left out, or false.
@@ -19,7 +21,7 @@ void registerHorde() {
   // The tests of the friends turn them on.
   FriendsValues.tried = false;
   registerUiMod();
-  registerCombatMod();
+  registerCombat();
 }
 
 /// Turns the mod on or off for the sessions that start.
@@ -74,8 +76,7 @@ void boot(GameSession g, {bool atFight = true}) {
   ]);
 }
 
-Fight? fightOf(GameSession g) =>
-    (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+Fight? fightOf(GameSession g) => partOf(g)?.fight;
 
 bool plays(GameSession g, String chore) => g.runtime.engine.playing.any(
   (i) => (g.choreOf[i.controller] ?? '').toLowerCase().contains(chore),

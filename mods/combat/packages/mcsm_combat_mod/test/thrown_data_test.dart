@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart';
 
 /// What the blast of a creeper does to Jesse, before the fortress of Ep105.
@@ -16,7 +17,8 @@ void main() {
   setUp(errors.clear);
   final kHearts = symbolOfLua('Health - Current');
   double hearts(GameSession g) =>
-      (g.propsOf(fightOf(g)!.player).get(kHearts)!.value as num).toDouble();
+      (g.propsOf(fightOf(g)!.player.live).get(kHearts)!.value as num)
+          .toDouble();
 
   /// Puts all enemies far away for a frame but for the creeper, which stays
   /// [away] in front of the look.
@@ -27,13 +29,13 @@ void main() {
       o
         ..feet.place(f.x + 25 + i, f.y, f.z)
         ..pause = 3
-        ..write();
+        ..writeIn(g);
     }
     if (bomb != null && bomb.alive) {
       final to = f.follow.yaw;
       bomb
         ..feet.place(f.x + math.sin(to) * away, f.y, f.z + math.cos(to) * away)
-        ..write();
+        ..writeIn(g);
     }
     g.tick(1 / 60);
   }
@@ -47,7 +49,10 @@ void main() {
     for (var i = 0; i < 60; i++) {
       frame(g);
     }
-    f.tells.comes('CreeperSpawn', f.x, f.y, f.z - 9, health: 5);
+    within(
+      g,
+      () => f.tells.comes('CreeperSpawn', f.x, f.y, f.z - 9, health: 5),
+    );
     frame(g);
     final bomb = f.foes.singleWhere((o) => o.fuse != null);
     bomb.fuse!.light(byHit: true);
@@ -84,10 +89,7 @@ void main() {
       final y = f.player.world.$1.y - f.y + m.storage[13];
       low = math.min(low, y);
       high = math.max(high, y);
-      quiet = math.min(
-        quiet,
-        (g.extensions.stateOf(combatMod)! as CombatState).loudness,
-      );
+      quiet = math.min(quiet, stateOf(g)!.loudness);
       final cam = f.view.world.$2.rotate(const Vec(0, 0, 1));
       shook = math.max(shook, wrapAngle(math.atan2(cam.x, cam.z) - yaw).abs());
     }

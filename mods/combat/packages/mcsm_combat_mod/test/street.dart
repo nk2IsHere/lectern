@@ -9,6 +9,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
+
 final String streetSlice = convertedSlice('ep202_male', season: 's2');
 
 /// Why a test has to be left out, or false.
@@ -20,7 +22,7 @@ void registerStreet() {
   // The tests of the friends turn them on.
   FriendsValues.tried = false;
   registerUiMod();
-  registerCombatMod();
+  registerCombat();
 }
 
 /// The errors of the scripts since the start of the test.
@@ -68,8 +70,7 @@ void boot(GameSession g) {
     ]);
 }
 
-Fight? fightOf(GameSession g) =>
-    (g.extensions.stateOf(combatMod) as CombatState?)?.fight;
+Fight? fightOf(GameSession g) => partOf(g)?.fight;
 
 /// One frame of the hand. The mouse turns to the nearest enemy, W goes there
 /// and the button swings with the bar.

@@ -397,7 +397,7 @@ UiSetting _modRow(ModsView v, PlayerMod m) {
     switchable:
         v.fixed == null && m.problem == null && (m.program?.fits ?? true),
     status: s.status,
-    kind: m.program != null ? 'Program' : (m.shipped ? '' : 'Script'),
+    kind: m.shipped ? '' : (m.program != null ? 'Program' : 'Script'),
     warning: [?s.warning, ?v.fixed].join('\n\n').nullIfEmpty,
     description: _about(v, m),
   );

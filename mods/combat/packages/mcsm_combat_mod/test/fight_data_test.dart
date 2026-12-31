@@ -10,6 +10,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'enemies.dart';
+import 'game_side.dart';
 import 'street.dart';
 import 'values.dart';
 
@@ -242,10 +243,10 @@ void main() {
       g.tick(1 / 60);
     }
     for (final (i, o) in two.indexed) {
-      g.propsOf(o.agent).set(symbolOfLua('Health - Current'), 0.5);
+      g.propsOf(o.agent.live).set(symbolOfLua('Health - Current'), 0.5);
       final to = f.follow.yaw + (i - 0.5) * 0.5;
       o.feet.place(f.x + math.sin(to) * 1.5, f.y, f.z + math.cos(to) * 1.5);
-      o.write();
+      o.writeIn(g);
     }
     g.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
     for (var i = 0; i < 300; i++) {
@@ -295,7 +296,7 @@ void main() {
               f.z + math.cos(to) * 1.6,
             )
             ..pause = 3
-            ..write();
+            ..writeIn(g);
         }
       }
 
@@ -333,7 +334,7 @@ void main() {
     double angle() {
       expect(j.nodeFrameInto(symbolOfLua('elbow_R'), elbow, 0), isTrue);
       expect(j.nodeFrameInto(symbolOfLua('wrist_R'), wrist, 0), isTrue);
-      fightOf(g)!.attack.swordOf(g)!.worldInto(w, 0);
+      within(g, () => fightOf(g)!.attack.weapon)!.liveInto(w, 0);
       final x = w[3], y = w[4], z = w[5], q = w[6];
       final ax = wrist[0] - elbow[0], ay = wrist[1] - elbow[1];
       final az = wrist[2] - elbow[2];

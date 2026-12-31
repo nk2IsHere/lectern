@@ -4,12 +4,14 @@ library;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:lectern_mod/game.dart' show Agent;
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'enemies.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The horde before the fortress of Ep105, played by a hand that goes to the
@@ -46,7 +48,7 @@ void main() {
       }
       g.controls.hostCursor = (x: 0.5 - turn.clamp(-0.03, 0.03), y: 0.5);
       // The hand does not step aside, and here it shall not lose.
-      if (health(g) < 4) g.propsOf(f.player).set(kHearts, 10.0);
+      if (health(g) < 4) g.propsOf(f.player.live).set(kHearts, 10.0);
     }
     g.tick(1 / 60);
   }
@@ -69,7 +71,7 @@ void main() {
       g.controls.hostCursor = (x: 0.52, y: 0.51);
       g.tick(1 / 60);
     }
-    f.camera.agent.worldInto(at, 0);
+    f.camera.agent.liveInto(at, 0);
     final [_, _, _, x, y, z, w] = at;
     expect(math.asin(2 * (x * w - y * z)), closeTo(f.follow.tilt, 1e-4));
     final way = math.atan2(2 * (x * z + y * w), 1 - 2 * (x * x + y * y));
@@ -88,7 +90,7 @@ void main() {
     final watch = EnemyWatch();
     GameSession? b;
     var taken = 0, left = 0, most = 0, dead = 0, crowded = 0, gone = 0;
-    final atCamera = <GameAgent, int>{};
+    final atCamera = <Agent, int>{};
     final kAlpha = symbolOfLua('Render Constant Alpha');
     while (fightOf(a) != null && a.clock < from + 180) {
       play(a);
@@ -244,7 +246,7 @@ void main() {
         if (o.alive && o.away > 4 && o.away < 6) o,
     ]..sort((p, q) => around(q) - around(p));
     final middle = all.first, x = middle.x + 0.9, z = middle.z;
-    f.tells.comes('CreeperSpawn', x, f.y, z, health: 5);
+    within(a, () => f.tells.comes('CreeperSpawn', x, f.y, z, health: 5));
     a.tick(1 / 60);
     final bomb = f.foes.singleWhere((o) => o.fuse != null);
     expect(bomb.agent.name, startsWith('freeCombat_Creeper'));
@@ -258,7 +260,7 @@ void main() {
     final b = night()..readSnapshot(reg, a.writeSnapshot(reg));
     final before = f.stage.dead;
     List<GameAgent> made(String kind) => [
-      for (final g in f.player.scene.agents)
+      for (final g in f.player.live.scene.agents)
         if (RegExp('^freeCombat_[0-9]+$kind').hasMatch(g.name)) g,
     ];
     double value(GameAgent g, String key) =>
@@ -384,7 +386,7 @@ void main() {
     for (var i = 0; i < 30; i++) {
       hold(0x44, false);
     }
-    g.propsOf(first!.player).set(kHearts, 0.1);
+    g.propsOf(first!.player.live).set(kHearts, 0.1);
     while (fightOf(g) != null && g.clock < 80) {
       hold(0x44, false);
     }

@@ -117,6 +117,8 @@ void main() {
     expect(programs, contains('hdr_program'));
     // The form inside Lectern, which its old editor of looks needs.
     expect(programs.remove('vibrant_program'), isTrue);
+    // The form inside Lectern, for an engine that cannot run programs.
+    expect(programs.remove('combat_program'), isTrue);
     for (final name in programs) {
       expect(packages, isNot(contains('"$name"')));
     }

@@ -80,6 +80,9 @@ enum BodyPart { upper, upperAndLegs }
 final class Chore extends Playing {
   Chore._(super._link, super._id, super._use) : super._();
 
+  /// Lets it begin anew at its end, or not.
+  void loops(bool on) => _end(GameOrder.loops, on ? 1 : 0, 0);
+
   /// Lets it reach only a [part] of the body of [agent] and not its place.
   void onPart(Agent agent, BodyPart part) => _link
     .._order(GameOrder.onPart, 4)

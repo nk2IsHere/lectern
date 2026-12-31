@@ -1,0 +1,33 @@
+name: combat_program
+description: "The program of the Free Combat mod: the player's steps and swings, the enemies, the friends, the camera and the screen of a fight by Minecraft's rules. mcsm mods build makes the mod's program.dill from it."
+publish_to: none
+environment:
+  sdk: ^3.13.0
+resolution: workspace
+dependencies:
+  lectern_mod:
+    path: ../../../packages/lectern_mod
+  prismarine_kept:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_kept
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
+  prismarine_math:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_math
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
+  prismarine_snap:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_snap
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
+  prismarine_ui:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_ui
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
+  vector_math: ^2.1.4
+  yaml: ^3.1.2
+dev_dependencies:
+  lints: ^6.1.0

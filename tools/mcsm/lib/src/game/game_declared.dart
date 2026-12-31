@@ -2,6 +2,8 @@
 // arguments of `mcsm slice` that the tool makes each one with (the design
 // of game content from data in docs/superpowers/specs).
 
+import 'dart:io';
+
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'game_update.dart';
@@ -46,7 +48,7 @@ const scopeHelp =
 final class GameSlices {
   GameSlices(
     this.declarations, {
-    Set<SliceScope> scopes = const {SliceScope.play, SliceScope.check},
+    this.scopes = const {SliceScope.play, SliceScope.check},
   }) : slices = [
          for (final s in declarations.slices)
            if (scopes.contains(s.scope))
@@ -97,6 +99,41 @@ final class GameSlices {
 
   /// The declarations of the game's seasons and slices with the mods'.
   final Declarations declarations;
+
+  /// The scopes whose slices are made.
+  final Set<SliceScope> scopes;
+
+  /// A sentence for each of [names], slices or overlays, that a run of
+  /// [season] or of every season can neither make nor find in the folder
+  /// [game].
+  List<String> refused(
+    Iterable<String>? names,
+    String game, [
+    String? season,
+  ]) => [
+    for (final n in names ?? const <String>[])
+      if (!Directory('$game/${overlayNamed(n)}').existsSync())
+        if (_refusal(n, season) case final why?) '$why. Nothing was converted.',
+  ];
+
+  String? _refusal(String name, String? season) {
+    final o = _byName[overlayNamed(name)];
+    if (o == null) return 'no slice has the name $name';
+    if (season != null && o.slice.season != season) {
+      return '$name is a slice of ${o.slice.season}, and this run makes $season';
+    }
+    final s = declarations.slices
+        .where((s) => s.name == (o.base ?? o.slice.name))
+        .firstOrNull;
+    if (s == null || scopes.contains(s.scope)) return null;
+    return '$name is a slice of the scope ${s.scopeText}, and this run makes '
+        '${scopes.map((p) => p.name).join(' and ')} slices, or every slice '
+        'with --scope=all';
+  }
+
+  /// Whether one of the overlays [names] belongs to [season].
+  bool anyOf(String season, Iterable<String> names) =>
+      names.any((n) => ofOverlay(n)?.season == season);
 
   /// The slices of the scopes in their order, each as its default
   /// option's layer, or its own overlay without options.

@@ -12,6 +12,7 @@ final class TextLimit {
 
   int _second = -1, _written = 0, _left = 0;
 
+  // alloc-cold: a text of a mod
   /// Writes [text], or counts it.
   void add(String text) {
     final second = _now() ~/ 1000;

@@ -43,7 +43,11 @@ const playingBlock = 7;
 const turnsBlock = 8;
 const posesBlock = 9;
 const bonesBlock = 10;
-const blockCount = 11;
+
+/// Whether the game lets a character on each triangle of the walk boxes that
+/// the mod asked for, a byte each.
+const walksBlock = 11;
+const blockCount = 12;
 
 /// The slot that goes up when any block has moved.
 const movedSlot = blockCount * blockSlots;
@@ -149,10 +153,13 @@ enum GameOrder {
   end,
   letGo,
   onPart,
+  loops,
   sound,
   loudness,
   screen,
   holdPointer,
+  movesCamera,
+  joinLights,
   log,
 }
 
@@ -162,12 +169,14 @@ enum GameRequest {
 
   /// Carries out the orders and fills the facts again.
   refresh,
+  about,
   seed,
   agent,
   agentsOf,
   children,
   watch,
   readAgent,
+  readAgents,
   watchValue,
   readValue,
   readShown,
@@ -189,4 +198,8 @@ enum GameRequest {
   takeSpace,
   callFunction,
   picture,
+  sceneOf,
+  meshBox,
+  lineClip,
+  clipPose,
 }

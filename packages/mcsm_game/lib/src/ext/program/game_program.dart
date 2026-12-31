@@ -40,12 +40,17 @@ JoinGame programGame(ProgramHandle handle) =>
 final class GameProgram extends GameExtension {
   const GameProgram(
     this.id, {
-    required this.version,
+    this.version = format,
     required this.join,
     this.applies = _always,
     this.hasScreen = false,
+    this.folders = const ModFolders(own: '', data: '', cache: ''),
   });
   static bool _always(GameSession session) => true;
+
+  /// The version of the section of a mod in a snapshot, for as long as all mods
+  /// have the same rows before their own bytes.
+  static const format = 2;
 
   @override
   final String id;
@@ -53,6 +58,8 @@ final class GameProgram extends GameExtension {
   final int version;
   final JoinGame join;
   final bool Function(GameSession session) applies;
+
+  final ModFolders folders;
 
   /// Whether the mod sends the changes of a screen's model.
   final bool hasScreen;
@@ -82,6 +89,9 @@ final class GameProgramState extends GameExtensionState {
   final GameSession session;
   final GameProgram program;
 
+  /// The mod's texts, which a mod that throws in each frame cannot flood.
+  late final _log = ModLog(program.id, session.log);
+
   late HostMemory _memory;
   late HostRows rows;
   late HostOrders orders;
@@ -96,13 +106,9 @@ final class GameProgramState extends GameExtensionState {
   void _begin() {
     _memory = HostMemory();
     rows = HostRows(session, _memory);
-    orders = HostOrders(session, rows);
-    _requests = HostRequests(session, rows, orders);
-    _part = program.join(
-      input: 8,
-      onAsk: _requests.serve,
-      onLog: (text) => session.log('mod ${program.id}: $text'),
-    );
+    orders = HostOrders(session, rows, _log);
+    _requests = HostRequests(session, rows, orders, program.folders);
+    _part = program.join(input: 8, onAsk: _requests.serve, onLog: _log.add);
     _part.input
       ..ints[0] = _memory.address
       ..used = 8;
@@ -210,7 +216,7 @@ final class GameProgramState extends GameExtensionState {
 
   void _readFrame(GameSession s) {
     final f = _memory.frame.floats, i = _memory.frame.ints;
-    if (orders.holdsPointer) orders.travel.take(s);
+    orders.takeTravel();
     f
       ..[frameSeconds] = s.dt
       ..[frameClock] = s.clock
@@ -243,7 +249,7 @@ final class GameProgramState extends GameExtensionState {
   @override
   void afterTick(GameSession s) {
     if (_isOver) return;
-    rows.readAll();
+    rows.readAtEnd();
     _call(shownCall);
   }
 

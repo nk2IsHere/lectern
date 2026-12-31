@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
-import 'package:prismarine_programs/program.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
+import '../mod_folders.dart';
+import '../mod_part.dart';
 import '../space/scene_space.dart';
 import '../walk/walk_triangles.dart';
 import 'block.dart';
@@ -72,7 +73,7 @@ final class GameInput {
 /// returns and before it serves a request that reads the scene or starts a
 /// script. A request is a call that returns something of the game, about a
 /// microsecond each. The other values are read from shared memory.
-abstract class Game extends ProgramPart {
+abstract class Game extends ModPart {
   late final GameLink _link = GameLink._(ask);
 
   /// The input of this frame.
@@ -90,7 +91,8 @@ abstract class Game extends ProgramPart {
   void frame() {}
 
   /// Runs at the end of the frame, after the scripts and the scenes. A mod
-  /// fills its screen here. It is not a part of recordings and changes nothing
+  /// fills its screen here. The facts are new for the agents that it watches
+  /// `atEnd`, the others have those of [frame]. It is not a part of recordings and changes nothing
   /// of the game.
   void shown() {}
 
@@ -114,6 +116,23 @@ abstract class Game extends ProgramPart {
   void restore(SnapReader from) {}
 
   // The requests.
+
+  // alloc-cold: once per part
+  late final (ModFolders, List<String>) _about = () {
+    _link._send(GameRequest.about);
+    final take = _link._take;
+    return (
+      ModFolders(own: take.text(), data: take.text(), cache: take.text()),
+      take.texts(),
+    );
+  }();
+
+  /// The folders of the mod.
+  ModFolders get folders => _about.$1;
+
+  /// The names of the folders of the game that the episode has, such as `ep105`
+  /// and `s1`. The files of an earlier one come before those of a later one.
+  List<String> get episode => _about.$2;
 
   int get seed => _link._send(GameRequest.seed);
 
@@ -147,15 +166,22 @@ abstract class Game extends ProgramPart {
   /// again.
   void refresh() => _link._send(GameRequest.refresh);
 
+  /// Carries out the orders so far and fills the facts of [agents] again. It is
+  /// cheaper than [refresh] for a few of them.
+  void readAgents(List<Agent> agents) =>
+      _askFor(GameRequest.readAgents, agents);
+
   /// Reads whether the frame has each of [agents], into [Agent.isShown].
-  void readShown(List<Agent> agents) {
+  void readShown(List<Agent> agents) => _askFor(GameRequest.readShown, agents);
+
+  void _askFor(GameRequest which, List<Agent> agents) {
     final to = _link._give
       ..begin()
       ..integer(agents.length);
     for (var i = 0; i < agents.length; i++) {
       to.integer(agents[i].id);
     }
-    _link._request(GameRequest.readShown);
+    _link._request(which);
   }
 
   /// Reads the pose of the first [count] of [bones] as the last frame had it.
@@ -277,6 +303,21 @@ abstract class Game extends ProgramPart {
     return ClipPath._(_link._take.number(), _link._take.numbers());
   }
 
+  // alloc-cold: once per clip
+  /// The place and the turn of each joint of [Agent.skeleton] in the clip [name]
+  /// at the time [seconds], as x, y, z and x, y, z, w against its parent. A joint
+  /// that the clip does not move is at rest. Null without the clip.
+  Float64List? clipPose(Agent agent, String name, [double seconds = 0]) {
+    _link._give
+      ..begin()
+      ..integer(agent.id)
+      ..text(name)
+      ..number(seconds);
+    return _link._request(GameRequest.clipPose) == 0
+        ? null
+        : _link._take.numbers();
+  }
+
   // alloc-cold: some times in a fight
   /// Loads the chore [file] and the clip [clip] of [agent] ahead, since the
   /// first use of either can take some milliseconds.
@@ -289,15 +330,40 @@ abstract class Game extends ProgramPart {
     _link._request(GameRequest.readAhead);
   }
 
+  // alloc-cold: once per mesh
+  /// The lowest and then the highest corner of the mesh file [mesh], or null
+  /// without it.
+  List<double>? meshBox(String mesh) {
+    _link._give
+      ..begin()
+      ..text(mesh);
+    return _link._request(GameRequest.meshBox) == 0
+        ? null
+        : _link._take.numbers();
+  }
+
+  // alloc-cold: once per line
+  /// The name of the clip of the mouth in the line [id] of the game's dialogs,
+  /// or null without the line. Its chore is `say_<id>.chore`.
+  String? lineClip(int id) {
+    _link._give
+      ..begin()
+      ..integer(id);
+    return _link._request(GameRequest.lineClip) == 0
+        ? null
+        : _link._take.text();
+  }
+
   // alloc-cold: once per fight
-  /// The walk boxes of the scene of [agent] as they are now, or null.
+  /// The walk boxes of the scene of [agent], or null. Whether a triangle is
+  /// usable is a fact like those of the watched agents. Ask for them again in
+  /// [restore].
   WalkTriangles? walkPlaces(Agent agent) {
     _link._give
       ..begin()
       ..integer(agent.id);
     if (_link._request(GameRequest.walkPlaces) == 0) return null;
-    final take = _link._take;
-    return WalkTriangles(take.numbers(), take.numbers(), take.bytes());
+    return _link._readWalks();
   }
 
   // alloc-cold: once per fight
@@ -345,8 +411,17 @@ abstract class Game extends ProgramPart {
 
   /// Keeps the pointer in the middle and gives the way of the mouse to
   /// [GameInput.right] and [GameInput.down].
-  void holdPointer(bool on) => _link
-    .._order(GameOrder.holdPointer, 1)
+  /// With [during] it is free while the scene of that agent is paused, as in a
+  /// menu.
+  void holdPointer(bool on, {Agent? during}) => _link
+    .._order(GameOrder.holdPointer, 2)
+    .._int(on ? 1 : 0)
+    .._int(during?.id ?? -1);
+
+  /// Says that the mod moves the camera now. The game then holds no frame for the
+  /// camera of a chore that ends.
+  void movesCamera(bool on) => _link
+    .._order(GameOrder.movesCamera, 1)
     .._int(on ? 1 : 0);
 
   /// Sends the [changes] of the mod's screen, the bytes of its model.
@@ -360,14 +435,14 @@ abstract class Game extends ProgramPart {
   // The calls of Lectern.
 
   @override
-  void step() {
+  void runStep() {
     _link._refresh();
     frame();
   }
 
   // alloc-cold: all calls but the one of [shown] come some times in a fight
   @override
-  int call(int number) {
+  int runCall(int number) {
     if (number == bindCall) {
       _link._bind(input.ints[0]);
       _link._refresh();
@@ -406,22 +481,25 @@ abstract class Game extends ProgramPart {
         restore(from);
         from.finish();
       default:
-        return super.call(number);
+        return super.runCall(number);
     }
     return 0;
   }
 
   /// The references that a save can hold.
-  late final SnapRegistry _snaps = SnapRegistry()
+  late final SnapRegistry _snaps = _codecs(SnapRegistry(), () => _link);
+
+  // alloc-cold: once per part
+  static SnapRegistry _codecs(SnapRegistry reg, GameLink Function() link) => reg
     ..codec<Agent>(
       'agent',
       writeNew: (w, a) => w.uint(a.id),
-      make: (r) => _link._known(r.uint())!,
+      make: (r) => link()._known(r.uint())!,
     )
     ..codec<Chore>(
       'chore',
       writeNew: _writePlaying,
-      make: (r) => Chore._(_link, r.uint(), r.uint()),
+      make: (r) => Chore._(link(), r.uint(), r.uint()),
     )
     ..codec<Clip>(
       'clip',
@@ -429,7 +507,7 @@ abstract class Game extends ProgramPart {
         _writePlaying(w, c);
         w.boolean(c.isFound);
       },
-      make: (r) => Clip._(_link, r.uint(), r.uint(), isFound: r.boolean()),
+      make: (r) => Clip._(link(), r.uint(), r.uint(), isFound: r.boolean()),
     )
     ..codec<JointTurn>(
       'turn',
@@ -437,7 +515,7 @@ abstract class Game extends ProgramPart {
         _writePlaying(w, t);
         w.uint(t._turn);
       },
-      make: (r) => JointTurn._(_link, r.uint(), r.uint(), r.uint()),
+      make: (r) => JointTurn._(link(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<JointPose>(
       'pose',
@@ -447,7 +525,7 @@ abstract class Game extends ProgramPart {
           ..uint(p._pose)
           ..uint(p.count);
       },
-      make: (r) => JointPose._(_link, r.uint(), r.uint(), r.uint(), r.uint()),
+      make: (r) => JointPose._(link(), r.uint(), r.uint(), r.uint(), r.uint()),
     )
     ..codec<Watched>(
       'watched',
@@ -456,16 +534,16 @@ abstract class Game extends ProgramPart {
         ..uint(v.agent.id)
         ..str(v.property.name),
       make: (r) => Watched._(
-        _link,
+        link(),
         r.uint(),
-        _link._known(r.uint())!,
+        link()._known(r.uint())!,
         Property(r.str()),
       ),
     )
     ..codec<ScriptCallback>(
       'callback',
       writeNew: (w, c) => w.uint(c.id),
-      make: (r) => ScriptCallback._(_link, r.uint()),
+      make: (r) => ScriptCallback._(link(), r.uint()),
     );
 
   static void _writePlaying(SnapWriter w, Playing p) => w

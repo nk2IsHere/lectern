@@ -1,5 +1,5 @@
-// The mods of the player that are programs. Each is compiled and started in the
-// background, and only when the player trusts that very file.
+// The mods of the Mods page that are programs. Each is compiled and started in the
+// background, one of the player only when the player trusts that very file.
 import 'dart:async';
 import 'dart:io';
 
@@ -27,9 +27,15 @@ abstract interface class RunningProgram {
 typedef ProgramRunner =
     Future<RunningProgram> Function(PlayerMod m, File kernel);
 
-/// The programs of the mods in the player's folder.
+/// The programs of the mods of the Mods page: those in the player's folder and
+/// those of Lectern itself, which need no word of the player.
 final class PlayerPrograms extends ChangeNotifier {
-  PlayerPrograms({required this.run, required this.copies, this.log});
+  PlayerPrograms({
+    required this.run,
+    required this.copies,
+    this.log,
+    this.inside = const [],
+  });
 
   /// The programs of this run of Lectern, or null in a run without the player's
   /// mods.
@@ -46,18 +52,22 @@ final class PlayerPrograms extends ChangeNotifier {
 
   final ProgramRunner run;
 
+  /// The mods of Lectern whose code inside Lectern takes part in the place of
+  /// their program.
+  final List<String> inside;
+
   /// The folder for the copies of the trusted files.
   final String copies;
   final void Function(String line)? log;
 
-  /// Called before each start.
+  /// Called before each start of a program of the player.
   void Function()? onStart;
 
   /// Whether Developer Options is on, which the player's own work needs.
   bool developer = false;
 
   /// Whether the player still has to say what happens with the mods after a run
-  /// that ended during them. No program starts before that.
+  /// that ended during them. No program of theirs starts before that.
   bool held = false;
 
   final _running = <String, ({String hash, RunningProgram program})>{};
@@ -82,7 +92,7 @@ final class PlayerPrograms extends ChangeNotifier {
         reason: '',
       );
     }
-    if (held) return (stage: ProgramStage.held, reason: '');
+    if (held && !m.shipped) return (stage: ProgramStage.held, reason: '');
     if (_starting[m.id] == m.programHash) {
       return (stage: ProgramStage.compiles, reason: '');
     }
@@ -99,8 +109,7 @@ final class PlayerPrograms extends ChangeNotifier {
   /// that is in work already goes on. With [again] one that failed or ended
   /// starts again.
   Future<void> sync({bool again = false}) {
-    if (held) return _work;
-    _takeOwnWork();
+    if (!held) _takeOwnWork();
     if (again) _failed.clear();
     return _work = _work.then((_) => _sync(again: again));
   }
@@ -124,7 +133,8 @@ final class PlayerPrograms extends ChangeNotifier {
   Future<void> _sync({required bool again}) async {
     final wanted = {
       for (final m in PlayerMods.all())
-        if (!m.shipped && m.program != null && m.runs) m.id: m,
+        if (m.program != null && m.runs)
+          if (m.shipped ? !inside.contains(m.id) : !held) m.id: m,
     };
     for (final id in _running.keys.toList()) {
       final r = _running[id]!;
@@ -152,7 +162,8 @@ final class PlayerPrograms extends ChangeNotifier {
       // What runs is a copy of the bytes that have this hash, as another
       // program can write to the mod's folder at any time.
       final bytes = File('${m.dir}/${ModProgram.file}').readAsBytesSync();
-      if (ModProgram.hashOf(bytes) != hash || !ModTrust.has(hash)) {
+      final trusted = m.shipped || ModTrust.has(hash);
+      if (ModProgram.hashOf(bytes) != hash || !trusted) {
         PlayerMods.forget();
         return;
       }
@@ -160,7 +171,7 @@ final class PlayerPrograms extends ChangeNotifier {
       copy
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(bytes);
-      onStart?.call();
+      if (!m.shipped) onStart?.call();
       final program = await run(m, copy);
       _running[m.id] = (hash: hash, program: program);
       log?.call('mod ${m.id}: started');

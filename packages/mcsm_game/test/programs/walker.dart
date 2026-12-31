@@ -22,6 +22,7 @@ final class Walker extends Game {
   JointPose? _arm;
   ScriptCallback? _tell;
   Chore? _chore;
+  bool _throws = false;
   var _time = 0.0, _x = 0.0, _z = 0.0, _frames = 0;
   final _at = Float64List(7);
   var _bones = <Bone>[];
@@ -56,6 +57,10 @@ final class Walker extends Game {
       )?..volume = 0;
       return [_chore, _chore?.length];
     },
+    'Loops': (v) {
+      _chore!.loops(true);
+      return const [];
+    },
     'OnUpper': (v) {
       _chore!.onPart(v.agent(0)!, BodyPart.upper);
       return const [];
@@ -77,6 +82,17 @@ final class Walker extends Game {
       final p = clipPath(v.agent(0)!, v.text(1)!, 48);
       p?.at(p.count - 1, _at);
       return [p?.length, p?.count.toDouble(), _at[2]];
+    },
+    // The turn of the head in the first frame of a clip, by its place in the
+    // skeleton.
+    'Pose': (v) {
+      final a = v.agent(0)!, head = a.bone('head')!.index;
+      final all = clipPose(a, v.text(1)!)!;
+      return [
+        head.toDouble(),
+        all.length / 7,
+        [for (var i = 3; i < 7; i++) all[7 * head + i]],
+      ];
     },
     'Beside': (v) {
       final all = agentsBeside(v.agent(0)!);
@@ -116,6 +132,15 @@ final class Walker extends Game {
         all?.nearestFlat(a.x + 1000, a.y, a.z, _at),
       ];
     },
+    // The nearest place on the walk boxes under an agent, before and after a
+    // function of the scripts.
+    'Blocks': (v) {
+      final a = v.agent(0)!..read(), all = walkPlaces(a)!;
+      final before = all.nearestFlat(a.x, a.y, a.z, _at);
+      v.function(1)!.call();
+      final after = all.nearestFlat(a.x, a.y, a.z, _at);
+      return [before, after, _at[0], _at[1], _at[2]];
+    },
     'Values': (v) {
       final a = v.agent(0)!;
       a
@@ -131,6 +156,12 @@ final class Walker extends Game {
         a.value(_health),
       ];
     },
+    'Mesh': (v) => [meshBox(v.text(0)!)],
+    'Line': (v) => [lineClip(v.number(0)!.toInt())],
+    'Camera': (v) {
+      movesCamera(v.isTrue(0));
+      return const [];
+    },
     'Sound': (v) {
       sound('event:/walker', 0.5);
       loudness = 0.25;
@@ -143,8 +174,13 @@ final class Walker extends Game {
         ..fade(0.5);
       return const [];
     },
+    'About': (v) => [folders.own, episode, v.agent(0)!.scene],
     'Seed': (v) => [seed.toDouble()],
     'Throw': (v) => throw StateError('the walker throws'),
+    'ThrowInFrames': (v) {
+      _throws = true;
+      return const [];
+    },
   };
 
   bool _begin(Agent who) {
@@ -189,6 +225,7 @@ final class Walker extends Game {
 
   @override
   void frame() {
+    if (_throws) throw StateError('the walker throws in a frame');
     final who = _who;
     if (who == null) return;
     _frames++;

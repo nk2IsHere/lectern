@@ -3,7 +3,6 @@
 // extensions (docs/areas/runtime.md "Extensions").
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
-import 'package:mcsm_combat_mod_screens/mcsm_combat_mod_screens.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show mcsmRoot;
 import 'package:mcsm_ui/mcsm_ui.dart' show ModScreenErrors;
 import 'package:mcsm_ui_mod/mcsm_ui_mod.dart';
@@ -25,10 +24,12 @@ void registerBuildMods({
 }) {
   final programs = {for (final m in running) m.id};
   registerUiMod();
-  registerCombatMod();
+  if (!programs.contains(combatMod)) registerCombatMod();
   if (!programs.contains(vibrantId)) registerVibrantMod();
   for (final m in running) {
-    m.registerLook();
+    m
+      ..registerLook()
+      ..registerGame();
   }
   if (screens) {
     registerUiModScreens();
@@ -38,6 +39,7 @@ void registerBuildMods({
         FightPlayer.new,
         folder: '${mcsmRoot() ?? ''}/mods/$combatMod',
         log: debugPrint,
+        game: registerCombatMod,
       );
     }
     if (vibrantFolder() case final folder? when !programs.contains(vibrantId)) {

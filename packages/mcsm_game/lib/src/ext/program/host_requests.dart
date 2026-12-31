@@ -1,10 +1,14 @@
 // The requests of a mod in the middle of its call.
+import 'dart:typed_data';
+
 import 'package:lectern_mod/host.dart';
 import 'package:mcsm_chore/mcsm_chore.dart' as chore;
-import 'package:mcsm_paths/mcsm_paths.dart' show gameDeclarations;
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show SliceOverlays, gameDeclarations;
 import 'package:mcsm_space/mcsm_space.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
+import '../../look/mesh_box.dart';
 import '../../lua/objects.dart' show symbolOfLua;
 import '../../scenes/scenes.dart';
 import '../../session/session.dart';
@@ -17,7 +21,8 @@ import 'script_values.dart';
 const _groups = ['AG_Root', 'AG_BodyLower', 'AG_BodyUpper'];
 
 final class HostRequests {
-  HostRequests(this.session, this.rows, this.orders);
+  HostRequests(this.session, this.rows, this.orders, this.folders);
+  final ModFolders folders;
   final GameSession session;
   final HostRows rows;
   final HostOrders orders;
@@ -37,11 +42,13 @@ final class HostRequests {
       GameRequest.refresh => _refresh(),
       GameRequest.readBones => _readBones(),
       GameRequest.readShown => _readShown(),
+      GameRequest.readAgents => _readAgents(),
+      GameRequest.about => _about(),
       GameRequest.seed => session.time(),
       GameRequest.agent => _agent(take.text()),
       GameRequest.agentsOf => _agentsOf(take.integer()),
       GameRequest.children => _children(take.integer()),
-      GameRequest.watch => _watch(take.integer()),
+      GameRequest.watch => _watch(take.integer(), atEnd: take.flag()),
       GameRequest.readAgent => _readAgent(take.integer()),
       GameRequest.watchValue => rows.watchValue(take.integer(), take.text()),
       GameRequest.readValue => _readValue(take.integer(), take.text()),
@@ -62,10 +69,24 @@ final class HostRequests {
       GameRequest.takeSpace => _takeSpace(take.integer()),
       GameRequest.callFunction => _callFunction(take.integer()),
       GameRequest.picture => _picture(take.integer()),
+      GameRequest.sceneOf => _sceneOf(take.integer()),
+      GameRequest.meshBox => _meshBox(take.text()),
+      GameRequest.lineClip => _lineClip(take.integer()),
+      GameRequest.clipPose => _clipPose(),
       GameRequest.grow => 0,
     };
     give.end();
     return answer;
+  }
+
+  // alloc-cold: once per part
+  int _about() {
+    rows.memory.give
+      ..text(folders.own)
+      ..text(folders.data)
+      ..text(folders.cache)
+      ..texts(SliceOverlays.of(session.slice.root).stackNames);
+    return 0;
   }
 
   // alloc-cold: a block that is too small
@@ -97,6 +118,15 @@ final class HostRequests {
       for (var i = 0; i < 16; i++) {
         to[at + i] = m[i];
       }
+    }
+    return 0;
+  }
+
+  int _readAgents() {
+    final take = rows.memory.take;
+    orders.apply();
+    for (var n = take.integer(); n > 0; n--) {
+      rows.readAgent(take.integer());
     }
     return 0;
   }
@@ -144,9 +174,10 @@ final class HostRequests {
   }
 
   // alloc-cold: a request
-  int _watch(int id) {
+  int _watch(int id, {required bool atEnd}) {
     orders.apply();
     if (!rows.watched.contains(id)) rows.watched.add(id);
+    if (atEnd && !rows.atEnd.contains(id)) rows.atEnd.add(id);
     rows.readAgent(id);
     return 0;
   }
@@ -266,17 +297,45 @@ final class HostRequests {
     final name = take.text(), parts = take.integer();
     final c = session.runtime.engine.clipFor(a.name, '$name.anm');
     if (c == null || c.joints.isEmpty) return 0;
-    final all = <double>[], root = c.joints.first;
+    final all = Float64List(7 * (parts + 1)), root = c.joints.first;
+    var n = 0;
     for (var i = 0; i <= parts; i++) {
       final now = c.sample(root, c.length * i / parts);
       if (now == null) break;
-      final p = now.translation, q = now.rotation;
-      all.addAll([p.x, p.y, p.z, q.x, q.y, q.z, q.w]);
+      _trsInto(all, n++, now);
     }
     rows.memory.give
       ..number(c.length)
-      ..numbers(all);
+      ..numbers(Float64List.sublistView(all, 0, 7 * n));
     return 1;
+  }
+
+  // alloc-cold: once per clip
+  int _clipPose() {
+    final take = rows.memory.take, a = rows.agents[take.integer()];
+    final name = take.text(), time = take.number();
+    final c = session.runtime.engine.clipFor(a.name, '$name.anm');
+    final joints = _skeletonOf(a)?.joints;
+    if (c == null || joints == null) return 0;
+    final all = Float64List(7 * joints.length);
+    for (final (i, j) in joints.indexed) {
+      _trsInto(all, i, c.sample(j.name, time) ?? j.rest);
+    }
+    rows.memory.give.numbers(all);
+    return 1;
+  }
+
+  /// Writes the place and the turn of [v] as the numbers [i] of [all].
+  static void _trsInto(Float64List all, int i, chore.JointValue v) {
+    final p = v.translation, q = v.rotation;
+    all
+      ..[7 * i] = p.x
+      ..[7 * i + 1] = p.y
+      ..[7 * i + 2] = p.z
+      ..[7 * i + 3] = q.x
+      ..[7 * i + 4] = q.y
+      ..[7 * i + 5] = q.z
+      ..[7 * i + 6] = q.w;
   }
 
   chore.SkeletonData? _skeletonOf(GameAgent a) => switch (a.data.skeleton) {
@@ -287,12 +346,13 @@ final class HostRequests {
   // alloc-cold: once per agent
   int _skeleton(int id) {
     final joints = _skeletonOf(rows.agents[id])?.joints ?? const [];
+    final rest = Float64List(7);
     for (final j in joints) {
-      final p = j.rest.translation, q = j.rest.rotation;
+      _trsInto(rest, 0, j.rest);
       rows.memory.give
         ..text(j.name)
         ..integer(j.parent)
-        ..numbers([p.x, p.y, p.z, q.x, q.y, q.z, q.w]);
+        ..numbers(rest);
     }
     return joints.length;
   }
@@ -300,10 +360,11 @@ final class HostRequests {
   // alloc-cold: once per bone
   int _bone(int id, String name) {
     final a = rows.agents[id], symbol = chore.symbolOf(name);
-    for (final j in _skeletonOf(a)?.joints ?? const <chore.SkeletonJoint>[]) {
-      if (j.name == name || j.name == symbol) return rows.bone(a, j.name);
-    }
-    return -1;
+    final all = _skeletonOf(a)?.joints ?? const <chore.SkeletonJoint>[];
+    final at = all.indexWhere((j) => j.name == name || j.name == symbol);
+    if (at < 0) return -1;
+    rows.memory.give.integer(at);
+    return rows.bone(a, all[at].name);
   }
 
   // alloc-cold: some times in a fight
@@ -319,12 +380,13 @@ final class HostRequests {
 
   // alloc-cold: once per fight
   int _walkPlaces(int id) {
-    final all = session.walkBoxesOf(rows.agents[id])?.triangles;
-    if (all == null) return 0;
+    final boxes = session.walkBoxesOf(rows.agents[id]);
+    if (boxes == null) return 0;
+    final at = rows.walksAt(boxes), all = boxes.triangles;
     rows.memory.give
+      ..integer(at)
       ..numbers(all.corners)
-      ..numbers(all.normals)
-      ..bytes(all.usable);
+      ..numbers(all.normals);
     return 1;
   }
 
@@ -417,6 +479,28 @@ final class HostRequests {
     ]);
     // The script can have changed anything.
     rows.readAll();
+    return 0;
+  }
+
+  // alloc-cold: once per mesh
+  int _meshBox(String mesh) {
+    final box = meshBox(session.slice.root, mesh);
+    if (box == null) return 0;
+    rows.memory.give.numbers(box);
+    return 1;
+  }
+
+  // alloc-cold: once per line
+  int _lineClip(int id) {
+    final line = session.slice.lineById(id);
+    if (line == null) return 0;
+    rows.memory.give.text(line.clip);
+    return 1;
+  }
+
+  // alloc-cold: some times in a fight
+  int _sceneOf(int id) {
+    rows.memory.give.text(rows.agents[id].scene.name);
     return 0;
   }
 

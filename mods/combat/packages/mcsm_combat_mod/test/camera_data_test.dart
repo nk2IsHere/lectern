@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// What the camera of a fight does beside its follow, in the street of Ep202.
@@ -22,7 +23,7 @@ void main() {
       final to = f.follow.yaw + way;
       o
         ..feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r)
-        ..write();
+        ..writeIn(g);
     }
     g.tick(1 / 60);
   }
@@ -77,10 +78,10 @@ void main() {
       final gx = f.x + math.sin(c.yaw) * 4, gz = f.z + math.cos(c.yaw) * 4;
       both[1]
         ..feet.place(gx, f.y, gz)
-        ..write();
+        ..writeIn(g);
       both[0]
         ..feet.place(c.x + (gx - c.x) * 0.75, f.y, c.z + (gz - c.z) * 0.75)
-        ..write();
+        ..writeIn(g);
       g.tick(1 / 60);
     }
     expect((s.side, s.changes), (-1, 1));
@@ -134,8 +135,8 @@ void main() {
   test('the frame begins some way from the camera, but not in a body', () {
     final g = inFight(), f = fightOf(g)!, k = f.values.camera;
     final key = symbolOfLua('Clip Plane - Near');
-    double near() => cameraClipPlanes(g, f.view).near;
-    final own = g.propsOf(f.view).get(key)?.value;
+    double near() => cameraClipPlanes(g, f.view.live).near;
+    final own = g.propsOf(f.view.live).get(key)?.value;
     stays(g, f, 1, const []);
     expect(near(), closeTo(k.clip, 0.01));
     // A blow right before the camera, between it and the player.
@@ -145,11 +146,11 @@ void main() {
       o
         ..striking = 0.01
         ..feet.place(c.x + math.sin(c.yaw), f.y, c.z + math.cos(c.yaw))
-        ..write();
+        ..writeIn(g);
       g.tick(1 / 60);
     }
     expect(near(), inInclusiveRange(0.25, 0.8));
-    f.camera.end(g);
+    within(g, () => f.camera.end());
     expect(near(), closeTo(own is num ? own.toDouble() : 0.25, 1e-6));
   }, skip: skip);
 
