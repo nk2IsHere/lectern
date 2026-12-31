@@ -37,6 +37,54 @@ void main() {
   });
   tearDown(() => work.deleteSync(recursive: true));
 
+  /// A game folder with the pointers [pointers] by name.
+  String game(Map<String, String> pointers) {
+    final dir = Directory('${work.path}/game');
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    dir.createSync();
+    pointers.forEach(
+      (name, text) => write('game/$name.yml', utf8.encode(text)),
+    );
+    return dir.path;
+  }
+
+  String? folder(String id, String game) =>
+      ShippedPrograms.folderOf(id, game, root: root);
+
+  test('a game folder that an older Lectern made has every compiled mod', () {
+    write('res/mods/vibrant/program.dill', [4, 5]);
+    // The pointers that 0.5.3 wrote, which had no look of its own.
+    final old = game({
+      'hdr': 'path: $root/mods/hdr\n',
+      'ui': 'path: $root/mods/ui\n',
+    });
+    for (final id in ShippedPrograms.own) {
+      expect(folder(id, old), '$root/mods/$id', reason: id);
+    }
+    // A new player starts Lectern before any game folder is there.
+    for (final id in ShippedPrograms.own) {
+      expect(folder(id, '${work.path}/none'), '$root/mods/$id', reason: id);
+    }
+    final used = ShippedPrograms.inUse(old, root: root);
+    expect(used.map((p) => p['id']), ['hdr', 'vibrant']);
+    expect({for (final p in used) p['program']}, hasLength(2));
+  });
+
+  test('a pointer that is there decides about its mod', () {
+    write('res/mods/vibrant/program.dill', [4, 5]);
+    write('other/hdr/program.dill', [6]);
+    final off = game({'hdr': 'path: $root/mods/hdr\nenabled: false\n'});
+    expect(folder('hdr', off), isNull);
+    expect(folder('vibrant', off), '$root/mods/vibrant');
+    expect(ShippedPrograms.inUse(off, root: root).map((p) => p['id']), [
+      'vibrant',
+    ]);
+    for (final to in ['${work.path}/other/hdr', '${work.path}/gone']) {
+      expect(folder('hdr', game({'hdr': 'path: $to\n'})), isNull, reason: to);
+    }
+    expect(folder('hdr', game({'hdr': '# no path\n'})), isNull);
+  });
+
   test('a signature of the compilers changes no name and no result', () {
     expect(ShippedPrograms.problems(root, tools), isEmpty);
     final before = ShippedPrograms.of(root, kernel).path;

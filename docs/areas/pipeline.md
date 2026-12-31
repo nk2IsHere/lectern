@@ -484,7 +484,7 @@ with `dart run` on the Mac.
   pointers and checks them: dependencies, our own files only, each module file's shipped script and each package of
   its `metadata.yml`'s `packages:` in the repository and not changed after the mod's last commit outside its
   `packages/`. `mcsm game update` writes them only into a game folder it makes and a build of the player leaves an
-  existing folder's pointers alone.
+  existing folder's pointers alone. HDR and Vibrant Visuals start without theirs too ([player](player.md) "Compiled mods").
 - A folder of a mod with the name of an overlay (`mods/ui/s2/`) applies on top of that overlay alone, before the mod's
   own files; the mod's own layer does not read it, nor its Dart packages in `packages/`. `sliceEntries(..., mods:
   false)` lists without the mods on top. The cook reads no mod Lua: a mod's records and dialogs alone make an episode's

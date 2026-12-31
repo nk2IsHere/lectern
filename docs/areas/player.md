@@ -962,14 +962,15 @@ Display and the main menu's first start without `--menu-press`, has S2's gamma s
 (`ui_gamma_image`). A game folder without S2, such as one whose conversion has made only S1 so far, shows S1's title
 scaled to the same near black.
 
-HDR output is the mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)), on when the game
-folder points to it (`hdr.yml`). It is a program of its own ("Compiled mods" below). On a display that can show HDR it adds HDR (off by default), Peak
-Brightness, Paper White (Windows and Linux), a three-step HDR Setup and Glowing Particles (400 % by default on S2's
-flames, sparks and glows, [look](look.md)), kept as `Player - HDR*` and `Player - Paper White`. While HDR is on, the
-window's surfaces hold extended sRGB in half floats and the output pass applies the brightness, maps the highlights
-toward the display's peak and encodes the picture. On macOS the peak follows the display's EDR headroom, which the
-runner reports once a second, easing over half a second. On Windows a surface switch at the start retries five times
-while the view has no swapchain, then stays SDR with a log line. A captured frame in this range also goes into an EXR file of linear light (`capture_range.dart`).
+HDR output is the mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)), a program of its own
+("Compiled mods" below). On a display that can show HDR it adds HDR (off by default), Peak Brightness, Paper White
+(Windows and Linux), a three-step HDR Setup and Glowing Particles (400 % by default on S2's flames, sparks and glows,
+[look](look.md)), kept as `Player - HDR*` and `Player - Paper White`. While HDR is on, the window's surfaces hold
+extended sRGB in half floats and the output pass applies the brightness, maps the highlights toward the display's peak
+and encodes the picture. On macOS the peak follows the display's EDR headroom, which the runner reports once a second,
+easing over half a second. On Windows a surface switch at the start retries five times while the view has no swapchain,
+then stays SDR with a log line. A captured frame in this range also goes into an EXR file of linear light
+(`capture_range.dart`).
 A mod extends the player through `UiSettingsExtensions` (mcsm_ui: rows, pages and the render options) and
 `FrameOutputs` (mcsm_look_scene: the renderer's last pass). The runners' channel `mcsm/display` has the display's range
 and switches the window's (`range`, `changed`, `setRange`; [engine](engine.md)).
@@ -986,9 +987,12 @@ compiler, whose file changes when the app is signed. `mcsm mods shipped` checks 
 the version that made the libraries. The release scripts end with an error when it fails.
 
 `ModPrograms.start` (`lib/src/app/mods/programs/`) starts a program of Lectern's own `mods/` before the first frame's
-shaders load. It compiles a program without a library into
-`programs/` of the data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine
-start none. The log has the reason in a line `mod hdr: not started`.
+shaders load. These are the mods of `ShippedPrograms.own`, HDR and Vibrant Visuals. The game folder's pointer decides where
+there is one: `enabled: false` turns the mod off, and a pointer to a folder outside of Lectern's `mods/` starts nothing.
+Without the pointer the mod starts too, as a game folder that an older Lectern made has no pointer to a newer mod. Free
+Combat is a mod of the Mods page and takes no pointer. A program without a library is compiled into `programs/` of the
+data folder, which takes about a second. A debug build and an engine without patch 0057 of prismarine start none. The log
+has the reason in a line `mod hdr: not started`.
 
 `ModPlayer` joins the program's part in the UI isolate. It is the renderer's `FrameOutput` and an extension of the
 settings. The mod gives its rows, the values of its pages and the values of its last pass as data. Lectern draws them.

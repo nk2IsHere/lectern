@@ -25,29 +25,26 @@ void main() {
   /// [path].
   String? folder(String path) {
     write('game/hdr.yml', 'path: $path\n');
-    return ModPrograms.folderOf(
+    return ShippedPrograms.folderOf(
       'hdr',
-      game: '${work.path}/game',
+      '${work.path}/game',
       root: '${work.path}/lectern',
     );
   }
 
-  test(
-    'the mod of Lectern itself starts when the game folder points to it',
-    () {
-      write('lectern/mods/hdr/program.dill');
-      expect(folder('${work.path}/lectern/mods/hdr'), isNotNull);
-      File('${work.path}/game/hdr.yml').deleteSync();
-      expect(
-        ModPrograms.folderOf(
-          'hdr',
-          game: '${work.path}/game',
-          root: '${work.path}/lectern',
-        ),
-        isNull,
-      );
-    },
-  );
+  test('the mod of Lectern itself starts with and without a pointer to it', () {
+    write('lectern/mods/hdr/program.dill');
+    expect(folder('${work.path}/lectern/mods/hdr'), isNotNull);
+    File('${work.path}/game/hdr.yml').deleteSync();
+    expect(
+      ShippedPrograms.folderOf(
+        'hdr',
+        '${work.path}/game',
+        root: '${work.path}/lectern',
+      ),
+      '${slashed(work.path)}/lectern/mods/hdr',
+    );
+  });
 
   test('a program in any other folder does not start', () {
     write('lectern/mods/hdr/program.dill');
