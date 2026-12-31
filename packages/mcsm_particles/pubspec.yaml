@@ -11,12 +11,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ecs
-      ref: a8f72f856954b7a0edfdf2e0154b385d3ab3ac85
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: a8f72f856954b7a0edfdf2e0154b385d3ab3ac85
+      ref: 11955c6d9fdecd5a8a0a0b0001e25c9a48b8b734
   vector_math: ^2.1.4
 dev_dependencies:
   ffi: ^2.2.0
