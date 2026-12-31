@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_tool/src/game/game_migrate.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_migrate.dart';
 import 'package:test/test.dart';
 
 /// The game folders of the published versions among the player's fixtures
