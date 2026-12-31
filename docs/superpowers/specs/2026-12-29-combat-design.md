@@ -228,9 +228,9 @@ at night. Season Two lights the loose things of a scene by the lights of the sce
 | Space | runtime | Rays, free room and heights over a grid of blocks, cut from the fixed meshes of a scene and kept on the disk |
 | Follow camera | runtime | The camera above as a part that any mod can use |
 | Control axes | player and runtime | Mouse travel, sticks, held keys and buttons for a mod, recorded in the route |
-| Rules | `mods/combat/packages/mcsm_combat_mod` | Fighters, hits, cooldown, shield, bow, jump, enemies |
+| Rules | `mods/combat/program` | Fighters, hits, cooldown, shield, bow, jump, enemies |
 | Fights | `mods/combat/fights/*.yml` | One entry for each fight: weapons, enemies, camera, places, limits |
-| Screen | The game's own scenes of Season Two (`Health`, `ui_combat`) in both seasons, and `mods/combat/packages/mcsm_combat_mod_screens` | Hearts, stamina and the weapon where the game has them. The aim, the cooldown and faint warnings from outside the frame |
+| Screen | The game's own scenes of Season Two (`Health`, `ui_combat`) in both seasons, and `mods/combat/program/lib/src/screen` | Hearts, stamina and the weapon where the game has them. The aim, the cooldown and faint warnings from outside the frame |
 
 The rules hold their state in the extension's part of a snapshot. They allocate nothing in a frame. Their time step is the
 game's. Chance comes from the session's seed.

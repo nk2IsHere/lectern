@@ -4,6 +4,8 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
+  combat_program:
+    path: ../../program
   lectern_mod:
     path: ../../../../packages/lectern_mod
 dev_dependencies:

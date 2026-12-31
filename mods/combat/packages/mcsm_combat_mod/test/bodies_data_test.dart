@@ -8,6 +8,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'boxes.dart';
+import 'game_side.dart';
 import 'places.dart';
 import 'street.dart' show fightOf, registerStreet;
 
@@ -23,7 +24,7 @@ void main() {
 
   void frame(GameSession g) {
     g.tick(1 / 60);
-    if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+    if (fightOf(g) case final f?) g.propsOf(f.player.live).set(kHearts, 10.0);
   }
 
   Fight begin(GameSession g) {
@@ -52,16 +53,16 @@ void main() {
           (a, p.x, p.z),
     ];
     for (final (i, (a, x, z)) in ours.indexed) {
-      final boxes = boxesOf(g, a);
+      final boxes = boxesOf(g, a.live);
       for (final (b, bx, bz) in ours.skip(i + 1)) {
         if ((bx - x).abs() + (bz - z).abs() > 3) continue;
-        meets(boxes, b, 1, '${a.name} ${b.name}');
+        meets(boxes, b.live, 1, '${a.name} ${b.name}');
       }
       for (final o in f.foes) {
         if (!o.alive || o.isLeaping) continue;
         if (o.values.manner == Manner.blast) continue;
         if ((o.x - x).abs() + (o.z - z).abs() > 3) continue;
-        meets(boxes, o.agent, o.values.size, '${a.name} ${o.agent.name}');
+        meets(boxes, o.agent.live, o.values.size, '${a.name} ${o.agent.name}');
       }
     }
     return (out, who);
@@ -128,7 +129,7 @@ void main() {
       for (final (i, o) in two.indexed) {
         o
           ..feet.place(f.x + sn * 5 + cs * 0.3 * i, f.y, f.z + cs * 5)
-          ..write();
+          ..writeIn(g);
       }
       var most = 0.0, frames = 0, least = 9.0;
       for (var i = 0; i < 240; i++) {
@@ -140,8 +141,8 @@ void main() {
         most = math.max(
           most,
           depthOf(
-            boxesOf(g, a.agent, size: a.scale),
-            boxesOf(g, b.agent, size: b.scale),
+            boxesOf(g, a.agent.live, size: a.scale),
+            boxesOf(g, b.agent.live, size: b.scale),
           ),
         );
       }
@@ -152,7 +153,7 @@ void main() {
   }
 
   /// Puts eight of the crowd around the player, all others far away.
-  List<Foe> ring(Fight f, double far) {
+  List<Foe> ring(GameSession g, Fight f, double far) {
     final near = <Foe>[];
     for (final o in f.foes) {
       if (!o.alive || o.values.manner != Manner.press || o.target != null) {
@@ -162,7 +163,7 @@ void main() {
       o
         ..feet.place(f.x + math.sin(a) * d, f.y, f.z + math.cos(a) * d)
         ..pause = i < 8 ? 9 : 99
-        ..write();
+        ..writeIn(g);
       if (i < 8) near.add(o);
     }
     return near;
@@ -170,7 +171,7 @@ void main() {
 
   test('the player walks out of a ring with a third of the speed', () {
     final g = sessionIn(horde, 'cs_fightSetup'), f = begin(g);
-    final near = ring(f, 1.15), x = f.x, z = f.z;
+    final near = ring(g, f, 1.15), x = f.x, z = f.z;
     expect(near, hasLength(8));
     g.controls.keysDown.add(0x57);
     var most = 0.0;
@@ -186,7 +187,7 @@ void main() {
 
   test('a crowd that presses on the player does not tremble', () {
     final g = sessionIn(horde, 'cs_fightSetup'), f = begin(g);
-    final near = ring(f, 1.3);
+    final near = ring(g, f, 1.3);
     final was = {for (final o in near) o: (o.x, o.z, 0.0, 0.0)};
     var back = 0, steps = 0;
     for (var i = 0; i < 180; i++) {
@@ -216,18 +217,18 @@ void main() {
     // Back to the first wall, with the horde ahead.
     g.controls.keysDown.add(0x53);
     for (var i = 0; i < 1200 && f.feet.free; i++) {
-      ring(f, 40);
+      ring(g, f, 40);
       frame(g);
     }
     g.controls.keysDown.clear();
     expect(f.feet.free, isFalse);
     final near = <Foe>[];
-    for (final o in ring(f, 40).take(6)) {
+    for (final o in ring(g, f, 40).take(6)) {
       final a = f.follow.yaw + (near.length - 2.5) * 0.45;
       o
         ..feet.place(f.x + math.sin(a) * 1.6, f.y, f.z + math.cos(a) * 1.6)
         ..pause = 0
-        ..write();
+        ..writeIn(g);
       near.add(o);
     }
     var most = 0.0, bad = 0, back = 0, steps = 0, frames = 0;

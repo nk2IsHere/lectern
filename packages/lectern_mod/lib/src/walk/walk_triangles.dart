@@ -24,8 +24,9 @@ final class WalkTriangles implements FlatPlaces {
   final Float64List corners, normals;
 
   /// Whether the game lets a character on the triangle now, 1 or 0. The
-  /// scripts of the game can change it.
-  final Uint8List usable;
+  /// scripts of the game can change it. The list is another one when its memory
+  /// has moved.
+  Uint8List usable;
 
   int get count => usable.length;
 

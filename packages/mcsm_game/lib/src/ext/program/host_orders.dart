@@ -24,9 +24,10 @@ const _parts = [
 typedef _PartChore = ({chore.Controller controller, String agent, int part});
 
 final class HostOrders {
-  HostOrders(this.session, this.rows) : kept = KeptPlaces(session);
+  HostOrders(this.session, this.rows, this.log) : kept = KeptPlaces(session);
   final GameSession session;
   final HostRows rows;
+  final ModLog log;
   final KeptPlaces kept;
 
   /// The texts by the mod's numbers, and the keys of those that are properties.
@@ -44,6 +45,18 @@ final class HostOrders {
   /// The way of the mouse while the mod holds the pointer.
   final travel = CursorTravel();
   bool holdsPointer = false;
+
+  /// The agent in whose paused scene the pointer is free, or null.
+  GameAgent? _pointerOf;
+
+  /// Takes the way of the mouse in this frame.
+  void takeTravel() {
+    if (!holdsPointer) return;
+    if (_pointerOf case final a?) {
+      if (!a.alive || !(session.dt * a.scene.timeScale > 0)) return;
+    }
+    travel.take(session);
+  }
 
   /// The chores that play on a part of a body.
   final _onParts = <_PartChore>[];
@@ -159,6 +172,7 @@ final class HostOrders {
         kept.keep(rows.agents[i[at]].name, i[at + 1] != 0);
       case GameOrder.fadeTo ||
           GameOrder.fadeOut ||
+          GameOrder.loops ||
           GameOrder.end ||
           GameOrder.letGo:
         _endOf(which, i[at], i[at + 1], f[at + 2], f[at + 3]);
@@ -179,10 +193,17 @@ final class HostOrders {
         final on = i[at] != 0;
         if (holdsPointer && !on) travel.release(session);
         holdsPointer = on;
+        _pointerOf = i[at + 1] < 0 ? null : rows.agents[i[at + 1]];
+      case GameOrder.movesCamera:
+        _movesCamera(i[at] != 0);
+      case GameOrder.joinLights:
+        joinLightsOf(session, rows.agents[i[at]], rows.agents[i[at + 1]]);
       case GameOrder.log:
-        session.log(_textAt(orders, at));
+        log.add(_textAt(orders, at));
     }
   }
+
+  void _movesCamera(bool on) => session.render.ownCamera = on;
 
   void _put(int id, int text, String type, Object value) {
     final a = rows.agents[id], key = _key(text);
@@ -206,6 +227,8 @@ final class HostOrders {
         c.fadeOut(a);
       case GameOrder.end:
         c.kill();
+      case GameOrder.loops:
+        c.looping = a != 0;
       default:
         letGo(session, c, a);
     }
@@ -248,6 +271,7 @@ final class HostOrders {
     kept.clear();
     if (holdsPointer) travel.release(session);
     holdsPointer = false;
+    _movesCamera(false);
     loudness = 1;
     sounds.clear();
   }
@@ -258,6 +282,8 @@ final class HostOrders {
     w
       ..f64(loudness)
       ..boolean(holdsPointer)
+      ..ref(_pointerOf)
+      ..boolean(session.render.ownCamera)
       ..strs(kept.names)
       ..list(_onParts, (p) {
         w
@@ -277,6 +303,8 @@ final class HostOrders {
   void snapRead(SnapReader r) {
     loudness = r.f64();
     holdsPointer = r.boolean();
+    _pointerOf = r.ref<GameAgent?>();
+    _movesCamera(r.boolean());
     _names = r.strs();
     r.listInto(
       _onParts,

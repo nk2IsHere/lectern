@@ -8,6 +8,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'enemies.dart';
+import 'game_side.dart';
 import 'horde.dart';
 import 'street.dart' show play;
 
@@ -20,9 +21,6 @@ void main() {
   tearDownAll(() => FriendsValues.tried = null);
   setUp(errors.clear);
 
-  CombatState stateOf(GameSession g) =>
-      g.extensions.stateOf(combatMod)! as CombatState;
-
   double way(Friend f, double x, double z) =>
       math.sqrt(math.pow(f.x - x, 2) + math.pow(f.z - z, 2));
 
@@ -31,7 +29,7 @@ void main() {
     for (var i = 0; i < seconds * 60; i++) {
       g.tick(1 / 60);
       final f = fightOf(g)!..hearts = 10;
-      g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+      g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       each?.call(f);
     }
   }
@@ -101,7 +99,7 @@ void main() {
       }
     }
     for (final o in [...p.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => partOf(g)!.blasted(o, 9));
     }
     waits(g, 3);
     expect(p.state, FriendState.fights);
@@ -132,7 +130,7 @@ void main() {
     final g = inHorde(), f = fightOf(g)!;
     final screen = FightHud();
     Object? hud(String item, String key) {
-      screen.show(g, f, g.clock);
+      within(g, () => screen.show(f, g.clock));
       return screen.model.get(fightScreenName, item, key);
     }
 
@@ -162,7 +160,7 @@ void main() {
     expect(f.did, contains('friends'));
     final q = f.friends.all[0];
     for (final o in [...q.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => partOf(g)!.blasted(o, 9));
     }
     waits(g, 0.5);
     expect(hud('friend1', 'shown'), isNull);
@@ -178,7 +176,7 @@ void main() {
     expect(f.stage.isOver, isFalse);
     for (final p in f.friends.all) {
       for (final o in [...p.ring]) {
-        stateOf(g).blasted(o, 9);
+        within(g, () => partOf(g)!.blasted(o, 9));
       }
     }
     final had = f.foes.length;
@@ -210,7 +208,7 @@ void main() {
     final [_, bow, hands] = f.friends.all;
     waits(g, 1);
     for (final o in [...bow.ring, ...hands.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => partOf(g)!.blasted(o, 9));
     }
     var arrows = 0, far = 0.0, pushed = 0.0;
     waits(g, 30, (f) {
@@ -244,7 +242,7 @@ void main() {
         play(g);
         final f = fightOf(g);
         if (f == null) break;
-        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        if (f.hearts < 5) g.propsOf(f.player.live).set(health, 10.0);
         for (final p in f.friends.all) {
           final (x, z) = was[p] ?? (p.x, p.z);
           was[p] = (p.x, p.z);
@@ -271,7 +269,7 @@ void main() {
     // Nobody strikes the ring, and Jesse is safe.
     void rests(double seconds) {
       for (var i = 0; i < seconds * 60; i++) {
-        if (f.hearts < 5) g.propsOf(f.player).set(health, 10.0);
+        if (f.hearts < 5) g.propsOf(f.player.live).set(health, 10.0);
         g.tick(1 / 60);
       }
     }
@@ -295,12 +293,12 @@ void main() {
     final g = inHorde(), f = fightOf(g)!, p = f.friends.all.first;
     waits(g, 1);
     for (final o in [...p.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => partOf(g)!.blasted(o, 9));
     }
     waits(g, 3);
     p.health = 1;
     waits(g, 3);
-    p.reached(f.foes.firstWhere((o) => o.alive));
+    within(g, () => p.reached(f.foes.firstWhere((o) => o.alive)));
     expect(p.state, FriendState.down);
     waits(g, 1);
     expect(f.foes.where((o) => identical(o.target, p)), isEmpty);
@@ -344,19 +342,19 @@ void main() {
     goesOn('all in need');
     final [p, q, r] = f.friends.all;
     for (final o in [...p.ring]) {
-      stateOf(a).blasted(o, 9);
+      within(a, () => partOf(a)!.blasted(o, 9));
     }
     waits(a, 2.5);
     expect(p.state, FriendState.fights);
     // One who lies there, beside those in need.
     p.health = 1;
     waits(a, 2.5);
-    p.reached(f.foes.firstWhere((o) => o.alive));
+    within(a, () => p.reached(f.foes.firstWhere((o) => o.alive)));
     waits(a, 0.5);
     expect(p.state, FriendState.down);
     goesOn('one is free and fell');
     for (final o in [...q.ring, ...r.ring]) {
-      stateOf(a).blasted(o, 9);
+      within(a, () => partOf(a)!.blasted(o, 9));
     }
     waits(a, 5);
     expect(f.enemies.rush, greaterThan(5));
@@ -384,15 +382,15 @@ void main() {
     final f = fightOf(g)!;
     waits(g, 1);
     for (final o in [...f.friends.all.first.ring]) {
-      stateOf(g).blasted(o, 9);
+      within(g, () => partOf(g)!.blasted(o, 9));
     }
     waits(g, 3);
     expect(f.stage.inNeed, 2);
     final health = symbolOfLua('Health - Current');
-    g.propsOf(f.player).set(health, 0.1);
+    g.propsOf(f.player.live).set(health, 0.1);
     while (fightOf(g) != null && g.clock < 120) {
-      final had = g.propsOf(f.player).get(health)?.value;
-      if (had is num && had > 0.1) g.propsOf(f.player).set(health, 0.1);
+      final had = g.propsOf(f.player.live).get(health)?.value;
+      if (had is num && had > 0.1) g.propsOf(f.player.live).set(health, 0.1);
       g.tick(1 / 60);
     }
     // The scene of the loss, the game's page for it and the way back.

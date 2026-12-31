@@ -5,6 +5,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// Jack in the street of Ep202.
@@ -27,7 +28,7 @@ void main() {
       play(g);
       if (!busy && p.isBusy) blows++;
       if (f.hearts < 4) {
-        g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+        g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       }
     }
     expect(blows, greaterThan(5));

@@ -7,6 +7,7 @@ import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'street.dart';
 
 /// Where a swing of the player goes, in the street of Ep202.
@@ -20,14 +21,14 @@ void main() {
 
   /// Puts the enemies [at] these degrees to the left of the look, 1.8 m away.
   /// The others are far away.
-  List<Foe> around(Fight f, List<double> at) {
+  List<Foe> around(GameSession g, Fight f, List<double> at) {
     final all = f.foes.where((o) => o.alive).toList();
     for (final (i, o) in all.indexed) {
       final to = f.follow.yaw + degrees(i < at.length ? at[i] : 180);
       final r = i < at.length ? 1.8 : 12.0;
       o
         ..feet.place(f.x + math.sin(to) * r, f.y, f.z + math.cos(to) * r)
-        ..write();
+        ..writeIn(g);
     }
     return all.sublist(0, at.length);
   }
@@ -59,7 +60,7 @@ void main() {
     }
     for (final (key, at) in [(a, 90.0), (d, -90.0), (s, 180.0)]) {
       waits(g, 1);
-      final [front, other] = around(f, [0, at]);
+      final [front, other] = around(g, f, [0, at]);
       final (hit, turn) = swing(g, [key]);
       expect(hit, contains(other), reason: 'the keys go to $at');
       expect(turn.abs(), greaterThan(degrees(60)));
@@ -75,13 +76,13 @@ void main() {
     final g = inFight(), f = fightOf(g)!;
     for (final key in [a, d, s, w]) {
       waits(g, 1);
-      final [front] = around(f, [0]);
+      final [front] = around(g, f, [0]);
       final (hit, turn) = swing(g, [key]);
       expect(hit, {front});
       expect(turn.abs(), lessThan(degrees(35)));
     }
     waits(g, 1);
-    around(f, []);
+    around(g, f, []);
     final (hit, turn) = swing(g, [a]);
     expect(hit, isEmpty);
     expect(turn, closeTo(degrees(90), degrees(15)), reason: 'into the air');
@@ -92,7 +93,7 @@ void main() {
     waits(g, 1);
     // A look by hand comes first.
     final from = f.follow.yaw;
-    around(f, [35]);
+    around(g, f, [35]);
     click(g);
     for (var i = 0; i < 20; i++) {
       g
@@ -103,7 +104,7 @@ void main() {
     expect(wrapAngle(f.follow.yaw - from).abs(), lessThan(degrees(3)));
     waits(g, 2);
     final look = f.follow.yaw;
-    around(f, [35]);
+    around(g, f, [35]);
     click(g);
     waits(g, 1.2);
     final turn = wrapAngle(f.follow.yaw - look);

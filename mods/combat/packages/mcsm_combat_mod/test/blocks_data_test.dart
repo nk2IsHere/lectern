@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
 import 'boxes.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 final _value = symbolOfLua('Render Light Map Color');
@@ -30,7 +31,7 @@ void main() {
         if (o.alive && o.fromPlayer < 9) {
           o
             ..feet.place(f.x + 14, o.y, f.z + 14)
-            ..write();
+            ..writeIn(g);
         }
       }
       g.tick(1 / 60);
@@ -70,10 +71,10 @@ void main() {
     () {
       final g = inHorde();
       final f = taken(g), h = f.hands;
-      GameAgent? held() => f.player.scene.agents
+      GameAgent? held() => f.player.live.scene.agents
           .where((a) => a.name.contains('held'))
           .firstOrNull;
-      final blade = f.attack.swordOf(g)!;
+      final blade = within(g, () => f.attack.weapon)!;
       expect((h.slot, isShown(g, blade)), (Hands.building, false));
       expect(isShown(g, held()!), isTrue);
       expect(f.blocks.aims, isTrue, reason: 'the outline without a button');
@@ -156,7 +157,7 @@ void main() {
     final b = f.blocks.all.single, light = Float64List(3);
     expect(s.lightUnder(b.bx, b.by, b.bz, light), isTrue);
     // A light map holds the root of the light.
-    final value = g.propsOf(b.agent).get(_value)!.value! as List;
+    final value = g.propsOf(b.agent.live).get(_value)!.value! as List;
     for (var i = 0; i < 3; i++) {
       final v = (value[i] as num).toDouble();
       expect(v * v, closeTo(light[i], 1e-9));
@@ -167,7 +168,7 @@ void main() {
     // One on top of it has the same.
     expect(s.lightUnder(b.bx, b.by + 1, b.bz, Float64List(3)), isTrue);
     // It has left the lights of the figures for the group of the scene.
-    expect(g.propsOf(b.agent).get(_groups)!.value, {r'$map': isEmpty});
+    expect(g.propsOf(b.agent.live).get(_groups)!.value, {r'$map': isEmpty});
     expect(errors, isEmpty);
   }, skip: noHorde);
 
@@ -220,9 +221,8 @@ void main() {
     expect((one.$1 - two.$1).abs() + (one.$3 - two.$3).abs(), 1);
     expect(one.$2, two.$2);
     // Held on one place it can go up there, but no block comes at its side.
-    f.blocks
-      ..blast(g, f.x, f.y, f.z, 60)
-      ..left = 8;
+    within(g, () => f.blocks.blast(f.x, f.y, f.z, 60));
+    f.blocks.left = 8;
     waits(g, 0.2);
     waits(g, 1.5, [use]);
     expect({for (final b in f.blocks.all) (b.bx, b.bz)}, hasLength(1));
@@ -240,7 +240,7 @@ void main() {
       expect(f.y, closeTo(y + n, 0.1));
     }
     // A blast at the foot of it sends the player down.
-    f.blocks.blast(g, f.x + 1.5, y, f.z, 2.5);
+    within(g, () => f.blocks.blast(f.x + 1.5, y, f.z, 2.5));
     waits(g, 1.2);
     expect(f.blocks.all, isEmpty);
     expect(f.y, closeTo(y, 0.05));
@@ -266,7 +266,7 @@ void main() {
     for (var i = 0; i < 60 * 40 && f.y > y + 0.1; i++) {
       f.did.add('build');
       if (f.hearts < 5) {
-        g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+        g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
       }
       g.tick(1 / 60);
       heights.add(f.blocks.all.length);
@@ -300,11 +300,14 @@ void main() {
         g.tick(1 / 60);
         if (f.hearts < hearts) {
           if (first.isNaN) first = g.clock - began;
-          final body = [...boxesOf(g, f.player), ...legsOf(g, f.player)];
+          final body = [
+            ...boxesOf(g, f.player.live),
+            ...legsOf(g, f.player.live),
+          ];
           final near = [
             for (final o in f.foes)
               if (o.striking >= 0 && o.away < 2.5)
-                gapOf(armsOf(g, o.agent, size: o.values.size), body),
+                gapOf(armsOf(g, o.agent.live, size: o.values.size), body),
           ]..sort();
           if (from > y + 0.5) gaps.add(near.first);
         }
@@ -348,7 +351,7 @@ void main() {
         final r = identical(e, o) ? 2.6 : 20.0 + n;
         e
           ..feet.place(x + math.sin(to) * r, y, z + math.cos(to) * r)
-          ..write();
+          ..writeIn(g);
       }
       if (i % 60 == 0) click(g);
       g.tick(1 / 60);
@@ -389,7 +392,7 @@ void main() {
     for (final o in fightOf(b)!.blocks.all) {
       expect(isShown(b, o.agent), isTrue);
     }
-    f.blocks.blast(a, f.x, f.y, f.z, 60);
+    within(a, () => f.blocks.blast(f.x, f.y, f.z, 60));
     expect((f.blocks.all.length, f.blocks.space!.count), (0, 0));
     expect(errors, isEmpty);
   }, skip: noHorde);

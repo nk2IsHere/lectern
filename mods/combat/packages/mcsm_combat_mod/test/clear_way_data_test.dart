@@ -8,6 +8,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 import 'frames.dart';
+import 'game_side.dart';
 import 'horde.dart';
 
 /// What the camera of a fight leaves out before the player.
@@ -40,7 +41,9 @@ void main() {
     void run(double seconds) {
       for (var i = 0; i < seconds * 60; i++) {
         g.tick(1 / 60);
-        if (fightOf(g) case final f?) g.propsOf(f.player).set(kHearts, 10.0);
+        if (fightOf(g) case final f?) {
+          g.propsOf(f.player.live).set(kHearts, 10.0);
+        }
       }
     }
 
@@ -90,7 +93,7 @@ void main() {
       expect(rowsOf(plan, d, 'TtPrepassInfo'), view, reason: d.label);
     }
     // The game's own camera has every leaf again.
-    f.end(g);
+    within(g, () => f.end());
     final after = frameOf(g, hordeSlice);
     expect(rowsOf(after, drawsOf(after, 'main').first, 'ViewInfo')[9], 0);
     expect(cutsOf(after).values.toSet(), isNot(contains(2.0)));

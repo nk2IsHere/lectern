@@ -43,14 +43,7 @@ SpaceGround _ground() {
   )!;
   final floors = SpaceFloors.of(grid);
   return SpaceGround(
-    (
-      folder: '',
-      meshes: const [],
-      rules: const [],
-      box: box,
-      cell: spaceCell,
-      walkers: const [spaceWalker],
-    ),
+    box,
     SceneSpace(
       grid,
       floors,

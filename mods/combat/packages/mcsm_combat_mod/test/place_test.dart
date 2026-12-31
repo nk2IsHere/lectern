@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_combat_mod/mcsm_combat_mod.dart';
-import 'package:mcsm_game/mcsm_game.dart' show symbolOfLua;
 import 'package:test/test.dart';
 
 import 'values.dart';
@@ -54,9 +53,9 @@ void main() {
     expect(v.place.at['zombie01'], [4, 5]);
     expect(v.place.goal.dead, {'easy': 5, 'normal': 7, 'hard': 0});
     expect(v.place.goal.holds, 'a_clock');
-    expect(v.names.on, symbolOfLua('Fights'));
-    expect(v.names.speed, 0);
-    expect(v.names.kind, symbolOfLua('Combat Character - Enabled Function'));
+    expect(v.names.on?.name, 'Fights');
+    expect(v.names.speed, isNull);
+    expect(v.names.kind?.name, 'Combat Character - Enabled Function');
     expect(rules().place.hasStart, isFalse);
   });
 

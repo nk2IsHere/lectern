@@ -10,6 +10,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show slicePulledSource;
 import 'package:test/test.dart';
 
+import 'game_side.dart';
 import 'horde.dart';
 
 /// The showy acts of the friends in the horde of Ep105.
@@ -24,7 +25,7 @@ void main() {
   void frame(GameSession g) {
     g.tick(1 / 60);
     if (fightOf(g) case final f?) {
-      g.propsOf(f.player).set(symbolOfLua('Health - Current'), 10.0);
+      g.propsOf(f.player.live).set(symbolOfLua('Health - Current'), 10.0);
     }
   }
 
@@ -40,7 +41,7 @@ void main() {
       o.wait = 99;
     }
     for (final o in [...p.ring]) {
-      f.tells.blasted(o, 9);
+      within(g, () => f.tells.blasted(o, 9));
     }
     for (var i = 0; i < 600 && !p.isFree; i++) {
       frame(g);
@@ -51,7 +52,7 @@ void main() {
 
   /// Puts the crowd in two rows before the look, [far] away, where it stands, and
   /// the friend beside the player.
-  void rows(Fight f, Friend p, double far) {
+  void rows(GameSession g, Fight f, Friend p, double far) {
     final to = f.follow.yaw, sn = math.sin(to), cs = math.cos(to);
     var i = 0;
     for (final o in f.foes) {
@@ -65,7 +66,7 @@ void main() {
             f.z + cs * back - sn * side,
           )
           ..pause = 3
-          ..write();
+          ..writeIn(g);
       }
       i++;
     }
@@ -77,7 +78,7 @@ void main() {
   /// back while many are around the player.
   void waitsFor(GameSession g, Fight f, Friend p, double far) {
     for (var i = 0; i < 240; i++) {
-      rows(f, p, far);
+      rows(g, f, p, far);
       final dx = f.follow.x - f.x, dz = f.follow.z - f.z;
       if (dx * dx + dz * dz < 4.5 * 4.5) return;
       frame(g);
@@ -85,7 +86,7 @@ void main() {
   }
 
   List<GameAgent> things(GameSession g, Fight f, String name) => [
-    for (final a in f.player.scene.agents)
+    for (final a in f.player.live.scene.agents)
       if (a.alive && RegExp('freeCombat_\\d+$name\\d').hasMatch(a.name)) a,
   ];
 
@@ -94,7 +95,7 @@ void main() {
     final parts = things(g, f, 'machine');
     expect(parts, hasLength(10));
     expect(parts.any((a) => isShown(g, a)), isFalse);
-    rows(f, m.friend, 8);
+    rows(g, f, m.friend, 8);
     m.wait = 0;
     for (var i = 0; i < 120 && !m.isOn; i++) {
       frame(g);
@@ -233,13 +234,13 @@ void main() {
         o
           ..feet.place(f.x + math.sin(a) * d, f.y, f.z + math.cos(a) * d)
           ..pause = 3
-          ..write();
+          ..writeIn(g);
         n++;
       }
       frame(g);
     }
     expect(lens(), greaterThan(7));
-    rows(f, c.friend, 7);
+    rows(g, f, c.friend, 7);
     c.wait = 0;
     for (var i = 0; i < 40 && !c.isOn; i++) {
       frame(g);
@@ -258,7 +259,7 @@ void main() {
     final (g, f, v) = stage<Vault>();
     // One of each kind that a landing meets.
     for (final k in ['ArmouredZombie', 'SmallZombie', 'CreeperSpawn']) {
-      f.tells.comes(k, f.x, f.y, f.z - 20, health: 4);
+      within(g, () => f.tells.comes(k, f.x, f.y, f.z - 20, health: 4));
       for (var i = 0; i < 6; i++) {
         frame(g);
       }
@@ -267,7 +268,7 @@ void main() {
         f.foes.lastWhere((o) => identical(o.values, f.values.foes[k]));
     final armoured = of('ArmouredZombie'), small = of('SmallZombie');
     final creeper = of('CreeperSpawn');
-    rows(f, v.friend, 5);
+    rows(g, f, v.friend, 5);
     final p = v.friend, sword = p.weapons.first;
     final grip = [...sword.localTransform];
     v.wait = 0;
@@ -302,7 +303,7 @@ void main() {
           final a = 2.1 * i;
           o
             ..feet.place(v.x + 1.1 * math.sin(a), f.y, v.z + 1.1 * math.cos(a))
-            ..write();
+            ..writeIn(g);
         }
       }
       expect(sword.localTransform[2], closeTo(v.values.grip[2], 1e-6));
@@ -333,17 +334,17 @@ void main() {
 
   test('a leap lands on free ground beside the blocks of the player', () {
     final (g, f, v) = stage<Vault>();
-    rows(f, v.friend, 5);
+    rows(g, f, v.friend, 5);
     v.wait = 0;
     final p = v.friend, s = f.blocks.space!, low = f.y;
     // Any agent of ours does for what the frame shows of a block.
-    final looks = f.player.scene.agents.firstWhere(
+    final looks = f.player.live.scene.agents.firstWhere(
       (a) => RegExp(r'^freeCombat_\d+light').hasMatch(a.name),
     );
     void puts(double x, double z) {
       final bx = s.blockX(x), by = s.blockY(low + 0.5), bz = s.blockZ(z);
       expect(s.put(bx, by, bz), isTrue);
-      f.blocks.all.add(Block(bx, by, bz, looks, 1));
+      f.blocks.all.add(Block(bx, by, bz, g.handle(looks), 1));
     }
 
     // Until the feet have left the ground.
@@ -374,7 +375,7 @@ void main() {
 
   test('a friend does not leap as the player turns away before it', () {
     final (g, f, v) = stage<Vault>();
-    rows(f, v.friend, 5);
+    rows(g, f, v.friend, 5);
     v.wait = 0;
     for (var i = 0; i < 400 && v.phase != VaultPhase.leaps; i++) {
       frame(g);
@@ -422,7 +423,7 @@ void main() {
     }
 
     final (g, f, m) = stage<Machine>();
-    rows(f, m.friend, 8);
+    rows(g, f, m.friend, 8);
     m.wait = 0;
     for (final part in [MachinePhase.builds, MachinePhase.fires]) {
       for (var i = 0; i < 600 && m.phase != part; i++) {
@@ -440,7 +441,7 @@ void main() {
     expect(c.phase, ChargePhase.flies);
     goesOn(h, 'flies');
     final (l, e, v) = stage<Vault>();
-    rows(e, v.friend, 5);
+    rows(l, e, v.friend, 5);
     v.wait = 0;
     for (var i = 0; i < 400 && (v.phase != VaultPhase.leaps || i < 9); i++) {
       frame(l);

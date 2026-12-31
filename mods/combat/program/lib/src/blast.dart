@@ -1,0 +1,581 @@
+// What one sees of a blast: a flash and a glow that light the place, the fire in
+// its smoke and pieces of the ground that fly out.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:lectern_mod/game.dart' show Agent, Property;
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
+
+import 'armour.dart' show ArmourValues;
+import 'blocks.dart' show Block;
+import 'dice.dart';
+import 'fight.dart';
+import 'gait.dart' show rootOf, wrapAngle;
+import 'lamp.dart';
+import 'values.dart';
+
+/// The values of the sight of a blast.
+final class BlastValues {
+  BlastValues(ValueMap v)
+    : flash = v.number('flash', 0.08),
+      glow = v.number('glow', 0.4),
+      bright = v.number('bright', 5),
+      warm = v.number('warm', 2.4),
+      reach = v.number('reach', 9),
+      whole = v.number('whole', 3),
+      white = v.numbers('white', const [1, 0.93, 0.78]),
+      fire = v.numbers('fire', const [1, 0.5, 0.16]),
+      burns = v.number('burns', 3),
+      soot = v.numbers('soot', const [0.5, 0.45, 0.4]),
+      dense = v.number('dense', 0.55),
+      clears = v.number('clears', 0.7),
+      poofs = v.text('poofs').toLowerCase(),
+      camera = v.number('camera', 0.5),
+      far = v.number('far', 14),
+      earth = v.text('earth'),
+      count = v.number('count', 14).round(),
+      size = v.numbers('size', const [0.17, 0.32]),
+      up = v.numbers('up', const [4.5, 8]),
+      out = v.numbers('out', const [1.4, 4.4]),
+      stay = v.number('stay', 3),
+      past = v.number('past', 8).round(),
+      breaks = v.number('breaks', 2.5) {
+    v.check();
+  }
+
+  /// The seconds of the white flash and those in which the glow after it fades.
+  final double flash, glow;
+
+  /// The strength of the light in the flash and at the beginning of the glow, the
+  /// distance at which it ends and the one up to which it is whole.
+  final double bright, warm, reach, whole;
+
+  /// The colours of the two, red, green and blue.
+  final List<double> white, fire;
+
+  /// The factor of the number of puffs that burn in the game's effect.
+  final double burns;
+
+  /// The colour of the smoke after the fire, how dense it is then and the seconds
+  /// from the blast until it is gone. The smoke has no light of the scene, thus
+  /// a place at night has a darker one.
+  final List<double> soot;
+  final double dense, clears;
+
+  /// The beginning of the names of the emitters from which the bodies go up in
+  /// smoke. Many at once are a white wall, and they have the colour of the soot
+  /// after a blast.
+  final String poofs;
+
+  /// The way of the camera from a blast right beside the player, and the distance
+  /// at which the camera does not move any more.
+  final double camera, far;
+
+  /// The mesh of the pieces of the ground, a cube of a metre around its middle,
+  /// or empty for none, and their number in a blast.
+  final String earth;
+  final int count;
+
+  /// The least and the most of their size, of their speed up, of their way over
+  /// the ground, and the seconds for which they stay.
+  final List<double> size, up, out;
+  final double stay;
+
+  /// The number of small pieces that fly past the camera from a blast near the
+  /// player.
+  final int past;
+
+  /// The metres within which it breaks the blocks of the player.
+  final double breaks;
+}
+
+const _size = Property('Render Global Scale');
+const _colourOf = Property('Render Diffuse Color');
+const _tint = Property('Emitter - Global Tint');
+const _rate = Property('Emitter - Spawn Rate');
+const _alpha = Property('Emitter - Global Alpha');
+const _lives = Property('Emitter - PP Lifespan Max');
+const _livesLeast = Property('Emitter - PP Lifespan Min');
+
+/// The light of one blast.
+final class _Light {
+  _Light(this.lamp);
+  final Lamp lamp;
+  Agent get agent => lamp.agent;
+
+  /// The seconds since its blast, or -1.
+  double since = -1;
+}
+
+/// A piece of the ground. Its whole way is known as it starts: a flight and two
+/// bounces to its place, where it lies on a face.
+final class _Piece {
+  _Piece(this.agent, this.kind);
+  final Agent agent;
+
+  /// What it is a piece of: `earth`, `shard` of an armour or `chip` of a block.
+  final String kind;
+  double since = -1;
+
+  /// Its size, the place of its start, the way over the ground, the way of its
+  /// look and the seconds until it is gone.
+  double size = 0, x = 0, z = 0, dx = 0, dz = 0, heading = 0, stay = 0;
+
+  /// The time, the height, the turn and the speed up at the start, at each touch
+  /// of the ground and at the end.
+  final way = Float64List(16);
+}
+
+/// The sight of the blasts of a fight with the values [k].
+final class Blasts {
+  Blasts(this.fight, int seed) : _dice = Dice(seed ^ 0x3c6ef372);
+  final Fight fight;
+  final Dice _dice;
+  final _shines = <_Light>[], _pieces = <_Piece>[];
+
+  /// The emitters of the smoke, those of the bodies, and the seconds since they
+  /// burn, or -1.
+  final _smoke = <Agent>[], _poofs = <Agent>[];
+  double _burns = -1;
+
+  /// The values of the last blast.
+  BlastValues? _now;
+
+  /// The blasts that can shine at the same time.
+  static const _most = 2;
+
+  /// The fall in metres per second in a second.
+  static const _gravity = 18.0;
+
+  // alloc-cold: once per fight
+  /// The names and the meshes of what the scripts have to make for blasts with
+  /// the values [k].
+  static List<(String, String)> things(BlastValues k) => [
+    for (var i = 0; i < _most; i++) ('light', ''),
+    if (k.earth.isNotEmpty)
+      for (var i = 0; i < _most * k.count + k.past; i++) ('earth', k.earth),
+  ];
+
+  // alloc-cold: once per fight
+  /// The same for the pieces of the armour [k].
+  static List<(String, String)> shards(ArmourValues k) => [
+    for (var i = 0; i < k.pieces.count; i++) ('shard', k.pieces.earth),
+  ];
+
+  // alloc-cold: once per thing and fight
+  /// Takes the thing [a] that a script made. False for one of another kind.
+  bool take(String name, Agent a) {
+    switch (name) {
+      case 'light':
+        _shines.add(_Light(Lamp(a)));
+        a.joinLights(fight.player);
+      case 'earth' || 'shard' || 'chip':
+        _pieces.add(_Piece(a, name));
+        a
+          ..lightLike(fight.attack.weapon ?? fight.player)
+          ..show(false);
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  // alloc-cold: once per blast
+  /// Shows a blast with the values [k] at [x], [y], [z], whose smoke comes from
+  /// the agent [at]. Of a [close] one some earth flies past the camera. It breaks
+  /// the blocks around it.
+  void start(
+    BlastValues k,
+    double x,
+    double y,
+    double z,
+    Agent? at, {
+    required bool close,
+    double? breaks,
+  }) {
+    _now = k;
+    fight.blocks.blast(x, y, z, breaks ?? k.breaks);
+    _Light? light;
+    for (final l in _shines) {
+      if (light == null || l.since < 0 || l.since > light.since) light = l;
+      if (l.since < 0) break;
+    }
+    if (light != null) {
+      light
+        ..since = 0
+        ..agent.place(x, y + 1.1, z, 0, 0, 0, 1);
+    }
+    _burns = 0;
+    _clear();
+    if (at != null) _emittersOf(at);
+    for (final a in _smoke) {
+      final rate = a.value(_rate), lives = a.value(_lives);
+      if (rate is! num || lives is! num) continue;
+      // The puffs of the fire are gone soon. The others would stand there for
+      // seconds.
+      if (lives < 0.6) {
+        a.setNumber(_rate, rate * k.burns);
+        continue;
+      }
+      a
+        ..setNumber(_livesLeast, k.clears * 0.7)
+        ..setNumber(_lives, k.clears);
+    }
+    if (k.poofs.isNotEmpty) {
+      for (final o in fight.game.agentsBeside(fight.player)) {
+        if (o.agent.nameLower.startsWith(k.poofs)) _poofs.add(o.agent);
+      }
+    }
+    final past = close ? k.past : 0;
+    var left = k.count + past;
+    for (final p in _pieces) {
+      if (left == 0) break;
+      if (p.since >= 0 && p.since < p.stay * 0.6) continue;
+      if (p.kind != 'earth') continue;
+      left--;
+      left < k.count ? _fly(p, k, x, y, z, left) : _pass(p, x, y, z);
+    }
+  }
+
+  // alloc-cold: once per armour
+  /// Lets the armour [k] break into pieces at [x], [y], [z].
+  void shatter(ArmourValues k, double x, double y, double z) {
+    _now ??= k.pieces;
+    var i = 0;
+    for (final p in _pieces) {
+      if (p.kind != 'shard') continue;
+      final t = k.tint;
+      p.agent.setColour(_colourOf, t[0], t[1], t[2]);
+      _fly(p, k.pieces, x, y, z, i++, from: 1.1);
+    }
+  }
+
+  // alloc-cold: some times in a fight
+  /// Lets some small pieces [k] of the [kind] fall apart around [x], [y], [z],
+  /// those of a block without one. They have the light of the block [of].
+  void crumble(
+    BlastValues k,
+    double x,
+    double y,
+    double z, {
+    String kind = 'chip',
+    Block? of,
+  }) {
+    _now ??= k;
+    var left = k.count;
+    for (final p in _pieces) {
+      if (left == 0) return;
+      if (p.kind != kind || p.since >= 0) continue;
+      if (of != null) fight.blocks.lit(p.agent, of);
+      _fly(p, k, x, y, z, left--, from: 0.5);
+    }
+  }
+
+  // alloc-cold: some times per blast
+  /// Lets the small piece [p] fly from the blast past the camera and to the
+  /// ground behind it.
+  void _pass(_Piece p, double x, double y, double z) {
+    final d = _dice, w = p.way, c = fight.follow;
+    final cx = c.x - x, cz = c.z - z;
+    final way = math.max(0.5, rootOf(cx * cx + cz * cz));
+    final side = d.between(0.25, 0.9) * (d.roll() < 0.5 ? -1 : 1);
+    final gx = cx + cz / way * side, gz = cz - cx / way * side;
+    // It is at the lens after this time, and lands somewhat later.
+    final t = way / d.between(13, 18), high = c.y + d.between(-0.6, 0.35);
+    final up = (high - y - 0.4) / t + _gravity * t / 2;
+    final ends =
+        (up + rootOf(math.max(0.0, up * up + 2 * _gravity * 0.4))) / _gravity;
+    p
+      ..since = 0
+      ..stay = ends + 0.3
+      ..size = d.between(0.05, 0.11)
+      ..x = x
+      ..z = z
+      ..dx = gx * ends / t / _along[1]
+      ..dz = gz * ends / t / _along[1]
+      ..heading = libm.atan2(gx, gz);
+    w
+      ..[0] = 0
+      ..[1] = y + 0.4
+      ..[2] = 0
+      ..[3] = up;
+    for (var n = 1; n < 4; n++) {
+      w
+        ..[4 * n] = ends + 0.1 * (n - 1)
+        ..[4 * n + 1] = y + p.size / 2
+        ..[4 * n + 2] = 12
+        ..[4 * n + 3] = 0;
+    }
+    p.agent.show(true);
+    _scale(p.agent, p.size);
+  }
+
+  // alloc-cold: once per blast
+  void _emittersOf(Agent a) {
+    if (a.value(_tint) != null) _smoke.add(a);
+    for (final c in a.children) {
+      _emittersOf(c);
+    }
+  }
+
+  // alloc-cold: once per piece and blast
+  /// Plans the way of [p], the piece [i] of a blast.
+  void _fly(
+    _Piece p,
+    BlastValues k,
+    double x,
+    double y,
+    double z,
+    int i, {
+    double from = 0.3,
+  }) {
+    final d = _dice, w = p.way, a = p.agent;
+    final to = 2 * math.pi * (i + d.between(-0.4, 0.4)) / k.count;
+    final far = d.between(k.out[0], k.out[1]);
+    p
+      ..since = 0
+      ..stay = k.stay + d.between(0, 1)
+      ..size = d.between(k.size[0], k.size[1])
+      ..x = x + 0.3 * libm.sin(to)
+      ..z = z + 0.3 * libm.cos(to)
+      ..dx = far * libm.sin(to)
+      ..dz = far * libm.cos(to)
+      ..heading = to;
+    final off = fight.ground.nearest(p.x + p.dx, y, p.z + p.dz, _at);
+    final under = off.isFinite && (_at[1] - y).abs() < 1.5 ? _at[1] : y;
+    final quarters = 3 + (d.roll() * 4).floor();
+    w
+      ..[0] = 0
+      ..[1] = y + from
+      ..[2] = 0
+      ..[3] = d.between(k.up[0], k.up[1]);
+    for (var n = 1; n < 4; n++) {
+      final o = 4 * n, turn = (quarters * 90 - _left[n]) * math.pi / 180;
+      final up = w[o - 1], high = w[o - 3];
+      final height =
+          under + p.size / 2 * (libm.cos(turn).abs() + libm.sin(turn).abs());
+      final speed = rootOf(
+        math.max(0.0, up * up + 2 * _gravity * (high - height)),
+      );
+      w
+        ..[o] = w[o - 4] + (up + speed) / _gravity
+        ..[o + 1] = height
+        ..[o + 2] = turn
+        ..[o + 3] = speed * _back[n];
+    }
+    a.show(true);
+    _scale(a, p.size);
+  }
+
+  final _at = Float64List(7);
+
+  /// The parts of the way over the ground at the start, at each touch and at the
+  /// end, the degrees that a piece then still has to turn, and the parts of its
+  /// speed that a bounce gives back.
+  static const _along = [0.0, 0.84, 0.965, 1.0];
+  static const _left = [0.0, 62.0, 18.0, 0.0], _back = [0.0, 0.28, 0.26, 0.0];
+
+  /// The seconds in which a piece gets small before it is gone.
+  static const _goes = 0.35;
+
+  static void _scale(Agent a, double size) => a.setNumber(_size, size);
+
+  /// Goes on by [dt] seconds.
+  void update(double dt) {
+    final k = _now;
+    if (k == null) return;
+    var some = false;
+    for (var i = 0; i < _shines.length; i++) {
+      final l = _shines[i];
+      if (l.since < 0) continue;
+      some = true;
+      _shine(l, k);
+      l.since = l.since > k.flash + k.glow ? -1 : l.since + dt;
+    }
+    if (_burns >= 0) {
+      some = true;
+      _colour(k);
+      _burns = _burns > _over ? -1 : _burns + dt;
+    }
+    for (var i = 0; i < _pieces.length; i++) {
+      final p = _pieces[i];
+      if (p.since < 0) continue;
+      some = true;
+      _move(p, dt);
+    }
+    if (!some) _now = null;
+  }
+
+  /// Gives the light [l] its strength and its colour.
+  void _shine(_Light l, BlastValues k) {
+    final t = l.since, white = t < k.flash, left = 1 - (t - k.flash) / k.glow;
+    final fades = t > k.flash + k.glow ? 0.0 : k.warm * left * left;
+    l.lamp.shine(
+      white ? k.white : k.fire,
+      white ? k.bright : fades,
+      k.reach,
+      whole: k.whole,
+    );
+  }
+
+  /// The seconds in which the smoke has the colour of the fire, those until it
+  /// is soot and those for which the bodies go up in smoke.
+  static const _fire = 0.2, _sooty = 0.4, _over = 2.6;
+
+  /// Gives the smoke the colour of the fire, then that of soot, and lets it go.
+  void _colour(BlastValues k) {
+    if (_burns > _over) return _clear();
+    final t = clampDouble((_burns - _fire) / (_sooty - _fire), 0, 1);
+    final c = k.fire, d = k.soot;
+    final red = _part(c[0], d[0], t), green = _part(c[1], d[1], t);
+    final blue = _part(c[2], d[2], t);
+    final left = (k.clears - _burns) / math.max<double>(0.01, k.clears - _fire);
+    final dense = _burns < _fire
+        ? 1.0
+        : k.dense * rootOf(clampDouble(left, 0, 1));
+    for (var i = 0; i < _smoke.length; i++) {
+      final a = _smoke[i];
+      a
+        ..setColour(_tint, red, green, blue)
+        ..setNumber(_alpha, dense);
+    }
+    if (_burns > 0) return;
+    for (var i = 0; i < _poofs.length; i++) {
+      final a = _poofs[i];
+      a
+        ..setColour(_tint, d[0], d[1], d[2])
+        ..setNumber(_alpha, k.dense)
+        ..setNumber(_livesLeast, 0.4)
+        ..setNumber(_lives, 0.8);
+    }
+  }
+
+  /// A part of the colour on the way from the fire [c] to the soot [d].
+  static double _part(double c, double d, double t) =>
+      1.6 * c + (d - 1.6 * c) * t;
+
+  // alloc-cold: once per blast
+  /// Gives the emitters back what is their own.
+  void _clear() {
+    for (final a in [..._smoke, ..._poofs]) {
+      const [_tint, _alpha, _rate, _lives, _livesLeast].forEach(a.clear);
+    }
+    _smoke.clear();
+    _poofs.clear();
+  }
+
+  /// Moves the piece [p], which turns forward on its way.
+  void _move(_Piece p, double dt) {
+    final a = p.agent, w = p.way, was = p.since;
+    p.since += dt;
+    if (p.since > p.stay) {
+      final left = 1 - (p.since - p.stay) / _goes;
+      if (left <= 0) {
+        p.since = -1;
+        return a.show(false);
+      }
+      _scale(a, p.size * left);
+    }
+    if (was > w[12]) return;
+    var n = 0;
+    while (n < 3 && p.since >= w[4 * n + 4]) {
+      n++;
+    }
+    final o = 4 * n;
+    var part = 0.0, height = w[o + 1], turn = w[o + 2], along = _along[n];
+    if (n < 3) {
+      final t = p.since - w[o];
+      part = t / (w[o + 4] - w[o]);
+      height += w[o + 3] * t - _gravity * t * t / 2;
+      turn += (w[o + 6] - turn) * part;
+      along += (_along[n + 1] - along) * part;
+    }
+    // Around the height by its way and then forward over its own side.
+    final h = wrapAngle(p.heading) / 2, f = turn / 2;
+    final sh = libm.sin(h),
+        ch = libm.cos(h),
+        sf = libm.sin(f),
+        cf = libm.cos(f);
+    final x = ch * sf, y = sh * cf, z = -sh * sf, q = ch * cf;
+    // The mesh of a block can stand on its origin, and a piece turns around its
+    // middle.
+    final off = p.kind == 'chip' ? p.size * fight.blocks.rise : 0.0;
+    a.place(
+      p.x + p.dx * along - off * 2 * (x * y - q * z),
+      height - off * (1 - 2 * (x * x + z * z)),
+      p.z + p.dz * along - off * 2 * (y * z + q * x),
+      x,
+      y,
+      z,
+      q,
+    );
+  }
+
+  // alloc-cold: once per fight
+  /// Takes the colours back. The scripts take their things away.
+  void end() {
+    _clear();
+    _shines.clear();
+    _pieces.clear();
+    _burns = -1;
+    _now = null;
+  }
+
+  void snapWrite(SnapWriter w) {
+    _dice.snapWrite(w);
+    w
+      ..list(_shines, (l) {
+        w
+          ..ref(l.agent)
+          ..f64(l.since);
+      })
+      ..list(_pieces, (p) {
+        w
+          ..ref(p.agent)
+          ..str(p.kind)
+          ..doubles([p.since, p.size, p.x, p.z, p.dx, p.dz, p.heading, p.stay])
+          ..doubles(p.way);
+      })
+      ..list(_smoke, w.ref)
+      ..list(_poofs, w.ref)
+      ..f64(_burns)
+      ..str(_kindOf(_now));
+  }
+
+  /// The kind of enemies with the values [k], or an empty text.
+  String _kindOf(BlastValues? k) {
+    if (k == null) return '';
+    final kinds = fight.values.foes;
+    return kinds.keys.firstWhere(
+      (n) => identical(kinds[n]!.bomb.blast, k),
+      orElse: () => '',
+    );
+  }
+
+  void snapRead(SnapReader r) {
+    _dice.snapRead(r);
+    r
+      ..listInto(_shines, () => _Light(Lamp(r.ref<Agent>()))..since = r.f64())
+      ..listInto(_pieces, () {
+        final p = _Piece(r.ref<Agent>(), r.str());
+        final d = r.doubles();
+        p
+          ..since = d[0]
+          ..size = d[1]
+          ..x = d[2]
+          ..z = d[3]
+          ..dx = d[4]
+          ..dz = d[5]
+          ..heading = d[6]
+          ..stay = d[7]
+          ..way.setAll(0, r.doubles());
+        return p;
+      })
+      ..listInto(_smoke, r.ref<Agent>)
+      ..listInto(_poofs, r.ref<Agent>);
+    _burns = r.f64();
+    _now = fight.values.foes[r.str()]?.bomb.blast;
+  }
+}
