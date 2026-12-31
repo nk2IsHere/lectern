@@ -183,6 +183,14 @@ float litSkinLevel(float soft) {
   return levels > 0.0 ? (floor(at) + smoothstep(0.0, 1.0, fract(at))) / levels : soft;
 }
 
+// The factor that keeps a light of the brightness [bright] as it is up to
+// [knee] and bends it toward [most] above that.
+float litSoftLimit(float bright, float knee, float most) {
+  if (bright <= knee) return 1.0;
+  float room = max(most - knee, 0.001);
+  return (knee + room * (1.0 - exp((knee - bright) / room))) / bright;
+}
+
 float litSkin(float soft) { return mix(1.0 - float(Scene.lookSkin & 255u) / 255.0, 1.0, litSkinLevel(soft)); }
 #endif
 
@@ -374,6 +382,13 @@ void litLocal(uint i, LitMaterial m, LitGrid g, LitCells cells, vec3 position, v
   if (visible <= 0.0) return;
   vec3 colour = unpackUnorm4x8(c.x).rgb;
   vec3 light = colour * colour * gobo * (lo16(c.z) * visible * falloff * cone * Scene.lookLight.y);
+#if CIN_LIGHTING
+  // A torch in a character's own hand stands an arm's length from the face and
+  // would burn it out. The light of a glowing block has a soft limit there.
+  if (c.y == 0xffffffffu) {
+    light *= litSoftLimit(dot(light, vec3(0.3, 0.59, 0.11)), 0.5, 1.0);
+  }
+#endif
   sum.diffuse += half3(m.diffuse * light * wrap);
   litFlat += dot(light, vec3(0.3, 0.59, 0.11)) * clamp(clamp(dot(towards, m.side), 0.0, 1.0) * lo16(c.w) + hi16(c.w), 0.0, 1.0);
   // A glowing block is larger than a point, whose highlight would be a star. One

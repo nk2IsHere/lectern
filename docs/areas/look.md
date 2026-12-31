@@ -587,7 +587,9 @@ a range of brightness. A plant is the same with light through its leaves. Every 
   of the eight characters nearest to the camera counts more (`LampPeople`). They fade over 0.4 seconds at its border and
   show at once after a cut. `light.blocks` of a mood is their factor. A table entry with `emissive` replaces the
   emission of the game's own data. A character whose rig leaves out the scene's lights takes the share
-  `light.faces_blocks` of the glowing blocks. The value 0xffffffff in the exe's word for the painted bands marks a
+  `light.faces_blocks` of the glowing blocks. On every character of Season Two each block's light has a soft limit, half
+  of the way to which it is as it was (`litSoftLimit`). A torch in a character's own hand would burn the face out
+  without it. The value 0xffffffff in the exe's word for the painted bands marks a
   block's light in the shaders. Its highlight has an eighth of the strength, as the block is no point. A texel gets one
   shade from it.
 - **Lamps that follow the story** (`glow` in `materials.yml`). Some things shine only while the story makes them glow,
