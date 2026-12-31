@@ -1,6 +1,7 @@
 // The facts of the prompts and of the reticle for a mod's screen in their
 // place. The game shows a prompt by the mesh of an agent, which stands for an
-// input ([promptMeshInputs]), and its time by the cell of a picture.
+// input ([promptMeshInputs]), and the wait for its moment by the cell of a
+// picture.
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
@@ -33,10 +34,13 @@ final _prompts = <(String, String)>[
     ('${_event}multiPrompt$i', 'press'),
     ('${_inScene}multiPrompt$i', 'press'),
     ('${_event}multiArrow$i', 'direction'),
+    ('${_inScene}multiArrow$i', 'direction'),
   ],
   for (final way in _ways) ...[
     ('${_action}arrow$way', 'direction'),
     ('${_event}arrow$way', 'direction'),
+    ('${_inScene}arrow$way', 'direction'),
+    ('ui_actionInWorld_${way.toLowerCase()}_arrow', 'direction'),
     ('${_hold}defaultArrow$way', 'direction'),
     ('${_hold}actionArrow$way', 'direction'),
   ],
@@ -71,8 +75,9 @@ final _arrowKeys = {
 /// The list `prompts` has an entry per prompt with its `kind`, which is
 /// `press`, `hold`, `mash` or `direction`, its place `x` and `y` in shares of
 /// the view and its `fade`. It has the `input` to use or, for an arrow, the
-/// `direction`. One that is `timed` has the share of its time that is `left` and
-/// a struggle how far it is `filled`. An arrow that the player took is `done`.
+/// `direction`. One that is not `ready` has the share of the wait that is `left`,
+/// and a press before its moment fails. A struggle has how far it is `filled`. An
+/// arrow that the player took is `done`.
 bool promptFacts(UiScreenContext c, UiFactSink set) {
   var any = false;
   final letGo = BoundAgent(c, '${_event}pressReleaseFill').shown;
@@ -96,7 +101,7 @@ bool promptFacts(UiScreenContext c, UiFactSink set) {
       set(item, 'input', input);
     }
     final left = _leftOf(c, name);
-    set(item, 'timed', left != null);
+    set(item, 'ready', left == null);
     if (left != null) set(item, 'left', left);
     if (kind == 'mash') set(item, 'filled', _filledOf(c));
   }
@@ -143,7 +148,9 @@ String _directionOf(BoundAgent p) {
   final x = p.n('yx'), y = p.n('yy');
   if (x == 0 && y == 0) {
     for (final way in _ways) {
-      if (p.name.endsWith(way)) return way.toLowerCase();
+      if (p.name.toLowerCase().contains(way.toLowerCase())) {
+        return way.toLowerCase();
+      }
     }
   }
   return x.abs() > y.abs()
@@ -165,10 +172,11 @@ bool _isDone(UiScreenContext c, String name) {
   return false;
 }
 
-/// The share of the time that the timed prompt [name] has left, null for one
-/// without a time. The picture of its ring has the 8 steps in the first half
-/// of a grid of 4 by 4 cells, and a prompt without a time does not move it.
-/// [LOCAL S1 and S2, promptShowTimed chores]
+/// The share of the wait that the prompt [name] has left, null for one that takes
+/// a press now. A timed prompt draws its letter bit by bit, in the 8 steps of the
+/// first half of a grid of 4 by 4 cells, and turns white as its moment comes. Any
+/// other prompt does not move that picture. [LOCAL S1 and S2, promptShowTimed
+/// chores, S2 QuickTimeEvent.lua EvalTimedbuttonPrompt]
 double? _leftOf(UiScreenContext c, String name) {
   final values = c.screen.items[name]?.values;
   if (values == null) return null;
@@ -176,8 +184,8 @@ double? _leftOf(UiScreenContext c, String name) {
     if (u is! double || !key.startsWith('mu.')) continue;
     final texture = key.substring(3);
     if (!texture.toLowerCase().contains('progress')) continue;
-    final shown = values['tex.$texture'];
-    if (shown is! String || shown.isEmpty) continue;
+    // The model has a texture's name only when something changed it.
+    if (values['tex.$texture'] == '') continue;
     final v = values['mv.$texture'];
     final step = (v is double ? v * 4 : 0).round() * 4 + (u * 4).round();
     return (1 - step / 8).clamp(0.0, 1.0);

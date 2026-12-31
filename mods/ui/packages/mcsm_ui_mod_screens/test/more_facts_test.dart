@@ -62,7 +62,7 @@ void main() {
           'y': 0.821,
           'fade': 1.0,
           'input': 'q',
-          'timed': false,
+          'ready': true,
         }, reason: agent);
       }
     });
@@ -100,26 +100,27 @@ void main() {
       expect(facts('prompt', 'qte', items)!.values.single['input'], isNull);
     });
 
-    test('the time that is left', () {
-      double? left(double u, double v, {bool shown = true}) {
-        const ring = 'ui_action_PromptKeyboardProgressQ';
+    test('the wait for the moment to press', () {
+      const ring = 'ui_action_PromptKeyboardProgressQ';
+      double? left(double u, double v, {String? shown}) {
         final p = facts('prompt', 'qte', {
           'ui_action_promptLeft': {
             ...at,
             'mesh': 'ui_action_promptKeyboardq.d3dmesh',
-            'tex.$ring': shown ? ring : '',
+            'tex.$ring': ?shown,
             'mu.$ring': u,
             'mv.$ring': v,
           },
         })!.values.single;
+        expect(p['ready'], p['left'] == null);
         return p['left'] as double?;
       }
 
       expect(left(0, 0), 1);
       expect(left(0.25, 0), 0.875);
       expect(left(0, 0.25), 0.5);
-      expect(left(0.75, 0.25), 0.125);
-      expect(left(0, 0, shown: false), isNull);
+      expect(left(0.75, 0.25, shown: ring), 0.125);
+      expect(left(0, 0, shown: ''), isNull);
     });
 
     test('the arrows point where they are turned', () {
@@ -141,6 +142,12 @@ void main() {
         'ui_quicktimeEvent_multiArrow1': {...mesh, 'yx': 0.01, 'yy': -0.2},
         'ui_action_arrowRight': const {},
       })!;
+      // The arrows that the games put into the 3D scene are there too.
+      final scene = facts('prompt', 'qte', {
+        'ui_quicktimeEventInWorld_arrowUp': {...mesh, 'yx': 0.0, 'yy': -0.2},
+        'ui_actionInWorld_left_arrow': const {'world': true},
+      })!;
+      expect([for (final p in scene.values) p['direction']], ['up', 'left']);
       expect(
         {for (final p in got.values) p['direction']: p['done'] ?? false},
         {'up': false, 'down': true, 'left': false, 'right': false},
@@ -163,7 +170,7 @@ void main() {
         'y': 0.821,
         'fade': 1.0,
         'input': 'pad a',
-        'timed': false,
+        'ready': true,
         'filled': 0.4,
       });
       // Season Two puts the button into the scene. Its picture shows a ring
@@ -185,7 +192,7 @@ void main() {
         'y': 0.568,
         'fade': 1.0,
         'input': 'q',
-        'timed': false,
+        'ready': true,
         'filled': 1.0,
       });
     });

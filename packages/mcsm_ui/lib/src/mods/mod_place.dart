@@ -53,10 +53,7 @@ class ModInput extends StatelessWidget {
     // A cap has its best letters at its own size and grows as a whole.
     final UiInput i when i.kind == UiInputKind.key => SizedBox(
       height: height * UiScale.of(context),
-      child: FittedBox(
-        fit: BoxFit.fitHeight,
-        child: UiKeyCap(uiInputLabel(i)),
-      ),
+      child: FittedBox(fit: BoxFit.fitHeight, child: UiKeyCap(uiInputLabel(i))),
     ),
     final UiInput i => UiInputGlyph(i, height: height),
   };

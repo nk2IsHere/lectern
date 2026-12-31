@@ -24,9 +24,9 @@ Agent("qte", "ui_action_promptRight")
 
 -- The in-world prompts of a QTE (QuickTimeEvent_UI.lua's ui_actionInWorld_<button>_icon in the 3D scene): the renderer
 -- draws them in the game's look, and the screen draws them in the look of the pad or key that the player bound, in the
--- renderer's place.
-for _, button in ipairs({ "a", "b", "x", "y" }) do
-  local name = "ui_actionInWorld_" .. button .. "_icon"
+-- renderer's place. The arrows stay the renderer's. They are bound for a mod that draws the prompts itself.
+for _, action in ipairs({ "a_icon", "b_icon", "x_icon", "y_icon", "up_arrow", "down_arrow", "left_arrow", "right_arrow" }) do
+  local name = "ui_actionInWorld_" .. action
   Agent("qte", name)
   PrismUI.Set("qte", name, "world", true)
 end

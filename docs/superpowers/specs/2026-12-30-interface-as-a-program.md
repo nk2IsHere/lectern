@@ -194,7 +194,7 @@ Built with these differences:
   has the pages of the recipes, the buttons and the hand.
 - The game names one thing of the inventory at a time.
 - Season Two has the title of the death screen in its picture.
-- The time of a prompt comes in eight steps, as the game's picture shows it.
+- The time of a prompt is the wait for the moment to press. It comes in eight steps, as the game's picture shows it.
 
 ## Steps
 

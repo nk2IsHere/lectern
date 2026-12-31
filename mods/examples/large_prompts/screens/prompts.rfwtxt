@@ -39,9 +39,13 @@ widget prompt = Panel(
   child: Column(mainAxisSize: "min", children: [
     what(p: args.p),
     SizedBox(height: 14.0),
-    switch args.p.timed {
-      true: bar(share: args.p.left, color: 0xFFFFCC00),
-      default: SizedBoxShrink(),
+    switch args.p.ready {
+      true: SizedBoxShrink(),
+      default: Text(text: "Wait"),
+    },
+    switch args.p.ready {
+      true: SizedBoxShrink(),
+      default: bar(share: args.p.left, color: 0xFFFFCC00),
     },
   ]),
 );

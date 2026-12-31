@@ -142,7 +142,7 @@ void main() {
           'mv.$ring': 0.0,
         },
       }),
-      ['Q'],
+      ['Q', 'Wait'],
     );
     expect(
       find.byWidgetPredicate(

@@ -48,18 +48,21 @@ PrismUI.Bind(kScreen, kMeter, "fill3", "chore", "ui_quicktimeevent_strugglemashp
 
 -- The in-world prompts ("QTE - UI Enable In-World", MultiQTE.lua and StruggleQTE.lua's ui_quicktimeEventInWorld agents
 -- in the 3D scene): the renderer draws them in the game's look, and the screen draws them in the look of the pad or
--- key that the player bound, in the renderer's place.
-local function WorldAgent(name)
-  Agent(name)
+-- key that the player bound, in the renderer's place. The arrows stay the renderer's. They are bound for a mod that draws
+-- the prompts itself.
+local function WorldAgent(name, joint)
+  PrismUI.Bind(kScreen, name, "", "agent", name, joint)
   PrismUI.Set(kScreen, name, "world", true)
 end
 for i = 1, #kDirections do
   WorldAgent("ui_quicktimeEventInWorld_prompt" .. kDirections[i])
+  WorldAgent("ui_quicktimeEventInWorld_arrow" .. kDirections[i], kArrowBone)
 end
 WorldAgent("ui_quicktimeEventInWorld_promptTriggerLeft")
 WorldAgent("ui_quicktimeEventInWorld_promptTriggerRight")
 for i = 1, 5 do
   WorldAgent("ui_quicktimeEventInWorld_multiPrompt" .. i)
+  WorldAgent("ui_quicktimeEventInWorld_multiArrow" .. i)
 end
 WorldAgent("ui_quicktimeEventInworld_struggleMash")
 WorldAgent("ui_quicktimeEventInworld_struggleMashFinish")

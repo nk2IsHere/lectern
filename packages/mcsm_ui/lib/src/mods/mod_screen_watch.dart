@@ -29,26 +29,19 @@ final class ModScreenWatch {
     return now - (_since ??= now) > patience;
   }
 
-  /// Whether something below [root] is painted inside of its box.
+  /// Whether something below [root] is painted. A place outside of the view
+  /// counts, as the game itself has prompts there while its camera looks
+  /// elsewhere.
   // alloc-cold: once for each change of a screen that has to draw
   static bool _paints(Element root) {
-    final box = root.renderObject;
-    if (box is! RenderBox || !box.hasSize) return false;
-    final view = Offset.zero & box.size;
     var found = false;
     void visit(Element e) {
       if (found) return;
       if (_paintsItself(e)) {
         final r = e.renderObject;
         if (r is RenderBox && r.hasSize && !r.size.isEmpty) {
-          final at = MatrixUtils.transformRect(
-            r.getTransformTo(box),
-            Offset.zero & r.size,
-          );
-          if (at.overlaps(view)) {
-            found = true;
-            return;
-          }
+          found = true;
+          return;
         }
       }
       e.visitChildren(visit);

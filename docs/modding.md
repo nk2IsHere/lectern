@@ -296,7 +296,7 @@ game would show ours. `x` and `y` are a place in the view, from 0 to 1 from the 
 | `dialog` | The list `choices`: `number`, `text`, `selected`, `fade` from 0 to 1 and with a controller its `button`, `a`, `b`, `x` or `y`. `timer`: the share of the time that is `left`, from 1 to 0, only while a timer runs | `choose` with the item of a choice, such as `choices#2` |
 | `notification` | `note`: the `text`, the `fade` and the `kind`, which is `choice`, `tutorial`, `branch`, `codex`, `relationship`, `move` or empty. A `move` has no text | |
 | `hud` | `health`: the `hearts` that are left, in halves, and the `most` that there can be | |
-| `prompt` | The list `prompts`: the `kind`, which is `press`, `hold`, `mash` or `direction`, its `x`, `y` and `fade`, and the `input` to use, by the names of `Player.Press`. An arrow has a `direction` instead, `up`, `down`, `left` or `right`, and `done` once the player took it. `timed` is true for a prompt that shows the share of its time that is `left`, from 1 to 0 in eight steps. A `mash` has the share that is `filled` | |
+| `prompt` | The list `prompts`: the `kind`, which is `press`, `hold`, `mash` or `direction`, its `x`, `y` and `fade`, and the `input` to use, by the names of `Player.Press`. An arrow has a `direction` instead, `up`, `down`, `left` or `right`, and `done` once the player took it. `ready` is false for a prompt whose moment is still to come, which some of Season One have. It has the share of the wait that is `left`, from 1 to 0 in eight steps, and a press before 0.3 seconds from its end fails. A `mash` has the share that is `filled` | |
 | `reticle` | `cursor`: its `x` and `y`, `over` something to use and the one of a `fight`. `thing`: the `text` and the `fade` of what is under it. The list `verbs`: `number`, `text`, `selected`, `x`, `y`, `fade` and with a controller the `input` | |
 | `popup` | `popup`: the `title`, which can be empty, the `text` and the `fade`. The list `buttons` from the top: `number`, `label` and `selected` | `press` with the item of a button, such as `buttons#1` |
 | `death` | `death`: the `title`, only in Season One, the `text` below it, their `fade` and the opacity of the `black` over everything | |
@@ -312,8 +312,7 @@ game would show ours. `x` and `y` are a place in the view, from 0 to 1 from the 
   0.3 seconds fails too. Draw something for each `kind` of prompt. The others may stay empty, to hide the hearts for
   example.
 - Draw the verbs of the `reticle` and the buttons of `crafting` at their places. The player clicks there.
-- The slots of the crafting table, what lies on them and the result are part of the 3D scene and stay. So do the large
-  arrows that some prompts of Season Two put into it.
+- The slots of the crafting table, what lies on them and the result are part of the 3D scene and stay.
 - When two mods replace the same screen, the higher one in the order draws. The page of the other one says that.
 
 [mods/examples/large_prompts](../mods/examples/large_prompts) puts larger subtitles and prompts in the place of ours.
@@ -342,7 +341,7 @@ widget root = Align(
 );
 ```
 
-`screens/prompts.rfwtxt`, with the button that the player has set and a bar for the time that is left:
+`screens/prompts.rfwtxt`, with the button that the player has set and a bar while the player has to wait:
 
 ```
 import core;
@@ -386,9 +385,13 @@ widget prompt = Panel(
   child: Column(mainAxisSize: "min", children: [
     what(p: args.p),
     SizedBox(height: 14.0),
-    switch args.p.timed {
-      true: bar(share: args.p.left, color: 0xFFFFCC00),
-      default: SizedBoxShrink(),
+    switch args.p.ready {
+      true: SizedBoxShrink(),
+      default: Text(text: "Wait"),
+    },
+    switch args.p.ready {
+      true: SizedBoxShrink(),
+      default: bar(share: args.p.left, color: 0xFFFFCC00),
     },
   ]),
 );

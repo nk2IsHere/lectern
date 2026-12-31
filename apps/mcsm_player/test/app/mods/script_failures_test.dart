@@ -226,6 +226,17 @@ void main() {
     expect(problem(), contains('drew nothing'));
   });
 
+  testWidgets('a prompt outside of the view', (tester) async {
+    // The camera of a real struggle looks elsewhere for a while.
+    await open(tester, 'Player.Replace("prompt", "own")', _prompts);
+    show('ui_quicktimeEvent_promptLeft', {'x': 0.4, 'y': 1.4});
+    for (var i = 0; i < 60; i++) {
+      await frame(tester);
+    }
+    expect(ours(tester), isFalse);
+    expect(problem(), isEmpty);
+  });
+
   testWidgets('a script that stops', (tester) async {
     await open(tester, '''
 Player.Replace("prompt", "own")

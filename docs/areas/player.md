@@ -1159,7 +1159,9 @@ player scripts, and a session that replays an input gives them no events.
   - A name can have several models, such as the prompts with those of a struggle. Its facts are those of all that are
     open. Of the model `menu` the popup alone is replaced (`UiReplaceable.parts`). The prompts that the renderer draws in
     the 3D scene go too while a mod draws the prompts (`UiAssets.worldDrawn`).
-  - The time of a prompt is the cell of its ring's picture, 8 steps in both seasons. The game gives no finer value.
+  - A timed prompt has its moment at the end of its time. The letter comes bit by bit until the key turns white, and a
+    press more than 0.3 seconds before that fails. The share of the wait is the cell of that picture, 8 steps in both
+    seasons. The game gives no finer value.
   - A choice that is picked on a mod's screen is a click of the game's cursor on the hidden button, five frames long.
     A recording holds the click and replays without the mod. The pointer stays off the hidden buttons otherwise.
   - A replacement that fails is dropped for the session and ours draws again from the next frame. That is one with an
