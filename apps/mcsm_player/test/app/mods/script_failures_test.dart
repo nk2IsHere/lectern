@@ -201,8 +201,9 @@ void main() {
     final before = FlutterError.onError;
     FlutterError.onError = (_) {};
     await tester.pump(const Duration(milliseconds: 16));
-    // The mistake showed as the struggle was laid out. The next frame has ours.
-    await frame(tester);
+    // The mistake showed as the struggle was laid out. The next frame has ours,
+    // also when the game has no new one by then.
+    await tester.pump(const Duration(milliseconds: 16));
     FlutterError.onError = before;
     expect(ours(tester), isTrue);
     expect(UiAssets.worldDrawn.value, isEmpty);
@@ -340,7 +341,7 @@ Player.On("cut", function() while true do end end)
       expect(text('Now q'), findsOneWidget);
       show('ui_quicktimeEventInworld_struggleMash');
       await frame(tester);
-      await frame(tester);
+      await tester.pump(const Duration(milliseconds: 16));
       expect(ours(tester), isTrue);
       expect(problem(), startsWith('ask: '));
       expect(log.last, contains('Bad state: no'));

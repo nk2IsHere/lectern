@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
 import 'package:mcsm_paths/mcsm_paths.dart' show PlayerMods;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -45,11 +46,22 @@ final class _Feed {
 /// model of its own on the UI isolate, apart from the game's.
 final class ScriptScreens extends ChangeNotifier {
   ScriptScreens(this._call, this._failed) {
-    DrawnStandIns.onFailed = (mod, screen, reason) => SessionModErrors.drawn(
-      mod,
-      '${screen.substring(mod.length + 1)}: $reason',
-    );
+    DrawnStandIns.onFailed = (mod, screen, reason) {
+      SessionModErrors.drawn(
+        mod,
+        '${screen.substring(mod.length + 1)}: $reason',
+      );
+      _giveBack();
+    };
   }
+
+  /// Puts the next screen, ours at last, in the place of one that failed while it
+  /// was built, laid out or painted. It is there in the next frame, whatever the
+  /// order of that frame's tickers.
+  void _giveBack() => SchedulerBinding.instance.addPostFrameCallback((_) {
+    final s = _ofSession, runs = _runsNow;
+    if (s != null && runs != null) feed(s, runs);
+  });
 
   /// Calls a function of a script with the item, the action and the value of
   /// an event.
@@ -108,6 +120,7 @@ final class ScriptScreens extends ChangeNotifier {
   void closeAll() {
     open.toList().forEach(close);
     _feeds.values.toList().forEach(_endFeed);
+    _ofSession = null;
     settle();
   }
 
@@ -255,6 +268,7 @@ final class ScriptScreens extends ChangeNotifier {
   /// The mods of the session [_ofSession], the highest first.
   var _order = const <String>[];
   ScriptSession? _ofSession;
+  List<ScriptRun>? _runsNow;
 
   // alloc-cold: once for each session
   void _takeSession(ScriptSession s) {
@@ -299,6 +313,7 @@ final class ScriptScreens extends ChangeNotifier {
     _takePrograms();
     if (_names.isEmpty) return;
     _takeSession(s);
+    _runsNow = runs;
     for (final what in _names) {
       final name = _standIn(what, s, runs);
       var f = _feeds[what];
@@ -312,6 +327,7 @@ final class ScriptScreens extends ChangeNotifier {
           final answered = of?.answered ?? false;
           if (s.screens.screens[name] case final screen?) {
             screen.answered = answered;
+            s.screens.onStopped = _giveBack;
           } else if (answered) {
             DrawnStandIns.answered.add(name!);
           }

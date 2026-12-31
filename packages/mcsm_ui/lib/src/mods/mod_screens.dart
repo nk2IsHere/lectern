@@ -72,6 +72,10 @@ final class ModScreens {
   /// reason when a screen stops.
   void Function(String mod, String screen, String reason)? onProblem;
 
+  /// Called as well when a screen stops, by the one who shows another in its
+  /// place.
+  void Function()? onStopped;
+
   final _pictures = <String, ui.Image?>{};
   final _loading = <String, Future<ui.Image?>>{};
 
@@ -145,6 +149,7 @@ final class ModScreens {
     problems[s.name] = reason;
     final dot = s.name.indexOf('.');
     onProblem?.call(s.files.id, s.name.substring(dot + 1), reason);
+    onStopped?.call();
   }
 
   static final _leaves = RegExp(r'\.\.|\\|:|^/');

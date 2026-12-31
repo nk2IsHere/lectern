@@ -66,8 +66,25 @@ class _ModError extends StatelessWidget {
     final scope = context.getInheritedWidgetOfExactType<ModScope>();
     if (scope == null) return before(details);
     scope.stop(details.exceptionAsString());
-    return const SizedBox.shrink();
+    return const _Nothing();
   }
+}
+
+/// A widget without a render object. Some mistakes throw for each render object
+/// that comes to their place, such as a `Positioned` outside of a `Stack`. A
+/// render object here would throw again and Flutter would never end.
+class _Nothing extends Widget {
+  const _Nothing();
+
+  @override
+  Element createElement() => _NothingElement(this);
+}
+
+class _NothingElement extends Element {
+  _NothingElement(super.widget);
+
+  @override
+  bool get debugDoingBuild => false;
 }
 
 /// A focusable control of a mod's screen over [UiControl]. [look] gets
