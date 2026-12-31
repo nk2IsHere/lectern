@@ -80,15 +80,19 @@ final class Agent {
   /// The agent that holds this one, or null.
   Agent? get parent => _link._known(_link._agents.ints[_row + agentParent]);
 
-  bool _isWatched = false;
+  bool _isWatched = false, _isWatchedAtEnd = false;
 
-  /// Lets Lectern fill the facts before each call of the mod.
-  void watch() {
-    if (_isWatched) return;
+  /// Lets Lectern fill the facts before each call of the mod. Before
+  /// [Game.shown] it does so for one that is watched [atEnd] alone, as the
+  /// others are read there seldom.
+  void watch({bool atEnd = false}) {
+    if (_isWatched && (_isWatchedAtEnd || !atEnd)) return;
     _isWatched = true;
+    _isWatchedAtEnd |= atEnd;
     _link._give
       ..begin()
-      ..integer(id);
+      ..integer(id)
+      ..flag(atEnd);
     _link._request(GameRequest.watch);
   }
 

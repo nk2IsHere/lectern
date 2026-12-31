@@ -310,7 +310,8 @@ final class FightHud {
   Agent? _icon;
 
   // alloc-cold: once per scene
-  void _findIcon(Game game, String name) => _icon = game.agent(name)?..watch();
+  void _findIcon(Game game, String name) =>
+      _icon = game.agent(name)?..watch(atEnd: true);
 
   /// Notes the things that the player can take.
   void _slots(Fight f) {

@@ -22,7 +22,8 @@ base class Line {
   /// The share of the line at which it was nearest to the last body.
   double share = 0;
 
-  void set(
+  /// Not `set`, as in `Turn.put`.
+  void put(
     double fromX,
     double fromY,
     double fromZ,

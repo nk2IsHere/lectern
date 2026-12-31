@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:lectern_mod/camera.dart';
 import 'package:lectern_mod/game.dart'
     show Agent, BodyPart, Chore, Game, Property, SceneCut, Watched;
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_math/clamp.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -576,21 +577,21 @@ final class Fight implements Solid {
     if (beside.isEmpty && friends.all.isEmpty) return;
     _seen.clear();
     for (var i = 0; i < beside.length; i++) {
-      // alloc: the list keeps its room
       if (beside[i].agent case final a?) _seen.add(a);
     }
     for (var i = 0; i < friends.all.length; i++) {
       final f = friends.all[i];
       if (f.agent case final a?) {
-        _seen
-          ..add(a)
-          ..addAll(f.weapons);
+        _seen.add(a);
+        for (var n = 0; n < f.weapons.length; n++) {
+          _seen.add(f.weapons[n]);
+        }
       }
     }
     if (_seen.isNotEmpty) game.readShown(_seen);
   }
 
-  final _seen = <Agent>[];
+  final _seen = KeptList<Agent>();
 
   /// The bytes of the cut and the state of the ways from a snapshot.
   Uint8List? _cutBytes;
@@ -788,7 +789,9 @@ final class Fight implements Solid {
       top = sprinting ? k.sprint : (away ? k.back : k.walk);
       if (sprinting && feet.inAir) top *= values.jump.sprint;
       top *= hands.steps;
-      final snow = (_speed?.or(_factor) ?? _factor) / _factor;
+      // No `?.or`, which would box the number.
+      final speed = _speed;
+      final snow = (speed == null ? _factor : speed.or(_factor)) / _factor;
       final hurt = clampDouble((sinceHurt - 0.1) / 0.5, 0, 1);
       top *= snow * (values.hurt.steps + (1 - values.hurt.steps) * hurt);
     }

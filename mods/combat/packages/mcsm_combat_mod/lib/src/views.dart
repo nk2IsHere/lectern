@@ -169,7 +169,7 @@ final class Shoulder {
     final x = f.x - sn * v.distance - cs * a;
     final z = f.z - cs * v.distance + sn * a;
     // The player or another enemy stands before the one that is meant.
-    _line.set(x, f.y + v.height, z, goal.x, goal.y + 1.2, goal.z);
+    _line.put(x, f.y + v.height, z, goal.x, goal.y + 1.2, goal.z);
     var bad = 0.0;
     if (_line.touches(f.x, f.y, f.z, _body, 1.8)) bad += 0.5;
     for (var i = 0; i < f.foes.length; i++) {

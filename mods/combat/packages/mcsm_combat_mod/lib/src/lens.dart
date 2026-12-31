@@ -76,7 +76,7 @@ final class NearPlane {
     final goal = clampDouble(depth - _body - _room, _least, usual);
     _now.within(goal, goal < now ? 0.1 : 0.4, dt, 12, 3);
     // It never cuts into the body itself.
-    if (now > depth - _body) _now.set(math.max(_least, depth - _body));
+    if (now > depth - _body) _now.put(math.max(_least, depth - _body));
     if ((now - _set).abs() < 0.005) return;
     _set = now;
     camera.setNumber(_plane, now);

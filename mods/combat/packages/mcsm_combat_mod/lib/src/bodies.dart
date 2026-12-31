@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:lectern_mod/game.dart' show Agent, Bone, Game;
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'fight.dart';
@@ -177,8 +178,8 @@ final class Bodies {
   BodiesValues get values => fight.values.bodies;
 
   /// The enemies near the player or a friend in this frame.
-  final _near = <Foe>[];
-  final _moved = <Solid>[];
+  final _near = KeptList<Foe>();
+  final _moved = KeptList<Solid>();
 
   /// The number of the frame, by which a body knows its last pose.
   int _frame = 0;
@@ -312,12 +313,15 @@ final class Bodies {
   }
 
   /// The bones of all who are near, for one request.
-  final _all = <Bone>[];
+  final _all = KeptList<Bone>();
 
-  final _agents = <Agent>[];
+  final _agents = KeptList<Agent>();
 
   void _takes(BodyShape shape, Agent a) {
-    _all.addAll(shape.bonesOf(a));
+    final bones = shape.bonesOf(a);
+    for (var i = 0; i < bones.length; i++) {
+      _all.add(bones[i]);
+    }
     _agents.add(a);
   }
 
@@ -338,7 +342,6 @@ final class Bodies {
       final o = foes[i];
       if (!o.agent.exists || o.agent.isHidden || !_isNear(o)) continue;
       _takes(o.shape, o.agent);
-      // alloc: the list keeps its room
       _near.add(o);
     }
     // An agent on another one gets a place that is rounded.

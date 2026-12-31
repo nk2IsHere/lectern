@@ -70,7 +70,7 @@ base class CombatPart extends Game implements FightTells {
     _options = options;
     final lost = values.names.lost;
     player
-      ..watch()
+      ..watch(atEnd: true)
       ..read();
     view
       ..watch()

@@ -35,7 +35,7 @@ final class OutlineSight {
   }
 
   bool _sees(Fight f, SpaceGrid grid, double x, double y, double z) {
-    final c = f.follow, l = _line..set(c.x, c.y, c.z, x, y, z);
+    final c = f.follow, l = _line..put(c.x, c.y, c.z, x, y, z);
     if (l.touches(f.x, f.feet.shown, f.z, _wide, _high)) return false;
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i], k = o.values;

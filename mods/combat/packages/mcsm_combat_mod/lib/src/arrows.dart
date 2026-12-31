@@ -165,7 +165,7 @@ final class Arrows {
     final speed = rootOf(a.vx * a.vx + a.vy * a.vy + a.vz * a.vz);
     final back = speed < 1e-3 ? 0.0 : _long / speed;
     final wide = fight.values.arrows.wide;
-    _line.set(
+    _line.put(
       a.x - a.vx * back,
       a.y - a.vy * back,
       a.z - a.vz * back,

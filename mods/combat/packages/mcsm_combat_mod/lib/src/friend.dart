@@ -402,7 +402,7 @@ final class Friend extends Target implements Solid {
   bool _isFree(Foe o) {
     final y = feet.y + _hand;
     if (fight.ground.flight(x, y, z, o.x, o.y + 1.1, o.z) < 0.97) return false;
-    _line.set(x, y, z, o.x, o.y + 1.1, o.z);
+    _line.put(x, y, z, o.x, o.y + 1.1, o.z);
     if (_line.touches(fight.x, fight.y, fight.z, 0.6, 2)) return false;
     for (var i = 0; i < friends.all.length; i++) {
       final f = friends.all[i];

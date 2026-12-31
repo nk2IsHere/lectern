@@ -27,6 +27,9 @@ final class HostRows {
 
   /// The numbers of the agents whose facts each call fills.
   final watched = <int>[];
+
+  /// Those of them whose facts are filled for the end of a frame too.
+  final atEnd = <int>[];
   final values = <WatchedValue>[];
 
   /// The rows of [values] whose agent the game still has.
@@ -202,6 +205,13 @@ final class HostRows {
     }
   }
 
+  /// Fills the rows for the end of a frame.
+  void readAtEnd() {
+    for (var i = 0; i < atEnd.length; i++) {
+      readAgent(atEnd[i]);
+    }
+  }
+
   void readAgent(int id) {
     final a = agents[id], at = id * agentWords, block = memory.agents;
     // The first use of the holder can move the block.
@@ -342,6 +352,7 @@ final class HostRows {
     w
       ..list(agents, w.ref)
       ..list(watched, w.uint)
+      ..list(atEnd, w.uint)
       ..list(values, (v) {
         w
           ..uint(idOf(v.agent))
@@ -380,7 +391,9 @@ final class HostRows {
       agents.add(a);
     }
     memory.agents.reserve(agents.length * agentWords * 8);
-    r.listInto(watched, r.uint);
+    r
+      ..listInto(watched, r.uint)
+      ..listInto(atEnd, r.uint);
     r.listInto(values, () {
       final a = agents[r.uint()], name = r.str();
       return (agent: a, name: name, key: symbolOfLua(name));

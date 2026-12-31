@@ -91,7 +91,8 @@ abstract class Game extends ModPart {
   void frame() {}
 
   /// Runs at the end of the frame, after the scripts and the scenes. A mod
-  /// fills its screen here. It is not a part of recordings and changes nothing
+  /// fills its screen here. The facts are new for the agents that it watches
+  /// `atEnd`, the others have those of [frame]. It is not a part of recordings and changes nothing
   /// of the game.
   void shown() {}
 

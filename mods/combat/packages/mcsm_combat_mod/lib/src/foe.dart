@@ -147,6 +147,9 @@ final class Foe implements Solid {
   /// after its first 64 words, thus the ones of each frame stand up here.
   double _wx = 0, _wz = 0;
 
+  /// The way of its look.
+  double _yaw = 0;
+
   /// The push of the last hit.
   final push = Push();
 
@@ -314,7 +317,9 @@ final class Foe implements Solid {
       return;
     }
     if (alive) _readsLast();
-    health = _hearts?.or(0) ?? 0;
+    // No `?.or`, which would box the number.
+    final hearts = _hearts;
+    health = hearts == null ? 0 : hearts.or(0);
     final lives = (_on?.flag ?? false) && health > 0 && !agent.isHidden;
     if (alive && !lives) {
       died = health <= 0;
@@ -331,9 +336,6 @@ final class Foe implements Solid {
       _arm.read(game, a.time);
     }
   }
-
-  /// The way of its look.
-  double _yaw = 0;
 
   /// The speed of a turn in radians per second, a quarter of a circle in a
   /// quarter of a second.

@@ -54,7 +54,7 @@ final class Arm {
   void measure(Agent agent) {
     if (agent.bone(joints.first) case final b?) {
       final q = agent.skeleton[b.index];
-      _rest.set(q.qx, q.qy, q.qz, q.qw);
+      _rest.put(q.qx, q.qy, q.qz, q.qw);
     }
     _measured();
   }
@@ -73,7 +73,11 @@ final class Arm {
   }
 
   /// The weight of the pose over the clips.
-  set weight(double w) => _pose?.weight = w;
+  set weight(double w) {
+    // No `?.`, which would box the number.
+    final p = _pose;
+    if (p != null) p.weight = w;
+  }
 
   /// Lets the upper arm go along [ux], [uy], [uz] and the lower one along
   /// [fx], [fy], [fz]. The lengths of both do not count.
@@ -155,7 +159,7 @@ final class ShieldArm {
   void hold(double raised, Turn chest, {double jolt = 0}) {
     _fold(raised - 0.2 * jolt * raised);
     _now.setMix(_low, _up, raised);
-    _back.set(-grip.x, -grip.y, -grip.z, grip.w);
+    _back.put(-grip.x, -grip.y, -grip.z, grip.w);
     arm
       ..hand.setProduct(_now, _back)
       ..lay(chest);
@@ -171,7 +175,7 @@ final class SwordArm {
   final _local = Float64List(7);
 
   /// The flat side of the blade faces the enemy.
-  final _flat = Turn()..set(0, 0, math.sqrt1_2, math.sqrt1_2);
+  final _flat = Turn()..put(0, 0, math.sqrt1_2, math.sqrt1_2);
 
   /// Holds a block before the body. [puts], 0 to 1, moves the arm out to put it
   /// ahead or [under] the feet.
@@ -201,7 +205,7 @@ final class SwordArm {
     final u = values.upper, f = values.lower, b = values.blade;
     final l = _local;
     weapon.localInto(l);
-    _grip.set(-l[3], -l[4], -l[5], l[6]);
+    _grip.put(-l[3], -l[4], -l[5], l[6]);
     ShieldArm._facing(_blade, b);
     _blade.setProduct(_blade, _flat);
     arm

@@ -10,20 +10,22 @@ final class Turn {
   /// The vector that [rotate] gave last.
   double vx = 0, vy = 0, vz = 0;
 
-  void set(double qx, double qy, double qz, double qw) {
+  /// A name of its own keeps the numbers out of boxes: the compiler makes them for
+  /// each `set`, as one of the engine's is called without its type.
+  void put(double qx, double qy, double qz, double qw) {
     x = qx;
     y = qy;
     z = qz;
     w = qw;
   }
 
-  void setFrom(Turn o) => set(o.x, o.y, o.z, o.w);
+  void setFrom(Turn o) => put(o.x, o.y, o.z, o.w);
 
   void setYaw(double angle) =>
-      set(0, libm.sin(angle / 2), 0, libm.cos(angle / 2));
+      put(0, libm.sin(angle / 2), 0, libm.cos(angle / 2));
 
   /// Sets this to [a] after [b]. Each of them can be this one.
-  void setProduct(Turn a, Turn b) => set(
+  void setProduct(Turn a, Turn b) => put(
     a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
     a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
     a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
@@ -31,7 +33,7 @@ final class Turn {
   );
 
   /// Sets this to [b] as seen from [a], the inverse of [a] after [b].
-  void setWithin(Turn a, Turn b) => set(
+  void setWithin(Turn a, Turn b) => put(
     a.w * b.x - a.x * b.w - a.y * b.z + a.z * b.y,
     a.w * b.y + a.x * b.z - a.y * b.w - a.z * b.x,
     a.w * b.z - a.x * b.y + a.y * b.x - a.z * b.w,
@@ -64,7 +66,7 @@ final class Turn {
     final yaw = libm.atan2(zx, zz) / 2, pitch = libm.atan2(-zy, flat) / 2;
     final sy = libm.sin(yaw), cy = libm.cos(yaw);
     final sp = libm.sin(pitch), cp = libm.cos(pitch);
-    set(sp * cy, cp * sy, -sp * sy, cp * cy);
+    put(sp * cy, cp * sy, -sp * sy, cp * cy);
   }
 
   /// Sets this to the turn in the first nine numbers of [m], a matrix of 16 by
@@ -99,8 +101,8 @@ final class Turn {
 
   void _norm(double qx, double qy, double qz, double qw) {
     final l = rootOf(qx * qx + qy * qy + qz * qz + qw * qw);
-    if (l < 1e-9) return set(0, 0, 0, 1);
-    set(qx / l, qy / l, qz / l, qw / l);
+    if (l < 1e-9) return put(0, 0, 0, 1);
+    put(qx / l, qy / l, qz / l, qw / l);
   }
 
   /// Turns the vector [ax], [ay], [az] into [vx], [vy] and [vz].

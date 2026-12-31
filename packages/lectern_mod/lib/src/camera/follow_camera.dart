@@ -14,7 +14,7 @@ final class Eased {
 
   /// Goes on by [dt] seconds. It is most of the way to [goal] after [seconds].
   void to(double goal, double seconds, double dt) {
-    if (seconds <= 0) return set(goal);
+    if (seconds <= 0) return put(goal);
     // A spring at the edge of swinging, with a close fraction for the
     // exponential, so that each frame rate takes the same way.
     final k = 2 / seconds, x = k * dt;
@@ -32,7 +32,7 @@ final class Eased {
     value = clampDouble(value, was - down * dt, was + up * dt);
   }
 
-  void set(double goal) {
+  void put(double goal) {
     value = goal;
     speed = 0;
   }
@@ -253,12 +253,12 @@ final class FollowCamera {
     required double aside,
     CameraRoom room = const OpenRoom(),
   }) {
-    _x.set(px);
-    _y.set(py);
-    _z.set(pz);
-    _distance.set(distance);
-    _height.set(height);
-    _aside.set(aside.abs());
+    _x.put(px);
+    _y.put(py);
+    _z.put(pz);
+    _distance.put(distance);
+    _height.put(height);
+    _aside.put(aside.abs());
     _own = _signOf(aside);
     _place(px, py, pz, room, -1);
   }
@@ -587,8 +587,8 @@ final class FollowCamera {
     _choose(dt, px, py, pz, room, keeps: keeps);
     final side = _sideAt(_way), up = _upOf(_way);
     if (cuts) {
-      _side.set(side);
-      _up.set(up);
+      _side.put(side);
+      _up.put(up);
     } else {
       _side.within(side, _pace, dt, v.nearer, v.nearer);
       _up.within(up, _pace, dt, v.farther, v.nearer);
@@ -604,12 +604,12 @@ final class FollowCamera {
     final dx = _tx - px, dy = _ty - qy, dz = _tz - pz;
     final far = math.max(_root(dx * dx + dy * dy + dz * dz), 1e-6);
     if (cuts) {
-      _back.set(far * _room(px, pz, px, qy, pz, room, 1));
+      _back.put(far * _room(px, pz, px, qy, pz, room, 1));
       _calm = 0;
     } else {
       var goal = far * _room(px, pz, px, qy, pz, room, 3);
       // Its own way can be shorter, as for a look up from the ground.
-      if (_back.value > far) _back.set(far);
+      if (_back.value > far) _back.put(far);
       // On its way around something only the room at the end of that way counts.
       final goes =
           _since < _passes &&
@@ -665,7 +665,7 @@ final class FollowCamera {
       break;
     }
     dt < 0
-        ? _slip.set(goal)
+        ? _slip.put(goal)
         : _slip.within(goal, goal > _slip.value ? 0.05 : 1, dt, 0.8, 30);
     if (_slip.value < 1e-3) return;
     final k = math.min(_slip.value, math.max(0.0, most)) / d;
@@ -689,7 +689,7 @@ final class FollowCamera {
     final by = need > soft ? need : part * part / 4 / soft;
     final to = by > 0.01 ? by * room.free(px, y, pz, px, y + by, pz) : 0.0;
     dt < 0
-        ? _over.set(to)
+        ? _over.put(to)
         : _over.within(to, _yields, dt, values.farther, values.nearer);
     y += _over.value;
     lift += _over.value;

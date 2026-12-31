@@ -245,7 +245,7 @@ final class GameProgramState extends GameExtensionState {
   @override
   void afterTick(GameSession s) {
     if (_isOver) return;
-    rows.readAll();
+    rows.readAtEnd();
     _call(shownCall);
   }
 

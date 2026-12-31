@@ -86,8 +86,22 @@ final class WireWriter {
 
   void flag(bool value) => integer(value ? 1 : 0);
 
-  // alloc-cold: a request or a call with a text
-  void text(String value) => bytes(utf8.encode(value));
+  /// Writes [value] in UTF-8. One of ASCII makes no garbage.
+  void text(String value) {
+    final length = value.length;
+    _room(((length + 7) >> 3) + 1);
+    final to = block.bytes, from = (at + 1) << 3;
+    for (var i = 0; i < length; i++) {
+      final unit = value.codeUnitAt(i);
+      if (unit > 0x7f) return _encoded(value);
+      to[from + i] = unit;
+    }
+    block.ints[at] = length;
+    at += 1 + ((length + 7) >> 3);
+  }
+
+  // alloc-cold: a text beyond ASCII
+  void _encoded(String value) => bytes(utf8.encode(value));
 
   void bytes(List<int> value) {
     final words = (value.length + 7) >> 3;
@@ -128,12 +142,33 @@ final class WireReader {
   double number() => block.floats[at++];
   bool flag() => integer() != 0;
 
-  // alloc-cold: an answer or a call with a text
+  /// Some texts that came before, by their bytes. The same names come again and
+  /// again and make no garbage then.
+  final _texts = List<String?>.filled(256, null); // alloc: once per part
+
   String text() {
-    final length = integer(), from = at << 3;
+    final length = integer(), from = at << 3, all = block.bytes;
     at += (length + 7) >> 3;
-    return utf8.decode(Uint8List.sublistView(block.bytes, from, from + length));
+    var hash = length;
+    for (var i = 0; i < length; i++) {
+      hash = (hash * 31 + all[from + i]) & 0xffffff;
+    }
+    final slot = (hash ^ hash >> 8) & 0xff, had = _texts[slot];
+    if (had != null && _isText(had, all, from, length)) return had;
+    return _texts[slot] = _decoded(from, length);
   }
+
+  static bool _isText(String text, Uint8List all, int from, int length) {
+    if (text.length != length) return false;
+    for (var i = 0; i < length; i++) {
+      if (text.codeUnitAt(i) != all[from + i]) return false;
+    }
+    return true;
+  }
+
+  // alloc-cold: a new text
+  String _decoded(int from, int length) =>
+      utf8.decode(Uint8List.sublistView(block.bytes, from, from + length));
 
   // alloc-cold: as above
   /// A copy of the bytes.

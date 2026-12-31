@@ -468,7 +468,7 @@ final class Legs {
         final wy = (_feet[o + 1] + _hang[i] - y) / size - _high + _foot;
         // From the root joint.
         _c
-          ..set(-root.x, -root.y, -root.z, root.w)
+          ..put(-root.x, -root.y, -root.z, root.w)
           ..rotate(wx * cs - wz * sn, wy, wx * sn + wz * cs);
         _own
           ..[o] = _c.vx
@@ -486,7 +486,7 @@ final class Legs {
     _root.rotate(_own[o], _own[o + 1], _own[o + 2]);
     if (_root.vy >= least) return;
     _c
-      ..set(-_root.x, -_root.y, -_root.z, _root.w)
+      ..put(-_root.x, -_root.y, -_root.z, _root.w)
       ..rotate(_root.vx, least, _root.vz);
     _own
       ..[o] = _c.vx
@@ -495,7 +495,7 @@ final class Legs {
   }
 
   void _bends(double yaw, double pitch) {
-    _b.set(libm.sin(pitch / 2), 0, 0, libm.cos(pitch / 2));
+    _b.put(libm.sin(pitch / 2), 0, 0, libm.cos(pitch / 2));
     _a
       ..setYaw(yaw)
       ..setProduct(_a, _b);
@@ -536,7 +536,7 @@ final class Legs {
     final sy = libm.sin(yaw), cy = libm.cos(yaw);
     final sp = libm.sin(pitch), cp = libm.cos(pitch);
     to
-      ..set(sp * cy, cp * sy, -sp * sy, cp * cy)
+      ..put(sp * cy, cp * sy, -sp * sy, cp * cy)
       ..setProduct(to, roll);
   }
 

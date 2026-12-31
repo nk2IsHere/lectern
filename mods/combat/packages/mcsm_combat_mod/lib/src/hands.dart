@@ -293,7 +293,7 @@ final class Hands {
     final x = c.x + dx * from, y = c.y + dy * from, z = c.z + dz * from;
     final tx = c.x + dx * far, ty = c.y + dy * far, tz = c.z + dz * far;
     var share = f.ground.flight(x, y, z, tx, ty, tz);
-    _line.set(x, y, z, tx, ty, tz);
+    _line.put(x, y, z, tx, ty, tz);
     for (var i = 0; i < f.foes.length; i++) {
       final o = f.foes[i], k = o.values;
       if (!o.alive || !_line.touches(o.x, o.y, o.z, k.body, k.height)) continue;
@@ -380,8 +380,8 @@ final class Hands {
   void _turnBow() {
     final f = fight, k = _b.rest, flat = libm.cos(f.follow.tilt);
     (_bows.first..read()).worldInto(_at);
-    _hand.set(_at[3], _at[4], _at[5], _at[6]);
-    _turn.set(-_grip.x, -_grip.y, -_grip.z, _grip.w);
+    _hand.put(_at[3], _at[4], _at[5], _at[6]);
+    _turn.put(-_grip.x, -_grip.y, -_grip.z, _grip.w);
     // The rounding of each frame would else add up.
     _hand
       ..setProduct(_hand, _turn)
@@ -415,7 +415,7 @@ final class Hands {
 
   final _turn = Turn();
   late final _tilt = Turn()
-    ..set(0, 0, libm.sin(_b.tilt / 2), libm.cos(_b.tilt / 2));
+    ..put(0, 0, libm.sin(_b.tilt / 2), libm.cos(_b.tilt / 2));
 
   /// How far the shield is back from a blow, or ahead in a parry.
   double get _jolt {
@@ -491,7 +491,7 @@ final class Hands {
     _shows = r.boolean();
     blocks = r.int_();
     final a = r.doubles(), b = r.doubles(), g = r.doubles();
-    _grip.set(g[0], g[1], g[2], g[3]);
+    _grip.put(g[0], g[1], g[2], g[3]);
     raised = a[0];
     _down = a[1];
     sinceBlock = a[2];

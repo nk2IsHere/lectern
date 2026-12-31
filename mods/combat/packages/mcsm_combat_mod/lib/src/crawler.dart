@@ -370,22 +370,22 @@ final class CrawlingBody extends FoeBody {
     // Over its nose backwards, and up again over its side.
     final e = _over * _over * (3 - 2 * _over);
     _root
-      ..set(libm.sin(_pitch / 2), 0, 0, libm.cos(_pitch / 2))
+      ..put(libm.sin(_pitch / 2), 0, 0, libm.cos(_pitch / 2))
       ..setProduct(
         _root,
-        _by..set(0, 0, libm.sin(_roll / 2), libm.cos(_roll / 2)),
+        _by..put(0, 0, libm.sin(_roll / 2), libm.cos(_roll / 2)),
       );
     _hop = 0;
     if (_over > 0) {
       final half = math.pi * e / 2;
       if (_rights) {
         // From the back over one side, after which it looks the other way.
-        _by.set(1, 0, 0, 0);
+        _by.put(1, 0, 0, 0);
         _root.setProduct(_root, _by);
-        _by.set(0, 0, libm.cos(half), libm.sin(half));
+        _by.put(0, 0, libm.cos(half), libm.sin(half));
         _hop = 0.2 * libm.sin(math.pi * e);
       } else {
-        _by.set(-libm.sin(half), 0, 0, libm.cos(half));
+        _by.put(-libm.sin(half), 0, 0, libm.cos(half));
         _hop = 0.4 * libm.sin(math.pi * e);
       }
       _root.setProduct(_root, _by);
