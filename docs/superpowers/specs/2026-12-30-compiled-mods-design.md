@@ -7,14 +7,15 @@ experiment with Dart modules of the [design of the player scripts](2026-12-22-pl
 ## Goal
 
 A mod with Dart code is a file beside Lectern. It is compiled alone when Lectern loads it, runs as machine code and
-works with Lectern through an interface. All our mods with Dart leave the executable: Free Combat, Vibrant Visuals, HDR
-and the game's screens in `mods/ui`. Others can write such mods.
+works with Lectern through an interface. Free Combat, Vibrant Visuals and HDR leave the executable. Others can write
+such mods.
 
 ## Decisions
 
 1. Lectern is never compiled again on a player's computer, and its code is not stored there (the owner, 2026-12-30).
 2. A mod is compiled on load, by patches to the engine where they are needed (the owner, 2026-12-30).
-3. All of our mods move out, HDR and Vibrant Visuals too (the owner, 2026-12-30).
+3. Our mods move out, HDR and Vibrant Visuals too (the owner, 2026-12-30). The game's interface in `mods/ui` stays in
+   Lectern, since it grew into an essential system (the owner, 2026-12-31).
 4. Such a mod can do anything that a program can do. The owner accepts that and wants a clear warning (2026-12-30). Lua
    stays the safe way for mods by strangers.
 5. A mod is a program of its own in Lectern's process and not a part of Lectern's program. The next section gives the
@@ -210,8 +211,8 @@ It joins the isolate that draws the window. A mod has one of it beside the game 
 - A drawing list for what `rfw` cannot do: images, texts, shapes, meshes and programs with their places, painted by one
   painter of Lectern. The prompts, the reticle and the fight's display need it.
 
-`mods/ui` is moved last. Its screens for the game leave with their art. Lectern's own menus, the setup and the painter
-of the list are not a mod and stay.
+`mods/ui` stays in Lectern ([plan](2026-12-30-interface-as-a-program.md)). A mod replaces single screens of it, by a
+file in rfw's format or by a drawing of its program.
 
 ## On the Mods page
 
@@ -258,8 +259,8 @@ Each mod stays inside Lectern until its file gives the same result, then its cod
 4. The game part with Free Combat. It is the largest piece. From here on a new version of the fight is one file.
 5. The look part with Vibrant Visuals ([plan](2026-12-30-vibrant-as-a-program.md)).
 6. The Mods page with the states and the warning. It comes before any mod by others can be added.
-7. The screens part with `mods/ui`. The [plan](2026-12-30-interface-as-a-program.md) recommends to leave it in Lectern
-   and to give programs a drawing of their own, which needs the owner's yes.
+7. The screens part: the drawing for programs and ten screens of the game that a mod can replace, by the
+   [plan](2026-12-30-interface-as-a-program.md). `mods/ui` stays in Lectern.
 8. The guide for authors, a small example mod and [signed updates of our mods](2026-12-30-updates-of-mods.md).
 
 ## Checks

@@ -7,7 +7,7 @@ mods](2026-12-30-compiled-mods-design.md) for `mods/ui` at 2f0a8c8a6 of the bran
 
 - The recommendation is to leave `mods/ui` in Lectern. More of its screens become open to mods, and a mod that is a
   program gets a drawing of its own on the screen.
-- This differs from decision 3 of the design, which moves all our mods out. It needs the owner's yes.
+- The owner chose this way, C below, on 2026-12-31: the interface "grew into an essential system".
 - Speed does not decide it. Our screens draw 2 to 11 shapes in a frame, the screen of a busy fight about 140.
 - The move would need most of the work of all the ways and give a player nothing to see. An author would get code to
   read, while the wish of an author is another subtitle or another prompt.

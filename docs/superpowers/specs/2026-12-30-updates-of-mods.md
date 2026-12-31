@@ -1,6 +1,7 @@
 # Updates of our mods without a new Lectern
 
-Status: design (2026-12-30), nothing is built. It is the last part of step 8 of the [design of compiled
+Status: design (2026-12-30), nothing is built. Its recommendations count until the owner says otherwise (2026-12-31).
+The next release, 0.6.0, goes out without it. It is the last part of step 8 of the [design of compiled
 mods](2026-12-30-compiled-mods-design.md). Keys and publishing are the owner's.
 
 ## Goal
