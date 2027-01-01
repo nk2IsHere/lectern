@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-12-31)
+# State (2027-01-02)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -53,12 +53,13 @@ Rewrite this page when a landing changes what is live or in flight; never append
   choice plays again in a copy of the playthrough.
 - **Free Combat** (`mods/combat`, off by default, on main and in no release) replaces the game's fights with fights by
   Minecraft's rules: free steps, a camera behind Jesse, a sword with a cooldown, shield, bow, dodge and parry, in the HUD
-  of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). Seven fights
-  are done, among them the first night of Ep101, the horde of Ep105 with the rescue of three friends, the street of Ep202
-  and the spiders of Ep204's Xara Town. It has blocks to build with and showy moves of the friends. On branches: a sword
-  held across the hand with three readable swings, and the zombie mine and the maze of Ep203. Then come a crowd with
-  targets of its own, friends whom Jesse helps up, the rest of the fifteen ordinary fights, and the thirteen bosses and
-  special fights with the rival first. Fights that are prompts alone stay as they are.
+  of Season Two ([design](../superpowers/specs/2026-12-29-combat-design.md), [runtime](../areas/runtime.md)). On main are
+  its first seven fights. All 32 fights of both seasons have a version on the branch `fights-all`: the ordinary ones with
+  a crowd that has targets of its own, friends who go down and are helped up, blocks and the music of each place, and the
+  bosses and special fights. The owner has approved the duels, the ghasts of the train, the witch, the spiders, the swings
+  and the music. In rework after the owner's notes: the prismarine soldier, the snow golem, the big ghast, the magma golem,
+  the giant and the snowman. Then come the difficulty of the bosses and the landing, which needs D1 and the corpus, as
+  Lectern itself changes too. Fights that are prompts alone stay as they are.
 - **Mods as programs of their own** ([design](../superpowers/specs/2026-12-30-compiled-mods-design.md)). A mod in Dart is
   compiled alone and starts inside Lectern, so our mods leave the executable and others can write such mods. On main:
   HDR, Vibrant Visuals and Free Combat as such programs, mods by others behind a warning, the drawing of a program on
@@ -78,8 +79,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- Free Combat to its end, in this order: the swings, the crowd and the rescue of friends, the fifteen ordinary fights,
-  the bosses and special fights, the balance. Then the release 0.6.0.
+- Free Combat to its end, in this order: the six bosses in rework, Jesse's head that tips to the shoulder in all fights, the
+  difficulty of the bosses, builds for the owner, the landing. Then the long tests and the release 0.6.0.
 - Mods, in the order of [goals](goals.md): the player scripts by their [spec](../superpowers/specs/2026-12-22-player-scripts-design.md) are on main and in no release. The open checks ([player](../areas/player.md) "Not checked") are left of them. The wishes for the games follow, each as an option of Story Mode Extras.
 - Occlusion culling of hidden draws in the heavy scenes, after its census (Town Fair, Fred Town, Ep103's lab), our addition over the exe, with the picture unchanged (the owner, 2026-12-13).
 - The rest of S2's draws outside the pulled passes (cinematic shadows' pre-Z, skinned cascade casters, the one-draw passes), as the spec defers them. The UI thread's record cost outside the engine (draws made new, GC).
